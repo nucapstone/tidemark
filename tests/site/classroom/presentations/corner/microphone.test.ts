@@ -30,6 +30,25 @@ describe('the speaker’s microphone, opened', () => {
     expect([mic.heard, readings(mic)]).toStrictEqual([false, [0, 0.5, 0.5]])
   })
 
+  test('shares one request between presses while the viewer is answering', async ({ audio }) => {
+    const mic = new Microphone()
+    const ctx = new AudioContext()
+    await Promise.all([mic.start(ctx), mic.start(ctx)])
+    expect([vi.mocked(navigator.mediaDevices.getUserMedia).mock.calls.length,
+      audio.nodes(ctx, 'MediaStreamAudioSourceNode').length, mic.heard]).toStrictEqual([1, 1, true])
+    mic.stop()
+  })
+
+  test('stops a stream allowed after the talk closes without connecting it', async ({ audio }) => {
+    const mic     = new Microphone()
+    const ctx     = new AudioContext()
+    const opening = mic.start(ctx)
+    mic.stop()
+    await opening
+    expect([audio.stream.tracks[0]!.stop.mock.calls.length,
+      audio.nodes(ctx, 'MediaStreamAudioSourceNode').length, mic.heard]).toStrictEqual([1, 0, false])
+  })
+
   test('opens the stream once, and stops every track of it when closed', async ({ audio }) => {
     const mic = await heard(0)
     await mic.start(new AudioContext())

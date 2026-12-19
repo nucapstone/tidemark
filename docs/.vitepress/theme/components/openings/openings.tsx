@@ -273,6 +273,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   spreads         : ({ words }) => <findings.SpreadPanels>{{ default: words }}</findings.SpreadPanels>,
   'spread-rings'  : ({ words }) => <findings.SpreadRings>{{ default: words }}</findings.SpreadRings>,
   swath           : () => <SwathShape />,
+  talk            : () => <loaded.RecordedTalk />,
   team            : ({ words }) => <Team>{{ default: words }}</Team>,
   telescope       : ({ words }) => <findings.PassTelescope>{{ default: words }}</findings.PassTelescope>,
   throttle        : () => <CoopsThrottle />,
@@ -293,8 +294,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
  *
  * Args:
  *   named  : The drawing the page's frontmatter or placing rule names, if any.
- *   placed : The page it is drawn under, which the rail of sources skips, and
- *     the words it wraps.
+ *   placed : The page it is drawn under, which the rail skips, and its words.
  */
 export const opening = (named: unknown, placed: Placed = {}): VNode | null =>
   typeof named === 'string' && Object.hasOwn(DRAWN, named) ? DRAWN[named as Opening](placed) : null

@@ -1,0 +1,69 @@
+// @vitest-environment happy-dom
+import { describe, expect, onTestFinished } from 'vitest'
+
+import { RECORDING }                    from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { stopAt }                       from '../../../../../docs/.vitepress/lib/shared/talk/recording.ts'
+import { stage }                        from '../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
+import { localTime }                    from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
+import { SLIDES }                       from '../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
+import { broken, framed, staging, test } from '../../../common/presentations/stage.ts'
+
+/**
+ * Places the figure at a moment in the audio master, with the same geometry
+ * the step-through’s tests give the stage.
+ */
+function player() {
+  staging()
+  const host = framed()
+  const view = stage(host)
+  onTestFinished(() => { view.dispose() })
+  return {
+    host,
+
+    seek(seconds: number) {
+      view.place(stopAt(RECORDING.slides, seconds), seconds, false, false)
+      return host.querySelector<SVGSVGElement>('svg.tk-slide')!
+    }
+  }
+}
+
+describe('the recorded figures', () => {
+  test('opens each beat at the corresponding moment of the original take, in either direction', () => {
+    const times = RECORDING.slides.flat()
+    for (const seconds of [...times, ...times.toReversed()]) {
+      const stop   = stopAt(RECORDING.slides, seconds)
+      const source = SLIDES[stop.slide]!.recording
+      expect(localTime(stop, seconds)).toBeCloseTo(source.starts[stop.beat]!, 5)
+      const ends = [...source.starts.slice(1), source.total]
+      expect(localTime(stop)).toBeCloseTo(ends[stop.beat]!, 5)
+    }
+  })
+
+  test('keeps slide 11’s moving point finite when a seek rewinds past its entrance', () => {
+    const { seek } = player()
+    const start    = RECORDING.slides[10]![0]!
+    expect(broken(seek(RECORDING.slides[10]!.at(-1)!))).toStrictEqual([])
+    expect(broken(seek(start))).toStrictEqual([])
+  })
+
+  test('restores the frame on a backward seek within the same beat', () => {
+    const { seek } = player()
+    const [start]  = RECORDING.slides[11]!
+    const first    = seek(start! + 4).innerHTML
+    expect(seek(start! + 8).innerHTML).not.toBe(first)
+    expect(seek(start! + 4).innerHTML).toBe(first)
+  })
+
+  test('a seek from the outro into the last incoming transition replaces both layers, in either direction', () => {
+    const { host, seek } = player()
+    const closing        = RECORDING.slides.at(-1)![0]!
+    seek(RECORDING.duration - 1)
+    expect(host.querySelector('[data-cue="closing"]')).not.toBeNull()
+    seek(closing + 1)
+    expect(host.querySelector('[data-cue="closing"]')).toBeNull()
+    expect(host.querySelectorAll('.tk-veil')).toHaveLength(1)
+    seek(RECORDING.duration - 1)
+    expect(host.querySelectorAll('.tk-veil')).toHaveLength(0)
+    expect(host.querySelectorAll('.tk-layer')).toHaveLength(1)
+  })
+})

@@ -114,14 +114,14 @@ export function kilometer(fit: Plate, place: Located): number {
 }
 
 /**
- * The coast on the site's plate fitted to every gauge, `pad` inside `box` on
- * the stage: the sea, the land laid over whatever is drawn under it so swaths
+ * The coast on the site's plate fitted to every gauge, or to the places `view`
+ * frames, `pad` inside `box` on the stage: the sea, the land laid over whatever is drawn under it so swaths
  * show on water alone, the land's wash and the shore's pen line, and a top for
  * marks in the stage's own units.
  */
-export function plate(sc: Drawn, box: Box, pad: number): Plated {
+export function plate(sc: Drawn, box: Box, pad: number, view: readonly Located[] = GAUGES): Plated {
   const [bx, by, bw, bh] = box
-  const fit     = fitOf(box, GAUGES, pad)
+  const fit     = fitOf(box, view, pad)
   const id      = sc.id('p')
   const names   = { clip: `${id}k`, edge: `${id}e`, fade: `${id}f`, shore: `${id}s` }
   const group   = sc.g({ class: 'plate' })

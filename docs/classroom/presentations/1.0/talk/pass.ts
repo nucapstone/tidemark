@@ -1,5 +1,5 @@
 import narrated   from '../../../../.vitepress/lib/rendered/talk.json' with { type: 'json' }
-import { Gauged } from '../../../../.vitepress/lib/shared/heights/pass.ts'
+import { Gauged } from '../../../../.vitepress/lib/shared/heights/gauged.ts'
 
 /**
  * The pass the talk narrates, pass 520 of cycle 11 at Bar Harbor, as

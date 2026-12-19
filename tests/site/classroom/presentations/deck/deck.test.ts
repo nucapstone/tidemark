@@ -250,3 +250,48 @@ describe('the step-through’s motion and sound', () => {
     expect(seen.voice).toHaveProperty('heard', false)
   })
 })
+
+describe('navigation during a transition', () => {
+  it('queues presses across two transitions and takes the last beat just once', async () => {
+    const second = Promise.withResolvers<void>()
+    vi.mocked(run).mockImplementationOnce(async () => {}).mockImplementationOnce(() => {
+      // A press retried before this transition ends can spin forever. Seek to its target to break the loop.
+      vi.spyOn(sound, 'ready').mockImplementation(() => {
+        history.replaceState(null, '', '#3.2')
+        window.dispatchEvent(new Event('hashchange'))
+        return null
+      })
+      return second.promise
+    })
+    const host = await started('#1.2')
+    host.click()
+    press('ArrowRight')
+    host.click()
+    await expect.poll(() => onStage(host)).toBe('two')
+    second.resolve()
+    await expect.poll(() => onStage(host)).toBe('three')
+    expect(sound.ready).not.toHaveBeenCalled()
+    vi.mocked(sound.ready).mockRestore()
+    expect(seen.closing).toBe(0)
+    host.click()
+    expect(seen.closing).toBe(1)
+  })
+
+  it('seeks immediately and discards both the unfinished transition and its queued press', async () => {
+    const { promise, resolve: carried } = Promise.withResolvers<void>()
+    vi.mocked(run).mockImplementationOnce(() => promise)
+    const host = await started('#1.2')
+    host.click()
+    host.click()
+    location.hash = '#3.1'
+    await expect.poll(() => onStage(host)).toBe('three')
+    carried()
+    await promise
+    expect(host.querySelectorAll('.tk-layer')).toHaveLength(1)
+    expect([onStage(host), seen.entered]).toStrictEqual(['three', []])
+    host.click()
+    expect(seen.closing).toBe(0)
+    host.click()
+    expect(seen.closing).toBe(1)
+  })
+})

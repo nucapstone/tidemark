@@ -1,0 +1,250 @@
+/* Slide 5 of the 2.0 talk, what the lab told us: a level book's page the lab edits in graphite pencil
+   over a band drawn as slide 3's cutaway, and two November cards stamped with their ratings. */
+
+@utility tk-feedback {
+  --tk-graphite : color-mix(in srgb, var(--tm-ink) 62%, var(--tm-page));
+  --tk-line     : light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale));
+
+  & .tk-fb-toronto { --hue: var(--tm-toronto); --hue-text: var(--tm-deep); }
+
+  & .tk-fb-celadon { --hue: var(--tm-celadon); --hue-text: var(--tm-celadon-text); }
+
+  & .tk-fb-apricot { --hue: var(--tm-apricot); --hue-text: var(--tm-apricot-text); }
+
+  & .tk-stroke {
+    fill            : var(--tk-graphite);
+    stroke          : var(--tk-graphite);
+    stroke-linejoin : round;
+    stroke-width    : 0.6;
+  }
+
+  & .tk-pencil-wood {
+    fill            : var(--tm-cashmere);
+    stroke          : var(--tm-ink);
+    stroke-linejoin : round;
+    stroke-width    : 1.3;
+  }
+
+  & .tk-pencil-point {
+    fill            : var(--tk-graphite);
+    stroke          : var(--tm-page);
+    stroke-linejoin : round;
+    stroke-width    : 1.5;
+  }
+
+  & .tk-hand {
+    fill        : var(--tk-graphite);
+    font-family : var(--vp-font-family-base);
+    font-size   : 30px;
+    font-style  : italic;
+    font-weight : 500;
+  }
+
+  & .tk-hand-note { font-size: 28px; }
+
+  & .tk-uncover {
+    fill            : none;
+    stroke-linecap  : round;
+    stroke-linejoin : round;
+  }
+
+  & .tk-fb-label { font-size: 24px; }
+
+  & .tk-fb-plan {
+    font-family : var(--vp-font-family-mono);
+    font-size   : 24px;
+    font-weight : 400;
+  }
+
+  & .tk-fb-name {
+    font-family : var(--vp-font-family-base);
+    font-size   : 26px;
+  }
+
+  & .tk-fb-strong { font-weight: 600; }
+
+  & .tk-fb-rule-book {
+    fill         : none;
+    stroke       : color-mix(in srgb, var(--tm-toronto) 55%, transparent);
+    stroke-width : 1.5;
+  }
+
+  & .tk-fb-chip {
+    fill         : color-mix(in srgb, var(--tm-toronto) 16%, var(--tm-page));
+    stroke       : var(--tm-toronto);
+    stroke-width : 2;
+  }
+
+  & .tk-fb-chip-words { fill: var(--tm-deep); }
+
+  & .tk-fb-swath-bar { fill: color-mix(in srgb, var(--tm-toronto) 32%, transparent); }
+
+  & .tk-fb-dot { fill: var(--tm-apricot); }
+
+  & .tk-fb-line {
+    fill            : none;
+    stroke          : var(--tk-line);
+    stroke-linecap  : round;
+    stroke-linejoin : round;
+    stroke-width    : 2.4;
+  }
+
+  & .tk-fb-arm { stroke-width: 2.2; }
+
+  & .tk-fb-brace {
+    stroke         : light-dark(var(--tm-cashmere-deep), var(--tm-cashmere));
+    stroke-opacity : 0.75;
+    stroke-width   : 1.5;
+  }
+
+  & .tk-fb-datum {
+    stroke-dasharray : 22 7 4 7;
+    stroke-width     : 2;
+  }
+
+  & .tk-fb-hatch {
+    stroke-opacity : 0.5;
+    stroke-width   : 1.4;
+  }
+
+  & .tk-fb-ticks {
+    stroke       : var(--tm-ink);
+    stroke-width : 1.6;
+  }
+
+  & .tk-fb-wood {
+    fill         : light-dark(color-mix(in srgb, var(--tm-cashmere) 74%, var(--tm-ground-lift)), color-mix(in srgb, var(--tm-cashmere-ink) 62%, var(--tm-dark)));
+    stroke       : light-dark(var(--tm-cashmere-deep), var(--tm-cashmere));
+    stroke-width : 2;
+  }
+
+  & .tk-fb-edge {
+    fill            : var(--hue);
+    stroke          : var(--tm-ink);
+    stroke-linejoin : round;
+    stroke-width    : 1.8;
+  }
+
+  & .tk-fb-eye {
+    fill         : var(--tm-page);
+    stroke       : var(--tm-ink);
+    stroke-width : 1;
+  }
+
+  & .tk-fb-beam {
+    fill             : none;
+    stroke           : var(--tm-celadon);
+    stroke-dasharray : 3 5;
+    stroke-linecap   : round;
+    stroke-opacity   : 0.6;
+    stroke-width     : 1.8;
+  }
+
+  & .tk-fb-ring {
+    fill         : none;
+    stroke       : var(--tm-celadon);
+    stroke-width : 2.5;
+  }
+
+  & .tk-fb-dim {
+    fill           : none;
+    stroke         : var(--hue);
+    stroke-linecap : round;
+    stroke-width   : 2.4;
+  }
+
+  & .tk-fb-head { fill: var(--hue); }
+
+  & .tk-fb-celadon-line { --hue: var(--tm-celadon); }
+
+  & .tk-fb-toronto-line { --hue: var(--tm-toronto); }
+
+  & .tk-fb-swath {
+    fill         : var(--tk-line);
+    fill-opacity : 0.12;
+  }
+
+  & .tk-fb-water {
+    fill         : light-dark(color-mix(in srgb, var(--tm-toronto) 46%, var(--tm-ground-lift)), color-mix(in srgb, var(--tm-toronto) 34%, var(--tm-dark)));
+    fill-opacity : 0.62;
+  }
+
+  & .tk-fb-land { fill: var(--tm-page); }
+
+  & .tk-fb-river {
+    fill         : light-dark(color-mix(in srgb, var(--tm-toronto) 46%, var(--tm-ground-lift)), color-mix(in srgb, var(--tm-toronto) 34%, var(--tm-dark)));
+    fill-opacity : 0.8;
+  }
+
+  & .tk-fb-board {
+    fill         : var(--tm-page);
+    stroke       : var(--tm-ink);
+    stroke-width : 1.8;
+  }
+
+  & .tk-fb-cap { fill: var(--tm-ink); }
+
+  & .tk-fb-plate { stroke-width: 1.5; }
+
+  & .tk-fb-ink {
+    fill            : none;
+    stroke          : var(--tm-ink);
+    stroke-linecap  : round;
+    stroke-linejoin : round;
+    stroke-width    : 2.5;
+  }
+
+  & .tk-fb-thin { stroke-width: 2; }
+
+  & .tk-fb-dashed {
+    stroke           : var(--tm-quiet);
+    stroke-dasharray : 4 5;
+    stroke-width     : 2;
+  }
+
+  & .tk-fb-fill {
+    fill   : var(--hue);
+    stroke : none;
+  }
+
+  & .tk-fb-page {
+    fill   : var(--tm-page);
+  }
+
+  & .tk-fb-signal {
+    fill           : none;
+    stroke         : var(--tm-toronto);
+    stroke-linecap : round;
+    stroke-width   : 2.5;
+  }
+
+  & .tk-fb-rule {
+    fill         : none;
+    stroke       : var(--tm-toronto);
+    stroke-width : 2;
+  }
+
+  & .tk-fb-stamp-outer {
+    fill         : color-mix(in srgb, var(--hue) 18%, var(--tm-page));
+    stroke       : var(--hue);
+    stroke-width : 3;
+  }
+
+  & .tk-fb-stamp-inner {
+    fill         : none;
+    stroke       : var(--hue);
+    stroke-width : 1.5;
+  }
+
+  & .tk-fb-stamp-words {
+    fill        : var(--hue-text);
+    font-weight : 600;
+  }
+
+  & .tk-fb-burst {
+    fill           : none;
+    stroke         : var(--hue);
+    stroke-linecap : round;
+    stroke-width   : 3;
+  }
+}

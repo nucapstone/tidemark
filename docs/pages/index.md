@@ -12,7 +12,7 @@ The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) satellite m
 
 ## The Question
 
-[Background](background/index.md#the-question) states the bar the comparison has to clear, and [Summary](findings/summary.md) answers it from the tables the package ships and names what the answer cannot show.
+[Background](background/index.md#the-question) states the bar the comparison has to clear, and [Summary](findings/summary.md) answers it from the tables the package ships and names what the answer cannot show. The team's [talk as of `2.0.0`](background/talk.md) sets the question and the answer out slide by slide.
 
 ## The Network
 

@@ -38,9 +38,11 @@ export class Microphone {
 
   #analyser : AnalyserNode | null = null
   readonly #media = useUserMedia({ constraints: { audio: true, video: false } })
+  #opening  : Promise<void> | null = null
   #samples  = new Float32Array(0)
   #source   : MediaStreamAudioSourceNode | null = null
   #spectrum = new Float32Array(0)
+  #stopped  = false
 
   /**
    * Whether the viewer has allowed the microphone and it is read.
@@ -90,25 +92,40 @@ export class Microphone {
    * Asks the viewer for the microphone, inside a press, and reads it through
    * `ctx` once allowed, holding the level at zero where the viewer refuses.
    */
-  async start(ctx: AudioContext): Promise<void> {
-    if (this.#analyser) return
-    const stream = await this.#media.start().catch(() => null)
-    if (!stream) return
-    this.#source   = ctx.createMediaStreamSource(stream)
-    this.#analyser = new AnalyserNode(ctx, { fftSize: 2048, smoothingTimeConstant: 0 })
-    this.#samples  = new Float32Array(this.#analyser.fftSize)
-    this.#spectrum = new Float32Array(this.#analyser.frequencyBinCount)
-    this.#source.connect(this.#analyser)
+  start(ctx: AudioContext): Promise<void> {
+    if (this.#analyser) return Promise.resolve()
+    this.#opening ??= this.#open(ctx).finally(() => { this.#opening = null })
+    return this.#opening
   }
 
   /**
    * Closes the microphone, stopping every track of its stream.
    */
   stop(): void {
+    this.#stopped = true
     this.#source?.disconnect()
     this.#source   = null
     this.#analyser = null
     this.#media.stop()
     this.level = 0
+  }
+
+  /**
+   * Shares one request across presses and closes the stream if the talk
+   * ended while the viewer was answering.
+   */
+  async #open(ctx: AudioContext): Promise<void> {
+    this.#stopped = false
+    const stream = await this.#media.start().catch(() => null)
+    if (!stream) return
+    if (this.#stopped) {
+      this.#media.stop()
+      return
+    }
+    this.#source   = ctx.createMediaStreamSource(stream)
+    this.#analyser = new AnalyserNode(ctx, { fftSize: 2048, smoothingTimeConstant: 0 })
+    this.#samples  = new Float32Array(this.#analyser.fftSize)
+    this.#spectrum = new Float32Array(this.#analyser.frequencyBinCount)
+    this.#source.connect(this.#analyser)
   }
 }

@@ -30,3 +30,8 @@ export const InstallTerminal = defineAsyncComponent(async () =>
  */
 export const PassesKept = defineAsyncComponent(async () =>
   (await import('../swot/products/products.tsx')).PassesKept)
+/**
+ * The recorded talk, loaded apart from the page holding it, since it draws each
+ * slide of the talk from the talk's own modules.
+ */
+export const RecordedTalk = defineAsyncComponent(async () => (await import('../talk/talk.tsx')).RecordedTalk)

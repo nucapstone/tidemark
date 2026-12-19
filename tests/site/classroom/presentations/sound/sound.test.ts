@@ -45,3 +45,20 @@ describe('the page’s sound', () => {
     ])
   })
 })
+
+describe('an interrupted transition', () => {
+  test('cuts off only the interrupted transition, including notes still to play', async ({ audio }) => {
+    const stop  = new AbortController()
+    const voice = vi.fn<sound.Voice>()
+    sound.join({ cues: {}, loudest: {}, transitions: { gap: voice } })
+    const ctx   = sound.play('gap', stop.signal)!
+    sound.play('gap')
+    const [first, second] = audio.nodes<GainNode>(ctx, 'GainNode')
+    const cut             = vi.spyOn(first!, 'disconnect')
+    const other           = vi.spyOn(second!, 'disconnect')
+    stop.abort()
+    expect(sound.play('gap', stop.signal)).toBeNull()
+    expect([cut.mock.calls.length, other.mock.calls.length, voice.mock.calls.length]).toStrictEqual([1, 0, 2])
+    await sound.close()
+  })
+})

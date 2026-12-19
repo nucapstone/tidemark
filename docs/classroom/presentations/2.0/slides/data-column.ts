@@ -1,0 +1,130 @@
+/**
+ * The column slide 6 sets its words in, left of the map: the day the mesh has
+ * reached, each gauge by its source, and the record's looks held out of the
+ * looks due.
+ */
+import type { Scene }       from '../../beats/scene.ts'
+import { COUNT }            from '../../stage/type.ts'
+import { type Mark, dot, pop, radius } from './data-map.ts'
+import { SAID }             from './data-said.ts'
+import { fx, rise, show }   from './motion.ts'
+import { EASE, run }        from './timeline.ts'
+
+/**
+ * A dot in the column, and the second its gauge lands on the map.
+ */
+interface Dotted {
+  at   : number
+  node : SVGGElement
+  x    : number
+  y    : number
+}
+
+const DUE  = 3309
+const HELD = 3173
+const NETS = [['lowcost', 'NERACOOS', SAID.neracoos], ['noaa', 'NOAA', SAID.noaa], ['usgs', 'USGS', SAID.usgs]] as const
+
+/**
+ * A figure counted up to `to` over `length` seconds from `from`.
+ */
+const counted = (now: number, from: number, length: number, to: number): string =>
+  COUNT.format(Math.round(to * run(now, from, length, EASE.out)))
+
+/**
+ * The width a run of words takes, measured once the faces load.
+ */
+function widthOf(text: SVGTextElement): number {
+  try {
+    return text.getComputedTextLength()
+  } catch {
+    return 0
+  }
+}
+
+/**
+ * The day counter the mesh winds under, and its painter at a day of the cycle.
+ */
+function days(sc: Scene, parent: Element) {
+  const group = sc.g({}, parent)
+  const label = sc.text(80, 300, 'DAY', 'tk-label tk-is-ink tk-halo', {}, group)
+  const count = sc.text(80, 368, '0', 'tk-fig-m tk-halo', {}, group)
+  const of    = sc.text(80, 470, '21 days', 'tk-fig-s tk-is-toronto tk-halo', {}, group)
+  const again = sc.text(80, 508, 'THEN THE TRACKS REPEAT', 'tk-label tk-is-ink tk-halo', {}, group)
+  return (now: number, day: number): void => {
+    rise(label, run(now, SAID.swot, 0.6), 10)
+    rise(count, run(now, SAID.swot + 0.08, 0.6), 10)
+    rise(of, run(now, SAID.twentyOne - 0.2, 0.6), 10)
+    rise(again, run(now, SAID.twentyOne - 0.1, 0.6), 10)
+    count.textContent = String(Math.min(21, Math.floor(day)))
+    show(group, 1 - run(now, SAID.swaths + 0.2, 0.5))
+  }
+}
+
+/**
+ * One source's dots from `y` down, 12 to a line.
+ */
+function rowOf(sc: Scene, list: readonly Mark[], parent: Element, y: number): Dotted[] {
+  return list.map((mark, index) => {
+    const x = 92 + 27 * (index % 12)
+    const row = y + 44 + 34 * Math.floor(index / 12)
+    return { at: mark.at, node: dot(sc, mark.gauge, parent, x, row).node, x, y: row }
+  })
+}
+
+/**
+ * The gauges by source, a row each: the source's name, its count, and one dot
+ * a gauge, the Kennebec's first, then the most passes. Returns the dots.
+ */
+function sources(sc: Scene, marks: readonly Mark[], parent: Element) {
+  const group = sc.g({ opacity: 0 }, parent)
+  sc.text(80, 258, 'EACH GAUGE, BY SOURCE', 'tk-label', {}, group)
+  const dots: Dotted[] = []
+  const unders: { at: number, rule: SVGRectElement, width: number }[] = []
+  let y = 300
+  for (const [network, name, at] of NETS) {
+    const list = marks.filter(mark => mark.gauge.network === network)
+      .toSorted((a, b) => (b.gap ? -1 : b.gauge.numbers.length) - (a.gap ? -1 : a.gauge.numbers.length))
+    const title = sc.text(80, y, name, `tk-label tk-dt-t-${network}`, {}, group)
+    sc.text(470, y, String(list.length), `tk-label tk-end tk-dt-t-${network}`, {}, group)
+    unders.push({ at, rule: sc.el('rect', { class: `tk-dt-under tk-dt-${network}`, height: 4, rx: 2, width: 0, x: 80, y: y + 12 }, group), width: widthOf(title) || name.length * 17 })
+    dots.push(...rowOf(sc, list, group, y))
+    y += 66 + 34 * Math.ceil(list.length / 12)
+  }
+  const key = [1, 2, 3, 4].map((passes, index) => {
+    const x = 92 + 56 * index
+    sc.el('circle', { class: 'tk-dt-key', cx: x, cy: y, r: radius(passes), style: `fill:color-mix(in srgb, var(--tm-quiet) ${44 + 14 * passes}%, var(--tm-page))` }, group)
+    sc.text(x + 16, y + 8, String(passes), 'tk-label tk-is-ink', {}, group)
+    return x
+  })
+  sc.text(key.at(-1)! + 46, y + 8, 'PASSES', 'tk-label', {}, group)
+  return { dots, group, unders, y }
+}
+
+/**
+ * The column on `parent`, and its painter at `now` and a day of the cycle.
+ */
+export function column(sc: Scene, marks: readonly Mark[], parent: Element) {
+  const counter = days(sc, parent)
+  const { dots, group, unders, y } = sources(sc, marks, parent)
+  const gap = sc.g({ opacity: 0 }, parent)
+  sc.el('circle', { class: 'tk-dt-capsule', cx: 92, cy: y + 48, r: 15 }, gap)
+  sc.el('circle', { class: 'tk-dt-dot tk-dt-gap', cx: 92, cy: y + 48, r: 7.5 }, gap)
+  sc.text(124, y + 56, 'KENNEBEC: NO PASS', 'tk-label', {}, gap)
+  const rule  = sc.el('path', { class: 'tk-dt-rule', d: `M80 ${y + 88}H440`, opacity: 0 }, parent)
+  const held  = sc.text(232, y + 160, '0', 'tk-fig-m tk-end tk-is-toronto', {}, parent)
+  const slash = sc.text(248, y + 160, '/', 'tk-fig-m', { opacity: 0 }, parent)
+  const due   = sc.text(292, y + 160, '0', 'tk-fig-m', {}, parent)
+  const label = sc.text(80, y + 206, 'LOOKS HELD / DUE', 'tk-label', {}, parent)
+  return (now: number, day: number): void => {
+    counter(now, day)
+    show(group, run(now, SAID.several - 0.2, 0.5))
+    for (const { at, node, x, y: dy } of dots) pop(node, x, dy, run(now, at, 0.5, EASE.spring))
+    for (const { at, rule: under, width } of unders) under.setAttribute('width', fx(width * run(now, at, 0.7)))
+    rise(gap, run(now, SAID.gap, 0.6), 10)
+    show(rule, run(now, SAID.looks - 0.6, 0.5))
+    for (const part of [due, slash, label]) rise(part, run(now, SAID.looks - 0.25, 0.5), 12)
+    rise(held, run(now, SAID.hold - 0.25, 0.5), 12)
+    due.textContent  = counted(now, SAID.looks, 1.1, DUE)
+    held.textContent = counted(now, SAID.hold, 1.2, HELD)
+  }
+}
