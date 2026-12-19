@@ -652,14 +652,20 @@ class Series(BaseModel, extra="forbid", frozen=True):
     @property
     def pinnable(self) -> LazyFrame:
         """
-        Reads every reading the ranges hold that `reached` keeps, through
-        the columns `pinning` selects.
+        Reads every reading the ranges hold that `reached` keeps, one row
+        per reading as `distinct` keeps them, through the columns `pinning`
+        selects.
+
+        A copy or an earlier revision of a reading the ranges still hold
+        drops out as `distinct` drops it. Until a pin is taken, the frame
+        reads only the schema each range's file declares.
         """
-        return (
-            self.ranges.scanned(self.ranges.held)
-                .filter(self.reached)
-                .select(self.pinning)
-        )
+        readings = self.ranges.scanned(self.ranges.held).filter(self.reached)
+
+        return readings.map_batches(
+            self.distinct,
+            schema = self.distinct(readings.clear().collect()).schema
+        ).select(self.pinning)
 
     @property
     def pinned(self) -> Pinned | None:
@@ -998,7 +1004,7 @@ class ErddapSeries(Series):
         where those changed, and counts it new where it holds a reading past
         `last`, as `Extent.past` reads it.
         """
-        answer = self.ranges.save(Range.whole(now), self.published) or Extent()
+        answer, _ = self.ranges.save(Range.whole(now), self.published) or (Extent(), [])
 
         return self.counted(answer.rows, new=answer.past(last), revised=0)
 
@@ -1017,8 +1023,9 @@ class ErddapSeries(Series):
         held ends, which covers every run after it and leaves no instant
         before `now` outside every range.
 
-        Each run patched with a reading, and the run reaching past `last`
-        where its answer is kept, is recorded as `replaced` sets out.
+        A patch, and the run reaching past `last` where its answer is kept,
+        each record only the runs of days the ERDDAP returned readings for,
+        as `replaced` sets out.
 
         Returns:
             What the fetch added, nothing where no run of days differs or
@@ -1031,19 +1038,22 @@ class ErddapSeries(Series):
 
         for run in runs:
             if run.end > last:
-                if answer := self.ranges.save(
+                if saved := self.ranges.save(
                     Range(end=now, start=min(run.start, self.ranges.held[-1].end)),
                     request
                 ):
-                    fetched += answer.rows
-                    new      = answer.past(last)
-                    kept.append(run)
+                    answer, days = saved
+                    fetched     += answer.rows
+                    new          = answer.past(last)
+                    kept.extend(
+                        Range.runs(day for day in days if run.start <= day < run.end)
+                    )
 
                 break
 
-            if patched := self.ranges.patch(request, run):
-                fetched += patched
-                kept.append(run)
+            patched, revised = self.ranges.patch(request, run)
+            fetched         += patched
+            kept.extend(revised)
 
         return self.counted(
             fetched,
@@ -1151,9 +1161,9 @@ class ErddapSeries(Series):
         make through `ErddapRanges.changed`, as any other fetch does,
         wherever `recorded`, the request `manifest.json` records, names the
         columns `published` names, and then fetches the whole series again,
-        as `answered` does. Where the answer holds a reading, which replaces
-        every range held, each run of days that differed is recorded as
-        `replaced` sets out.
+        as `answered` does. Each day of a run that differed is recorded as
+        `replaced` sets out where the answer holds a reading for it, and a
+        day the answer leaves out keeps the readings held.
 
         Returns:
             What the fetch added, each run of days `replaced` records
@@ -1164,13 +1174,17 @@ class ErddapSeries(Series):
                        `ErddapRequest.tally` sets out.
         """
         runs = self.ranges.changed(now, recorded) if recorded == self.published else []
-        fetched = self.answered(last, now)
+        answer, days = (
+            self.ranges.save(Range.whole(now), self.published) or (Extent(), [])
+        )
+        kept = Range.runs(
+            day for day in days if any(run.start <= day < run.end for run in runs)
+        )
 
-        if not fetched.added:
-            return fetched
-
-        return fetched.model_copy(
-            update = {"revised": self.replaced(Evidence.TALLY, last, now, runs)}
+        return self.counted(
+            answer.rows,
+            new     = answer.past(last),
+            revised = self.replaced(Evidence.TALLY, last, now, kept)
         )
 
 

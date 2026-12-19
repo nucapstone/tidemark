@@ -1,6 +1,6 @@
 import * as svg               from '@tidemark/kit/drawing'
 import { centimeters }        from '../../common/lengths.ts'
-import * as comparison        from '../../comparison/gauges.ts'
+import * as comparison        from '../../comparison/passes.ts'
 import * as gauges            from '../../findings/gauges.ts'
 import * as jumped            from '../../findings/jumps.ts'
 import * as spreads           from '../../findings/spreads.ts'
@@ -147,31 +147,29 @@ export const telescope: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => 
 }
 
 /**
- * Two Readings of One Surface as every gauge's median residual a column from
- * zero, lowest to highest, in the hue of its step, over the band of the goal,
- * a column past the reach held at its edge.
+ * Two Readings of One Surface as the passes each target needs to hold its
+ * median within the opening goal, a column apiece in the hue of who made the
+ * survey, a target that never settles drawn faint to its last pass.
  */
 export const compared: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
-  const hue   = { far: pen.warm, near: pen.sand, within: pen.cold } as const
-  const pitch = (w - 40) / comparison.LOW_TO_HIGH.length
-  const yOf   = (value: number): number =>
-    svg.lerp(y + h - 50, y + 60, (svg.clamp(value, -comparison.REACH, comparison.REACH) + comparison.REACH) / (2 * comparison.REACH))
-  const zero  = yOf(0)
+  const pitch = (w - 40) / comparison.TARGET_LIST.length
+  const yOf   = (value: number): number => svg.lerp(y + h - 50, y + 60, value / comparison.MOST)
   return [
-    svg.el('rect', { 'fill': pen.cold, 'fill-opacity': 0.2, 'height': svg.fixed(yOf(-comparison.GOAL) - yOf(comparison.GOAL), 2), 'width': w - 40, 'x': x + 20, 'y': svg.fixed(yOf(comparison.GOAL), 2) }),
-    ...comparison.LOW_TO_HIGH.map((one, at) => {
-      const tip = yOf(one.median)
+    ...comparison.TARGET_LIST.map((target, at) => {
+      const needed = target.needed(comparison.GOAL)
+      const tip    = yOf(needed ?? target.at)
       return svg.el('rect', {
-        fill   : hue[comparison.stepOf(one.median)],
-        height : svg.fixed(Math.max(1.5, Math.abs(tip - zero)), 2),
-        width  : svg.fixed(pitch * 0.62, 2),
-        x      : svg.fixed(x + 20 + pitch * (at + 0.19), 2),
-        y      : svg.fixed(Math.min(tip, zero), 2)
+        'fill'         : target.lab ? pen.cold : pen.sand,
+        'fill-opacity' : needed === null ? 0.25 : 1,
+        'height'       : svg.fixed(Math.max(1.5, y + h - 50 - tip), 2),
+        'width'        : svg.fixed(pitch * 0.62, 2),
+        'x'            : svg.fixed(x + 20 + pitch * (at + 0.19), 2),
+        'y'            : svg.fixed(tip, 2)
       })
     }),
-    caps(`±${comparison.GOAL} cm goal`, [x, y + 30], pen.ink, { size: 13 }),
+    caps(`Passes needed at ±${comparison.GOAL} cm`, [x, y + 30], pen.ink, { size: 13 }),
     rule(y + h - 30, x, x + w, pen.faint),
-    caps(`${comparison.GAUGES.length} gauges, lowest to highest`, [x, y + h - 6], pen.quiet, { size: 13 })
+    caps(`${comparison.TARGET_LIST.length} targets`, [x, y + h - 6], pen.quiet, { size: 13 })
   ].join('')
 }
 

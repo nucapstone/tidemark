@@ -11,12 +11,10 @@ passes sets its outlying passes aside by.
 from collections.abc import Iterable, Iterator
 from contextlib      import contextmanager
 from functools       import cached_property
-from pathlib         import Path
 from polars          import Categorical, DataFrame, Expr, Float32, LazyFrame, col, concat, concat_list, corr, cov, lit
-from polars          import scan_parquet, struct
+from polars          import struct
 from pydantic        import BaseModel, InstanceOf
 from statistics      import NormalDist
-from tempfile        import TemporaryDirectory
 from typing          import Self
 
 from tidemark.analysis.matchup.pairing import Pairing, headed
@@ -221,16 +219,15 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     ) -> Iterator[Iterator[Self]]:
         """
         Sets each gauge's samples beside its series, one for each gauge the
-        lab keeps whose series `tidemark fetch gauges` has kept, leaving
-        out the samples of each pass the screen sets aside at that gauge and
-        reading no gauge's samples until a caller reads its `differences`.
+        lab keeps whose series `tidemark fetch gauges` has kept, leaving out
+        the samples of each pass the screen sets aside at that gauge.
 
-        One streaming scan of the samples table first writes every sample
-        within `radius_m` of those gauges to one Parquet file, holding each
-        gauge's key and the columns `corrections` reads, which the block's
-        end removes. Each gauge then reads its own rows of that file on the
-        streaming engine, so a caller reading the gauges one at a time holds
-        one gauge's samples at once.
+        One streaming scan of the samples table collects every sample within
+        `radius_m` of those gauges, holding each gauge's key and the columns
+        `corrections` reads, and splits them by gauge, so each gauge reads
+        its own rows with no further scan, and a gauge with no sample near
+        it reads none. The block holds every gauge's samples at once until
+        it ends.
 
         Args:
             config: The settings naming the radius and the window.
@@ -263,15 +260,23 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             for name in term.meta.root_names()
         }
 
-        with TemporaryDirectory() as folder:
-            spilled = Path(folder) / "near.parquet"
-            near.drop(near.collect_schema().keys() - terms).sink_parquet(spilled)
-            written = scan_parquet(spilled)
+        frame = (
+            near.drop(near.collect_schema().keys() - terms)
+                .collect(engine="streaming")
+        )
+        parts = frame.partition_by(KEY, as_dict=True)
 
-            yield (
-                cls.at(config, gauge, heads, screened, table, written)
-                for gauge in kept
+        yield (
+            cls.at(
+                config,
+                gauge,
+                heads,
+                screened,
+                table,
+                parts.get((gauge.station,), frame.clear()).lazy()
             )
+            for gauge in kept
+        )
 
 
 def corrections(height: Height, level: Level) -> list[Expr]:
@@ -381,18 +386,24 @@ def surfaced(level: Level, *, corrected: bool, height: Height) -> list[Expr]:
     above the mean sea surface, with the solid Earth and load tides and the
     body pole tide out, since each moves the crust a gauge stands on.
 
-    On Level 2 the height is the variable `height` reads, in its own
-    quality band, less `mean_sea_surface_cnescls` and what `Correction`
-    takes out of each tide `CRUST` names, `solid_earth_tide`, `pole_tide`,
-    and `load_tide_fes`, as JPL D-56407 sets each term out (§4.3.5),
-    adding `height_cor_xover` where `corrected`, which the product
-    leaves the user to add (§4.1.8). On Level 3 it is `ssha_unfiltered`
-    with `dac`, `ocean_tide`, and `internal_tide` added back and the
-    load tide `ocean_tide` carries taken out through the Level 2 Expert
-    `load_tide_fes`, taking out `calibration` unless `corrected`, as the
-    DUACS Level 3 handbook sets each term out (§6.1), where the solid Earth
-    and pole tides are already out and the ocean's part of the pole tide
-    goes back in.
+    On Level 2 the `ssh_karin` setting reads `ssh_karin` with
+    `ssh_karin_quality`. Both `ssh_karin_2` and the default
+    `tide_free_height` read `ssh_karin_2` and `ssh_karin_2_quality`.
+    The departure subtracts `mean_sea_surface_cnescls` and the ground
+    motion `Correction` reads from `solid_earth_tide`, `pole_tide` and
+    `load_tide_fes` under every setting (JPL D-56407 §4.3.5), adding
+    `height_cor_xover` only where `corrected` (§4.1.8). The pass height
+    `SampleSchema.rebuilt` gives differs from it: it keeps the crust tides
+    under the two product heights, adds `height_cor_xover` whether or not
+    the departure is corrected, and under `tide_free_height` takes out the
+    permanent tide, which the departure never takes out.
+
+    On Level 3 the height is `ssha_unfiltered` with `dac`, `ocean_tide`, and
+    `internal_tide` added back and the load tide `ocean_tide` carries taken
+    out through the Level 2 Expert `load_tide_fes`, taking out `calibration`
+    unless `corrected`, as the DUACS Level 3 handbook sets each term out
+    (§6.1), where the solid Earth and pole tides are already out and the
+    ocean's part of the pole tide goes back in.
 
     Each sample's processing baseline is the `crid` of a Level 2 pass and
     the `product_version` of a Level 3 one, and its temporality is read

@@ -11,6 +11,7 @@ paragraphs the statistics page sets out.
 """
 
 from collections.abc import Iterable
+from datetime        import UTC, datetime, timedelta
 from pathlib         import Path
 from polars          import DataFrame, Float64, Int64, List, String, col, corr, format, max_horizontal, when
 from typing          import Self
@@ -52,6 +53,21 @@ LEVEL_SPAN = 8
 """
 The hours each span of the levels `Comparison.leveled` writes covers, which
 keeps each list of them within the points the sandbox draws.
+"""
+
+
+STATISTICS = (
+    ("Bias", "bias", 1),
+    ("Standard Deviation", "deviation", 1),
+    ("RMSD", "rmsd", 1),
+    ("Mean Absolute", "mean_absolute", 1),
+    ("Median", "median", 1),
+    ("MAD", "mad", 1),
+    ("Correlation", "correlation", 3)
+)
+"""
+The heading, column and decimal places for each residual statistic in the
+statistics tables and the figures that draw the same values.
 """
 
 
@@ -429,6 +445,19 @@ class Comparison(ComparedTables):
 
         return "\n\n".join(map(written, sides.to_dicts()))
 
+    @staticmethod
+    def displayed(frame: DataFrame) -> list[dict[str, object]]:
+        """
+        Rounds the statistics present in each row for both the tables and
+        the figures. Rounding the same value as a Python float after the
+        frame hands it back can put a halfway value on the other side.
+        """
+        return frame.with_columns(
+            col(column).round(digits)
+            for _, column, digits in STATISTICS
+            if column in frame
+        ).to_dicts()
+
     def document(self, catalog: Catalog) -> dict[str, object]:
         """
         Writes what the site's residuals, statistics, and pairing figures
@@ -447,55 +476,35 @@ class Comparison(ComparedTables):
             product and stream's under `pairs`, and the default
             `window_minutes` under `window`.
         """
-        gauges = (
-            self.named(catalog)
-                .select(
-                    KEY,
-                    "anchor",
-                    "bias",
-                    "correlation",
-                    "deviation",
-                    "label",
-                    "mad",
-                    "mean_absolute",
-                    "median",
-                    "offset",
-                    "passes",
-                    "rmsd",
-                    "screened",
-                    "tier",
-                    "uncertain"
-                )
-                .with_columns(
-                    col(
-                        "bias",
-                        "deviation",
-                        "mad",
-                        "mean_absolute",
-                        "median",
-                        "offset",
-                        "rmsd"
-                    ).round(1),
-                    col("correlation").round(3)
-                )
-                .to_dicts()
+        gauges = self.named(catalog).select(
+            KEY,
+            "anchor",
+            "bias",
+            "correlation",
+            "deviation",
+            "label",
+            "mad",
+            "mean_absolute",
+            "median",
+            col("offset").round(1),
+            "passes",
+            "rmsd",
+            "screened",
+            "tier",
+            "uncertain"
         )
-
-        pairs = (
-            self.residuals.select(
-                KEY,
-                "anchor",
-                (col("median") * 100).round(1),
-                "product",
-                "stream",
-                "uncertain"
-            )
-            .to_dicts()
+        pairs = self.residuals.select(
+            KEY,
+            "anchor",
+            col("median") * 100,
+            "product",
+            "stream",
+            "uncertain"
         )
 
         return {
-            "gauges" : gauges,
-            "pairs"  : pairs,
+            "gauges" : self.displayed(gauges),
+            "pairs"  : self.displayed(pairs),
             "window" : PipelineConfig().window_minutes
         }
 
@@ -989,6 +998,92 @@ class Comparison(ComparedTables):
             f"level, though no swath covers it:\n\n{Bullets(items=lines)}"
         )
 
+    def settled(self, catalog: Catalog, neighbors: Neighbors) -> str:
+        """
+        Writes the paragraph the statistics page sets after each gauge whose
+        level stepped, on the level it holds afterward, giving the lowest
+        and the highest of the monthly means of the gauge's level less
+        the neighbor's over the months between the step's and the record's
+        last, beside each month whose mean stands more than 3 cm from their
+        median, and how far the 90 days after 2026-04-10 read from the 90
+        days before.
+
+        Args:
+            catalog: The station catalog naming each gauge.
+            neighbors: Each gauge set beside a neighbor.
+        """
+        sides = self.sides(catalog, neighbors)
+
+        def written(entry: Neighbor) -> str:
+            before, after = sides.filter(col(KEY) == entry.station).to_dicts()
+            place         = before["neighbor_place"]
+            midpoint      = datetime(2026, 4, 10, tzinfo=UTC)
+            gaps          = (
+                self.hourly.filter(col(KEY) == entry.station)
+                    .with_columns(
+                        gap = (col("level_navd88") - col("neighbor_navd88")) * 100
+                    )
+                    .sort("time")
+            )
+            months = (
+                gaps.filter(col("time") >= entry.settled)
+                    .group_by_dynamic("time", every="1mo")
+                    .agg(mean=col("gap").mean())
+                    .filter(
+                        col("time") > col("time").min(),
+                        col("time") < col("time").max()
+                    )
+            )
+            far   = (col("mean") - months["mean"].median()).abs() > 3
+            apart = months.filter(far)
+            kept  = months.filter(~far)["mean"]
+            span  = timedelta(days=90)
+
+            def over(since: datetime, until: datetime) -> float:
+                return gaps.filter(
+                    col("time").is_between(since, until, closed="left")
+                )["gap"].mean()
+
+            moved = over(midpoint, midpoint + span) - over(midpoint - span, midpoint)
+            first, last = months["time"].min(), months["time"].max()
+            higher      = "higher" if moved > 0 else "lower"
+            stepped     = "drop" if before["gap"] > after["gap"] else "rise"
+            held        = abs(moved) <= 3
+
+            return (
+                f"The level after the {stepped} "
+                    f"{'holds near' if held else 'does not hold'} one height. "
+                    f"Its monthly mean "
+                    f"above {place}'s stays between {self.said(kept.min())} and "
+                    f"{self.said(kept.max())} cm from {first:%B %Y} through "
+                    f"{last:%B %Y}"
+                + (
+                    ", apart from "
+                    + Promises.listed(
+                        [
+                            f"{month:%B} at {self.said(level)} cm"
+                            for month, level in apart.select("time", "mean").iter_rows()
+                        ]
+                    )
+                    if apart.height
+                    else ""
+                )
+                + f". The 90 days after {midpoint:%Y-%m-%d} read "
+                    f"{self.said(abs(moved))} cm {higher} than "
+                    f"the 90 days before, "
+                + (
+                    f"so `changes.toml` records the one step on "
+                    f"{entry.shifted:%Y-%m-%d} and no second."
+                    if held
+                    else f"a second step `changes.toml` does not record beside the "
+                        f"one on {entry.shifted:%Y-%m-%d}."
+                )
+            )
+
+        return "\n\n".join(
+            written(entry) for entry in neighbors.neighbors if entry.shifted
+        )
+
     def sides(self, catalog: Catalog, neighbors: Neighbors) -> DataFrame:
         """
         Sets out each side of each gauge's record beside its neighbor,
@@ -1171,15 +1266,6 @@ class Comparison(ComparedTables):
             anchor: Whether the table covers the anchors or the targets.
             catalog: The station catalog naming each gauge.
         """
-        shown = [
-            ("Bias", "bias", 1),
-            ("Standard Deviation", "deviation", 1),
-            ("RMSD", "rmsd", 1),
-            ("Mean Absolute", "mean_absolute", 1),
-            ("Median", "median", 1),
-            ("MAD", "mad", 1),
-            ("Correlation", "correlation", 3)
-        ]
         products = {Level.L2: "Level 2", Level.L3: "Level 3"}
         streams  = {Temporality.FORWARD: "Forward", Temporality.REPROC: "Reprocessed"}
         gauges   = (
@@ -1198,7 +1284,7 @@ class Comparison(ComparedTables):
             Table(
                 headers = [
                     "Product", "Stream", "Gauge", "Passes", "Screened",
-                    *(header for header, _, _ in shown)
+                    *(header for header, _, _ in STATISTICS)
                 ],
                 rows = [
                     [
@@ -1212,10 +1298,10 @@ class Comparison(ComparedTables):
                                 gauge[column],
                                 digits
                             )
-                            for _, column, digits in shown
+                            for _, column, digits in STATISTICS
                         )
                     ]
-                    for gauge in gauges.to_dicts()
+                    for gauge in self.displayed(gauges)
                 ]
             )
         )

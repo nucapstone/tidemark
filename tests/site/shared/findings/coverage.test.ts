@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import shipped       from '../../../../docs/.vitepress/lib/rendered/schedule.json' with { type: 'json' }
-import { summed }    from '../../../../docs/.vitepress/lib/shared/common/columns.ts'
-import * as coverage from '../../../../docs/.vitepress/lib/shared/findings/coverage.ts'
-import * as schedule from '../../../../docs/.vitepress/lib/shared/schedule/schedule.ts'
-import * as found    from '../../../../docs/.vitepress/lib/shared/findings/traces.ts'
-import { SITE_OF }   from '../../../../docs/.vitepress/lib/shared/gauges/map/stations.ts'
+import shipped          from '../../../../docs/.vitepress/lib/rendered/schedule.json' with { type: 'json' }
+import { summed }       from '../../../../docs/.vitepress/lib/shared/common/columns.ts'
+import * as coverage    from '../../../../docs/.vitepress/lib/shared/findings/coverage.ts'
+import * as schedule    from '../../../../docs/.vitepress/lib/shared/schedule/schedule.ts'
+import * as found       from '../../../../docs/.vitepress/lib/shared/findings/traces.ts'
+import { SITE_OF }      from '../../../../docs/.vitepress/lib/shared/gauges/map/stations.ts'
+import { pastSchedule } from '../../common/findings/schedule.ts'
 
 /**
  * Every place beside each pass whose nadir track the schedule measures it
@@ -47,9 +48,10 @@ describe('the passes reaching each place', () => {
 })
 
 describe('the cycles of the orbit', () => {
-  it('runs from the first cycle to the last any pass pairs in, each pass once', () => {
+  it('runs from the first cycle to the last the schedule dates or any pass pairs in, each pass once', () => {
+    const last = Math.max(schedule.CYCLES.at(-1)!.cycle, ...found.TRACES.map(trace => trace.cycle))
     expect([coverage.CYCLES.length, coverage.CYCLES.reduce((sum, one) => sum + one.paired, 0)])
-      .toStrictEqual([Math.max(...found.TRACES.map(trace => trace.cycle)), found.TRACES.length])
+      .toStrictEqual([last, found.TRACES.length])
   })
 
   it('counts every look the schedule dates, and every look it misses', () => {
@@ -57,10 +59,13 @@ describe('the cycles of the orbit', () => {
       .toStrictEqual([LOOKED.length, LOOKED.filter(look => !look.seen).length])
   })
 
-  it('dates a cycle past the schedule one orbit after the one before it', () => {
-    const [last, past] = coverage.CYCLES.slice(coverage.SCHEDULED - 1, coverage.SCHEDULED + 1)
-    const starts       = summed(shipped.cycles.start)
-    expect(past!.start - last!.start).toBe((starts.at(-1)! - starts[0]!) / (starts.length - 1))
+  it('dates a cycle past the schedule one orbit after the one before it', async () => {
+    const starts = summed(shipped.cycles.start)
+    const cut    = await pastSchedule(
+      () => import('../../../../docs/.vitepress/lib/shared/findings/coverage.ts')
+    )
+    const [last, past] = cut.CYCLES.slice(cut.SCHEDULED - 1, cut.SCHEDULED + 1)
+    expect(past!.start).toBe(last!.start + (starts.at(-1)! - starts[0]!) / (starts.length - 1))
   })
 
   it('marks as paired in each cycle every gauge a pass the screen keeps pairs at', () => {
@@ -111,7 +116,7 @@ describe('the fate of every look due', () => {
     const held   = LOOKED.filter(look => look.seen).filter(look => firsts.has(look.station))
       .filter(look => !paired.has(`${look.station} ${schedule.cycleOf(look.time)} ${look.pass_number}`))
     const before = held.filter(look => look.time < Math.min(...firsts.get(look.station)!.map(trace => Date.parse(trace.time))))
-    expect([coverage.FATE_TOTALS.before, coverage.FATE_TOTALS.unpaired]).toStrictEqual([1159, 625])
+    expect([coverage.FATE_TOTALS.before, coverage.FATE_TOTALS.unpaired]).toStrictEqual([1159, 750])
     expect([before.length, held.length - before.length]).toStrictEqual([coverage.FATE_TOTALS.before, coverage.FATE_TOTALS.unpaired])
   })
 

@@ -8,14 +8,16 @@ each gauge.
 
 from dataclasses       import dataclass, fields, replace
 from math              import pi, sqrt
-from numpy             import argmin, argsort, column_stack, errstate, exp, full, inf, isfinite, isinf, median, nan
-from numpy             import nanmedian, nanstd, ndarray, ones_like, stack, take_along_axis, vectorize, where
+from numpy             import arange, argmin, argsort, column_stack, cumsum, diff, errstate, exp, full, inf, isfinite
+from numpy             import isinf, median, nan, nanmedian, nanstd, ndarray, ones_like, sort, stack, take_along_axis
+from numpy             import vectorize, where
 from numpy.linalg      import matrix_rank, pinv
 from numpy.random      import Generator
 from polars            import DataFrame, Series, col, struct
 from scipy.interpolate import griddata
 from scipy.spatial     import QhullError
-from scipy.stats       import median_abs_deviation
+from scipy.special     import comb
+from scipy.stats       import binom, median_abs_deviation
 from typing            import Self
 from warnings          import catch_warnings
 
@@ -52,6 +54,65 @@ def _linear(east: ndarray, heights: ndarray, north: ndarray) -> float:
         )
     except QhullError:
         return nan
+
+
+def _median_deviation(heights: ndarray) -> float:
+    """
+    Reads the standard deviation of the median of `len(heights)` samples
+    drawn with replacement, over the draws that hold a height, which is the
+    limit the standard deviation of the bootstrap's draws approaches.
+
+    Of the `k` draws, a binomial count holds a height, and their median
+    is the order statistic of rank `j = ceil(k / 2)` among the `m` sorted
+    heights, or the mean of ranks `j` and `j + 1` for even `k`. Each rank's
+    law is a binomial tail of the cumulative share of heights (Maritz
+    and Jarrett 1978), and the two ranks' joint law separates across the
+    heights, so each moment sums in one pass.
+
+    Returns:
+        The standard deviation in meters.
+    """
+    count  = len(heights)
+    values = sort(heights[isfinite(heights)])
+    held   = len(values)
+    # Centers on the middle height, since moments of heights far from zero lose digits
+    values = values - values[held // 2]
+
+    every  = arange(1, count + 1)
+    weight = binom.pmf(every, count, held / count)
+    share  = arange(held + 1) / held
+    # Counts under 1e-20 hold under 1e-17 of the weight across at most 1,000 counts
+    kept  = weight > 1e-20
+    draws = every[kept, None]
+    rank  = (draws + 1) // 2
+    even  = draws % 2 == 0
+
+    def mass(order: ndarray) -> ndarray:
+        """
+        Reads the chance that the order statistic of rank `order` among each
+        count of draws falls on each sorted height.
+        """
+        return diff(binom.sf(order - 1, draws, share), axis=-1)
+
+    lower = mass(rank)
+    upper = where(even, mass(rank + 1), lower)
+    # Pairs ranks j and j + 1 at two heights, the lower first, then at one height
+    above = (1 - share) ** (draws - rank)
+    first = comb(draws, rank) * diff(share**rank, axis=-1)
+    after = -diff(above, axis=-1)
+    cross = (
+        after * values * (cumsum(first * values, axis=-1) - first * values)
+    ).sum(axis=-1) + (lower - first * above[:, 1:]) @ values**2
+
+    mean   = (lower + upper) @ values / 2
+    moment = where(
+        even[:, 0],
+        ((lower + upper) @ values**2 + 2 * cross) / 4,
+        lower @ values**2
+    )
+    weight = weight[kept] / weight[kept].sum()
+
+    return sqrt(max(weight @ moment - (weight @ mean) ** 2, 0.0))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -94,6 +155,37 @@ class Gathered:
         return replace(
             self,
             heights = where(isfinite(self.heights), self.terms[name], nan)
+        )
+
+    def bootstrapped(self, config: PipelineConfig, rng: Generator) -> float:
+        """
+        Reads the standard deviation of the heights the resamples reduce
+        to, read exactly where the reduction is the median with no clip over
+        at most 1,000 samples, and otherwise over `config.resamples` draws
+        of `rng`. The draws leave out each resample giving no height, since
+        scipy's `bootstrap` gives no standard error once one does.
+
+        Returns:
+            The standard deviation over the resamples that give a height.
+        """
+        count = len(self.heights)
+
+        if (
+            config.reduction           is Reduction.MEDIAN
+            and config.clip_deviations is None
+            # C(1030, 515) already exceeds the largest float the exact form sums
+            and count <= 1_000
+        ):
+            return _median_deviation(self.heights)
+
+        return float(
+            nanstd(
+                self.resampled(
+                    config,
+                    rng.integers(0, count, (config.resamples, count))
+                ),
+                ddof = 1
+            )
         )
 
     def center(self, config: PipelineConfig) -> ndarray:
@@ -282,13 +374,6 @@ class Gathered:
         deviation = float(self.deviation(kept.heights))
         error = float(nanmedian(kept.errors)) if isfinite(kept.errors).any() else None
         scale = sqrt(pi / 2 / kept.independent)
-        # scipy's `bootstrap` gives no standard error once one resample gives no height
-        draws = rng.integers(
-            0,
-            len(self.heights),
-            (config.resamples, len(self.heights))
-        )
-        drawn = self.resampled(config, draws)
         row   = {
             "sample_uncertainty" : error,
             "mad"                : float(median_abs_deviation(kept.heights)),
@@ -305,7 +390,7 @@ class Gathered:
             "time_start"       : int(kept.instants.min()),
             "uncertainty_swot" : scale * error if error is not None else None,
 
-            "uncertainty_bootstrap": float(nanstd(drawn, ddof=1)) * sqrt(
+            "uncertainty_bootstrap": self.bootstrapped(config, rng) * sqrt(
                 len(self.heights) / self.independent
             ),
 

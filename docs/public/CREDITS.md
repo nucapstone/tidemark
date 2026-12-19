@@ -189,6 +189,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 - `d3-array`: Copyright 2010-2023 Mike Bostock
 - `d3-geo`: Copyright 2010-2024 Mike Bostock Copyright 2008-2012 Charles Karney
 - `d3-random`: Copyright 2010-2021 Mike Bostock
+- `internmap`: Copyright 2021 Mike Bostock
 - `vitepress`: Copyright (c) 2026 Lucide Icons and Contributors
 
 ## BSD 3-Clause License

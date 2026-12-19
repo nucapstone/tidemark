@@ -411,18 +411,13 @@ def gauges(
     catalog = Catalog.shipped()
     page    = documented("reproduce/commands#tidemark-fetch-gauges")
 
-    if unlisted := catalog.unlisted(*gauges):
-        shown.errors.print(
-            *(
-                Failure(
-                    item    = name,
-                    link    = page,
-                    problem = "not in the station catalog",
-                    remedy  = "mise run data:fetch:gauges -- GAUGE"
-                )
-                for name in unlisted
-            ),
-            Choices(names=tuple(catalog.stations[KEY]), word="Gauges")
+    if missing := catalog.unlisted(*gauges):
+        unlisted(
+            catalog = catalog,
+            link    = page,
+            missing = missing,
+            remedy  = "mise run data:fetch:gauges -- GAUGE",
+            shown   = shown
         )
         return 1
 
@@ -1188,7 +1183,9 @@ def tides(
     and exits 1 when a server refuses a request or cuts an answer short
     past the last retry, when the database answers with bytes whose digest
     differs, or when a GoMOFS file holds another instant than its name
-    reads.
+    reads. Prints a failure line for each gauge whose GoMOFS water level a
+    run reads that the station catalog does not list, over a line listing
+    the gauges it does, and exits 1 without fetching anything.
 
     Takes the settings `tidemark run` takes, so a `--heads` given here
     changes the stations whose predictions it fetches and the gauges whose
@@ -1220,14 +1217,28 @@ def tides(
     """
     shown    = screen()
     settings = config or PipelineConfig()
-    catalog  = Catalog.shipped().stations
-    database = TidalDatabase.over(config=settings)
+    catalog  = Catalog.shipped()
+    gauges   = settings.nowcasted
+    page     = documented("reproduce/commands#tidemark-fetch-tides")
+    remedy   = "mise run data:fetch:tides"
+
+    if missing := catalog.unlisted(*gauges):
+        unlisted(
+            catalog = catalog,
+            link    = page,
+            missing = missing,
+            remedy  = remedy,
+            shown   = shown
+        )
+        return 1
+
+    database = TidalDatabase.over(catalog=catalog, config=settings)
     stations = [
-        CoopsPredictions(station=station) for station in predicted(settings, catalog)
+        CoopsPredictions(station=station)
+        for station in predicted(settings, catalog.stations)
     ]
     nowcasts = [
-        GomofsNowcasts.over(settings, station, catalog)
-        for station in settings.nowcasted
+        GomofsNowcasts.over(settings, station, catalog.stations) for station in gauges
     ]
     looks = Schedule.shipped().looks if nowcasts else None
 
@@ -1244,9 +1255,9 @@ def tides(
         shown.errors.print(
             Failure(
                 item    = "the tides each gauge's head reads",
-                link    = documented("reproduce/commands#tidemark-fetch-tides"),
+                link    = page,
                 problem = str(error),
-                remedy  = "mise run data:fetch:tides"
+                remedy  = remedy
             )
         )
         return 1
@@ -1264,3 +1275,29 @@ def tides(
     )
 
     return 0
+
+
+def unlisted(
+    catalog : Catalog,
+    missing : Sequence[str],
+    shown   : Screen,
+    *,
+    link    : str,
+    remedy  : str
+):
+    """
+    Prints one failure for each gauge in `missing`, followed by the keys the
+    station `catalog` lists.
+    """
+    shown.errors.print(
+        *(
+            Failure(
+                item    = name,
+                link    = link,
+                problem = "not in the station catalog",
+                remedy  = remedy
+            )
+            for name in missing
+        ),
+        Choices(names=tuple(catalog.stations[KEY]), word="Gauges")
+    )

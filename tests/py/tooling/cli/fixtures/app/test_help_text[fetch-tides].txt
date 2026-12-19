@@ -23,7 +23,9 @@ Closes on Fetched or Kept beside data/gauges/, over a ledger naming the cut's
 nodes, each station's years, and each gauge's hours, and exits 1 when a server  
 refuses a request or cuts an answer short past the last retry, when the database
 answers with bytes whose digest differs, or when a GoMOFS file holds another    
-instant than its name reads.                                                    
+instant than its name reads. Prints a failure line for each gauge whose GoMOFS  
+water level a run reads that the station catalog does not list, over a line     
+listing the gauges it does, and exits 1 without fetching anything.              
 
 Takes the settings tidemark run takes, so a --heads given here changes the      
 stations whose predictions it fetches and the gauges whose GoMOFS fields it     
@@ -118,15 +120,19 @@ and the fields to.
 │ --heads FROZENDICT[STR,      The head of each gauge whose pixels see other   │
 │   HEAD]                      water than the gauge does, by its key in the    │
 │                              station catalog, added to the gauge's level at  │
-│                              each pass, every other gauge's level standing   │
-│                              as it reads. The default sets Seavey Island,    │
-│                              which sits up the Piscataqua from the river     │
-│                              mouth its pixels see, on NOAA's predicted tide  │
-│                              at Fort Point, 8423898, a harmonic station NOAA │
-│                              removed in April 2020 whose constants, a vector │
-│                              average over 2008 to 2016, it still publishes,  │
-│                              at the mouth. [default: {NWLON_8419870 =        │
-│                              {source = "noaa", station = "8423898"}}]        │
+│                              each pass in the matchup, and so in the median  │
+│                              residuals the network fit's baseline and curves │
+│                              take, every other gauge's level standing as it  │
+│                              reads, whereas the network fit's elevations     │
+│                              read each level without its head. The default   │
+│                              sets Seavey Island, which sits up the           │
+│                              Piscataqua from the river mouth its pixels see, │
+│                              on NOAA's predicted tide at Fort Point,         │
+│                              8423898, a harmonic station NOAA removed in     │
+│                              April 2020 whose constants, a vector average    │
+│                              over 2008 to 2016, it still publishes, at the   │
+│                              mouth. [default: {NWLON_8419870 = {source =     │
+│                              "noaa", station = "8423898"}}]                  │
 │ --height CHOICE              The sea surface height a selection reads from a │
 │                              Level 2 file, by default tide_free_height, the  │
 │                              water surface elevation rebuilt from            │
@@ -253,12 +259,14 @@ and the fields to.
 │                              from mean lower low water. [choices: ellipsoid, │
 │                              navd88] [default: navd88]                       │
 │ --resamples INT              The resamples the bootstrap draws of each       │
-│                              pass's samples, and of the whole passes on      │
-│                              either side of a known change for a jump's      │
-│                              interval, and of whole days for each term of    │
-│                              the air temperature fit, 1,000 by default and   │
-│                              at least 2, since the standard error of one     │
-│                              resample is undefined. [default: 1000]          │
+│                              pass's samples, of the whole passes on either   │
+│                              side of a known change for a jump's interval,   │
+│                              and of whole days for each term of the air      │
+│                              temperature fit, 1,000 by default and at least  │
+│                              2, since the standard error of one resample is  │
+│                              undefined. A pass of at most 1,000 samples      │
+│                              under the median with no clip draws none, since │
+│                              its bootstrap is read exactly. [default: 1000]  │
 │ --scored-anchors STR...      The anchors a setting of the height is scored   │
 │                              on, each held out in turn and the setting       │
 │                              chosen on the rest, by default the five NOAA    │

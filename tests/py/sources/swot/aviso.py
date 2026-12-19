@@ -581,11 +581,13 @@ def test_the_samples_manifest_names_every_definition_a_read_of_any_level_runs(
 ):
     """
     Asserts that `Sampling.definitions` names exactly the `tidemark`
-    functions staging a part of each file calls, a Level 2 Expert part,
-    a Level 2 Unsmoothed part joining the Expert part of its pass, and a
-    Level 3 part, beside the class holding each method among them and each
-    class the samples schema or a fetch record inherits, so a read calling a
-    function the list leaves out fails here.
+    functions staging a part of each file calls, a Level 2 Expert part, a
+    Level 2 Unsmoothed part joining the Expert part of its pass, and a Level
+    3 part, beside the class holding each method among them and each class
+    the samples schema or a fetch record inherits, and the functions a read
+    calls only on a reach's first read or for a position within a relative
+    `Reach.TOLERANCE` of `meters`, so a read calling a function the list
+    leaves out fails here.
     """
     found                 = AvisoPass.named(aviso_path(52, 270))
     served[found.address] = remote([43.63, 43.65, 43.67])
@@ -637,6 +639,9 @@ def test_the_samples_manifest_names_every_definition_a_read_of_any_level_runs(
 
     assert {
         *called,
+        "tidemark.analysis.geodesy.sphere:Position.separation",
+        "tidemark.sources.swot.schemas:Reach.distances",
+        "tidemark.sources.swot.schemas:Reach.tree",
         *declared,
         *(name.rpartition(".")[0] for name in called if "." in name.partition(":")[2])
     } == set(Sampling.definitions)
@@ -1213,9 +1218,14 @@ def test_the_statement_of_modifications_names_each_variable_added(
 ):
     """
     Asserts that the statement of a part's modifications names the variable
-    `name` that `AvisoSubset.added` declares.
+    `name` that `AvisoSubset.added` declares in a sentence naming the fetch
+    as the command that adds it, and that the credit names no pack as one.
     """
-    assert f"`{name}`" in AvisoSubset(reach=reach).declared.modified
+    modified = AvisoSubset(reach=reach).declared.modified
+    sentence = next(each for each in modified.split(". ") if f"`{name}`" in each)
+
+    assert sentence.startswith("`tidemark fetch swot l3`")
+    assert "`tidemark pack`" not in AvisoSubset.credit.cut
 
 
 @mark.usefixtures("release", "saved", "shore", "threaded", "unstrided")

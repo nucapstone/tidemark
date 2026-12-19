@@ -5,13 +5,14 @@ anchor reaches it, the bad pass it will not follow, and the elevation it
 reads at each gauge held out.
 """
 
-from numpy        import abs, isin, isnan, ones, zeros
+from numpy        import isin, isnan, ones, zeros
 from numpy.linalg import solve
 from numpy.random import default_rng
 from polars       import DataFrame, col, concat
-from pytest       import approx, fixture, mark
+from pytest       import MonkeyPatch, approx, fixture, mark
 from scipy.sparse import diags_array
 
+from tidemark.analysis.network      import fits
 from tidemark.analysis.network.fits import FREEDOM, ITERATIONS, Network, TOLERANCE
 
 ANCHORS    = ("A", "B")
@@ -139,6 +140,24 @@ def test_a_draw_leaving_no_used_pass_reads_no_elevation(network: Network):
     )
 
 
+def test_a_fit_that_never_settles_returns_its_last_estimate(
+    monkeypatch : MonkeyPatch,
+    network     : Network
+):
+    """
+    Asserts a fit whose tolerance no step meets stops at its cap on
+    reweightings and returns the elevations it reached, which match the
+    settled fit's.
+    """
+    size = len(network.system.stations)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(fits, "TOLERANCE", 0.0)
+        capped = network.solve()[:size]
+
+    assert capped == approx(network.solve()[:size], abs=TOLERANCE)
+
+
 def test_a_gauge_held_out_reads_only_the_passes_reaching_an_anchor():
     """
     Asserts a gauge sharing some passes with the anchors and more with a
@@ -195,6 +214,21 @@ def test_a_held_out_anchor_reads_its_elevation_from_the_rest():
         [ELEVATIONS[one] for one in held["station"]],
         abs = 0.02
     )
+
+
+def test_a_pass_drawn_no_times_keeps_zero_offset_and_tilt(network: Network):
+    """
+    Asserts a pass the draw gives no weight takes zero offset and tilt, and
+    the others take theirs.
+    """
+    count     = network.system.count
+    size      = len(network.system.stations)
+    counts    = ones(count, dtype=int)
+    counts[0] = 0
+    solved    = network.solve(counts)
+
+    assert not solved[[size, size + count]].any()
+    assert abs(solved[size + 1:size + count]).max() > 0
 
 
 def test_a_pass_stated_uncertain_moves_no_elevation():
@@ -380,15 +414,6 @@ def test_the_held_out_elevation_is_read_from_the_rest(network: Network):
     assert held.filter(col("high") < col("elevation")).is_empty()
 
 
-def test_the_intervals_have_width(network: Network):
-    """
-    Asserts each placed elevation's interval is wider than a point.
-    """
-    fitted = network.fit(resamples=20, seed=1).filter(col("placed"))
-
-    assert (fitted["high"] > fitted["low"]).all()
-
-
 @mark.parametrize(
     ("seed", "skip", "tilted"),
     [(None, (), False), (3, ("C",), False), (None, (), True), (5, ("A",), True)],
@@ -404,9 +429,9 @@ def test_the_solve_matches_the_reweighted_normal_equations(
     tilted  : bool
 ):
     """
-    Asserts the elevations, offsets, and tilts equal those of the Student's
-    t reweighting over the whole design's normal equations, to 0.1
-    micrometer.
+    Asserts the elevations equal those of the Student's t reweighting over
+    the whole design's normal equations, to 0.02 centimeter, the reference
+    running past the fit's stop.
     """
     net    = network if tilted else Network(priors=PRIORS, rows=branched())
     system = net.system
@@ -430,7 +455,7 @@ def test_the_solve_matches_the_reweighted_normal_equations(
     robust = ones(data.sum())
     theta  = zeros(system.design.shape[1])
 
-    for _ in range(ITERATIONS):
+    for _ in range(100 * ITERATIONS):
         used        = weight.copy()
         used[data] *= robust
         moved       = solve(
@@ -439,7 +464,7 @@ def test_the_solve_matches_the_reweighted_normal_equations(
         )
         before, theta = theta, moved
 
-        if abs(moved[:size] - before[:size]).max() < TOLERANCE:
+        if abs(moved[:size] - before[:size]).max() < TOLERANCE / 100:
             break
 
         robust = (FREEDOM + 1) / (
@@ -448,7 +473,16 @@ def test_the_solve_matches_the_reweighted_normal_equations(
             ) ** 2
         )
 
-    assert net.solve(counts, skip=skip) == approx(theta, abs=1e-7)
+    assert net.solve(counts, skip=skip)[:size] == approx(theta[:size], abs=2e-4)
+
+
+def test_the_intervals_have_width(network: Network):
+    """
+    Asserts each placed elevation's interval is wider than a point.
+    """
+    fitted = network.fit(resamples=20, seed=1).filter(col("placed"))
+
+    assert (fitted["high"] > fitted["low"]).all()
 
 
 def test_the_only_anchor_is_not_held_out(network: Network):

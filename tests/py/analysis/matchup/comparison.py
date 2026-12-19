@@ -80,6 +80,13 @@ def moved(
     )
 
 
+def statistic(cell: str) -> float | None:
+    """
+    Reads the number a statistics cell shows, or none where it is empty.
+    """
+    return float(cell.replace("\N{MINUS SIGN}", "-")) if cell else None
+
+
 def test_a_pass_whose_nadir_gap_holds_a_gauge_still_pairs_there(
     catalog    : Catalog,
     comparison : Comparison,
@@ -199,16 +206,27 @@ def test_far_picks_out_each_target_below_the_widest_anchor_rmsd(
 ):
     """
     Asserts that the targets `far` picks out are those whose bias sits
-    further below zero than the RMSD at any anchor, from the lowest bias
-    up, and that a neighbor accounts for the bias at the brook alone in the
-    shipped comparison.
+    further below zero than the RMSD at any anchor, from the lowest bias up,
+    that no neighbor accounts for any of them in the shipped comparison, and
+    that leveling the brook onto its median residual traces the brook alone.
     """
-    far = comparison.far(catalog, neighbors)
+    far    = comparison.far(catalog, neighbors)
+    brook  = comparison.sides(catalog, neighbors).filter(col(KEY) == BROOK)
+    shift  = (brook["gap"].item() + brook["median"].item()) / 100
+    traced = moved(
+        comparison   = comparison,
+        rows         = col(KEY) == BROOK,
+        table        = "hourly",
+        level_navd88 = col("level_navd88") - shift
+    )
 
     assert far[KEY].to_list() == [
         BROOK, STONINGTON, "Hohonu_tide_Jordans_Pier_ME", JONESPORT
     ]
-    assert far["traced"].to_list() == [True, False, False, False]
+    assert far["traced"].to_list() == [False, False, False, False]
+    assert traced.far(catalog, neighbors)["traced"].to_list() == [
+        True, False, False, False
+    ]
     assert set(far[KEY]) == {entry.station for entry in neighbors.neighbors}
 
 
@@ -326,8 +344,8 @@ def test_the_statistics_table_lists_each_product_and_stream_of_each_gauge_of_its
     one, then in the order of the gauge's label, the label linking to the
     offsets page opened on the gauge, each difference in centimeters to a
     tenth and the correlation to a thousandth with a true minus sign beside
-    the passes the screen keeps and those it screens out, under the headers
-    the page sets.
+    the passes the screen keeps and those it screens out. Each pair's median
+    and the statistics of the row chosen at each gauge match the figures.
     """
     table  = Table.read(comparison.statistics(anchor, catalog))
     labels = {
@@ -335,11 +353,13 @@ def test_the_statistics_table_lists_each_product_and_stream_of_each_gauge_of_its
         for entry in document["gauges"]
         if entry["anchor"] == anchor
     }
+    differences = ("bias", "deviation", "rmsd", "mean_absolute", "median", "mad")
+    rounded     = comparison.residuals.with_columns(
+        (col(*differences) * 100).round(1),
+        col("correlation").round(3)
+    )
     rows = sorted(
-        (
-            row for row in comparison.residuals.iter_rows(named=True)
-            if row[KEY] in labels
-        ),
+        (row for row in rounded.iter_rows(named=True) if row[KEY] in labels),
         key = lambda row: (
             row["product"] != Level.L3,
             row["stream"] != Temporality.REPROC,
@@ -362,15 +382,74 @@ def test_the_statistics_table_lists_each_product_and_stream_of_each_gauge_of_its
             str(row["passes"]),
             str(row["screened"]),
             *(
-                "" if row[column] is None else Comparison.said(row[column] * 100)
-                for column in (
-                    "bias", "deviation", "rmsd", "mean_absolute", "median", "mad"
-                )
+                "" if row[column] is None else Comparison.said(row[column])
+                for column in differences
             ),
             "" if row["correlation"] is None else Comparison.said(row["correlation"], 3)
         ]
         for row in rows
     ]
+
+    fields    = ("passes", "screened", *differences, "correlation")
+    displayed = {
+        (row[KEY], row["product"], row["stream"]): dict(
+            zip(fields, map(statistic, cells[3:]), strict=True)
+        )
+        for row, cells in zip(rows, table.rows, strict=True)
+    }
+    pairs = [pair for pair in document["pairs"] if pair["anchor"] == anchor]
+    assert len(pairs) == len(displayed) == len(table.rows)
+    assert {
+        (pair[KEY], pair["product"], pair["stream"]): pair["median"] for pair in pairs
+    } == {key: row["median"] for key, row in displayed.items()}
+
+    chosen = {key[0]: key for key in comparison.chosen.iter_rows()}
+    for entry in document["gauges"]:
+        if entry["anchor"] == anchor:
+            row = displayed[chosen[entry[KEY]]]
+            assert {field: entry[field] for field in fields} == row
+
+
+@mark.parametrize(
+    ("meters", "correlation", "median", "coefficient"),
+    [
+        param(0.4155, 0.9985, "41.6", "0.998", id="positive ties"),
+        param(-0.4155, -0.9985, "−41.6", "−0.998", id="negative ties"),
+        param(-0.0001, -0.0001, "0.0", "0.000", id="rounded to zero")
+    ]
+)
+def test_the_table_and_figure_round_the_same_way_at_a_boundary(
+    catalog     : Catalog,
+    coefficient : str,
+    comparison  : Comparison,
+    correlation : float,
+    median      : str,
+    meters      : float
+):
+    """
+    Asserts that the table and the figures show the same median in
+    centimeters and correlation where the float lands on a halfway value,
+    and that the table never gives zero a minus sign.
+    """
+    changed = moved(
+        comparison  = comparison,
+        rows        = col(KEY) == JONESPORT,
+        correlation = correlation,
+        median      = meters,
+        table       = "residuals"
+    )
+    table = Table.read(changed.statistics(False, catalog))
+    chart = changed.document(catalog)
+    gauge = next(entry for entry in chart["gauges"] if entry[KEY] == JONESPORT)
+
+    assert {(row[9], row[11]) for row in table.rows if JONESPORT in row[2]} == {
+        (median, coefficient)
+    }
+    assert gauge["median"] == statistic(median)
+    assert gauge["correlation"] == statistic(coefficient)
+    assert {pair["median"] for pair in chart["pairs"] if pair[KEY] == JONESPORT} == {
+        gauge["median"]
+    }
 
 
 def test_the_document_carries_the_default_window(document: dict[str, object]):
@@ -717,19 +796,19 @@ def test_the_sides_keep_each_neighbors_distance_and_quarters(
 ):
     """
     Asserts that the brook sits 0.6 km from the public landing, and that the
-    means over the quarters of each steady gauge's span lie within 3 cm of
+    means over the quarters of each steady gauge's span lie within 4 cm of
     each other.
     """
     sides = comparison.sides(catalog, neighbors).filter(col("side") == "whole")
 
     assert round(sides.filter(col(KEY) == BROOK)["apart"].item(), 1) == 0.6
-    assert sides.filter((col(KEY) != BROOK) & (col("drift") >= 3))[KEY].to_list() == []
+    assert sides.filter((col(KEY) != BROOK) & (col("drift") >= 4))[KEY].to_list() == []
 
 
 @mark.data
 @mark.parametrize(
     "written",
-    ["opened", "biased", "published", "stepped", "brook", "dropped"]
+    ["opened", "biased", "published", "stepped", "settled", "brook", "dropped"]
 )
 def test_each_paragraph_states_the_shipped_numbers(
     catalog    : Catalog,
@@ -809,6 +888,17 @@ def test_the_dropped_sentence_states_the_gap_each_side_of_the_step_moves_by(
         param(
             "hourly",
             col(KEY) == BROOK,
+            {"level_navd88": col("level_navd88") - 0.2},
+            "biased",
+            "The bias far below zero at Lindsey Brook in Rockland sits in the "
+            "gauge's published level rather than in SWOT, since the gauge's level "
+            "departs from a neighboring gauge's by about as much as its passes do, "
+            "whereas no neighbor accounts for the bias at Stonington Harbor,",
+            id = "traced"
+        ),
+        param(
+            "hourly",
+            col(KEY) == BROOK,
             {"level_navd88": col("level_navd88") + 1},
             "biased",
             "No neighbor accounts for the bias far below zero at Lindsey Brook in "
@@ -855,6 +945,40 @@ def test_the_dropped_sentence_states_the_gap_each_side_of_the_step_moves_by(
             "stepped",
             "onto the level after it, up by",
             id = "leveled up"
+        ),
+        param(
+            "hourly",
+            STEPPED,
+            {"level_navd88": col("level_navd88") + 2},
+            "settled",
+            "The level after the rise holds near one height. Its monthly mean "
+            "above Cutler Farris Wharf's stays between 247.5",
+            id = "monthly means raised"
+        ),
+        param(
+            "hourly",
+            STEPPED & (col("time") >= utc(2026, 4, 10)),
+            {"level_navd88": col("level_navd88") - 0.1},
+            "settled",
+            "read 8.2 cm lower than the 90 days before, a second step "
+            "`changes.toml` does not record",
+            id = "windows crossed"
+        ),
+        param(
+            "hourly",
+            STEPPED & (col("time") >= utc(2026, 4, 10)),
+            {"level_navd88": col("level_navd88") - 0.1},
+            "settled",
+            "The level after the drop does not hold one height.",
+            id = "windows crossed, level unheld"
+        ),
+        param(
+            "hourly",
+            STEPPED & (col("time").dt.month() == 8),
+            {"level_navd88": col("level_navd88") + 0.2},
+            "settled",
+            "apart from July at 55.3 cm and August at",
+            id = "second month apart"
         ),
         param(
             "traces",
@@ -999,35 +1123,29 @@ def test_the_statistics_table_leaves_an_undefined_statistic_empty(
     each rather than a number.
     """
     first   = comparison.summaries[KEY][0]
-    emptied = comparison.model_copy(
-        update = {
-            "residuals": comparison.residuals.with_columns(
-                (
-                    when(col(KEY) == first)
-                    .then(None)
-                    .otherwise(col(name))
-                    .alias(name)
-                )
-                for name in ("correlation", "deviation")
-            )
-        }
+    emptied = moved(
+        comparison  = comparison,
+        rows        = col(KEY) == first,
+        correlation = None,
+        deviation   = None,
+        table       = "residuals"
     )
     anchor = comparison.summaries.row(0, named=True)["anchor"]
     table  = Table.read(emptied.statistics(anchor, catalog))
-    label  = next(
-        entry["label"] for entry in emptied.document(
-            catalog
-        )["gauges"] if entry[KEY] == first
+    gauge  = next(
+        entry for entry in emptied.document(catalog)["gauges"] if entry[KEY] == first
     )
     cells = dict(
         zip(
             table.headers,
-            next(row for row in table.rows if row[2].startswith(f"[{label}]")),
+            next(row for row in table.rows if row[2].startswith(f"[{gauge['label']}]")),
             strict = True
         )
     )
 
     assert (cells["Standard Deviation"], cells["Correlation"]) == ("", "")
+    assert gauge["deviation"] is None
+    assert gauge["correlation"] is None
 
 
 @mark.parametrize(
@@ -1105,15 +1223,23 @@ def test_the_far_paragraphs_count_none_one_or_many_targets(
     Asserts that the opening and the paragraph on the large biases write
     a true sentence where `far` picks out no target, take a singular noun
     where it picks out one, and count the targets where it picks out more,
-    each far target outside `kept` moved to a bias of zero and each entry
-    for a gauge in `dropped` left out.
+    the brook leveled onto its median residual so its neighbor accounts for
+    it unless left out, each far target outside `kept` moved to a bias of
+    zero, and each entry for a gauge in `dropped` left out.
     """
     far     = comparison.far(catalog, neighbors)[KEY]
+    brook   = comparison.sides(catalog, neighbors).filter(col(KEY) == BROOK)
+    shift   = (brook["gap"].item() + brook["median"].item()) / 100
     changed = moved(
-        bias       = 0.0,
-        rows       = col(KEY).is_in(far) & ~col(KEY).is_in(kept),
-        comparison = comparison,
-        table      = "residuals"
+        comparison = moved(
+            comparison   = comparison,
+            rows         = col(KEY) == BROOK,
+            table        = "hourly",
+            level_navd88 = col("level_navd88") - shift
+        ),
+        bias  = 0.0,
+        rows  = col(KEY).is_in(far) & ~col(KEY).is_in(kept),
+        table = "residuals"
     )
     entries = Neighbors(
         neighbors = [

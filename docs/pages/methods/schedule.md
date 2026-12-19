@@ -39,37 +39,37 @@ Data from
 
 | **Gauge** | **Covered By** | **In the Gap Of** |
 |---|---|---|
-| Apprenticeshop, Rockland, ME | 242 at 40.8 km right, 7 at 45.3 km left, 313 at 50.0 km right, 548 at 54.6 km left | None |
-| Back River Bridge, Arrowsic, ME | None | 548 at 3.8 km right, 313 at 5.8 km right |
-| Bar Harbor | 7 at 16.6 km right, 242 at 36.8 km left, 520 at 57.9 km right | None |
-| Bowdoinham, ME | None | 313 at 8.1 km left, 548 at 9.1 km right |
-| Cape Neddick River at Shore Road, York, ME | 313 at 41.5 km left, 35 at 55.5 km right | 270 at 9.3 km left |
-| Chebeague Island, ME | 313 at 18.1 km left, 548 at 35.2 km right | None |
+| Apprenticeshop, Rockland, ME | 242 at 40.8 km right, 7 at 45.3 km left, 313 at 49.9 km right, 548 at 54.6 km left | None |
+| Back River Bridge, Arrowsic, ME | None | 548 at 3.9 km right, 313 at 5.7 km right |
+| Bar Harbor | 7 at 16.5 km right, 242 at 36.8 km left, 520 at 58.0 km right | None |
+| Bowdoinham, ME | None | 313 at 8.2 km left, 548 at 9.1 km right |
+| Cape Neddick River at Shore Road, York, ME | 313 at 41.5 km left, 35 at 55.4 km right | 270 at 9.3 km left |
+| Chebeague Island, ME | 313 at 18.2 km left, 548 at 35.2 km right | None |
 | Cutler Farris Wharf | 520 at 25.8 km left | 285 at 9.2 km left |
 | Damariscotta River, East Boothbay, ME | 548 at 11.1 km left, 313 at 20.0 km right | None |
 | Department of Marine Resources, Boothbay Harbor, ME | 313 at 16.2 km right | 548 at 6.1 km left |
-| Eastport | 214 at 44.0 km right, 520 at 50.0 km left | 285 at 1.2 km right |
+| Eastport | 214 at 44.0 km right, 520 at 49.9 km left | 285 at 1.2 km right |
 | Fore River, Portland, ME | 313 at 31.0 km left, 270 at 45.1 km left, 548 at 51.0 km right | None |
 | Fort Popham, Phippsburg, ME | None | 313 at 7.4 km right, 548 at 7.5 km right |
-| GMRI Pier, Portland, ME | 313 at 26.4 km left, 548 at 47.0 km right, 270 at 49.2 km left | None |
-| Jordan's Pier, Milbridge, ME | 520 at 27.7 km right, 7 at 39.9 km right, 285 at 54.8 km left | None |
+| GMRI Pier, Portland, ME | 313 at 26.4 km left, 548 at 47.0 km right, 270 at 49.1 km left | None |
+| Jordan's Pier, Milbridge, ME | 520 at 27.8 km right, 7 at 39.8 km right, 285 at 54.8 km left | None |
 | Kennebec River at Calumet Bridge at Augusta, ME | None | 313 at 7.2 km left, 548 at 9.1 km left |
-| Kennebec River at Gardiner, ME | None | 313 at 4.5 km left, 548 at 6.8 km left |
+| Kennebec River at Gardiner, ME | None | 313 at 4.6 km left, 548 at 6.8 km left |
 | Kennebec River at Hallowell, ME | None | 548 at 6.9 km left, 313 at 7.6 km left |
 | Kennebunkport, ME | 270 at 24.0 km left, 313 at 35.4 km left | None |
-| Lindsey Brook, Rockland, Maine | 242 at 41.0 km right, 7 at 45.4 km left, 313 at 49.9 km right, 548 at 54.4 km left | None |
+| Lindsey Brook, Rockland, Maine | 242 at 41.0 km right, 7 at 45.4 km left, 313 at 49.8 km right, 548 at 54.4 km left | None |
 | Machias, ME | 285 at 29.3 km left | 520 at 9.2 km left |
 | Maine Maritime Museum, Bath, Maine | None | 313 at 1.2 km right, 548 at 6.0 km right |
-| Port Clyde, St. George, ME | 548 at 38.0 km left, 313 at 43.3 km right, 7 at 52.3 km left, 242 at 57.7 km right | None |
-| Portland | 313 at 25.7 km left, 548 at 46.0 km right, 270 at 50.2 km left | None |
+| Port Clyde, St. George, ME | 548 at 38.0 km left, 313 at 43.2 km right, 7 at 52.4 km left, 242 at 57.7 km right | None |
+| Portland | 313 at 25.8 km left, 548 at 46.0 km right, 270 at 50.2 km left | None |
 | Rockland Public Landing, Rockland, ME | 242 at 40.9 km right, 7 at 45.1 km left, 313 at 50.2 km right, 548 at 54.5 km left | None |
 | Saco River at Camp Ellis near Saco, ME | 313 at 31.2 km left, 270 at 34.2 km left | None |
 | Scarborough River, ME | 313 at 29.7 km left, 270 at 40.1 km left, 548 at 56.2 km right | None |
-| Seavey Island | 35 at 47.8 km right, 313 at 49.3 km left | 270 at 4.3 km right |
-| Stonington Harbor, ME | 7 at 12.1 km left | 242 at 5.1 km right |
-| Town Pier, Jonesport, ME | 285 at 35.2 km left, 7 at 59.3 km right | 520 at 7.2 km right |
+| Seavey Island | 35 at 47.8 km right, 313 at 49.4 km left | 270 at 4.4 km right |
+| Stonington Harbor, ME | 7 at 12.2 km left | 242 at 5.1 km right |
+| Town Pier, Jonesport, ME | 285 at 35.3 km left, 7 at 59.3 km right | 520 at 7.3 km right |
 | Verona Bridge, Bucksport, ME | 7 at 33.2 km left | 242 at 3.1 km right |
-| Wells | 270 at 16.1 km left, 313 at 41.7 km left, 35 at 55.1 km right | None |
+| Wells | 270 at 16.1 km left, 313 at 41.7 km left, 35 at 55.0 km right | None |
 
 <!-- /tidemark-schedule-sides -->
 
@@ -93,30 +93,30 @@ Across the fetched passes, the repeat period comes to 20.86 days, and every look
 
 | **Gauge** | **Pass Numbers** | **Due** | **Held** | **Per Cycle** |
 |---|---|---|---|---|
-| Apprenticeshop, Rockland, ME | 7, 242, 313, 548 | 225 | 216 | 3.79 |
-| Bar Harbor | 7, 242, 520 | 169 | 163 | 2.86 |
-| Cape Neddick River at Shore Road, York, ME | 35, 313 | 112 | 109 | 1.91 |
-| Chebeague Island, ME | 313, 548 | 112 | 107 | 1.88 |
-| Cutler Farris Wharf | 520 | 56 | 54 | 0.95 |
-| Damariscotta River, East Boothbay, ME | 313, 548 | 112 | 107 | 1.88 |
-| Department of Marine Resources, Boothbay Harbor, ME | 313 | 56 | 54 | 0.95 |
-| Eastport | 214, 520 | 113 | 110 | 1.93 |
-| Fore River, Portland, ME | 270, 313, 548 | 168 | 161 | 2.82 |
-| GMRI Pier, Portland, ME | 270, 313, 548 | 168 | 161 | 2.82 |
-| Jordan's Pier, Milbridge, ME | 7, 285, 520 | 168 | 159 | 2.79 |
-| Kennebunkport, ME | 270, 313 | 112 | 108 | 1.89 |
-| Lindsey Brook, Rockland, Maine | 7, 242, 313, 548 | 225 | 216 | 3.79 |
-| Machias, ME | 285 | 56 | 51 | 0.89 |
-| Port Clyde, St. George, ME | 7, 242, 313, 548 | 224 | 215 | 3.79 |
-| Portland | 270, 313, 548 | 168 | 161 | 2.82 |
-| Rockland Public Landing, Rockland, ME | 7, 242, 313, 548 | 225 | 216 | 3.79 |
-| Saco River at Camp Ellis near Saco, ME | 270, 313 | 112 | 108 | 1.89 |
-| Scarborough River, ME | 270, 313, 548 | 168 | 161 | 2.82 |
-| Seavey Island | 35, 313 | 112 | 109 | 1.91 |
-| Stonington Harbor, ME | 7 | 56 | 54 | 0.95 |
-| Town Pier, Jonesport, ME | 7, 285 | 112 | 105 | 1.84 |
-| Verona Bridge, Bucksport, ME | 7 | 56 | 54 | 0.95 |
-| Wells | 35, 270, 313 | 168 | 163 | 2.86 |
+| Apprenticeshop, Rockland, ME | 7, 242, 313, 548 | 238 | 229 | 3.82 |
+| Bar Harbor | 7, 242, 520 | 178 | 172 | 2.87 |
+| Cape Neddick River at Shore Road, York, ME | 35, 313 | 119 | 115 | 1.92 |
+| Chebeague Island, ME | 313, 548 | 119 | 114 | 1.90 |
+| Cutler Farris Wharf | 520 | 59 | 57 | 0.95 |
+| Damariscotta River, East Boothbay, ME | 313, 548 | 119 | 114 | 1.90 |
+| Department of Marine Resources, Boothbay Harbor, ME | 313 | 60 | 58 | 0.97 |
+| Eastport | 214, 520 | 119 | 116 | 1.93 |
+| Fore River, Portland, ME | 270, 313, 548 | 179 | 172 | 2.87 |
+| GMRI Pier, Portland, ME | 270, 313, 548 | 179 | 172 | 2.87 |
+| Jordan's Pier, Milbridge, ME | 7, 285, 520 | 178 | 169 | 2.82 |
+| Kennebunkport, ME | 270, 313 | 120 | 116 | 1.93 |
+| Lindsey Brook, Rockland, Maine | 7, 242, 313, 548 | 238 | 229 | 3.82 |
+| Machias, ME | 285 | 60 | 55 | 0.92 |
+| Port Clyde, St. George, ME | 7, 242, 313, 548 | 238 | 229 | 3.82 |
+| Portland | 270, 313, 548 | 179 | 172 | 2.87 |
+| Rockland Public Landing, Rockland, ME | 7, 242, 313, 548 | 238 | 229 | 3.82 |
+| Saco River at Camp Ellis near Saco, ME | 270, 313 | 120 | 116 | 1.93 |
+| Scarborough River, ME | 270, 313, 548 | 179 | 172 | 2.87 |
+| Seavey Island | 35, 313 | 119 | 115 | 1.92 |
+| Stonington Harbor, ME | 7 | 59 | 57 | 0.95 |
+| Town Pier, Jonesport, ME | 7, 285 | 119 | 112 | 1.87 |
+| Verona Bridge, Bucksport, ME | 7 | 59 | 57 | 0.95 |
+| Wells | 35, 270, 313 | 179 | 173 | 2.88 |
 
 <!-- /tidemark-schedule-looks -->
 

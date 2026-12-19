@@ -5,24 +5,20 @@ with and without its last correction, the gauge's median taken out of each
 product, the samples the coast setting admits, a gauge holding no sample,
 the good band the spreads pool, the summary `summarized` gives and the
 passes and rows it leaves out, the Expert medians each Level 3 sample takes
-from its pass, the passes the screen sets aside at a gauge, and the memory
-reading every gauge's samples one gauge at a time holds, and the heads of
-its own passes a gauge the heads setting names takes.
+from its pass, the passes the screen sets aside at a gauge, the samples each
+gauge reads, and the heads of its own passes a gauge the heads setting names
+takes.
 """
 
-from collections.abc import Iterator
-from common.matchup  import BATH, HEADLESS, Measuring, TERMS, UNSCREENED, sampled
-from common.peaks    import crowded, growth, held, read
-from common.series   import utc
-from contextlib      import AbstractContextManager
-from datetime        import timedelta
-from functools       import partial
-from numpy.random    import default_rng
-from pathlib         import Path
-from polars          import DataFrame, Float32, lit, read_parquet_schema
-from pytest          import MonkeyPatch, TempPathFactory, approx, fixture, mark, param
-from tempfile        import TemporaryDirectory
-from types           import SimpleNamespace
+from common.matchup import BATH, HEADLESS, Measuring, TERMS, UNSCREENED, sampled
+from common.series  import utc
+from datetime       import timedelta
+from functools      import partial
+from numpy.random   import default_rng
+from pathlib        import Path
+from polars         import DataFrame, Float32, lit
+from pytest         import MonkeyPatch, approx, mark, param
+from types          import SimpleNamespace
 
 from tidemark.analysis.matchup.measures import Measure, corrections, summarized, surfaced
 from tidemark.analysis.pipeline.config  import Head, HeadSource, Height, Level, PipelineConfig
@@ -30,95 +26,87 @@ from tidemark.sources.gauges.frames     import KEY
 from tidemark.sources.gauges.ratings    import Rating, Ratings, Tier
 from tidemark.sources.gauges.series     import ErddapSeries, GaugeSeries
 from tidemark.sources.storage.store     import Snapshot
+from tidemark.sources.swot.frames       import SampleSchema
 
 pytestmark = mark.reads("src/tidemark")
 
-BOUND = 0.85
 SOLID = 0.002 * 0.4746501
 WELLS = "Hohonu_tide_Wells_ME"
 """
-`BOUND` is the largest share of what a read holding the samples near 160
-gauges at once grows by that `Measure.over` may grow by reading them one
-gauge at a time on the same Polars pool. It sits near the midpoint between
-0.713, the most that read reached over 14 runs, and 1.10, what it reached
-in one run with `Measure.over` collecting the terms of every gauge at once,
-on a 32-core host, where the pool alone takes about 1.3 GB.
 `SOLID` is the part of the pole tide of `TERMS` the ground's own motion
 holds, in meters. `WELLS` is a second gauge a pass crosses beside Bath.
 """
 
 
-def aside(
-    monkeypatch : MonkeyPatch,
-    sample      : dict[str, object],
-    tmp_path    : Path
-) -> AbstractContextManager[Iterator[Measure]]:
-    """
-    Sets `sample` near Bath through `Measure.over`, which writes the samples
-    near the gauges aside under `tmp_path`.
-
-    Returns:
-        The block `Measure.over` opens.
-    """
-    monkeypatch.setattr(
-        "tidemark.analysis.matchup.measures.TemporaryDirectory",
-        partial(TemporaryDirectory, dir=tmp_path)
-    )
-
-    return Measure.over(
-        config  = PipelineConfig(),
-        heads   = HEADLESS,
-        ratings = Ratings(ratings=[]),
-        samples = SimpleNamespace(
-            paths  = [],
-            record = sampled(DataFrame([sample | {KEY: BATH}]).lazy())
-        ),
-        screened = UNSCREENED,
-        series   = [
-            SimpleNamespace(paths=[Path(BATH)], record=ErddapSeries(station=BATH))
-        ],
-        stations = DataFrame({KEY: [BATH]})
-    )
-
-
+@mark.parametrize("corrected", [False, True])
 @mark.parametrize(
-    ("level", "corrected", "above"),
+    ("height", "given", "band", "pass_height"),
     [
-        param(Level.L2, False, -27.0 + 28.0 - 0.2 - 0.04 - SOLID, id="l2"),
-        param(Level.L2, True, -27.0 + 28.0 - 0.2 - 0.04 - SOLID + 0.03, id="l2-xover"),
+        (Height.SSH_KARIN, -26.0, "suspect", -26.0 + 0.03),
+        (Height.SSH_KARIN_2, -27.0, "degraded", -27.0 + 0.03),
         param(
-            Level.L3,
-            False,
-            0.3 + 0.1 + 0.5 + 0.01 - 0.04 + 0.002 - SOLID - 0.02,
-            id = "l3-uncalibrated"
-        ),
-        param(Level.L3, True, 0.3 + 0.1 + 0.5 + 0.01 - 0.04 + 0.002 - SOLID, id="l3")
+            None,
+            -27.0,
+            "degraded",
+            -27.0 + 0.03 - 0.2 - 0.04 - SOLID + 0.03014375,
+            id = "default"
+        )
     ]
 )
-def test_surfaced_reads_the_height_above_the_mean_sea_surface(
-    level     : Level,
-    corrected : bool,
-    above     : float
+def test_surfaced_removes_the_crust_tides_for_every_level_2_height(
+    band        : str,
+    corrected   : bool,
+    given       : float,
+    height      : Height | None,
+    pass_height : float
 ):
     """
-    Asserts that a Level 2 sample's height is `ssh_karin` less the mean sea
-    surface, the solid Earth and load tides, and the solid part of the pole
-    tide, adding the crossover correction where corrected, and that a Level
-    3 sample's adds back the atmosphere's response, the ocean tide, the
-    internal tide, and the ocean part of the pole tide, takes out the load
-    tide, and takes out the calibration where not corrected.
+    Asserts that the departure reads the chosen height and its own band,
+    defaulting to `ssh_karin_2`. It removes the solid Earth, load and body
+    pole tides even when the pass height keeps them. Only the default pass
+    height also removes the permanent tide, adding 30.14375 mm at 45° north.
     """
-    row = DataFrame([TERMS]).select(
-        surfaced(level, corrected=corrected, height=Height.SSH_KARIN_2)
-    ).row(
-        0,
-        named = True
-    )
+    config = PipelineConfig() if height is None else PipelineConfig(height=height)
+    sample = TERMS | {
+        "latitude"            : 45.0,
+        "ssh_karin_2_quality" : "degraded",
+        "ssh_karin_quality"   : "suspect"
+    }
+    row = DataFrame([sample]).select(
+        *surfaced(Level.L2, corrected=corrected, height=config.height),
+        SampleSchema.rebuilt(config, Level.L2).alias("pass_height")
+    ).row(0, named=True)
 
-    assert row["above"] == approx(above, abs=1e-7)
+    assert row["above"] == approx(
+        given + 28.0 - 0.2 - 0.04 - SOLID + (0.03 if corrected else 0.0),
+        abs = 1e-7
+    )
+    assert row["band"] == band
+    assert row["pass_height"] == approx(pass_height, abs=1e-7)
     assert row["corrected"] is corrected
     assert row["cross_track"] == approx(25.0)
-    assert row["baseline"] == {Level.L2: "PID0", Level.L3: "v3.0"}[level]
+    assert row["baseline"] == "PID0"
+
+
+@mark.parametrize("corrected", [False, True])
+def test_surfaced_restores_the_terms_the_level_3_anomaly_leaves_out(corrected: bool):
+    """
+    Asserts that a Level 3 sample adds back the atmosphere's response, the
+    ocean tide, the internal tide and the ocean part of the pole tide, takes
+    out the load tide and takes out the calibration unless corrected.
+    """
+    row = DataFrame([TERMS | {"level": "l3", "quality_flag": "eclipse"}]).select(
+        surfaced(Level.L3, corrected=corrected, height=Height.SSH_KARIN_2)
+    ).row(0, named=True)
+
+    assert row["above"] == approx(
+        0.3 + 0.1 + 0.5 + 0.01 - 0.04 + 0.002 - SOLID - (0.0 if corrected else 0.02),
+        abs = 1e-7
+    )
+    assert row["band"] == "eclipse"
+    assert row["corrected"] is corrected
+    assert row["cross_track"] == approx(25.0)
+    assert row["baseline"] == "v3.0"
 
 
 @mark.parametrize("level", list(Level))
@@ -165,8 +153,7 @@ def nearby(
     `screened` names, or none where it names nothing.
 
     Returns:
-        The samples the gauge's `Measure` reads, collected before the folder
-        `Measure.over` writes them to is removed.
+        The samples the gauge's `Measure` reads.
     """
     with Measure.over(
         config  = PipelineConfig(),
@@ -366,11 +353,13 @@ def test_differences_take_out_each_products_median(measured: Measuring):
 def test_each_gauge_reads_its_own_samples_and_a_dropped_gauge_none():
     """
     Asserts that `Measure.over` sets beside each gauge the lab keeps only
-    the samples near it, one row for each sample at each level, and sets no
-    gauge the lab drops beside any.
+    the samples near it, one row for each sample at each level, sets a kept
+    gauge with no sample near it beside none, which measures nothing, and
+    sets no gauge the lab drops beside any.
     """
     dropped = "NWLON_8418150"
-    gauges  = (BATH, WELLS, dropped)
+    empty   = "NWLON_8413320"
+    gauges  = (BATH, WELLS, empty, dropped)
 
     with Measure.over(
         config  = PipelineConfig(),
@@ -395,12 +384,13 @@ def test_each_gauge_reads_its_own_samples_and_a_dropped_gauge_none():
         ],
         stations = DataFrame({KEY: list(gauges)})
     ) as measures:
-        heights = {
-            measure.series.station: measure.near.collect().height
-            for measure in measures
-        }
+        measured = {measure.series.station: measure for measure in measures}
 
-    assert heights == {BATH: 1, WELLS: 2}
+    assert {
+        station: measure.near.collect().height
+        for station, measure in measured.items()
+    } == {BATH: 1, WELLS: 2, empty: 0}
+    assert measured[empty].summaries is None
 
 
 @mark.parametrize(
@@ -527,83 +517,39 @@ def test_summaries_hold_the_same_bits_in_any_sample_order(measured: Measuring):
     assert summary(rows).summaries[0].equals(summary(rows[::-1]).summaries[0])
 
 
-def test_the_block_removes_the_samples_it_writes_aside(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
+def test_the_block_holds_only_the_terms_a_gauge_reads(monkeypatch: MonkeyPatch):
     """
-    Asserts that the folder `Measure.over` writes the samples near the
-    gauges to holds them while the block runs and is gone once it ends.
+    Asserts that the samples `Measure.over` collects before splitting them
+    by gauge hold each gauge's key and every term `corrections` reads at
+    either level from the height `PipelineConfig.height` names, leaving
+    out each other column a samples file holds, such as the other height
+    and `mss`.
     """
-    with aside(monkeypatch, TERMS, tmp_path):
-        assert [path.name for path in tmp_path.glob("*/*")] == ["near.parquet"]
+    split = DataFrame.partition_by
+    held  = []
 
-    assert not any(tmp_path.iterdir())
+    def kept(
+        frame   : DataFrame,
+        *by     : str,
+        as_dict : bool
+    ) -> dict[tuple[object, ...], DataFrame]:
+        held.append(set(frame.columns))
+        return split(frame, *by, as_dict=as_dict)
 
+    monkeypatch.setattr(DataFrame, "partition_by", kept)
 
-def test_the_block_writes_aside_only_the_terms_a_gauge_reads(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
-    """
-    Asserts that the samples `Measure.over` writes aside hold each gauge's
-    key and every term `corrections` reads at either level from the height
-    `PipelineConfig.height` names, leaving out each other column a samples
-    file holds, such as the other height and `mss`.
-    """
-    with aside(monkeypatch, TERMS | {"mss": -28.0}, tmp_path):
-        (spilled,) = tmp_path.glob("*/near.parquet")
-
-        assert set(read_parquet_schema(spilled)) == {KEY, *TERMS} - {
-            "ssh_karin", "ssh_karin_quality"
-        }
-
-
-@fixture(scope="module")
-def many(tmp_path_factory: TempPathFactory) -> tuple[Path, int]:
-    """
-    Writes the samples near 160 gauges through `crowded` once for the
-    module, which each memory test reads without changing it.
-
-    Returns:
-        The file's path beside the bytes Polars estimates its samples to
-        take once read.
-    """
-    return crowded(tmp_path_factory.mktemp("many"), 160)
-
-
-@mark.slow
-def test_reading_the_samples_holds_less_than_holding_them_at_once(
-    many: tuple[Path, int]
-):
-    """
-    Asserts that `Measure.over` reads the samples near 160 gauges holding
-    less than `BOUND` of the memory reading them all at once holds, each
-    read in a fresh interpreter on the same Polars pool, after reading them
-    all at once grows by at least the bytes Polars estimates them to take,
-    so the memory follows the largest gauge rather than the whole store at
-    any pool. It reads the gauges one after another as `read` does, so it
-    does not cover the measurements step itself reading them in that order
-    rather than on a thread pool.
-    """
-    samples, size = many
-    whole         = growth(held, str(samples))
-
-    assert whole > size
-    assert growth(read, str(samples)) < BOUND * whole
-
-
-@mark.slow
-def test_reading_the_samples_of_more_gauges_grows_by_less_than_their_samples(
-    many             : tuple[Path, int],
-    tmp_path_factory : TempPathFactory
-):
-    """
-    Asserts that the memory `Measure.over` holds reading the samples near
-    160 gauges exceeds what it holds near 40 of the same size by less than
-    the samples of the 120 added gauges take, so the memory follows the
-    largest gauge rather than the whole store.
-    """
-    few, small = crowded(tmp_path_factory.mktemp("few"), 40)
-
-    assert growth(read, str(many[0])) - growth(read, str(few)) < many[1] - small
+    with Measure.over(
+        config  = PipelineConfig(),
+        heads   = HEADLESS,
+        ratings = Ratings(ratings=[]),
+        samples = SimpleNamespace(
+            paths  = [],
+            record = sampled(DataFrame([TERMS | {"mss": -28.0, KEY: BATH}]).lazy())
+        ),
+        screened = UNSCREENED,
+        series   = [
+            SimpleNamespace(paths=[Path(BATH)], record=ErddapSeries(station=BATH))
+        ],
+        stations = DataFrame({KEY: [BATH]})
+    ):
+        assert held == [{KEY, *TERMS} - {"ssh_karin", "ssh_karin_quality"}]

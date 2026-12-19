@@ -666,7 +666,10 @@ class PipelineConfig(
     """
     The head of each gauge whose pixels see other water than the gauge
     does, by its key in the station catalog, added to the gauge's level at
-    each pass, every other gauge's level standing as it reads.
+    each pass in the matchup, and so in the median residuals the network
+    fit's baseline and curves take, every other gauge's level standing as
+    it reads, whereas the network fit's elevations read each level
+    without its head.
     The default sets Seavey Island, which sits up the Piscataqua from the
     river mouth its pixels see, on NOAA's predicted tide at Fort Point,
     8423898, a harmonic station NOAA removed in April 2020 whose constants,
@@ -817,11 +820,12 @@ class PipelineConfig(
 
     resamples: Annotated[int, Field(ge=2)] = 1000
     """
-    The resamples the bootstrap draws of each pass's samples, and of the
-    whole passes on either side of a known change for a jump's interval,
-    and of whole days for each term of the air temperature fit, 1,000 by
-    default and at least 2, since the standard error of one
-    resample is undefined.
+    The resamples the bootstrap draws of each pass's samples, of the whole
+    passes on either side of a known change for a jump's interval, and of
+    whole days for each term of the air temperature fit, 1,000 by default
+    and at least 2, since the standard error of one resample is undefined.
+    A pass of at most 1,000 samples under the median with no clip draws
+    none, since its bootstrap is read exactly.
     """
 
     scored_anchors: Names = [

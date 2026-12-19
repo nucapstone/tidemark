@@ -3,31 +3,25 @@ import { PAUSES }        from '@tidemark/kit/drawing'
 import { useTimeoutFn }  from '@vueuse/core'
 import { type ComputedRef, type Ref, computed, onMounted, ref, watch } from 'vue'
 
-import { type Gauge, gaugeOf } from '../../../lib/shared/comparison/gauges.ts'
-import { OPENS_AT }         from '../../../lib/shared/findings/traces.ts'
-import { useColumn }                          from '../../shared/drawn.tsx'
+import { OPENS_ON, type Target, targetAt } from '../../../lib/shared/comparison/passes.ts'
+import { useColumn }                       from '../../shared/drawn.tsx'
 
 /**
- * The room a card's own padding and hairline take from the column, in pixels.
- */
-const INSET = 30
-
-/**
- * The gauge the comparison shows and how a reader picks it: the station a
- * press picks, kept in the page's address as `?gauge=` so the pick carries to
- * the page's other figures, and the one a pointer reaches once it has rested
- * on a gauge for the site's hold, at once where it moves on from one gauge
- * it already reaches.
+ * The target the comparison shows and how a reader picks it: the station a
+ * press or the Enter and Space keys pick, kept in the page's address as
+ * `?gauge=` so the pick carries to the page's other figures, and the one a
+ * pointer reaches on the coast once it has rested on a pin for the site's
+ * hold, at once where it moves on from one pin it already reaches.
  */
 export class Picked extends Reach<string> {
-  readonly gauge    : ComputedRef<Gauge> = computed(() => gaugeOf(this.shown.value)!)
+  readonly target   : ComputedRef<Target> = computed(() => targetAt(this.shown.value)!)
   readonly #holding = useTimeoutFn((station: string) => { this.hold(station) }, PAUSES.hold, { immediate: false })
 
   constructor() {
-    super(ref(OPENS_AT))
+    super(ref(OPENS_ON.station))
     onMounted(() => {
       const asked = new URLSearchParams(location.search).get('gauge')
-      if (asked && gaugeOf(asked)) this.picked.value = asked
+      if (asked && targetAt(asked)) this.picked.value = asked
     })
     watch(this.picked, station => {
       const url = new URL(location.href)
@@ -37,15 +31,34 @@ export class Picked extends Reach<string> {
   }
 
   /**
-   * What a mark standing for `one` takes, so a press picks it and a pointer
-   * reaches it.
+   * What a column standing for `station` takes, so a press or Enter or Space
+   * picks it.
    */
-  pressing(one: Gauge): Record<string, () => void> {
+  choosing(station: string): Record<string, unknown> {
+    const choose = (): void => { this.picked.value = station }
     return {
-      onClick        : () => { this.picked.value = one.station },
+      'aria-pressed' : String(this.picked.value === station),
+      'onClick'      : choose,
+      'onKeydown'    : (event: KeyboardEvent) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        event.preventDefault()
+        choose()
+      },
+      'role'         : 'button',
+      'tabindex'     : 0
+    }
+  }
+
+  /**
+   * What a pin on the coast standing for `station` takes, so a press picks it
+   * and a pointer reaches it.
+   */
+  pressing(station: string): Record<string, () => void> {
+    return {
+      onClick        : () => { this.picked.value = station },
       onPointerenter : () => {
-        if (this.pointing.value) this.hold(one.station)
-        else this.#holding.start(one.station)
+        if (this.pointing.value) this.hold(station)
+        else this.#holding.start(station)
       },
       onPointerleave : () => {
         this.#holding.stop()
@@ -55,20 +68,20 @@ export class Picked extends Reach<string> {
   }
 
   /**
-   * Whether `one` is the gauge shown.
+   * Whether `station` is the target shown.
    */
-  shows(one: Gauge): boolean {
-    return this.shown.value === one.station
+  shows(station: string): boolean {
+    return this.shown.value === station
   }
 }
 
 /**
- * What the comparison holds: the gauge picked, the column it stands in, the
- * width a drawing takes inside one card, and whether the column runs narrow.
+ * What the comparison holds: the target picked, the column it stands in, and
+ * whether the column runs narrow.
  */
-export function useTake(): { across: ComputedRef<number>, box: Ref<HTMLElement | undefined>, full: ComputedRef<number>, narrow: Readonly<Ref<boolean>>, picked: Picked } {
-  const { across, box, narrow } = useColumn(560)
-  return { across, box, full: computed(() => across.value - INSET), narrow, picked: new Picked() }
+export function useTake(): { across: ComputedRef<number>, box: Ref<HTMLElement | undefined>, narrow: Readonly<Ref<boolean>>, picked: Picked, wide: ComputedRef<boolean> } {
+  const { across, box, narrow } = useColumn(640)
+  return { across, box, narrow, picked: new Picked(), wide: computed(() => across.value >= 1100) }
 }
 
 export type Take = ReturnType<typeof useTake>
