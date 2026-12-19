@@ -1,6 +1,6 @@
-import { WORDS }  from '@tidemark/kit/chrome'
-import { Choice } from '@tidemark/kit/controls'
-import { type ComputedRef, type Ref, type VNode, computed, defineComponent, ref, watch } from 'vue'
+import { WORDS }               from '@tidemark/kit/chrome'
+import { Choice, ToggleGroup } from '@tidemark/kit/controls'
+import { type ComputedRef, type VNode, computed, defineComponent, ref, watch } from 'vue'
 
 import * as found                         from '../../../lib/shared/findings/traces.ts'
 import * as figured                       from './figure.tsx'
@@ -43,23 +43,21 @@ function pickedFoot({ picked: trace }: marks.Charting): VNode {
  * in the group's hue and counting its passes.
  */
 const groupChip = (
+  chips : ToggleGroup,
+  group : number,
   name  : string,
   hue   : marks.Hue,
   count : number,
   on    : boolean,
-  flip  : () => void,
   lone  : boolean
 ): VNode => (
   <button
-    aria-pressed={on}
+    {...chips.item(String(group), lone)}
     class={
         'inline-flex cursor-pointer items-center gap-6 rounded-12 border border-rule px-12 py-4 caps '
       + 'text-quiet duration-hover focus-visible:focus-ring disabled:cursor-default '
       + 'motion-safe:transition-colors'
     }
-    disabled={lone}
-    type='button'
-    onClick={flip}
   >
     <span
       aria-hidden='true'
@@ -81,9 +79,8 @@ const groupChip = (
  */
 function useCharting(family: Family): {
   charting : ComputedRef<marks.Charting>
+  chips    : ToggleGroup
   choice   : Choice<marks.Grouped>
-  dropped  : Ref<readonly number[]>
-  flip     : (group: number) => void
 } {
   const card    = new figured.Facts()
   const key     = ref<marks.Grouped>('none')
@@ -106,12 +103,20 @@ function useCharting(family: Family): {
       stop   : stopOf(held.map(found.keyOf))
     }
   })
-  const flip = (group: number): void => {
-    dropped.value = dropped.value.includes(group)
-      ? dropped.value.filter(each => each !== group)
-      : [...dropped.value, group]
-  }
-  return { charting, choice: new Choice(key, ['none', 'year', 'way'] as const), dropped, flip }
+  const kept = computed<readonly string[]>({
+    get : () => charting.value.grouping.names
+      .map((_, group) => group)
+      .filter(group => !dropped.value.includes(group))
+      .map(String),
+    set : next => {
+      const keep = new Set(next.map(Number))
+      dropped.value = charting.value.grouping.names
+        .map((_, group) => group)
+        .filter(group => !keep.has(group))
+    }
+  })
+  const chips = new ToggleGroup(kept, { multiple: true })
+  return { charting, chips, choice: new Choice(key, ['none', 'year', 'way'] as const) }
 }
 
 /**
@@ -128,13 +133,13 @@ export const GaugeGrouped = defineComponent({
 
   setup(_, { slots }) {
     const family = useFamily()
-    const { charting, choice, dropped, flip } = useCharting(family)
+    const { charting, chips: toggles, choice } = useCharting(family)
     return () => {
       const shown = charting.value
       const { card, grouping, held, one } = shown
       const chips = grouping.names.map((name, group) => groupChip(
-        name, grouping.hues[group]!, grouping.at.filter(each => each === group).length,
-        !dropped.value.includes(group), () => { flip(group) }, grouping.names.length === 1
+        toggles, group, name, grouping.hues[group]!, grouping.at.filter(each => each === group).length,
+        toggles.pressed(String(group)), grouping.names.length === 1
       ))
       const width = family.full.value
       return (
@@ -144,8 +149,7 @@ export const GaugeGrouped = defineComponent({
             figured.head(family, keptReadout(shown)),
             <div class='grid gap-10'>
               {choice.pills('Group the passes', value => marks.GROUPED[value])}
-              <div aria-label='The groups every chart keeps' class='flex min-h-28 flex-wrap items-center gap-8'
-                role='group'>
+              <div {...toggles.root} aria-label='The groups every chart keeps' class='flex min-h-28 flex-wrap items-center gap-8'>
                 {chips}
               </div>
             </div>,

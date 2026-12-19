@@ -335,6 +335,7 @@
   --tm-space-56: 56px;
   --tm-space-57: 57px;
   --tm-space-58: 58px;
+  --tm-space-60: 60px;
   --tm-space-62\.4: 62.4px;
   --tm-space-64: 64px;
   --tm-space-66: 66px;
@@ -368,6 +369,7 @@
   --tm-space-240: 240px;
   --tm-space-264: 264px;
   --tm-space-304: 304px;
+  --tm-space-320: 320px;
   --tm-space-340: 340px;
   --tm-space-368: 368px;
   --tm-space-480: 480px;
@@ -384,6 +386,8 @@
   --tm-stack-4: 4;
   --tm-stack-5: 5;
   --tm-stack-10: 10;
+  --tm-stack-20: 20;
+  --tm-stack-100: 100;
   --tm-stroke-0\.75: 0.75px;
   --tm-stroke-0\.9: 0.9px;
   --tm-stroke-1: 1px;
@@ -424,6 +428,7 @@
   --tm-tracking-0\.08: 0.08em;
   --tm-tracking-0\.1: 0.1em;
   --tm-tracking-0\.12: 0.12em;
+  --tm-tracking-0\.14: 0.14em;
   --tm-weight-300: 300;
   --tm-weight-400: 400;
   --tm-weight-500: 500;

@@ -47,7 +47,9 @@ jq -e '.overrides | length > 0' "$scratch/canonical.json" > /dev/null
 
 environment=$({
   docs/node_modules/.bin/oxlint --version
-  git ls-files -co --exclude-standard -- "$config" docs/bun.lock '*.css' | xargs cat
+  git ls-files -co --exclude-standard -- "$config" docs/bun.lock '*.css' \
+    | grep -vxFf <(git ls-files --deleted -- '*.css') \
+    | xargs cat
 } | shasum)
 
 scripts=$(git ls-files -co --exclude-standard -- "${sources[@]}" \

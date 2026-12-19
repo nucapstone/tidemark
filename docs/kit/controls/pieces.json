@@ -4,6 +4,22 @@
         "What a reader works a widget through, where each control a machine from Zag.js covers runs on that machine, which handles its keys, its focus, and what a screen reader hears.",
     "pieces" : [
         {
+            "key"      : "accordion",
+            "machine"  : "accordion",
+            "name"     : "Accordion",
+            "replaces" :
+                "Hand-rolled disclosure lists managing open keys, aria-controls, inert regions, and arrow-key focus loops.",
+            "use"      :
+                "A widget stacks collapsible sections whose headers open and fold panels one or several at a time.",
+            "examples" : [{
+                "name" : "Three Steps",
+                "says" :
+                    "Pressing a header opens its panel and folds the rest, and the arrow keys, Home, and End move focus along the headers."
+            }],
+            "exports"  : ["Accordion", "AccordionOptions"],
+            "sources"  : ["accordion.ts"]
+        },
+        {
             "key"      : "choice",
             "machine"  : "radio-group",
             "name"     : "Choice",
@@ -57,8 +73,55 @@
             "sources"  : ["pager.tsx"]
         },
         {
-            "key"      : "filter",
+            "key"      : "collapsible",
+            "machine"  : "collapsible",
+            "name"     : "Collapsible",
+            "replaces" :
+                "An aria-expanded toggle button paired with manual panel visibility and ResizeObserver height plumbing.",
+            "use"      :
+                "A widget opens and folds a single panel of detail or legend beneath a control.",
+            "examples" : [{
+                "name" : "A Key Fold",
+                "says" :
+                    "The button wires aria-expanded and aria-controls to the panel it opens and folds."
+            }],
+            "exports"  : ["Collapsible", "CollapsibleOptions"],
+            "sources"  : ["collapsible.ts"]
+        },
+        {
+            "key"      : "combobox",
+            "machine"  : "combobox",
+            "name"     : "Combobox",
+            "replaces" :
+                "A hand-rolled search field and listbox managing aria-activedescendant, arrow navigation, and option queries.",
+            "use"      :
+                "A reader filters or steps through a list of options while previewing the highlighted choice.",
+            "examples" : [{
+                "name" : "Filter Gauges",
+                "says" :
+                    "Typing narrows the options, the arrows move the active descendant, and Enter picks the highlighted row."
+            }],
+            "exports"  : ["Combobox", "ComboboxOptions"],
+            "sources"  : ["combobox.ts"]
+        },
+        {
+            "key"      : "dialog",
             "machine"  : "dialog",
+            "name"     : "Dialog",
+            "replaces" :
+                "A hand-rolled fullscreen overlay walking the DOM to set inert, lock scroll, and listen for Escape.",
+            "use"      :
+                "A widget opens a modal surface that traps focus, locks scroll behind it, and restores focus when closed.",
+            "examples" : [{
+                "name" : "A Modal Sheet",
+                "says" :
+                    "The trigger opens the dialog with role='dialog' and aria-modal, and Escape or Close returns focus."
+            }],
+            "exports"  : ["Dialog", "DialogOptions"],
+            "sources"  : ["dialog.ts"]
+        },
+        {
+            "key"      : "filter",
             "name"     : "Filter",
             "replaces" :
                 "A key fixed to the window's corner, beside a card whose focus, Escape, and outside press are written by hand.",
@@ -117,6 +180,22 @@
             "sources"  : ["meter.tsx"]
         },
         {
+            "key"      : "slider",
+            "machine"  : "slider",
+            "name"     : "Slider",
+            "replaces" :
+                "Linear single-axis tracks written with raw pointer capture and manual arrow, Home, End, and page-key stepping.",
+            "use"      :
+                "A reader drags or steps a linear value along a horizontal or vertical track.",
+            "examples" : [{
+                "name" : "Linear Reach",
+                "says" :
+                    "Pointer drags, arrow keys, PageUp and PageDown, and Home and End step the value along the track."
+            }],
+            "exports"  : ["Slider", "SliderOptions"],
+            "sources"  : ["slider.ts"]
+        },
+        {
             "key"      : "stack",
             "name"     : "Stack",
             "replaces" :
@@ -130,6 +209,38 @@
             }],
             "exports"  : ["Stack"],
             "sources"  : ["stack.tsx"]
+        },
+        {
+            "key"      : "tabs",
+            "machine"  : "tabs",
+            "name"     : "Tabs",
+            "replaces" :
+                "A row of pressed buttons or links paired with custom roving-tabindex handlers and panel switches.",
+            "use"      :
+                "A reader switches between related views in one place with roving tab focus and arrow keys.",
+            "examples" : [{
+                "name" : "Three Views",
+                "says" :
+                    "Only the active tab sits in the tab order, and arrow keys, Home, and End move between tabs and their panels."
+            }],
+            "exports"  : ["Tabs", "TabsOptions"],
+            "sources"  : ["tabs.ts"]
+        },
+        {
+            "key"      : "toggle-group",
+            "machine"  : "toggle-group",
+            "name"     : "Toggle Group",
+            "replaces" :
+                "A row of aria-pressed chips or buttons with custom roving focus or ad-hoc toggle state.",
+            "use"      :
+                "A reader toggles one deselectable chip or several chips at once in a single group.",
+            "examples" : [{
+                "name" : "Keep or Drop",
+                "says" :
+                    "Each button toggles its pressed state while arrow keys, Home, and End rove focus across the group."
+            }],
+            "exports"  : ["ToggleGroup", "ToggleGroupOptions"],
+            "sources"  : ["toggle-group.ts"]
         }
     ]
 }

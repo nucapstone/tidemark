@@ -25,6 +25,7 @@ from common.tasks       import ManifestWriter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack
 from earthaccess.auth   import netrc_path
+from fcntl              import LOCK_EX, flock
 from functools          import partial
 from hashlib            import sha256
 from inspect            import getattr_static
@@ -32,6 +33,7 @@ from logging            import lastResort
 from loguru             import logger
 from netrc              import netrc
 from pathlib            import Path
+from pickle             import dumps, loads
 from pydantic           import BaseModel
 from pytest             import (
     Config, FixtureRequest, MonkeyPatch, TempPathFactory, TerminalReporter, fixture
@@ -520,12 +522,28 @@ def recorded_run(
     Records one run of the steps the package ships in a clone of its own,
     holding one pass over the Bar Harbor gauge in two cycles a repeat period
     apart, once for the session, for every case that reads what the run
-    returned or the record it left.
+    returned or the record it left. Under `pytest-xdist`, workers share that
+    clone beneath their common session temp directory through an exclusive
+    file lock so the graph runs once per suite without racing.
     """
-    return RecordedRun.revisiting(
-        pytestconfig.rootpath / ".gitignore",
-        tmp_path_factory.mktemp("repository")
-    )
+    gitignore = pytestconfig.rootpath / ".gitignore"
+    if (worker := getattr(pytestconfig, "workerinput", {}).get("workerid")) is None:
+        return RecordedRun.revisiting(gitignore, tmp_path_factory.mktemp("repository"))
+
+    shared = tmp_path_factory.getbasetemp().parent / "recorded-run"
+    shared.mkdir(exist_ok=True)
+    cache = shared / "recorded-run.pkl"
+    with (shared / "recorded-run.lock").open("w", encoding="utf-8") as lock:
+        flock(lock, LOCK_EX)
+        if cache.is_file():
+            return loads(cache.read_bytes())
+        repository = shared / "repository"
+        repository.mkdir(exist_ok=True)
+        recorded = RecordedRun.revisiting(gitignore, repository)
+        staged   = shared / f"recorded-run.{worker}.pkl"
+        staged.write_bytes(dumps(recorded))
+        staged.replace(cache)
+        return recorded
 
 
 @fixture
@@ -930,18 +948,16 @@ def waited(monkeypatch: MonkeyPatch) -> list[float]:
 def withhold(patch: MonkeyPatch, root: Path):
     """
     Clears every shell variable `Withheld` lists, where the docstring
-    of each group says what its variables hold, then points `HOME`,
-    `HOOKS_STATE_DIR`, and `HOOKS_SCRATCH_DIR` at empty directories made
-    under `root`, so a tool that falls back to `~` finds none of the
-    developer's files there, nothing reads or writes the advisory ledger a
-    real session keeps, and nothing sweeps the machine's own `/tmp`.
+    of each group says what its variables hold, then points `HOME` and
+    `TIDEMARK_SCRATCH_DIR` at empty directories made under `root`, so a tool
+    that falls back to `~` finds none of the developer's files there and
+    scratch clones never touch the machine's temporary directory.
     """
     for name in Withheld().names:
         patch.delenv(name, raising=False)
 
     # `mkdtemp` makes each directory without reading the entries beside it.
-    patch.setenv("HOOKS_SCRATCH_DIR", mkdtemp(dir=root, prefix="scratch"))
-    patch.setenv("HOOKS_STATE_DIR", mkdtemp(dir=root, prefix="ledger"))
+    patch.setenv("TIDEMARK_SCRATCH_DIR", mkdtemp(dir=root, prefix="scratch"))
     patch.setenv("HOME", mkdtemp(dir=root, prefix="home"))
 
 

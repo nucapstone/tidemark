@@ -257,9 +257,10 @@ class Task(BaseModel, extra="ignore", frozen=True):
     One task the checkout declares, as `mise tasks ls --json` lists it.
 
     A file task names the file it lives in under `file`, whereas a task
-    `.mise/config.toml` declares inline leaves `file` unset and carries the
-    lines it runs under `run`, with `source` naming the file declaring it. A
-    hidden task exists for a workflow or a hook rather than for a reader.
+    `.mise/config.toml` declares inline leaves `file` unset and carries
+    the lines it runs under `run`, with `source` naming the file declaring
+    it. A hidden task exists for a workflow or another task rather than for
+    a reader.
     """
 
     aliases     : list[str]
@@ -439,8 +440,8 @@ class Frontmatter(BaseModel, extra="forbid", frozen=True):
     """
     The fields an issue spec opens on, each one GitHub keeps apart from the
     body, where `depends` holds an issue number or the kebab-case slug of a
-    spec not yet filed, validated against the fields `spec-writing.md` sets
-    out and the labels `.github/settings.toml` registers.
+    spec not yet filed, validated against the labels `.github/settings.toml`
+    registers.
     """
 
     depends : tuple[Number | Slug, ...] = ()

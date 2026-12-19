@@ -112,7 +112,7 @@
         "promises" : null,
 
         "says":
-            "Checks the tide fit at each NOAA station whose series `tidemark fetch gauges` kept against the constants NOAA publishes for it, over the calendar years NOAA's analysis spans, and over stretches of those years as long as the record each low-cost gauge's own fit reads, the days its series holds between its first pass and its last, both ends included, for each gauge the lab keeps, several stations at a time",
+            "Checks the tide fit at each NOAA station whose series `tidemark fetch gauges` kept against the constants NOAA publishes for it, over the calendar years NOAA's analysis spans, and over stretches of those years as long as each record `lengths` names, several stations at a time",
 
         "process": {
             "named": false,
@@ -123,13 +123,6 @@
             "fetched": [],
 
             "operations": [
-                {
-                    "does"     :
-                        "Take each kept low-cost gauge's record length as the days its readings span between its first pass and its last",
-                    "items"    : [],
-                    "runs"     : ["checks"],
-                    "settings" : []
-                },
                 {
                     "does"     :
                         "Fit the tide at each NOAA station once for each calendar year NOAA's analysis spans, average the yearly fits as vectors, and compare each constituent with NOAA's",
@@ -147,7 +140,7 @@
             ]
         },
 
-        "reads": ["harmonics", "heights", "ratings", "series", "stations"]
+        "reads": ["harmonics", "lengths", "series", "stations"]
     },
     {
         "kind" : "table",
@@ -1429,6 +1422,33 @@
         },
 
         "reads": ["heights", "pick", "sweep"]
+    },
+    {
+        "kind"     : "object",
+        "name"     : "lengths",
+        "promises" : null,
+
+        "says":
+            "Takes the record each low-cost gauge's own fit reads, the days its series holds between its first pass and its last, both ends included, for each gauge the lab keeps",
+
+        "process": {
+            "named": false,
+
+            "summary":
+                "Takes each kept low-cost gauge's record length, the days its series holds between its first pass and its last, for the checks step to fit NOAA's stations over.",
+
+            "fetched": [],
+
+            "operations": [{
+                "does"     :
+                    "Take each kept low-cost gauge's record length as the days its readings span between its first pass and its last",
+                "items"    : [],
+                "runs"     : ["lengths"],
+                "settings" : []
+            }]
+        },
+
+        "reads": ["heights", "ratings", "series", "stations"]
     },
     {
         "kind" : "table",

@@ -16,6 +16,20 @@ const KNOB  = 18
 /** A fader's tab, its edge lit in the source's hue while the source is held. */
 const TAB = '-mx-12 flex min-h-40 cursor-pointer items-center rounded-6 border-l-4 px-12 py-10 text-left font-text text-15/1.35 duration-hover focus-visible:focus-ring motion-safe:transition-colors'
 
+const TAB_ROWS = [
+  'row-start-1 @min-520:row-start-1',
+  'row-start-3 @min-520:row-start-2',
+  'row-start-5 @min-520:row-start-3',
+  'row-start-7 @min-520:row-start-4'
+] as const
+
+const TRACK_ROWS = [
+  'row-start-2 @min-520:row-start-1',
+  'row-start-4 @min-520:row-start-2',
+  'row-start-6 @min-520:row-start-3',
+  'row-start-8 @min-520:row-start-4'
+] as const
+
 /** The height on the chart of a difference of `value`, flat at the middle. */
 const yAt = (value: number): number => CHART / 2 - value / 1.6 * (CHART / 2 - 16)
 
@@ -55,9 +69,9 @@ export const chartOf = ({ levels }: Mixer, across: number): VNode => {
  * The knob on a fader, the quantity its source enters, or a dot for
  * the source that enters none.
  */
-const knobOf = ({ grips, levels }: Mixer, focus: Focus): VNode => (
+const knobOf = ({ levels, sliders }: Mixer, focus: Focus): VNode => (
   <span
-    {...grips[focus].slider}
+    {...sliders[focus].thumb}
     class={['absolute top-4 grid size-32 -translate-x-1/2 place-items-center rounded-pill border-2 bg-raised shadow-knob outline-none focus-visible:focus-ring', TONES[focus].disc]}
     style={{ left: leftAt(levels[focus]) }}
   >
@@ -68,29 +82,42 @@ const knobOf = ({ grips, levels }: Mixer, focus: Focus): VNode => (
 )
 
 /**
- * One fader, `name` on its tab, its track drawn in the shape its source adds,
- * lit as far as the source is raised.
+ * One fader's tab button, naming its source in the first column beside its
+ * track on wide layouts and over it on narrow ones.
  */
-export const faderOf = (mixer: Mixer, focus: Focus, name: string, across: number): VNode => {
+export const tabOf = (mixer: Mixer, focus: Focus, name: string, at: number): VNode => {
+  const on = mixer.tabs.selected(focus)
+  return (
+    <button
+      {...mixer.tabs.trigger(focus)}
+      class={[
+        TAB,
+        TAB_ROWS[at],
+        at > 0 ? '@max-520:mt-10' : '',
+        '@min-520:col-start-1',
+        on ? ['font-600 text-ink', TONES[focus].disc, TONES[focus].veil] : 'border-l-transparent text-quiet hover:text-ink'
+      ]}
+      key={focus}
+    >{name}</button>
+  )
+}
+
+/**
+ * One fader's slider track, drawn in the shape its source adds and lit as far
+ * as the source is raised.
+ */
+export const faderOf = (mixer: Mixer, focus: Focus, across: number, at: number): VNode => {
   const width = Math.max(120, across - 40 - 2 * KNOB)
-  const on    = mixer.held.value === focus
   const wedged = (pen: string, style?: Record<string, string>, under = false): VNode => (
     <svg aria-hidden='true' class={['block h-40 w-full', under ? '' : 'absolute inset-0']} preserveAspectRatio='none' style={style} viewBox={`0 0 ${width} 40`}>
       <path class={[TONES[focus].pen, pen]} d={wedge(SHAPES[focus], width, 40)} vector-effect='non-scaling-stroke' />
     </svg>
   )
   return (
-    <div class='grid gap-6 @min-520:grid-cols-3 @min-520:items-center @min-520:gap-x-20' key={focus}>
-      <button
-        aria-pressed={on}
-        class={[TAB, on ? ['font-600 text-ink', TONES[focus].disc, TONES[focus].veil] : 'border-l-transparent text-quiet hover:text-ink']}
-        onClick={() => { mixer.held.value = focus }}
-        type='button'
-      >{name}</button>
+    <div {...mixer.sliders[focus].root} class={[TRACK_ROWS[at], '@min-520:col-span-2 @min-520:col-start-2']} key={focus}>
       <div
-        {...mixer.grips[focus].track}
-        class='relative mx-18 h-40 cursor-ew-resize @min-520:col-span-2'
-        ref={(element: unknown) => { if (element) mixer.tracks.set(focus, element as HTMLElement) }}
+        {...mixer.sliders[focus].track}
+        class='relative mx-18 h-40 cursor-ew-resize'
       >
         {wedged('stroke-1.5 opacity-40', undefined, true)}
         {wedged('stroke-2.5', { clipPath: `inset(0 ${percent(1 - mixer.levels[focus])} 0 0)` })}

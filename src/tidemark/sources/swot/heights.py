@@ -6,6 +6,7 @@ analysis graph, which `tidemark run` computes, builds one for each pass at
 each gauge.
 """
 
+from collections.abc   import Iterator, Sequence
 from dataclasses       import dataclass, fields, replace
 from math              import pi, sqrt
 from numpy             import arange, argmin, argsort, column_stack, cumsum, diff, errstate, exp, full, inf, isfinite
@@ -272,6 +273,63 @@ class Gathered:
         """
         return median_abs_deviation(heights, axis=-1, nan_policy="omit", scale="normal")
 
+    @classmethod
+    def grouped(
+        cls,
+        frame     : DataFrame,
+        keys      : Sequence[str],
+        reference : Reference
+    ) -> Iterator[tuple[tuple[object, ...], Self]]:
+        """
+        Groups `frame` by `keys` in the order each group first appears,
+        gathers the columns `read` reads once into that order, and reads
+        each column to NumPy once.
+
+        Args:
+            frame: One row per sample, holding `keys` and every column
+                   `read` reads for `reference`.
+            keys: The columns naming a pass.
+            reference: The reference whose column holds the heights and
+                       whose `terms` name the carried columns.
+
+        Yields:
+            Each group's key tuple beside a `Gathered` slicing those
+            arrays.
+        """
+        if frame.is_empty():
+            return
+
+        groups = (
+            frame.select(*keys)
+                 .with_row_index("_row")
+                 .group_by(*keys, maintain_order=True)
+                 .agg("_row")
+        )
+        order   = groups["_row"].explode()
+        columns = list(
+            dict.fromkeys(
+                (
+                    "distance", "east", "north",
+                    "sample_uncertainty", "time", reference.column,
+                    *reference.terms
+                )
+            )
+        )
+        whole = cls.read(
+            frame.select(col(name).gather(order) for name in columns),
+            reference
+        )
+        offset = 0
+
+        for key, length in zip(
+            groups.select(*keys).iter_rows(),
+            groups["_row"].list.len().to_list(),
+            strict = True
+        ):
+            stop = offset + length
+            yield key, whole.sliced(offset, stop)
+            offset = stop
+
     def kept(self) -> Gathered:
         """
         Narrows the samples to those whose height holds a value.
@@ -429,6 +487,22 @@ class Gathered:
                 for name in ("heights", *_READ.get(config.reduction, ()))
             }
         ).clipped(config).center(config)
+
+    def sliced(self, start: int, stop: int) -> Self:
+        """
+        Narrows every array to the half-open slice from `start` to `stop`.
+        """
+        return type(self)(
+            distances = self.distances[start:stop],
+            east      = self.east[start:stop],
+            errors    = self.errors[start:stop],
+            heights   = self.heights[start:stop],
+            instants  = self.instants[start:stop],
+            north     = self.north[start:stop],
+            terms     = {
+                name: values[start:stop] for name, values in self.terms.items()
+            }
+        )
 
     @classmethod
     def stacked(

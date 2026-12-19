@@ -36,7 +36,7 @@ const PARTS = tv({
     lock    : 'size-12 flex-none fill-none stroke-current',
     marked  : 'flex min-h-34 flex-wrap items-center gap-6 px-12 py-5',
     marks   : 'border-y edge-cashmere-text/35 wash-cashmere-text/7',
-    minutes : 'tm-stamp flex-none px-6 pt-4 pb-3',
+    minutes : 'flex-none tm-stamp px-6 pt-4 pb-3',
     panel   : 'tm-bubble flex min-w-0 flex-col max-48:hidden',
     path    : 'min-w-0 flex-1 truncate',
     says    : 'col-start-1 min-w-0',
@@ -204,11 +204,12 @@ export function panelOf(
   opened : Omit<Opened, 'hint'>,
   id     : string,
   hold   : (slug: plateSchemas.Sounded['slug'], held: Held) => void,
-  touch  : boolean
+  touch  : boolean,
+  panel? : string
 ): VNode {
   const section = plateSchemas.SOUNDINGS[opened.at]!
   return (
-    <div aria-describedby={id} aria-label={section.label} class={PARTS.panel()} role='region'>
+    <div aria-describedby={id} aria-label={section.label} class={PARTS.panel()} id={panel} role='region'>
       <p class='visually-hidden' id={id}>{section.today}</p>
       {sectionWindow({ ...opened, hint: LIVE[section.slug].hint[touch ? 'touch' : 'point'] },
         <Stack shown={opened.at}>

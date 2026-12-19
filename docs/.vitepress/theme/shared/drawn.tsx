@@ -1,3 +1,4 @@
+import { drawn }                  from '@tidemark/kit/chrome'
 import type { Grip }                from '@tidemark/kit/controls'
 import { type Point, TAU, cross, xy } from '@tidemark/kit/drawing'
 import { useDriven }                from '@tidemark/kit/motion'
@@ -82,14 +83,6 @@ export function useLayout<Laid extends Readonly<Record<'narrow' | 'wide', object
 }
 
 /**
- * How far across `element` a pointer stands, as a share of its width.
- */
-export function shareAcross(element: Element, event: PointerEvent): number {
-  const box = element.getBoundingClientRect()
-  return (event.clientX - box.left) / box.width
-}
-
-/**
  * Where a pointer stands in a drawing's own units.
  */
 export function inDrawing(drawing: SVGSVGElement | undefined, event: PointerEvent): Point {
@@ -138,8 +131,8 @@ export function useTurning(seconds: number, write: (phase: number) => void, plat
 /**
  * A mark of a figure drawn small for its key.
  */
-export const sketched = (drawing: VNode[]): VNode => (
-  <span class='tm-mark-key-mark'><svg aria-hidden='true' viewBox='0 0 20 20'>{drawing}</svg></span>
+export const sketched = (drawing: VNode[]): VNode => drawn(
+  <svg aria-hidden='true' viewBox='0 0 20 20'>{drawing}</svg>
 )
 
 /**

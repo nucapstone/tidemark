@@ -3,7 +3,7 @@ Pins how each inline task in `.mise/config.toml` names the interpreter its
 script runs under.
 """
 
-from common.hooks import Command
+from common.repo import Command
 
 
 def test_every_script_an_inline_task_runs_opens_on_a_shebang():

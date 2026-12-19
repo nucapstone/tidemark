@@ -227,3 +227,25 @@ describe('the radius the controls scene rings', () => {
   })
 })
 
+describe('interactive Zag kit examples', () => {
+  test('toggles KeyFold, filters and toggles FilterGauges, and opens and closes ModalSheet', async () => {
+    const fold = placed(SCENED.controls.examples.collapsible!['A Key Fold']!)
+    await fold.get('button').trigger('click')
+    expect(fold.get('button').text()).toBe('Hide note')
+
+    const picker = placed(SCENED.controls.examples.combobox!['Filter Gauges']!)
+    await picker.get('[data-value="Portland"]').trigger('click')
+    await picker.get('[data-value="Bar Harbor"]').trigger('click')
+    expect([
+      picker.get('[data-value="Portland"]').attributes('aria-selected'),
+      picker.get('[data-value="Bar Harbor"]').attributes('aria-selected')
+    ]).toStrictEqual([undefined, 'true'])
+
+    const modal = placed(SCENED.controls.examples.dialog!['A Modal Sheet']!)
+    await modal.get('button').trigger('click')
+    expect([modal.get('button').text(), modal.find('[role="dialog"]').exists()]).toStrictEqual(['Close dialog', true])
+    await modal.get('[role="dialog"] button').trigger('click')
+    expect(modal.find('[role="dialog"]').exists()).toBe(false)
+  })
+})
+

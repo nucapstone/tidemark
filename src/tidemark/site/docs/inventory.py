@@ -100,7 +100,7 @@ class Outputs(RootModel[list[Output]]):
         findings     = cache(Findings.shipped)
         neighbors    = cache(Neighbors.shipped)
         portland     = cache(lambda: catalog().series(PORTLAND)[0])
-        products     = cache(lambda: Products.drawn(example(), catalog()))
+        products     = cache(lambda: Products.drawn(catalog()))
         schedule     = cache(Schedule.shipped)
         summary      = cache(
             lambda: Summary.read(accuracy(), catalog(), comparison(), neighbors())
@@ -399,11 +399,6 @@ class Outputs(RootModel[list[Output]]):
             ),
             *identity.regions(),
             Region(
-                name     = "kit",
-                page     = Path(".claude/docs/docs-site.md"),
-                rendered = lambda: kit.table
-            ),
-            Region(
                 name     = "kit-sources",
                 page     = Path("docs/pages/identity/kit.md"),
                 rendered = lambda: kit.sources
@@ -415,7 +410,7 @@ class Outputs(RootModel[list[Output]]):
             ),
             Noted(
                 name     = "pins",
-                page     = Path(".claude/CLAUDE.md"),
+                page     = Path("docs/pages/reproduce/clone.md"),
                 rendered = Pins.read(tree).table
             ),
             Region(
@@ -557,12 +552,13 @@ class Outputs(RootModel[list[Output]]):
                 Path("docs/pages/findings/tides.md"),
                 "tides-",
                 {
-                    "checked"  : lambda: tides().checked(catalog()),
-                    "matched"  : lambda: tides().matched(catalog()),
-                    "missed"   : lambda: tides().missed,
-                    "modeled"  : lambda: tides().differed(catalog()),
-                    "short"    : lambda: tides().short(catalog()),
-                    "unpaired" : lambda: tides().unpaired
+                    "checked"    : lambda: tides().checked(catalog()),
+                    "contrasted" : lambda: tides().contrasted,
+                    "matched"    : lambda: tides().matched(catalog()),
+                    "missed"     : lambda: tides().missed,
+                    "modeled"    : lambda: tides().differed(catalog()),
+                    "short"      : lambda: tides().short(catalog()),
+                    "unpaired"   : lambda: tides().unpaired
                 }
             ),
             *Region.each(

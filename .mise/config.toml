@@ -39,7 +39,7 @@ run         = "curl --fail --max-time 10 --output /dev/null --silent https://dat
 timeout     = "15s"
 
 [doctor.checks.jq]
-description = "`jq` is installed, which reads each hook payload's `cwd` for `.claude/hooks/hook.sh` and, for `lock:check`, the site's manifests, the advisories `mise audit` reports, and the dry run of `mise lock`"
+description = "`jq` is installed, which reads the site's manifests, the advisories `mise audit` reports, and the dry run of `mise lock` for `lock:check`"
 hint        = "On Ubuntu, WSL included, run `sudo apt install -y jq`, and elsewhere install it through the system's package manager."
 run         = "command -v jq"
 timeout     = "5s"
@@ -81,17 +81,10 @@ hint        = "Run `mise x -- uv venv --clear` and then `mise x -- uv sync`, whi
 run         = '''test -d .venv && test "$(uv run --no-sync python -c "import sys; print(sys.base_prefix)")" = "$(python -c "import sys; print(sys.prefix)")"'''
 timeout     = "10s"
 
-[doctor.checks.workspace]
-description = "The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its agents, settings, hooks, and skills from"
-hint        = "Run `mise run workspace:link` from an up-to-date worktree, which links what a session reads from its `.claude/` into that directory."
-run         = '''test "$(basename "$(cd .. && pwd)")" != worktrees || { test -d ../../.claude/skills && test -d ../../.claude/agents; }'''
-timeout     = "5s"
-
 [env]
 AUDIT_IGNORE              = "GHSA-fc5q-39xc-vjpf CVE-2026-147483 CVE-2026-19552" # A ReDoS in picomatch, reached only through the site's development tools, a response splitting in python 3.15.3's `http.client`, and an unchecked certificate identity in python 3.15.3's `ssl.get_server_certificate`, which the code never calls, each with no release that fixes it
 BUN_INSTALL_CACHE_DIR     = "{{config_root}}/.cache/bun"
 BUN_RELEASE_AGE           = "259200" # The seconds Bun holds a new release back through `--minimum-release-age`, three days like `exclude-newer` in `pyproject.toml`
-HOOKS_STATE_DIR           = "{{config_root}}/.cache/ledger"
 NODE_COMPILE_CACHE        = "{{config_root}}/.cache/node"
 NPM_CONFIG_IGNORE_SCRIPTS = "true"
 PROSE_CACHE_DIR           = "{{config_root}}/.cache/prose"
@@ -111,18 +104,6 @@ source_freshness_hash_contents = true
 description = "Lint a public-bound draft for local paths, banned marks, banned words, supporting Key Changes bullets, and a spec's structure"
 hide        = true
 run         = "uv run --exact --locked python -m tidemark.tooling.repo.drafts"
-
-[tasks."hooks:hook"]
-description = "Route the Claude Code payload on stdin to its hook module"
-hide        = true
-quiet       = true
-raw         = true
-run         = "uv run --no-sync --quiet python -m hooks.route"
-
-[tasks."hooks:sweep"]
-description = "Clear the scratch one issue left under /tmp, keeping what is busy or cited"
-hide        = true
-run         = "uv run --exact --locked python -m hooks.sweep"
 
 [tasks.setup]
 depends     = ["setup:install"]

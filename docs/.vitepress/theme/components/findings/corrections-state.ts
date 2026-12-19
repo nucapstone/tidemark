@@ -1,3 +1,4 @@
+import { Accordion, ToggleGroup } from '@tidemark/kit/controls'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type { Ref, WatchHandle } from 'vue'
 
@@ -7,11 +8,45 @@ import * as corrections from '../../../lib/shared/findings/corrections.ts'
  * A copy of `held` with `value` in it where `on` says so, which defaults to
  * the opposite of whether it is there.
  */
-export function toggled<T>(held: ReadonlySet<T>, value: T, on = !held.has(value)): Set<T> {
+function toggled<T>(held: ReadonlySet<T>, value: T, on = !held.has(value)): Set<T> {
   const next = new Set(held)
   if (on) next.add(value)
   else next.delete(value)
   return next
+}
+
+/**
+ * Builds the single-expand row accordion (preserving scroll position on toggle)
+ * and the multi-expand group accordion for the corrections widget.
+ */
+function useAccordions(opened: Ref<string | null>, shut: Ref<ReadonlySet<string>>) {
+  let anchored: { before: number, heading: HTMLElement } | null = null
+  const anchor = (heading: HTMLElement): void => {
+    anchored = { before: heading.getBoundingClientRect().top, heading }
+  }
+  const rows = new Accordion(computed({
+    get : () => opened.value === null ? [] : [opened.value],
+    set : next => {
+      const held   = anchored
+      anchored     = null
+      opened.value = next[0] ?? null
+      if (!held) return
+      void nextTick(() => {
+        window.scrollBy(0, held.heading.getBoundingClientRect().top - held.before)
+      })
+    }
+  }), {
+    ids       : { itemContent: value => `${value}-card`, itemTrigger: value => `${value}-heading` },
+    loopFocus : false
+  })
+  const sections = new Accordion(computed({
+    get : () => corrections.GROUPS.map(group => group.key).filter(key => !shut.value.has(key)),
+    set : next => {
+      const open = new Set(next)
+      shut.value = new Set(corrections.GROUPS.map(group => group.key).filter(key => !open.has(key)))
+    }
+  }), { multiple: true })
+  return { anchor, rows, sections }
 }
 
 /**
@@ -20,40 +55,21 @@ export function toggled<T>(held: ReadonlySet<T>, value: T, on = !held.has(value)
  * shut, the square a pointer rests on, and the rows in view.
  */
 export function useCorrections() {
-  const picked  = shallowRef<corrections.Verdict | null>(null)
-  const opened  = shallowRef<string | null>(corrections.leading(corrections.GROUPS)?.key ?? null)
-  const shut    = shallowRef<ReadonlySet<string>>(new Set())
-  const seen    = shallowRef<ReadonlySet<string>>(new Set())
-  const resting = ref<corrections.Correction | null>(null)
-  const groups  = computed(() => corrections.shownIn(picked.value))
-
-  /**
-   * Shows one verdict alone, or brings back every verdict where it is the one
-   * shown, then opens the first correction left in view where the one open
-   * has left it, leaving every row folded where the reader folded them all.
-   */
-  const press = (verdict: corrections.Verdict): void => {
-    picked.value = picked.value === verdict ? null : verdict
-    const stays  = groups.value.some(group => group.corrections.some(each => each.key === opened.value))
-    if (opened.value !== null && !stays) opened.value = corrections.leading(groups.value)?.key ?? null
-  }
-
-  /**
-   * Opens the correction `key`, which folds the open one shut, or folds it
-   * where it is the one open, then moves the page back by as far as `heading`
-   * moved, so the row pressed holds its place on the screen.
-   */
-  const open = async (key: string, heading: HTMLElement): Promise<void> => {
-    const before = heading.getBoundingClientRect().top
-    opened.value = opened.value === key ? null : key
-    await nextTick()
-    window.scrollBy(0, heading.getBoundingClientRect().top - before)
-  }
-
-  /**
-   * Opens one correction wherever it stands, clearing the verdict hiding it
-   * and the group folding it, and scrolls to it once the page has laid out.
-   */
+  const picked   = shallowRef<corrections.Verdict | null>(null)
+  const opened   = shallowRef<string | null>(corrections.leading(corrections.GROUPS)?.key ?? null)
+  const shut     = shallowRef<ReadonlySet<string>>(new Set())
+  const seen     = shallowRef<ReadonlySet<string>>(new Set())
+  const resting  = ref<corrections.Correction | null>(null)
+  const groups   = computed(() => corrections.shownIn(picked.value))
+  const { anchor, rows, sections } = useAccordions(opened, shut)
+  const verdicts = new ToggleGroup(computed({
+    get : () => picked.value === null ? [] : [picked.value],
+    set : next => {
+      picked.value = (next[0] as corrections.Verdict | undefined) ?? null
+      const stays  = groups.value.some(group => group.corrections.some(each => each.key === opened.value))
+      if (opened.value !== null && !stays) opened.value = corrections.leading(groups.value)?.key ?? null
+    }
+  }), { deselectable: true, multiple: false })
   const reach = async (each: corrections.Correction, group: string): Promise<void> => {
     if (picked.value && picked.value !== each.verdict) picked.value = null
     shut.value   = toggled(shut.value, group, false)
@@ -61,8 +77,7 @@ export function useCorrections() {
     await nextTick()
     document.querySelector(`#${each.key}`)?.scrollIntoView()
   }
-
-  return { groups, open, opened, picked, press, reach, resting, seen, shut }
+  return { anchor, groups, opened, picked, reach, resting, rows, sections, seen, shut, verdicts }
 }
 
 export type Held = ReturnType<typeof useCorrections>

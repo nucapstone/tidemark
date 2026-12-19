@@ -1,11 +1,10 @@
-import * as dialog from '@zag-js/dialog'
-import { tv }      from 'tailwind-variants/lite'
+import { tv } from 'tailwind-variants/lite'
 import {
   type ExtractPropTypes, type PropType, type Slot, type VNode, Teleport, defineComponent, nextTick, onMounted, ref, watch
 } from 'vue'
 
 import { type Named, markKey } from '../chrome/key.tsx'
-import { useConnected }        from './machine.ts'
+import { Dialog }              from './dialog.ts'
 
 /**
  * The filter's parts: the head the figure sets it in, or the key fixed at
@@ -20,7 +19,7 @@ const PARTS = tv({
   slots: {
     backdrop : 'fixed inset-0 duration-settle ease-glide motion-safe:transition-opacity',
     body     : 'min-h-0 flex-1 overflow-y-auto overscroll-contain',
-    close    : 'tm-button tm-button-compact grid size-28 shrink-0 place-items-center p-0',
+    close    : 'grid size-28 shrink-0 tm-button place-items-center tm-button-compact p-0',
     foot     : 'flex items-center border-t border-rule',
     head     : 'flex min-w-0 items-center justify-between gap-12',
     named    : 'grid min-w-0 gap-2',
@@ -38,7 +37,7 @@ const PARTS = tv({
       'text-left outline-none focus-visible:focus-ring',
       'duration-settle ease-glide active:translate-y-1 motion-safe:transition-transform'
     ],
-    word: 'tm-button tm-button-compact ml-4 flex w-84 shrink-0 items-center justify-center gap-6 leading-16'
+    word: 'ml-4 flex w-84 shrink-0 tm-button items-center justify-center gap-6 tm-button-compact leading-16'
   },
   compoundVariants: [{ class: { head: 'translate-y-12 opacity-0' }, corner: true, open: true }],
   variants: {
@@ -138,11 +137,7 @@ type Props = ExtractPropTypes<typeof PROPS>
 function useHeld() {
   const [open, drawn, hot] = [ref(false), ref(false), ref(false)]
   const card               = ref<HTMLElement>()
-  const api                = useConnected(dialog.machine, dialog.connect, () => ({
-    'aria-label'   : 'Filters',
-    'onOpenChange' : (details: dialog.OpenChangeDetails) => { open.value = details.open },
-    'open'         : open.value
-  }))
+  const dialog             = new Dialog(open, { ariaLabel: 'Filters' })
   watch(open, async opened => {
     if (opened) drawn.value = true
     else await nextTick(() => { if (card.value?.getAnimations().length === 0) drawn.value = false })
@@ -150,7 +145,7 @@ function useHeld() {
   const ended = (event: TransitionEvent): void => {
     if (!open.value && event.target === event.currentTarget) drawn.value = false
   }
-  return { api, card, drawn, ended, hot, open }
+  return { card, dialog, drawn, ended, hot, open }
 }
 
 type Held = ReturnType<typeof useHeld>
@@ -160,11 +155,11 @@ type Held = ReturnType<typeof useHeld>
  * and its own word, lit while a pointer or the focus rests on it or while
  * the filter is `lit`.
  */
-function triggerOf(props: Props, { api, hot }: Held, glyph?: Slot): VNode {
+function triggerOf(props: Props, { dialog, hot }: Held, glyph?: Slot): VNode {
   const rest = (on: boolean) => (): void => { hot.value = on }
   return (
     <button
-      {...api.value.getTriggerProps()}
+      {...dialog.trigger}
       aria-label={`${props.title}, ${props.detail}, ${props.label}`}
       class={PARTS().trigger()}
       data-filter='key'
@@ -191,15 +186,15 @@ function triggerOf(props: Props, { api, hot }: Held, glyph?: Slot): VNode {
  * Draws the filter's backdrop and its card, the card's title and close over
  * the `body` and the `foot` it holds, as a sheet or a corner card.
  */
-function cardOf(props: Props, { api, card, drawn, ended, open }: Held, body?: Slot, foot?: Slot): VNode[] {
-  const parts                      = PARTS({ narrow: props.narrow, open: open.value })
-  const { hidden: _, ...backdrop } = api.value.getBackdropProps()
-  const { hidden: __, ...content } = api.value.getContentProps()
-  const pad                        = props.pad
+function cardOf(props: Props, { card, dialog, drawn, ended, open }: Held, body?: Slot, foot?: Slot): VNode[] {
+  const parts    = PARTS({ narrow: props.narrow, open: open.value })
+  const backdrop = dialog.backdrop(true)
+  const content  = dialog.content(true)
+  const pad      = props.pad
   return [
     <div {...backdrop} aria-hidden='true' class={parts.backdrop()} data-filter='backdrop'
       style={[backdrop.style, { background: 'var(--vp-backdrop-bg-color)', zIndex: 'var(--vp-z-index-backdrop)' }]}
-      onClick={() => { api.value.setOpen(false) }} />,
+      onClick={() => { dialog.setOpen(false) }} />,
     <div
       {...content}
       class={parts.card()}
@@ -216,8 +211,8 @@ function cardOf(props: Props, { api, card, drawn, ended, open }: Held, body?: Sl
       onTransitionend={ended}
     >
       <div class={parts.top()} style={{ padding: spaced(pad, pad, 12) }}>
-        <h2 {...api.value.getTitleProps()} class={parts.title()}>Filters</h2>
-        <button {...api.value.getCloseTriggerProps()} aria-label='Close the filters' class={parts.close()}>
+        <h2 {...dialog.title} class={parts.title()}>Filters</h2>
+        <button {...dialog.close} aria-label='Close the filters' class={parts.close()}>
           {cross()}
         </button>
       </div>

@@ -83,9 +83,10 @@ def compare(
     SWOT file the samples and the nadir tracks are read from, each by name
     beside its SHA-256, and the readings of each gauge's series it read, as
     the instant of the newest beside the SHA-256 of every reading up to it,
-    each beside the `manifest.json` of the directory holding it, the rate
-    of the GNSS station `MidasTable.chosen` chose for each gauge the catalog
-    names.
+    one row per reading however many copies or earlier revisions of it the
+    gauge's ranges hold, each beside the `manifest.json` of the directory
+    holding it, the rate of the GNSS station `MidasTable.chosen` chose for
+    each gauge the catalog names.
 
     Under `--only parts` a rebuild brings the samples table up to
     date and keeps the digest of every SWOT part the store holds in

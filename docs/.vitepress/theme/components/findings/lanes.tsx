@@ -1,4 +1,4 @@
-import { type Named, Reach, WORDS, markKey } from '@tidemark/kit/chrome'
+import { type Named, Reach, WORDS, drawn, markKey } from '@tidemark/kit/chrome'
 import * as svg                             from '@tidemark/kit/drawing'
 import { type VNode, computed, defineComponent, ref } from 'vue'
 
@@ -47,11 +47,11 @@ const BANDS = [
  */
 const MARKS: readonly Named[] = [
   ...(['swath', 'gap', 'edge'] as const).map(zone => ({
-    mark : <span class='tm-mark-key-mark'><svg viewBox='0 0 18 18'><circle class={ZONED[zone].fill} cx='9' cy='9' r='6' /></svg></span>,
+    mark : drawn(<svg viewBox='0 0 18 18'><circle class={ZONED[zone].fill} cx='9' cy='9' r='6' /></svg>),
     name : ZONED[zone].key
   })),
   {
-    mark : <span class='tm-mark-key-mark'><svg viewBox='0 0 18 18'><circle class='fill-none stroke-quiet stroke-1.5' cx='9' cy='9' r='5' /></svg></span>,
+    mark : drawn(<svg viewBox='0 0 18 18'><circle class='fill-none stroke-quiet stroke-1.5' cx='9' cy='9' r='5' /></svg>),
     name : 'Reaches it, never pairs'
   }
 ]

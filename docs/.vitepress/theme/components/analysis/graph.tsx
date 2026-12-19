@@ -1,7 +1,7 @@
-import { Card, markKey, reaching } from '@tidemark/kit/chrome'
+import { Card, markKey, onPressKey, reaching } from '@tidemark/kit/chrome'
 import { PAUSES }                  from '@tidemark/kit/drawing'
 import { tv }                      from 'tailwind-variants/lite'
-import { type Ref, type VNode, defineComponent, onMounted, watch } from 'vue'
+import { type Ref, type VNode, defineComponent, mergeProps, onMounted, watch } from 'vue'
 
 import * as plate    from '../../../lib/shared/analysis/plate.ts'
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
@@ -100,12 +100,17 @@ const used = (plan: analysis.Laid): analysis.Mark[] =>
  * draws its own frame leaves out, and the one setting every moved step back,
  * shown only while a reader has moved one.
  */
-const controls = (arranged: Arranged, windowed: boolean): VNode => {
+type GraphDialog = ReturnType<Arranged['useDialog']>
+
+const controls = (arranged: Arranged, dialog: GraphDialog, windowed: boolean): VNode => {
   const expanded = arranged.expanded.value
   return (
     <div class={PARTS().controls()}>
       {windowed ? null : (
-        <button aria-expanded={expanded} class={PARTS().button()} data-expand onClick={arranged.expand} type='button'>
+        <button
+          {...mergeProps(dialog.trigger, { class: PARTS().button(), 'data-expand': '' })}
+          aria-expanded={expanded}
+        >
           {expanded ? 'Minimize the graph' : 'Expand the graph'}
         </button>
       )}
@@ -237,6 +242,7 @@ export const AnalysisGraph = defineComponent({
 
   setup(props, { emit }) {
     const arranged = new Arranged()
+    const dialog   = arranged.useDialog()
     const { frame, plan } = arranged
     const card     = new Card<analysis.Step>(PAUSES.step)
     const run      = new Run(() => plan.value)
@@ -246,43 +252,33 @@ export const AnalysisGraph = defineComponent({
     const press = (event: Event): void => {
       const at = reaching(event.target, 'step')
       if (!at) return
-      reach(event)
-      run.rest()
-      command.write(at.dataset.step!, event instanceof KeyboardEvent)
-      emit('pressed', at.dataset.step!)
+      reach(event); run.rest(); command.write(at.dataset.step!, event instanceof KeyboardEvent); emit('pressed', at.dataset.step!)
     }
-    const keyed = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') card.release()
-      if (arranged.keyed(event) || !['Enter', ' '].includes(event.key) || !reaching(event.target, 'step')) return
-      event.preventDefault()
-      press(event)
+    const activate = onPressKey(press)
+    const keyed    = (event: KeyboardEvent): void => {
+      if (arranged.keyed(event) || !reaching(event.target, 'step')) return
+      activate(event)
     }
-
-    arranged.redrawing(redrawn)
-    addressed(command)
-
-    return () => (
-      <div class={PARTS({ expanded: arranged.expanded.value, windowed: props.windowed }).frame()} ref={arranged.overlay} style={arranged.expanded.value ? RAISED : undefined}>
-        {command.drawn(run.bands(), run.open.value)}
-        <div class={PARTS({ expanded: arranged.expanded.value, windowed: props.windowed }).scroll()}>
-          <div
-            class={PARTS().plate()}
-            innerHTML={plate.analysisGraph(plan.value)}
-            onClick={(event: MouseEvent) => { if (!arranged.clicked(event)) press(event) }}
-            onFocusin={reach}
-            onFocusout={leave}
-            onKeydown={keyed}
-            onPointerdown={(event: PointerEvent) => { reach(event); arranged.held(event) }}
-            onPointerleave={leave}
-            onPointermove={(event: PointerEvent) => { reach(event); arranged.moved(event) }}
-            ref={frame}
-            style={props.windowed ? undefined : { width: `${plan.value.width}px` }}
-          />
+    arranged.redrawing(redrawn); addressed(command)
+    return () => {
+      const overlay = arranged.expanded.value ? dialog.content(true) : undefined
+      const parts   = PARTS({ expanded: arranged.expanded.value, windowed: props.windowed })
+      return (
+        <div {...(overlay ? { ...overlay, style: undefined } : {})} class={parts.frame()} ref={arranged.overlay} style={arranged.expanded.value ? RAISED : undefined}>
+          {command.drawn(run.bands(), run.open.value)}
+          <div class={parts.scroll()}>
+            <div class={parts.plate()} innerHTML={plate.analysisGraph(plan.value)}
+              onClick={(event: MouseEvent) => { if (!arranged.clicked(event)) press(event) }}
+              onFocusin={reach} onFocusout={leave} onKeydown={keyed}
+              onPointerdown={(event: PointerEvent) => { reach(event); arranged.held(event) }}
+              onPointerleave={leave} onPointermove={(event: PointerEvent) => { reach(event); arranged.moved(event) }}
+              ref={frame} style={props.windowed ? undefined : { width: `${plan.value.width}px` }} />
+          </div>
+          {key(used(plan.value))}
+          {controls(arranged, dialog, props.windowed)}
+          {cards() ? card.shown(step => stepCard(step, plan.value, card)) : null}
         </div>
-        {key(used(plan.value))}
-        {controls(arranged, props.windowed)}
-        {cards() ? card.shown(step => stepCard(step, plan.value, card)) : null}
-      </div>
-    )
+      )
+    }
   }
 })

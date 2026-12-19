@@ -208,7 +208,7 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
     read it from.
     """
 
-    traced: ClassVar[frozenset[str]] = frozenset({".claude", "src", "tests"})
+    traced: ClassVar[frozenset[str]] = frozenset({"src", "tests"})
     """
     The folders at the checkout's top whose Python `pytest-testmon` traces
     through the code each test runs.

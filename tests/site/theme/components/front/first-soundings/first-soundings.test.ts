@@ -85,8 +85,10 @@ describe('reaching for a rung with the keyboard', () => {
   test('takes one stop of the Tab key, on the lit rung', async () => {
     const { staff } = staffed()
     await staff.findAll(sounding('rung'))[2]!.trigger('focus')
-    expect(staff.findAll(sounding('rung')).map(rung => rung.attributes('tabindex')))
+    const rungs = staff.findAll(sounding('rung'))
+    expect(rungs.map(rung => rung.attributes('tabindex')))
       .toStrictEqual(['-1', '-1', '0', '-1'])
+    expect(rungs[2]!.attributes('aria-controls')).toBe(staff.get('[role="region"]').attributes('id'))
   })
 
   test.each([

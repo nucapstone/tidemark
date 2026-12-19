@@ -254,7 +254,7 @@
                         "If Seavey Island's problem was geometry, other gauges with offshore pixels might share it.",
 
                     "figures":
-                        ["Portland has an RMSD of 8.6 cm over its 84 passes, cycles 1 to 59"],
+                        ["Portland has an RMSD of 8.6 cm over its 84 passes, cycles 1 to 60"],
 
                     "studies": []
                 },
@@ -282,7 +282,7 @@
                 },
                 {
                     "found":
-                        "Lining the two zeros up helps a little, and the change is written and waits for a pull request to carry it.",
+                        "It held and is merged, so both levels now back out the permanent tide and the ground's part of the pole tide before they are compared.",
 
                     "key"  : "permanent-tide",
                     "link" : "https://github.com/nucapstone/tidemark/issues/170",
@@ -294,7 +294,7 @@
                     "tried":
                         "Applied the IERS convention for the permanent tide and the ocean pole tide, so both sides mean the same thing before they are compared.",
 
-                    "verdict": "open",
+                    "verdict": "held",
 
                     "why":
                         "It compares like with like, since each side sets its zero its own way.",
@@ -631,7 +631,7 @@
                 },
                 {
                     "found":
-                        "Every screen failed or moved no pass. The closest, a gap-age rule, cut the lab gauges' datum RMS from 4.80 to 2.16 cm and then made Chebague Island's datum worse.",
+                        "Every screen failed or moved no pass. The closest, a gap-age rule, cut the lab gauges' datum RMS from 4.80 to 2.16 cm and then made Chebeague Island's datum worse.",
 
                     "key"  : "quick-screens",
                     "link" : null,
@@ -943,7 +943,7 @@
                         "An anchor that moves shifts the datum of every gauge measured against it, with nothing in the record to show it.",
 
                     "figures":
-                        ["Cutler Farris Wharf has a median offset of 3.4 cm over its 71 passes, cycles 1 to 59"],
+                        ["Cutler Farris Wharf has a median offset of 3.4 cm over its 71 passes, cycles 1 to 60"],
 
                     "studies": []
                 },
@@ -1099,7 +1099,7 @@
 
                     "figures": [
                         "Bar Harbor has an RMSD of 6.3 cm over its 87 passes, cycles 1 to 60",
-                        "Portland has an RMSD of 8.6 cm over its 84 passes, cycles 1 to 59"
+                        "Portland has an RMSD of 8.6 cm over its 84 passes, cycles 1 to 60"
                     ],
 
                     "studies": []

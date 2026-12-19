@@ -1,4 +1,4 @@
-import { Reach, WORDS, aroundTable, everyValue } from '@tidemark/kit/chrome'
+import { Reach, WORDS, aroundTable, everyValue, onPressKey } from '@tidemark/kit/chrome'
 import { Stack }                                 from '@tidemark/kit/controls'
 import { tv }                                    from 'tailwind-variants/lite'
 import { type VNode, defineComponent, ref, shallowRef, watch, watchEffect } from 'vue'
@@ -29,11 +29,6 @@ const PARTS = tv({
     wide    : '@max-460:hidden'
   }
 })()
-/**
- * The keys whose press picks the part the focus is on, as a press of a button
- * does.
- */
-const PRESSES = new Set([' ', 'Enter'])
 /**
  * The key a part a reader reaches is drawn under, none while the drawing rests.
  */
@@ -143,7 +138,7 @@ export const NavdOffset = defineComponent({
             onClick={picking}
             onFocusin={holding}
             onFocusout={reach.release}
-            onKeydown={(event: KeyboardEvent) => { if (PRESSES.has(event.key)) picking(event) }}
+            onKeydown={onPressKey(picking)}
             onPointerleave={aiming.leave}
             onPointerover={(event: Event) => { aiming.aim(reached(event)) }}
             ref={drawing}

@@ -1,8 +1,8 @@
-import { markKey }      from '@tidemark/kit/chrome'
-import { Grip, leftAt } from '@tidemark/kit/controls'
-import { flag }         from '@tidemark/kit/drawing'
-import { tv }           from 'tailwind-variants/lite'
-import { type PropType, type Ref, type VNode, type WritableComputedRef, computed, defineComponent, mergeProps, ref } from 'vue'
+import { markKey }        from '@tidemark/kit/chrome'
+import { Slider, leftAt } from '@tidemark/kit/controls'
+import { flag }           from '@tidemark/kit/drawing'
+import { tv }             from 'tailwind-variants/lite'
+import { type PropType, type VNode, type WritableComputedRef, computed, defineComponent, mergeProps } from 'vue'
 
 import { type Stop, toneOf } from '../../../../lib/shared/gauges/lanes/route.ts'
 import { STEPS, spoken }     from '../../../../lib/shared/gauges/lanes/steps.ts'
@@ -73,25 +73,17 @@ export const lanesKey = (): VNode => markKey('static gap-3.2 *:px-1.6 *:py-3.2',
  *   track   : The track the window slides along.
  *   last    : The index of the route's last step, at least one.
  */
-function gripped(reading: Reading, track: Ref<HTMLElement | undefined>, last: () => number): { grip: Grip, step: WritableComputedRef<number> } {
+function slidden(reading: Reading, last: () => number): { slider: Slider, step: WritableComputedRef<number> } {
   const { run } = reading
   const step    = computed({
     get : () => run.step.value,
-    set : to => { run.seek(grip.sweeping.value ? Math.round(to) : to, grip.sweeping.value) }
+    set : to => { run.seek(slider.sweeping.value ? Math.round(to) : to, slider.sweeping.value) }
   })
-  const grip = new Grip(step, {
+  const slider = new Slider(step, {
     label : 'The step of the route the dot stands at',
+    max   : last,
     min   : 0,
     step  : 1,
-
-    get max() {
-      return last()
-    },
-
-    fromPointer: event => {
-      const box = track.value!.getBoundingClientRect()
-      return (event.clientX - box.left) / (box.width || 1) * last()
-    },
 
     valueText: at => {
       const { stops } = reading.route.value
@@ -99,7 +91,7 @@ function gripped(reading: Reading, track: Ref<HTMLElement | undefined>, last: ()
       return stop ? `Step ${Math.round(at) + 1} of ${stops.length}, ${spoken(stop.step)}` : ''
     }
   })
-  return { grip, step }
+  return { slider, step }
 }
 
 /**
@@ -124,23 +116,22 @@ export const RouteStrip = defineComponent({
   props : { reading: { required: true, type: Object as PropType<Reading> } },
 
   setup(props) {
-    const { run }        = props.reading
-    const track          = ref<HTMLElement>()
-    const last           = (): number => Math.max(props.reading.route.value.stops.length - 1, 1)
-    const { grip, step } = gripped(props.reading, track, last)
+    const { run }          = props.reading
+    const last             = (): number => Math.max(props.reading.route.value.stops.length - 1, 1)
+    const { slider, step } = slidden(props.reading, last)
 
     return () => {
       const { stops } = props.reading.route.value
       const label     = run.playing.value ? 'Pause' : run.landed ? 'Replay' : 'Play'
       return (
-        <div class={PARTS().strip()}>
+        <div {...slider.root} class={PARTS().strip()}>
           <button class={PARTS().play()} data-play='' onClick={run.toggle} type='button'>{label}</button>
-          <div {...mergeProps(grip.track, { class: PARTS().track(), ref: track })} data-track=''>
+          <div {...mergeProps(slider.track, { class: PARTS().track() })} data-track=''>
             <i class={PARTS().rail()} />
             {stops.map((stop, index) => tick(stop, index / last()))}
             <div
-              {...mergeProps(grip.slider, { class: PARTS().window() })}
-              data-dragged={flag(grip.dragging.value)}
+              {...mergeProps(slider.thumb, { class: PARTS().window() })}
+              data-dragged={flag(slider.dragging.value)}
               style={{ left: leftAt(step.value / last()) }}
             />
           </div>
