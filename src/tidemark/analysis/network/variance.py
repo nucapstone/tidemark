@@ -209,7 +209,7 @@ class Variance(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             The fitted variance components ready to weight `network`.
         """
         system     = network.system
-        size       = len(system.stations)
+        size       = len(system.eras)
         degree     = system.pass_basis.shape[1]
         data       = system.kind == 0
         prior      = system.kind == 1
@@ -222,12 +222,8 @@ class Variance(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             if "product" in network.rows.columns
             else zeros(len(obs_owner), dtype=float)
         )
-        skip_set = set(skip)
-        skip_idx = {
-            system.stations.index(one)
-            for one in skip_set
-            if one in system.stations
-        }
+        skip_set  = set(skip)
+        skip_idx  = set(network.indices(skip))
         keep_rows = ~isin(obs_owner, list(skip_idx))
 
         residuals = obs_level - _predict(
@@ -285,7 +281,7 @@ class Variance(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             if mode is VarianceMode.GLOBAL
             else array(
                 [
-                    setting_lookup[Setting.of(system.stations[one], settings)]
+                    setting_lookup[Setting.of(system.eras[one][0], settings)]
                     for one in train_owner_orig
                 ],
                 dtype = int
@@ -400,7 +396,7 @@ class Variance(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
 
         group_row = array(
             [group_tau[Setting.of(
-                system.stations[one],
+                system.eras[one][0],
                 settings
             )] for one in obs_owner],
             dtype = float
@@ -408,6 +404,7 @@ class Variance(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         stage1_sig = array_sqrt(obs_var + group_row ** 2 + is_l2 * l2_sd ** 2)
         stage1_net = Network(
             calibrate_priors = network.calibrate_priors,
+            changes          = network.changes,
             priors           = network.priors,
             rows             = network.rows.with_columns(Series("scale", stage1_sig)),
             sigma_delta      = network.sigma_delta,
@@ -429,13 +426,13 @@ class Variance(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         station_df    = {}
         grouped_pairs = {setting: [] for setting in Setting}
 
-        for station_index, station in enumerate(system.stations):
+        for station in system.stations:
             setting = Setting.of(station, settings)
 
             if station in skip_set:
                 continue
 
-            mask = (obs_owner == station_index) & clean
+            mask = isin(obs_owner, network.indices([station])) & clean
             n    = int(mask.sum())
 
             if n < 3:
@@ -445,7 +442,10 @@ class Variance(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
                 float(degree) / maximum(pass_counts[obs_passes[mask]], 1),
                 0.75
             )
-            dof     = max(1.0, float(n - 1.0 - leverage.sum()))
+            dof = max(
+                1.0,
+                float(n - len(unique(obs_owner[mask])) - leverage.sum())
+            )
             mean_sq = float((stage1_res[mask] ** 2).sum()) / dof
             mean_l2 = float((is_l2[mask] * l2_sd ** 2).mean())
             excess  = max(0.0, mean_sq - float(obs_var[mask].mean()) - mean_l2)
@@ -510,7 +510,7 @@ class Variance(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         data     = system.kind == 0
         base_var = system.sigma[data] ** 2
         site_row = array(
-            [self.site_tau[system.stations[one]] for one in system.owner[data]],
+            [self.site_tau[system.eras[one][0]] for one in system.owner[data]],
             dtype = float
         )
         is_l2 = (
@@ -522,6 +522,7 @@ class Variance(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
 
         return Network(
             calibrate_priors = network.calibrate_priors,
+            changes          = network.changes,
             priors           = network.priors,
             rows             = network.rows.with_columns(Series("scale", updated)),
             sigma_delta      = network.sigma_delta,

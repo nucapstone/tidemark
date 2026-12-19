@@ -63,6 +63,42 @@ def test_a_median_inside_the_published_levels_reaches_the_water():
     assert not reading.reaches(DataFrame({"h": [5.0, 6.0]})["h"])
 
 
+def test_a_one_day_outlier_above_the_plateau_leaves_the_sensor_elevation_intact():
+    """
+    Asserts a gauge whose sensor plateau sits at 3.658 m across several days
+    keeps that sensor elevation when one day reports higher outlier readings
+    at 3.856 m.
+    """
+    gauge = Sensing(
+        damaged  = DataFrame(schema={"end": date, "start": date}),
+        readings = DataFrame(
+            {
+                "navd88_meters" : [
+                    1.0, 2.0, 3.658, 3.658, 1.1, 2.1,
+                    3.658, 3.658, 1.2, 3.658, 3.856, 3.856
+                ],
+                "time"          : [
+                    datetime(2026, 10, day, hour, tzinfo=UTC)
+                    for day in (26, 27, 28)
+                    for hour in range(4)
+                ]
+            }
+        )
+    )
+    rows = gauge.rows(
+        DataFrame(
+            {
+                "gauge_navd88" : [1.5],
+                "time"         : [datetime(2026, 10, 27, 12, tzinfo=UTC)]
+            }
+        )
+    )
+
+    assert gauge.zeros["sensor_navd88"].to_list() == approx([3.658])
+    assert rows["sensor_navd88"].to_list() == approx([3.658])
+    assert rows["distance_to_water"].to_list() == approx([2.158])
+
+
 def test_a_pass_in_a_damaged_period_is_marked():
     """
     Asserts a pass on the first or the last day of a period the lab records
@@ -81,30 +117,6 @@ def test_a_pass_in_a_damaged_period_is_marked():
     )
 
     assert rows["damaged"].to_list() == [False, True, True, False]
-
-
-def test_a_sensor_change_starts_a_new_era():
-    """
-    Asserts a change ending on the second day leaves a pass after it in the
-    next era, whose readings report the sensor level on one day only, so no
-    reading there reads as the level of a sensor measuring no distance and
-    the elevation is zero.
-    """
-    change = Change(
-        days = Span(DAYS[1], DAYS[1]),
-        kind = Kind.SENSOR,
-        name = "Sensor raised"
-    )
-    rows = sensing((change,)).rows(
-        DataFrame(
-            {
-                "gauge_navd88" : [2.0],
-                "time"         : [datetime(2026, 1, 4, 12)]
-            }
-        )
-    )
-
-    assert rows["sensor_navd88"].to_list() == approx([0.0])
 
 
 @mark.parametrize(
@@ -156,6 +168,30 @@ def test_a_change_cannot_hide_or_replace_the_earlier_elevation(during: tuple[int
     )
 
     assert rows.sort("time")["sensor_navd88"].to_list() == [4.0] * 4 + [5.0] * 3 + [6.0]
+
+
+def test_a_sensor_change_starts_a_new_era():
+    """
+    Asserts a change ending on the second day leaves a pass after it in the
+    next era, whose readings report the sensor level on one day only, so no
+    reading there reads as the level of a sensor measuring no distance and
+    the elevation is zero.
+    """
+    change = Change(
+        days = Span(DAYS[1], DAYS[1]),
+        kind = Kind.SENSOR,
+        name = "Sensor raised"
+    )
+    rows = sensing((change,)).rows(
+        DataFrame(
+            {
+                "gauge_navd88" : [2.0],
+                "time"         : [datetime(2026, 1, 4, 12)]
+            }
+        )
+    )
+
+    assert rows["sensor_navd88"].to_list() == approx([0.0])
 
 
 def test_each_era_takes_the_sensor_level_its_readings_report():

@@ -114,18 +114,27 @@ class Fitting(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         anchor Level 3 and Level 2 passes when `paired` and `sigma_delta`
         are both configured.
         """
-        extras = [name for name in ("product", "stream") if name in self.passes.columns]
-        rows   = self.passes.select(*READ, "level", "cross_track", "scale", *extras)
+        rows = self.passes.select(
+            *READ,
+            "time",
+            "level",
+            "cross_track",
+            "scale",
+            *[name for name in ("product", "stream") if name in self.passes.columns]
+        )
 
         if (
             self.paired          is not None
             and self.sigma_delta is not None
             and "product"            in rows.columns
         ):
+            secondary = self.paired.select(
+                [name for name in rows.columns if name in self.paired.columns]
+            )
             rows = Network.paired(
                 anchors   = self.priors.filter(col("anchor"))[KEY].to_list(),
                 primary   = rows,
-                secondary = self.paired.select(rows.columns)
+                secondary = secondary
             )
 
         return Network(
