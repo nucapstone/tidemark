@@ -19,7 +19,7 @@ from enum            import IntEnum
 from importlib       import import_module
 from pandera.polars  import DataFrameModel, Field, PolarsData, dataframe_check
 from pandera.typing.polars import DataFrame
-from polars                import Datetime, Expr, LazyFrame, List, String, col, concat
+from polars                import Datetime, Expr, LazyFrame, List, String, col, concat, struct
 from re     import search
 from typing import Any, Literal, NamedTuple, Self
 
@@ -516,19 +516,35 @@ class SeriesSchema(TableSchema):
     def no_distance(cls) -> Expr:
         """
         Matches a reading at the level a gauge reports when its sensor
-        measures no distance, which sits at the sensor's own elevation
-        above every water level, read as the highest level above NAVD 88 the
-        series reports where readings on more than one day share it, so a
-        water level's peak, which one day reaches, matches nothing.
+        measures no distance, which sits at the sensor's own elevation above
+        every water level. Reads the highest level above NAVD 88 the series
+        reports where readings on more than one day share it, and where that
+        highest level appears on one day only, falls back to the most-read
+        level when readings on more than one day share it, more readings
+        sit below it than above it, and no higher level appears on more than
+        one day.
         """
         level = col("navd88_meters")
-        top   = level.eq_missing(level.max())
+        day   = col("time").dt.date()
+        top   = level.eq(level.max()).fill_null(False)
+        found = day.filter(top).n_unique() > 1
+        mode  = (
+            level.drop_nulls()
+                 .mode()
+                 .max()
+        )
+        above = level > mode
+        modal = (
+            level.eq(mode).fill_null(False)
+            & (day.filter(level == mode).n_unique() > 1)
+            & ((level < mode).sum() > above.sum())
+            & (
+                struct(level, day).filter(above).n_unique()
+                == level.filter(above).n_unique()
+            )
+        )
 
-        return top & ((
-            col("time").dt.date()
-                       .filter(top)
-                       .n_unique()
-        ) > 1)
+        return top & found | ~found & modal
 
 
 class StationSchema(TableSchema):
