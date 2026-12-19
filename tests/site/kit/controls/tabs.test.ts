@@ -32,4 +32,20 @@ describe('the tabs control', () => {
     await triggers[2]!.trigger('keydown', { key: 'Home' })
     expect([active.value, document.activeElement]).toStrictEqual(['one', triggers[0]!.element])
   })
+
+  test('omits aria-controls when panels is false and keeps a fallback tab focusable when value is null', () => {
+    const active = ref<string | null>(null)
+    const shown  = mount({
+      setup() {
+        const tabs = new Tabs(active, { label: 'Views', panels: false })
+        return () => h('div', tabs.root, [
+          h('div', tabs.list, VIEWS.map((view, index) => h('button', tabs.trigger(view, { fallback: index === 0 }), view)))
+        ])
+      }
+    }, { attachTo: document.body })
+
+    const triggers = shown.findAll<HTMLButtonElement>('[role="tab"]')
+    expect(triggers.map(each => [each.attributes('aria-controls'), each.attributes('tabindex')]))
+      .toStrictEqual([[undefined, '0'], [undefined, '-1'], [undefined, '-1']])
+  })
 })

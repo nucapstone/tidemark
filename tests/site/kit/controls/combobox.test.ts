@@ -46,6 +46,8 @@ describe('the combobox control', () => {
   test('filters items, updates aria-activedescendant on arrow keys, and selects on Enter or click', async () => {
     const { highlighted, picked, shown } = placed()
     const input = shown.get('[role="combobox"]')
+    const list  = shown.get('[role="listbox"]')
+    expect(input.attributes('aria-controls')).toBe(list.attributes('id'))
     await input.trigger('keydown', { key: 'ArrowDown' })
     expect(highlighted.value).toBe('portland')
     expect(input.attributes('aria-activedescendant')).toContain('portland')

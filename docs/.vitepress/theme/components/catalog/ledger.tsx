@@ -175,7 +175,7 @@ function head(group: catalog.Group, at: number, inspection: Inspection, places: 
       data-place={place.filled}
       onPointerenter={() => { inspection.peeking.value = place.filled }}
       onPointerleave={() => { inspection.peeking.value = null }}
-      style={{ '--tm-row': at }}
+      style={{ '--tm-row': at, order: 2 * at - 1 }}
     >
       {places.radio(place.filled)}
       {iconed(place.icon, { icon: PARTS().glyph(), lights: PARTS().lights() })}
@@ -209,18 +209,34 @@ function reading(inspection: Inspection): VNode {
 }
 
 /**
- * One row of the ledger, the head of the place filling `group` beside its
- * columns, or the word Either beside the columns either service fills.
+ * The head of the place filling `group`, or the word Either for the shared row.
  */
-function row(group: catalog.Group, at: number, inspection: Inspection, places: Choice<string>, columns: ToggleGroup): VNode[] {
+function placeOf(group: catalog.Group, at: number, inspection: Inspection, places: Choice<string>): VNode {
+  if (group.places.length > 1) {
+    return (
+      <span
+        class={PARTS().either()}
+        data-either=''
+        data-lit={flag(lit(group, inspection))}
+        style={{ '--tm-row': at, order: 2 * at - 1 }}
+      >Either</span>
+    )
+  }
+  return head(group, at, inspection, places)
+}
+
+/**
+ * One row's column chips in the second column of the ledger.
+ */
+function cellOf(group: catalog.Group, at: number, inspection: Inspection, columns: ToggleGroup): VNode {
   const shared = group.places.length > 1
-  const on     = flag(lit(group, inspection))
-  return [
-    shared
-      ? <span class={PARTS().either()} data-either='' data-lit={on} style={{ '--tm-row': at }}>Either</span>
-      : head(group, at, inspection, places),
-    <div class={PARTS({ shared }).cell()} data-lit={on} style={{ '--tm-row': at }}>{compounded(group.columns.map(column => column.name), inspection, columns)}</div>
-  ]
+  return (
+    <div
+      class={PARTS({ shared }).cell()}
+      data-lit={flag(lit(group, inspection))}
+      style={{ '--tm-row': at, order: 2 * at }}
+    >{compounded(group.columns.map(column => column.name), inspection, columns)}</div>
+  )
 }
 
 /**
@@ -251,14 +267,23 @@ export const Ledger = defineComponent({
       set : next => { if (next[0]) inspection.picked.value = next[0] }
     }), { bothAxes: true, deselectable: false, multiple: false })
     return () => (
-      <div {...columns.root} class={PARTS().ledgered()}>
-        <div
-          {...places.group}
-          aria-label='Every column, in the row of the place that fills it'
-          class={PARTS().ledger()}
-        >
+      <div class={PARTS().ledgered()}>
+        <div class={PARTS().ledger()}>
           {bracket(inspection)}
-          {catalog.GROUPS.flatMap((group, at) => row(group, at + 1, inspection, places, columns))}
+          <div
+            {...places.group}
+            aria-label='Every place that fills the catalog'
+            class='contents'
+          >
+            {catalog.GROUPS.map((group, at) => placeOf(group, at + 1, inspection, places))}
+          </div>
+          <div
+            {...columns.root}
+            aria-label='Every column, in the row of the place that fills it'
+            class='contents'
+          >
+            {catalog.GROUPS.map((group, at) => cellOf(group, at + 1, inspection, columns))}
+          </div>
         </div>
         {reading(inspection)}
       </div>

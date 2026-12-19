@@ -117,7 +117,10 @@ describe('the badges', () => {
   })
 
   test('name the strip as the panel each one controls', () => {
-    const widget = wall.walled()
+    const widget  = wall.walled()
+    const tablist = widget.get('[role="tablist"]')
+    expect(tablist.find('[role="tabpanel"]').exists()).toBe(false)
+    expect(tablist.findAll('[role="tab"]')).toHaveLength(credited.kinds.length)
     expect(widget.findAll('button').map(badge => badge.attributes('aria-controls')))
       .toStrictEqual(credited.kinds.map(() => widget.get('[data-strip]').attributes('id')))
   })

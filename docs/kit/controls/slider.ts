@@ -73,10 +73,11 @@ export class Slider {
 
   /**
    * What the root container wrapping the slider takes, without Zag's inline
-   * layout variables so the widget styles its own geometry.
+   * layout variables or forced `dir='ltr'` so the widget inherits document
+   * direction and styles its own geometry.
    */
   get root() {
-    const { style: _, ...rest } = this.#api.value.getRootProps()
+    const { dir: _, style: __, ...rest } = this.#api.value.getRootProps()
     return rest
   }
 
@@ -88,7 +89,7 @@ export class Slider {
    */
   get thumb() {
     const props = unlabelled(this.#api.value.getThumbProps({ index: 0 })) as Record<string, unknown>
-    const { onKeydown, onPointerdown: _, style: __, ...rest } = props
+    const { dir: _, onKeydown, onPointerdown: __, style: ___, ...rest } = props
     return {
       ...rest,
       'aria-valuemax'  : Math.round(toValue(this.#options.max)),
@@ -122,7 +123,7 @@ export class Slider {
    */
   get track() {
     const props = this.#api.value.getControlProps() as Record<string, unknown>
-    const { onPointerdown: _, style: __, ...rest } = props
+    const { dir: _, onPointerdown: __, style: ___, ...rest } = props
     return {
       ...rest,
       onLostpointercapture : this.#stop,
@@ -150,9 +151,7 @@ export class Slider {
     const step = toValue(this.#options.step) ?? 1
     const big  = toValue(this.#options.largeStep) ?? step * 10
     const by   = event.shiftKey ? big : step
-    const rtl  = (this.#options.orientation ?? 'horizontal') === 'horizontal'
-      && (event.currentTarget as HTMLElement | null)?.closest('[dir]')?.getAttribute('dir') === 'rtl'
-    const sign = rtl ? -1 : 1
+    const sign = this.#rtl(event.currentTarget as Element | null) ? -1 : 1
     const now  = this.#value.value
     const moves: Readonly<Record<string, number>> = {
       ArrowDown  : now - by,
@@ -179,13 +178,21 @@ export class Slider {
 
   #read(event: PointerEvent): number {
     if (this.#options.fromPointer) return this.#options.fromPointer(event)
-    const box = (event.currentTarget as Element).getBoundingClientRect()
-    const min = toValue(this.#options.min)
-    const max = toValue(this.#options.max)
+    const target = event.currentTarget as Element
+    const box    = target.getBoundingClientRect()
+    const min    = toValue(this.#options.min)
+    const max    = toValue(this.#options.max)
     if ((this.#options.orientation ?? 'horizontal') === 'vertical') {
       return box.height > 0 ? min + clamp(1 - (event.clientY - box.top) / box.height) * (max - min) : this.#value.value
     }
-    return box.width > 0 ? min + clamp((event.clientX - box.left) / box.width) * (max - min) : this.#value.value
+    if (box.width <= 0) return this.#value.value
+    const ratio = (event.clientX - box.left) / box.width
+    return min + clamp(this.#rtl(target) ? 1 - ratio : ratio) * (max - min)
+  }
+
+  #rtl(element: Element | null): boolean {
+    return (this.#options.orientation ?? 'horizontal') === 'horizontal'
+      && element?.closest('[dir]')?.getAttribute('dir')?.toLowerCase() === 'rtl'
   }
 
   #set(to: number, sweep: boolean): void {

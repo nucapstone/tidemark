@@ -232,11 +232,7 @@ export const Wall = defineComponent({
     const tabs    = new Tabs(computed({
       get : () => reach.picked.value,
       set : value => { if (value) reach.picked.value = value as Kind }
-    }), {
-      ids       : { content: () => panel },
-      label     : 'Data kinds',
-      loopFocus : false
-    })
+    }), { ids: { content: () => panel }, label: 'Data kinds', loopFocus: false })
     const kept   = (): void => { reach.hold(reach.shown.value) }
     const marked = (kind: Kind): Record<string, unknown> => mergeProps(tabs.trigger(kind), {
       'aria-controls'  : panel,
@@ -249,10 +245,12 @@ export const Wall = defineComponent({
     return () => {
       const shown = reach.shown.value
       return (
-        <div {...tabs.list} class={PARTS().wall()}>
-          {props.kinds.map((kind, at) => badge(
-            drawn[kind]!, kind, listed(kind).length, marked(kind), playing, at >= ABREAST, kind === shown
-          ))}
+        <div {...tabs.root} class={PARTS().wall()}>
+          <div {...tabs.list} class='contents'>
+            {props.kinds.map((kind, at) => badge(
+              drawn[kind]!, kind, listed(kind).length, marked(kind), playing, at >= ABREAST, kind === shown
+            ))}
+          </div>
           <div
             class={PARTS().strip()}
             data-strip=''

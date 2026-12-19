@@ -96,7 +96,8 @@ export const FirstSoundings = defineComponent({
     const touch                  = useMediaQuery('(hover: none)')
     const rising                 = useRising(staff, water, at, () =>
       stacked.value ? 0 : windowing.unstretched(framed.value!))
-    const tabs                   = useStaffTabs(at, rising.reach)
+    const panel                  = `${id}-panel`
+    const tabs                   = useStaffTabs(at, rising.reach, panel)
     const reaching               = useReaching(at, rising, tabs, touch)
     useResizeObserver(framed, rising.lay)
 
@@ -115,7 +116,7 @@ export const FirstSoundings = defineComponent({
       return (
         <div {...tabs.root} class='tr @container mt-24 grid grid-cols-2 gap-16 *:@max-832:col-span-full'>
           <div class='tm-bubble'>{staffOf(staffed, at.value, rungs, tabs.list)}</div>
-          {windowing.panelOf(opened, `${id}-today`, (slug, now) => { held[slug] = now }, touch.value)}
+          {windowing.panelOf(opened, `${id}-today`, (slug, now) => { held[slug] = now }, touch.value, panel)}
         </div>
       )
     }

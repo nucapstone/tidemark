@@ -31,6 +31,7 @@ export interface ToggleGroupOptions {
 export class ToggleGroup {
   readonly #api         : ComputedRef<toggleGroup.Api>
   readonly #bothAxes    : boolean
+  #first                : string | null = null
   readonly #loopFocus   : boolean
   readonly #orientation : 'horizontal' | 'vertical'
   readonly #rovingFocus : boolean
@@ -56,11 +57,12 @@ export class ToggleGroup {
   }
 
   /**
-   * What the group container takes, stripping Zag's inline outline style so
-   * widgets style focus through Tailwind utilities.
+   * What the group container takes, stripping Zag's inline outline style and
+   * root `tabindex` so focus enters the roving item directly instead of
+   * turning the group wrapper into a tab stop.
    */
   get root() {
-    const { style: _, ...rest } = this.#api.value.getRootProps()
+    const { style: _, tabindex: __, ...rest } = this.#api.value.getRootProps() as Record<string, unknown>
     return rest
   }
 
@@ -78,8 +80,15 @@ export class ToggleGroup {
   item(key: string, disabled = false) {
     const props     = this.#api.value.getItemProps({ disabled, value: key }) as Record<string, unknown>
     const onKeydown = props.onKeydown as ((event: KeyboardEvent) => void) | undefined
+    const root      = this.#api.value.getRootProps() as Record<string, unknown>
+    let tabindex    = props.tabindex as number | undefined
+    if (this.#rovingFocus && !disabled && root.tabindex === 0 && tabindex !== 0) {
+      this.#first ??= key
+      if (key === (this.#value.value[0] ?? this.#first)) tabindex = 0
+    }
     return {
       ...props,
+      tabindex,
       onKeydown: (event: KeyboardEvent) => {
         if (this.#rovingFocus && !disabled) {
           const step = this.#stepFor(event.key)

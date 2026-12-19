@@ -13,6 +13,7 @@ export interface TabsOptions {
   label?          : string
   loopFocus?      : boolean
   orientation?    : 'horizontal' | 'vertical'
+  panels?         : boolean
   reversed?       : boolean
 }
 
@@ -31,6 +32,7 @@ export class Tabs {
   readonly #api         : ComputedRef<tabs.Api>
   readonly #loopFocus   : boolean
   readonly #orientation : 'horizontal' | 'vertical'
+  readonly #panels      : boolean
   readonly #reversed    : boolean
   readonly #value       : Ref<string | null>
 
@@ -38,6 +40,7 @@ export class Tabs {
     this.#activation  = options.activationMode ?? 'automatic'
     this.#loopFocus   = options.loopFocus ?? true
     this.#orientation = options.orientation ?? 'horizontal'
+    this.#panels      = options.panels ?? true
     this.#reversed    = options.reversed ?? false
     this.#value       = value
     this.#api         = useConnected(tabs.machine, tabs.connect, () => ({
@@ -128,14 +131,19 @@ export class Tabs {
 
   /**
    * What one tab button or link takes (`role='tab'`, `aria-selected`,
-   * `aria-controls`, roving `tabindex`). Pass `link: true` for `<a>` tabs so
-   * `type='button'` is omitted.
+   * `aria-controls` when panels are rendered, roving `tabindex`). Pass
+   * `link: true` for `<a>` tabs so `type='button'` is omitted, and
+   * `fallback: true` on one tab when the strip allows no active tab so
+   * keyboard `Tab` can still reach it.
    */
-  trigger(key: string, options: { disabled?: boolean, link?: boolean } = {}) {
-    const props = this.#api.value.getTriggerProps({ disabled: options.disabled, value: key }) as Record<string, unknown>
-    if (!options.link) return props
-    const { type: _, ...anchor } = props
-    return anchor
+  trigger(key: string, options: { disabled?: boolean, fallback?: boolean, link?: boolean } = {}) {
+    const props = {
+      ...(this.#api.value.getTriggerProps({ disabled: options.disabled, value: key }) as Record<string, unknown>)
+    }
+    if (options.link) Reflect.deleteProperty(props, 'type')
+    if (!this.#panels) Reflect.deleteProperty(props, 'aria-controls')
+    if (options.fallback && this.#api.value.value === null && !options.disabled) props.tabindex = 0
+    return props
   }
 
   #stepFor(key: string): 'first' | 'last' | -1 | 1 | undefined {

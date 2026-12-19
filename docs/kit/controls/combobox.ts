@@ -95,14 +95,16 @@ export class Combobox<T> {
   }
 
   /**
-   * What the combobox search `<input>` takes.
+   * What the combobox search `<input>` takes, pointing `aria-controls` at the
+   * rendered listbox alone rather than Zag's unrendered content wrapper.
    */
   get input() {
     const props     = this.#api.value.getInputProps() as Record<string, unknown>
     const onKeydown = props.onKeydown as ((event: KeyboardEvent) => void) | undefined
     return {
       ...props,
-      onKeydown: (event: KeyboardEvent) => {
+      'aria-controls': this.#api.value.getListProps().id,
+      onKeydown      : (event: KeyboardEvent) => {
         if (!this.#homeEnd && (event.key === 'Home' || event.key === 'End')) return
         if (!this.#escape && event.key === 'Escape') return
         onKeydown?.(event)

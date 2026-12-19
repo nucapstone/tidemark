@@ -1,5 +1,5 @@
 import { useSettled } from '@tidemark/kit/motion'
-import { type Ref, type VNode, computed, defineComponent, ref } from 'vue'
+import { type Ref, type VNode, computed, defineComponent, ref, useId } from 'vue'
 
 import * as gauges                                                                    from '../../../lib/shared/findings/gauges.ts'
 import * as found                                                                     from '../../../lib/shared/findings/traces.ts'
@@ -85,7 +85,8 @@ export const PassClimb = defineComponent({
     const settled = [0, 1, 2, 3, 4].map(i => useSettled(() => stands.value[i]!))
     const beat    = ref(3)
     const opened  = ref(false)
-    const tabs    = useClimbTabs(beat, opened)
+    const scene   = useId()
+    const tabs    = useClimbTabs(beat, opened, scene)
     return () => {
       const across = Math.max(held.width(), 280)
       const tier   = tierOf(across)
@@ -95,7 +96,7 @@ export const PassClimb = defineComponent({
       const inner  = across - 30
       const g      = geoOf(tier, tier === 'wide' ? Math.round(inner * 0.58) : inner, sea)
       const said   = `${nameOf(STATION.value)}, ${found.dayOf(trace.value)}: the sea reads ${beats[b]!.reads} ${beats[b]!.from}`
-      const art    = sceneOf(g, b, !opened.value, tier === 'narrow', said)
+      const art    = sceneOf(g, b, !opened.value, tier === 'narrow', said, scene)
       const ledger = (
         <div class='grid min-w-0 gap-6'>
           <div class='grid grid-cols-[minmax(0,1fr)_auto] gap-12 ps-14 pe-10 caps text-quiet'><span>Each step</span><span>The sea reads</span></div>

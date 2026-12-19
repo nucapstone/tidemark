@@ -16,7 +16,7 @@ export const SURFACES = 'motion-safe:animate-prose-surfaces'
 /**
  * Builds the vertical tablist stepping the climb drawing across its four beats.
  */
-export function useClimbTabs(beat: Ref<number>, opened: Ref<boolean>): Tabs {
+export function useClimbTabs(beat: Ref<number>, opened: Ref<boolean>, scene?: string): Tabs {
   return new Tabs(computed({
     get : () => String(beat.value),
     set : value => {
@@ -24,7 +24,12 @@ export function useClimbTabs(beat: Ref<number>, opened: Ref<boolean>): Tabs {
       opened.value = true
       beat.value   = Number(value)
     }
-  }), { label: 'Steps to NAVD 88', orientation: 'vertical' })
+  }), {
+    ids         : scene ? { content: () => scene } : undefined,
+    label       : 'Steps to NAVD 88',
+    orientation : 'vertical',
+    panels      : scene !== undefined
+  })
 }
 
 export type ClimbTabs = Tabs
@@ -179,10 +184,10 @@ const gaugeNamed = (x: number, deck: number, room: number): VNode[] =>
  * gauge, the fold, and the zero mark standing at the level the beat reads
  * from, its lengths surfacing in turn while `opening`.
  */
-export function sceneOf(g: Geo, b: number, opening: boolean, narrow: boolean, said: string): VNode {
+export function sceneOf(g: Geo, b: number, opening: boolean, narrow: boolean, said: string, id?: string): VNode {
   const { c } = g
   return (
-    <svg aria-label={said} class={['tr', LOOK.drawing()]} role='img' viewBox={`0 0 ${svg.fmt(g.SW)} ${svg.fmt(g.H)}`}>
+    <svg aria-label={said} class={['tr', LOOK.drawing()]} id={id} role='img' viewBox={`0 0 ${svg.fmt(g.SW)} ${svg.fmt(g.H)}`}>
       {seaDrawn(g)}
       <g innerHTML={marks.swath([g.xc, 30], waveAt(c.yW), { nadir: 26, reach: 70 }).join('')} />
       {lengthsOf(g, b, opening)}

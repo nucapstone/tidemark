@@ -59,6 +59,8 @@ describe('the tabs', () => {
   test('lists the errands in a menu, previewing each one pointed at, and names the one picked '
      + 'on its tab', async () => {
     const shown = await panel()
+    expect(shown.get('[role="tablist"]').find('[data-option]').exists()).toBe(false)
+    expect(shown.findAll('[role="tab"]').every(tab => tab.attributes('aria-controls') === undefined)).toBe(true)
     await shown.find('nav [data-option]').trigger('click')
     expect(shown.findAll('[role="option"] > :nth-child(2)').map(name => name.text()))
       .toStrictEqual(ANYTIME.map(errand => errand.name))
@@ -69,6 +71,7 @@ describe('the tabs', () => {
     await nextTick()
     expect(shown.find('nav [data-option]').text()).toBe('cite')
     expect(document.activeElement).toBe(shown.find('nav [data-option]').element)
+    expect(shown.findAll('[role="tab"]').map(tab => tab.attributes('tabindex'))[0]).toBe('0')
     expect(typed(shown)).toBe('tidemark cite')
   })
 })

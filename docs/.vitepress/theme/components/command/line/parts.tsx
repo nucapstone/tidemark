@@ -218,17 +218,19 @@ export function tabs(panel: Panel): VNode {
   const current = panel.current.value.name
   const errand  = !sentences.TABS.some(tab => tab.subcommand === current)
   return (
-    <nav {...panel.tabs.list} class={SLOTS.tabs()}>
-      {sentences.TABS.map(tab => (
-        <button
-          {...panel.tabs.trigger(tab.subcommand)}
-          class={SLOTS.tab()}
-          style={{ '--tm-hue': swatch(tab.hue) }}
-        >
-          {pip(false)}
-          {tab.subcommand.replace(/^tidemark /u, '')}
-        </button>
-      ))}
+    <nav aria-label='Subcommands' class={SLOTS.tabs()}>
+      <div {...panel.tabs.list} class='contents'>
+        {sentences.TABS.map((tab, index) => (
+          <button
+            {...panel.tabs.trigger(tab.subcommand, { fallback: index === 0 })}
+            class={SLOTS.tab()}
+            style={{ '--tm-hue': swatch(tab.hue) }}
+          >
+            {pip(false)}
+            {tab.subcommand.replace(/^tidemark /u, '')}
+          </button>
+        ))}
+      </div>
       <button
         aria-controls={`${panel.id}-folder`}
         aria-expanded={panel.opened.value === ERRANDS}

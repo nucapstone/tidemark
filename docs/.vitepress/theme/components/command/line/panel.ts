@@ -79,7 +79,7 @@ export class Panel {
         const next = name ? NAMED.get(name) : undefined
         if (next) this.switched(next)
       }
-    }), { label: 'Subcommands' })
+    }), { label: 'Subcommands', panels: false })
     onClickOutside(this.root, () => this.close(false))
     watch([this.opened, this.chosen, this.peeked, this.#size.width], () => this.#draw(), { flush: 'post' })
   }

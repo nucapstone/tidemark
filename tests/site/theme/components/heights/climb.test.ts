@@ -27,6 +27,7 @@ describe('the climb of a pass', () => {
     const trace  = gauges.traceAt(gauges.tracedOf(STATION.value), PASS.value)
     const rows   = widget.findAll('button[role=tab]')
     expect(rows.map(row => row.attributes('aria-selected'))).toStrictEqual(['false', 'false', 'false', 'true'])
+    expect(rows[3]!.attributes('aria-controls')).toBe(widget.get('svg[role=img]').attributes('id'))
     expect(widget.get('svg[role=img]').attributes('aria-label')).toContain(`the sea reads ${climb.cm(found.standsOf(trace).heights[4])} on NAVD 88 at 2010.0`)
   })
 

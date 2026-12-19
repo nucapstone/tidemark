@@ -49,3 +49,33 @@ describe('the slider control', () => {
     await track.trigger('pointerup', { pointerId: 1 })
   })
 })
+
+describe('the slider control in RTL', () => {
+  test('reverses horizontal pointer drag and arrow keys inside a dir="rtl" container', async () => {
+    const value = ref(20)
+    const shown = mount({
+      setup() {
+        const slider = new Slider(value, { label: 'Radius', max: 100, min: 0, step: 5 })
+        return () => h('div', { dir: 'rtl' }, [
+          h('div', slider.root, [
+            h('div', { ...slider.track, 'data-track': '' }, [h('span', slider.thumb)])
+          ])
+        ])
+      }
+    }, { attachTo: document.body })
+
+    const track = shown.get('[data-track]')
+    const thumb = shown.get('[role="slider"]')
+    vi.spyOn(track.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 10))
+    track.element.setPointerCapture = () => null
+    await track.trigger('pointerdown', { button: 0, clientX: 50, pointerId: 1 })
+    expect(value.value).toBe(75)
+    await track.trigger('pointermove', { clientX: 150, pointerId: 1 })
+    expect(value.value).toBe(25)
+    await track.trigger('pointerup', { pointerId: 1 })
+    await thumb.trigger('keydown', { key: 'ArrowLeft' })
+    expect(value.value).toBe(30)
+    await thumb.trigger('keydown', { key: 'ArrowRight' })
+    expect(value.value).toBe(25)
+  })
+})

@@ -98,14 +98,21 @@ export const rungOf = (section: Sounded, opener: Listed, reaching: Record<string
 /**
  * Builds the vertical reversed tablist backing the tide staff's rungs.
  */
-export function useStaffTabs(at: Ref<number>, reach: (index: number) => void): Tabs {
+export function useStaffTabs(at: Ref<number>, reach: (index: number) => void, panel?: string): Tabs {
   return new Tabs(computed({
     get : () => SOUNDINGS[at.value]!.slug,
     set : slug => {
       const index = SOUNDINGS.findIndex(one => one.slug === slug)
       if (index >= 0) reach(index)
     }
-  }), { label: 'First soundings', loopFocus: false, orientation: 'vertical', reversed: true })
+  }), {
+    ids         : panel ? { content: () => panel } : undefined,
+    label       : 'First soundings',
+    loopFocus   : false,
+    orientation : 'vertical',
+    panels      : panel !== undefined,
+    reversed    : true
+  })
 }
 
 export type StaffTabs = Tabs

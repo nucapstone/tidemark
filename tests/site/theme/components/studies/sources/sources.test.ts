@@ -46,9 +46,11 @@ function shown() {
 
 describe('the four faders', () => {
   test('name each source on its tab from the page’s table, the water held at first', async () => {
-    const widget = shown()
+    const widget  = shown()
     await nextTick()
-    const tabs   = widget.findAll('button')
+    const tablist = widget.get('[role="tablist"]')
+    const tabs    = tablist.findAll('[role="tab"]')
+    expect(tablist.find('[role="slider"]').exists()).toBe(false)
     expect([tabs.map(tab => tab.text()), tabs.map(tab => tab.attributes('aria-selected'))])
       .toStrictEqual([NAMES, ['false', 'false', 'false', 'true']])
   })

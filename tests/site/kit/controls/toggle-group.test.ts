@@ -20,7 +20,9 @@ describe('the toggle-group control', () => {
     }, { attachTo: document.body })
 
     const buttons = shown.findAll<HTMLButtonElement>('button')
-    expect(buttons.map(each => each.attributes('aria-pressed'))).toStrictEqual(['true', 'false', 'false'])
+    expect(shown.get('[role="group"]').attributes('tabindex')).toBeUndefined()
+    expect(buttons.map(each => [each.attributes('aria-pressed'), each.attributes('tabindex')]))
+      .toStrictEqual([['true', '0'], ['false', '-1'], ['false', '-1']])
     await buttons[1]!.trigger('click')
     expect(value.value).toStrictEqual(['north', 'south'])
     buttons[0]!.element.focus()
