@@ -30,8 +30,8 @@ type Placing = 'left' | 'now' | 'rest'
  */
 const PARTS = tv({
   slots: {
-    band   : 'tm-card-band flex items-baseline gap-10 px-14 pt-9 pb-8',
-    card   : 'tm-card col-start-1 row-start-1 grid grid-rows-banded text-14.4/1.55',
+    band   : 'flex items-baseline gap-10 px-14 pt-9 pb-8 tm-card-band',
+    card   : 'col-start-1 row-start-1 grid grid-rows-banded tm-card text-14.4/1.55',
     line   : 'grid grid-cols-sampled items-center gap-10 border-l-2 border-hue py-4 pl-10',
     patch  : 'size-3/5 rounded-4 ring-1 ring-rule',
     ratio  : 'rounded-pill border px-7 py-4 caps leading-1 whitespace-nowrap',

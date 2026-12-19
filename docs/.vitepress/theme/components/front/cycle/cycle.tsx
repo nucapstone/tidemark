@@ -22,7 +22,7 @@ const NETWORK = new Network()
  */
 const PARTS = tv({
   slots: {
-    cycle : 'tr tm-bubble @container relative mt-24 grid grid-cols-cycle gap-28 max-80:grid-cols-1',
+    cycle : 'tr @container relative mt-24 tm-bubble grid grid-cols-cycle gap-28 max-80:grid-cols-1',
     foot  : 'col-span-full max-80:order-2 @max-784:order-2'
   }
 })

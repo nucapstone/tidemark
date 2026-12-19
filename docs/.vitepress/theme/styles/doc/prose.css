@@ -104,10 +104,6 @@
   margin-inline : auto;
 }
 
-/* Under the width at which the default theme lays its sidebar beside the page, a splash keeps the
-   theme's own Menu, and the rule along the window's edge stands only from that width. */
-.tm-rule { display : none; }
-
 /* From that width a splash keeps the whole window, and the theme's full-length sidebar stands off
    it until the rule brings it over the page with a shadow and no backdrop, the rule riding its
    edge. The bar's left section takes the sidebar's color, out or not, as the rule does down the
@@ -139,37 +135,8 @@
     transition : transform var(--tm-time-settle) var(--tm-glide), visibility var(--tm-time-settle);
   }
 
-  .tm-rule {
-    position           : fixed;
-    inset-block        : var(--vp-nav-height) 0;
-    left               : 0;
-    z-index            : calc(var(--vp-z-index-sidebar) + var(--tm-stack-1));
-    display            : grid;
-    place-items        : center;
-    width              : var(--tm-space-26);
-    padding            : 0;
-    border             : 0;
-    border-right       : var(--tm-stroke-2) solid var(--vp-c-divider);
-    background-color   : var(--vp-sidebar-bg-color);
-    color              : var(--vp-c-text-1);
-    cursor             : pointer;
-    transition         : left var(--tm-time-lead) var(--tm-glide), color var(--tm-time-hover) var(--tm-glide),
-                         border-color var(--tm-time-hover) var(--tm-glide);
-
-    &:hover { color : var(--vp-c-brand-1); border-right-color : var(--vp-c-brand-1); }
-
-    &:focus-visible {
-      outline        : var(--tm-stroke-2) solid var(--vp-c-brand-1);
-      outline-offset : calc(-1 * var(--tm-space-2));
-    }
-
-    &[aria-expanded='true'] {
-      left               : calc(var(--splash-sidebar-reach) - var(--tm-space-26));
-      border-right-color : transparent;
-      transition         : left var(--tm-time-settle) var(--tm-glide), color var(--tm-time-hover) var(--tm-glide);
-    }
-
-    > span { width : var(--tm-space-16); height : var(--tm-space-16); }
+  .Layout.tm-splash > .tm-rule[aria-expanded='true'] {
+    left : calc(var(--splash-sidebar-reach) - var(--tm-space-26));
   }
 }
 

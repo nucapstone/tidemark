@@ -88,18 +88,18 @@ def summary(accuracy: Accuracy, catalog: Catalog) -> Summary:
 def test_the_conclusion_counts_the_targets_within_the_goal(shaped: Summary):
     """
     Asserts the conclusion counts the targets holding their interval within
-    the goal against the rest, how many of the rest have no elevation, cites
-    the protocol that sets the goal, and leaves the survey comparison to
-    its issue.
+    the goal against the rest, how many of the rest have no elevation,
+    cites the protocol that sets the goal, and states that surveyed target
+    elevations are unavailable so survey accuracy rests on the anchors page.
     """
     assert shaped.concluded == (
         "2 of the 5 targets hold both ends of the 95% interval of their elevation "
         "within 5 cm of it, the bar the survey protocol is designed to hold the "
         "total vertical uncertainty under[^baranes2026], and the other 3 do not, "
-        "2 of them with no elevation "
-        "to give. Whether each elevation matches a survey waits on [the "
-        "comparison with the surveys]"
-        "(https://github.com/nucapstone/tidemark/issues/615)."
+        "2 of them with no elevation to give. Field-surveyed sensor elevations "
+        "for these targets are not available to compare against, so direct "
+        "accuracy against surveys rests on [Held-Out Accuracy at the Anchors]"
+        "(accuracy.md)."
     )
 
 

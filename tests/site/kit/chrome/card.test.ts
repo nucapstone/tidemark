@@ -92,6 +92,17 @@ describe('a card a reader opens', () => {
     expect([card.held.value, card.mark.value]).toStrictEqual([undefined, undefined])
   })
 
+  test('closes on Escape and ignores other keys', async () => {
+    const { card, mark } = hosted()
+    card.open('the words', mark)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }))
+    await after(SHUT)
+    expect(card.held.value).toBe('the words')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await after(SHUT)
+    expect(card.held.value).toBeUndefined()
+  })
+
   test('draws nothing while it holds nothing, and eases the teleported card in once it does', async () => {
     const { card, mark } = hosted()
     const [eased]        = card.shown(said).children as VNode[]
