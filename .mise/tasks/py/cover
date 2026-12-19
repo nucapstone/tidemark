@@ -3,7 +3,6 @@
 #MISE description = "Run the test suite under coverage, failing below `fail_under`, writing the HTML and JSON reports beside the JUnit XML results, and passing any further arguments to `pytest`"
 #MISE outputs     = [".cache/coverage/py/results.xml"]
 #MISE sources     = [
-#MISE   ".claude/**",
 #MISE   ".github/**",
 #MISE   ".mise/**",
 #MISE   "docs/**",

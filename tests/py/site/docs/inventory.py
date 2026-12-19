@@ -2,20 +2,19 @@
 Pins the files `docs:render` writes, meaning the footnotes of every tracked
 Markdown file, the paths the site imports each document from, the page
 each table's columns sit on, the markers each page carries for the regions
-written onto it, the pin table and the notes it keeps, the documents written
-from the package's own records, and the row the site reference keeps for
-each file written for the site.
+written onto it, the pin table and the notes it keeps, and the documents
+written from the package's own records.
 """
 
 from common.graphs  import built
-from common.hooks   import MISE
+from common.repo    import MISE
 from common.samples import kept, sample
 from more_itertools import map_reduce
 from operator       import attrgetter
 from pathlib        import Path
 from pydantic_core  import from_json
 from pytest         import Subtests, fixture, mark, param
-from re             import MULTILINE, compile, findall
+from re             import compile
 from subprocess     import check_output
 
 from tidemark.analysis.pipeline.config  import Level
@@ -151,38 +150,6 @@ def test_each_page_carries_the_markers_of_the_regions_written_onto_it(
     }
 
     assert declared == {page: names for page, names in marked.items() if names}
-
-
-def test_every_file_written_for_the_site_takes_a_row_in_the_site_reference():
-    """
-    Asserts each tracked file under `lib/rendered/` matches a path or a
-    pattern the first cell of a row of `.claude/docs/docs-site.md` names,
-    so a file `docs:render` starts writing for the site arrives with the row
-    saying what it holds.
-    """
-    named = {
-        pattern
-        for cell in findall(
-            r"^\| ([^|]+)\|",
-            Path(".claude/docs/docs-site.md").read_text(encoding="utf-8"),
-            MULTILINE
-        )
-        for pattern in findall(r"`lib/rendered/([^`]+)`", cell)
-    }
-
-    tracked = {
-        Path(file).name
-        for file in check_output(
-            ["git", "ls-files", RENDERED],
-            encoding = "utf-8"
-        ).splitlines()
-    }
-
-    assert {
-        name
-        for name in tracked
-        if not any(Path(name).full_match(pattern) for pattern in named)
-    } == set()
 
 
 def test_every_tracked_json_file_is_rendered_or_laid_out_once(
@@ -357,10 +324,10 @@ def test_the_pin_region_writes_the_tooling_table_from_the_notes_it_holds(
     outputs: tuple[Output, ...]
 ):
     """
-    Asserts the pin region sits in `.claude/CLAUDE.md` and writes the
-    pin table from the notes the page holds between its markers, whatever
-    version each row there names, so a lift moving a pin reaches the Tooling
-    table on the next render.
+    Asserts the pin region sits in `docs/pages/reproduce/clone.md` and
+    writes the pin table from the notes the page holds between its markers,
+    whatever version each row there names, so a lift moving a pin reaches
+    the table on the next render.
     """
     region = named("pins", outputs)
     notes  = {f"`{tool}`": f"Note on {tool}" for tool in MISE["tools"]}
@@ -370,6 +337,6 @@ def test_the_pin_region_writes_the_tooling_table_from_the_notes_it_holds(
     )
 
     assert (region.page, region.written(str(held))) == (
-        Path(".claude/CLAUDE.md"),
+        Path("docs/pages/reproduce/clone.md"),
         Pins.read().table(notes)
     )

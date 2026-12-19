@@ -1,9 +1,7 @@
 """
 Holds `Kit`, the declaration each entry of the design kit under `docs/kit/`
-keeps beside its code, which `docs:render` sets out as the region of
-`.claude/docs/docs-site.md` listing each piece and when to reach for it and
-as the region of the catalog page carrying each file the pieces are written
-in.
+keeps beside its code, which `docs:render` sets out as the region of the
+catalog page carrying each file the pieces are written in.
 """
 
 from more_itertools import map_reduce

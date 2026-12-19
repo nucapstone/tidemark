@@ -8,10 +8,9 @@ the `drafts:lint` task makes for each path, because a finding that call
 drops is a sentence that reaches GitHub unchecked.
 """
 
-from common.hooks import ROOT
-from io           import StringIO
-from pathlib      import Path
-from pytest       import CaptureFixture, MonkeyPatch, mark, param
+from io      import StringIO
+from pathlib import Path
+from pytest  import CaptureFixture, MonkeyPatch, mark, param
 
 from tidemark.tooling.repo        import drafts
 from tidemark.tooling.repo.drafts import Body, Spec, Violation, main
@@ -74,7 +73,6 @@ FINDINGS = [
         "~/Projects/",
         id = "projects-folder"
     ),
-    param("The global ~/.claude/x.json", "local-only path", "~/.claude/", id="global"),
     param(
         "The study at docs/papers/watson2011.pdf",
         "local-only path",
@@ -392,39 +390,15 @@ def test_main_reads_a_draft_from_standard_input(
         ),
         param(
             "`src/tidemark/x.py`",
-            "`.claude/docs/ci.md`",
-            [".claude/docs/ci.md"],
-            id = "instructions-beside-code"
-        ),
-        param(
-            "`src/tidemark/x.py`",
-            "`.claude/rules/kit.md`",
-            [".claude/rules/kit.md"],
-            id = "rules-beside-code"
-        ),
-        param(
-            "`src/tidemark/x.py`",
             "`docs/pages/index.md`",
             ["docs/pages/index.md"],
             id = "page-beside-code"
         ),
         param(
             "`tests/x.py`",
-            "`.claude/docs/testing.md`",
+            "`docs/pages/index.md`",
             [],
             id = "nothing-but-support"
-        ),
-        param(
-            "`src/tidemark/x.py`",
-            "`.claude/hooks/advice.toml`",
-            [],
-            id = "hook-beside-code"
-        ),
-        param(
-            "`src/tidemark/x.py`",
-            "the references under `.claude/docs/`",
-            [".claude/docs/"],
-            id = "instruction-directory-beside-code"
         ),
         param(
             "`src/tidemark/x.py` with `tests/x.py`",
@@ -443,12 +417,6 @@ def test_main_reads_a_draft_from_standard_input(
             "`tests/site/common/paint.ts`",
             ["tests/site/common/paint.ts"],
             id = "site-tests-beside-code"
-        ),
-        param(
-            "`src/tidemark/x.py`",
-            "`.claude/skills/tighten/`",
-            [".claude/skills/tighten/"],
-            id = "skill-directory-beside-code"
         )
     ]
 )
@@ -459,10 +427,9 @@ def test_a_key_changes_bullet_that_only_supports_another_is_flagged(
     tmp_path : Path
 ):
     """
-    Pins that a Key Changes bullet naming only tests, instruction files, or
-    Markdown pages is flagged beside a bullet naming code, and left alone
-    where the change is itself to those files, where the bullet names code
-    too, or where the path it names is a hook's code.
+    Pins that a Key Changes bullet naming only tests or Markdown pages is
+    flagged beside a bullet naming code, and left alone where the change is
+    itself to those files or where the bullet names code too.
     """
     heading = "#" * 3
     draft   = written(
@@ -592,38 +559,6 @@ def test_prose_numbers_every_line_it_blanks():
         (4, ""),
         (5, "c")
     ]
-
-
-@mark.parametrize(
-    "path",
-    [
-        param(".claude/skills/file/bump.md", id="issue"),
-        param(".claude/skills/deliver/bump.md", id="pull-request")
-    ]
-)
-def test_each_version_bump_body_passes_every_check_once_its_version_is_filled(
-    path     : str,
-    tmp_path : Path
-):
-    """
-    Pins that each fixed body the bump takes, the issue `/file` files and
-    the pull request `/deliver` opens, with every `<version>` it holds set
-    to one version, passes every check the lint holds it to, the issue as a
-    spec and the pull request as a body.
-    """
-    body   = (ROOT / path).read_text(encoding="utf-8")
-    filled = tmp_path / "bump.md"
-    filled.write_text(body.replace("<version>", "0.5.0"), encoding="utf-8")
-
-    assert (
-        "<version>" in body,
-        [violation for violation in Body.checked(
-            str(filled)
-        ) if not violation.candidate]
-    ) == (
-        True,
-        []
-    )
 
 
 @mark.parametrize(
