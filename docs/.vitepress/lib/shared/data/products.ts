@@ -118,10 +118,20 @@ export const TURN = (() => {
   return Math.atan2(-north, east) / DEGREE
 })()
 /**
- * The widest map the record holds samples for, in kilometers, and its height
- * as a share of its width.
+ * Sizes a map spanning `wide` by `tall` meters as its width in kilometers and
+ * its height as a share of its width.
  */
-export const WIDEST = { km: rendered.view[0]! / 1000, ratio: rendered.view[1]! / rendered.view[0]! }
+const mapOf = ([wide, tall]: readonly number[]): { km: number, ratio: number } =>
+  ({ km: wide! / 1000, ratio: tall! / wide! })
+/**
+ * The widest map the record holds samples for.
+ */
+export const WIDEST = mapOf(rendered.view)
+/**
+ * The narrowest map, a phone's, within which, its edge included, every
+ * product of the record's pass holds a sample.
+ */
+export const NARROWEST = mapOf(rendered.narrowest)
 /**
  * The products the fetch keeps, in the order the record lists them.
  */
