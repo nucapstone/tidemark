@@ -198,15 +198,11 @@ const LevelHeld = defineAsyncComponent(async () => (await import('../tables/held
  * page, since it lays out every step of the graph.
  */
 const KeyRecompute = defineAsyncComponent(async () => (await import('../analysis/keys.tsx')).KeyRecompute)
-/**
- * The team and its partners, loaded only on the front page, the one page that
- * sets them.
- */
+/** The recorded talk, loaded apart from the page holding it. */
+const RecordedTalk = defineAsyncComponent(async () => (await import('../talk/talk.tsx')).RecordedTalk)
+/** The team and its partners, loaded only on the front page. */
 const Team = defineAsyncComponent(async () => (await import('../front/team/team.tsx')).Team)
-/**
- * The two ways to establish a gauge's elevation, loaded only on the front page,
- * the one page that sets them.
- */
+/** The two ways to establish a gauge's elevation, loaded only on the front page. */
 const TwoWays = drawnLater(async () => (await import('../network/ways.tsx')).twoWays)
 const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   anchors         : () => <network.Anchors />,
@@ -273,7 +269,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   spreads         : ({ words }) => <findings.SpreadPanels>{{ default: words }}</findings.SpreadPanels>,
   'spread-rings'  : ({ words }) => <findings.SpreadRings>{{ default: words }}</findings.SpreadRings>,
   swath           : () => <SwathShape />,
-  talk            : () => <loaded.RecordedTalk />,
+  talk            : () => <RecordedTalk />,
   team            : ({ words }) => <Team>{{ default: words }}</Team>,
   telescope       : ({ words }) => <findings.PassTelescope>{{ default: words }}</findings.PassTelescope>,
   throttle        : () => <CoopsThrottle />,
