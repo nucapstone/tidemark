@@ -13,7 +13,7 @@ Each pass at each gauge takes its height from AVISO's [Level 3 Unsmoothed](https
 Both levels give a sea surface height above the ellipsoid, with the ocean tide and the effect of air pressure and wind left in, since a gauge records the water level with both included. Both take out the tides that move the ground beneath a gauge rather than the water against it, meaning the solid Earth tide, the body's part of the pole tide, and the load tide, the last the crust's give under the ocean tide's weight, since the gauge rises and falls with the ground and records none of them. On the passes we fetched, the load tide within the default 5 km of a gauge came to a median of 8 mm either way and reached 35 mm.
 
 - **A Level 2 height** *adds the crossover correction to `ssh_karin_2` and takes out the solid Earth tide, the body's part of the pole tide, and the load tide, `load_tide_fes`. JPL's [product description](https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/web-misc/swot_mission_docs/pdd/D-56407_SWOT_Product_Description_L2_LR_SSH_20250224a_RevC_clean_sig.pdf) (JPL D-56407) computes the crossover correction without applying it, and leaves the three tides in the height, taking them out only from the anomaly, where over land it keeps only the load tide in the ocean tide it removes (§4.1.3).*
-- **A Level 3 height** *adds back to `ssha_unfiltered` the mean sea surface, the ocean tide, the correction for air pressure and wind, and the internal tide, the terms the [DUACS Level 3 handbook](https://www.aviso.altimetry.fr/fileadmin/documents/data/tools/handbook_duacs_SWOT_L3.pdf) names as removed (§6.1). Rong and colleagues rebuilt the total water level from this product by adding back the first three[^rong2026], and the internal tide joins them here since a gauge records the water's rise and fall with it. The load tide then comes out, since the file's `ocean_tide` holds the ocean tide and its load tide summed and only AVISO's Technical file separates the two, so each sample takes the median `load_tide_fes` of the Level 2 Expert samples of its pass within the radius, which JPL computes from the same FES2022 model. Across those Expert samples the load tide varied by a median of 1.3 mm and at most 5.1 mm, and a Level 3 pass the Level 2 fetch never kept has no height. The ocean's part of the pole tide goes back in, since the anomaly leaves the whole term out, read from the median `pole_tide` of the Expert samples of the pass over the ocean, so a Level 3 pass whose Expert samples within the radius all lie over land has no height either. The file names no ellipsoid for the sum, and its mean sea surface is CNES_CLS 2025, which AVISO publishes above WGS 84, so the heights table reads the sum as a height above WGS 84, on the level AVISO's anomaly and calibration give, which need not be Level 2's*
+- **A Level 3 height** *adds back to `ssha_unfiltered` the mean sea surface, the ocean tide, the correction for air pressure and wind, and the internal tide, the terms the [DUACS Level 3 handbook](https://www.aviso.altimetry.fr/fileadmin/documents/data/tools/handbook_duacs_SWOT_L3.pdf) names as removed (§6.1). Rong and colleagues rebuilt the total water level from this product by adding back the first three[^rong2026], and the internal tide joins them here since a gauge records the water's rise and fall with it. The load tide then comes out, since the file's `ocean_tide` holds the ocean tide and its load tide summed and only AVISO's Technical file separates the two, so each sample takes the median `load_tide_fes` of the Level 2 Expert samples of its pass within the radius, which JPL computes from the same FES2022 model. Across those Expert samples the load tide varied by a median of 1.3 mm and at most 5.1 mm, and a Level 3 pass the Level 2 fetch never kept has no height. The ocean's part of the pole tide goes back in, since the anomaly leaves the whole term out, read from the median `pole_tide` of the Expert samples of the pass over the ocean, so a Level 3 pass whose Expert samples within the radius all lie over land has no height either. The file names no ellipsoid for the sum, and its mean sea surface is CNES_CLS 2025, which AVISO publishes above WGS 84, so the heights table reads the sum as a height above WGS 84, on the level AVISO's anomaly and calibration give, which need not be Level 2's, as [What Sets the Level 3 Height's Level](#what-sets-the-level-3-height-s-level) measures*
 
 No Level 3 file carries the solid Earth tide or the pole tide, so the Level 2 height takes out the first and the part of the second that moves the ground, and the two heights hold the same terms. Both heights then take out the permanent tide, which puts them on the tide-free system of the gauge survey. These corrections hold under the default `height` of `tide-free-height`, whereas `ssh-karin` or `ssh-karin-2` reads the Level 2 variable with the crossover correction added, and with the solid Earth, pole, and load tides left in, on the mean tide system, while a Level 3 height is rebuilt under every setting. The height a sample's departure from the mean sea surface reads takes out the three tides under every setting, reading `ssh_karin` and `ssh_karin_quality` under `ssh-karin` and `ssh_karin_2` and `ssh_karin_2_quality` under the other two. Each term below separates a SWOT height from the gauge's reading, beside whether the gauge reads it and what $h_S$, the height a pass reduces to, does with it.
 
@@ -68,6 +68,96 @@ Of the 2,300,782 Level 2 Expert samples and the 131,358,028 Level 2 Unsmoothed s
 | Wells | 0 | 16 | 0 |
 
 Six gauges of the 19 hold a Level 2 Expert pass with a height, 175 passes in all.
+
+## What Sets the Level 3 Height's Level
+
+A Level 3 height sits above the Level 2 height at the same pixels, and nothing in either product says by how much. The sum rebuilt above takes its level from the anomaly, which AVISO refers to the mean sea surface over a fixed reference period and sets so that the mean anomaly over 1993 is zero[^pujol2016], a mean the DUACS FAQ takes over the global ocean beside the [reference periods](https://duacs.cls.fr/faq/what-are-the-product-specification/altimeter-reference-period-and-absolute-reference/) the nadir altimeters are brought to. Pujol and colleagues estimate at nearly 0.6 cm the bias that convention brought to the delayed-time anomalies between DT2010 and DT2014[^pujol2016], which is the size of that change and no estimate of this difference. The 5 cm the handbook gives sits in §4.4.1.1 as a property of the mean dynamic topography and not of `ssha`, so it does not account for the step either. No document we read gives the constant, and none states that Level 3's sum and Level 2's height share a level, so the heights table takes none from the gauges, since the gauges are what each height is checked against.
+
+Both products are then measured against each other, pixel by pixel. Within a pass at a gauge, and within 10 km of it, the `unsmoothed-reach-m` the fetch keeps, each Level 3 sample takes the nearest Level 2 Unsmoothed sample of the same pass within 1 km, both read under the default settings, and $D$ is the median over those pairs of the Level 3 height less the Level 2 height. A processing's level $S$ is the median of $D$ over its gauge-passes. Across cycles 001 to 058 the store holds 6,107,353 such pairs, in 2,107 gauge-passes of the reprocessed files and 1,975 of the forward ones, of which 642 and 599 hold pairs beyond 5 km of the coast, the distance each Level 3 sample's `coastline_distance` gives.
+
+<details>
+<summary>Each processing's level and its anchor residuals as a table</summary>
+
+| **Processing** | **Gauge-Passes** | **$S$ (cm)** | **$D$ by Cycle (cm)** | **Anchor Passes, Level 3** | **Anchor Median Residual, Level 3 (cm)** | **Anchor Passes, Level 2** | **Anchor Median Residual, Level 2 (cm)** |
+|---|---|---|---|---|---|---|---|
+| Reprocessed | 2,107 | 3.81 | 0.3 to 6.6 | 433 | 4.68 | 425 | 0.63 |
+| Forward | 1,975 | 6.53 | 3.5 to 11.7 | 405 | 7.98 | 392 | 1.60 |
+
+</details>
+
+The level depends on the processing by 2.7 cm with every pair counted, near the coast and away from it, and it varies from cycle to cycle within each by more than the 0.6 cm the 1993 convention moved it between versions, with a spread across cycles of 6.3 cm for the reprocessed files and 8.2 cm for the forward ones. Beyond 5 km of the coast the two processings sit within 0.4 cm of each other, at 3.66 and 3.29 cm, whereas within 5 km of the coast the reprocessed files read 3.83 cm and the forward files 6.73 cm, so the difference between processings sits at the coast and the forward files carry it. Beyond 5 km of the coast the spread across cycles is 7.3 cm for the reprocessed files and 9.9 cm for the forward ones, so the variation from cycle to cycle does not come from the coast. The anchors' residuals are each height less its gauge, rather than the Level 3 height less the Level 2 height, so they measure a different quantity from $S$. Each anchor median in the table is the median over all six anchors of each anchor's median residual in the `residuals` table, where every row rests on 392 to 433 anchor passes across all six anchors, showing the same upward step from Level 2 to Level 3 in both processings and the wider step in the forward files.
+
+<details>
+<summary>The level of each cycle as a table</summary>
+
+| **Cycle** | **Processing** | **Gauge-Passes** | **$D$ (cm)** | **$D$ within 5 km of the coast (cm)** | **$D$ beyond 5 km of the coast (cm)** |
+|---|---|---|---|---|---|
+| 001 | Reprocessed | 44 | 4.18 | 4.19 | 4.59 |
+| 002 | Reprocessed | 66 | 2.44 | 2.44 | 2.08 |
+| 003 | Reprocessed | 80 | 2.64 | 2.64 | 2.32 |
+| 004 | Reprocessed | 65 | 4.49 | 4.53 | 4.52 |
+| 005 | Reprocessed | 80 | 3.17 | 3.17 | 3.54 |
+| 006 | Reprocessed | 74 | 4.81 | 4.81 | 4.78 |
+| 007 | Reprocessed | 73 | 4.21 | 4.21 | 4.67 |
+| 008 | Reprocessed | 38 | 4.33 | 4.32 | 4.56 |
+| 009 | Reprocessed | 80 | 4.72 | 4.72 | 5.16 |
+| 010 | Reprocessed | 80 | 4.87 | 4.87 | 3.25 |
+| 011 | Reprocessed | 71 | 4.26 | 4.26 | 5.00 |
+| 012 | Reprocessed | 56 | 5.79 | 5.79 | 5.63 |
+| 013 | Reprocessed | 56 | 2.41 | 2.40 | 2.44 |
+| 014 | Reprocessed | 79 | 2.81 | 2.81 | 0.39 |
+| 015 | Reprocessed | 79 | 3.13 | 3.16 | 2.82 |
+| 016 | Reprocessed | 55 | 4.54 | 4.55 | 4.41 |
+| 017 | Reprocessed | 74 | 5.63 | 5.63 | 5.99 |
+| 018 | Reprocessed | 67 | 0.33 | 0.33 | −0.25 |
+| 019 | Reprocessed | 76 | 2.47 | 2.52 | 2.29 |
+| 020 | Reprocessed | 62 | 1.73 | 1.75 | 1.81 |
+| 021 | Reprocessed | 48 | 3.57 | 3.57 | 3.00 |
+| 022 | Reprocessed | 69 | 4.42 | 4.42 | 4.57 |
+| 023 | Reprocessed | 67 | 4.38 | 4.38 | 4.19 |
+| 024 | Reprocessed | 80 | 1.62 | 1.64 | 0.80 |
+| 025 | Reprocessed | 80 | 6.64 | 6.70 | 7.01 |
+| 026 | Reprocessed | 57 | 3.96 | 3.96 | 6.09 |
+| 027 | Reprocessed | 71 | 4.61 | 4.62 | 4.38 |
+| 028 | Reprocessed | 79 | 5.52 | 5.52 | 5.58 |
+| 029 | Reprocessed | 62 | 4.07 | 4.07 | 3.08 |
+| 030 | Reprocessed | 76 | 3.08 | 3.08 | 2.37 |
+| 031 | Reprocessed | 63 | 4.20 | 4.22 | 4.04 |
+| 032 | Forward | 46 | 7.81 | 7.96 | 5.75 |
+| 033 | Forward | 65 | 6.37 | 6.37 | 4.42 |
+| 034 | Forward | 62 | 5.85 | 6.56 | 4.21 |
+| 035 | Forward | 79 | 4.50 | 4.70 | 2.14 |
+| 036 | Forward | 79 | 4.73 | 4.73 | 1.76 |
+| 037 | Forward | 71 | 6.77 | 6.86 | 5.02 |
+| 038 | Forward | 79 | 6.53 | 6.53 | 2.78 |
+| 039 | Forward | 60 | 7.09 | 7.16 | 2.50 |
+| 040 | Forward | 80 | 6.43 | 6.94 | 0.63 |
+| 041 | Forward | 59 | 6.86 | 7.04 | 2.29 |
+| 042 | Forward | 80 | 7.89 | 7.92 | 4.30 |
+| 043 | Forward | 71 | 8.06 | 8.06 | 2.07 |
+| 044 | Forward | 80 | 8.45 | 8.52 | 4.25 |
+| 045 | Forward | 80 | 9.85 | 10.65 | 7.15 |
+| 046 | Forward | 67 | 11.74 | 11.92 | 9.53 |
+| 047 | Forward | 79 | 9.62 | 10.44 | 2.95 |
+| 048 | Forward | 76 | 7.19 | 7.33 | 3.79 |
+| 049 | Forward | 79 | 4.69 | 4.69 | −0.40 |
+| 050 | Forward | 78 | 5.58 | 5.72 | 2.12 |
+| 051 | Forward | 70 | 4.87 | 4.92 | 3.04 |
+| 052 | Forward | 80 | 4.24 | 4.43 | 2.06 |
+| 053 | Forward | 80 | 3.55 | 3.55 | 0.42 |
+| 054 | Forward | 72 | 6.21 | 6.21 | 3.34 |
+| 055 | Forward | 64 | 5.25 | 5.48 | 4.91 |
+| 056 | Forward | 79 | 3.58 | 3.58 | 1.13 |
+| 057 | Forward | 80 | 5.25 | 5.90 | 3.95 |
+| 058 | Forward | 80 | 8.28 | 8.28 | 5.74 |
+
+</details>
+
+The Level 2 sea state bias, `sea_state_bias_cor_2`, which the product sets to zero over land (§4.3.7 of JPL D-56407), and the model wave height, `swh_model`, sit outside the variables the stored Expert parts keep, so they were checked against PO.DAAC's Expert files over the wider 20 km reach kept before `unsmoothed-reach-m` narrowed to 10 km. Among the 28,084,592 of those 28,385,423 pairs that joined to an Expert file, `sea_state_bias_cor_2` is zero at 46.1 percent of the forward pairs and 45.2 percent of the reprocessed pairs within 5 km of the coast and at none beyond it. The step varies with `swh_model` in the forward files more than in the reprocessed ones. Split at the pooled thirds of that wave height, at most 0.61 m, up to 0.99 m, and above it, the median over the forward pairs of the Level 3 height less the Level 2 height reads 5.0, 4.5, and 6.0 cm, and its correlation with wave height is 0.21 within 5 km of the coast and 0.15 beyond, whereas that median over the reprocessed pairs reads 4.1, 3.3, and 3.7 cm, with correlations of 0.02 and 0.05. The step does not rise steadily with wave height in either processing, and the wave height accounts for little of it, so the zero sea state bias at the coast and the wave height leave the step unexplained.
+
+The Level 3 height is therefore stated as conventional, keeping the level AVISO's anomaly gives it with no constant tied to Level 2, since a constant per processing would be fitted to a quantity that changes with the cycle and, in the forward files, with the distance from the coast. The Level 2 level is itself uncertain, since Hay and colleagues read it as −1.0 cm, with a standard deviation of 3.3 cm, against buoys in Bass Strait[^hay2025], and no independent height has settled it on this coast, so a tie to Level 2 would move the Level 3 height onto a level no better known.
+
+That decision is checked on the passes of cycles 060 to 064, held back from the measurement above since earlier cycles and the Level 2 passes at Fore River, Machias, and Bath have already been scored. Before any Level 3 pass of cycles 060 to 064 is read, the check computes the same matched pairs within 10 km of each gauge across those five forward cycles and reads three statistics: the pooled forward level $S$, the spread of the per-cycle median $D$ across the five cycles, and the difference between the median $D$ within 5 km of the coast and beyond 5 km of the coast. A single forward constant would hold well enough to revisit tying Level 3 to Level 2 only if $S$ stays within 1.0 cm of the 6.53 cm measured over cycles 032 to 058, the spread of $D$ across cycles 060 to 064 stays within 2.0 cm, and the difference between the coastal and offshore medians stays within 1.0 cm, whereas exceeding any of those three bounds confirms leaving Level 3 conventional. AVISO has published Level 3 Unsmoothed passes through cycle 058 alone, whereas PO.DAAC's Level 2 files reach cycle 060, so zero Level 3 passes from cycles 060 to 064 exist in the fetched store and the check waits on their publication, beside the other cycle-60 holdouts in [Retrying With More Data](../findings/corrections.md#retrying-with-more-data).
 
 ## Selecting the Samples
 
@@ -129,6 +219,8 @@ Every figure or statistic this page or a run computes from Level 3 is computed f
 [^ray2023]: Ray et al. 2023. "Offsets in Tide-Gauge Reference Levels Detected by Satellite Altimetry: Ten Case Studies." *Journal of Geodesy* 97(12): 110. <https://doi.org/10.1007/s00190-023-01800-7>
 
 [^gomezenri2026]: Gómez-Enri et al. 2026. "Validation of the Surface Water and Ocean Topography (SWOT) KaRIn Sea Level Data." *IEEE Transactions on Geoscience and Remote Sensing* 64: 4205911. <https://doi.org/10.1109/TGRS.2026.3679467>
+
+[^pujol2016]: Pujol et al. 2016. "DUACS DT2014: The New Multi-Mission Altimeter Data Set Reprocessed over 20 Years." *Ocean Science* 12(5): 1067–1090. <https://doi.org/10.5194/os-12-1067-2016>
 
 [^osm2026]: OpenStreetMap contributors 2026. "Coastlines." *osmdata.openstreetmap.de*. <https://osmdata.openstreetmap.de/data/coastlines.html>.
 
