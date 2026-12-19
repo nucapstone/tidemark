@@ -249,10 +249,10 @@ class Body(BaseModel, extra="forbid", frozen=True):
 
 class Spec(Body):
     """
-    One issue spec, meaning the frontmatter `spec-writing.md` sets out above
-    the body that becomes the issue, which `drafts:lint` reads from a draft
-    and the Bash hook builds from a `gh` command, holding it to the checks
-    that document names beside every check a `Body` takes.
+    One issue spec, meaning the frontmatter above the body that becomes the
+    issue, which `drafts:lint` reads from a draft or `posted` builds from a
+    `gh` command, holding it to the spec checks beside every check a `Body`
+    takes.
     """
 
     enumerated: ClassVar[Pattern[str]] = compile(r"\d+\. (.*)")
@@ -274,8 +274,7 @@ class Spec(Body):
     limits: ClassVar[dict[str, int]] = {"lead": 160, "requirement": 60, "title": 12}
     """
     The most words a lead, a numbered requirement, and a title each carry
-    before the lint reports it, per `spec-writing.md` → The Checks a Spec
-    Takes.
+    before the lint reports it.
     """
 
     @property
@@ -494,7 +493,7 @@ class Spec(Body):
         """
         Names each nested list whose lead-in lacks its `:`, each child off
         the three-space indent, and each child whose trailing period differs
-        from its first sibling's, per `writing-style.md` → Lists.
+        from its first sibling's.
         """
         flagged = []
 

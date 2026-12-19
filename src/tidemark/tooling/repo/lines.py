@@ -1,8 +1,7 @@
 """
-Declares `Line`, one line of published prose, and the checks it is held
-to, meaning the marks and the words `writing-style.md` rules out, the local
-paths no draft cites, and the spans a scan drops before reading a line. The
-draft lint and the advisory tests both read it.
+Declares `Line`, one line of published prose, and the checks it is held to,
+meaning the marks and the words the draft lint rules out, the local paths no
+draft cites, and the spans a scan drops before reading a line.
 """
 
 from pydantic import BaseModel
@@ -12,9 +11,7 @@ from typing   import ClassVar, Self
 
 class Line(BaseModel, extra="forbid", frozen=True):
     """
-    One line of a draft or one whole advisory entry. Every check reads
-    the whole string, so the verdict does not depend on which of the two
-    it holds.
+    One line of a draft. Every check reads the whole string.
     """
 
     address: ClassVar[Pattern[str]] = compile(r"\]\(https?://[^)\s]*\)")
@@ -109,8 +106,8 @@ class Line(BaseModel, extra="forbid", frozen=True):
     def unbolded(self) -> list[str]:
         """
         Names every address on `tidemark.fyi` the line writes outside a bold
-        link, reading past code spans, since `writing-style.md` writes a
-        page or a section of the site as a bold link to its address.
+        link, reading past code spans, since a page or a section of the site
+        is written as a bold link to its address.
         """
         return list(filter(None, self.site.findall(self.span.sub(" ", self.text))))
 
