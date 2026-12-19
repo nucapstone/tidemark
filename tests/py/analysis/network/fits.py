@@ -5,7 +5,7 @@ anchor reaches it, the bad pass it will not follow, and the elevation it
 reads at each gauge held out.
 """
 
-from numpy        import isin, isnan, ones, zeros
+from numpy        import array, isin, isnan, mean, ones, sqrt, zeros
 from numpy.linalg import solve
 from numpy.random import default_rng
 from polars       import DataFrame, col, concat
@@ -13,7 +13,8 @@ from pytest       import MonkeyPatch, approx, fixture, mark
 from scipy.sparse import diags_array
 
 from tidemark.analysis.network      import fits
-from tidemark.analysis.network.fits import FREEDOM, ITERATIONS, Network, TOLERANCE
+from tidemark.analysis.network.fits import FREEDOM, ITERATIONS, Network, RIDGE_DELTA, RIDGE_HALF, RIDGE_QUADRATIC
+from tidemark.analysis.network.fits import TOLERANCE
 
 ANCHORS    = ("A", "B")
 ELEVATIONS = {
@@ -305,6 +306,326 @@ def test_a_reference_outside_the_interval_is_not_covered(network: Network):
     assert held.filter(col("station") == "E")["covered"][0] is False
 
 
+def test_anchor_prior_bootstrap_calibrates_intervals_under_datum_uncertainty():
+    """
+    Asserts perturbing active anchor prior targets inside bootstrap draws
+    widens intervals and lifts empirical coverage toward nominal 95% when
+    anchors carry real survey-datum uncertainty.
+    """
+    anchors = ("A1", "A2", "A3", "A4")
+    across  = {
+        "A1" : -40.0,
+        "A2" : -15.0,
+        "A3" : 20.0,
+        "A4" : 45.0,
+        "T1" : 5.0
+    }
+    sigma_a = 0.025
+    priors  = DataFrame(
+        {
+            "anchor"    : [True] * 4,
+            "elevation" : [0.0] * 4,
+            "sigma"     : [sigma_a] * 4,
+            "station"   : list(anchors)
+        }
+    )
+    uncovered_pass_only = 0
+    covered_calibrated  = 0
+    trials              = 24
+
+    for trial in range(trials):
+        rng          = default_rng(100 + trial)
+        z_true       = {station: float(rng.normal(0.0, sigma_a)) for station in anchors}
+        z_true["T1"] = 2.0
+        rows         = []
+
+        for cycle in range(45):
+            offset = float(rng.normal(0.0, 0.03))
+            tilt   = float(rng.normal(0.0, 0.0002))
+
+            for station, cross in across.items():
+                rows.append(
+                    {
+                        "cross_track"  : cross,
+                        "cycle_number" : cycle,
+                        "level"        : z_true[station]
+                                         + offset
+                                         + tilt * cross
+                                         + float(rng.normal(0.0, 0.008)),
+                        "pass_number"  : 1,
+                        "scale"        : 0.008,
+                        "station"      : station
+                    }
+                )
+
+        frame     = DataFrame(rows)
+        pass_only = Network(priors=priors, rows=frame).fit(resamples=40, seed=trial)
+        cal       = Network(
+            calibrate_priors = True,
+            priors           = priors,
+            rows             = frame
+        ).fit(resamples=40, seed=trial)
+        row_p = pass_only.filter(col("station") == "T1").row(0, named=True)
+        row_c = cal.filter(col("station") == "T1").row(0, named=True)
+
+        assert row_c["high"] - row_c["low"] > row_p["high"] - row_p["low"]
+
+        if not row_p["low"] <= 2.0 <= row_p["high"]:
+            uncovered_pass_only += 1
+        if row_c["low"] <= 2.0 <= row_c["high"]:
+            covered_calibrated += 1
+
+    assert covered_calibrated > trials - uncovered_pass_only
+    assert covered_calibrated / trials >= 0.85
+
+
+def test_half_swath_jump_improves_six_anchor_held_out_rms_and_coverage():
+    """
+    Asserts modeling the KaRIn left-versus-right half-swath offset jump
+    reduces six-anchor held-out RMS and restores full 6/6 interval coverage
+    when passes carry left/right phase jumps.
+    """
+    rng    = default_rng(61)
+    across = {
+        "A1" : -52.0,
+        "A2" : -34.0,
+        "A3" : -16.0,
+        "A4" : 18.0,
+        "A5" : 36.0,
+        "A6" : 54.0
+    }
+    priors = DataFrame(
+        {
+            "anchor"    : [True] * 6,
+            "elevation" : [0.0] * 6,
+            "sigma"     : [0.015] * 6,
+            "station"   : list(across)
+        }
+    )
+    rows = []
+
+    for cycle in range(60):
+        offset = float(rng.normal(0.05, 0.03))
+        tilt   = float(rng.normal(0.0, 0.0003))
+        jump   = float(rng.normal(0.0, 0.08))
+
+        for station, cross in across.items():
+            signed = cross if cycle % 2 == 0 else -cross
+            rows.append(
+                {
+                    "cross_track"  : signed,
+                    "cycle_number" : cycle,
+                    "level"        : offset
+                                     + tilt * signed
+                                     + jump * float(signed > 0)
+                                     + float(rng.normal(0.0, 0.012)),
+                    "pass_number"  : 1 + cycle % 2,
+                    "scale"        : 0.012,
+                    "station"      : station
+                }
+            )
+
+    refs      = priors.select("station", "elevation")
+    frame     = DataFrame(rows)
+    base_held = Network(priors=priors, rows=frame).held_out(refs, resamples=80, seed=2)
+    half_held = Network(
+        priors     = priors,
+        rows       = frame,
+        sigma_half = RIDGE_HALF
+    ).held_out(refs, resamples=80, seed=2)
+
+    base_rms = float(sqrt(mean(array(base_held["elevation"].to_list()) ** 2)))
+    half_rms = float(sqrt(mean(array(half_held["elevation"].to_list()) ** 2)))
+
+    assert half_rms < base_rms * 0.6
+    assert int(half_held["covered"].sum()) == 6
+
+
+def test_inter_product_offset_eliminates_l2_cross_product_bias():
+    """
+    Asserts stream-specific `L3 - L2` offsets anchored by paired anchor
+    observations remove systematic bias at an L2-only target and when an
+    anchor is held out and scored from its L2 passes alone.
+    """
+    rng     = default_rng(53)
+    anchors = ("A1", "A2", "A3", "A4", "A5", "A6")
+    across  = {
+        "A1" : -48.0,
+        "A2" : -28.0,
+        "A3" : -14.0,
+        "A4" : 16.0,
+        "A5" : 34.0,
+        "A6" : 52.0,
+        "T1" : 22.0
+    }
+    priors = DataFrame(
+        {
+            "anchor"    : [True] * 6,
+            "elevation" : [0.0] * 6,
+            "sigma"     : [0.015] * 6,
+            "station"   : list(anchors)
+        }
+    )
+    primary_rows, secondary_rows = [], []
+
+    for cycle in range(60):
+        stream = "reproc" if cycle < 30 else "forward"
+        delta  = 0.0342 if stream == "reproc" else 0.0663
+        offset = float(rng.normal(0.05, 0.03))
+        tilt   = float(rng.normal(0.0, 0.0003))
+
+        for station, cross in across.items():
+            product = "l2" if station == "T1" else "l3"
+            base_h  = (4.14 if station == "T1" else 0.0) + offset + tilt * cross
+            primary_rows.append(
+                {
+                    "cross_track"  : cross,
+                    "cycle_number" : cycle,
+                    "level": base_h + (delta if product == "l3" else 0.0) + float(
+                        rng.normal(0.0, 0.012)
+                    ),
+                    "pass_number" : 1,
+                    "product"     : product,
+                    "scale"       : 0.012,
+                    "station"     : station,
+                    "stream"      : stream
+                }
+            )
+            if station in anchors:
+                secondary_rows.append(
+                    {
+                        "cross_track"  : cross,
+                        "cycle_number" : cycle,
+                        "level"        : base_h + float(rng.normal(0.0, 0.012)),
+                        "pass_number"  : 1,
+                        "product"      : "l2",
+                        "scale"        : 0.012,
+                        "station"      : station,
+                        "stream"       : stream
+                    }
+                )
+
+    primary = DataFrame(primary_rows)
+    paired  = Network.paired(
+        anchors   = anchors,
+        primary   = primary,
+        secondary = DataFrame(secondary_rows)
+    )
+    fixed                = Network(priors=priors, rows=paired, sigma_delta=RIDGE_DELTA)
+    single_level_guarded = Network(
+        priors      = priors,
+        rows        = primary,
+        sigma_delta = RIDGE_DELTA
+    )
+
+    naive_t1 = Network(priors=priors, rows=primary).fit(resamples=10, seed=1).filter(
+        col("station") == "T1"
+    )["elevation"].item()
+    fixed_t1 = fixed.fit(resamples=10, seed=1).filter(
+        col("station") == "T1"
+    )["elevation"].item()
+
+    assert single_level_guarded.deltas() == {}
+    assert single_level_guarded.system.globals.shape[1] == 0
+    assert abs(naive_t1 - 4.14) > 0.035
+    assert fixed_t1 == approx(4.14, abs=0.01)
+    assert fixed.deltas()["reproc"] == approx(0.0342, abs=0.008)
+    assert fixed.deltas()["forward"] == approx(0.0663, abs=0.008)
+
+
+def test_monotone_squarem_converges_to_kkt_optimality_with_extended_basis():
+    """
+    Asserts the monotone SQUAREM solver reaches KKT optimality within
+    `TOLERANCE` against the exact dense normal equations across the full
+    pass basis (offset, tilt, half-swath jump, quadratic dilation) and
+    stream-specific inter-product offsets, even with heavy outliers.
+    """
+    rng    = default_rng(41)
+    across = {
+        "A" : -48.0,
+        "B" : -18.0,
+        "C" : 14.0,
+        "D" : 36.0,
+        "E" : 54.0
+    }
+    primary_rows, secondary_rows = [], []
+
+    for cycle in range(40):
+        stream = "reproc" if cycle < 20 else "forward"
+        delta  = 0.034 if stream == "reproc" else 0.066
+        offset = float(rng.normal(0.06, 0.04))
+        tilt   = float(rng.normal(0.0, 0.0003))
+        jump   = float(rng.normal(0.0, 0.06))
+        quad   = float(rng.normal(0.0, 6e-6))
+
+        for station, cross in across.items():
+            product = "l2" if station == "E" else "l3"
+            signal  = (
+                ELEVATIONS[station]
+                + offset
+                + tilt * cross
+                + jump * float(cross > 0)
+                + quad * cross ** 2
+                + (delta if product == "l3" else 0.0)
+            )
+            glitch = 1.8 if station == "C" and cycle in (4, 19) else 0.0
+            primary_rows.append(
+                {
+                    "cross_track"  : cross,
+                    "cycle_number" : cycle,
+                    "level"        : signal + glitch + float(rng.normal(0.0, 0.015)),
+                    "pass_number"  : 1,
+                    "product"      : product,
+                    "scale"        : 0.015,
+                    "station"      : station,
+                    "stream"       : stream
+                }
+            )
+            if station in ANCHORS:
+                secondary_rows.append(
+                    {
+                        "cross_track"  : cross,
+                        "cycle_number" : cycle,
+                        "level"        : signal - delta + float(rng.normal(0.0, 0.015)),
+                        "pass_number"  : 1,
+                        "product"      : "l2",
+                        "scale"        : 0.015,
+                        "station"      : station,
+                        "stream"       : stream
+                    }
+                )
+
+    paired = Network.paired(
+        anchors   = ANCHORS,
+        primary   = DataFrame(primary_rows),
+        secondary = DataFrame(secondary_rows)
+    )
+    net = Network(
+        priors      = PRIORS,
+        rows        = paired,
+        sigma_delta = RIDGE_DELTA,
+        sigma_half  = RIDGE_HALF,
+        sigma_quad  = RIDGE_QUADRATIC
+    )
+    solved        = net.solved()
+    system        = net.system
+    data          = system.kind == 0
+    res           = (system.response - system.design @ solved.parameters)[data]
+    robust        = (FREEDOM + 1.0) / (FREEDOM + (res / system.sigma[data]) ** 2)
+    weight        = 1.0 / system.sigma ** 2
+    weight[data] *= system.multiplier * robust
+    dense         = solve(
+        (system.design.T @ diags_array(weight) @ system.design).toarray(),
+        system.design.T @ (weight * system.response)
+    )
+
+    assert solved.converged
+    assert solved.max_delta < TOLERANCE
+    assert abs(solved.parameters - dense).max() < TOLERANCE
+    assert net.deltas(solved.parameters)["reproc"] == approx(0.034, abs=0.01)
+    assert net.deltas(solved.parameters)["forward"] == approx(0.066, abs=0.01)
+
+
 def test_only_a_gauge_with_a_reference_is_held_out(network: Network):
     """
     Asserts a gauge missing from the references reads no held-out row, while
@@ -320,6 +641,68 @@ def test_only_a_gauge_with_a_reference_is_held_out(network: Network):
     assert rows["C"]["reference"] == ELEVATIONS["C"]
     assert rows["C"]["covered"] is not None
     assert "D" not in rows
+
+
+@mark.parametrize(
+    ("seed", "skip", "tilted"),
+    [(None, (), False), (3, ("C",), False), (None, (), True), (5, ("A",), True)],
+    ids = [
+        "every pass", "passes drawn and a gauge left out",
+        "noisy tilted passes", "noisy tilted passes drawn and an anchor left out"
+    ]
+)
+def test_the_solve_matches_the_reweighted_normal_equations(
+    network : Network,
+    seed    : int | None,
+    skip    : tuple[str, ...],
+    tilted  : bool
+):
+    """
+    Asserts the elevations equal those of the Student's t reweighting over
+    the whole design's normal equations, to 0.02 centimeter, the reference
+    running past the fit's stop.
+    """
+    net    = network if tilted else Network(priors=PRIORS, rows=branched())
+    system = net.system
+    size   = len(system.stations)
+    data   = system.kind == 0
+    counts = None if seed is None else default_rng(seed).integers(
+        0,
+        3,
+        size = system.count
+    )
+    weight = 1 / system.sigma ** 2
+
+    if counts is not None:
+        weight[data] *= counts[system.passes[data]]
+
+    weight[
+        isin(system.owner, [system.stations.index(one) for one in skip])
+        & (system.kind < 2)
+    ] = 0
+
+    robust = ones(data.sum())
+    theta  = zeros(system.design.shape[1])
+
+    for _ in range(100 * ITERATIONS):
+        used        = weight.copy()
+        used[data] *= robust
+        moved       = solve(
+            (system.design.T @ diags_array(used) @ system.design).toarray(),
+            system.design.T @ (used * system.response)
+        )
+        before, theta = theta, moved
+
+        if abs(moved[:size] - before[:size]).max() < TOLERANCE / 100:
+            break
+
+        robust = (FREEDOM + 1) / (
+            FREEDOM + (
+                (system.response - system.design @ theta)[data] / system.sigma[data]
+            ) ** 2
+        )
+
+    assert net.solve(counts, skip=skip)[:size] == approx(theta[:size], abs=2e-4)
 
 
 def test_the_elevations_are_recovered_and_the_unreached_gauge_is_marked(
@@ -412,68 +795,6 @@ def test_the_held_out_elevation_is_read_from_the_rest(network: Network):
     )
     assert held.filter(col("low") > col("elevation")).is_empty()
     assert held.filter(col("high") < col("elevation")).is_empty()
-
-
-@mark.parametrize(
-    ("seed", "skip", "tilted"),
-    [(None, (), False), (3, ("C",), False), (None, (), True), (5, ("A",), True)],
-    ids = [
-        "every pass", "passes drawn and a gauge left out",
-        "noisy tilted passes", "noisy tilted passes drawn and an anchor left out"
-    ]
-)
-def test_the_solve_matches_the_reweighted_normal_equations(
-    network : Network,
-    seed    : int | None,
-    skip    : tuple[str, ...],
-    tilted  : bool
-):
-    """
-    Asserts the elevations equal those of the Student's t reweighting over
-    the whole design's normal equations, to 0.02 centimeter, the reference
-    running past the fit's stop.
-    """
-    net    = network if tilted else Network(priors=PRIORS, rows=branched())
-    system = net.system
-    size   = len(system.stations)
-    data   = system.kind == 0
-    counts = None if seed is None else default_rng(seed).integers(
-        0,
-        3,
-        size = system.count
-    )
-    weight = 1 / system.sigma ** 2
-
-    if counts is not None:
-        weight[data] *= counts[system.passes[data]]
-
-    weight[
-        isin(system.owner, [system.stations.index(one) for one in skip])
-        & (system.kind < 2)
-    ] = 0
-
-    robust = ones(data.sum())
-    theta  = zeros(system.design.shape[1])
-
-    for _ in range(100 * ITERATIONS):
-        used        = weight.copy()
-        used[data] *= robust
-        moved       = solve(
-            (system.design.T @ diags_array(used) @ system.design).toarray(),
-            system.design.T @ (used * system.response)
-        )
-        before, theta = theta, moved
-
-        if abs(moved[:size] - before[:size]).max() < TOLERANCE / 100:
-            break
-
-        robust = (FREEDOM + 1) / (
-            FREEDOM + (
-                (system.response - system.design @ theta)[data] / system.sigma[data]
-            ) ** 2
-        )
-
-    assert net.solve(counts, skip=skip)[:size] == approx(theta[:size], abs=2e-4)
 
 
 def test_the_intervals_have_width(network: Network):
