@@ -248,6 +248,70 @@ def test_the_folds_hold_out_only_the_gauges_with_a_reference(fitting: Fitting):
     assert folds.select(col("baseline_difference").is_not_null().all()).item()
 
 
+def test_the_network_splits_a_changed_gauge_into_eras_from_pass_times():
+    """
+    Asserts `Fitting.network` forwards pass instants so `Network.system`
+    assigns separate era elevations across a shipped sensor raise.
+    """
+    ultra    = "Hohonu_tide_Machias_ultrasonic"
+    stations = DataFrame(
+        {
+            "anchor"  : [True, True, False],
+            "name"    : ["Eastport", "Cutler", "Machias"],
+            "station" : ["A", "B", ultra]
+        }
+    )
+    instants = [datetime(2024, 9, 20) + timedelta(days=step) for step in range(5)] + [
+        datetime(2024, 10, 10) + timedelta(days=step) for step in range(5)
+    ]
+    pairs, rows = [], []
+
+    for index, instant in enumerate(instants):
+        for station, across in zip(("A", "B", ultra), (-30.0, 30.0, 10.0), strict=True):
+            keys = {
+                "cycle_number" : index,
+                "pass_number"  : 1,
+                "product"      : "l3",
+                "station"      : station
+            }
+            level = 0.0 if station != ultra else 4.1 if index < 5 else 5.1
+            pairs.append(
+                {
+                    **keys,
+                    "height_navd88_2010" : level,
+                    "residual"           : 0.0,
+                    "spread"             : 0.01,
+                    "tide_error"         : None,
+                    "time"               : instant
+                }
+            )
+            rows.append(
+                {
+                    **keys,
+                    "cross_track"       : across,
+                    "damaged"           : False,
+                    "distance_to_water" : 0.0,
+                    "screened"          : False
+                }
+            )
+
+    read = Fitting.read(
+        pairs      = DataFrame(pairs),
+        references = Fitting.anchored(stations),
+        residuals  = DataFrame({"level_sigma": [0.01, 0.01], "station": ["A", "B"]}),
+        rows       = DataFrame(rows),
+        stations   = stations
+    )
+    fitted = read.fits(resamples=5, seed=1).filter(col("station") == ultra).row(
+        0,
+        named = True
+    )
+
+    assert read.network.system.eras == [("A", 0), ("B", 0), (ultra, 0), (ultra, 1)]
+    assert fitted["elevation"] == approx(5.1, abs=0.01)
+    assert fitted["passes"] == 5
+
+
 def test_the_places_name_each_gauge_by_its_catalog_name(fitting: Fitting):
     """
     Asserts the places map each gauge to its catalog name, so gauges sharing
