@@ -10,11 +10,12 @@ from math      import sqrt
 from polars    import col, lit
 from pytest    import Subtests, approx, fixture, mark, param
 
-from tidemark.analysis.tides.fitted  import Tides
-from tidemark.analysis.tides.frames  import CHECKED
-from tidemark.site.docs.outputs      import Table
-from tidemark.sources.gauges.catalog import Catalog
-from tidemark.sources.gauges.frames  import KEY
+from tidemark.analysis.matchup.comparison import PORTLAND
+from tidemark.analysis.tides.fitted       import FORE_RIVER, Tides
+from tidemark.analysis.tides.frames       import CHECKED
+from tidemark.site.docs.outputs           import Table
+from tidemark.sources.gauges.catalog      import Catalog
+from tidemark.sources.gauges.frames       import KEY
 
 MINUS = "\N{MINUS SIGN}"
 
@@ -240,6 +241,23 @@ def test_the_fes_check_lists_each_gauge_by_label(catalog: Catalog, tides: Tides)
         Tides.said(first["offset"] * 100),
         Tides.said(first["deviation"] * 1000)
     ]
+
+
+def test_the_fes_contrast_reads_fore_river_and_portland_from_modeled(tides: Tides):
+    """
+    Asserts that the paragraph beneath the FES tide table states Fore
+    River's and Portland's standard deviations in millimeters to a tenth as
+    the modeled table holds them.
+    """
+    by_gauge = {
+        row[KEY]: row["deviation"] * 1000
+        for row in tides.modeled.select(KEY, "deviation").to_dicts()
+    }
+
+    assert (
+        f"Fore River reaches {Tides.said(by_gauge[FORE_RIVER])} mm a few "
+        f"kilometers from Portland's {Tides.said(by_gauge[PORTLAND])} mm"
+    ) in tides.contrasted
 
 
 def test_the_miss_lists_each_length_beside_the_straight_line(tides: Tides):
