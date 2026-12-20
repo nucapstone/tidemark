@@ -2,12 +2,12 @@
 Draws the marks, the title standing the monogram on a fine horizon above
 the dashes its light breaks into, which `Water` declares once for the title
 and the section cards alike, and the logo, the touch icon, and the favicon
-each setting the monogram alone. `Marks` holds what every mark is drawn
-from, where `Masthead` lays out the title, `Tile` each mark set on its own,
-`Marks.risen` the monogram, its horizon, and its dashes alone, which the
-section cards set in their own night, and `Marks.stamped` the name with
-the monogram alone, which the team's disk stamps. `docs:render` writes each
-file.
+each setting the standalone t+m symbol alone. `Marks` holds what every mark
+is drawn from, where `Masthead` lays out the title, `Tile` each mark set on
+its own, `Marks.risen` the t+m symbol, its horizon, and its dashes alone,
+which the section cards set in their own night, and `Marks.stamped` the name
+with the monogram alone, which the team's disk stamps. `docs:render` writes
+each file.
 """
 
 from collections         import defaultdict
@@ -566,7 +566,7 @@ class Shimmer(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 class Tile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     A mark set on its own, the logo, the touch icon, or the favicon, the
-    monogram alone with its ink centered in it across and down.
+    standalone t+m symbol alone with its ink centered in it across and down.
     """
 
     across: PositiveFloat

@@ -426,6 +426,20 @@ def test_an_emblem_lists_each_color_its_fills_take_once():
     assert emblem.colors == ["ground", "toronto-mid"]
 
 
+def test_an_emblem_sheet_colors_gradient_stops_when_gradient_is_set():
+    """
+    Asserts an emblem with `gradient` fills that class from `#g` and writes
+    each light and dark color as a `stop-color` rule.
+    """
+    palette = Palette.shipped()
+
+    assert palette.emblems["docs/assets/identity/logo.svg"].sheet(palette.colors) == (
+        ".m{fill:url(#g)}.s{stop-color:#5069ad}.t{stop-color:#37497b}"
+        "@media (prefers-color-scheme:dark)"
+        "{.s{stop-color:#9babd3}.t{stop-color:#7c91c4}}"
+    )
+
+
 def test_code_inside_a_coverage_mark_takes_the_marks_ink():
     """
     Asserts every token inside a statement, function, or branch the site's
@@ -514,12 +528,13 @@ def test_each_emblem_is_sized_along_its_side():
 def test_each_emblem_resolves_its_fills_to_the_palette_hexes():
     """
     Asserts each emblem's fills resolve to the hexes the palette holds for
-    the colors it names under either scheme, the monogram and the title's
-    streaks in Toronto beside the title's letters in Toronto Haze and its
-    glints in Toronto Pale, the touch icon's monogram in Cararra on its
-    square of Toronto, the favicon's monogram in Toronto Pale under a dark
-    scheme, and each pane's word in Toronto Deep on Cararra, turning to
-    Cararra on Toronto Night under a dark scheme.
+    the colors it names under either scheme, the logo's t+m symbol washed
+    from Toronto Deep to Toronto and from Toronto Mid to Toronto Pale under
+    a dark scheme, the title's monogram and streaks in Toronto beside its
+    letters in Toronto Haze and glints in Toronto Pale, the touch icon's t+m
+    symbol in Cararra on its square of Toronto, the favicon's t+m symbol in
+    Toronto Pale under a dark scheme, and each pane's word in Toronto Deep
+    on Cararra, turning to Cararra on Toronto Night under a dark scheme.
     """
     assert Palette.shipped().carried == {
         "docs/assets/identity/logo.svg"  : {"#37497b", "#5069ad", "#7c91c4", "#9babd3"},

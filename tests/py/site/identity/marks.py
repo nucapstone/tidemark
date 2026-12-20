@@ -394,6 +394,32 @@ def test_the_logo_box_fits_the_symbol_24_units_inside_its_sides(
     )
 
 
+def test_the_logo_gradient_runs_diagonally_across_its_two_stops(
+    files: dict[str, Element]
+):
+    """
+    Asserts the logo writes `#g` in `<defs>` as a user-space linear gradient
+    running diagonally across its `t` and `s` stops in order.
+    """
+    gradient = files["docs/assets/identity/logo.svg"].find(
+        f"{{{SVG}}}defs/{{{SVG}}}linearGradient"
+    )
+
+    assert gradient is not None
+    assert gradient.attrib == {
+        "gradientUnits" : "userSpaceOnUse",
+        "id"            : "g",
+        "x1"            : "46",
+        "x2"            : "142",
+        "y1"            : "10.2",
+        "y2"            : "122.2"
+    }
+    assert [
+        (stop.get("class"), stop.get("offset"))
+        for stop in gradient.findall(f"{{{SVG}}}stop")
+    ] == [("t", "0%"), ("s", "100%")]
+
+
 @mark.parametrize(
     "footed, top",
     [param(True, 100, id="on-the-foot"), param(False, 96.41, id="foot-dipping-below")]
@@ -646,9 +672,10 @@ def test_the_title_alone_of_the_logo_marks_carries_the_water(
 ):
     """
     Asserts the title draws its horizon, its streaks, and its glints beneath
-    the monogram, the touch icon sets the monogram alone on a square of its
-    own, and the logo and the favicon set it alone, the monogram drawn last
-    wherever anything else is drawn.
+    the monogram, the touch icon sets the t+m symbol on a square of its own,
+    the logo paints its t+m symbol across stops `s` and `t`, and the favicon
+    sets the t+m symbol alone, with `m` drawn last wherever anything else
+    is drawn.
     """
     drawn = files[path]
 

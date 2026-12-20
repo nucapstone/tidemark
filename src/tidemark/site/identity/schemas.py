@@ -1331,8 +1331,8 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
                 "toronto": Color(
                     hex     = "#5069ad",
-                    purpose = "The lead color, on the monogram in the logo and the "
-                    "title and on the title's water, on the favicon's monogram under "
+                    purpose = "The lead color, on the t+m symbol in the logo, on the "
+                    "title's monogram and its water, on the favicon's t+m symbol under "
                     "the light scheme, on the touch icon's square, on the buttons and "
                     "the badges under both schemes, and on a link under the light one"
                 ),
@@ -1471,7 +1471,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     hex     = "#f2f1ee",
                     name    = "Cararra",
                     purpose = "GMRI's warm white, the light ground, body text on the "
-                    "dark ground, and the touch icon's monogram"
+                    "dark ground, and the touch icon's t+m symbol"
                 ),
 
                 "muted": Color(

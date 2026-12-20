@@ -342,7 +342,7 @@
             "hex"     : "#5069ad",
             "name"    : null,
             "purpose" :
-                "The lead color, on the monogram in the logo and the title and on the title's water, on the favicon's monogram under the light scheme, on the touch icon's square, on the buttons and the badges under both schemes, and on a link under the light one"
+                "The lead color, on the t+m symbol in the logo, on the title's monogram and its water, on the favicon's t+m symbol under the light scheme, on the touch icon's square, on the buttons and the badges under both schemes, and on a link under the light one"
         },
         "ube"       : {
             "hex"     : "#8a80cb",
@@ -583,7 +583,7 @@
             "hex"     : "#f2f1ee",
             "name"    : "Cararra",
             "purpose" :
-                "GMRI's warm white, the light ground, body text on the dark ground, and the touch icon's monogram"
+                "GMRI's warm white, the light ground, body text on the dark ground, and the touch icon's t+m symbol"
         },
         "muted"  : {
             "hex"     : "#999999",
