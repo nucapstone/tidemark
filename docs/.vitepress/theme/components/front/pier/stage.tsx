@@ -13,6 +13,8 @@ const WASH = [
   'motion-safe:animate-pier-band-2', 'motion-safe:animate-pier-band-3'
 ]
 
+const distance = (amount: number): string => `calc(${svg.fmt(amount)} * var(--tm-space-1))`
+
 /**
  * The drafting grid, the depth washes, and the meter rules behind both
  * the wharf and the observations. The dashed rule marks NAVD 88.
@@ -176,13 +178,13 @@ export function stageOf(layout: Layout, id: string, active?: number, pass?: numb
   const level   = y(trace?.level ?? band.level)
   const mark    = y(trace?.height ?? band.level + band.median)
   const moves: Record<string, string> = {
-    '--tm-pier-drop'  : `${Math.min(115, level - mouth - 6)}px`,
-    '--tm-pier-mark'  : `${mark}px`,
-    '--tm-pier-water' : `${level}px`
+    '--tm-pier-drop'  : distance(Math.min(115, level - mouth - 6)),
+    '--tm-pier-mark'  : distance(mark),
+    '--tm-pier-water' : distance(level)
   }
   BANDS.forEach((row, i) => {
-    moves[`--tm-pier-at${i}`]   = `${y(row.level)}px`
-    moves[`--tm-pier-swot${i}`] = `${y(row.level + row.median)}px`
+    moves[`--tm-pier-at${i}`]   = distance(y(row.level))
+    moves[`--tm-pier-swot${i}`] = distance(y(row.level + row.median))
   })
   return (
     <svg aria-hidden='true' class='block h-auto w-full fill-ink font-numerals text-10.5 font-500 tracking-0.06'

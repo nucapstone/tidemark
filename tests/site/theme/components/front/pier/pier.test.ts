@@ -92,14 +92,30 @@ describe('the four elevation bands', () => {
       .toStrictEqual(Array.from({ length: 4 }, () => expect.stringContaining('64.167%')))
     expect(bars.map(bar => bar.get('.pier-mad').element.getAttribute('style')))
       .toStrictEqual(['41.667%', '31.667%', '34.167%', '36.667%'].map(width => expect.stringContaining(width)))
-    expect(bars.map(bar => bar.attributes('aria-label'))).toStrictEqual([
-      '−2 to −1 m, 21 passes, median +9.1 cm, median absolute deviation 2.5 cm',
-      '−1 to 0 m, 23 passes, median +7.7 cm, median absolute deviation 1.9 cm',
-      '0 to +1 m, 20 passes, median +7.4 cm, median absolute deviation 2.1 cm',
-      '+1 to +2.5 m, 20 passes, median +6.0 cm, median absolute deviation 2.2 cm'
-    ])
   })
 
+  test.for([
+    [342, ''], [688, ' MAD']
+  ] as const)('names all four bands from their visible readings at %i pixels', async ([width, mad]) => {
+    const resize = resizing()
+    const widget = mount(Pier)
+    await resize(width)
+    const bars = widget.findAll('button[aria-pressed]')
+    expect(bars.map(bar => {
+      expect(bar.attributes('aria-label')).toBeUndefined()
+      expect(bar.attributes('aria-labelledby')).toBeUndefined()
+      expect(bar.attributes('aria-description')).toContain('median absolute deviation')
+      return bar.findAll(':scope > span:not([aria-hidden]) > span').map(part => part.text())
+    })).toStrictEqual([
+      ['−2 to −1 m', '+9.1 cm', '21 passes', `±2.5 cm${mad}`],
+      ['−1 to 0 m', '+7.7 cm', '23 passes', `±1.9 cm${mad}`],
+      ['0 to +1 m', '+7.4 cm', '20 passes', `±2.1 cm${mad}`],
+      ['+1 to +2.5 m', '+6.0 cm', '20 passes', `±2.2 cm${mad}`]
+    ])
+  })
+})
+
+describe('a held tide', () => {
   test('holds locally, plays, previews after intent, pins a band, and releases it', async () => {
     const widget = mount(Pier)
     const toggle = widget.get('button')
@@ -124,9 +140,7 @@ describe('the four elevation bands', () => {
     await band.trigger('click')
     expect(widget.find('.pier-wake').exists()).toBe(true)
   })
-})
 
-describe('a held tide', () => {
   test('keeps the same paused animations throughout a band preview and on exit', async () => {
     const widget = mount(Pier)
     const band   = widget.get('[aria-pressed]')

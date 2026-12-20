@@ -31,8 +31,8 @@ function meterOf({ count, mad, median, ...edges }: pier.Band, narrow: boolean): 
       <span class={['font-600 text-apricot-text', narrow ? 'text-10.5' : 'text-12.5']}>{centimeters(median, { signed: true })}</span>
     </span>,
     <span aria-hidden='true' class='relative flex h-13 items-center'>
-      <span class='relative h-5 w-full rounded-full bg-toronto-shown/22'>
-        <span class='absolute inset-y-0 left-0 rounded-full pier-track opacity-75' style={{ width: percent(pier.alongBar(median)) }} />
+      <span class='relative h-5 w-full rounded-pill bg-toronto-shown/22'>
+        <span class='absolute inset-y-0 left-0 rounded-pill pier-track opacity-75' style={{ width: percent(pier.alongBar(median)) }} />
         <span class='absolute top-1/2 pier-mad bg-ink/80' style={{ left: percent(low), width: percent(high - low) }} />
       </span>
       <span class='absolute inset-y-0 pier-spine rounded-1 bg-apricot-text' style={{ left: percent(pier.alongBar(pier.OVERALL.median)) }} />
@@ -128,7 +128,7 @@ function railOf(
   return (
     <div class={['grid min-w-0', tier === 'wide' ? 'grid-cols-4 gap-8' : 'grid-cols-2 gap-6']}>
       {pier.BANDS.map((row, i) => (
-        <button aria-label={`${pier.bandNamed(row)}, ${row.count} passes, median ${centimeters(row.median, { signed: true })}, median absolute deviation ${centimeters(row.mad)}`}
+        <button aria-description='The signed offset is the median difference between SWOT and NOAA. The spread is the median absolute deviation.'
           aria-pressed={selected === i} class={[
             'grid min-w-0 cursor-pointer gap-5 rounded-8 border border-solid text-left pier-mono text-ink focus-visible:focus-ring',
             narrow ? 'px-8 py-7 text-9.5 tracking-0.04' : 'px-11 py-9',
