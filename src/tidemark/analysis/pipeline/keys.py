@@ -21,15 +21,35 @@ from polars   import DataFrame
 from sqlite3  import Connection
 from tempfile import TemporaryDirectory
 from typing   import Any, Self
-from weakref  import finalize
+from threading import local
+from weakref   import ref
 
 from tidemark.sources.storage.store import Fingerprint, Snapshot
+
+
+CONNECTIONS = local()
 
 
 class Metadata(SQLiteMetadataStore):
     """
     Hamilton creates one connection per thread with check_same_thread=False.
     """
+
+    def _close_connection(self):
+        """
+        Release only the connection owned by the calling thread. A store
+        may be collected elsewhere while this thread still has work.
+        """
+        if hasattr(self._thread_local, "connection"):
+            connection = self._thread_local.connection
+            owners = getattr(CONNECTIONS, "owners", [])
+            for owner in owners:
+                if owner.connection is connection:
+                    owner.close()
+                    owners.remove(owner)
+                    del self._thread_local.connection
+                    return
+            super()._close_connection()
 
     def _get_connection(self) -> Connection:
 
@@ -39,7 +59,10 @@ class Metadata(SQLiteMetadataStore):
                 connection.execute("PRAGMA busy_timeout=5000")
                 if connection.execute("PRAGMA journal_mode=WAL").fetchone() != ("wal",):
                     raise RuntimeError("Hamilton metadata requires SQLite WAL mode")
-                self._thread_local.owner = OwnedConnection(connection)
+                owners = getattr(CONNECTIONS, "owners", [])
+                CONNECTIONS.owners = [
+                    owner for owner in owners if owner.store() is not None
+                ] + [OwnedConnection(self, connection)]
             except BaseException:
                 self._close_connection()
                 raise
@@ -52,8 +75,17 @@ class OwnedConnection:
     survives.
     """
 
-    def __init__(self, connection: Connection):
-        finalize(self, connection.close)
+    def __init__(self, store: Metadata, connection: Connection):
+        self.store      = ref(store)
+        self.connection = connection
+
+    def close(self):
+        if self.connection is not None:
+            self.connection.close()
+            self.connection = None
+
+    def __del__(self):
+        self.close()
 
 
 class StepCache(HamiltonCacheAdapter):

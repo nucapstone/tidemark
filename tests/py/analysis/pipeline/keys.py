@@ -16,6 +16,7 @@ from polars  import DataFrame, Expr, Int32, col
 from pytest  import MonkeyPatch, mark, param, raises
 from re      import fullmatch
 from sqlite3 import Connection, ProgrammingError
+from threading import get_ident
 from types   import SimpleNamespace
 
 from tidemark.analysis.pipeline.config import PipelineConfig
@@ -122,6 +123,26 @@ def test_the_basis_moves_with_the_distributions_and_the_interpreter(
         moved = based(MODULE)
 
     assert based(MODULE) != moved
+
+
+def test_connection_closes_on_its_creating_thread(tmp_path: Path):
+    """
+    Drop the store from a different thread while its owner stays alive.
+    """
+    closed = []
+
+    class Tracked(Connection):
+
+        def close(self):
+            closed.append(get_ident())
+            super().close()
+
+    with ThreadPoolExecutor(1) as pool:
+        owner = pool.submit(get_ident).result()
+        store = pool.submit(Metadata, tmp_path, {"factory": Tracked}).result()
+        del store
+        assert not closed
+    assert closed == [owner]
 
 
 def test_every_metadata_connection_has_wal_and_bounded_busy_wait(tmp_path: Path):

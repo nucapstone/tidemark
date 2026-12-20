@@ -917,14 +917,12 @@ def test_the_shipped_graph_draws_its_own_steps():
     }
 
 
-def test_the_store_connection_closes_whichever_thread_frees_the_graph(
+def test_the_owner_reclaims_its_connection_after_collection_elsewhere(
     config: PipelineConfig
 ):
     """
-    Asserts the connection the driver's metadata store opened is closed once
-    the graph is collected on another thread, as a worker in a thread pool
-    collects it, where the store's own cleanup closes only that thread's
-    connection.
+    A collector on another thread leaves cleanup to the owner when it next
+    opens a store.
     """
     graph      = Graph.over(config, MODULE)
     connection = graph.driver.cache.metadata_store.connection
@@ -936,5 +934,8 @@ def test_the_store_connection_closes_whichever_thread_frees_the_graph(
     collector.start()
     collector.join()
 
+    assert connection.execute("select 1").fetchone() == (1,)
+    following = Graph.over(config, MODULE)
+    assert following.driver.cache.metadata_store.connection is not connection
     with raises(ProgrammingError):
         connection.execute("select 1")

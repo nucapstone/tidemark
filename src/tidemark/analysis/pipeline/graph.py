@@ -188,9 +188,8 @@ class Graph(BaseModel, extra="forbid"):
         through Hamilton's own configuration, so a step reads the whole
         `PipelineConfig` under one name. Building the driver opens the
         metadata store, so it is built once and reused. Hamilton's store
-        closes only the connection of the thread that frees it, so the
-        connection the store opened here is closed once the driver is
-        released, whichever thread releases it.
+        closes the releasing thread's connection. Each other thread retains
+        its own connection until it opens another store or exits.
         """
         logger.debug(
             "Building the graph over {} against the cache at {}",
@@ -215,7 +214,7 @@ class Graph(BaseModel, extra="forbid"):
             .build()
         )
 
-        finalize(driver, driver.cache.metadata_store._close_connection)
+        finalize(self, driver.cache.metadata_store._close_connection)
         return driver
 
     @property
