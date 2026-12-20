@@ -569,7 +569,6 @@ class Shapes(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
 
     dashes: frozendict[str, str] = frozendict(
-        bench     = "2 3",
         border    = "5 4",
         branch    = "3 4",
         datum     = "8 5",

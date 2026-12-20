@@ -1,6 +1,5 @@
 import rendered        from '../../rendered/holdings.json' with { type: 'json' }
 import { rowsOf }      from '../common/columns.ts'
-import type { Length } from '../drawing/paint.ts'
 import { addressOf }   from '../site/routes.ts'
 
 /**
@@ -129,15 +128,6 @@ export const CODES: readonly Code[] = HOLDINGS.flatMap(({ tables }) => tables.fl
  * from a service one is built from.
  */
 export const KEPT: ReadonlySet<string> = new Set(HOLDINGS.map(holding => holding.key))
-/**
- * The length each of the two kinds of data the sum adds supplies, under the
- * kind's key.
- */
-export const ADDS: Readonly<Record<string, Length>> = { passes: 'h', series: 'd' }
-/**
- * Every kind of data the project keeps, the two the sum adds first.
- */
-export const ADDS_FIRST: readonly Holding[] = HOLDINGS.toSorted((one, other) => Number(other.key in ADDS) - Number(one.key in ADDS))
 
 /**
  * The kind of data the site files under `key`.
