@@ -1,3 +1,4 @@
+import * as svg                                                from '@tidemark/kit/drawing'
 import { type PropType, type Ref, type VNode, defineComponent } from 'vue'
 
 import type { Stop }     from '../../../lib/shared/talk/recording.ts'
@@ -88,7 +89,7 @@ function passes(speaker: Speaker): VNode {
             class='tm-talk-handoff'
             key={next.n}
             x1={laneCenter(prev.speaker)} x2={laneCenter(next.speaker)}
-            y1={y - 7} y2={y + 7}
+            y1={svg.fixed(y - 7, 2)} y2={svg.fixed(y + 7, 2)}
           />
         )
       })}

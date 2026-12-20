@@ -8,9 +8,10 @@ import { RECORDING }      from '../../../docs/.vitepress/lib/shared/talk/recorde
 import { heldIn, lineAt } from '../../../docs/.vitepress/lib/shared/talk/recording.ts'
 import { opened, test }   from '../common/browser/fixtures.ts'
 import {
-  FILE, chapterTargets, chosen, datumChain, dragOutside, loaded, nextFocus, panSlide, played, playhead,
-  railBeat, recordingTracks, seekKey, tapeEdges, timelineScope
+  FILE, chosen, datumChain, dragOutside, loaded, nextFocus, panSlide, played, playhead, playbackKeys,
+  recordingTracks, seekKey, tapeEdges, timelineScope
 } from '../common/browser/talk.ts'
+import { chapterTargets, dragToClosing, pauseAcrossBeat, railBeat, wideStage } from '../common/browser/talk-layout.ts'
 
 const PAGE      = '/background/talk'
 const AVAILABLE = existsSync(FILE) || !!process.env.TIDEMARK_TALK_MASTER
@@ -50,29 +51,7 @@ test('pans the slide with the keyboard and keeps numbered targets and both edge 
 
 test('leaves sidebar keys alone, ignores held toggles, and pauses on a second immediate press', async ({ page }) => {
   await opened(page, PAGE, 1280)
-  const link = page.locator('.VPSidebar a').first()
-  await link.focus()
-  await page.keyboard.press('ArrowRight')
-  await page.keyboard.press('m')
-  await page.keyboard.press('t')
-  await expect(link).toBeFocused()
-  expect((await playhead(page)).time).toBe(0)
-  const play = page.locator('.tm-talk-play')
-  await play.focus()
-  await play.dispatchEvent('keydown', { key: 'm', repeat: true })
-  await play.dispatchEvent('keydown', { key: 't', repeat: true })
-  await play.dispatchEvent('keydown', { key: ' ', repeat: true })
-  await expect(page.getByRole('button', { name: 'Mute audio', exact: true })).toBeVisible()
-  await expect(play).toBeFocused()
-  await play.evaluate(button => {
-    const player = document.querySelector('audio')!
-    player.muted = true
-    const control = button as HTMLButtonElement
-    control.click()
-    control.click()
-  })
-  expect((await playhead(page)).paused).toBe(true)
-  await expect(play).toHaveAttribute('aria-pressed', 'false')
+  await playbackKeys(page)
 })
 
 test('reports a failed recording and releases the pause button', async ({ page }) => {
@@ -101,21 +80,24 @@ for (const width of [768, 960, 1023, 1024, 1279]) {
 for (const width of [1280, 1920] as const) {
   test(`sets the vertical three-lane rail left of the wide stage at ${width} px with no On This Page column`, async ({ page }) => {
     await opened(page, PAGE, width)
-    await expect(page.locator('.VPDoc .aside')).toHaveCount(0)
-    await expect(page.locator('.tm-talk-tape')).toBeHidden()
-    const rail  = (await page.locator('.tm-talk-rail').boundingBox())!
-    const stage = (await page.locator('.tm-talk-stage').boundingBox())!
-    expect(rail.x + rail.width).toBeLessThanOrEqual(stage.x)
-    expect(rail.y).toBeLessThan(stage.y + stage.height)
-    const field = (await page.locator('.tm-talk-vfield').boundingBox())!
-    expect(stage.width).toBeGreaterThan(field.width * 5)
-    expect(stage.width).toBeGreaterThanOrEqual(Math.min(916, (await page.locator('.tm-talk-instrument').boundingBox())!.width - rail.width - 26))
-    await expect(page.locator('.tm-talk-meridian')).toHaveCount(3)
-    await expect(page.locator('.tm-talk-handoff')).toHaveCount(10)
+    await wideStage(page)
     await chapterTargets(page.locator('.tm-talk-vblock'))
     await railBeat(page)
   })
 }
+
+test('keeps the rail under a drag to 571 seconds as captions change', async ({ page }) => {
+  await opened(page, PAGE, 1280)
+  await dragToClosing(page)
+})
+
+test('exposes the speaker and narration once alongside timestamp controls', async ({ page }) => {
+  await opened(page, PAGE, 390)
+  const voice = page.locator('.tm-talk-voice')
+  await expect(voice.getByRole('img')).toHaveCount(0)
+  const lines = await voice.locator('.tm-talk-line').count()
+  await expect(voice.getByRole('button', { name: /^Seek to \d+:\d\d$/u })).toHaveCount(lines)
+})
 
 for (const scheme of ['light', 'dark'] as const) {
   for (const width of [390, 767, 768, 960, 1024, 1279, 1280, 1920]) {
@@ -147,6 +129,13 @@ for (const width of [390, 1920] as const) {
   if (!AVAILABLE) continue
 
   test.describe(`at ${width} px, playback`, () => {
+    test('keeps Pause under the pointer across the datum chain beat', async ({ page }) => {
+      const at = RECORDING.slides[6]![2]!
+      await opened(page, `${PAGE}#t=${at - 2}`, width)
+      await loaded(page)
+      await pauseAcrossBeat(page)
+    })
+
     test('starts the full recording on the site', async ({ baseURL, page }) => {
       await opened(page, PAGE, width)
       await loaded(page)

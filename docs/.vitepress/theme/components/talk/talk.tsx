@@ -12,6 +12,7 @@ import {
   plateHeader,
   stepBeat,
   stepSlide,
+  transportBar,
   useLinkedFact
 } from './chrome.tsx'
 import { type Playback, usePlayback } from './playback.ts'
@@ -132,11 +133,12 @@ export const RecordedTalk = defineComponent({
             <div class='tm-talk-instrument'>
               <SoundingStaff playback={playback} scrubbing={scrubbing} vertical={false} />
               <SoundingStaff playback={playback} scrubbing={scrubbing} vertical />
-              <div class='tm-talk-deck'>
+              <article class='tm-talk-deck'>
+                {transportBar(playback, audio, fold, open.value)}
                 {plateHeader(playback, selected)}
                 {stageFigure(frame, playback, zoomed)}
-                {captionFoot(playback, selected, audio, fold, open.value)}
-              </div>
+                {captionFoot(playback, selected)}
+              </article>
             </div>
             <TranscriptSheet
               contentProps={fold.content(true)}

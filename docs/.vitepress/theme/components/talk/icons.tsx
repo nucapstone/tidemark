@@ -1,3 +1,4 @@
+import * as svg       from '@tidemark/kit/drawing'
 import type { VNode } from 'vue'
 
 import type { Stop }                                                            from '../../../lib/shared/talk/recording.ts'
@@ -10,7 +11,7 @@ export const RadialPlayDial = ({ playing, progress }: { playing: boolean, progre
     <path class='tm-talk-dial-ticks' d='M18 1.2V3.4M34.8 18H32.6M18 34.8V32.6M1.2 18H3.4' />
     <circle
       cx='18' cy='18' pathLength='1' r='14' stroke='currentColor'
-      stroke-dasharray='1' stroke-dashoffset={1 - progress}
+      stroke-dasharray='1' stroke-dashoffset={svg.fixed(1 - progress, 4)}
       stroke-linecap='round' stroke-width='2' transform='rotate(-90 18 18)'
     />
     {playing ? (
@@ -82,15 +83,17 @@ export const IconCheck = (): VNode => (
 
 /** Compact ringed speaker portrait without boilerplate text. */
 export const SpeakerDot = ({
+  decorative = false,
   size = 'md',
   speaker
 }: {
-  size?   : 'md' | 'sm'
-  speaker : Speaker
+  decorative? : boolean
+  size?       : 'md' | 'sm'
+  speaker     : Speaker
 }): VNode => {
   const px = size === 'sm' ? 18 : 20
   return (
-    <span class={['tm-talk-sp', hueClass(speaker)]} title={PEOPLE[speaker].name}>
+    <span aria-hidden={decorative} class={['tm-talk-sp', hueClass(speaker)]} title={PEOPLE[speaker].name}>
       <img
         alt={PEOPLE[speaker].name}
         class={['tm-talk-sp-img', size === 'sm' ? 'tm-talk-sp-sm' : 'tm-talk-sp-md']}

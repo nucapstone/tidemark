@@ -51,12 +51,17 @@ function kindFor(phrase: string, fallback: SemanticKind): SemanticKind {
   return fallback
 }
 
+export interface LinkedFact {
+  fact   : FactChip
+  origin : HTMLElement
+}
+
 interface Links {
   active   : FactChip | undefined
   facts    : readonly FactChip[]
   preview  : (fact?: FactChip) => void
   selected : FactChip | undefined
-  toggle   : (fact: FactChip) => void
+  toggle   : (fact: FactChip, event: Event) => void
 }
 
 function token(span: Span, text: string, links: Links): VNode {
@@ -70,11 +75,11 @@ function token(span: Span, text: string, links: Links): VNode {
       aria-pressed={links.selected === fact}
       class={[...classes, links.active === fact && 'tm-talk-highlight']}
       key={start}
-      onClick={event => { event.stopPropagation(); links.toggle(fact) }}
+      onClick={event => { event.stopPropagation(); links.toggle(fact, event) }}
       onKeydown={event => {
         if (event.key !== 'Enter' && event.key !== ' ') return
         event.preventDefault()
-        if (!event.repeat) links.toggle(fact)
+        if (!event.repeat) links.toggle(fact, event)
       }}
       onMouseenter={() => { links.preview(fact) }}
       onMouseleave={() => { links.preview() }}
@@ -135,7 +140,7 @@ function factChip(fact: FactChip, links: Links): VNode {
       aria-pressed={links.selected === fact}
       class={['tm-talk-fact', `tm-talk-fk-${fact.kind}`, links.active === fact && 'tm-talk-fact-on']}
       key={fact.label}
-      onClick={() => { links.toggle(fact) }}
+      onClick={event => { links.toggle(fact, event) }}
       onMouseenter={() => { links.preview(fact) }}
       onMouseleave={() => { links.preview() }}
       title={`${fact.label}: ${fact.value}`}
@@ -159,7 +164,7 @@ function timedLine(line: Beat['lines'][number], links: Links, spoken: number, se
         title={`Seek to ${clock(line.at)}`}
       >
         <button
-          aria-label={`Seek to ${clock(line.at)}: ${line.words}`}
+          aria-label={`Seek to ${clock(line.at)}`}
           class='tm-talk-sr tm-talk-line-seek'
           onKeydown={event => {
             if (event.key !== 'Enter' && event.key !== ' ') return
@@ -185,7 +190,7 @@ export const BeatCaption = defineComponent({
     facts    : { required: true, type: Array as PropType<readonly FactChip[]> },
     onSeek   : { required: true, type: Function as PropType<(time: number) => void> },
     playing  : { required: true, type: Boolean },
-    selected : { required: true, type: Object as PropType<Ref<FactChip | undefined>> },
+    selected : { required: true, type: Object as PropType<Ref<LinkedFact | undefined>> },
     speaker  : { required: true, type: String as PropType<Speaker> },
     spoken   : { required: true, type: Number }
   },
@@ -194,20 +199,20 @@ export const BeatCaption = defineComponent({
     const hovered      = shallowRef<FactChip>()
     return (): VNode => {
       const links: Links = {
-        active   : hovered.value ?? selected.value,
+        active   : selected.value?.fact ?? hovered.value,
         facts    : props.facts,
-        preview  : fact => { hovered.value = fact },
-        selected : selected.value,
-        toggle   : fact => {
+        preview  : fact => { if (!selected.value) hovered.value = fact },
+        selected : selected.value?.fact,
+        toggle   : (fact, event) => {
           hovered.value = undefined
-          selected.value = selected.value === fact ? undefined : fact
+          selected.value = selected.value?.fact === fact ? undefined : { fact, origin: event.currentTarget as HTMLElement }
         }
       }
       return (
         <div class='tm-talk-readout'>
           <div aria-live={props.playing ? 'off' : 'polite'} class='tm-talk-voice'>
             <div class='tm-talk-voice-head'>
-              <SpeakerDot speaker={props.speaker} />
+              <SpeakerDot decorative speaker={props.speaker} />
               <span class='tm-talk-speaker'>{PEOPLE[props.speaker].name}</span>
               <span aria-hidden='true'>·</span>
               <span>{props.beat.name}</span>

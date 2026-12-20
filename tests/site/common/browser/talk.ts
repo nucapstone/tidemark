@@ -53,92 +53,31 @@ export async function seekKey(page: Page, key: string, expected: number): Promis
   await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(expected, 2)
 }
 
-/** Each beat stays on the recording's time axis, regardless of the size of its button. */
-async function beatMarkers(blocks: Locator): Promise<void> {
-  const { length, positions } = await blocks.evaluateAll(buttons => {
-    const field    = buttons[0]!.parentElement!
-    const vertical = field.classList.contains('tm-talk-vfield')
-    const axis     = vertical ? 'top' : 'left'
-    const size     = vertical ? 'height' : 'width'
-    const bounds   = field.getBoundingClientRect()
-    const centers  = buttons.flatMap(button =>
-      [...button.querySelectorAll('.tm-talk-ttick, .tm-talk-vtick')].map(tick => {
-        const box = tick.getBoundingClientRect()
-        return box[axis] + box[size] / 2 - bounds[axis]
-      }))
-    return { length: bounds[size], positions: centers }
+/** Outside controls and held keys leave playback alone. */
+export async function playbackKeys(page: Page): Promise<void> {
+  const link = page.locator('.VPSidebar a').first()
+  await link.focus()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('m')
+  await page.keyboard.press('t')
+  await expect(link).toBeFocused()
+  expect((await playhead(page)).time).toBe(0)
+  const play = page.locator('.tm-talk-play')
+  await play.focus()
+  await play.dispatchEvent('keydown', { key: 'm', repeat: true })
+  await play.dispatchEvent('keydown', { key: 't', repeat: true })
+  await play.dispatchEvent('keydown', { key: ' ', repeat: true })
+  await expect(page.getByRole('button', { name: 'Mute audio', exact: true })).toBeVisible()
+  await expect(play).toBeFocused()
+  await play.evaluate(button => {
+    const player = document.querySelector('audio')!
+    player.muted = true
+    const control = button as HTMLButtonElement
+    control.click()
+    control.click()
   })
-  const beats = RECORDING.slides.flatMap(slide => slide.slice(1))
-  expect(positions).toHaveLength(beats.length)
-  for (const [index, at] of beats.entries()) {
-    expect(Math.abs(positions[index]! - length * at / RECORDING.duration), `Beat at ${at}s`).toBeLessThan(1)
-  }
-}
-
-/** Each slide number stays visible in a separate pointer target on either timeline. */
-export async function chapterTargets(blocks: Locator): Promise<void> {
-  await expect(blocks).toHaveCount(RECORDING.slides.length)
-  await beatMarkers(blocks)
-  const targets = await blocks.evaluateAll(buttons => buttons.map(button => {
-    const { bottom, height, left, right, top, width } = button.getBoundingClientRect()
-    return { bottom, height, left, name: button.getAttribute('aria-label'), right, top, width }
-  }))
-  for (const [index, target] of targets.entries()) {
-    expect(target.name).toMatch(new RegExp(`^Slide ${String(index + 1).padStart(2, '0')}:`, 'u'))
-    expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(24)
-    const overlaps = targets.slice(index + 1).filter(other =>
-      target.left < other.right && target.right > other.left && target.top < other.bottom && target.bottom > other.top)
-    expect(overlaps).toEqual([])
-  }
-}
-
-/** The active tick meets the playhead at the second beat of slide 03, clear of its number. */
-export async function railBeat(page: Page): Promise<void> {
-  const at     = RECORDING.slides[2]![1]!
-  const rail   = page.locator('.tm-talk-tfield:visible, .tm-talk-vfield:visible')
-  const slider = rail.getByRole('slider')
-  await expect(slider.locator('img')).toHaveCSS('width', '24px')
-  await expect(slider.locator('img')).toHaveCSS('height', '24px')
-  await slider.focus()
-  await seekKey(page, ']', RECORDING.slides[1]![0]!)
-  await seekKey(page, ']', RECORDING.slides[2]![0]!)
-  await seekKey(page, '2', at)
-  await expect(slider).toHaveAttribute('aria-valuenow', String(at))
-  await expect(rail.locator('[aria-current]')).toHaveAccessibleName(/^Slide 03:/u)
-  await expect(page.locator('.tm-talk-counter')).toContainText('PLATE 03 / 13')
-  const indices = page.locator('.tm-talk-index-step:visible')
-  const verticalRail = await slider.getAttribute('aria-orientation') === 'vertical'
-  const numbers = RECORDING.slides.map((_, index) => String(index + 1).padStart(2, '0'))
-  await expect(indices).toHaveText(verticalRail ? numbers : numbers.filter((_, index) => index % 3 === 0))
-  await expect(page.locator('.tm-talk-mark:visible')).toHaveText(['0:00', '2:30', '5:00', '7:30', '9:59'])
-  await expect(rail.locator('.tm-talk-ttick-on, .tm-talk-vtick-on')).toBeVisible()
-  await expect.poll(() => rail.evaluate((field, fraction) => {
-    const vertical = field.classList.contains('tm-talk-vfield')
-    const start    = vertical ? 'top' : 'left'
-    const size     = vertical ? 'height' : 'width'
-    const bounds   = field.getBoundingClientRect()
-    const head     = field.querySelector('[role="slider"]')!.getBoundingClientRect()
-    const tick     = field.querySelector('.tm-talk-ttick-on, .tm-talk-vtick-on')!.getBoundingClientRect()
-    const portrait = field.querySelector('img')!.getBoundingClientRect()
-    const marks    = field.querySelector('[aria-current] > span')!.getBoundingClientRect()
-    const cross    = vertical ? 'left' : 'top'
-    const breadth  = vertical ? 'width' : 'height'
-    const labels   = [...field.nextElementSibling!.querySelectorAll('button')].map(button => ({
-      label  : button.querySelector('span')!.getBoundingClientRect(),
-      target : button.getBoundingClientRect()
-    }))
-    const center   = head[start] + head[size] / 2
-    return {
-      aligned : Math.abs(tick[start] + tick[size] / 2 - center) < 1,
-      clear   : labels.every(({ label }) => vertical
-        ? label.left >= Math.max(head.right, tick.right, portrait.right)
-        : label.top >= Math.max(head.bottom, tick.bottom, portrait.bottom)),
-      inside  : labels.every(({ label, target }) => label.width > 0 && label.left >= target.left && label.right <= target.right
-        && label.top >= target.top && label.bottom <= target.bottom && Math.min(target.width, target.height) >= 24),
-      onLane  : Math.abs(portrait[cross] + portrait[breadth] / 2 - marks[cross] - marks[breadth] / 2) < 1,
-      onTime  : Math.abs(center - bounds[start] - bounds[size] * fraction) < 1
-    }
-  }, at / RECORDING.duration)).toEqual({ aligned: true, clear: true, inside: true, onLane: true, onTime: true })
+  expect((await playhead(page)).paused).toBe(true)
+  await expect(play).toHaveAttribute('aria-pressed', 'false')
 }
 
 /** Zoom hands the arrows to the slide immediately and returns focus when the slide fits. */
@@ -204,6 +143,22 @@ export async function datumChain(page: Page, width: number, scheme: 'dark' | 'li
   await expect(chain).toHaveClass(/tm-talk-fact-on/u)
   await token.press('Enter')
   await expect(chain).toHaveAttribute('aria-pressed', 'true')
+  const clear = page.getByRole('button', { name: 'CLEAR' })
+  await clear.press('Enter')
+  await expect(token).toBeFocused()
+  await chain.scrollIntoViewIfNeeded()
+  const before = await chain.boundingBox()
+  await chain.click()
+  await expect(clear).toBeVisible()
+  expect(await chain.boundingBox()).toEqual(before)
+  await page.locator('.tm-talk-fact').first().hover()
+  await expect(page.locator('.tm-talk-fact-on .tm-talk-fkey')).toHaveText('CHAIN')
+  await expect(token).toHaveClass(/tm-talk-highlight/u)
+  await clear.press('Enter')
+  await expect(chain).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(chain).toHaveAttribute('aria-pressed', 'true')
+  expect((await playhead(page)).paused).toBe(true)
   const facts = (await page.locator('.tm-talk-facts').boundingBox())!
   const voice = (await page.locator('.tm-talk-voice').boundingBox())!
   if (width < 768) expect(voice.y + voice.height).toBeLessThanOrEqual(facts.y)
