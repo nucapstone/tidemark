@@ -750,14 +750,28 @@ def test_the_report_says_where_no_step_the_cache_holds_is_read_back():
     ]
 
 
-def test_the_report_names_an_empty_cache(config: PipelineConfig):
+def test_the_owner_reclaims_its_connection_after_collection_elsewhere(
+    config: PipelineConfig
+):
     """
-    Asserts that the report a cache with no run produces names the directory
-    rather than printing an empty table.
+    A collector on another thread leaves cleanup to the owner when it next
+    opens a store.
     """
-    assert Graph(config=config, modules=()).report == [
-        f"The cache at {Graph.destination()} holds no run yet."
-    ]
+    graph      = Graph.over(config, MODULE)
+    connection = graph.driver.cache.metadata_store.connection
+    cycle      = [graph]
+    cycle.append(cycle)
+    del cycle, graph
+
+    collector = Thread(target=collect)
+    collector.start()
+    collector.join()
+
+    assert connection.execute("select 1").fetchone() == (1,)
+    following = Graph.over(config, MODULE)
+    assert following.driver.cache.metadata_store.connection is not connection
+    with raises(ProgrammingError):
+        connection.execute("select 1")
 
 
 @mark.parametrize("runs, said", [param(1, "computed"), param(2, "kept")])
@@ -780,6 +794,16 @@ def test_the_report_marks_whether_the_most_recent_run_computed_each_kept_step(
     assert heading == f"Cache: {Graph.destination()}"
     assert [row.split()[0] for row in rows] == ["samples", "samples_path"]
     assert {row.split()[-1] for row in rows} == {said}
+
+
+def test_the_report_names_an_empty_cache(config: PipelineConfig):
+    """
+    Asserts that the report a cache with no run produces names the directory
+    rather than printing an empty table.
+    """
+    assert Graph(config=config, modules=()).report == [
+        f"The cache at {Graph.destination()} holds no run yet."
+    ]
 
 
 def test_the_samples_schema_carries_the_column_its_base_declares():
@@ -814,17 +838,6 @@ def test_the_settings_reach_the_graph_as_one_input(config: PipelineConfig):
     }
 
     assert inputs == {"config"}
-
-
-def test_the_shape_comes_back_in_name_order(config: PipelineConfig):
-    """
-    Asserts the steps come back sorted by name rather than in the order
-    Hamilton holds its nodes, which a release of Hamilton is free to change
-    and which sets where the site seats the first layer.
-    """
-    shape = Graph.over(config, MODULE).shape
-
-    assert [step.name for step in shape] == sorted(step.name for step in shape)
 
 
 @mark.usefixtures("data")
@@ -917,24 +930,12 @@ def test_the_shipped_graph_draws_its_own_steps():
     }
 
 
-def test_the_store_connection_closes_whichever_thread_frees_the_graph(
-    config: PipelineConfig
-):
+def test_the_shape_comes_back_in_name_order(config: PipelineConfig):
     """
-    Asserts the connection the driver's metadata store opened is closed once
-    the graph is collected on another thread, as a worker in a thread pool
-    collects it, where the store's own cleanup closes only that thread's
-    connection.
+    Asserts the steps come back sorted by name rather than in the order
+    Hamilton holds its nodes, which a release of Hamilton is free to change
+    and which sets where the site seats the first layer.
     """
-    graph      = Graph.over(config, MODULE)
-    connection = graph.driver.cache.metadata_store.connection
-    cycle      = [graph]
-    cycle.append(cycle)
-    del cycle, graph
+    shape = Graph.over(config, MODULE).shape
 
-    collector = Thread(target=collect)
-    collector.start()
-    collector.join()
-
-    with raises(ProgrammingError):
-        connection.execute("select 1")
+    assert [step.name for step in shape] == sorted(step.name for step in shape)

@@ -1,7 +1,6 @@
 #!/usr/bin/env -S uv run --exact --locked
 # MISE description = "Seed a replay's clone from its release's snapshot alone"
 # MISE dir         = "{{ get_env(name='REPLAYED', default='.cache/replay') }}"
-# MISE outputs     = ["seeded.json"]
 # MISE quiet       = true
 # MISE sources     = ["options.json", "repo/pyproject.toml"]
 """

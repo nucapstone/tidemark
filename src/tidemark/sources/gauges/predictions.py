@@ -166,11 +166,11 @@ class CoopsPredictions(Request):
             HTTPError: When the Data API refuses a query, as
                        `CoopsLevels.table` sets out.
         """
-        Store.prepare(self.directory, self)
-        lacking = self.lacking
-
-        for year in lacking:
-            self.save(year)
+        with Store.refresh(self.directory, self) as staged:
+            candidate = self.model_copy(update={"directory": staged})
+            lacking   = candidate.lacking
+            for year in lacking:
+                candidate.save(year)
 
         return len(lacking)
 
@@ -245,14 +245,15 @@ class CoopsPredictions(Request):
         if not Store.matches(unpacked, self):
             return 0
 
-        Store.prepare(self.directory, self)
         taken = {
             year: held
             for year in self.lacking
             if (held := unpacked / self.path(year).name).is_file()
         }
 
-        for year, held in taken.items():
-            held.replace(self.path(year))
+        if taken:
+            with Store.refresh(self.directory, self) as staged:
+                for year, held in taken.items():
+                    held.replace(staged / self.path(year).name)
 
         return len(taken)

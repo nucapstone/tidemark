@@ -1,24 +1,36 @@
 """
-Removes the files the fetches wrote under `data/`. The `data:clean` task
-runs this command behind a confirmation prompt.
+Both the CLI and the `data:clean` task confirm the directory opened by
+`Store.clean` before removing fetched files.
 """
 
 from tidemark.sources.storage.store import Store
 
 
-def clean():
+def clean(*, yes: bool = False) -> int:
     """
-    Removes every entry under `data/` except `data/provided/`, which holds
-    the stakeholder's files, and `data/runs/`, which holds the record of
-    each run.
+    Remove fetched files after confirmation. Keep provided files and run
+    records.
+
+    Args:
+        yes: Confirm cleanup without a terminal prompt.
 
     Examples:
-        Empty `data/` of everything but the files the stakeholder shared by
-        hand and the record of each run, which the task asks to confirm
-        first:
+        Review the data directory before removing fetched files. Cleanup
+        skips active generations, unrelated files and linked targets.
 
         ```bash
         mise run data:clean
         ```
+
+        Confirm cleanup in an unattended run.
+
+        ```bash
+        mise run data:clean -- --yes
+        ```
     """
-    Store().clean()
+    try:
+        Store().clean(yes=yes)
+    except (OSError, ValueError) as error:
+        print(error)
+        return 1
+    return 0

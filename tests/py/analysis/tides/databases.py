@@ -16,7 +16,7 @@ from types   import SimpleNamespace
 
 from tidemark.analysis.geodesy.exceptions import Unverified
 from tidemark.analysis.pipeline.config    import Box
-from tidemark.analysis.tides.databases    import TidalDatabase, named
+from tidemark.analysis.tides.databases    import Mesh, TidalDatabase, named
 from tidemark.sources.services.schemas    import Fetched
 
 BOX = Box(
@@ -72,6 +72,21 @@ def tarred() -> bytes:
             archive.addfile(info, BytesIO(body))
 
     return packed.getvalue()
+
+
+def test_a_collapsed_element_and_near_centers_cannot_hide_the_containing_triangle():
+    """
+    Sixteen collapsed candidates sit closer than the large containing
+    element.
+    """
+    mesh = Mesh(
+        constants = array([[0], [30], [60], [99]]),
+        corners   = array([[3, 3, 3]] * 16 + [[0, 1, 2]]),
+        names     = ("M2",),
+        points    = array([[0, 0], [30, 0], [0, 30], [1, 1]]),
+        scale     = 1.0
+    )
+    assert mesh.at(array([1, 40]), array([1, 0])).ravel() == approx([3, 60])
 
 
 def test_a_fetch_cuts_the_nodes_elements_and_constants_inside_the_box(

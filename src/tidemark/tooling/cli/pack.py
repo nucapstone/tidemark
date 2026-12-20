@@ -35,16 +35,18 @@ from tidemark.site.identity.terminal     import Failure, Guide, Item, Screen, Sh
 from tidemark.sources.gauges.catalog     import Catalog
 from tidemark.sources.gauges.predictions import CoopsPredictions
 from tidemark.sources.gauges.responses   import Responses
-from tidemark.sources.gauges.series      import CoopsSeries, ErddapSeries, UsgsSeries
+from tidemark.sources.gauges.series      import CoopsSeries, ErddapSeries, Series, UsgsSeries
+from tidemark.sources.storage.atomic     import locked, published as published_tables, refreshing
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci        import (
     DEFAULT_REGISTRY, LayerDescriptor, OciLayout, PACK_LAYER_MEDIA_TYPE,
     SnapshotManifest, file_lock
 )
 from tidemark.sources.storage.releases import Pack, Packed, Packs, Release, Tar, WrittenTar
-from tidemark.sources.storage.store    import Fingerprint, Store
+from tidemark.sources.storage.store    import Fingerprint, Source, Store
 from tidemark.sources.swot.aviso       import AvisoSubset
 from tidemark.sources.swot.origins     import Origins
+from tidemark.sources.swot.samples     import Samples
 from tidemark.sources.swot.schemas     import Parts, Subset
 from tidemark.tooling.cli.screen       import screen
 
@@ -288,10 +290,12 @@ def pack(
     """
     shown = screen()
 
-    if check:
-        return pinned(shown)
+    with published_tables():
+        if check:
+            return pinned(shown)
 
-    catalog = Catalog.shipped()
+        catalog = Catalog.shipped()
+        origins = Origins.shipped()
 
     if release is not None:
         return repacked(catalog, release, shown)
@@ -373,13 +377,30 @@ def pack(
     store.root.mkdir(exist_ok=True, parents=True)
     store.packs.mkdir(exist_ok=True, parents=True)
 
-    with file_lock(store.root), file_lock(store.packs):
+    with locked(store.root), file_lock(store.packs):
         coastline = Coastline.over(catalog)
         level3    = AvisoSubset.over(catalog)
 
         if level3.pack in active and (parts := level3.underived(coastline)):
-            with shown.waiting("Deriving"), pool() as cores:
-                level3.derive(coastline, cores, parts)
+            with (
+                shown.waiting("Deriving"),
+                pool() as cores,
+                refreshing(store.directory(Source.SWOT)) as staged
+            ):
+                samples = Samples.over(catalog)
+                for fetch in samples.fetches:
+                    fetch._root = staged
+                working = samples.level3
+                working.derive(
+                    coastline,
+                    cores,
+                    [working.directory / path.name for path in parts]
+                )
+                if (staged / Samples.folder().name).is_dir() and any(
+                    (staged / Samples.folder().name / samples.table(path).name).exists()
+                    for path in parts
+                ):
+                    samples.update(cores)
 
         tars = {
             each: tarred(each, records, store.root)
@@ -505,17 +526,20 @@ def pack(
                 encoding = "utf-8"
             )
 
-        snapshot = SnapshotManifest.assembled(
-            pack_layers,
-            earlier     = earlier,
-            held        = [str(each) for each in held_packs],
-            layout      = layout,
-            notice_path = notice_path,
-            parts_path  = Origins.destination(),
-            registry    = DEFAULT_REGISTRY,
-            repository  = f"{Release.repository()}-data"
-        )
-        snapshot.write()
+        with published_tables():
+            if Origins.shipped() != origins:
+                raise RuntimeError("Published inputs changed while packing")
+            snapshot = SnapshotManifest.assembled(
+                pack_layers,
+                earlier     = earlier,
+                held        = [str(each) for each in held_packs],
+                layout      = layout,
+                notice_path = notice_path,
+                parts_path  = Origins.destination(),
+                registry    = DEFAULT_REGISTRY,
+                repository  = f"{Release.repository()}-data"
+            )
+            snapshot.write()
 
     shown.closed(
         guide = Guide(read="data/#the-release"),
@@ -699,7 +723,10 @@ def tarred(
             each.tar: (
                 Packed(
                     fingerprints = {
-                        str(record.directory.relative_to(root)): record.fingerprint
+                        str(record.directory.relative_to(root)): (
+                            Fingerprint.read(record.directory, record.files)
+                            if isinstance(record, Series) else record.fingerprint
+                        )
                         for record in records
                     }
                 ),

@@ -372,6 +372,8 @@ class Variance(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             bounds = bounds,
             method = "L-BFGS-B"
         )
+        if not result.success:
+            raise RuntimeError(f"Variance fit did not converge: {result.message}")
         fitted_groups, l2_sd = unpack(result.x)
         group_tau            = frozendict(
             {

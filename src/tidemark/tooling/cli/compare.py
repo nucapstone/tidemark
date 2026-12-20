@@ -20,6 +20,7 @@ from tidemark.analysis.temperature.fitted import Temperature
 from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.identity.terminal      import Failure, Guide, Sheet, documented, relative
 from tidemark.sources.gauges.catalog      import Catalog
+from tidemark.sources.storage.atomic      import publication, published
 from tidemark.sources.storage.store       import Source, Store
 from tidemark.sources.swot.origins        import Digests, Origins, Share
 from tidemark.tooling.cli.logs            import Verbose
@@ -149,6 +150,13 @@ def compare(
     shown    = screen(verbose)
     recorded = Origins.shipped()
 
+    precomputed = only is Share.TABLES
+    before      = (
+        Origins.inputs("compare", precomputed=precomputed)
+        if precomputed or (not check and only is None)
+        else {}
+    )
+
     if recorded.stopped("compare", shown, check=check, only=only):
         return 1
     if only is Share.PARTS:
@@ -156,7 +164,9 @@ def compare(
             Digests.staged().write()
         return 0
 
-    digests = Digests.read() if only and not check else None
+    if precomputed:
+        Origins.verify("compare", before, precomputed=True)
+    digests = Digests.read() if precomputed and not check else None
 
     with shown.computing() as progress:
         graph = Graph.over(progress=progress)
@@ -184,11 +194,12 @@ def compare(
         return 1
 
     if kept:
-        live.write()
-        tides.write()
-        held.write()
-        warmed.write()
-        kept.write()
+        with published(), publication():
+            live.write()
+            tides.write()
+            held.write()
+            warmed.write()
+            kept.commit("compare", before, precomputed=precomputed)
         shown.closed(
             guide = Guide(read="methods/residuals"),
             sheet = Sheet.counts(
@@ -212,11 +223,15 @@ def compare(
         )
         return 0
 
-    return shown.drifted(
-        [
-            *Comparison.shipped().drift(live),
-            *Tides.shipped().drift(tides),
-            *Accuracy.shipped().drift(held),
-            *Temperature.shipped().drift(warmed)
-        ]
-    )
+    with published():
+        if precomputed:
+            Origins.verify("compare", before, precomputed=True)
+        recorded.confirm("compare")
+        return shown.drifted(
+            [
+                *Comparison.shipped().drift(live),
+                *Tides.shipped().drift(tides),
+                *Accuracy.shipped().drift(held),
+                *Temperature.shipped().drift(warmed)
+            ]
+        )

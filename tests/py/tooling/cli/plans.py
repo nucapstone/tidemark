@@ -8,13 +8,13 @@ from concurrent.futures import ThreadPoolExecutor
 from io                 import StringIO
 from pathlib            import Path
 from pytest             import MonkeyPatch, mark
-from rich.console       import Console
 from threading          import Barrier
 
 from tidemark.site.identity.terminal import Screen
 from tidemark.sources.swot.aviso     import AvisoPass, AvisoSubset
 from tidemark.sources.swot.samples   import Samples
 from tidemark.sources.swot.schemas   import Named, Subset, Window
+from tidemark.tooling.cli            import terminal
 from tidemark.tooling.cli.plans      import Planned
 
 
@@ -59,12 +59,14 @@ def test_every_file_is_fetched_at_once(monkeypatch: MonkeyPatch):
     monkeypatch.setattr(AvisoSubset, "settled", lambda self, found, part, path: path)
     plans = [plan_of(subset, [granule]), plan_of(aviso, [found])]
 
+    monkeypatch.setattr(AvisoSubset, "underived", lambda self, coastline: [])
     monkeypatch.setattr(
-        Planned,
-        "tallied",
-        lambda self, cores, failed, holding, revised, *, shown, table: failed or None
+        Samples,
+        "update",
+        lambda self, cores: {path: 1 for fetch in self.fetches for path in fetch.passes}
     )
-    shown = Screen(console=Console(file=StringIO()), errors=Console(file=StringIO()))
+    console = terminal.console(file=StringIO())
+    shown   = Screen(console=console, errors=console)
 
     with ThreadPoolExecutor(2) as cores:
         assert Planned.fetched(cores, plans, shown, Samples.over()) == []
