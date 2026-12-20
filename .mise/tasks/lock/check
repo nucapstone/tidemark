@@ -15,7 +15,7 @@ if (uv, bun, mise) != ("P3D", "259200", "3d"):
 [[ -z "$window" ]] || { echo "$window" >&2; exit 1; }
 uv lock --check
 uv audit --locked
-{ rg -l '^# /// script' .mise/tasks || [[ $? == 1 ]]; } | while IFS= read -r script; do
+{ rg --no-config --hidden --no-ignore -l '^# /// script' .mise/tasks || [[ $? == 1 ]]; } | while IFS= read -r script; do
   uv audit --locked --script "$script"
 done
 loose=$(

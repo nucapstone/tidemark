@@ -12,7 +12,7 @@
 #MISE   "!docs/.vitepress/dist/**"
 #MISE ]
 
-components=$(rg --files --hidden --no-ignore -g '*.vue' -g '!node_modules' docs/.vitepress docs/pages tests/site) || [[ $? == 1 ]]
+components=$(rg --no-config --files --hidden --no-ignore -g '*.vue' -g '!node_modules' docs/.vitepress docs/pages tests/site) || [[ $? == 1 ]]
 
 if [[ -n "$components" ]]; then
   echo "tsc reads no single-file component, so restore vue-tsc before one of these lands:" >&2
