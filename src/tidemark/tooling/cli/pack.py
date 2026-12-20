@@ -391,7 +391,9 @@ def pack(
                     fetch._root = staged
                 working = samples.level3
                 working.derive(
-                    coastline, cores, [working.directory / path.name for path in parts]
+                    coastline,
+                    cores,
+                    [working.directory / path.name for path in parts]
                 )
                 if (staged / Samples.folder().name).is_dir() and any(
                     (staged / Samples.folder().name / samples.table(path).name).exists()

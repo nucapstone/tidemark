@@ -15,17 +15,16 @@ from hamilton.caching.stores.base   import ResultRetrievalError
 from hamilton.caching.stores.file   import FileResultStore
 from hamilton.caching.stores.memory import InMemoryMetadataStore
 from hamilton.caching.stores.sqlite import SQLiteMetadataStore
-from hashlib  import sha256
-from pathlib  import Path
-from polars   import DataFrame
-from sqlite3  import Connection
-from tempfile import TemporaryDirectory
-from typing   import Any, Self
+from hashlib   import sha256
+from pathlib   import Path
+from polars    import DataFrame
+from sqlite3   import Connection
+from tempfile  import TemporaryDirectory
 from threading import local
+from typing    import Any, Self
 from weakref   import ref
 
 from tidemark.sources.storage.store import Fingerprint, Snapshot
-
 
 CONNECTIONS = local()
 
@@ -37,12 +36,12 @@ class Metadata(SQLiteMetadataStore):
 
     def _close_connection(self):
         """
-        Release only the connection owned by the calling thread. A store
-        may be collected elsewhere while this thread still has work.
+        Release only the connection owned by the calling thread. A store may
+        be collected elsewhere while this thread still has work.
         """
         if hasattr(self._thread_local, "connection"):
             connection = self._thread_local.connection
-            owners = getattr(CONNECTIONS, "owners", [])
+            owners     = getattr(CONNECTIONS, "owners", [])
             for owner in owners:
                 if owner.connection is connection:
                     owner.close()
@@ -59,33 +58,14 @@ class Metadata(SQLiteMetadataStore):
                 connection.execute("PRAGMA busy_timeout=5000")
                 if connection.execute("PRAGMA journal_mode=WAL").fetchone() != ("wal",):
                     raise RuntimeError("Hamilton metadata requires SQLite WAL mode")
-                owners = getattr(CONNECTIONS, "owners", [])
+                owners             = getattr(CONNECTIONS, "owners", [])
                 CONNECTIONS.owners = [
                     owner for owner in owners if owner.store() is not None
-                ] + [OwnedConnection(self, connection)]
+                ] + [OwnedConnection(connection, self)]
             except BaseException:
                 self._close_connection()
                 raise
         return self._thread_local.connection
-
-
-class OwnedConnection:
-    """
-    Close a thread-local connection on thread exit, even when the driver
-    survives.
-    """
-
-    def __init__(self, store: Metadata, connection: Connection):
-        self.store      = ref(store)
-        self.connection = connection
-
-    def close(self):
-        if self.connection is not None:
-            self.connection.close()
-            self.connection = None
-
-    def __del__(self):
-        self.close()
 
 
 class StepCache(HamiltonCacheAdapter):
@@ -191,6 +171,26 @@ class VerifiedResults(FileResultStore):
         if fingerprinting.hash_value(result) != data_version:
             raise ResultRetrievalError(f"Cached result differs from {data_version}")
         return result
+
+
+class OwnedConnection:
+    """
+    Close a thread-local connection on thread exit, even when the driver
+    survives.
+    """
+
+    def __del__(self):
+        self.close()
+
+    def __init__(self, connection: Connection, store: Metadata):
+        self.store      = ref(store)
+        self.connection = connection
+
+    def close(self):
+
+        if self.connection is not None:
+            self.connection.close()
+            self.connection = None
 
 
 @fingerprinting.hash_value.register(DataFrame)

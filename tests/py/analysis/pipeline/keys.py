@@ -11,13 +11,13 @@ from hamilton.caching             import fingerprinting
 from hamilton.caching.adapter     import HamiltonCacheAdapter
 from hamilton.caching.stores.base import ResultRetrievalError
 from hamilton.caching.stores.memory import InMemoryMetadataStore, InMemoryResultStore
-from pathlib import Path
-from polars  import DataFrame, Expr, Int32, col
-from pytest  import MonkeyPatch, mark, param, raises
-from re      import fullmatch
-from sqlite3 import Connection, ProgrammingError
+from pathlib   import Path
+from polars    import DataFrame, Expr, Int32, col
+from pytest    import MonkeyPatch, mark, param, raises
+from re        import fullmatch
+from sqlite3   import Connection, ProgrammingError
 from threading import get_ident
-from types   import SimpleNamespace
+from types     import SimpleNamespace
 
 from tidemark.analysis.pipeline.config import PipelineConfig
 from tidemark.analysis.pipeline.graph  import Graph

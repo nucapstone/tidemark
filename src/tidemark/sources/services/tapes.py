@@ -11,6 +11,7 @@ from collections.abc   import Mapping
 from hashlib           import sha256
 from io                import BytesIO
 from json              import dumps, loads
+from os                import stat_result
 from pathlib           import Path
 from pydantic          import BaseModel
 from requests          import PreparedRequest, Request, Response
@@ -20,7 +21,7 @@ from urllib.parse      import urlsplit
 from urllib3           import HTTPResponse
 
 from tidemark.sources.services.exceptions import Unrecorded
-from tidemark.sources.storage.atomic      import refreshing, published
+from tidemark.sources.storage.atomic      import published, refreshing
 
 
 class Tape(BaseModel, extra="forbid", use_attribute_docstrings=True):
@@ -99,12 +100,23 @@ class Tape(BaseModel, extra="forbid", use_attribute_docstrings=True):
         Opens the tape `directory` holds for replaying, with no answer at
         all where it holds no index.
         """
-        before = directory.stat() if directory.exists() else None
+        def state() -> stat_result | None:
+
+            try:
+                return directory.stat()
+            except FileNotFoundError:
+                return None
+
+        before = state()
         index  = directory / cls.index
 
         tape = cls(
             directory = directory,
-            kinds     = loads(index.read_bytes()) if index.is_file() else {},
+            kinds     = (
+                loads(index.read_bytes())
+                if before is not None and index.is_file()
+                else {}
+            ),
             replaying = True
         )
         for address in tape.kinds:
@@ -112,8 +124,7 @@ class Tape(BaseModel, extra="forbid", use_attribute_docstrings=True):
                 tape.bodies[address] = tape.body(address).read_bytes()
             except OSError as error:
                 raise Unrecorded(address) from error
-        after = directory.stat() if directory.exists() else None
-        if before != after:
+        if before != state():
             raise Unrecorded(str(directory))
         return tape
 

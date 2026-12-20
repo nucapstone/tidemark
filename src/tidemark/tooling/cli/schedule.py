@@ -78,9 +78,10 @@ def schedule(
     with shown.computing() as progress:
         graph = Graph.over(progress=progress)
         kept  = None if check else recorded.kept(
-            "schedule", {(read := Schedule.parts(graph.config)): read.passes}
+            "schedule",
+            {(read := Schedule.parts(graph.config)): read.passes}
         )
-        live  = Schedule.computed(graph, recorded if check else None)
+        live = Schedule.computed(graph, recorded if check else None)
 
     if live.looks.is_empty():
         shown.errors.print(
