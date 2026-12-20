@@ -7,17 +7,24 @@ reads to ask before a large fetch and to fetch every file at once.
 from collections.abc    import Callable, Collection, Iterator, Mapping, Sequence, Sized
 from concurrent.futures import Executor, FIRST_COMPLETED, wait
 from contextlib         import ExitStack
-from dataclasses        import dataclass
+from dataclasses        import dataclass, replace
 from datetime           import timedelta
 from more_itertools     import map_reduce
 from operator           import itemgetter
 
 from tidemark.analysis.pipeline.config import Level
 from tidemark.site.identity.terminal   import Failure, Notice, Screen, Unit, documented
-from tidemark.sources.storage.store    import Replacement, Replacements
-from tidemark.sources.swot.aviso       import AvisoPass
+from tidemark.sources.storage.atomic   import refreshing
+from tidemark.sources.storage.store    import Replacement, Replacements, Source, Store
+from tidemark.sources.swot.aviso       import AvisoPass, AvisoSubset
 from tidemark.sources.swot.samples     import Samples
 from tidemark.sources.swot.schemas     import Granule, Named, Parts, Tally
+
+
+class Incomplete(Exception):
+    """
+    Discard a partial refresh when there is an existing snapshot.
+    """
 
 
 @dataclass(eq=False, frozen=True, kw_only=True)
@@ -107,22 +114,16 @@ class Planned:
         return min(self.threads or len(self.absent), len(self.absent)) or 1
 
     @classmethod
-    def fetched(
+    def build(
         cls,
         cores   : Executor,
         planned : Sequence[Planned],
         shown   : Screen,
         table   : Samples
-    ) -> list[Failure]:
+    ) -> list[Tally | None]:
         """
-        Fetches every pass each of `planned` lacks at once, as `landed`
-        fetches them, under one bar on `shown`, once each plan is `readied`,
-        then records what each file replaced and brings the samples `table`
-        up to date for each file in turn, as `tallied` sets out.
-
-        Returns:
-            The failure of each file naming how many of its passes failed to
-            fetch.
+        Collect parts, revisions and derived tables within a single staged
+        tree.
         """
         held = {plan: plan.readied() for plan in planned}
 
@@ -142,18 +143,77 @@ class Planned:
         )
 
         return [
-            failure
-            for plan in planned
-            if (
-                failure := plan.tallied(
-                    cores,
-                    failed.get(plan, []),
-                    *held[plan],
-                    shown = shown,
-                    table = table
-                )
+            plan.tallied(
+                cores,
+                failed.get(plan, []),
+                *held[plan],
+                shown = shown,
+                table = table
             )
+            for plan in planned
         ]
+
+    @classmethod
+    def fetched(
+        cls,
+        cores   : Executor,
+        planned : Sequence[Planned],
+        shown   : Screen,
+        table   : Samples
+    ) -> list[Failure]:
+        """
+        Fetches every pass each of `planned` lacks at once, as `landed`
+        fetches them, under one bar on `shown`, once each plan is `readied`,
+        then records what each file replaced and brings the samples `table`
+        up to date for each file in turn, as `tallied` sets out.
+
+        Returns:
+            The failure of each file naming how many of its passes failed to
+            fetch.
+        """
+        if not planned:
+            return []
+        live = Store().directory(Source.SWOT)
+        try:
+            with refreshing(live) as staged:
+                def candidate(parts: Parts) -> Parts:
+                    """
+                    Route worker reads and writes to this invocation's
+                    private tree.
+                    """
+                    copy       = parts.model_copy()
+                    copy._root = staged
+                    return copy
+
+                plans = [
+                    replace(plan, subset=candidate(plan.subset)) for plan in planned
+                ]
+                working = table.model_copy(
+                    update = {
+                        name: candidate(getattr(table, name)) for name in (
+                            "expert", "unsmoothed", "level3"
+                        )
+                    }
+                )
+                tallies  = cls.build(cores, plans, shown, working)
+                failures = [
+                    plan.unfetched(tally.failed if tally else len(plan.absent))
+                    for plan, tally in zip(planned, tallies, strict=True)
+                    if tally is None or tally.failed
+                ]
+                if failures and any(plan.subset.directory.exists() for plan in planned):
+                    raise Incomplete
+        except Incomplete:
+            return failures
+
+        for plan, tally in zip(planned, tallies, strict=True):
+            if tally:
+                shown.closed(
+                    sheet = tally.ledger,
+                    where = plan.subset.directory,
+                    word  = "Fetched"
+                )
+        return failures
 
     @staticmethod
     def landed(
@@ -241,20 +301,17 @@ class Planned:
         *,
         shown   : Screen,
         table   : Samples
-    ) -> Failure | None:
+    ) -> Tally | None:
         """
         Records each pass that landed in place of a part its source revised,
         as `revised` names them, among the directory's `Replacements`, and
         removes each part the listing no longer names. It then brings the
         samples `table` up to date with the parts every fetch's directory
         holds on the worker processes `cores` holds, as `Samples.update`
-        sets out, under a bar on `shown`, and closes on the file's ledger,
-        counting the passes that `failed` to fetch, and as new each that
-        landed where `holding` held no part of its pass.
+        sets out, under a bar on `shown`.
 
         Returns:
-            The failure naming how many passes failed to fetch, or `None`
-            where every pass fetched.
+            Counts to report after publication, or `None` for no passes.
         """
         subset   = self.subset
         landed   = [found for found in self.absent if found not in failed]
@@ -264,10 +321,17 @@ class Planned:
         subset.prune(self.listing)
 
         if not subset.passes:
-            return self.unfetched(len(self.absent))
+            return None
+
+        if (
+            isinstance(subset, AvisoSubset)
+            and (parts := subset.underived(table.coastline))
+        ):
+            with shown.waiting("Deriving"):
+                subset.derive(table.coastline, cores, parts)
 
         with shown.waiting("Staging"):
-            tally = Tally.counted(
+            return Tally.counted(
                 absent  = self.absent,
                 failed  = failed,
                 fetched = [
@@ -281,10 +345,6 @@ class Planned:
                 rows     = table.update(cores),
                 subset   = subset
             )
-
-        shown.closed(sheet=tally.ledger, where=subset.directory, word="Fetched")
-
-        return self.unfetched(tally.failed) if tally.failed else None
 
     def unfetched(self, passes: int) -> Failure:
         """

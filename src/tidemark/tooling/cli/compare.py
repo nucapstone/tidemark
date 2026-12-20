@@ -20,6 +20,7 @@ from tidemark.analysis.temperature.fitted import Temperature
 from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.identity.terminal      import Failure, Guide, Sheet, documented, relative
 from tidemark.sources.gauges.catalog      import Catalog
+from tidemark.sources.storage.atomic      import publication
 from tidemark.sources.storage.store       import Source, Store
 from tidemark.sources.swot.origins        import Digests, Origins, Share
 from tidemark.tooling.cli.logs            import Verbose
@@ -184,11 +185,12 @@ def compare(
         return 1
 
     if kept:
-        live.write()
-        tides.write()
-        held.write()
-        warmed.write()
-        kept.write()
+        with publication():
+            live.write()
+            tides.write()
+            held.write()
+            warmed.write()
+            kept.write()
         shown.closed(
             guide = Guide(read="methods/residuals"),
             sheet = Sheet.counts(

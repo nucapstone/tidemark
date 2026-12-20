@@ -13,6 +13,7 @@ from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.harmonics    import Harmonics
 from tidemark.sources.gauges.responses    import Responses
 from tidemark.sources.services.exceptions import Unrecorded
+from tidemark.sources.storage.atomic      import publication
 from tidemark.sources.swot.origins        import Origins
 from tidemark.tooling.cli.fetch           import seeding
 from tidemark.tooling.cli.screen          import screen
@@ -107,14 +108,18 @@ def catalog(*, check: bool = False) -> int:
             [*shipped.drift(live), *Harmonics.shipped().drift(harmonics)]
         )
 
-    with responses.recording():
-        live      = Catalog.assembled(shipped, track=track)
-        harmonics = Harmonics.assembled(live.coops)
+    with publication() as stage:
+        candidate = responses.model_copy(
+            update = {"directory": stage(responses.directory)}
+        )
+        with candidate.recording():
+            live      = Catalog.assembled(shipped, track=track)
+            harmonics = Harmonics.assembled(live.coops)
 
-    shown.noted(live.notices)
-    live.write()
-    harmonics.write()
-    recorded.kept("catalog", {responses: responses.files}).write()
+        shown.noted(live.notices)
+        live.write()
+        harmonics.write()
+        recorded.kept("catalog", {candidate: candidate.files}).write()
     shown.closed(
         guide = Guide(read="data/stations"),
         sheet = Sheet.tables([*live.ledger.items, *harmonics.ledger.items]),

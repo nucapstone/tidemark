@@ -19,7 +19,7 @@ from pathlib         import Path
 from polars          import DataFrame, Expr, Int64, LazyFrame, all_horizontal, any_horizontal, col, concat
 from polars          import datetime_range, lit, read_parquet, scan_parquet
 from pyarrow.parquet import read_metadata
-from pydantic        import AwareDatetime, BaseModel, model_validator
+from pydantic        import AwareDatetime, BaseModel, field_validator, model_validator
 from typing          import ClassVar, Self
 from urllib.parse    import quote
 
@@ -106,12 +106,21 @@ class Range(BaseModel, extra="forbid", frozen=True):
 
     # `epoch` is 1970-01-01, the instant ERDDAP counts every time from, which
     # falls before the first reading of any gauge, and `stamp` is the basic format
-    # of ISO 8601, in UTC to the second.
+    # of ISO 8601, with fractional seconds when present.
     epoch : ClassVar[datetime] = datetime.fromtimestamp(0, UTC)
     stamp : ClassVar[str]      = "%Y%m%dT%H%M%SZ"
 
     end   : AwareDatetime
     start : AwareDatetime
+
+    @field_validator("end", "start")
+    @classmethod
+    def utc(cls, instant: datetime) -> datetime:
+        """
+        Compare and name intervals in UTC, including both folds of a local
+        hour.
+        """
+        return instant.astimezone(UTC)
 
     @property
     def interval(self) -> str:
@@ -120,7 +129,9 @@ class Range(BaseModel, extra="forbid", frozen=True):
         a query of the USGS Water Data API reads, such as
         `2007-10-01T05:00:00+00:00/2010-10-05T05:00:00+00:00`.
         """
-        return f"{self.start.isoformat()}/{self.end.isoformat()}"
+        return "/".join(
+            instant.isoformat() for instant in (self.start, self.end)
+        )
 
     @property
     def long(self) -> bool:
@@ -145,7 +156,10 @@ class Range(BaseModel, extra="forbid", frozen=True):
         slash, which a path would read as a directory separator, such as
         `20260826T103000Z--20260927T134500Z`.
         """
-        return f"{self.start:{self.stamp}}--{self.end:{self.stamp}}"
+        return "--".join(
+            instant.strftime("%Y%m%dT%H%M%S.%fZ" if instant.microsecond else self.stamp)
+            for instant in (self.start, self.end)
+        )
 
     @property
     def within(self) -> Expr:
@@ -173,7 +187,10 @@ class Range(BaseModel, extra="forbid", frozen=True):
         """
         try:
             start, end = (
-                datetime.strptime(instant, cls.stamp).replace(tzinfo=UTC)
+                datetime.strptime(
+                    instant,
+                    "%Y%m%dT%H%M%S.%fZ" if "." in instant else cls.stamp
+                ).replace(tzinfo=UTC)
                 for instant in path.stem.split("--")
             )
             return cls(end=end, start=start)

@@ -154,7 +154,7 @@ def test_a_check_rebuilds_under_a_replaying_tape_and_a_rebuild_under_a_recording
         """
         Notes whether the tape open replays, returning the table.
         """
-        seen.append(Fetched.tape.replaying)
+        seen.append(Fetched.tape.get().replaying)
 
         return shipped
 
@@ -163,7 +163,7 @@ def test_a_check_rebuilds_under_a_replaying_tape_and_a_rebuild_under_a_recording
         Notes whether the tape open replays, returning the shipped
         harmonics.
         """
-        seen.append(Fetched.tape.replaying)
+        seen.append(Fetched.tape.get().replaying)
 
         return cls.shipped()
 

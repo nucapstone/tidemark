@@ -1128,13 +1128,6 @@ def swot(
     with pool() as cores:
         failed = Planned.fetched(cores, planned, shown, table)
 
-        for plan in planned:
-            if isinstance(plan.subset, AvisoSubset) and (
-                parts := plan.subset.underived(table.coastline)
-            ):
-                with shown.waiting("Deriving"):
-                    plan.subset.derive(table.coastline, cores, parts)
-
     if any(plan.subset.passes for plan in planned):
         shown.console.print(
             Guide(

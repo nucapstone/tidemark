@@ -13,6 +13,7 @@ records in `tidemark.sources.gauges.schemas`, `tidemark.sources.swot`,
 from collections.abc    import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import contextmanager
+from contextvars        import ContextVar
 from functools          import cache
 from importlib.metadata import metadata
 from io                 import StringIO
@@ -67,7 +68,7 @@ class Fetched(Retrieved):
     patience : ClassVar[Retrying]       = Retrying(reraise=True)
     refusals : ClassVar[frozenset[int]] = frozenset({429, 500, 502, 503, 504})
     service  : ClassVar[str]
-    tape     : ClassVar[Tape | None] = None
+    tape     : ClassVar[ContextVar[Tape | None]] = ContextVar("tape", default=None)
 
     @staticmethod
     @cache
@@ -123,7 +124,7 @@ class Fetched(Retrieved):
             Unrecorded: When a replaying tape holds no answer for the
                         request.
         """
-        tape = Fetched.tape
+        tape = Fetched.tape.get()
 
         if tape is not None and tape.replaying:
             return read(tape.replay(params, url))
@@ -255,7 +256,11 @@ class Fetched(Retrieved):
         if soft < (wanted := 2 * (requests + active_count()) + 128):
             setrlimit(RLIMIT_NOFILE, (min(wanted, hard), hard))
 
-        return ThreadPoolExecutor(max(requests, 1))
+        return ThreadPoolExecutor(
+            max(requests, 1),
+            initializer = Fetched.tape.set,
+            initargs    = (Fetched.tape.get(),)
+        )
 
     @classmethod
     def refused(cls, error: BaseException) -> bool:
@@ -332,12 +337,8 @@ class Fetched(Retrieved):
         Yields:
             `tape`.
         """
-        Fetched.tape = tape
-
-        try:
+        with Fetched.tape.set(tape):
             yield tape
-        finally:
-            Fetched.tape = None
 
 
 def causes(error: BaseException | None) -> Iterator[BaseException]:

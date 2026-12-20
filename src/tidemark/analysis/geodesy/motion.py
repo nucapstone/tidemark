@@ -21,7 +21,7 @@ from tidemark.analysis.pipeline.config      import PipelineConfig
 from tidemark.sources.gauges.frames         import KEY
 from tidemark.sources.services.schemas      import Fetched
 from tidemark.sources.storage.releases      import Credit, Pack
-from tidemark.sources.storage.store         import Dated, Source, Store
+from tidemark.sources.storage.store         import Dated, Source
 from tidemark.sources.swot.schemas          import Reach
 
 
@@ -182,7 +182,6 @@ class MidasTable(Dated):
             }
         )
 
-        Store().prepare(self.directory, held)
         held.write(response.content)
 
         return True

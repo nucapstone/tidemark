@@ -839,7 +839,7 @@ def test_a_fetch_refused_after_a_join_asks_which_columns_the_dataset_publishes_o
     Asserts that a fetch which joins the range due on disk, asking the
     ERDDAP which columns the dataset publishes, and then has its query
     for the readings refused raises the refusal without asking that again,
-    leaving the joined range in place.
+    leaving the original windows unchanged.
     """
     answering(
         ErddapRecord,
@@ -848,13 +848,16 @@ def test_a_fetch_refused_after_a_join_asks_which_columns_the_dataset_publishes_o
         erddap_refusal("Query error: the dataset could not be read")
     )
 
+    before = bath.fingerprint
+    assert before.digests
     with raises(HTTPError):
         bath.fetch()
 
     assert ["/info/" in call["url"] for call in answering.calls(ErddapRecord)] == [
         True, False, False, False, False, False
     ]
-    assert bath.ranges.held == [scattered]
+    assert bath.fingerprint == before
+    assert scattered not in bath.ranges.held
 
 
 def test_a_fetch_that_stopped_after_its_manifest_counts_as_holding_nothing(
@@ -1101,15 +1104,14 @@ def test_a_noaa_fetch_records_no_revised_month_it_set_aside(
 
 
 @mark.usefixtures("in_turn")
-def test_a_noaa_fetch_refused_after_a_revised_month_records_it(
+def test_a_noaa_fetch_refused_after_a_revised_month_keeps_the_previous_ledger(
     answering : Answering,
     frozen    : datetime,
     portland  : CoopsSeries
 ):
     """
     Asserts that a month the Data API refuses after a month NOAA revised
-    raises with the revised month kept and recorded among the station's
-    replacements.
+    raises without publishing a partial set of revisions.
     """
     answering(
         CoopsLevels,
@@ -1124,21 +1126,17 @@ def test_a_noaa_fetch_refused_after_a_revised_month_records_it(
     with raises(HTTPError, match="403"):
         portland.save(months)
 
-    assert Replacements.read(portland.directory).root == [
-        whole_month(2025, 4).revised(Evidence.MEAN, frozen)
-    ]
+    assert Replacements.read(portland.directory).root == []
 
 
 @mark.usefixtures("in_turn")
-def test_a_noaa_fetch_refused_partway_keeps_each_month_saved_before(
+def test_a_noaa_fetch_refused_partway_publishes_no_partial_result(
     answering : Answering,
     portland  : CoopsSeries
 ):
     """
     Asserts that a fetch the Data API refuses on its second month raises
-    with the first month already saved as a range and the third, answered
-    after the refusal, left unkept, so the next fetch asks again from the
-    newest reading held.
+    without publishing either the first month or the third.
     """
     answering(
         CoopsLevels,
@@ -1151,7 +1149,7 @@ def test_a_noaa_fetch_refused_partway_keeps_each_month_saved_before(
     with raises(HTTPError, match="403"):
         portland.save(fresh(*months))
 
-    assert portland.ranges.held == [whole_month(2025, 5)]
+    assert not portland.ranges.held
 
 
 @mark.usefixtures("in_turn")

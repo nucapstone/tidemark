@@ -13,6 +13,7 @@ from typing   import Annotated
 
 from tidemark.analysis.pipeline.graph import Graph
 from tidemark.site.identity.terminal  import Failure, Guide, Sheet, documented, relative
+from tidemark.sources.storage.atomic  import publication
 from tidemark.sources.storage.store   import Source, Store
 from tidemark.sources.swot.origins    import Origins
 from tidemark.sources.swot.schedule   import Schedule
@@ -89,8 +90,9 @@ def schedule(
         return 1
 
     if not check:
-        live.write()
-        recorded.kept("schedule", {(read := Schedule.parts()): read.passes}).write()
+        with publication():
+            live.write()
+            recorded.kept("schedule", {(read := Schedule.parts()): read.passes}).write()
         shown.closed(
             guide = Guide(read="methods/schedule"),
             sheet = Sheet.counts(

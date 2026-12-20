@@ -30,6 +30,7 @@ from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.gauges.responses import Responses
 from tidemark.sources.gauges.series    import GaugeSeries, Series
 from tidemark.sources.services.tapes   import Tape
+from tidemark.sources.storage.atomic   import publication
 from tidemark.sources.storage.releases import Pack
 from tidemark.sources.storage.store    import Fingerprint, Pinned, Source, Store
 from tidemark.sources.swot.samples     import Samples
@@ -513,6 +514,9 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         `root` of `command`, such as `l2/expert`, which the record files
         what that directory holds under.
         """
+        if isinstance(parts, Responses):
+            # The catalog tape can still be in its private staging directory.
+            return parts.directory.name
         return parts.directory.relative_to(cls.root(command)).as_posix()
 
     def gnss(self, command: Command) -> MidasTable:
@@ -917,7 +921,8 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Writes the record to the `parts.json` the package ships, laid out as
         `docs:render` lays out every JSON file git tracks.
         """
-        self.destination().write_text(
-            Document.laid(f"{dumps(self.model_dump(mode='json'))}\n"),
-            encoding = "utf-8"
-        )
+        with publication() as stage:
+            stage(self.destination()).write_text(
+                Document.laid(f"{dumps(self.model_dump(mode='json'))}\n"),
+                encoding = "utf-8"
+            )

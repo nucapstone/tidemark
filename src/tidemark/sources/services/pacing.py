@@ -1,6 +1,6 @@
 """
 Holds `Pace`, how many requests one host takes at once and when it takes
-the next, which only that host's refusals set. Every request `Fetched` in
+the next, within a fixed per-host limit. Every request `Fetched` in
 `tidemark.sources.services.schemas` sends goes through the pace of its host,
 which covers what `tidemark fetch gauges` and `tidemark catalog` ask each
 service for, what `tidemark fetch swot` asks PO.DAAC's OPeNDAP service and
@@ -24,21 +24,21 @@ from urllib3.exceptions import InvalidHeader
 class Pace(BaseModel, extra="forbid", use_attribute_docstrings=True):
     """
     How many requests one host takes at once and when it takes the next,
-    which only that host's refusals set.
+    within a fixed per-host limit.
 
-    A host takes every request at once until it refuses one. Each refusal
-    `Fetched.refused` reads as one a later attempt may pass halves the
-    requests the host takes at once, from as many as were then in flight,
-    down to one, and closes the host to every request for a wait drawn at
-    random between none and a window that starts at 1 s and doubles with
-    each refusal since the host last answered, up to 2 minutes, lengthened
-    by as long as the refusal's `Retry-After` header asks. Each answer adds
-    the reciprocal of the requests the host takes at once, so each round of
-    as many answers adds one more, which is the additive increase and the
-    halving on a refusal of TCP's congestion avoidance in RFC 5681, with the
-    full jitter tenacity documents for `wait_full_jitter`. A host that has
-    answered nothing for 10 minutes holds no request back, so each refusal
-    then raises at once.
+    A host takes up to 16 requests at once until it refuses one. Each
+    refusal `Fetched.refused` reads as one a later attempt may pass
+    halves the requests the host takes at once, from as many as were then
+    in flight, down to one, and closes the host to every request for a
+    wait drawn at random between none and a window that starts at 1 s
+    and doubles with each refusal since the host last answered, up to 2
+    minutes, lengthened by as long as the refusal's `Retry-After` header
+    asks. Each answer adds the reciprocal of the requests the host takes
+    at once, so each round of as many answers adds one more, which is the
+    additive increase and the halving on a refusal of TCP's congestion
+    avoidance in RFC 5681, with the full jitter tenacity documents for
+    `wait_full_jitter`. A host that has answered nothing for 10 minutes
+    holds no request back, so each refusal then raises at once.
     """
 
     # `backoff` is tenacity's full jitter, which reads only the attempt number off
@@ -47,7 +47,8 @@ class Pace(BaseModel, extra="forbid", use_attribute_docstrings=True):
 
     # `paces` holds the one pace each host takes, which `dict.setdefault` stores
     # once however many threads ask for it at the same time.
-    paces: ClassVar[dict[str, Pace]] = {}
+    limit : ClassVar[int]             = 16
+    paces : ClassVar[dict[str, Pace]] = {}
 
     answered: float = Field(default_factory=lambda: monotonic())
     """
@@ -88,7 +89,7 @@ class Pace(BaseModel, extra="forbid", use_attribute_docstrings=True):
         Reads whether the host already has as many requests in flight as it
         takes at once.
         """
-        return self.places is not None and self.held >= int(self.places)
+        return self.held >= min(self.limit, int(self.places or self.limit))
 
     @property
     def silent(self) -> bool:
@@ -154,8 +155,15 @@ class Pace(BaseModel, extra="forbid", use_attribute_docstrings=True):
         block ends.
         """
         with self.turn:
-            while not self.silent and (self.waiting or self.full):
-                self.turn.wait(self.waiting or None)
+            while True:
+                remaining = self.answered + 600 - monotonic()
+                delay     = min(self.waiting, max(0, remaining))
+                if (
+                    self.held < self.limit
+                    and (remaining <= 0 or not (delay or self.full))
+                ):
+                    break
+                self.turn.wait(delay or (remaining if remaining > 0 else None))
             self.held += 1
 
         try:
@@ -176,5 +184,5 @@ class Pace(BaseModel, extra="forbid", use_attribute_docstrings=True):
             self.strikes  = 0
 
             if self.places is not None:
-                self.places += 1 / self.places
+                self.places = min(self.limit, self.places + 1 / self.places)
             self.turn.notify(2)

@@ -39,6 +39,7 @@ from tidemark.sources.gauges.schemas import (
 )
 from tidemark.sources.gauges.series  import CoopsSeries, ErddapSeries, Series, UsgsSeries
 from tidemark.sources.gauges.vendors import Vendor
+from tidemark.sources.storage.atomic import publication
 
 type Read = Callable[[], tuple[dict[str, object], list[Notice]]]
 LIVE      = "_live"
@@ -645,7 +646,8 @@ class Catalog(BaseModel, extra="forbid"):
         carrying the column order the schema declares, so a rebuild that
         changes nothing writes the same table back.
         """
-        self.written.write_parquet(self.destination())
+        with publication() as stage:
+            self.written.write_parquet(stage(self.destination()))
 
 
 class Drift(BaseModel, extra="forbid"):

@@ -17,6 +17,7 @@ from datetime           import UTC, datetime
 from earthaccess        import __auth__, download, search_data
 from functools          import cache, cached_property
 from importlib          import import_module
+from json               import loads
 from more_itertools     import map_reduce
 from netCDF4            import Dataset as File
 from numpy              import arcsin, array, cos, cumsum, degrees, flatnonzero, full, nan, ndarray, radians, split
@@ -24,10 +25,10 @@ from numpy              import zeros
 from operator           import attrgetter
 from pathlib            import Path
 from polars             import DataFrame, Expr, Series, String, col, concat, lit
-from pydantic           import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
+from pydantic           import AliasPath, BaseModel, Field, PrivateAttr, RootModel, computed_field, field_validator
 from requests           import HTTPError, Response, Session
 from scipy.spatial      import KDTree
-from shutil             import rmtree
+from tempfile           import TemporaryDirectory
 from threading          import RLock
 from typing             import ClassVar, NamedTuple, Protocol, Self
 from xarray             import DataTree, Dataset, concat as combined, decode_cf, open_datatree
@@ -40,6 +41,7 @@ from tidemark.analysis.pipeline.config import Quality, Variant
 from tidemark.site.identity.terminal   import Item, Sheet
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.services.schemas import Fetched, Retrieved
+from tidemark.sources.storage.atomic   import refreshing
 from tidemark.sources.storage.releases import Credit, Pack, Release, Seeded, ago
 from tidemark.sources.storage.store    import Evidence, Fingerprint, Replacement, Replacements, Request, Source, Store
 from tidemark.sources.swot.exceptions  import Unattributed, Unserved
@@ -815,7 +817,7 @@ class Reach(Request):
         chord, _ = self.tree.query(
             Position(latitude[inside], self.centered(longitude)[inside]).vectors
         )
-        measured = self.RADIUS * 2 * arcsin(chord / 2)
+        measured = self.RADIUS * 2 * arcsin((chord / 2).clip(-1, 1))
         within   = measured <= self.meters
         edge     = abs(measured - self.meters) <= self.TOLERANCE * self.meters
 
@@ -1044,6 +1046,8 @@ class Parts(Request):
     The gauges each pass is kept around and the distance it is kept within.
     """
 
+    _root: Path | None = PrivateAttr(default=None)
+
     @property
     def directory(self) -> Path:
         """
@@ -1054,7 +1058,9 @@ class Parts(Request):
         Returns:
             That directory, whether or not a fetch has created it yet.
         """
-        return Store().directory(Source.SWOT) / self.level / self.variant.lower()
+        return (self._root or Store().directory(
+            Source.SWOT
+        )) / self.level / self.variant.lower()
 
     @property
     def files(self) -> list[Path]:
@@ -1318,14 +1324,8 @@ class Parts(Request):
         # opens that reads a file through it.
         import_module("netCDF4")
 
-        scratch = self.directory / ".partial"
-        rmtree(scratch, ignore_errors=True)
-        scratch.mkdir()
-
-        try:
-            yield scratch
-        finally:
-            rmtree(scratch, ignore_errors=True)
+        with TemporaryDirectory(dir=self.directory, prefix=".partial-") as scratch:
+            yield Path(scratch)
 
     def prepare(self):
         """
@@ -1557,13 +1557,12 @@ class Parts(Request):
         if not Store.matches(unpacked, self):
             return 0
 
-        self.prepare()
         taken = [found for found in absent if self.keeps(unpacked, found)]
-
-        for found in taken:
-            self.keep(found, unpacked / found.name)
-
-        Replacements.record(self.directory, Replacements.read(unpacked))
+        if taken:
+            with Store.refresh(self.directory, self) as staged:
+                for found in taken:
+                    (unpacked / found.name).replace(staged / found.name)
+                Replacements.record(staged, Replacements.read(unpacked))
 
         return len(taken)
 
@@ -1673,9 +1672,18 @@ class Parts(Request):
                 staged
             )
 
-        rmtree(self.directory, ignore_errors=True)
-        self.directory.parent.mkdir(exist_ok=True, parents=True)
-        unpacked.replace(self.directory)
+        # Earlier releases used different request schemas. Keep the recorded
+        # object verbatim, but never replace usable parts with an empty pack.
+        recorded = loads(Store.manifest(unpacked).read_bytes())
+        if (
+            not isinstance(recorded, dict)
+            or not recorded
+            or not any(unpacked.glob("*.nc"))
+        ):
+            return 0
+        with refreshing(self.directory, keep=False) as staged:
+            for path in unpacked.iterdir():
+                path.replace(staged / path.name)
 
         return len([*self.directory.glob("*.nc")])
 

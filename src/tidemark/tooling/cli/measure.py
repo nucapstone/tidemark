@@ -16,6 +16,7 @@ from tidemark.analysis.matchup.findings import Findings
 from tidemark.analysis.pipeline.graph   import Graph
 from tidemark.site.identity.terminal    import Failure, Guide, Sheet, documented, relative
 from tidemark.sources.gauges.catalog    import Catalog
+from tidemark.sources.storage.atomic    import publication
 from tidemark.sources.storage.store     import Source, Store
 from tidemark.sources.swot.origins      import Digests, Origins, Share
 from tidemark.tooling.cli.logs          import Verbose
@@ -132,8 +133,9 @@ def measure(
         return 1
 
     if kept:
-        live.write()
-        kept.write()
+        with publication():
+            live.write()
+            kept.write()
         shown.closed(
             guide = Guide(read="findings/"),
             sheet = Sheet.counts(

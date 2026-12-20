@@ -18,7 +18,7 @@ from tidemark.analysis.geodesy.exceptions import Unverified
 from tidemark.site.identity.terminal      import Item, Sheet
 from tidemark.sources.services.schemas    import Fetched
 from tidemark.sources.storage.releases    import Credit, Pack
-from tidemark.sources.storage.store       import Download, Source, Store
+from tidemark.sources.storage.store       import Download, Source
 
 
 class GeoidGrid(Download):
@@ -142,7 +142,6 @@ class GeoidGrid(Download):
                 f"{found} rather than the {self.digest} PROJ's catalog records"
             )
 
-        Store().prepare(self.directory, self)
         self.write(content)
 
         return True

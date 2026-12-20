@@ -32,6 +32,7 @@ from tidemark.sources.gauges.ranges     import AirRanges, ErddapRanges, Extent, 
 from tidemark.sources.gauges.schemas    import CoopsInventory, CoopsLevels, CoopsStretch, ErddapRecord, ErddapVariables
 from tidemark.sources.gauges.schemas    import FOOT, UsgsLocation, UsgsPage, UsgsTimeSeries
 from tidemark.sources.services.schemas  import Fetched
+from tidemark.sources.storage.atomic    import refreshing
 from tidemark.sources.storage.releases  import Credit, Pack
 from tidemark.sources.storage.store     import Evidence, Fingerprint, Pinned, PinnedFiles, Replacements, Request
 from tidemark.sources.storage.store     import Snapshot, Source, Store
@@ -605,7 +606,8 @@ class Series(BaseModel, extra="forbid", frozen=True):
             sha256(
                 f"{type(self).__name__} {self.model_dump_json()}".encode()
             ).hexdigest(),
-            self.pinnable
+            self.pinnable,
+            current = lambda: self.fingerprint
         )
 
     @cached_property
@@ -673,7 +675,8 @@ class Series(BaseModel, extra="forbid", frozen=True):
         Pins `pinnable` as `Pinned.read` reads it, or none where it holds
         no readings.
         """
-        return Pinned.read(self.pinnable)
+        with Snapshot.of(self).reading():
+            return Pinned.read(self.pinnable)
 
     @property
     def pinning(self) -> list[Expr]:
@@ -830,6 +833,16 @@ class Series(BaseModel, extra="forbid", frozen=True):
 
         return len(revised)
 
+    def staging(self, directory: Path) -> Self:
+        """
+        Route writes to a private copy, including cached ranges and air
+        temperatures.
+        """
+        staged = self.model_copy(update={"directory": directory})
+        for key in ("ranges", "air"):
+            staged.__dict__.pop(key, None)
+        return staged
+
 
 class CoopsAir(BaseModel, extra="forbid", frozen=True):
     """
@@ -939,9 +952,8 @@ class CoopsAir(BaseModel, extra="forbid", frozen=True):
         if not Store.matches(unpacked.directory, self.request):
             return 0
 
-        self.ranges.prepare(self.request)
-
-        return self.ranges.take(unpacked)
+        with Store.refresh(self.directory, self.request) as directory:
+            return AirRanges(directory=directory).take(unpacked)
 
 
 class ErddapSeries(Series):
@@ -1123,32 +1135,8 @@ class ErddapSeries(Series):
             HTTPError: When the server refuses a query the columns the
                        information table names do not explain.
         """
-        now      = Range.now()
-        recorded = ErddapRequest.recorded(self.directory)
-        last     = self.ranges.extent.last
-
-        if recorded is None or last is None:
-            return self.answered(last, now)
-
-        if refresh:
-            return self.refreshed(last, now, recorded)
-
-        self.ranges.compress(recorded)
-
-        if (due := self.ranges.due) is not None:
-            if recorded != self.published:
-                return self.answered(last, now)
-
-            self.ranges.join(due, recorded)
-
-        try:
-            return self.caught(last, now, recorded, self.ranges.changed(now, recorded))
-        except HTTPError:
-            # A dataset that stops publishing a column refuses every query naming it.
-            if recorded == self.published:
-                raise
-
-            return self.answered(last, now)
+        with refreshing(self.directory) as staged:
+            return self.staging(staged).refreshed_ranges(refresh)
 
     def refreshed(
         self,
@@ -1186,6 +1174,37 @@ class ErddapSeries(Series):
             new     = answer.past(last),
             revised = self.replaced(Evidence.TALLY, last, now, kept)
         )
+
+    def refreshed_ranges(self, refresh: bool) -> Fetch:
+        """
+        Build and validate the complete station revision before publication.
+        """
+        now      = Range.now()
+        recorded = ErddapRequest.recorded(self.directory)
+        last     = self.ranges.extent.last
+
+        if recorded is None or last is None:
+            return self.answered(last, now)
+
+        if refresh:
+            return self.refreshed(last, now, recorded)
+
+        self.ranges.compress(recorded)
+
+        if (due := self.ranges.due) is not None:
+            if recorded != self.published:
+                return self.answered(last, now)
+
+            self.ranges.join(due, recorded)
+
+        try:
+            return self.caught(last, now, recorded, self.ranges.changed(now, recorded))
+        except HTTPError:
+            # A dataset that stops publishing a column refuses every query naming it.
+            if recorded == self.published:
+                raise
+
+            return self.answered(last, now)
 
 
 class RequestedSeries(Series):
@@ -1262,8 +1281,14 @@ class RequestedSeries(Series):
         if not Store.matches(unpacked.directory, self.request):
             return 0
 
-        self.ranges.prepare(self.request)
+        with refreshing(self.directory) as directory:
+            return self.staging(directory).take(unpacked)
 
+    def take(self, unpacked: Ranges) -> int:
+        """
+        Stage release ranges and sidecars together.
+        """
+        self.ranges.prepare(self.request)
         for kept in self.sidecars:
             if (
                 (released := unpacked.directory / kept.name).is_file()
@@ -1633,12 +1658,10 @@ class CoopsSeries(RequestedSeries):
         each month of air temperature in the `air` directory, whatever order
         the answers land in, waiting on each as `track` hands it over. It
         then records the monthly means as `record` sets out. A refused month
-        stops the keeping there, so every month before it stays in place and
-        none after it.
+        stops the update without publishing any of its months.
 
         Each month kept that carries its `Evidence` is added to the
-        `Replacements` of the station's directory, the months kept before a
-        refusal among them.
+        `Replacements` of the station's directory on success.
 
         Args:
             months: The months `CoopsSeries.months` decides to ask for,
@@ -1656,27 +1679,36 @@ class CoopsSeries(RequestedSeries):
             HTTPError: When the Data API refuses a month, as
                        `CoopsLevels.table` sets out.
         """
+        with refreshing(self.directory) as staged:
+            return self.staging(staged).save_months(months, track)
+
+    def save_months(
+        self,
+        months : Sequence[Month],
+        track  : Callable[[Sequence[Month]], Iterable[Month]]
+    ) -> Fetch:
+        """
+        Build and validate the complete station revision before publication.
+        """
         self.ranges.prepare(self.request)
         self.air.ranges.prepare(self.air.request)
         kept: list[tuple[Month, Extent]] = []
 
-        try:
-            for month in Fetched.sent(
-                months,
-                partial(self.asked, provenance=self.provenance),
-                track
-            ):
-                if extent := self.holding(month).ranges.keep(month.covered):
-                    kept.append((month, extent))
-        finally:
-            fetched  = Range.now()
-            replaced = [
-                month.covered.revised(month.evidence, fetched)
-                for month, _ in kept
-                if month.evidence
-            ]
-            Replacements.record(self.directory, replaced)
+        for month in Fetched.sent(
+            months,
+            partial(self.asked, provenance=self.provenance),
+            track
+        ):
+            if extent := self.holding(month).ranges.keep(month.covered):
+                kept.append((month, extent))
 
+        fetched  = Range.now()
+        replaced = [
+            month.covered.revised(month.evidence, fetched)
+            for month, _ in kept
+            if month.evidence
+        ]
+        Replacements.record(self.directory, replaced)
         self.record()
 
         return self.counted(
@@ -1695,7 +1727,19 @@ class CoopsSeries(RequestedSeries):
         Returns:
             How many months it took, of either.
         """
-        return super().seed(staged) + self.air.seed(staged, self.store)
+        unpacked     = Ranges(directory=self.store.staged(self.directory, staged))
+        air          = AirRanges(directory=unpacked.directory / self.air_name)
+        levels       = Store.matches(unpacked.directory, self.request)
+        temperatures = Store.matches(air.directory, self.air.request)
+        if not levels and not temperatures:
+            return 0
+        with refreshing(self.directory) as directory:
+            station = self.staging(directory)
+            taken   = station.take(unpacked) if levels else 0
+            if temperatures:
+                station.air.ranges.prepare(station.air.request)
+                taken += station.air.ranges.take(air)
+            return taken
 
 
 class UsgsSeries(RequestedSeries):
@@ -1833,16 +1877,8 @@ class UsgsSeries(RequestedSeries):
             Unreferenced: When the monitoring location records its altitude
                           on a datum other than NAVD 88.
         """
-        now     = Range.now()
-        matched = self.matched
-        last    = self.ranges.extent.last if matched else None
-        newest  = self.ranges.newest(col("last_modified")) if matched else None
-        self.ranges.prepare(self.request)
-
-        if refresh or newest is None:
-            return self.whole(last, newest, now)
-
-        return self.modified(last, newest, now)
+        with refreshing(self.directory) as staged:
+            return self.staging(staged).refreshed_ranges(refresh)
 
     def modified(self, last: datetime | None, newest: datetime, now: datetime) -> Fetch:
         """
@@ -1871,6 +1907,21 @@ class UsgsSeries(RequestedSeries):
             new     = answer.past(last),
             revised = self.revised([covered], last, newest, now)
         )
+
+    def refreshed_ranges(self, refresh: bool) -> Fetch:
+        """
+        Build and validate the complete station revision before publication.
+        """
+        now     = Range.now()
+        matched = self.matched
+        last    = self.ranges.extent.last if matched else None
+        newest  = self.ranges.newest(col("last_modified")) if matched else None
+        self.ranges.prepare(self.request)
+
+        if refresh or newest is None:
+            return self.whole(last, newest, now)
+
+        return self.modified(last, newest, now)
 
     def revised(
         self,

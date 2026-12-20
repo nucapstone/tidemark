@@ -81,7 +81,7 @@ def test_a_tape_is_let_go_once_the_block_ends_however_it_ends(tmp_path: Path):
     with raises(ValueError), Fetched.taping(Tape(directory=tmp_path)):
         raise ValueError
 
-    assert Fetched.tape is None
+    assert Fetched.tape.get() is None
 
 
 @mark.parametrize(

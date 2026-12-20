@@ -14,6 +14,7 @@ from typing              import Self, get_args
 from tidemark.analysis.pipeline.graph import Graph
 from tidemark.site.identity.terminal  import Item, Sheet
 from tidemark.sources.gauges.frames   import TableSchema
+from tidemark.sources.storage.atomic  import publication
 
 
 class Tables(BaseModel, extra="forbid"):
@@ -143,10 +144,9 @@ class Tables(BaseModel, extra="forbid"):
         """
         Writes each table to the Parquet file the package ships it in.
         """
-        for table in type(self).model_fields:
-            destination = self.destination(table)
-            destination.parent.mkdir(exist_ok=True, parents=True)
-            getattr(self, table).write_parquet(destination)
+        with publication() as stage:
+            for table in type(self).model_fields:
+                getattr(self, table).write_parquet(stage(self.destination(table)))
 
 
 def moved(*, rebuilt: DataFrame, shipped: DataFrame) -> list[str]:

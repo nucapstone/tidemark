@@ -1044,7 +1044,8 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             How many samples each part holds, under the part's path, as its
             file's footer counts them.
         """
-        with Store.rebuilding(self.folder(), self.sampling) as built:
+        folder = self.expert.directory.parents[1] / self.folder().name
+        with Store.rebuilding(folder, self.sampling) as built:
             stamps = {fetch: fetch.stamps for fetch in self.fetches}
             tables = {
                 path: built / self.table(path).name
@@ -1082,7 +1083,11 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 for fetch, stale in staging.items()
             ]
 
-            return counts | dict(chain.from_iterable(staged))
+            counts.update(chain.from_iterable(staged))
+            for fetch, recorded in stamps.items():
+                if fetch.stamps != recorded:
+                    raise RuntimeError(f"Parts changed while staging {fetch.directory}")
+            return counts
 
     def voided(
         self,
