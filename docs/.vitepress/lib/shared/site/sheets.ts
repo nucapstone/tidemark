@@ -1,6 +1,24 @@
 import { withBase } from 'vitepress'
 
 const loading = new WeakMap<HTMLLinkElement, Promise<void>>()
+const sheets = new Map<string, string>()
+
+/**
+ * Page modules run once. Record the sheet when the module loads so the router
+ * can await it on every visit, including a return after a failed request.
+ */
+export function registerSheet(page: string, href: string): void {
+  sheets.set(withBase(`/${page.replace(/\.md$/u, '')}`), href)
+}
+
+/**
+ * VitePress calls this after loading the destination module and before paint.
+ */
+export function pageSheet(to: string): Promise<void> | undefined {
+  const path = new URL(to, 'https://localhost').pathname.replace(/\.html$/u, '').replace(/\/$/u, '/index')
+  const href = sheets.get(path)
+  return href === undefined ? undefined : linked(href)
+}
 
 /**
  * Links the sheet the site serves at `href` from the page's head, once, and

@@ -2,7 +2,9 @@
 #MISE depends     = ["site:install"]
 #MISE description = "Validate the hooks and TOML files and check formatting on new and changed TypeScript"
 
-hk validate
+if [[ "$(uname -sm)" != "Darwin x86_64" ]]; then
+  hk validate
+fi
 git ls-files -z --cached --others --exclude-standard -- '*.toml' | xargs -0 taplo lint
 
 # Apply the formatter as files change, so untouched modules retain their layout.

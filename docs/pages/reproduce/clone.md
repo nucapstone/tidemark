@@ -29,7 +29,7 @@ Each version in the table below is written from `[tools]` in `.mise/config.toml`
 
 | **Pin** | **Value** | **Note** |
 |---|---|---|
-| `aqua:jdx/hk` | `1.58.1` | The Git hook runner that checks the same files as CI |
+| `aqua:jdx/hk` | `1.58.1` | The Git hook runner on Linux and Apple silicon Macs |
 | `aqua:jqlang/jq` | `1.8.2` | The JSON reader `lock:check` and its tests start |
 | `aqua:lycheeverse/lychee` | `0.24.2` | The link checker `site:linkcheck` runs over the built site |
 | `aqua:oras-project/oras` | `1.5.0` | The OCI registry client that pushes pre-assembled data snapshots to GHCR |

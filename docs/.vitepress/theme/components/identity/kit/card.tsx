@@ -166,10 +166,12 @@ function useShownFiles(files: Ref<HTMLElement | undefined>, ready: Ref<boolean>,
  * Each source paragraph names one known file and precedes its code block.
  * A fallback page or an incomplete set of files cannot fill the slot.
  */
-function sourcesIn(fragment: DocumentFragment): boolean {
+function sourcesIn(fragment: DocumentFragment, html: string): boolean {
   if ([...fragment.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())) return false
   if (fragment.querySelector('script, iframe, object, embed, link, style')) return false
   const expected = new Set(PIECES.flatMap(pathsOf))
+  // HTML parsing can close a block that ended inside its code.
+  if (!html.trimEnd().endsWith('</div>') || html.match(/<\/code>\s*<\/pre>/gu)?.length !== expected.size) return false
   const children = [...fragment.children]
   if (children.length !== expected.size * 2) return false
   for (let index = 0; index < children.length; index += 2) {
@@ -179,7 +181,7 @@ function sourcesIn(fragment: DocumentFragment): boolean {
       label.tagName !== 'P' ||
       !expected.delete(label.querySelector('code')?.textContent ?? '') ||
       !block.matches('div') ||
-      !block.querySelector('pre code')
+      !block.querySelector('pre > code')?.textContent.trim()
     )
       return false
   }
@@ -210,7 +212,7 @@ function useDeferred(files: Ref<HTMLElement | undefined>): { reach: () => void; 
       if (disposed || !files.value?.contains(held)) return
       const markup = document.createElement('template')
       markup.innerHTML = html
-      if (!sourcesIn(markup.content)) throw new Error('Unexpected kit sources')
+      if (!sourcesIn(markup.content, html)) throw new Error('Unexpected kit sources')
       held.replaceWith(markup.content)
     }
     ready.value = true

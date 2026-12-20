@@ -197,11 +197,11 @@ After editing `pyproject.toml`, `.mise/config.toml`, or `docs/package.json`, run
 
 Moving a pin to its newest release starts from `mise lift`, which prints every pin behind one, then `mise lift -- --try` lifts them all in a scratch clone and runs `mise verify` there, and `mise lift -- --write` writes the lift and relocks, as **[The Tasks](https://tidemark.fyi/reproduce/tasks#locks)** sets out.
 
-Run `mise x -- hk check` to run the formatting checks through the hook, or `mise x -- hk install` to enable the pre-commit hook. TypeScript changes are measured from the merge base with `origin/main`, or from `HEAD` in a checkout without that remote branch.
+On Linux and Apple silicon Macs, run `mise x -- hk check` to run the formatting checks through the hook, or `mise x -- hk install` to enable the pre-commit hook. On Intel Macs, run `mise run repo:style` to check formatting without hk. TypeScript changes are measured from the merge base with `origin/main`, or from `HEAD` in a checkout without that remote branch.
 
 Bun and uv reuse downloads across checkouts through their default caches. Frozen installs give each checkout its own `node_modules` and `.venv`. Each checkout also keeps its own Vitest module cache and site output. Playwright installs the pinned revision under `.cache/playwright/` by platform. Worktrees can link that directory to a shared store. A standalone clone uses the same path locally.
 
-`mise proof` checks the served pages on each run. The build runs again when a source changes, the commit advances or a page goes missing. A CI job that downloads a built site sets `SITE_BUILT` to check its commit before using it.
+`mise proof` checks the served pages on each run. The build runs again when a source changes, the commit advances, or a page goes missing. A CI job that downloads a built site sets `SITE_BUILT` to check its commit, file names, and file sizes before using it.
 
 The site's tools install only from `docs/bun.lock`. Every site task runs its tool from `docs/node_modules/.bin`, so a tool the lockfile lacks stops the task with an error, rather than being downloaded at its newest release, and the `🦈 Audit` row fails a task that runs `bunx` instead.
 

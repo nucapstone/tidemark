@@ -280,7 +280,9 @@ def test_site_build_tracks_pages_inputs_and_commit(
     build = checkout / "docs/node_modules/.bin/vitepress"
     build.write_text(
         "#!/bin/sh\necho built >> ../calls\nmkdir -p .vitepress/dist/nested\n"
-        "touch .vitepress/dist/index.html .vitepress/dist/nested/page.html\n"
+        "echo home > .vitepress/dist/index.html\n"
+        "echo page > .vitepress/dist/nested/page.html\n"
+        "echo style > .vitepress/dist/site.css\n"
         'echo "$REVISION" > .vitepress/dist/commit\n'
     )
     build.chmod(0o755)
@@ -305,6 +307,11 @@ def test_site_build_tracks_pages_inputs_and_commit(
     assert len(calls(checkout)) == 6
     monkeypatch.setenv("SITE_BUILT", "true")
     assert run_task(checkout, "site:build").returncode == 0
+    for name in ("index.html", "nested/page.html", "site.css", "files.json"):
+        output = checkout / "docs/.vitepress/dist" / name
+        held   = output.rename(checkout / "held")
+        assert run_task(checkout, "site:build").returncode != 0
+        held.rename(output)
     (checkout / "docs/.vitepress/dist/commit").write_text("first")
     assert run_task(checkout, "site:build").returncode != 0
     assert len(calls(checkout)) == 6

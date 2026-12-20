@@ -59,7 +59,7 @@ describe('linking a sheet from the page’s head', () => {
     await next
   })
 
-  it('settles all callers on failure and retries on the next navigation', async () => {
+  it('settles all callers on failure and lets a new request retry', async () => {
     const pending = linked(HREF)
     const again = linked(HREF)
     const first = document.head.querySelector('link')!

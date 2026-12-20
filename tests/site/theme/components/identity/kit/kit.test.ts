@@ -120,7 +120,11 @@ describe('retrying the deferred source', () => {
     [200, `Unexpected text${MARKUP}`],
     [200, MARKUP.replace('<pre>', '<script></script><pre>')],
     [200, MARKUP.replace(FILES[0]!, 'another.ts')],
-    [200, MARKUP.replace('<pre>', '<section>')]
+    [200, MARKUP.replace('<pre>', '<section>')],
+    [200, MARKUP.replace(`<pre><code>${FILES[0]}`, '<pre><code>  ')],
+    [200, MARKUP.replace('</code></pre>', '')],
+    [200, MARKUP.slice(0, MARKUP.lastIndexOf('<pre><code>') + '<pre><code>'.length)],
+    [200, MARKUP.slice(0, MARKUP.lastIndexOf('</code>') - 1)]
   ] as const)('keeps the placeholder after an invalid reply %# and retries', async (status, body) => {
     const fetched = serving()
     fetched.mockResolvedValueOnce(new Response(body, { status }))

@@ -184,6 +184,18 @@ DRIFTS = [
     ),
     param(
         Altered(
+            check   = LockCheck,
+            message = ".mise/mise.lock locks no checksum and url for uv on "
+            "macos-x64",
+            path        = ".mise/mise.lock",
+            pattern     = r'(\[\[tools\.uv\]\]\n)([\s\S]*?)'
+            r'\[tools\.uv\."platforms\.macos-x64"\]\n(?:.+\n)+',
+            replacement = r'\1unsupported_platforms = ["macos-x64"]\n\2'
+        ),
+        id = "locked-intel-mac-required"
+    ),
+    param(
+        Altered(
             check       = LockCheck,
             message     = ".mise/mise.lock locks no uv at 0.0.0",
             path        = ".mise/config.toml",

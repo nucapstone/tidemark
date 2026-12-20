@@ -54,7 +54,8 @@ type Calls = Callable[[], list[str]]
 ADVISORY = "GHSA-fc5q-39xc-vjpf"
 # `AUDIT` is the tool audit's call, each tool `.mise/config.toml` pins at its version.
 AUDIT = "MISE_LOCKED=0 MISE_LOG_LEVEL=error mise audit --json -C / " + " ".join(
-    f"{name}@{version}" for name, version in MISE["tools"].items()
+    f"{name}@{pin['version'] if isinstance(pin, dict) else pin}"
+    for name, pin in MISE["tools"].items()
 )
 CHECK = "mise lock --check"
 # `GH` is the real `gh`, which the stand-in hands a call to where `LIVE` is set.

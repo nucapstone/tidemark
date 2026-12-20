@@ -58,7 +58,9 @@ pinned=$(
   python -c '
 import tomllib
 tools = tomllib.load(open(".mise/config.toml", "rb"))["tools"]
-print(*(f"{name}@{version}" for name, version in tools.items()))
+for name, pin in tools.items():
+    version = pin["version"] if isinstance(pin, dict) else pin
+    print(f"{name}@{version}", end=" ")
 '
 )
 read -ra pinned <<< "$pinned"

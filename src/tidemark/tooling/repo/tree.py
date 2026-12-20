@@ -157,7 +157,10 @@ class Tree(BaseModel, extra="forbid", frozen=True):
         Reads the version `.mise/config.toml` pins for each tool, under the
         name its `[tools]` table gives it.
         """
-        return self.parsed(".mise/config.toml")["tools"]
+        return {
+            name: pin["version"] if isinstance(pin, dict) else pin
+            for name, pin in self.parsed(".mise/config.toml")["tools"].items()
+        }
 
     @cached_property
     def workflow_steps(self) -> list[tuple[Path, dict]]:
