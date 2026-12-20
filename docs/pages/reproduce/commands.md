@@ -121,18 +121,26 @@ mise run docs:cite -- --check
 
 ### `tidemark clean`
 
-Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, and `data/runs/`, which holds the record of each run.
+Remove fetched files after confirmation. Keep provided files and run records.
 
 ```console
-tidemark clean
+tidemark clean [OPTIONS]
 ```
 
-It takes no options.
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--yes` | No value | Off | *Confirm cleanup without a terminal prompt* |
 
-Empty `data/` of everything but the files the stakeholder shared by hand and the record of each run, which the task asks to confirm first:
+Review the data directory before removing fetched files. Cleanup skips active generations, unrelated files and linked targets.
 
 ```bash
 mise run data:clean
+```
+
+Confirm cleanup in an unattended run.
+
+```bash
+mise run data:clean -- --yes
 ```
 
 ### `tidemark compare`

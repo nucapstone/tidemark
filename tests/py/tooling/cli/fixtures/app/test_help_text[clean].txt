@@ -1,5 +1,7 @@
-Usage: tidemark clean
+Usage: tidemark clean [OPTIONS]
 
-Removes every entry under data/ except data/provided/, which holds the          
-stakeholder's files, and data/runs/, which holds the record of each run.
+Remove fetched files after confirmation. Keep provided files and run records.
 
+╭─ Parameters ─────────────────────────────────────────────────────────────────╮
+│ --yes  Confirm cleanup without a terminal prompt. [default: False]           │
+╰──────────────────────────────────────────────────────────────────────────────╯

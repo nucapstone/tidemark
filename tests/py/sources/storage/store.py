@@ -420,12 +420,10 @@ def test_a_pin_taken_without_its_columns_reads_the_same_as_the_one_recorded():
     )
 
 
-def test_a_rebuild_for_the_same_request_writes_into_the_folder_the_link_reads(
-    tmp_path: Path
-):
+def test_a_rebuild_for_the_same_request_leaves_the_live_folder_alone(tmp_path: Path):
     """
     Asserts that a rebuild for the request the link's folder already records
-    fills that same folder, keeping each file an earlier rebuild wrote.
+    updates a separate copy until the rebuild succeeds.
     """
     link  = tmp_path / "samples"
     gauge = Gauge(station="8418150")
@@ -434,7 +432,8 @@ def test_a_rebuild_for_the_same_request_writes_into_the_folder_the_link_reads(
         (built / "kept.parquet").write_bytes(b"kept")
 
     with Store.rebuilding(link, gauge) as again:
-        assert again == built
+        assert again != built
+        (again / "kept.parquet").write_bytes(b"changed")
         assert (link / "kept.parquet").read_bytes() == b"kept"
 
 
@@ -464,7 +463,10 @@ def test_a_rebuild_never_links_the_folder_a_stopped_first_rebuild_left(
 
 @mark.parametrize(
     "step",
-    [param("symlink_to", id="before its link"), param("rename", id="before its rename")]
+    [
+        param("symlink_to", id="before its link"),
+        param("publish", id="before its exchange")
+    ]
 )
 def test_a_move_stopped_before_its_rename_leaves_the_folder_for_the_next_rebuild(
     monkeypatch : MonkeyPatch,
@@ -488,7 +490,7 @@ def test_a_move_stopped_before_its_rename_leaves_the_folder_for_the_next_rebuild
         """
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(Path, step, stopped)
+    monkeypatch.setattr(store if step == "publish" else Path, step, stopped)
 
     with raises(KeyboardInterrupt), Store.rebuilding(link, gauge):
         pass
@@ -1017,27 +1019,28 @@ def test_clean_leaves_a_missing_data_folder_missing(data: Store):
     Asserts that `clean` creates nothing where `data/` does not exist yet.
     """
     data.root.rmdir()
-    data.clean()
+    data.clean(yes=True)
 
     assert not data.root.exists()
 
 
 def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
     """
-    Asserts that `clean` removes every fetched directory and stray file
-    under `data/`, leaving `data/provided/` and `data/runs/` in place.
+    Asserts that `clean` removes fetched files and keeps stray files under
+    `data/`, leaving `data/provided/` and `data/runs/` in place.
     """
     for name in [
-        "provided/survey.csv", "runs/json_cache", "stray.txt", "swot/pass.nc"
+        "provided/survey.csv", "runs/json_cache",
+        "stray.txt", "swot/l2/expert/SWOT_L2_LR_SSH_Expert_pass.nc"
     ]:
         (data.root / name).parent.mkdir(exist_ok=True, parents=True)
         (data.root / name).touch()
-    data.clean()
+    data.clean(yes=True)
 
     left = {path.relative_to(data.root).as_posix() for path in data.root.rglob("*")}
 
     assert left == {
-        "provided", "provided/survey.csv", "runs", "runs/json_cache"
+        "provided", "provided/survey.csv", "runs", "runs/json_cache", "stray.txt"
     }
 
 
@@ -1157,7 +1160,7 @@ def test_clean_unlinks_a_linked_directory(
     external = tmp_path_factory.mktemp("external")
     (external / "pass.nc").touch()
     data.directory(Source.SWOT).symlink_to(external)
-    data.clean()
+    data.clean(yes=True)
 
     assert list(data.root.iterdir()) == []
     assert (external / "pass.nc").exists()
