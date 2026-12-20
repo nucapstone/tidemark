@@ -492,25 +492,34 @@ class Pack(StrEnum):
         from tidemark.sources.gauges.ranges  import Range
         from tidemark.sources.services.tapes import Tape
         from tidemark.sources.swot.origins   import Origins
-        from tidemark.sources.swot.schemas   import Parts
 
+        products = {
+            Pack.SWOT_EXPERT        : "SWOT_L2_LR_SSH_Expert",
+            Pack.SWOT_L3_UNSMOOTHED : "SWOT_L3_LR_SSH_Unsmoothed",
+            Pack.SWOT_UNSMOOTHED    : "SWOT_L2_LR_SSH_Unsmoothed"
+        }
         present = set()
+        invalid = set()
         for name in names:
             pack = Origins._owner(name)
-            if pack is None or pack in present:
+            if pack is None or (pack in present and not pack.cycled):
                 continue
             path = Path(name)
             if pack.cycled:
-                if path.suffix != ".nc" or not Store.owned(path):
+                if path.suffix != ".nc":
                     continue
-                try:
-                    cycle, number = Parts.numbered(path)
-                except ValueError:
-                    continue
-                usable = all(
-                    len(field) == 3 and field.isascii() and field.isdigit()
-                    for field in (cycle, number)
+                revision = (
+                    r"v[0-9]+(?:[.][0-9]+)+"
+                    if pack is Pack.SWOT_L3_UNSMOOTHED
+                    else r"[A-Z0-9]{4}_[0-9]{2}"
                 )
+                usable = Store.owned(path) and fullmatch(
+                    products[pack] + r"_[0-9]{3}_[0-9]{3}(?:_[0-9]{8}T[0-9]{6}){2}_"
+                    + revision + r"[.]nc",
+                    path.name
+                )
+                if not usable:
+                    invalid.add(pack)
             elif pack is Pack.CATALOG:
                 if path != Path("gauges", "catalog", Tape.index):
                     continue
@@ -537,7 +546,7 @@ class Pack(StrEnum):
                 )
             if usable and (root / path).stat().st_size:
                 present.add(pack)
-        return present
+        return present - invalid
 
     def seed[T](
         self,

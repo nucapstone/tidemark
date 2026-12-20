@@ -924,8 +924,11 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         paths were relative to gauges, and schedule and excerpt paths to
         SWOT.
         """
-        raw = Shipped(checkout=Store.repository(), ref=tag).read("parts.json")
+        shipped = Shipped(checkout=Store.repository(), ref=tag)
+        raw     = shipped.read("parts.json")
         if not raw:
+            if shipped.read("looks.parquet"):
+                return set(ReplayScope.SCHEDULE.packs)
             return set()
         try:
             recorded = loads(raw)

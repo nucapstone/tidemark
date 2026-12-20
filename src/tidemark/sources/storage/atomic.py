@@ -227,13 +227,14 @@ def publication() -> Iterator[Stage]:
                 stack.enter_context(locked(directory))
 
             entries = []
+            backups = {}
             for path, candidate in files.items():
                 info   = candidate.lstat()
                 exists = path.exists(follow_symlinks=False)
                 if exists and not candidate.is_dir(follow_symlinks=False):
                     if not path.is_file(follow_symlinks=False):
                         raise ValueError(f"Refusing to replace {path}")
-                    candidate.with_name("previous").hardlink_to(path)
+                    backups[path] = candidate.with_name("previous")
                 entries.append(
                     (
                         str(path),
@@ -251,6 +252,8 @@ def publication() -> Iterator[Stage]:
                     stream.flush()
                     fsync(stream.fileno())
                     Path(stream.name).replace(journal)
+                for path, backup in backups.items():
+                    backup.hardlink_to(path)
                 for path, candidate in files.items():
                     if candidate.is_dir(follow_symlinks=False):
                         publish(path, candidate)

@@ -666,6 +666,7 @@ def level2(
 
     for subset in Subset.kept(config, variant):
         with shown.waiting("Listing"):
+            before  = frozenset(path.name for path in subset.passes)
             listing = Listing.searched(subset)
 
         if not listing:
@@ -682,8 +683,10 @@ def level2(
 
         yield Planned(
             absent  = subset.absent(listing, refresh=refresh),
+            before  = before,
             listing = listing,
             login   = login,
+            refresh = refresh,
             subset  = subset,
             threads = threads
         )
@@ -718,6 +721,7 @@ def level3(
 
     try:
         with shown.waiting("Listing"):
+            before  = frozenset(path.name for path in subset.passes)
             listing = AvisoPass.listed(tracks())
     except RequestException as error:
         yield Failure(
@@ -750,8 +754,10 @@ def level3(
 
     yield Planned(
         absent  = absent,
+        before  = before,
         listing = listing,
         login   = None,
+        refresh = refresh,
         subset  = subset,
         threads = threads
     )

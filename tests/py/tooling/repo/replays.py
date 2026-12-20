@@ -881,10 +881,12 @@ def test_a_historical_seed_uses_every_pinned_pack_before_predictions(
     assert replay.model_copy(update={"only": replays.ReplayScope.DATA}).seed() == 1
 
 
+@mark.parametrize("tag", ["1.0.0", "1.1.0", "1.2.0"])
 @mark.usefixtures("data")
 def test_unpinned_replay_requires_the_tags_declared_inputs(
     capsys      : CaptureFixture[str],
-    monkeypatch : MonkeyPatch
+    monkeypatch : MonkeyPatch,
+    tag         : str
 ):
     """
     A CO-OPS archive alone cannot cover the catalog, schedule, and excerpt.
@@ -899,23 +901,24 @@ def test_unpinned_replay_requires_the_tags_declared_inputs(
     release = Release(
         assets      = [Asset(digest=None, name=Pack.COOPS.asset, state="uploaded")],
         publishedAt = datetime(2026, 1, 1, tzinfo=UTC),
-        tagName     = "1.2.0"
+        tagName     = tag
     )
+    shipped  = {"looks.parquet": b"schedule"}
+    required = [Pack.SWOT_EXPERT]
+    if tag == "1.2.0":
+        shipped["parts.json"] = dumps(parts).encode()
+        required.extend([Pack.CATALOG, Pack.SWOT_UNSMOOTHED])
     monkeypatch.setattr(
         replays.Shipped,
         "read",
-        lambda self, name: dumps(parts).encode() if name == "parts.json" else b""
+        lambda self, name: shipped.get(name, b"")
     )
     monkeypatch.setattr(Release, "tagged_public", classmethod(lambda cls, tag: release))
     replay = Replay(tag=release.tag)
     assert replay.seed() == 1
     message = capsys.readouterr().out
     assert "Missing requested packs" in message
-    assert all(
-        pack in message for pack in (
-            Pack.CATALOG, Pack.SWOT_EXPERT, Pack.SWOT_UNSMOOTHED
-        )
-    )
+    assert all(pack in message for pack in required)
     assert not replay.seeded_path.exists()
 
 

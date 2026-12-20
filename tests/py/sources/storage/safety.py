@@ -230,13 +230,25 @@ def test_confirmation_cannot_authorize_a_different_root(
     assert (data.root / "swot" / "pass.nc").exists()
 
 
-def test_expert_coverage_requires_a_numbered_pass(tmp_path: Path):
+@mark.parametrize(
+    "name",
+    [
+        "notes.nc",
+        "SWOT_L3_LR_SSH_Unsmoothed_012_007_20250601T000000_20250601T005112_v3.0.nc",
+        "SWOT_L2_LR_SSH_Expert_012_007_20250601T000000_20250601T005112_PIC2_X.nc"
+    ]
+)
+def test_expert_coverage_requires_a_numbered_pass(name: str, tmp_path: Path):
     """
-    A NetCDF suffix alone supplies no cycle or pass.
+    Check the product, cycle, pass, and numeric revision of every part.
     """
     folder = tmp_path / "swot" / "l2" / "expert"
     folder.mkdir(parents=True)
-    (folder / "notes.nc").write_bytes(b"notes")
+    (folder / name).write_bytes(b"invalid")
+    with raises(Unseeded, match="No data"):
+        Pack.SWOT_EXPERT.validate_inventory(tmp_path)
+    valid = "SWOT_L2_LR_SSH_Expert_012_007_20250601T000000_20250601T005112_PIC2_01.nc"
+    (folder / valid).write_bytes(b"part")
     with raises(Unseeded, match="No data"):
         Pack.SWOT_EXPERT.validate_inventory(tmp_path)
 
@@ -535,6 +547,34 @@ def test_provided_readings_change_the_pin_and_stay_private(data: Store):
         assert series.checked.digest == series.pinned.digest
     assert len(digests) == 3
     assert series.provided.path not in series.files
+
+
+def test_reader_cleans_up_after_an_interruption_at_the_first_backup(
+    data        : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Interrupt after linking the original, before the first install.
+    """
+    table = data.root / "table.parquet"
+    table.write_bytes(b"old")
+    link = Path.hardlink_to
+
+    def stop(backup: Path, original: Path):
+        link(backup, original)
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "hardlink_to", stop)
+        patch.setattr(atomic, "recover", lambda journal: None)
+        with raises(KeyboardInterrupt), publication() as stage:
+            stage(table).write_bytes(b"new")
+    assert table.stat().st_nlink == 2
+    with published() as journal:
+        assert not journal.exists()
+        assert table.stat().st_nlink == 1
+        assert table.read_bytes() == b"old"
+        assert not list(data.root.glob(".table.parquet.*"))
 
 
 def test_reader_finishes_interrupted_backup_cleanup(

@@ -4,7 +4,7 @@ beside the passes it lacks and what fetching them takes, which the command
 reads to ask before a large fetch and to fetch every file at once.
 """
 
-from collections.abc    import Callable, Collection, Iterator, Mapping, Sequence, Sized
+from collections.abc    import Callable, Collection, Iterator, Mapping, Sequence
 from concurrent.futures import Executor, FIRST_COMPLETED, wait
 from contextlib         import ExitStack
 from dataclasses        import dataclass, replace
@@ -18,7 +18,7 @@ from tidemark.sources.storage.atomic   import refreshing
 from tidemark.sources.storage.store    import Replacement, Replacements, Source, Store
 from tidemark.sources.swot.aviso       import AvisoPass, AvisoSubset
 from tidemark.sources.swot.samples     import Samples
-from tidemark.sources.swot.schemas     import Granule, Named, Parts, Tally
+from tidemark.sources.swot.schemas     import Granule, Listing, Named, Parts, Tally
 
 
 class Incomplete(Exception):
@@ -40,7 +40,7 @@ class Planned:
     The listed passes the file's directory holds no part of yet.
     """
 
-    listing: Sized
+    listing: Listing | Sequence[Named]
     """
     Every pass the search or the catalog listed.
     """
@@ -59,6 +59,16 @@ class Planned:
     threads: int | None
     """
     The most requests in flight at once, or `None` for one for each pass.
+    """
+
+    before: frozenset[str] = frozenset()
+    """
+    Files present before listing began, which the source may have retired.
+    """
+
+    refresh: bool = False
+    """
+    Whether the caller requested fresh copies of matching passes.
     """
 
     @property
@@ -187,14 +197,13 @@ class Planned:
 
                 plans = []
                 for plan in planned:
-                    subset = candidate(plan.subset)
-                    plans.append(
-                        replace(
-                            plan,
-                            absent = subset.absent(plan.absent, refresh=True),
-                            subset = subset
-                        )
-                    )
+                    subset   = candidate(plan.subset)
+                    absent   = subset.absent(plan.listing, refresh=plan.refresh)
+                    approved = {found.name for found in plan.absent}
+                    if any(found.name not in approved for found in absent):
+                        failures = [plan.unfetched()]
+                        raise Incomplete
+                    plans.append(replace(plan, absent=absent, subset=subset))
                 working = table.model_copy(
                     update = {
                         name: candidate(getattr(table, name)) for name in (
@@ -311,11 +320,10 @@ class Planned:
     ) -> Tally | None:
         """
         Records each pass that landed in place of a part its source revised,
-        as `revised` names them, among the directory's `Replacements`, and
-        removes each part the listing no longer names. It then brings the
-        samples `table` up to date with the parts every fetch's directory
-        holds on the worker processes `cores` holds, as `Samples.update`
-        sets out, under a bar on `shown`.
+        as `revised` names them, among the directory's `Replacements`,
+        and removes superseded and retired parts. It then updates the
+        samples `table` from the remaining parts on `cores` through
+        `Samples.update`.
 
         Returns:
             Counts to report after publication, or `None` for no passes.
@@ -325,7 +333,7 @@ class Planned:
         replaced = [revised[found.name] for found in landed if found.name in revised]
 
         Replacements.record(subset.directory, replaced)
-        subset.prune(self.listing)
+        subset.prune(self.listing, before=self.before)
 
         if not subset.passes:
             return None
@@ -353,15 +361,18 @@ class Planned:
                 subset   = subset
             )
 
-    def unfetched(self, passes: int) -> Failure:
+    def unfetched(self, passes: int | None = None) -> Failure:
         """
-        Writes the failure the fetch closes on where `passes` of the file's
-        passes failed to fetch, which a fetch of the file's level requests
-        again.
+        Report the failed downloads or a change that invalidated the plan
+        before downloading began.
         """
         return Failure(
             item    = self.subset.kind,
             link    = documented("reproduce/commands#tidemark-fetch-swot"),
-            problem = f"{Unit.PASS.amount(passes)} failed to fetch",
-            remedy  = f"mise run data:fetch:swot {self.level}"
+            problem = (
+                "stored passes changed after listing"
+                if passes is None
+                else f"{Unit.PASS.amount(passes)} failed to fetch"
+            ),
+            remedy = f"mise run data:fetch:swot {self.level}"
         )

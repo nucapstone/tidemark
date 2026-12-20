@@ -981,6 +981,26 @@ def test_a_pass_with_no_sample_within_reach_is_kept_empty(granules: list[Granule
     assert subset.read(part).height == 0
 
 
+def test_a_named_release_restores_the_exact_revision_beside_a_newer_one(
+    subset   : Subset,
+    tmp_path : Path
+):
+    """
+    The schedule needs revision 01 even when a refresh has installed 02.
+    """
+    (pinned,) = listed(7, cycle_number=13)
+    newer     = pinned.name.replace("_01.nc", "_02.nc")
+    subset.prepare()
+    (subset.directory / newer).write_bytes(b"newer")
+    staged = tmp_path / "staged"
+    Store.prepare(staged, subset)
+    (staged / pinned.name).write_bytes(b"pinned")
+
+    assert subset.taken(staged) == 1
+    assert (subset.directory / newer).read_bytes() == b"newer"
+    assert (subset.directory / pinned.name).read_bytes() == b"pinned"
+
+
 def test_a_part_kept_before_it_carried_an_attribute_names_its_age_and_the_fetch(
     archive  : Archive,
     granules : list[Granule],

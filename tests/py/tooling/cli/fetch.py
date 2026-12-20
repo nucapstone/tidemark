@@ -13,7 +13,7 @@ from collections.abc    import Callable, Iterable, Sequence
 from common.cli         import CliRun, Step, invoke
 from common.coast       import SHORE, archived, coasted, ranged
 from common.credentials import account, rejection, unavailable
-from common.granules    import Archive, kin, ledger, listed, result
+from common.granules    import Archive, aviso_path, kin, ledger, listed, parted, result
 from common.midas       import line
 from common.releases    import Releasing, tarred
 from common.series      import fresh, saved_levels, utc, whole_month
@@ -34,6 +34,7 @@ from threading          import Barrier
 from time_machine       import TimeMachineFixture
 from types              import SimpleNamespace
 from unittest.mock      import MagicMock, Mock, call
+from xarray             import Dataset
 
 from tidemark.analysis.geodesy.coast     import Coastline
 from tidemark.analysis.geodesy.geoid     import GeoidGrid
@@ -52,6 +53,7 @@ from tidemark.sources.gauges.series      import CoopsSeries, ErddapSeries, Fetch
 from tidemark.sources.services.schemas   import Fetched
 from tidemark.sources.storage.releases   import Credit, Pack
 from tidemark.sources.storage.store      import Evidence, Fingerprint, Replacements, Source, Store
+from tidemark.sources.swot.aviso         import AvisoPass, AvisoSubset
 from tidemark.sources.swot.exceptions    import Truncated
 from tidemark.sources.swot.origins       import Origins
 from tidemark.sources.swot.schedule      import Schedule
@@ -1428,6 +1430,84 @@ def test_a_pass_the_archive_made_a_newer_file_of_is_replaced_and_recorded(
     ] == [(Evidence.COUNTER, newer.name, older.name)]
 
 
+@mark.parametrize("flags", [(), ("--refresh",)])
+@mark.usefixtures("data", "release", "saved", "shore", "threaded")
+def test_a_delayed_forward_fetch_preserves_the_reprocessed_pass(
+    flags       : tuple[str, ...],
+    monkeypatch : MonkeyPatch
+):
+    """
+    Install the reprocessed file under the forward name after listing.
+    """
+    subset = AvisoSubset.over()
+    found  = AvisoPass.named(aviso_path(52, 270))
+    live   = subset.directory / found.name
+    monkeypatch.setattr(AvisoPass, "listed", Mock(return_value=[found]))
+
+    def install(*args):
+        subset.prepare()
+        Dataset(attrs={"temporality": "reproc"}).to_netcdf(live, engine="netcdf4")
+
+    monkeypatch.setattr(fetch, "declined", install)
+    monkeypatch.setattr(AvisoSubset, "underived", lambda self, coastline: [])
+    monkeypatch.setattr(
+        fetch.Samples,
+        "update",
+        lambda self, cores: {path: 1 for path in self.level3.passes}
+    )
+    monkeypatch.setattr(AvisoSubset, "downloaded", Mock(side_effect=AssertionError))
+    assert invoke("fetch", "swot", "l3", *flags).code == 0
+    AvisoSubset.downloaded.assert_not_called()
+    with subset.opened(live) as held:
+        assert held.temporality == "reproc"
+
+
+@mark.usefixtures("archive", "shore", "threaded")
+def test_a_stale_listing_keeps_a_concurrently_added_pass(
+    listing     : Searching,
+    monkeypatch : MonkeyPatch
+):
+    """
+    A second pass arrives after the source has listed only the first.
+    """
+    first, second = listed(214, 270)
+    listing([first])
+    subset = Subset.over(variant=Variant.EXPERT)
+
+    def install(*args):
+        subset.prepare()
+        parted(second, subset)
+
+    monkeypatch.setattr(fetch, "declined", install)
+    assert invoke("fetch", "swot", "--variant", "expert").code == 0
+    assert [path.name for path in subset.passes] == [first.name, second.name]
+
+
+@mark.usefixtures("archive", "shore", "threaded")
+def test_a_changed_manifest_invalidates_a_two_pass_fetch(
+    listing     : Searching,
+    monkeypatch : MonkeyPatch
+):
+    """
+    A replacement after planning makes the previously held pass missing too.
+    """
+    first, second = listed(214, 270)
+    listing([first, second])
+    subset = Subset.over(variant=Variant.EXPERT)
+    subset.prepare()
+    parted(first, subset)
+
+    def change(*args):
+        Store.manifest(subset.directory).write_text("{}")
+
+    monkeypatch.setattr(fetch, "declined", change)
+    fetched = invoke("fetch", "swot", "--variant", "expert")
+    assert fetched.code == 1
+    assert "stored passes changed after listing" in fetched.reported
+    assert Store.manifest(subset.directory).read_text() == "{}"
+    assert [path.name for path in subset.passes] == [first.name]
+
+
 @mark.usefixtures("data")
 def test_delayed_seed_and_prune_preserve_a_newer_counter(tmp_path: Path):
     """
@@ -2117,6 +2197,41 @@ def test_fetching_under_release_seeds_from_that_release_alone(
         [],
         lacking
     )
+
+
+@mark.usefixtures("recorded")
+def test_a_named_level_three_restoration_requires_every_requested_part(
+    data        : Store,
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    tmp_path    : Path
+):
+    """
+    Another fetch installs an unrelated pass under the same manifest.
+    """
+    subset = AvisoSubset.over()
+    subset.prepare()
+    packed = tmp_path / "packed"
+    folder = packed / subset.directory.relative_to(data.root)
+    Store.prepare(folder, subset)
+    (folder / Path(aviso_path(52, 270)).name).write_bytes(b"requested")
+    released(
+        carried = {
+            subset.pack: tarred(subset.pack, folder, directory=tmp_path, root=packed)
+        }
+    )
+    validate = Pack.validate_inventory
+    other    = subset.directory / Path(aviso_path(52, 313)).name
+
+    def change(pack: Pack, root: Path):
+        validate(pack, root)
+        other.write_bytes(b"newer")
+
+    monkeypatch.setattr(Pack, "validate_inventory", change)
+    fetched = invoke("fetch", "swot", "l3", "--release", "0.4.0")
+    assert fetched.code == 1
+    assert "changed during restoration" in fetched.unwrapped
+    assert subset.passes == [other]
 
 
 @mark.usefixtures("archive", "listing", "recorded", "shore", "threaded")
