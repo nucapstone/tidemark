@@ -11,7 +11,7 @@ from. Beside it sit `Share`, the share of a rebuild or of that check
 hashing them found.
 """
 
-from collections.abc     import Callable, Iterable, Mapping
+from collections.abc     import Callable, Collection, Iterable, Mapping
 from concurrent.futures  import ThreadPoolExecutor
 from enum                import StrEnum, auto
 from importlib.resources import files
@@ -30,6 +30,7 @@ from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.gauges.responses import Responses
 from tidemark.sources.gauges.series    import GaugeSeries, Series
 from tidemark.sources.services.tapes   import Tape
+from tidemark.sources.storage.releases import Pack
 from tidemark.sources.storage.store    import Fingerprint, Pinned, Source, Store
 from tidemark.sources.swot.samples     import Samples
 from tidemark.sources.swot.schemas     import Parts, Subset
@@ -352,6 +353,34 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     holds.
     """
 
+    @staticmethod
+    def _owner(path: str) -> Pack | None:
+        """
+        Maps a `data/`-relative POSIX path to the `Pack` owning it so
+        `differing` skips missing keys only for explicitly held packs.
+        """
+        for prefix, pack in (
+            ("swot/l2/expert/", Pack.SWOT_EXPERT),
+            ("swot/l2/unsmoothed/", Pack.SWOT_UNSMOOTHED),
+            ("swot/l3/unsmoothed/", Pack.SWOT_L3_UNSMOOTHED),
+            ("gauges/catalog/", Pack.CATALOG),
+            ("gauges/predictions/", Pack.COOPS_PREDICTIONS),
+            ("coast/", Pack.COAST),
+            ("geoid/", Pack.GEOID),
+            ("gnss/", Pack.GNSS)
+        ):
+            if path.startswith(prefix):
+                return pack
+
+        if path.startswith("gauges/NWLON_"):
+            return Pack.COOPS
+        if path.startswith("gauges/USGS_"):
+            return Pack.USGS
+        if path.startswith("gauges/"):
+            return Pack.ERDDAP
+
+        return None
+
     def among(self, command: Command, parts: Parts) -> list[Path] | None:
         """
         Lists each part `parts` holds that `command` recorded reading, in
@@ -417,18 +446,30 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         return files("tidemark.sources.swot") / "manifests" / "parts.json"
 
-    def differing(self, packed: Mapping[str, str]) -> dict[Command, list[str]]:
+    def differing(
+        self,
+        packed : Mapping[str, str],
+        *,
+        held   : Collection[Pack] = ()
+    ) -> dict[Command, list[str]]:
         """
-        Names each part a command recorded under a SHA-256 other than
-        the one `packed` holds for the file at its path below `data/`, as
-        `Packs.packed` reads them, passing over each file `packed` does
-        not name.
+        Names each part a command recorded that `packed` lacks or holds
+        under a SHA-256 other than the recorded one, failing closed on
+        missing keys except for paths owned by packs explicitly named in
+        `held`.
+
+        Args:
+            packed: Mapping of `data/`-relative paths to SHA-256 hex digests
+                    from packed archives.
+            held: Packs explicitly held back from repacking whose keys are
+                  exempt from missing-key checks.
 
         Returns:
             Each such part's path below `data/`, under each command that
             recorded any, in the record's order.
         """
-        data = Store().root
+        data     = Store().root
+        held_set = set(held)
 
         return {
             command: differing
@@ -438,12 +479,12 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     path
                     for folder, kept in getattr(self, command).items()
                     for name, digest in kept.digests.items()
-                    if packed.get(
+                    if self._owner(
                         path := (self.root(command) / folder / name).relative_to(
                             data
-                        ).as_posix(),
-                        digest
-                    ) != digest
+                        ).as_posix()
+                    ) not in held_set
+                    and packed.get(path) != digest
                 ]
             )
         }
@@ -545,7 +586,7 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         return self.model_copy(
             update = {
-                command      : frozendict(
+                command: frozendict(
                     {
                         self.folder(command, parts): (
                             Fingerprint.read(
@@ -563,7 +604,8 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                         for parts, paths in read.items()
                     }
                 ),
-                "velocities" : frozendict(
+
+                "velocities": frozendict(
                     {
                         name: recorded
                         for name, recorded in self.velocities.items()

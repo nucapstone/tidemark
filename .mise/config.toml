@@ -87,6 +87,7 @@ BUN_INSTALL_CACHE_DIR     = "{{config_root}}/.cache/bun"
 BUN_RELEASE_AGE           = "259200" # The seconds Bun holds a new release back through `--minimum-release-age`, three days like `exclude-newer` in `pyproject.toml`
 NODE_COMPILE_CACHE        = "{{config_root}}/.cache/node"
 NPM_CONFIG_IGNORE_SCRIPTS = "true"
+ORAS_CACHE                = "{{config_root}}/.cache/oci"
 PROSE_CACHE_DIR           = "{{config_root}}/.cache/prose"
 PYTHONPYCACHEPREFIX       = "{{config_root}}/.cache/pycache"
 TESTMON_DATAFILE          = "{{config_root}}/.cache/testmon/data"
@@ -124,6 +125,7 @@ locked = true
 [tools]
 "aqua:jqlang/jq"              = "1.8.2"
 "aqua:lycheeverse/lychee"     = "0.24.2"
+"aqua:oras-project/oras"      = "1.5.0"
 "aqua:suzuki-shunsuke/pinact" = "5.0.2"
 bun                           = "1.4.4"
 gh                            = "2.104.0"

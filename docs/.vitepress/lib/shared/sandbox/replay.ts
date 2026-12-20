@@ -42,7 +42,7 @@ export const REPLAY = 'replay.json'
  * both none where it has no release's site to compare with.
  */
 export interface Replayed {
-  checks   : Readonly<Record<CheckName, Check>> | Readonly<Record<'samples', Check>>
+  checks   : Readonly<Record<CheckName, Check> & { catalog?: Check }> | Readonly<Record<'samples', Check>>
   commit   : string
   compared : { differ: readonly Differing[], same: number } | null
   release  : string | null

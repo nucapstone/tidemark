@@ -31,6 +31,7 @@ from tidemark.sources.gauges.ranges    import Range
 from tidemark.sources.gauges.responses import Responses
 from tidemark.sources.gauges.series    import ErddapRequest, ErddapSeries
 from tidemark.sources.services.tapes   import Tape
+from tidemark.sources.storage.releases import Pack
 from tidemark.sources.storage.store    import Fingerprint, Pinned, Source, Store
 from tidemark.sources.swot.origins     import Command, Digests, Origins
 from tidemark.sources.swot.samples     import Samples
@@ -138,10 +139,7 @@ def test_a_record_names_every_part_a_command_read_across_its_fetches():
     assert (
         kept.names("measure", [subset, subset]),
         kept.names("compare", [subset])
-    ) == (
-        {"a.nc", "b.nc"},
-        set()
-    )
+    ) == ({"a.nc", "b.nc"}, set())
 
 
 @mark.usefixtures("data", "recorded")
@@ -163,23 +161,39 @@ def test_a_record_lists_the_parts_a_command_read_among_those_the_store_holds():
 @mark.usefixtures("data")
 def test_a_record_names_each_part_packed_other_than_recorded_under_its_command():
     """
-    Asserts that `differing` names each part a command recorded under
-    a SHA-256 other than the one packed for the file at its path below
-    `data/`, whichever directory the command files its parts below, under
-    each command recording any, and passes over a part no tar packed.
+    Asserts that `differing` fails closed on missing keys as well as
+    mismatched digests, skipping missing keys only for packs explicitly
+    named in `held`.
     """
     kept   = Fingerprint(digests={"a.nc": "aa", "b.nc": "bb"}, manifest=None)
     record = Origins(
         compare = {"swot/l2/expert": kept},
         measure = {
-            "swot/l2/expert": Fingerprint(digests={"c.nc": "cc"}, manifest=None)
+            "swot/l2/expert"     : Fingerprint(digests={"c.nc": "cc"}, manifest=None),
+            "swot/l3/unsmoothed" : Fingerprint(digests={"d.nc": "dd"}, manifest=None)
         },
         schedule = {"l2/expert": kept}
     )
 
     assert record.differing(
         {"swot/l2/expert/a.nc": "aa", "swot/l2/expert/b.nc": "b2"}
-    ) == {"compare": ["swot/l2/expert/b.nc"], "schedule": ["swot/l2/expert/b.nc"]}
+    ) == {
+        "compare"  : ["swot/l2/expert/b.nc"],
+        "measure"  : ["swot/l2/expert/c.nc", "swot/l3/unsmoothed/d.nc"],
+        "schedule" : ["swot/l2/expert/b.nc"]
+    }
+    assert record.differing(
+        {"swot/l2/expert/a.nc": "aa", "swot/l2/expert/b.nc": "b2"},
+        held = (Pack.SWOT_L3_UNSMOOTHED,)
+    ) == {
+        "compare"  : ["swot/l2/expert/b.nc"],
+        "measure"  : ["swot/l2/expert/c.nc"],
+        "schedule" : ["swot/l2/expert/b.nc"]
+    }
+    assert record.differing(
+        {"swot/l3/unsmoothed/d.nc": "dd"},
+        held = (Pack.SWOT_EXPERT,)
+    ) == {}
 
 
 @mark.usefixtures("recorded")
@@ -396,10 +410,7 @@ def test_a_record_of_the_catalog_files_its_answers_below_the_gauges():
         kept.parts("catalog"),
         kept.responses("catalog"),
         kept.responses("schedule")
-    ) == (
-        {},
-        2, 0
-    )
+    ) == ({}, 2, 0)
 
     (responses.directory / Tape.index).unlink()
     (failure,) = kept.failures("catalog")
@@ -813,9 +824,9 @@ def test_tables_compute_apart_from_the_parts_only_where_each_was_hashed_as_recor
     kept.hashed(command)
     changed(data.directory(Source.SWOT))
 
-    assert [
-        (failure.problem, failure.remedy) for failure in kept.unproven(command)
-    ] == ([(problem, remedy)] if problem else [])
+    assert [(failure.problem, failure.remedy) for failure in kept.unproven(
+        command
+    )] == ([(problem, remedy)] if problem else [])
 
 
 @mark.parametrize(
@@ -1257,9 +1268,10 @@ def test_a_record_builds_each_gauge_series_it_recorded_up_to_its_pin(
         )
     )
 
-    assert [
-        (each.station, each.through) for each in recorded.series("compare")
-    ] == [("Hohonu_tide_Bath_ME", readings and readings.through)]
+    assert [(each.station, each.through) for each in recorded.series("compare")] == [(
+        "Hohonu_tide_Bath_ME",
+        readings and readings.through
+    )]
 
 
 @mark.parametrize("command", ["compare", "measure"])

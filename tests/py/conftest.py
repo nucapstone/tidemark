@@ -69,6 +69,7 @@ from tidemark.sources.gauges.harmonics    import Harmonics
 from tidemark.sources.services            import pacing
 from tidemark.sources.services.pacing     import Pace
 from tidemark.sources.services.schemas    import Fetched
+from tidemark.sources.storage.oci         import SnapshotManifest
 from tidemark.sources.storage.releases    import Packs, Release
 from tidemark.sources.storage.shipped     import Worktrees
 from tidemark.sources.storage.store       import Pinned, PinnedFiles, Stamps, Store
@@ -232,10 +233,7 @@ def talk(data: Store, fp: FakeProcess) -> Talk:
     fp.allow_unregistered(True)
     talk = Talk(name="1.0")
 
-    for path in (
-        talk.folder / "index.html",
-        talk.configuration, talk.vite
-    ):
+    for path in (talk.folder / "index.html", talk.configuration, talk.vite):
         path.parent.mkdir(exist_ok=True, parents=True)
         path.write_text(f"{path.name}\n", encoding="utf-8")
 
@@ -567,6 +565,7 @@ def released(
     """
     fp.allow_unregistered(True)
     monkeypatch.setattr(Packs, "at", classmethod(lambda cls, ref: None))
+    monkeypatch.setattr(SnapshotManifest, "at", classmethod(lambda cls, ref: None))
 
     with ExitStack() as stack:
         yield Releasing(fp=fp, stack=stack)
@@ -826,6 +825,11 @@ def pins(monkeypatch: MonkeyPatch, tmp_path: Path, unshared: None) -> Path:
     """
     path = tmp_path / "packs.json"
     monkeypatch.setattr(Packs, "destination", classmethod(lambda cls: path))
+    monkeypatch.setattr(
+        SnapshotManifest,
+        "destination",
+        classmethod(lambda cls: tmp_path / "snapshot.json")
+    )
 
     return path
 
@@ -968,6 +972,7 @@ def unshared(monkeypatch: MonkeyPatch, tmp_path: Path):
     `tmp_path`, reading no worktree's cache, so no case reads or writes the
     cache every worktree of the repository shares.
     """
+    monkeypatch.delenv("ORAS_CACHE", raising=False)
     monkeypatch.setattr(Release, "cache", staticmethod(lambda: tmp_path / "downloads"))
     monkeypatch.setattr(
         Worktrees,

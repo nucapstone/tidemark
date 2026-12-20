@@ -36,7 +36,7 @@ from unittest.mock      import Mock, call
 from tidemark.analysis.pipeline.graph  import Graph
 from tidemark.sources.storage.releases import Pack, Release
 from tidemark.sources.storage.shipped  import Worktrees
-from tidemark.sources.storage.store    import Store
+from tidemark.sources.storage.store    import Fingerprint, Store
 from tidemark.sources.swot.origins     import Origins
 from tidemark.tooling.repo             import replays
 from tidemark.tooling.repo.clones      import Clone
@@ -287,6 +287,7 @@ def test_a_replay_keeps_the_preview_cards_of_its_tag_beside_the_checkout(
     packages `bun` keeps, and the files a seed downloads in the cache every
     worktree of the clone shares.
     """
+    monkeypatch.delenv("ORAS_CACHE", raising=False)
     monkeypatch.setattr(
         Worktrees,
         "read",
@@ -301,6 +302,7 @@ def test_a_replay_keeps_the_preview_cards_of_its_tag_beside_the_checkout(
 
     assert Replay(tag=tag).caches == {
         "bun"      : cache / "bun",
+        "oci"      : tmp_path / "project" / ".cache" / "oci",
         "previews" : cache.joinpath(*previews),
         "releases" : tmp_path / "project" / ".cache" / "releases"
     }
@@ -408,6 +410,7 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(
     )
 
     assert {name: each.passed for name, each in replay.check().items()} == {
+        "catalog"   : True,
         "compare"   : False,
         "measure"   : True,
         "render"    : True,
@@ -424,7 +427,9 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(
         "passed"  : False,
         "lines"   : [
             "warned",
-            str(replay.clone.path / ".cache" / "hamilton" / "schedule")
+            str(
+                replay.clone.path / ".cache" / "hamilton" / "schedule"
+            )
         ]
     }
     assert {name: each["lines"] for name, each in written.items()} == {
@@ -658,13 +663,14 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
 
     released(
         carried = {
-            Pack.COOPS              : tarred(
+            Pack.COOPS: tarred(
                 Pack.COOPS,
                 folder,
                 directory = tmp_path / "tars",
                 root      = root
             ),
-            Pack.SWOT_L3_UNSMOOTHED : tarred(
+
+            Pack.SWOT_L3_UNSMOOTHED: tarred(
                 Pack.SWOT_L3_UNSMOOTHED,
                 root / "swot",
                 directory = tmp_path / "tars",
@@ -746,9 +752,9 @@ def test_a_second_seed_of_a_tag_lays_in_the_store_the_first_kept(
     assert replay.seed() == 0
     assert (replay.clone.path / "data" / "swot" / "pass.nc").read_bytes() == b"part"
     assert sum(call[2] == "download" for call in released.calls) == downloads
-    assert [
-        list(each[:-2]) for each in released.calls if each[0] == "cp"
-    ] == [cloning, cloning]
+    assert [list(each[:-2]) for each in released.calls if each[0] == "cp"] == [
+        cloning, cloning
+    ]
 
 
 @mark.usefixtures("data")
@@ -928,13 +934,19 @@ def test_a_replay_writes_what_it_found_beside_the_rebuild(
     the commit the clone holds, the release, each check, and the comparison.
     """
     replay = Replay(tag="1.1.0")
-    site(replay.released, files={"index.html": b"front"})
+    carried(fp, tmp_path, carrying=True)
+    site(
+        root = replay.released_for(
+            digest = Fingerprint.digest(tmp_path / Release.site),
+            tag    = "1.1.0"
+        ),
+        files = {"index.html": b"front"}
+    )
     site(
         files = {"index.html": b"front", "replay.json": b"{}", "visuals.json": b"{}"},
         root  = replay.rebuilt
     )
     (replay.directory / "checks.json").write_text("{}", encoding="utf-8")
-    carried(fp, tmp_path, carrying=True)
     fp.register(
         ["git", "-C", str(replay.clone.path), "rev-parse", "HEAD"],
         stdout = "abc123\n"
@@ -1066,7 +1078,10 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     """
     replay = Replay(tag=None)
     store  = Store()
-    (store.root / "swot").mkdir()
+    (store.root / "swot" / "l2").mkdir(parents=True)
+    (store.root / "swot" / "l3").mkdir(parents=True)
+    (store.root / "swot" / "samples").mkdir(parents=True)
+    (store.root / "gauges").mkdir()
     store.runs.mkdir()
     (replay.clone.path / "data").mkdir(parents=True)
     (replay.clone.path / "data" / "runs").symlink_to(store.runs)
@@ -1089,22 +1104,21 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     replay.prepare()
     replay.install()
 
-    linked = replay.clone.path / "data" / "swot"
-    assert (
-        linked.is_symlink(),
-        linked.resolve(),
-        (replay.clone.path / "data" / "runs").exists()
-    ) == (
-        True,
-        (store.root / "swot").resolve(),
-        False
-    )
+    clone_swot = replay.clone.path / "data" / "swot"
+    assert not clone_swot.is_symlink()
+    assert (clone_swot / "l2").is_symlink()
+    assert (clone_swot / "l2").resolve() == (store.root / "swot" / "l2").resolve()
+    assert (clone_swot / "l3").is_symlink()
+    assert (clone_swot / "l3").resolve() == (store.root / "swot" / "l3").resolve()
+    assert not (clone_swot / "samples").exists()
+    assert (replay.clone.path / "data" / "gauges").is_symlink()
+    assert not (replay.clone.path / "data" / "runs").exists()
     assert [call[:3] for call in fp.calls] == [
         ["mise", "install", "--quiet"],
         ["mise", "x", "--"],
         ["mise", "run", "site:install"]
     ]
-    assert (shared, offline) == (["bun", "previews", "releases"], [{None}] * 3)
+    assert (shared, offline) == (["bun", "oci", "previews", "releases"], [{None}] * 3)
 
 
 @mark.usefixtures("data")
@@ -1275,10 +1289,8 @@ def test_a_port_a_socket_listens_on_reads_as_taken_until_it_closes(
             ("rebuilt",),
             False,
             Replay.ports[1:],
-            (
-                "The rebuild at {0}, since this replay has no release's site to serve "
-                "beside it"
-            ),
+            "The rebuild at {0}, since this replay has no release's site to serve "
+                "beside it",
             id = "alone"
         )
     ]
@@ -1491,3 +1503,333 @@ def test_a_replay_counts_the_differing_files_that_feed_no_visual(
     replay.found.write_text(dumps({"compared": compared}), encoding="utf-8")
 
     assert replay.unfed == unfed
+
+
+def test_site_index_and_compare_index_match_byte_parity_and_visuals(tmp_path: Path):
+    """
+    Asserts that `SiteIndex.build` and `Compared.compare_index` verify exact
+    SHA-256 byte parity and map differing files to visuals from both sites
+    without unpacking `site.tar`.
+    """
+    from tidemark.tooling.repo.replays import SiteIndex
+
+    released = tmp_path / "released"
+    rebuilt  = tmp_path / "rebuilt"
+    released.mkdir()
+    rebuilt.mkdir()
+
+    (released / "index.html").write_bytes(b"same")
+    (released / "changed.js").write_bytes(b"v1")
+    (released / "old.js").write_bytes(b"only-released")
+    (released / ".hidden").write_bytes(b"ignored")
+    (released / "visuals.json").write_text(
+        dumps({"old_vis": {"files": ["old.js", "changed.js"]}}),
+        encoding = "utf-8"
+    )
+
+    (rebuilt / "index.html").write_bytes(b"same")
+    (rebuilt / "changed.js").write_bytes(b"v2")
+    (rebuilt / "new.js").write_bytes(b"only-rebuilt")
+    (rebuilt / "visuals.json").write_text(
+        dumps({"new_vis": {"files": ["new.js", "changed.js"]}}),
+        encoding = "utf-8"
+    )
+
+    idx_path = tmp_path / SiteIndex.filename
+    SiteIndex.build(released).write(idx_path)
+
+    compared = Compared.compare_index(index=SiteIndex.read(idx_path), rebuilt=rebuilt)
+    assert compared.same == 1
+    assert [(d.file, d.held, d.visuals) for d in compared.differ] == [
+        ("changed.js", "both", ["new_vis", "old_vis"]),
+        ("new.js", "rebuilt", ["new_vis"]),
+        ("old.js", "released", ["old_vis"]),
+        ("visuals.json", "both", [])
+    ]
+
+
+@mark.usefixtures("data", "unshared")
+def test_replay_seed_from_oci_staging_and_incremental_only_then_full(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that `Replay.seed()` replays offline from `--from <oci-layout>`,
+    records `seeded.json`, and when followed by a full replay unpacks only
+    the packs not yet recorded in `seeded.json`.
+    """
+    from tidemark.sources.storage.oci import (
+        LayerDescriptor, OciLayout, PACK_LAYER_MEDIA_TYPE, SnapshotManifest
+    )
+    from tidemark.tooling.repo.replays import ReplayScope, SeededRecord
+
+    staging = tmp_path / "staging"
+    layout  = OciLayout(root=staging)
+    src     = tmp_path / "src_data"
+    (src / "gauges" / "catalog").mkdir(parents=True)
+    (src / "gauges" / "catalog" / "answers.json").write_text("{}", encoding="utf-8")
+    (src / "swot" / "l2" / "expert").mkdir(parents=True)
+    (src / "swot" / "l2" / "expert" / "manifest.json").write_text(
+        "{}",
+        encoding = "utf-8"
+    )
+
+    built = tmp_path / "built"
+    cat_w = Pack.CATALOG.tar.write_measured(
+        [src / "gauges" / "catalog" / "answers.json"],
+        directory = built,
+        root      = src
+    )
+    swot_w = Pack.SWOT_EXPERT.tar.write_measured(
+        [src / "swot" / "l2" / "expert" / "manifest.json"],
+        directory = built,
+        root      = src
+    )
+    layout.put_file(cat_w.path)
+    layout.put_file(swot_w.path)
+    notice = built / "NOTICE.md"
+    notice.write_text("notice\n", encoding="utf-8")
+    parts = built / "parts.json"
+    parts.write_text("{}\n", encoding="utf-8")
+
+    layers = [
+        LayerDescriptor(
+            digest            = cat_w.digest,
+            files             = cat_w.files,
+            media_type        = PACK_LAYER_MEDIA_TYPE,
+            pack              = str(Pack.CATALOG),
+            role              = "pack",
+            size              = cat_w.size,
+            title             = Pack.CATALOG.asset,
+            uncompressed_size = cat_w.uncompressed_size
+        ),
+        LayerDescriptor(
+            digest            = swot_w.digest,
+            files             = swot_w.files,
+            media_type        = PACK_LAYER_MEDIA_TYPE,
+            pack              = str(Pack.SWOT_EXPERT),
+            role              = "pack",
+            size              = swot_w.size,
+            title             = Pack.SWOT_EXPERT.asset,
+            uncompressed_size = swot_w.uncompressed_size
+        )
+    ]
+    snap = SnapshotManifest.assembled(
+        layers,
+        layout      = layout,
+        notice_path = notice,
+        parts_path  = parts
+    )
+    snap.write(staging / "snapshot.json")
+
+    partial = Replay(only=ReplayScope.CATALOG, source=staging, tag="2.0.0")
+    partial.clone.path.mkdir(parents=True)
+    assert partial.seed() == 0
+    assert (
+        partial.clone.path / "data" / "gauges" / "catalog" / "answers.json"
+    ).is_file()
+    assert not (
+        partial.clone.path / "data" / "swot" / "l2" / "expert" / "manifest.json"
+    ).exists()
+    assert SeededRecord.read(partial.seeded_path).packs == ("catalog",)
+
+    full = Replay(only=None, source=staging, tag="2.0.0")
+    assert full.seed() == 0
+    assert (
+        full.clone.path / "data" / "swot" / "l2" / "expert" / "manifest.json"
+    ).is_file()
+    assert set(SeededRecord.read(full.seeded_path).packs) >= {"catalog", "swot-expert"}
+
+
+def test_replay_check_disk_space_fails_when_insufficient(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that `Replay.check_disk_space` raises `Unseeded` before
+    unpacking when free volume space falls short of uncompressed bytes.
+    """
+    from collections import namedtuple
+    from tidemark.sources.storage.exceptions import Unseeded
+
+    Usage = namedtuple("Usage", ["total", "used", "free"])
+    monkeypatch.setattr(replays, "disk_usage", lambda path: Usage(100, 90, 10))
+
+    with raises(Unseeded, match="insufficient disk space"):
+        Replay.check_disk_space(1024, tmp_path)
+
+
+def test_replay_capability_gates_catalog_on_historical_tags(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that `Replay.active_checks` skips `data:catalog -- --check` on
+    historical tags whose `parts.json` lacks a `catalog` entry and includes
+    it on tags that record `catalog`.
+    """
+    origin    = tmp_path / "origin"
+    old_clone = tmp_path / "old"
+    new_clone = tmp_path / "new"
+
+    tagging(
+        origin,
+        {
+            ".mise/tasks/data/catalog"  : b"#!/bin/sh\n",
+            ".mise/tasks/data/schedule" : b"#!/bin/sh\n",
+            "src/tidemark/sources/swot/manifests/parts.json": b'{"schedule":{}}\n'
+        },
+        "1.0.0"
+    )
+    run(["git", "clone", "--quiet", str(origin), str(old_clone)], check=True)
+    replay_old = Replay(tag="1.0.0")
+    monkeypatch.setattr(
+        Replay,
+        "clone",
+        property(
+            lambda self: Clone(path=old_clone if self.tag == "1.0.0" else new_clone)
+        )
+    )
+    assert Checked.CATALOG not in replay_old.active_checks()
+    assert Checked.SCHEDULE in replay_old.active_checks()
+
+    origin2 = tmp_path / "origin2"
+    tagging(
+        origin2,
+        {
+            ".mise/tasks/data/catalog"  : b"#!/bin/sh\n",
+            ".mise/tasks/data/schedule" : b"#!/bin/sh\n",
+            "src/tidemark/sources/swot/manifests/parts.json": b'{"catalog":{"x":{}}}\n'
+        },
+        "2.0.0"
+    )
+    run(["git", "clone", "--quiet", str(origin2), str(new_clone)], check=True)
+    assert Checked.CATALOG in Replay(tag="2.0.0").active_checks()
+
+
+@mark.usefixtures("data")
+def test_replay_only_data_skips_site_install(fp: FakeProcess):
+    """
+    Asserts that `Replay.install` skips `mise run site:install` for
+    data-only `--only` subsets (`schedule`, `catalog`, `data`).
+    """
+    from tidemark.tooling.repo.replays import ReplayScope
+
+    replay = Replay(only=ReplayScope.SCHEDULE, tag="2.0.0")
+    replay.clone.path.mkdir(parents=True)
+    fp.register(["mise", fp.any()], occurrences=2)
+
+    replay.install()
+
+    assert [call[:3] for call in fp.calls] == [
+        ["mise", "install", "--quiet"],
+        ["mise", "x", "--"]
+    ]
+
+
+def test_replay_capability_gates_snapshot_tests_present_in_clone(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that `Replay.active_checks` filters `Checked.SNAPSHOTS` to only
+    the snapshot test files present under `tests/site/` in the clone, and
+    omits `Checked.SNAPSHOTS` when none exist.
+    """
+    origin    = tmp_path / "origin"
+    partial   = tmp_path / "partial"
+    empty_org = tmp_path / "empty_origin"
+    empty     = tmp_path / "empty"
+
+    tagging(
+        origin,
+        {
+            ".mise/tasks/site/test"             : b"#!/bin/sh\n",
+            "tests/site/config/figures.test.ts" : b"test\n"
+        },
+        "1.2.0"
+    )
+    run(["git", "clone", "--quiet", str(origin), str(partial)], check=True)
+    monkeypatch.setattr(
+        Replay,
+        "clone",
+        property(lambda self: Clone(path=partial if self.tag == "1.2.0" else empty))
+    )
+
+    checks = Replay(tag="1.2.0").active_checks()
+    assert Checked.SNAPSHOTS in checks
+    assert checks[Checked.SNAPSHOTS][-1] == "config/figures.test.ts"
+    assert "reel/terrain.test.ts" not in checks[Checked.SNAPSHOTS]
+
+    tagging(empty_org, {".mise/tasks/site/test": b"#!/bin/sh\n"}, "1.0.0")
+    run(["git", "clone", "--quiet", str(empty_org), str(empty)], check=True)
+    assert Checked.SNAPSHOTS not in Replay(tag="1.0.0").active_checks()
+
+
+@mark.usefixtures("data")
+def test_replay_build_environment_sets_published_and_hermetic_gh_shim(tmp_path: Path):
+    """
+    Asserts that `Replay.build_environment` sets `PUBLISHED=<tag>` for
+    historical `1.2.0`–`1.5.0` tags (and omits it for `1.1.0` and `2.0.0`)
+    and injects an executable hermetic `gh` shim backed by `releases.json`
+    that answers `gh api repos/<slug>/releases` in the NDJSON shape
+    `visuals.ts:replayable()` expects.
+    """
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    (staging / "releases.json").write_text(
+        dumps(
+            [
+                {
+                    "bytes"     : 12345,
+                    "has_site"  : True,
+                    "published" : "2026-10-10T00:00:00Z",
+                    "tag"       : "1.4.0"
+                },
+                {
+                    "bytes"     : 0,
+                    "has_site"  : False,
+                    "published" : "2026-09-01T00:00:00Z",
+                    "tag"       : "0.1.0"
+                }
+            ]
+        ),
+        encoding = "utf-8"
+    )
+
+    assert "PUBLISHED" not in Replay(tag="1.1.0").build_environment()
+    assert "PUBLISHED" not in Replay(tag="2.0.0").build_environment()
+
+    replay_14 = Replay(source=staging, tag="1.4.0")
+    env_14    = replay_14.build_environment()
+    assert env_14["PUBLISHED"] == "1.4.0"
+
+    shim = replay_14.directory / ".shim-bin" / "gh"
+    assert shim.is_file()
+    assert env_14["PATH"].startswith(str(shim.parent))
+
+    ran = run(
+        [
+            str(shim),
+            "api", "repos/nucapstone/tidemark/releases", "--paginate", "--jq", ".[]"
+        ],
+        capture_output = True,
+        check          = True,
+        encoding       = "utf-8"
+    )
+    assert [loads(line) for line in ran.stdout.splitlines() if line.strip()] == [
+        {
+            "draft"      : False,
+            "prerelease" : False,
+            "published"  : "2026-10-10T00:00:00Z",
+            "tag"        : "1.4.0",
+            "assets"     : [{"name": "site.tar", "size": 12345}]
+        },
+        {
+            "draft"      : False,
+            "prerelease" : False,
+            "published"  : "2026-09-01T00:00:00Z",
+            "tag"        : "0.1.0",
+            "assets"     : []
+        }
+    ]

@@ -39,13 +39,16 @@ from tidemark.sources.gauges.catalog     import Catalog
 from tidemark.sources.gauges.frames      import KEY
 from tidemark.sources.gauges.predictions import CoopsPredictions
 from tidemark.sources.gauges.responses   import Responses
-from tidemark.sources.storage.releases   import Pack, Packed, Packs, Release, Tar
-from tidemark.sources.storage.store      import Fingerprint, Store
-from tidemark.sources.swot.aviso         import AvisoSubset
-from tidemark.sources.swot.origins       import Origins
-from tidemark.sources.swot.samples       import Samples
-from tidemark.sources.swot.schemas       import Subset
-from tidemark.tooling.cli.pack           import holders, records
+from tidemark.sources.storage.oci        import (
+    LayerDescriptor, NOTICE_LAYER_MEDIA_TYPE, OciLayout, SnapshotManifest
+)
+from tidemark.sources.storage.releases import Pack, Packed, Release, Tar, WrittenTar
+from tidemark.sources.storage.store    import Fingerprint, Store
+from tidemark.sources.swot.aviso       import AvisoSubset
+from tidemark.sources.swot.origins     import Origins
+from tidemark.sources.swot.samples     import Samples
+from tidemark.sources.swot.schemas     import Subset
+from tidemark.tooling.cli.pack         import holders, records
 
 pytestmark = [mark.reads("pyproject.toml"), mark.usefixtures("shelved")]
 
@@ -267,6 +270,57 @@ def stamps(store: Store) -> dict[str, tuple[int, int]]:
     }
 
 
+def test_a_pack_bundles_calval_cycles_400_and_above(filled: Store):
+    """
+    Asserts that frozen CalVal cycles (`cycle >= 400`) bundle into one
+    `calval` archive per SWOT Level 2 pack (`swot-expert-calval.tar.zst` and
+    `swot-unsmoothed-calval.tar.zst`).
+    """
+    for folder in ("swot/l2/expert", "swot/l2/unsmoothed"):
+        for cycle in ("474", "500"):
+            name = (
+                f"SWOT_L2_LR_SSH_Unsmoothed_{cycle}_007_"
+                "20230501T000000_20230501T005112_PIC2_01.nc"
+            )
+            (filled.root / folder / name).write_bytes(b"calval")
+
+    assert invoke("pack").code == 0
+    assert (filled.packs / "swot-expert-calval.tar.zst").is_file()
+    assert (filled.packs / "swot-unsmoothed-calval.tar.zst").is_file()
+    assert not (filled.packs / "swot-expert-474.tar.zst").exists()
+    assert not (filled.packs / "swot-expert-500.tar.zst").exists()
+
+    snap = SnapshotManifest.shipped()
+    assert snap is not None
+    assert snap.by_title["swot-expert-calval.tar.zst"].segment == "calval"
+    assert snap.by_title["swot-expert-calval.tar.zst"].files == 2
+
+
+def test_a_pack_bundles_settled_ten_cycle_science_decades(filled: Store):
+    """
+    Asserts that completed 10-cycle science decades (`001-010`) bundle into
+    one archive per SWOT pack once a cycle in a newer decade (`012`) is
+    present, while active-decade cycles (`012`) stay individual.
+    """
+    expert_dir = filled.root / "swot" / "l2" / "expert"
+    for cycle in ("001", "010"):
+        (expert_dir / PART.replace("_012_", f"_{cycle}_")).write_bytes(
+            f"cycle-{cycle}".encode()
+        )
+
+    assert invoke("pack").code == 0
+    assert (filled.packs / "swot-expert-001-010.tar.zst").is_file()
+    assert (filled.packs / "swot-expert-012.tar.zst").is_file()
+    assert not (filled.packs / "swot-expert-001.tar.zst").exists()
+    assert not (filled.packs / "swot-expert-010.tar.zst").exists()
+
+    snap = SnapshotManifest.shipped()
+    assert snap is not None
+    assert snap.by_title["swot-expert-001-010.tar.zst"].segment == "001-010"
+    assert snap.by_title["swot-expert-001-010.tar.zst"].files == 2
+    assert snap.by_title["swot-expert-012.tar.zst"].segment == "012"
+
+
 def test_a_pack_carries_each_level_3_part_with_what_the_pipeline_adds(filled: Store):
     """
     Asserts that a pack adds what `AvisoSubset.added` names to the part a
@@ -274,51 +328,8 @@ def test_a_pack_carries_each_level_3_part_with_what_the_pipeline_adds(filled: St
     """
     assert invoke("pack").code == 0
     assert AvisoSubset.unmodified(
-        [filled.packs / "swot-l3-unsmoothed-012.tar.zst"]
+        filled.packs / "swot-l3-unsmoothed-012.tar.zst"
     ) == []
-
-
-@mark.parametrize(
-    "largest",
-    [param(Release.largest, id="whole"), param(64, id="in pieces")]
-)
-def test_a_second_pack_keeps_every_tar_as_it_stands(
-    filled      : Store,
-    largest     : int,
-    monkeypatch : MonkeyPatch
-):
-    """
-    Asserts that a pack finding every tar beside a record reading the same
-    as what it would pack the tar from writes no tar again, keeping each tar
-    whole or in pieces as it stands, on a ledger row noting each kept, at
-    a piece size no tar here fills exactly, since `Tar.held` reads a last
-    piece of that full size as one with more to follow.
-    """
-    monkeypatch.setattr(Release, "largest", largest)
-    invoke("pack")
-    before, result, after = stamps(filled), invoke("pack"), stamps(filled)
-
-    assert (result.code, after, noted(result)) == (
-        0, before,
-        {pack.asset for pack in Pack}
-    )
-
-
-def test_a_pack_keeping_every_tar_clears_a_piece_an_earlier_pack_left_beside_them(
-    filled: Store
-):
-    """
-    Asserts that a pack keeping every tar as it stands still removes a file
-    beside them that no record keeps, such as a piece past a tar's count.
-    """
-    invoke("pack")
-    (filled.packs / "coops.tar.zst.9").write_bytes(b"stale")
-    result = invoke("pack")
-
-    assert (noted(result), sorted(path.name for path in filled.packs.iterdir())) == (
-        {pack.asset for pack in Pack},
-        sorted([*PACKED, *RECORDS, Release.notice])
-    )
 
 
 @mark.parametrize("pack", Pack)
@@ -341,24 +352,21 @@ def test_the_notice_sets_the_cut_every_holder_of_a_tar_s_files_declares(
     ).read_text(encoding="utf-8")
 
 
-def test_a_pack_pins_each_file_an_earlier_release_carries_to_that_release(
-    filled   : Store,
-    released : Releasing
+def test_a_pack_keeping_every_tar_clears_a_piece_an_earlier_pack_left_beside_them(
+    filled: Store
 ):
     """
-    Asserts that a pack pins each file a published release carries under its
-    name and digest to that release, and every other file to none, so the
-    next release uploads only the files it pins to none.
+    Asserts that a pack keeping every tar as it stands still removes a file
+    beside them that no record keeps, such as a piece past a tar's count.
     """
     invoke("pack")
-    reused = filled.packs / f"{Pack.SWOT_EXPERT}-012.tar.zst"
-    released(carried={Pack.SWOT_EXPERT: [reused]})
+    (filled.packs / "coops.tar.zst.9").write_bytes(b"stale")
+    result = invoke("pack")
 
-    assert invoke("pack").code == 0
-    assert {name for name, pin in Packs.shipped().assets.items() if pin.release} == {
-        reused.name
-    }
-    assert reused.name not in Packs.shipped().uploaded
+    assert (noted(result), sorted(path.name for path in filled.packs.iterdir())) == (
+        {pack.asset for pack in Pack},
+        sorted([*PACKED, *RECORDS, Release.notice])
+    )
 
 
 def test_a_pack_pins_every_file_it_leaves_and_keeps_each_in_the_cache(
@@ -366,38 +374,21 @@ def test_a_pack_pins_every_file_it_leaves_and_keeps_each_in_the_cache(
     pins   : Path
 ):
     """
-    Asserts that a pack pins each tar, each piece, and the notice it leaves
-    in `data/packs/` in `packs.json` beside the digest of `parts.json`, as
-    `Packs.pinned` reads them, and keeps each pinned file in the cache, so a
-    check of the pins passes.
+    Asserts that a pack assembles `.cache/oci/` offline, writes
+    `snapshot.json` beside `parts.json`, seals every blob in the OCI layout,
+    and passes `tidemark pack --check`.
     """
     assert invoke("pack").code == 0
 
-    pinned = Packs.shipped()
+    snapshot = SnapshotManifest.shipped()
+    layout   = OciLayout()
 
-    assert pinned == Packs.pinned(filled.packs, [], Origins.destination())
-    assert pinned.missing(pinned.assets) == []
+    assert snapshot is not None
+    assert snapshot.agrees(Origins.destination())
+    assert layout.has_blob(snapshot.digest, verify=True)
+    for layer in snapshot.layers:
+        assert layout.has_blob(layer.digest, verify=True)
     assert invoke("pack", "--check").code == 0
-
-
-def test_a_pack_refuses_a_kept_tar_holding_a_part_as_the_fetch_cut_it(
-    filled      : Store,
-    monkeypatch : MonkeyPatch
-):
-    """
-    Asserts that a tar a pack keeps is read back as a tar it writes is.
-    """
-    assert invoke("pack").code == 0
-
-    monkeypatch.setattr(
-        AvisoSubset,
-        "unmodified",
-        classmethod(lambda cls, tar: [f"swot/l3/unsmoothed/{PART}"])
-    )
-    result = invoke("pack")
-
-    assert result.code == 1
-    assert f"swot/l3/unsmoothed/{PART}" in "".join(result.errors.split())
 
 
 def test_a_pack_refuses_a_tar_holding_a_part_as_the_fetch_cut_it(
@@ -417,22 +408,18 @@ def test_a_pack_refuses_a_tar_holding_a_part_as_the_fetch_cut_it(
     assert "as the fetch cut it" in " ".join(result.errors.split())
 
 
-def test_a_pack_that_cannot_read_the_releases_writes_no_tar(
+def test_a_pack_runs_fully_offline_without_gh_or_oras(
     filled   : Store,
     released : Releasing
 ):
     """
-    Asserts that a pack failing to read the published releases through `gh`
-    fails on a line naming `packs.json` and how to settle the login, before
-    it writes any tar.
+    Asserts that `tidemark pack` runs 100% offline with zero `gh` or `oras`
+    subprocesses even when GitHub auth is unavailable.
     """
     released(refused="HTTP 401: Bad credentials")
 
-    result = invoke("pack")
-
-    assert result.code == 1
-    assert "gh auth status" in result.errors
-    assert not filled.packs.exists()
+    assert invoke("pack").code == 0
+    assert SnapshotManifest.shipped() is not None
 
 
 def test_a_second_pack_adds_only_to_a_part_that_needs_it(
@@ -460,6 +447,21 @@ def test_a_second_pack_adds_only_to_a_part_that_needs_it(
     assert invoke("pack").code == 0
     assert invoke("pack").code == 0
     assert added == [[further]]
+
+
+def test_a_second_pack_keeps_every_tar_as_it_stands(filled: Store):
+    """
+    Asserts that a pack finding every tar beside a record reading the same
+    as what it would pack the tar from writes no tar again, keeping each tar
+    as it stands without decompressing it, on a ledger row noting each kept.
+    """
+    invoke("pack")
+    before, result, after = stamps(filled), invoke("pack"), stamps(filled)
+
+    assert (result.code, after, noted(result)) == (
+        0, before,
+        {pack.asset for pack in Pack}
+    )
 
 
 @mark.parametrize(
@@ -514,8 +516,10 @@ def test_each_tar_is_recorded_beside_what_it_was_packed_from(asset: str, filled:
     (tar,)  = pack.tars([asset])
     files   = [filled.root / name for name in PACKED[asset]]
 
-    assert Packed.recorded(filled.packs, tar) == Packed(
-        fingerprints = {
+    recorded = Packed.recorded(filled.packs, tar)
+    assert recorded is not None
+    assert recorded.fingerprints == frozendict(
+        {
             str(holder.directory.relative_to(filled.root)): (
                 Fingerprint.read(holder.directory, files).model_copy(
                     update = {"manifest": None} if tar.cycle else {}
@@ -526,6 +530,10 @@ def test_each_tar_is_recorded_beside_what_it_was_packed_from(asset: str, filled:
             for holder in holders(Catalog.shipped())[pack]
         }
     )
+    assert recorded.digest == f"sha256:{Fingerprint.digest(filled.packs / asset)}"
+    assert recorded.size == (filled.packs / asset).stat().st_size
+    assert recorded.uncompressed_size and recorded.uncompressed_size > 0
+    assert recorded.file_count == len(files)
 
 
 def test_a_second_pack_leaves_the_cached_notice_of_the_first_under_its_digest(
@@ -535,11 +543,11 @@ def test_a_second_pack_leaves_the_cached_notice_of_the_first_under_its_digest(
 ):
     """
     Asserts that a pack writing a notice that reads otherwise leaves the
-    notice the first pack kept in `Release.cache` holding the bytes its
-    digest names.
+    notice the first pack kept in `.cache/oci/` holding the bytes its digest
+    names.
     """
     invoke("pack")
-    first   = Packs.shipped().assets[Release.notice]
+    first   = SnapshotManifest.shipped().notice
     shipped = Licensing.notice
     monkeypatch.setattr(
         Licensing,
@@ -548,7 +556,28 @@ def test_a_second_pack_leaves_the_cached_notice_of_the_first_under_its_digest(
     )
     invoke("pack")
 
-    assert Fingerprint.digest(first.kept) == first.hexdigest
+    assert Fingerprint.digest(OciLayout().blob(first.hexdigest)) == first.hexdigest
+
+
+def test_a_second_pack_skips_unmodified_check_for_kept_l3_tars(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `AvisoSubset.unmodified` runs only on newly written Level 3
+    archives and is skipped for kept archives on a second pack.
+    """
+    assert invoke("pack").code == 0
+
+    called = []
+    monkeypatch.setattr(
+        AvisoSubset,
+        "unmodified",
+        classmethod(lambda cls, tar: called.append(tar) or [])
+    )
+
+    assert invoke("pack").code == 0
+    assert called == []
 
 
 def test_a_tar_cut_short_leaves_no_record_so_the_next_pack_writes_it_again(
@@ -562,26 +591,26 @@ def test_a_tar_cut_short_leaves_no_record_so_the_next_pack_writes_it_again(
     """
     invoke("pack")
     MidasTable().write(b"revised")
-    writing = Tar.write
+    writing = Tar.write_measured
 
-    def failing(tar: Tar, *arguments: object, **options: object) -> list[Path]:
+    def failing(tar: Tar, *arguments: object, **options: object) -> WrittenTar:
         """
-        Writes `tar` as `Tar.write` does, except the tar of NGL's table,
-        whose write fails as a full disk fails it.
+        Writes `tar` as `Tar.write_measured` does, except the tar of NGL's
+        table, whose write fails as a full disk fails it.
         """
         if tar.pack is Pack.GNSS:
             raise OSError("No space left on device")
 
         return writing(tar, *arguments, **options)
 
-    monkeypatch.setattr(Tar, "write", failing)
+    monkeypatch.setattr(Tar, "write_measured", failing)
 
     with raises(OSError):
         invoke("pack")
 
     assert not (filled.packs / Pack.GNSS.tar.packed).exists()
 
-    monkeypatch.setattr(Tar, "write", writing)
+    monkeypatch.setattr(Tar, "write_measured", writing)
 
     assert noted(invoke("pack")) == {pack.asset for pack in Pack} - {Pack.GNSS.asset}
 
@@ -742,47 +771,31 @@ def test_pack_refuses_every_record_holding_no_file_before_writing_any_tar(
     assert [path.name for path in filled.packs.iterdir()] == ["coops.tar.zst"]
 
 
-def test_pack_writes_a_tar_past_the_largest_file_github_attaches_in_pieces(
-    filled      : Store,
-    monkeypatch : MonkeyPatch
+def test_pack_with_hold_carries_forward_prior_layers_and_refuses_missing_prior(
+    filled: Store
 ):
     """
-    Asserts that a tar larger than the largest file GitHub attaches to a
-    release is written across pieces, on a ledger row naming the bytes they
-    hold between them and how many it takes.
+    Asserts that `tidemark pack --hold <pack>` fails when no prior
+    `snapshot.json` holds that pack, and once packed, carries forward the
+    held pack's prior layer descriptors while repacking other changed packs.
     """
-    monkeypatch.setattr(Release, "largest", 64)
-    result = invoke("pack")
-    pieces = Pack.COOPS.tar.pieces({path.name for path in filled.packs.iterdir()})
-    held   = sum((filled.packs / piece).stat().st_size for piece in pieces)
+    refused = invoke("pack", "--hold", "gnss")
+    assert refused.code == 1
+    assert "cannot hold gnss" in refused.refused
 
-    assert (result.code, len(pieces) > 1) == (0, True)
-    assert f" coops.tar.zst 2 file {held:,} bytes in {len(pieces)} pieces " in (
-        result.unwrapped
-    )
+    assert invoke("pack").code == 0
+    first = SnapshotManifest.shipped()
+    assert first is not None
 
+    MidasTable().write(b"mutated-while-held")
+    (filled.root / PACKED[Pack.COOPS.asset][0]).write_bytes(b"updated-coops")
 
-def test_pack_writes_every_source_s_notice_beside_the_tars(
-    filled     : Store,
-    references : Bibliography
-):
-    """
-    Asserts that `tidemark pack` writes `Release.notice` beside the tars
-    from the declaration and the cut of each tar, and that a second pack
-    keeps it in place.
-    """
-    written = Licensing.shipped().notice(
-        references,
-        {
-            each.asset: records[0].credit.cut
-            for each, records in holders(Catalog.shipped()).items()
-        }
-    )
-    invoke("pack")
-    assert (filled.packs / Release.notice).read_text(encoding="utf-8") == written
-
-    invoke("pack")
-    assert (filled.packs / Release.notice).read_text(encoding="utf-8") == written
+    assert invoke("pack", "--hold", "gnss").code == 0
+    second = SnapshotManifest.shipped()
+    assert second is not None
+    assert second.by_title["gnss.tar.zst"] == first.by_title["gnss.tar.zst"]
+    assert second.by_title["coops.tar.zst"] != first.by_title["coops.tar.zst"]
+    assert second.digest != first.digest
 
 
 @mark.parametrize(
@@ -851,9 +864,34 @@ def test_a_pack_writes_again_only_the_tar_whose_record_reads_otherwise(
         {name for name in before if after.get(name) != before[name]}
     ) == (
         0,
-        set(changed.pieces(before))
+        set(
+            changed.pieces(before)
+        )
     )
     assert noted(result) == {pack.asset for pack in Pack} - {changed.pack.asset}
+
+
+def test_pack_writes_every_source_s_notice_beside_the_tars(
+    filled     : Store,
+    references : Bibliography
+):
+    """
+    Asserts that `tidemark pack` writes `Release.notice` beside the tars
+    from the declaration and the cut of each tar, and that a second pack
+    keeps it in place.
+    """
+    written = Licensing.shipped().notice(
+        references,
+        {
+            each.asset: records[0].credit.cut
+            for each, records in holders(Catalog.shipped()).items()
+        }
+    )
+    invoke("pack")
+    assert (filled.packs / Release.notice).read_text(encoding="utf-8") == written
+
+    invoke("pack")
+    assert (filled.packs / Release.notice).read_text(encoding="utf-8") == written
 
 
 def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store):
@@ -909,31 +947,6 @@ def test_the_bibliography_is_read_once_for_the_notice(
     assert read.call_args_list == [call(Bibliography.located())]
 
 
-def test_the_records_read_now_match_those_a_pack_wrote_until_data_changes(
-    filled: Store
-):
-    """
-    Asserts that `records` reads, without writing a tar, the record a pack
-    wrote beside each tar while `data/` stands as the pack read it, and
-    reads another for the tar holding a file once that file changes.
-    """
-    invoke("pack")
-    names   = [path.name for path in filled.packs.iterdir()]
-    written = {
-        tar: Packed.recorded(filled.packs, tar) for pack in Pack for tar in pack.tars(
-            names
-        )
-    }
-    before = records(Catalog.shipped())
-    (filled.root / PACKED[Pack.COOPS.asset][0]).write_bytes(b"changed")
-    after = records(Catalog.shipped())
-
-    assert (before, [tar.asset for tar in after if after[tar] != before[tar]]) == (
-        written,
-        [Pack.COOPS.asset]
-    )
-
-
 @mark.parametrize(
     ("named", "said"),
     [
@@ -963,6 +976,91 @@ def test_the_tar_of_an_earlier_release_refuses_a_release_it_cannot_read(
     assert not (Store.cache("repacked") / "0.4.0").exists()
 
 
+def test_the_records_read_now_match_those_a_pack_wrote_until_data_changes(
+    filled: Store
+):
+    """
+    Asserts that `records` reads, without writing a tar, the record a pack
+    wrote beside each tar while `data/` stands as the pack read it, and
+    reads another for the tar holding a file once that file changes.
+    """
+    invoke("pack")
+    names   = [path.name for path in filled.packs.iterdir()]
+    written = {
+        tar: Packed.recorded(filled.packs, tar).fingerprints
+        for pack in Pack
+        for tar in pack.tars(names)
+    }
+    before = {tar: record.fingerprints for tar, record in records(
+        Catalog.shipped()
+    ).items()}
+    (filled.root / PACKED[Pack.COOPS.asset][0]).write_bytes(b"changed")
+    after = {tar: record.fingerprints for tar, record in records(
+        Catalog.shipped()
+    ).items()}
+
+    assert (before, [tar.asset for tar in after if after[tar] != before[tar]]) == (
+        written,
+        [Pack.COOPS.asset]
+    )
+
+
+@mark.parametrize(
+    "written, problem",
+    [
+        param(None, "pins no snapshot", id="no record"),
+        param(
+            b"other parts",
+            "pins the snapshot packed beside another parts.json",
+            id = "another parts.json"
+        ),
+        param(b"parts", None, id="agreeing")
+    ]
+)
+@mark.usefixtures("pins")
+def test_a_check_of_the_pins_compares_them_with_parts_json_alone(
+    problem  : str | None,
+    recorded : Path,
+    written  : bytes | None
+):
+    """
+    Asserts that `--check` exits 1 naming `snapshot.json` where the
+    package ships none or one pinning the snapshot packed beside another
+    `parts.json`, and exits 0 printing nothing where the digest it records
+    is that of `parts.json`, reading no data.
+    """
+    recorded.write_bytes(b"parts")
+
+    if written is not None:
+        recorded.with_name("other").write_bytes(written)
+        notice = LayerDescriptor(
+            digest            = "sha256:" + "0" * 64,
+            files             = 1,
+            media_type        = NOTICE_LAYER_MEDIA_TYPE,
+            pack              = None,
+            role              = "notice",
+            size              = 1,
+            title             = Release.notice,
+            uncompressed_size = 1
+        )
+        SnapshotManifest(
+            compressed_bytes   = 1,
+            digest             = "sha256:" + "1" * 64,
+            layers             = (notice,),
+            notice             = notice,
+            parts_sha256       = Fingerprint.digest(recorded.with_name("other")),
+            uncompressed_bytes = 1
+        ).write()
+
+    result = invoke("pack", "--check")
+
+    assert (
+        result.code,
+        problem and problem in result.refused,
+        "mise run data:pack, then commit snapshot.json" in result.refused
+    ) == (int(problem is not None), problem and True, problem is not None)
+
+
 def test_the_tar_of_an_earlier_release_clears_a_piece_an_earlier_run_left(
     filled   : Store,
     released : Releasing,
@@ -979,48 +1077,6 @@ def test_the_tar_of_an_earlier_release_clears_a_piece_an_earlier_run_left(
 
     assert invoke("pack", "--release", "0.4.0").code == 0
     assert not stale.exists()
-
-
-@mark.parametrize(
-    "written, problem",
-    [
-        param(None, "pins no tars", id="no record"),
-        param(
-            b"other parts",
-            "pins the tars packed beside another parts.json",
-            id = "another parts.json"
-        ),
-        param(b"parts", None, id="agreeing")
-    ]
-)
-@mark.usefixtures("pins")
-def test_a_check_of_the_pins_compares_them_with_parts_json_alone(
-    problem  : str | None,
-    recorded : Path,
-    written  : bytes | None
-):
-    """
-    Asserts that `--check` exits 1 naming `packs.json` where the package
-    ships none or one pinning the tars packed beside another `parts.json`,
-    and exits 0 printing nothing where the digest it records is that of
-    `parts.json`, reading no data.
-    """
-    recorded.write_bytes(b"parts")
-
-    if written is not None:
-        recorded.with_name("other").write_bytes(written)
-        Packs(
-            assets = frozendict(),
-            parts  = Fingerprint.digest(recorded.with_name("other"))
-        ).write()
-
-    result = invoke("pack", "--check")
-
-    assert (
-        result.code,
-        problem and problem in result.refused,
-        "mise run data:pack, then commit packs.json" in result.refused
-    ) == (int(problem is not None), problem and True, problem is not None)
 
 
 def test_the_tar_of_an_earlier_release_is_written_again_as_the_modified_product(
@@ -1046,7 +1102,7 @@ def test_the_tar_of_an_earlier_release_is_written_again_as_the_modified_product(
 
     assert result.code == 0
     assert f"{pack.asset} 2 file" in result.unwrapped
-    assert AvisoSubset.unmodified([tar]) == []
+    assert AvisoSubset.unmodified(tar) == []
     assert (subset.directory / PART).read_bytes() == held
     assert not filled.packs.exists()
 

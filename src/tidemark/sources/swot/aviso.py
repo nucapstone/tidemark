@@ -24,12 +24,14 @@ from concurrent.futures import Executor, Future
 from contextlib         import suppress
 from datetime           import datetime
 from functools          import cache, cached_property, partial
+from hashlib            import sha256
 from io                 import BytesIO
 from netCDF4            import Dataset as File
 from numpy              import asarray, full_like, nan, ndarray
+from os                 import stat_result
 from pathlib            import Path
 from polars             import DataFrame
-from pydantic           import computed_field
+from pydantic           import BaseModel, RootModel, ValidationError, computed_field
 from pydap.handlers.dap import unpack_dap2_data
 from pydap.lib          import StreamReader
 from pydap.model        import BaseType, DatasetType
@@ -38,6 +40,7 @@ from pydap.parsers.dds  import dds_to_dataset
 from requests           import Response, Session
 from tarfile            import open as opened
 from tempfile           import TemporaryDirectory
+from time               import time_ns
 from typing             import ClassVar, Self
 from xarray             import Dataset, Variable, open_dataset
 from xml.etree.ElementTree import fromstring
@@ -48,8 +51,8 @@ from tidemark.site.citations.licenses    import DataSource, Licensing
 from tidemark.sources.credentials.logins import AvisoLogin
 from tidemark.sources.gauges.catalog     import Catalog
 from tidemark.sources.services.schemas   import Fetched
-from tidemark.sources.storage.releases   import Credit, Joined, Pack
-from tidemark.sources.storage.store      import Evidence, Fingerprint
+from tidemark.sources.storage.releases   import Credit, Pack
+from tidemark.sources.storage.store      import Evidence, Fingerprint, Stamp, Stamps, Store
 from tidemark.sources.swot.exceptions    import Truncated
 from tidemark.sources.swot.frames        import Held, Orbit, SampleSchema, Temporality
 from tidemark.sources.swot.schedule      import Schedule
@@ -57,6 +60,51 @@ from tidemark.sources.swot.schemas       import Parts, Reach, Window, bracketed
 
 THREDDS = "{http://www.unidata.ucar.edu/namespaces/thredds/InvCatalog/v1.0}"
 XLINK   = "{http://www.w3.org/1999/xlink}href"
+
+
+class DerivedStamp(
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
+    """
+    Cached verification that one Level 3 NetCDF part already carries every
+    derived variable for `coastline_digest` and `history`, keyed by `Stamp`
+    stat metadata so unchanged files avoid re-opening HDF5 on every pack.
+    """
+
+    coastline_digest: str
+    """
+    SHA-256 digest of the coastline file the part was verified against.
+    """
+
+    history: str
+    """
+    Modification notice recorded in the part's `history` attribute.
+    """
+
+    stamp: Stamp
+    """
+    Stat fingerprint of the NetCDF file when verified.
+    """
+
+    def holds(
+        self,
+        stat             : stat_result,
+        *,
+        coastline_digest : str,
+        history          : str
+    ) -> bool:
+        """
+        Checks whether this cached verification still applies to `stat`,
+        `coastline_digest`, and `history`.
+        """
+        return (
+            self.coastline_digest == coastline_digest
+            and self.history      == history
+            and self.stamp.holds(stat)
+        )
 
 
 class Thredds(Fetched):
@@ -452,6 +500,96 @@ class AvisoPass(Thredds):
         ).isel(num_lines=slice(None if found.lines else 0))
 
 
+class DerivedStamps(RootModel[frozendict[str, DerivedStamp]]):
+    """
+    Per-directory stamp cache of verified Level 3 parts kept under
+    `.cache/derived/`, outside `data/` and every packed archive.
+    """
+
+    def holds(
+        self,
+        path             : Path,
+        stat             : stat_result,
+        *,
+        coastline_digest : str,
+        history          : str
+    ) -> bool:
+        """
+        Checks whether `path` is already stamped as derived for
+        `coastline_digest` and `history`.
+        """
+        return (entry := self.root.get(path.name)) is not None and entry.holds(
+            stat,
+            coastline_digest = coastline_digest,
+            history          = history
+        )
+
+    @staticmethod
+    def path(directory: Path) -> Path:
+        """
+        Locates the stamp cache file for `directory` under
+        `.cache/derived/`.
+        """
+        return Store.cache(
+            "derived"
+        ) / f"{sha256(str(directory.resolve()).encode()).hexdigest()}.json"
+
+    @classmethod
+    def read(cls, directory: Path) -> Self:
+        """
+        Reads cached derivation stamps for `directory`, or empty if absent
+        or unreadable.
+        """
+        try:
+            return cls.model_validate_json(cls.path(directory).read_bytes())
+        except (FileNotFoundError, ValidationError):
+            return cls(frozendict())
+
+    def stamped(
+        self,
+        directory        : Path,
+        verified         : Mapping[Path, stat_result],
+        *,
+        coastline_digest : str,
+        history          : str
+    ):
+        """
+        Persists derivation stamps for settled verified files in
+        `directory`, dropping entries for removed files.
+        """
+        settled = time_ns() - Stamps.settling
+        added   = {
+            path.name: DerivedStamp(
+                coastline_digest = coastline_digest,
+                history          = history,
+                stamp            = Stamp(
+                    changed  = stat.st_ctime_ns,
+                    digest   = coastline_digest,
+                    inode    = stat.st_ino,
+                    modified = stat.st_mtime_ns,
+                    size     = stat.st_size
+                )
+            )
+            for path, stat in verified.items()
+            if stat.st_mtime_ns < settled
+        }
+        if not added:
+            return
+
+        kept = self.path(directory)
+        kept.parent.mkdir(exist_ok=True, parents=True)
+        held = {
+            name: entry
+            for name, entry in self.root.items()
+            if (directory / name).is_file()
+        }
+        with Store.replacing(kept) as partial:
+            partial.write_text(
+                type(self)(held | added).model_dump_json(),
+                encoding = "utf-8"
+            )
+
+
 class AvisoSubset(Parts):
     """
     What a fetch of the Level 3 Unsmoothed product keeps, written as the
@@ -719,40 +857,57 @@ class AvisoSubset(Parts):
         Lists each part the directory holds that `derived` has yet to add
         to from `coastline`, which lacks what `added` names, read another
         coastline, or states another wording of what `declared` modified.
+        Verified parts are cached in `DerivedStamps` so unchanged NetCDF
+        files are not reopened on subsequent packs.
         """
-        digest = Fingerprint.digest(coastline.held())
+        digest   = Fingerprint.digest(coastline.held())
+        history  = self.declared.modified
+        stamps   = DerivedStamps.read(self.directory)
+        lacking  = []
+        verified = {}
 
-        def stale(path: Path) -> bool:
-            """
-            Reads whether the part at `path` lacks what `added` names, read
-            another coastline, or states another wording of what `declared`
-            modified.
-            """
+        for path in self.passes:
+            stat = path.stat()
+            if stamps.holds(path, stat, coastline_digest=digest, history=history):
+                continue
+
             with self.opened(path) as part:
-                return (
+                is_stale = (
                     self.plain(part)
                     or part.coastline_digest != digest
-                    or part.history          != self.declared.modified
+                    or part.history          != history
                 )
 
-        return [path for path in self.passes if stale(path)]
+            if is_stale:
+                lacking.append(path)
+            else:
+                verified[path] = stat
+
+        stamps.stamped(
+            self.directory,
+            verified,
+            coastline_digest = digest,
+            history          = history
+        )
+
+        return lacking
 
     @classmethod
-    def unmodified(cls, tar: Iterable[Path]) -> list[str]:
+    def unmodified(cls, tar: Path) -> list[str]:
         """
-        Reads the tar, or its pieces in order, as one stream, as
-        `Release.unpacked` reads one, for each part a release would carry
-        as the fetch cut it, lacking what `added` names or holding what
-        `dropped` names.
+        Reads the Zstandard tar archive at `tar` for each part a release
+        would carry as the fetch cut it, lacking what `added` names or
+        holding what `dropped` names.
+
+        Args:
+            tar: Path to a single `.tar.zst` Level 3 archive.
 
         Returns:
             The name each such part holds in the tar.
         """
         lacking = []
 
-        with Joined(path.open("rb") for path in tar) as stream, ZstdFile(
-            stream
-        ) as whole:
+        with tar.open("rb") as stream, ZstdFile(stream) as whole:
             with opened(fileobj=whole, mode="r|") as members:
                 for member in members:
                     if member.name.endswith(".nc"):

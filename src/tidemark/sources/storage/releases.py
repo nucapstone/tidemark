@@ -26,11 +26,12 @@ from io                import RawIOBase
 from itertools         import chain, count, repeat, takewhile
 from more_itertools    import map_reduce, partition
 from operator          import attrgetter
-from os                import replace
+from os                import chmod, replace
 from packaging.version import InvalidVersion, Version
 from pathlib           import Path
 from pydantic          import AwareDatetime, BaseModel, Field, TypeAdapter, ValidationError
 from re                import escape, fullmatch
+from requests          import Response
 from rich.table        import Table
 from rich.text         import Text
 from shlex             import join, split
@@ -45,8 +46,23 @@ from tidemark.site.docs.outputs          import Document
 from tidemark.site.identity.terminal     import Status, Unit, indented
 from tidemark.sources.services.schemas   import Fetched
 from tidemark.sources.storage.exceptions import Unseeded
-from tidemark.sources.storage.shipped    import Shipped, Worktrees
-from tidemark.sources.storage.store      import Fingerprint, Store
+from tidemark.sources.storage.oci        import (
+    OciPuller, SnapshotManifest, link_or_copy
+)
+from tidemark.sources.storage.shipped import Shipped, Worktrees
+from tidemark.sources.storage.store   import Fingerprint, Store
+
+CALVAL_CYCLE = 400
+"""
+First cycle number belonging to SWOT's frozen CalVal phase, whose parts
+are bundled into one `calval` archive per pack.
+"""
+
+SCIENCE_DECADE = 10
+"""
+Number of science cycles grouped into each settled decade archive (such as
+`001-010`, `011-020`) once a newer decade has begun.
+"""
 
 
 class Asset(BaseModel, extra="ignore", frozen=True):
@@ -279,10 +295,12 @@ class Pack(StrEnum):
     def pattern(self) -> str:
         """
         Spells the regular expression the name of each file of each tar of
-        the pack matches whole, capturing the cycle of a cycle's tar, such
-        as `012` in `swot-unsmoothed-012.tar.zst.1`.
+        the pack matches whole, capturing the segment of a segmented SWOT
+        tar (`012`, `001-010`, or `calval`).
         """
-        return rf"{escape(self)}(?:-(\d+))?\.tar\.zst(?:\.\d+)?"
+        if self.cycled:
+            return rf"{escape(self)}(?:-(\d+(?:-\d+)?|calval))?\.tar\.zst(?:\.\d+)?"
+        return rf"{escape(self)}\.tar\.zst(?:\.\d+)?"
 
     @property
     def pooled(self) -> bool:
@@ -438,6 +456,37 @@ class Pack(StrEnum):
             names no record.
         """
         try:
+            snapshot = (
+                SnapshotManifest.shipped()
+                if release is None
+                else SnapshotManifest.at(release.tag)
+            )
+            if snapshot is not None and (layers := snapshot.pack_layers([self])):
+                instant = datetime.now(UTC) if release is None else release.published
+                if not (wanted := lagging(instant)):
+                    return None
+
+                puller   = OciPuller()
+                blobs, _ = puller.pull_layers(
+                    layers,
+                    registry   = snapshot.registry,
+                    repository = snapshot.repository
+                )
+                root = Store().root
+                root.mkdir(exist_ok=True, parents=True)
+                with TemporaryDirectory(dir=root, prefix=".seed-") as staging:
+                    staged = Path(staging)
+                    for layer in layers:
+                        puller.unpack_layer(blobs[layer.title], staged)
+                    taken = take(wanted, staged)
+
+                named = (
+                    f"snapshot {snapshot.digest[:19]}"
+                    if release is None
+                    else release.named
+                )
+                return Seeded(pack=self, release=named, taken=taken)
+
             if release is None:
                 release = Release.carrying(self)
             elif not release.carries(self):
@@ -453,6 +502,38 @@ class Pack(StrEnum):
 
         return Seeded(pack=self, release=release.named, taken=taken)
 
+    @classmethod
+    def segment_for(cls, cycle: str, *, settled_through: int = 0) -> str:
+        """
+        Maps a three-digit SWOT cycle string to its archive segment,
+        bundling frozen CalVal cycles (`cycle >= 400`) under `calval`,
+        grouping settled 10-cycle science decades (`1 <= cycle <=
+        settled_through`) under `NNN-MMM` (such as `001-010`), and keeping
+        active science cycles under their own three-digit cycle number.
+        """
+        number = int(cycle)
+        if number >= CALVAL_CYCLE:
+            return "calval"
+        if 1 <= number <= settled_through:
+            start = (number - 1) // SCIENCE_DECADE * SCIENCE_DECADE + 1
+            return f"{start:03d}-{start + SCIENCE_DECADE - 1:03d}"
+        return cycle
+
+    @classmethod
+    def settled_through(cls, cycles: Iterable[int]) -> int:
+        """
+        Computes the highest science cycle belonging to a completed 10-cycle
+        decade below the latest science cycle present in `cycles` (for
+        example `10` when cycle `12` is present, `50` when cycle `52` is
+        present, and `0` while only cycles `1`–`10` exist).
+        """
+        latest = max((c for c in cycles if 1 <= c < CALVAL_CYCLE), default=0)
+        return (
+            (latest - 1) // SCIENCE_DECADE * SCIENCE_DECADE
+            if latest > SCIENCE_DECADE
+            else 0
+        )
+
     def tars(self, names: Collection[str]) -> list[Tar]:
         """
         Picks out of `names` each tar of the pack it holds whole or in
@@ -466,7 +547,9 @@ class Pack(StrEnum):
             {
                 found[1]
                 for name in names
-                if (found := fullmatch(self.pattern, name)) and found[1]
+                if (found := fullmatch(self.pattern, name))
+                and found.lastindex
+                and found[1]
             }
         )
 
@@ -477,14 +560,101 @@ class Pack(StrEnum):
         ]
 
 
+class WrittenTar(
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
+    """
+    Measurements captured in one pass while writing a Zstandard tar archive,
+    recording both compressed and uncompressed byte counts plus SHA-256 so
+    incremental packs never decompress unchanged archives.
+    """
+
+    digest: str
+    """
+    SHA-256 digest of the compressed archive prefixed with `sha256:`.
+    """
+
+    files: int
+    """
+    Number of files packed into the archive.
+    """
+
+    path: Path
+    """
+    Path of the written `.tar.zst` archive.
+    """
+
+    size: int
+    """
+    Compressed archive size in bytes.
+    """
+
+    uncompressed_size: int
+    """
+    Exact uncompressed tar stream length in bytes.
+    """
+
+
+class _CountingWriter(RawIOBase):
+    """
+    Thin writable stream wrapper counting exact uncompressed tar bytes
+    passing into the Zstandard compressor.
+    """
+
+    def __init__(self, target: BinaryIO | RawIOBase):
+        super().__init__()
+        self._target = target
+        self.written = 0
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, data: Buffer) -> int:
+        view = memoryview(data).cast("B")
+        self._target.write(view)
+        self.written += view.nbytes
+        return view.nbytes
+
+
+class _HashingWriter(RawIOBase):
+    """
+    Thin writable stream wrapper hashing compressed bytes on the fly as they
+    are written to disk.
+    """
+
+    def __init__(self, target: BinaryIO):
+        super().__init__()
+        self._target = target
+        self.hashed  = sha256()
+        self.written = 0
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, data: Buffer) -> int:
+        view = memoryview(data).cast("B")
+        self._target.write(view)
+        self.hashed.update(view)
+        self.written += view.nbytes
+        return view.nbytes
+
+
 class Tar(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     One tar a release spans for a pack, holding each file under its path
     below `data/`. A pack travels in its own tar, and a SWOT pack also in
-    one tar for each cycle, holding that cycle's parts, so a cycle's tar
-    changes only where a pass of that cycle arrives or its source revises
-    it, while the pack's own tar holds the file's manifest and its record
-    of revisions.
+    one tar per segment (one per science cycle and one `calval` archive for
+    frozen CalVal cycles at or above cycle 400), while the pack's own tar
+    holds the file's manifest and its record of revisions.
+    """
+
+    ldm_threshold: ClassVar[int] = 16 * 1024 * 1024
+    """
+    Minimum uncompressed tar size in bytes (16 MiB) at which Zstandard
+    long-distance matching is enabled.
     """
 
     pack: Pack
@@ -494,16 +664,17 @@ class Tar(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
 
     cycle: str | None = None
     """
-    The cycle whose parts the tar holds, in the three digits the product
-    spells it with, or none for the pack's own tar.
+    The segment whose parts the tar holds (such as `012` for a science
+    cycle or `calval` for frozen CalVal cycles), or none for the pack's
+    own tar.
     """
 
     @property
     def asset(self) -> str:
         """
-        Names the file the tar is attached to a release as, such as
-        `coops.tar.zst` or `swot-unsmoothed-012.tar.zst`, and the name each
-        of its pieces extends.
+        Names the file the tar is attached to a release as, such
+        as `coops.tar.zst`, `swot-unsmoothed-012.tar.zst`, or
+        `swot-expert-calval.tar.zst`.
         """
         return f"{self.pack}-{self.cycle}.tar.zst" if self.cycle else self.pack.asset
 
@@ -514,6 +685,13 @@ class Tar(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
         such as `coops.json`.
         """
         return f"{self.asset.removesuffix('.tar.zst')}.json"
+
+    @property
+    def segment(self) -> str | None:
+        """
+        Reads the bucket-agnostic segment identifier for this tar.
+        """
+        return self.cycle
 
     @staticmethod
     def dated(entry: TarInfo, staged: str) -> TarInfo:
@@ -527,10 +705,9 @@ class Tar(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
     def held(self, sizes: Mapping[str, int]) -> bool:
         """
         Reads whether the files `sizes` names, beside how many bytes each
-        holds, carry the whole tar, as the tar itself or as pieces each
-        holding as many bytes as a release file allows but the last, which
-        holds fewer, since `write` fills each piece to that size before it
-        opens the next.
+        holds, carry the whole tar, as the tar itself or as legacy 1.x
+        pieces each holding as many bytes as a release file allowed but
+        the last.
         """
         pieces = self.pieces(sizes)
 
@@ -560,10 +737,9 @@ class Tar(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
 
     def pieces(self, names: Collection[str]) -> list[str]:
         """
-        Picks out of `names` the files a release or `data/packs/` carries
-        the tar in, the tar itself where `names` holds it and otherwise each
-        piece `write` numbers, such as `swot-unsmoothed.tar.zst.1`, from the
-        first up to the first number `names` lacks.
+        Picks out of `names` the files carrying the tar, the tar itself
+        where `names` holds it and otherwise each legacy 1.x numbered piece
+        from `.1` up to the first number `names` lacks.
 
         Returns:
             The files in the order the tar reads back from them, and none
@@ -587,38 +763,90 @@ class Tar(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
         root      : Path
     ) -> list[Path]:
         """
-        Packs `files` into the tar named `asset` in `directory`, each
-        under its path below `root` and in the order of those paths. A tar
-        reaching the 2 GiB GitHub allows a release file is written across
-        numbered pieces, as `Pieces` sets out. The tar's zstd frame closes
-        on the checksum of its content, which `Release.unpacked` reads.
+        Packs `files` into one atomic Zstandard tar named `asset` in
+        `directory`, each under its path below `root` and in sorted order.
 
         Returns:
-            The tar, or its pieces in order.
+            A one-element list holding the written `.tar.zst` archive path.
+        """
+        return [self.write_measured(files, directory=directory, root=root).path]
+
+    def write_measured(
+        self,
+        files     : Iterable[Path],
+        *,
+        directory : Path,
+        root      : Path
+    ) -> WrittenTar:
+        """
+        Packs `files` into one atomic Zstandard tar named `asset` in
+        `directory`, counting exact uncompressed tar bytes and hashing the
+        compressed output in a single pass.
+
+        Args:
+            files: Paths to include in the archive.
+            directory: Target directory receiving the `.tar.zst` file.
+            root: Root directory subtracted from each file path inside the
+                  tar.
+
+        Returns:
+            `WrittenTar` recording path, digest, sizes, and file count.
         """
         directory.mkdir(exist_ok=True, parents=True)
+        ordered   = sorted(files)
+        raw_bytes = sum(path.stat().st_size + 512 for path in ordered) + 1024
+        target    = directory / self.asset
 
-        with Pieces(path=directory / self.asset, size=Release.largest) as written:
-            # Level 10 packs the ERDDAP gauges 12% smaller than zstd's default of 3,
-            # and a 2^27-byte window is the largest zstd's default reader opens.
-            with opened(
-                fileobj = written,
-                mode    = "w:zst",
-                options = {
-                    CompressionParameter.checksum_flag                 : True,
-                    CompressionParameter.compression_level             : 10,
-                    CompressionParameter.enable_long_distance_matching : True,
-                    CompressionParameter.window_log: 27
-                }
-            ) as tar:
-                for file in sorted(files):
-                    tar.add(
-                        file,
-                        arcname = file.relative_to(root),
-                        filter  = self.normalized
-                    )
+        with Store.replacing(target) as partial:
+            with partial.open("wb") as sink:
+                hasher = _HashingWriter(sink)
+                with ZstdFile(
+                    hasher,
+                    mode    = "w",
+                    options = self.zstd_options(raw_bytes)
+                ) as compressed:
+                    counter = _CountingWriter(compressed)
+                    with opened(fileobj=counter, mode="w|") as tar:
+                        for file in ordered:
+                            tar.add(
+                                file,
+                                arcname = file.relative_to(root),
+                                filter  = self.normalized
+                            )
 
-        return written.paths
+        return WrittenTar(
+            digest            = f"sha256:{hasher.hashed.hexdigest()}",
+            files             = len(ordered),
+            path              = target,
+            size              = hasher.written,
+            uncompressed_size = counter.written
+        )
+
+    @classmethod
+    def zstd_options(cls, raw_bytes: int) -> dict[CompressionParameter, int | bool]:
+        """
+        Builds optimal Zstandard compression parameters for an archive
+        of `raw_bytes` uncompressed bytes: level 3 with frame checksum,
+        a window clamped to `[10, 27]` bits matching archive size, and
+        long-distance matching enabled only at or above 16 MiB.
+
+        Args:
+            raw_bytes: Estimated uncompressed tar byte size.
+
+        Returns:
+            Mapping of `CompressionParameter` values for `ZstdFile`.
+        """
+        window_log = (
+            min(27, max(10, (raw_bytes - 1).bit_length())) if raw_bytes > 1 else 10
+        )
+
+        return {
+            CompressionParameter.checksum_flag                 : True,
+            CompressionParameter.compression_level             : 3,
+            CompressionParameter.enable_long_distance_matching :
+                raw_bytes >= cls.ldm_threshold,
+            CompressionParameter.window_log: window_log
+        }
 
 
 class Rebuild(StrEnum):
@@ -670,9 +898,11 @@ class Rebuild(StrEnum):
 class Packed(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     What `tidemark pack` packed one tar from, the fingerprint of the files
-    of each record the tar holds, which it writes beside the tar once the
-    tar is whole, as the file `Tar.packed` names, and reads back on the next
-    pack, writing the tar again only where the data files differ.
+    of each record the tar holds beside the archive's SHA-256 and byte
+    sizes, which it writes beside the tar once the tar is whole, as the
+    file `Tar.packed` names, and reads back on the next pack, writing the
+    tar again only where the data files differ or the archive fails SHA-256
+    verification.
     """
 
     fingerprints: frozendict[str, Fingerprint]
@@ -681,24 +911,88 @@ class Packed(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     record's directory below `data/`.
     """
 
+    digest: str | None = None
+    """
+    SHA-256 digest of the packed `.tar.zst` archive (`sha256:<hex>`), when
+    recorded by `write_measured`.
+    """
+
+    file_count: int | None = None
+    """
+    Number of files packed into the archive.
+    """
+
+    size: int | None = None
+    """
+    Compressed archive size in bytes.
+    """
+
+    uncompressed_size: int | None = None
+    """
+    Exact uncompressed tar byte count, avoiding decompression on incremental
+    packs.
+    """
+
+    @property
+    def hexdigest(self) -> str | None:
+        """
+        Reads the hexadecimal SHA-256 digest without its `sha256:` prefix.
+        """
+        return self.digest.removeprefix("sha256:") if self.digest else None
+
     def kept(self, directory: Path, tar: Tar) -> list[Path]:
         """
-        Locates `tar` in `directory`, which a pack keeps where the record
-        of what it was packed from reads the same as this one and the tar is
-        whole, as `Tar.held` reads the sizes of the files beside it.
+        Locates `tar` in `directory`, which a pack keeps where the recorded
+        fingerprints match `self.fingerprints` and the archive verifies by
+        SHA-256 (or legacy piece sizes where no digest was recorded).
 
         Returns:
-            The tar, or its pieces in order, and none where `recorded` reads
-            no record or one reading otherwise, or the tar is not whole.
+            The tar path (or legacy pieces in order), and none where missing,
+            stale, or corrupted.
         """
-        if Packed.recorded(directory, tar) != self:
+        recorded = Packed.recorded(directory, tar)
+        if recorded is None or recorded.fingerprints != self.fingerprints:
+            return []
+
+        if recorded.hexdigest is not None:
+            path = directory / tar.asset
+            if path.is_file() and Fingerprint.digest(path) == recorded.hexdigest:
+                return [path]
             return []
 
         sizes = {path.name: path.stat().st_size for path in directory.iterdir()}
-
         return (
             [directory / name for name in tar.pieces(sizes)] if tar.held(sizes) else []
         )
+
+    def kept_record(self, directory: Path, tar: Tar) -> tuple[Path, Self] | None:
+        """
+        Verifies whether `directory` holds an up-to-date, SHA-256-verified
+        single-file archive for `tar` with complete size metadata so
+        incremental `pack` can reuse it without decompressing.
+
+        Args:
+            directory: Directory holding packed archives and JSON sidecars.
+            tar: Archive descriptor to verify.
+
+        Returns:
+            `(archive_path, recorded_packed)` when valid, or `None`.
+        """
+        recorded = Packed.recorded(directory, tar)
+        if (
+            recorded                 is None
+            or recorded.fingerprints != self.fingerprints
+            or recorded.hexdigest    is None
+            or recorded.size         is None
+            or recorded.uncompressed_size is None
+        ):
+            return None
+
+        path = directory / tar.asset
+        if not path.is_file() or Fingerprint.digest(path) != recorded.hexdigest:
+            return None
+
+        return path, recorded
 
     @classmethod
     def recorded(cls, directory: Path, tar: Tar) -> Self | None:
@@ -715,15 +1009,30 @@ class Packed(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         except (FileNotFoundError, ValidationError):
             return None
 
+    def with_written(self, written: WrittenTar) -> Self:
+        """
+        Returns a copy populated with the archive digest, sizes, and file
+        count measured by `Tar.write_measured`.
+        """
+        return self.model_copy(
+            update = {
+                "digest"            : written.digest,
+                "file_count"        : written.files,
+                "size"              : written.size,
+                "uncompressed_size" : written.uncompressed_size
+            }
+        )
+
     def write(self, directory: Path, tar: Tar):
         """
         Writes the record into `directory` as the JSON file `Tar.packed`
         names for `tar`.
         """
-        (directory / tar.packed).write_text(
-            self.model_dump_json(indent=2) + "\n",
-            encoding = "utf-8"
-        )
+        with Store.replacing(directory / tar.packed) as partial:
+            partial.write_text(
+                self.model_dump_json(indent=2) + "\n",
+                encoding = "utf-8"
+            )
 
 
 class Pin(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -753,9 +1062,14 @@ class Pin(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
     @property
     def held(self) -> bool:
         """
-        Reads whether the file `kept` locates exists, at its size.
+        Reads whether the file `kept` locates exists at its size and
+        verifies against its pinned SHA-256 digest.
         """
-        return self.kept.is_file() and self.kept.stat().st_size == self.size
+        return (
+            self.kept.is_file()
+            and self.kept.stat().st_size      == self.size
+            and Fingerprint.digest(self.kept) == self.hexdigest
+        )
 
     @property
     def hexdigest(self) -> str:
@@ -858,17 +1172,17 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     def cache(self, directory: Path):
         """
-        Links each file the record pins from `directory` into
-        `Release.cache`, under its digest in hexadecimal, wherever the cache
-        holds no file of that digest and size yet.
+        Links or copies each file the record pins from `directory` into
+        `Release.cache`, under its digest in hexadecimal, sealed read-only
+        at `0o444`, wherever the cache holds no verified file of that
+        digest.
         """
         cache = Release.cache()
         cache.mkdir(exist_ok=True, parents=True)
 
         for name, pin in self.assets.items():
             if not pin.held:
-                (kept := cache / pin.hexdigest).unlink(missing_ok=True)
-                kept.hardlink_to(directory / name)
+                link_or_copy(directory / name, cache / pin.hexdigest, mode=0o444)
 
     @classmethod
     def checked_out(cls) -> list[Self]:
@@ -1107,41 +1421,53 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     def unmatched(self, directory: Path, records: Mapping[Tar, Packed]) -> list[str]:
         """
         Names each tar the record pins or `records` gives whose `Packed`
-        record in `directory`, as `tidemark pack` wrote it beside the tar,
-        reads otherwise than `records` gives it, whose pieces there hash
-        to other digests than the record pins, as `Fingerprint.read` hashes
-        them, or that one of the two lacks, so a tar packed from files other
-        than those `records` fingerprints is named.
+        record in `directory` has differing fingerprints, whose files there
+        hash to other digests than the record pins, or that one of the
+        two lacks, plus `NOTICE.md` when missing or mismatched against its
+        pinned digest.
 
         Returns:
-            Each such tar by the name it is attached as, in order of the
-            names.
+            Each unmatched asset name in sorted order.
         """
         pieces = {
             tar: tar.pieces(self.assets) for pack in Pack for tar in pack.tars(
                 self.assets
             )
         }
-        digests = Fingerprint.read(
-            directory,
-            [
-                path
-                for names in pieces.values()
-                for name in names
-                if (path := directory / name).is_file()
-            ]
-        ).digests
+        paths = [
+            path
+            for names in pieces.values()
+            for name in names
+            if (path := directory / name).is_file()
+        ]
+        if (
+            Release.notice in self.assets
+            and (notice_path := directory / Release.notice).is_file()
+        ):
+            paths.append(notice_path)
 
-        return sorted(
+        digests = Fingerprint.read(directory, paths).digests
+        bad     = {
             tar.asset
             for tar in pieces.keys() | records.keys()
             if tar not in pieces
             or tar not in records
-            or Packed.recorded(directory, tar) != records[tar]
+            or (
+                (recorded := Packed.recorded(directory, tar)) is None
+                or recorded.fingerprints != records[tar].fingerprints
+            )
             or any(
                 digests.get(name) != self.assets[name].hexdigest for name in pieces[tar]
             )
-        )
+        }
+
+        if (
+            Release.notice in self.assets
+            and digests.get(Release.notice) != self.assets[Release.notice].hexdigest
+        ):
+            bad.add(Release.notice)
+
+        return sorted(bad)
 
     def write(self):
         """
@@ -1351,8 +1677,64 @@ class Release(BaseModel, extra="ignore", frozen=True):
                     "--pattern",
                     asset.name
                 )
-                asset.check(Fingerprint.digest(Path(landing, asset.name)))
-                Path(landing, asset.name).replace(kept)
+                downloaded = Path(landing, asset.name)
+                asset.check(Fingerprint.digest(downloaded))
+                chmod(downloaded, 0o444)
+                downloaded.replace(kept)
+
+        return kept
+
+    @classmethod
+    def download_anonymous(cls, asset: Asset, tag: str) -> Path:
+        """
+        Downloads a historical 1.x GitHub
+        Release asset anonymously over HTTPS from
+        `https://github.com/<repo>/releases/download/<tag>/<name>`,
+        verifying its SHA-256 digest and sealing it read-only (`0o444`) in
+        `Release.cache` without requiring `gh` authentication.
+
+        Args:
+            asset: Asset metadata carrying its expected SHA-256 digest.
+            tag: Historical release tag such as `1.4.0`.
+
+        Returns:
+            Path to the cached, verified asset file.
+
+        Raises:
+            Unseeded: When download fails or the digest mismatches.
+        """
+        cache = cls.cache()
+        cache.mkdir(exist_ok=True, parents=True)
+        kept = cache / (asset.hexdigest or asset.name)
+
+        if kept.is_file() and Fingerprint.digest(kept) == asset.hexdigest:
+            return kept
+
+        url = (
+            f"https://github.com/{cls.repository()}/releases/download/"
+            f"{tag}/{asset.name}"
+        )
+        try:
+            with TemporaryDirectory(dir=cache, prefix=".download-") as landing:
+                downloaded = Path(landing, asset.name)
+
+                def save(response: Response):
+
+                    with response, downloaded.open("wb") as sink:
+                        for chunk in response.iter_content(chunk_size=1024 * 1024):
+                            if chunk:
+                                sink.write(chunk)
+
+                Fetched.answered(url, read=save, stream=True)
+                asset.check(Fingerprint.digest(downloaded))
+                chmod(downloaded, 0o444)
+                downloaded.replace(kept)
+        except Unseeded:
+            raise
+        except Exception as error:
+            raise Unseeded(
+                f"could not download {asset.name} from release {tag} ({error})"
+            ) from error
 
         return kept
 
@@ -1394,7 +1776,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
         each piece reads to its end and is checked there.
         """
         with (
-            Joined(TarPiece(*piece) for piece in pieces) as stream,
+            _Joined(TarPiece(*piece) for piece in pieces) as stream,
             ZstdFile(stream) as whole
         ):
             with opened(fileobj=whole, mode="r|") as tar:
@@ -1551,9 +1933,9 @@ class Release(BaseModel, extra="ignore", frozen=True):
         if (pins := Packs.at(self.tag)) is not None and pack.matching(pins.assets):
             return pins.tars(pack, self.tag)
 
-        tars = pack.tars(self.carried)
-
-        if any(tar.cycle for tar in tars):
+        if pins is None and any(
+            tar.cycle for each in Pack for tar in each.tars(self.carried)
+        ):
             raise Unseeded(
                 f"{self.named}, spans tars of {pack.asset} that only the packs.json "
                 "at its tag names, which this clone lacks. Run git fetch --tags"
@@ -1561,7 +1943,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
         return [
             [(self.carried[name], self.tag) for name in tar.pieces(self.carried)]
-            for tar in tars
+            for tar in pack.tars(self.carried)
         ]
 
     @classmethod
@@ -1671,11 +2053,10 @@ class Release(BaseModel, extra="ignore", frozen=True):
             yield staged
 
 
-class Joined(RawIOBase):
+class _Joined(RawIOBase):
     """
-    A stream reading each stream `pieces` yields in turn as one, such as
-    each file `Pieces` wrote a tar across, opened in order, closing each
-    once it is read to its end.
+    Read-only legacy 1.x stream helper concatenating multi-piece GitHub
+    Release tar pieces in order, closing each once exhausted.
     """
 
     def __init__(self, pieces: Iterator[BinaryIO | RawIOBase]):
@@ -1810,6 +2191,7 @@ class TarPiece(RawIOBase):
 
         if self.written is not None:
             self.written.close()
+            chmod(self.written.name, 0o444)
             Path(self.written.name).replace(self.kept)
 
     def readable(self) -> bool:
@@ -1837,71 +2219,6 @@ class TarPiece(RawIOBase):
             self.end()
 
         return read
-
-
-class Pieces(RawIOBase):
-    """
-    A stream written across numbered files beside `path`, `<name>.1` and on,
-    each holding at most `size` bytes, where a stream filling one file alone
-    is renamed to `path` once it closes.
-    """
-
-    def __init__(self, *, path: Path, size: int):
-        """
-        Opens the stream, which creates no file before the first bytes
-        arrive.
-        """
-        super().__init__()
-        self.filled             = 0
-        self.path               = path
-        self.paths : list[Path] = []
-        self.piece : BinaryIO | None = None
-        self.size = size
-
-    def close(self):
-        """
-        Closes the piece being written and renames a lone piece to `path`.
-        """
-        if not self.closed:
-            if self.piece is not None:
-                self.piece.close()
-            if len(self.paths) == 1:
-                self.paths = [self.paths[0].replace(self.path)]
-
-        super().close()
-
-    def writable(self) -> bool:
-        """
-        Reads whether the stream takes writes, which it always does.
-        """
-        return True
-
-    def write(self, data: Buffer) -> int:
-        """
-        Writes `data` to the piece being written, opening the next piece
-        wherever the current one holds `size` bytes.
-
-        Returns:
-            How many bytes it wrote, which is every byte of `data`.
-        """
-        view    = memoryview(data).cast("B")
-        written = 0
-
-        while written < view.nbytes:
-            if self.piece is None or self.filled == self.size:
-                if self.piece is not None:
-                    self.piece.close()
-                self.paths.append(
-                    self.path.with_name(f"{self.path.name}.{len(self.paths) + 1}")
-                )
-                self.piece  = self.paths[-1].open("wb")
-                self.filled = 0
-
-            taken        = view[written : written + self.size - self.filled]
-            self.filled += self.piece.write(taken)
-            written     += len(taken)
-
-        return written
 
 
 class Seeded(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
