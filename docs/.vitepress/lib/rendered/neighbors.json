@@ -1050,15 +1050,15 @@
         },
         {
             "correlation"    : 0.0,
-            "deviation"      : 82.9,
+            "deviation"      : 95.2,
             "end"            : "2026-12-14",
             "gap"            : 299.3,
             "hours"          : 1952,
             "label"          : "Lindsey Brook, Rockland",
-            "median"         : -277.5,
+            "median"         : -248.8,
             "neighbor"       : "brown_tide_ME_RPL",
             "neighbor_label" : "Rockland Public Landing, Rockland",
-            "passes"         : 9,
+            "passes"         : 10,
             "side"           : "whole",
             "start"          : "2026-09-19",
             "station"        : "brown_tide_ME_RLB"
