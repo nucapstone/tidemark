@@ -1,8 +1,8 @@
-import { Lighting }                         from '@tidemark/kit/chrome'
-import { fixed, fmt }                       from '@tidemark/kit/drawing'
-import { useDriven }                        from '@tidemark/kit/motion'
-import { tv }                                      from 'tailwind-variants/lite'
-import { type VNode, defineComponent, ref, watch } from 'vue'
+import { Lighting }                                     from '@tidemark/kit/chrome'
+import { fixed, fmt }                                   from '@tidemark/kit/drawing'
+import { useDriven }                                    from '@tidemark/kit/motion'
+import { tv }                                           from 'tailwind-variants/lite'
+import { type VNode, defineComponent, ref, watchEffect } from 'vue'
 
 import { driving }                              from '../../../../lib/shared/drawing/frames.ts'
 import { heroStrip }                            from '../../../../lib/shared/front/strip/hero.ts'
@@ -74,7 +74,7 @@ const strip = heroStrip()
  * the plate laying the sheer surface across it, whose drawing fades out short
  * of the first place the pass reads, so every place stands at full strength,
  * and the key in the default theme's home column, which First Soundings, the
- * data cards, and the team below it stand in, its tiles five abreast where the
+ * pier, and the team below it stand in, its tiles five abreast where the
  * window has room for them and the three lengths above the pass's two where it
  * runs narrower. While a reader points at an entry, every mark the key names
  * but that entry's dims, as the catalog's map dims a gauge, and the water,
@@ -136,9 +136,9 @@ const Plate = defineComponent({
   setup(props) {
     const face = ref<HTMLElement>()
     useDriven(() => face.value && driving(window, painting(face.value)), face)
-    watch([face, () => props.lit], ([plate, lit]) => {
-      for (const mark of plate?.querySelectorAll<SVGElement>('[data-entry]') ?? []) {
-        mark.toggleAttribute('data-dim', dims(mark, lit))
+    watchEffect(() => {
+      for (const mark of face.value?.querySelectorAll<SVGElement>('[data-entry]') ?? []) {
+        mark.toggleAttribute('data-dim', dims(mark, props.lit))
       }
     })
     return (): VNode => <div innerHTML={props.drawn} ref={face} />

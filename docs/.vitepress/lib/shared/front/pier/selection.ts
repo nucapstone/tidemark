@@ -7,6 +7,43 @@ import { passNamed }   from '../../findings/traces.ts'
 import type { Layout } from './layout.ts'
 import * as pier       from './passes.ts'
 
+/** Allow a little fingertip movement, measured in screen pixels at every plot scale. */
+const SLACK = 6
+
+/**
+ * Let the browser scroll freely. Only a primary press released within the
+ * plot without a drag picks a pass, even if a drag returns to its start.
+ */
+function tapsOn(layout: Ref<Layout>, slider: Slider) {
+  let start: PointerEvent | undefined
+  const cancel = (): void => { start = undefined }
+  const moved  = (event: PointerEvent): void => {
+    if (start && (event.pointerId !== start.pointerId
+      || Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > SLACK)) cancel()
+  }
+  const point = (event: PointerEvent) => {
+    const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect()
+    const shown  = layout.value
+    const x      = (event.clientX - bounds.left) * shown.across / bounds.width
+    const y      = (event.clientY - bounds.top) * (shown.foot + 28) / bounds.height
+    if (x >= shown.start && x <= shown.right && y >= shown.top && y <= shown.foot) return [x, y] as const
+  }
+  return {
+    onPointercancel : cancel,
+    onPointerdown   : (event: PointerEvent) => {
+      start = event.button === 0 && event.isPrimary && point(event) ? event : undefined
+    },
+    onPointerleave : cancel,
+    onPointermove  : moved,
+    onPointerup    : (event: PointerEvent) => {
+      moved(event)
+      const end = start && point(event)
+      cancel()
+      if (end) slider.setValue(layout.value.nearest(end))
+    }
+  }
+}
+
 /**
  * A band preview waits for a resting pointer. A deliberate selection
  * takes priority over a preview until the reader clears it.
@@ -32,19 +69,10 @@ export function useSelection(layout: Ref<Layout>) {
     max         : pier.PLACED.length - 1,
     min         : 0,
     orientation : 'vertical',
-    pans        : true,
     valueText   : at => {
       const { trace } = pier.PLACED[at]!
       return [passNamed(trace), ...pier.readoutOf(trace).slice(1)].join(', ')
-    },
-    fromPointer : event => {
-      const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect()
-      const shown  = layout.value
-      return shown.nearest([
-        (event.clientX - bounds.left) * shown.across / bounds.width,
-        (event.clientY - bounds.top) * (shown.foot + 28) / bounds.height
-      ])
     }
   })
-  return { band, choose, clear, hover, leave, pass, preview, slider }
+  return { band, choose, clear, hover, leave, pass, preview, slider, taps: tapsOn(layout, slider) }
 }

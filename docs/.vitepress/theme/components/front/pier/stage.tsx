@@ -8,9 +8,6 @@ import { tideOf }                  from '../../../../lib/shared/front/pier/tide.
 import { craftOf }                 from './instruments.tsx'
 import { type Station, stationOf } from './station.tsx'
 
-const REVEALS = [
-  '', 'motion-safe:animate-pier-lower', 'motion-safe:animate-pier-upper', 'motion-safe:animate-pier-high'
-]
 const WASH = [
   'motion-safe:animate-pier-band-0', 'motion-safe:animate-pier-band-1',
   'motion-safe:animate-pier-band-2', 'motion-safe:animate-pier-band-3'
@@ -125,12 +122,12 @@ function readings(layout: Layout, id: string, active: number | undefined, pass: 
           })}
         </g>
       )}
-      {PLACED.map(({ band, rise, trace }, i) => {
+      {PLACED.map(({ band, ebb, rise, trace }, i) => {
         const [cx, cy] = dots[i]!
         const level    = y(trace.level)
         return (
-          <g class={[!still && REVEALS[band], still && active !== band && pass === undefined && 'opacity-80']}
-            style={{ '--tm-pier-rise': rise }}>
+          <g class={[!still && 'motion-safe:pier-reading', still && active !== band && pass === undefined && 'opacity-80']}
+            style={{ '--tm-pier-ebb': ebb, '--tm-pier-rise': rise }}>
             <path class='pen-apricot-shown stroke-1.25 opacity-70' d={svg.plumb(cx, cy, level)} />
             <path class='pen-deep stroke-1.75' d={svg.level(level, cx - 3, cx + 3)} />
             <circle class={['origin-center fill-pier-dot stroke-raised stroke-1 transform-fill', !still && 'motion-safe:animate-pier-land']}
@@ -209,6 +206,7 @@ export function stageOf(layout: Layout, id: string, active?: number, pass?: numb
       </g>
       {readings(layout, id, active, pass, still)}
       {ticksOf(layout)}
+      <rect class='cursor-crosshair fill-transparent' height={height} width={right - start} x={start} y={layout.top} />
     </svg>
   )
 }

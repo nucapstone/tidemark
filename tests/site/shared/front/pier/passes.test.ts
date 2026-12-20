@@ -1,3 +1,5 @@
+import { hash } from 'node:crypto'
+
 import { describe, expect, it } from 'vitest'
 
 import * as found   from '../../../../../docs/.vitepress/lib/shared/findings/traces.ts'
@@ -9,6 +11,11 @@ const KEPT = found.tracesAt(found.PORTLAND).filter(trace => !trace.screened)
 const DOTS = pier.PLACED
 
 describe('the water at Maine State Pier', () => {
+  it('preserves the checked hourly extremes and the order of both neighboring readings at NOAA 8418150', () => {
+    const rows = Object.entries(water).toSorted(([a], [b]) => a.localeCompare(b))
+    expect(hash('sha256', JSON.stringify(rows))).toBe('5c8f3a0e85dc2f46fc7eefaef722172251e72ce18743c8cf62cb313d03c88fd2')
+  })
+
   it('pairs the hourly observations with exactly the retained passes by UTC minute', () => {
     expect(Object.keys(water).toSorted()).toStrictEqual(KEPT.map(trace => trace.time).toSorted())
     expect(DOTS.map(item => item.trace).toSorted((a, b) => a.time.localeCompare(b.time))).toStrictEqual(KEPT)

@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { PAUSES }               from '@tidemark/kit/drawing'
-import { mount }                from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
-import { h }                    from 'vue'
+import { PAUSES }                    from '@tidemark/kit/drawing'
+import { mount }                     from '@vue/test-utils'
+import { describe, expect, vi }      from 'vitest'
+import { createSSRApp, h, nextTick } from 'vue'
+import { renderToString }            from 'vue/server-renderer'
 
 import { layoutOf }                                           from '../../../../../../docs/.vitepress/lib/shared/front/pier/layout.ts'
 import * as pier                                              from '../../../../../../docs/.vitepress/lib/shared/front/pier/passes.ts'
@@ -40,8 +41,46 @@ describe('Portland at Maine State Pier', () => {
       [Number(dot.attributes('cx')), Number(dot.attributes('cy'))])).toStrictEqual(layout.dots)
     expect(plot.get('[stroke-dasharray]').attributes('d')).toContain(` ${layout.y(0)} H`)
     expect(plot.findAll('ellipse.pier-wake')).toHaveLength(2 * pier.PLACED.length)
-    expect(plot.findAll('[class*="animate-pier-high"]')).toHaveLength(pier.BANDS[3]!.count)
     expect(overfineOn(widget)).toStrictEqual([])
+  })
+})
+
+describe('the tide at Maine State Pier', () => {
+  test('fades every dot with its returning ripple in exact reverse gauge order', () => {
+    const plot = mount(Pier).get('[role=slider] svg')
+    const dots = plot.findAll('circle.transform-fill.fill-pier-dot')
+    const ebb  = dots.map(({ element }, i) => {
+      const group = element.parentElement!
+      expect(group.classList.contains('motion-safe:pier-reading')).toBe(true)
+      const rise = Number(group.style.getPropertyValue('--tm-pier-rise'))
+      const fade = Number(group.style.getPropertyValue('--tm-pier-ebb'))
+      expect([rise, fade]).toStrictEqual([pier.PLACED[i]!.rise, pier.PLACED[i]!.ebb])
+      return { fade, i }
+    })
+    expect(ebb.toSorted((a, b) => a.fade - b.fade).map(dot => dot.i)).toStrictEqual(pier.PLACED.map((_, i) => i).toReversed())
+  })
+
+  test('hydrates the playing figure before applying reduced motion and disabling Reset', async () => {
+    const container = document.createElement('div')
+    container.innerHTML = await renderToString(h(Pier))
+    const button = container.querySelector('button')!
+    expect(button.textContent).toBe('Hold')
+    expect(button.disabled).toBe(false)
+    await asking('reduce')
+    const warn  = vi.spyOn(console, 'warn')
+    const error = vi.spyOn(console, 'error')
+    const app   = createSSRApp(Pier)
+    app.mount(container)
+    try {
+      await nextTick()
+      expect(warn).not.toHaveBeenCalled()
+      expect(error).not.toHaveBeenCalled()
+      expect(container.querySelector('button')).toBe(button)
+      expect(button.textContent).toBe('Reset')
+      expect(button.disabled).toBe(true)
+    } finally {
+      app.unmount()
+    }
   })
 })
 
@@ -76,7 +115,7 @@ describe('the four elevation bands', () => {
     expect(widget.find('.pier-wake').exists()).toBe(true)
     await band.trigger('mouseenter')
     await after(PAUSES.hold)
-    expect(widget.find('.pier-wake').exists()).toBe(false)
+    expect(widget.get('[role=slider] .invisible').find('.pier-wake').exists()).toBe(true)
     expect(band.attributes('aria-pressed')).toBe('false')
     await band.trigger('click')
     await band.trigger('mouseleave')
@@ -84,6 +123,28 @@ describe('the four elevation bands', () => {
     expect(toggle.text()).toBe('Resume')
     await band.trigger('click')
     expect(widget.find('.pier-wake').exists()).toBe(true)
+  })
+})
+
+describe('a held tide', () => {
+  test('keeps the same paused animations throughout a band preview and on exit', async () => {
+    const widget = mount(Pier)
+    const band   = widget.get('[aria-pressed]')
+    await widget.get('button').trigger('click')
+    const running = (): Element[] => widget.findAll('[class*="animate-pier-"], [class*="pier-reading"]').map(node => node.element)
+    const held    = running()
+    expect(held.length).toBeGreaterThan(pier.PLACED.length)
+    await band.trigger('mouseenter')
+    await after(PAUSES.hold)
+    expect(widget.get('figure').classes()).toContain('pier-held')
+    expect(widget.findAll('[role=slider] svg')).toHaveLength(2)
+    expect(running()).toHaveLength(held.length)
+    expect(running().every((node, i) => node === held[i])).toBe(true)
+    await band.trigger('mouseleave')
+    expect(widget.find('[role=slider] .invisible').exists()).toBe(false)
+    expect(widget.get('button').text()).toBe('Play')
+    expect(running()).toHaveLength(held.length)
+    expect(running().every((node, i) => node === held[i])).toBe(true)
   })
 })
 
@@ -98,8 +159,10 @@ describe('inspecting a Portland pass', () => {
       height: (layout.foot + 28) * 2, width: layout.across * 2, x: 5, y: 10
     }))
     const [x, y] = layout.dots[10]!
-    await group.trigger('pointerdown', { button: 0, clientX: 5 + 2 * x, clientY: 10 + 2 * y })
-    await group.trigger('pointerup')
+    const click = { button: 0, clientX: 5 + 2 * x, clientY: 10 + 2 * y, isPrimary: true, pointerType: 'mouse' }
+    await group.trigger('pointerdown', click)
+    expect(widget.get('button').text()).toBe('Hold')
+    await group.trigger('pointerup', click)
     expect(group.attributes('aria-valuenow')).toBe('10')
     expect(widget.findAll('[aria-live] span').map(part => part.text())).toStrictEqual(pier.readoutOf(pier.PLACED[10]!.trace))
     await group.trigger('keydown', { key: 'ArrowUp' })
@@ -114,7 +177,52 @@ describe('inspecting a Portland pass', () => {
     expect(widget.findAll('[aria-pressed=true]')).toHaveLength(0)
     expect(widget.get('button').text()).toBe('Hold')
   })
+})
 
+describe('touching the plot', () => {
+  test('ignores the timber pier, margins, and scroll gestures while accepting a touch tap on the plot', async () => {
+    const resize = resizing()
+    const widget = mount(Pier)
+    await resize(390)
+    const group  = widget.get('[role=slider]')
+    const layout = layoutOf(390)
+    vi.spyOn(group.element, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({
+      height: layout.foot + 28, width: layout.across
+    }))
+    const [clientX, clientY] = layout.dots[20]!
+    const touch = (type: string, change: PointerEventInit = {}): void => {
+      group.element.dispatchEvent(new PointerEvent(type, {
+        button: 0, clientX, clientY, isPrimary: true, pointerId: 1, pointerType: 'touch', ...change
+      }))
+    }
+    for (const change of [
+      { clientX: layout.pier }, { clientX: layout.right + 1 }, { clientY: layout.top - 1 },
+      { clientY: layout.foot + 1 }, { button: 2 }, { isPrimary: false }
+    ]) {
+      touch('pointerdown', change)
+      touch('pointerup', change)
+    }
+    for (const event of ['pointermove', 'pointercancel', 'pointerleave']) {
+      touch('pointerdown')
+      touch(event, { clientY: clientY - 40 })
+      touch('pointerup')
+    }
+    touch('pointerdown')
+    touch('pointerup', { pointerId: 2 })
+    touch('pointerdown')
+    touch('pointerup', { clientY: clientY - 40 })
+    await nextTick()
+    expect(widget.get('button').text()).toBe('Hold')
+    expect(widget.find('[aria-live] span').exists()).toBe(false)
+    touch('pointerdown')
+    touch('pointermove', { clientY: clientY + 2 })
+    touch('pointerup')
+    await nextTick()
+    expect(group.attributes('aria-valuenow')).toBe('20')
+  })
+})
+
+describe('motion preferences', () => {
   test('keeps the full plot and selection controls with reduced motion or the site paused', async () => {
     const widget = mount(Pier)
     await holding()

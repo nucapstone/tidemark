@@ -61,6 +61,13 @@
   inherits : true;
 }
 
+/* The fraction of a tide since this reading appeared. */
+@property --tm-pier-age {
+  syntax        : '<number>';
+  inherits      : false;
+  initial-value : 0;
+}
+
 @theme {
   --color-pier-barnacle : light-dark(color-mix(in srgb, var(--tm-ground-lift) var(--tm-share-34), transparent),
                           color-mix(in srgb, var(--tm-cashmere) var(--tm-share-22), transparent));
@@ -117,15 +124,11 @@
   --animate-pier-flash     : pier-flash var(--tm-pier-tide) var(--tm-glide) calc(var(--tm-pier-rise) * var(--tm-pier-tide))
                             infinite;
   --animate-pier-flood     : pier-flood var(--tm-pier-tide) var(--tm-sine) infinite;
-  --animate-pier-high      : pier-high var(--tm-pier-tide) var(--tm-sine)
-                            calc(var(--tm-pier-rise) * var(--tm-pier-tide)) infinite;
-  --animate-pier-lower     : pier-lower var(--tm-pier-tide) var(--tm-sine)
-                            calc(var(--tm-pier-rise) * var(--tm-pier-tide)) infinite;
-  --animate-pier-upper     : pier-upper var(--tm-pier-tide) var(--tm-sine)
-                            calc(var(--tm-pier-rise) * var(--tm-pier-tide)) infinite;
   --animate-pier-land      : pier-land var(--tm-pier-tide) var(--tm-glide) calc(var(--tm-pier-rise) * var(--tm-pier-tide))
                             infinite;
   --animate-pier-ping      : pier-ping var(--tm-pier-beat) var(--tm-ease-steady) infinite;
+  --animate-pier-reading   : pier-reading var(--tm-pier-tide) var(--tm-ease-steady)
+                            calc(var(--tm-pier-rise) * var(--tm-pier-tide)) infinite;
   --animate-pier-return    : pier-spread var(--tm-pier-tide) var(--tm-ease-steady)
                             calc(var(--tm-pier-ebb) * var(--tm-pier-tide)) infinite;
   --animate-pier-ring      : pier-ring var(--tm-pier-beat) var(--tm-glide) infinite;
@@ -267,19 +270,9 @@
     }
   }
 
-  @keyframes pier-lower {
-    0%, 79%, 100% { opacity : var(--tm-pier-quiet); }
-    1%, 73%       { opacity : var(--tm-opacity-100); }
-  }
-
-  @keyframes pier-upper {
-    0%, 52%, 100% { opacity : var(--tm-pier-quiet); }
-    1%, 46%       { opacity : var(--tm-opacity-100); }
-  }
-
-  @keyframes pier-high {
-    0%, 24%, 100% { opacity : var(--tm-pier-quiet); }
-    1%, 18%       { opacity : var(--tm-opacity-100); }
+  @keyframes pier-reading {
+    from { --tm-pier-age : 0; }
+    to   { --tm-pier-age : 1; }
   }
 
   @keyframes pier-land {
@@ -347,6 +340,18 @@
 
 @utility pier-held {
   & [class] { animation-play-state : paused; }
+}
+
+/* Brighten over 1% of the cycle. Fade from the return ripple over 6%, or by the next rise
+   for a low pass that spends less time than that above the water. */
+@utility pier-reading {
+  @apply animate-pier-reading;
+
+  --tm-pier-span : calc(var(--tm-pier-ebb) - var(--tm-pier-rise));
+  --tm-pier-fade : min(0.06, 1 - var(--tm-pier-span));
+  --tm-pier-lit  : clamp(0, min(var(--tm-pier-age) / 0.01,
+                   1 - (var(--tm-pier-age) - var(--tm-pier-span)) / var(--tm-pier-fade)), 1);
+  opacity        : calc(var(--tm-pier-quiet) + (100% - var(--tm-pier-quiet)) * var(--tm-pier-lit));
 }
 
 @utility pier-mono {

@@ -1,14 +1,14 @@
 import { percent }                                           from '@tidemark/kit/drawing'
 import { useMotion }                                         from '@tidemark/kit/motion'
-import { usePreferredReducedMotion }                         from '@vueuse/core'
+import { useMounted, usePreferredReducedMotion }             from '@vueuse/core'
 import { type VNode, computed, defineComponent, ref, useId } from 'vue'
 
-import { centimeters, figure } from '../../../../lib/shared/common/lengths.ts'
-import { type Tier, layoutOf } from '../../../../lib/shared/front/pier/layout.ts'
-import * as pier               from '../../../../lib/shared/front/pier/passes.ts'
-import { useSelection }        from '../../../../lib/shared/front/pier/selection.ts'
-import { useColumn }           from '../../../shared/drawn.tsx'
-import { stageOf }             from './stage.tsx'
+import { centimeters, figure }              from '../../../../lib/shared/common/lengths.ts'
+import { type Layout, type Tier, layoutOf } from '../../../../lib/shared/front/pier/layout.ts'
+import * as pier                            from '../../../../lib/shared/front/pier/passes.ts'
+import { useSelection }                     from '../../../../lib/shared/front/pier/selection.ts'
+import { useColumn }                        from '../../../shared/drawn.tsx'
+import { stageOf }                          from './stage.tsx'
 
 const BARS = [
   'motion-safe:animate-pier-bar-0', 'motion-safe:animate-pier-bar-1',
@@ -93,6 +93,30 @@ function heading(narrow: boolean, still: boolean, selected: boolean, held: boole
   )
 }
 
+/**
+ * Keep the tide mounted under the static view. Hiding it without changing
+ * its animations lets every mark resume at the instant the reader held it.
+ */
+function basinOf(
+  shown  : Layout,
+  id     : string,
+  tide   : VNode,
+  active : number | undefined,
+  { pass, slider, taps }: ReturnType<typeof useSelection>
+): VNode {
+  return (
+    <div class='min-w-0 pier-basin rounded-8 border border-solid border-toronto-shown/30'>
+      <div class='relative rounded-8 select-none focus-visible:focus-ring' {...slider.thumb} {...taps}>
+        <div class={active === undefined ? '' : 'invisible'}>{tide}</div>
+        {active !== undefined && (
+          <div class='absolute inset-0'>{stageOf(shown, `${id}-still`, active, pass.value)}</div>
+        )}
+      </div>
+      {legend(shown.tier === 'narrow')}
+    </div>
+  )
+}
+
 /** Each button selects the same band in the well and on the plot. */
 function railOf(
   tier     : Tier,
@@ -108,8 +132,10 @@ function railOf(
           aria-pressed={selected === i} class={[
             'grid min-w-0 cursor-pointer gap-5 rounded-8 border border-solid text-left pier-mono text-ink focus-visible:focus-ring',
             narrow ? 'px-8 py-7 text-9.5 tracking-0.04' : 'px-11 py-9',
-            i === (active ?? pier.RESTING) ? 'border-apricot-shown/70 bg-apricot-shown/12' : 'border-toronto-shown/30 bg-raised/60',
-            active === undefined && BARS[i]
+            BARS[i],
+            active === undefined
+              ? i === pier.RESTING ? 'border-apricot-shown/70 bg-apricot-shown/12' : 'border-toronto-shown/30 bg-raised/60'
+              : i === active ? 'border-apricot-shown/70! bg-apricot-shown/12!' : 'border-toronto-shown/30! bg-raised/60!'
           ]}
           onClick={() => { choose(i) }} onMouseenter={() => { preview.start(i) }} onMouseleave={leave} type='button'>
           {meterOf(row, narrow)}
@@ -120,7 +146,7 @@ function railOf(
 }
 
 /**
- * The front page's comparison at Maine State Pier. A press picks the
+ * The front page's comparison at Maine State Pier. A tap in the plot picks the
  * nearest dot. The slider steps through every pass by gauge height, so
  * even overlapping observations remain available from the keyboard.
  */
@@ -131,11 +157,13 @@ export const Pier = defineComponent({
     const { across, box } = useColumn()
     const layout          = computed(() => layoutOf(across.value))
     const id              = useId()
+    const tide            = computed(() => stageOf(layout.value, id))
     const { paused }      = useMotion()
+    const mounted         = useMounted()
     const reduced         = usePreferredReducedMotion()
     const held            = ref(false)
     const selection       = useSelection(layout)
-    const { band, clear, hover, pass, slider } = selection
+    const { band, clear, hover, pass } = selection
 
     return (): VNode => {
       const shown    = layout.value
@@ -143,7 +171,7 @@ export const Pier = defineComponent({
       const picked   = pass.value === undefined ? undefined : pier.PLACED[pass.value]
       const selected = picked?.band ?? band.value
       const active   = selected ?? hover.value
-      const still    = paused.value || reduced.value === 'reduce'
+      const still    = mounted.value && (paused.value || reduced.value === 'reduce')
       const toggle   = (): void => {
         held.value = selected === undefined && !held.value
         clear()
@@ -152,15 +180,10 @@ export const Pier = defineComponent({
         <div class='tr' ref={box}>
           <figure aria-label='SWOT and NOAA water heights at Maine State Pier' class={[
             'mx-0 mt-24 mb-0 grid min-w-0 gap-12 tm-bubble pier-figure',
-            narrow ? 'p-13' : 'px-18 py-16', (held.value || paused.value) && 'pier-held'
+            narrow ? 'p-13' : 'px-18 py-16', (held.value || still || active !== undefined) && 'pier-held'
           ]}>
             {heading(narrow, still, selected !== undefined, held.value, toggle)}
-            <div class='min-w-0 pier-basin rounded-8 border border-solid border-toronto-shown/30'>
-              <div class='cursor-crosshair rounded-8 select-none focus-visible:focus-ring' {...slider.track} {...slider.thumb}>
-                {stageOf(shown, id, active, pass.value)}
-              </div>
-              {legend(narrow)}
-            </div>
+            {basinOf(shown, id, tide.value, active, selection)}
             <div aria-live='polite' class={['flex flex-wrap items-center justify-center gap-x-12 gap-y-4 pier-mono', narrow ? 'min-h-36' : 'min-h-20']}>
               {picked
                 ? pier.readoutOf(picked.trace).map((text, i) => (
