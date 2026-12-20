@@ -39,6 +39,7 @@ from shutil            import copytree, ignore_patterns
 from subprocess        import PIPE, Popen, run
 from tarfile           import ReadError, TarInfo, data_filter, open as opened
 from tempfile          import TemporaryDirectory
+from threading         import Event, Thread, Timer
 from typing            import BinaryIO, ClassVar, IO, Self
 from urllib.parse      import urlparse
 
@@ -527,7 +528,11 @@ class Pack(StrEnum):
                 with TemporaryDirectory(dir=root, prefix=".seed-") as staging:
                     staged = Path(staging)
                     for layer in layers:
-                        puller.unpack_layer(blobs[layer.title], staged)
+                        paths = puller.unpack_layer(blobs[layer.title], staged)
+                        if not paths or len(paths) != layer.files:
+                            raise Unseeded(
+                                f"Incorrect extracted inventory for {layer.title}"
+                            )
                     taken = take(wanted, staged)
 
                 named = (
@@ -2050,6 +2055,11 @@ class Release(BaseModel, extra="ignore", frozen=True):
             Unseeded: When the tar cannot be read, as `unpacked` sets out.
         """
         with self.unpacked(pack, root) as staged:
+            if not any(
+                path.name != Credit.path and path.is_file(follow_symlinks=False)
+                for path in staged.rglob("*")
+            ):
+                raise Unseeded(f"No files extracted for {pack}")
             self.placed(root, staged)
 
     def served(self, pack: Pack) -> int:
@@ -2330,10 +2340,19 @@ class TarPiece(RawIOBase):
             return
 
         self.kept.parent.mkdir(exist_ok=True, parents=True)
-        self.process = Release.streamed(asset, tag)
+        self.diagnostics  = bytearray()
+        self.expired      = Event()
+        self.process      = Release.streamed(asset, tag)
+        self.reader       = Thread(daemon=True, target=self.drain)
+        self.timer        = Timer(self.deadline, self.timeout)
+        self.timer.daemon = True
+        self.timer.start()
+        self.reader.start()
         self.source  = self.process.stdout
         self.landing = TemporaryDirectory(dir=self.kept.parent, prefix=".download-")
         self.written = Path(self.landing.name, asset.name).open("wb")
+
+    deadline: ClassVar[float] = 900
 
     def close(self):
         """
@@ -2345,14 +2364,24 @@ class TarPiece(RawIOBase):
                 self.source.close()
 
             if self.process is not None:
+                self.timer.cancel()
                 self.process.kill()
                 self.process.wait()
+                self.reader.join()
                 self.process.stderr.close()
             if self.written is not None:
                 self.written.close()
                 self.landing.cleanup()
 
         super().close()
+
+    def drain(self):
+        """
+        Consume stderr concurrently, retaining a bounded diagnostic tail.
+        """
+        while chunk := self.process.stderr.read(65536):
+            self.diagnostics.extend(chunk)
+            del self.diagnostics[:-65536]
 
     def end(self):
         """
@@ -2368,9 +2397,18 @@ class TarPiece(RawIOBase):
                       seed downloads it, and one a worktree's own cache
                       keeps named by its path and left in place.
         """
-        if self.process is not None and (status := self.process.wait()):
-            refused = Release.refusal(self.process.stderr.read().decode(), status)
-            raise Unseeded(f"{refused} downloading {self.asset.name}")
+        if self.process is not None:
+            status = self.process.wait()
+            self.timer.cancel()
+            self.reader.join()
+            if self.expired.is_set():
+                raise Unseeded(f"Timed out downloading {self.asset.name}")
+            if status:
+                refused = Release.refusal(
+                    self.diagnostics.decode(errors="replace"),
+                    status
+                )
+                raise Unseeded(f"{refused} downloading {self.asset.name}")
 
         try:
             self.asset.check(self.hashed.hexdigest())
@@ -2412,6 +2450,13 @@ class TarPiece(RawIOBase):
             self.end()
 
         return read
+
+    def timeout(self):
+        """
+        Interrupt a stalled stdout read as well as a stalled wait.
+        """
+        self.expired.set()
+        self.process.kill()
 
 
 class Seeded(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

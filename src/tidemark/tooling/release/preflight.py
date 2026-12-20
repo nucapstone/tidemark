@@ -614,7 +614,7 @@ def run_preflight(
         missing   = [
             layer.title
             for layer in snapshot.layers
-            if not oci_store.has_blob(layer.hexdigest, verify=False)
+            if not oci_store.has_blob(layer.hexdigest)
         ]
         conditions.append(
             Condition(

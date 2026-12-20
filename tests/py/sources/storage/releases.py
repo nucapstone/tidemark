@@ -243,6 +243,7 @@ def test_a_cache_keeps_each_pinned_file_under_its_digest_once(
     short.write_bytes(b"coo")
     assert pinned.missing(names) == names
 
+    (tmp_path / "packs" / "coops.tar.zst").chmod(0o444)
     pinned.cache(tmp_path / "packs")
 
     assert pinned.missing(names) == []
@@ -1728,8 +1729,8 @@ def test_caching_a_pinned_file_leaves_a_worktree_copy_of_another_size(
 ):
     """
     Asserts that caching a pinned file a worktree's own cache keeps at
-    another size links the file into the shared cache and leaves the
-    worktree's copy as it was.
+    another size copies the writable file into the shared cache and leaves
+    the worktree's copy as it was.
     """
     (directory := tmp_path / "packs").mkdir()
     (directory / Pack.COOPS.asset).write_bytes(b"tar")
@@ -1742,10 +1743,11 @@ def test_caching_a_pinned_file_leaves_a_worktree_copy_of_another_size(
         parts = "0" * 64
     ).cache(directory)
 
-    assert (
-        (worktrees["shared"] / ("1" * 64)).stat().st_ino,
-        stale.read_bytes()
-    ) == ((directory / Pack.COOPS.asset).stat().st_ino, b"other")
+    cached = worktrees["shared"] / ("1" * 64)
+    assert not cached.samefile(directory / Pack.COOPS.asset)
+    assert cached.stat().st_mode & 0o777 == 0o444
+    assert cached.read_bytes() == b"tar"
+    assert stale.read_bytes() == b"other"
 
 
 @fixture

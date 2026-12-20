@@ -7,6 +7,7 @@ run.
 """
 
 from asyncio            import create_subprocess_exec, gather, run as awaited
+from collections        import Counter
 from collections.abc    import Collection, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from enum               import StrEnum, auto
@@ -14,7 +15,7 @@ from errno              import EADDRINUSE
 from filecmp            import cmpfiles
 from itertools          import repeat
 from json               import dumps, loads
-from os                 import chmod, environ, pathsep, replace
+from os                 import chmod, environ, pathsep
 from packaging.version  import InvalidVersion, Version
 from pathlib            import Path
 from polars             import read_parquet
@@ -31,6 +32,7 @@ from threading          import Event
 from typing             import ClassVar, Literal, Self
 
 from tidemark.sources.services.schemas   import Fetched
+from tidemark.sources.storage.atomic     import refreshing, version
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci        import (
     LayerDescriptor, OciLayout, OciPuller, SnapshotManifest
@@ -38,6 +40,7 @@ from tidemark.sources.storage.oci        import (
 from tidemark.sources.storage.releases import Pack, Release
 from tidemark.sources.storage.shipped  import Shipped
 from tidemark.sources.storage.store    import Fingerprint, Store
+from tidemark.sources.swot.origins     import Origins
 from tidemark.sources.swot.schemas     import Parts
 from tidemark.tooling.repo.clones      import Clone
 
@@ -101,6 +104,11 @@ class SeededRecord(
     Snapshot index digest (or release tag / staging fingerprint) seeded.
     """
 
+    inventory: frozendict[str, str] = frozendict()
+    """
+    The SHA-256 digest of each file relative to the store.
+    """
+
     packs: tuple[str, ...] = ()
     """
     Sorted pack names already unpacked into the replay's `store/`.
@@ -112,6 +120,32 @@ class SeededRecord(
         `digest`.
         """
         return self.digest == digest and set(required).issubset(self.packs)
+
+    @staticmethod
+    def inspect(store: Path) -> frozendict[str, str]:
+        """
+        Identify every extracted regular file and reject links in the store.
+        """
+        if not store.is_dir(follow_symlinks=False):
+            raise Unseeded(f"Missing replay store {store}")
+        inventory = {}
+        for path in store.rglob("*"):
+            if path.is_dir(follow_symlinks=False):
+                continue
+            if not path.is_file(follow_symlinks=False):
+                raise Unseeded(f"Unexpected replay file {path}")
+            inventory[path.relative_to(store).as_posix()] = Fingerprint.digest(path)
+        return frozendict(inventory)
+
+    def intact(self, store: Path) -> bool:
+        """
+        A receipt alone cannot establish coverage after files change or
+        disappear.
+        """
+        try:
+            return bool(self.inventory) and self.inspect(store) == self.inventory
+        except (Unseeded, OSError):
+            return False
 
     @classmethod
     def read(cls, path: Path) -> Self | None:
@@ -347,17 +381,16 @@ class SiteIndex(
         """
         Lists every non-hidden file under `root` in sorted POSIX path order.
         """
-        return sorted(
-            (
-                path
-                for path in root.rglob("*")
-                if path.is_file()
-                and not any(
-                    part.startswith(".") for part in path.relative_to(root).parts
-                )
-            ),
-            key = lambda path: path.relative_to(root).as_posix()
-        )
+        paths  = []
+        errors = []
+        for directory, folders, names in root.walk(on_error=errors.append):
+            folders[:] = [name for name in folders if not name.startswith(".")]
+            paths.extend(directory / name for name in names if not name.startswith("."))
+        if errors:
+            raise OSError(
+                f"Cannot list site: {', '.join(str(error) for error in errors)}"
+            )
+        return sorted(paths)
 
     @classmethod
     def build(cls, site_dir: Path) -> Self:
@@ -371,16 +404,29 @@ class SiteIndex(
             Populated `SiteIndex`.
         """
         paths = cls._visible_files(site_dir)
-        with ThreadPoolExecutor() as threads:
-            digests = list(threads.map(Fingerprint.digest, paths))
+        def measured(path: Path) -> SiteIndexEntry | None:
+            """
+            Bind size and hash to the same readable file.
+            """
+            try:
+                before = path.stat()
+                digest = Fingerprint.digest(path)
+                if version(before) == version(path.stat()):
+                    return SiteIndexEntry(sha256=digest, size=before.st_size)
+            except OSError:
+                return None
+            return None
 
-        entries = {
-            path.relative_to(site_dir).as_posix(): SiteIndexEntry(
-                sha256 = digest,
-                size   = path.stat().st_size
+        with ThreadPoolExecutor() as threads:
+            entries = dict(
+                zip(
+                    (path.relative_to(site_dir).as_posix() for path in paths),
+                    threads.map(measured, paths),
+                    strict = True
+                )
             )
-            for path, digest in zip(paths, digests, strict=True)
-        }
+        if errors := [name for name, entry in entries.items() if entry is None]:
+            raise OSError(f"Unreadable or vanished files: {', '.join(errors)}")
         visuals_path = site_dir / "visuals.json"
         visuals      = (
             loads(visuals_path.read_text(encoding="utf-8"))
@@ -501,19 +547,18 @@ class Compared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         files = {
             side: {
                 path.relative_to(root).as_posix()
-                for path in root.rglob("*")
-                if path.is_file() and not any(
-                    part.startswith(".") for part in path.relative_to(root).parts
-                )
+                for path in SiteIndex._visible_files(root)
             }
             for side, root in roots.items()
         }
-        same, differ, _ = cmpfiles(
+        same, differ, errors = cmpfiles(
             released,
             rebuilt,
             sorted(files["released"] & files["rebuilt"]),
             shallow = False
         )
+        if errors:
+            raise OSError(f"Unreadable or vanished files: {', '.join(sorted(errors))}")
         weighed = {
             side: loads((root / "visuals.json").read_text(encoding="utf-8"))
             if (root / "visuals.json").is_file() else {}
@@ -768,9 +813,9 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     @property
     def seeded_path(self) -> Path:
         """
-        Locates `seeded.json` beside the clone.
+        Locates `seeded.json` beside the verified store.
         """
-        return self.directory / "seeded.json"
+        return self.directory / "seed" / "seeded.json"
 
     @property
     def selected_packs(self) -> tuple[Pack, ...]:
@@ -801,7 +846,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Locates the `data/` every pack of the tag unpacks into, which a
         later seed of the tag lays into its clone as `lay` lays it.
         """
-        return self.directory / "store"
+        return self.seeded_path.parent / "store"
 
     @property
     def unfed(self) -> int:
@@ -946,38 +991,31 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         anonymously from GHCR via `OciPuller`), enforcing disk preflight and
         incremental `seeded.json` tracking.
         """
-        pack_names = [str(pack) for pack in packs]
-        prior      = SeededRecord.read(self.seeded_path)
+        SnapshotManifest.unique_titles(snapshot.layers)
+        pack_names = {str(pack) for pack in packs}
+        if missing := pack_names - {layer.pack for layer in snapshot.pack_layers()}:
+            raise Unseeded(f"Missing requested packs: {', '.join(sorted(missing))}")
+        prior   = SeededRecord.read(self.seeded_path)
+        already = set()
+        if prior and prior.digest == snapshot.digest and prior.intact(self.store):
+            expected = Counter()
+            for layer in snapshot.pack_layers(prior.packs):
+                expected[layer.pack] += layer.files
+            owners = Counter(map(Origins._owner, prior.inventory))
+            if set(owners) == set(prior.packs) and owners == expected:
+                already.update(prior.packs)
 
-        if (
-            prior is not None
-            and prior.covers(snapshot.digest, pack_names)
-            and self.store.is_dir()
-        ):
-            self.lay()
-            self.trim()
-            return 0
-
-        same_store = (
-            prior            is not None
-            and prior.digest     == snapshot.digest
-            and self.store.is_dir()
-        )
-        already      = set(prior.packs) if same_store else set()
-        needed_packs = [name for name in pack_names if name not in already]
+        needed_packs = sorted(pack_names - already)
         layers       = snapshot.pack_layers(needed_packs)
-
         if layers:
             self.directory.mkdir(exist_ok=True, parents=True)
             self.check_disk_space(
                 sum(layer.uncompressed_size for layer in layers),
                 self.directory
             )
-
             if self.source is not None:
                 blobs = {
-                    layer.title: self._resolve_staging_blob(layer)
-                    for layer in layers
+                    layer.title: self._resolve_staging_blob(layer) for layer in layers
                 }
             else:
                 blobs, _ = OciPuller().pull_layers(
@@ -987,24 +1025,35 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     repository = snapshot.repository
                 )
 
-            if already and self.store.is_dir():
+            with refreshing(self.seeded_path.parent, keep=bool(already)) as staged:
+                unpacked = staged / "store"
+                unpacked.mkdir(exist_ok=True)
                 for layer in layers:
-                    OciPuller.unpack_layer(blobs[layer.title], self.store)
-            else:
-                with TemporaryDirectory(
-                    dir    = self.directory,
-                    prefix = ".store-"
-                ) as landing:
-                    unpacked = Path(landing, "store")
-                    unpacked.mkdir()
-                    for layer in layers:
-                        OciPuller.unpack_layer(blobs[layer.title], unpacked)
-                    if self.store.is_dir():
-                        rmtree(self.store)
-                    unpacked.replace(self.store)
-
-        combined = tuple(sorted(already | set(pack_names)))
-        SeededRecord(digest=snapshot.digest, packs=combined).write(self.seeded_path)
+                    blob = blobs[layer.title]
+                    if blob.stat().st_size != layer.size:
+                        raise Unseeded(f"Incorrect size for {layer.title}")
+                    paths = OciPuller.unpack_layer(blob, unpacked)
+                    if not paths or len(paths) != layer.files or any(
+                        Origins._owner(
+                            path.relative_to(unpacked).as_posix()
+                        ) != layer.pack for path in paths
+                    ):
+                        raise Unseeded(
+                            f"Incorrect extracted inventory for {layer.title}"
+                        )
+                inventory = SeededRecord.inspect(unpacked)
+                if already and not prior.inventory.items() <= inventory.items():
+                    raise Unseeded("Previously seeded files changed during extraction")
+                combined = tuple(sorted(already | pack_names))
+                if len(inventory) != sum(
+                    layer.files for layer in snapshot.pack_layers(combined)
+                ):
+                    raise Unseeded("Incomplete extracted inventory")
+                SeededRecord(
+                    digest    = snapshot.digest,
+                    inventory = inventory,
+                    packs     = combined
+                ).write(staged / self.seeded_path.name)
 
         if needed_packs:
             source_label = (
@@ -1480,10 +1529,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         Lays `store` into the clone's `data/` through a copy-on-write clone
         of each file, `cp -c` on macOS and `cp --reflink=always` elsewhere,
-        or, where the filesystem cannot clone, moves `store` aside whole
-        and each of its files into place as `Release.restored` moves each,
-        leaving no `store`. macOS's `cp -c` copies a file outright where it
-        cannot clone it.
+        falling back to copying when the filesystem cannot clone a file. The
+        verified store stays available for the next invocation.
         """
         data = self.clone.path / "data"
         data.mkdir(exist_ok=True, parents=True)
@@ -1494,9 +1541,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         )
 
         if run([*cloning, f"{self.store}/.", data], capture_output=True).returncode:
-            with TemporaryDirectory(dir=self.directory, prefix=".store-") as landing:
-                moving = self.store.replace(Path(landing, "store"))
-                copytree(moving, data, copy_function=replace, dirs_exist_ok=True)
+            copytree(self.store, data, dirs_exist_ok=True)
 
     def prepare(self) -> Clone:
         """
@@ -1609,7 +1654,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         if self.tag is None and self.source is None:
             SeededRecord(
                 digest = "working",
-                packs  = tuple(str(p) for p in self.selected_packs)
+                packs  = ()
             ).write(
                 self.seeded_path
             )
@@ -1632,19 +1677,21 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
                 if (staged_data := self.source / "data").is_dir():
                     self.directory.mkdir(exist_ok=True, parents=True)
-                    with TemporaryDirectory(
-                        dir    = self.directory,
-                        prefix = ".store-"
-                    ) as landing:
-                        unpacked = Path(landing, "store")
-                        copytree(staged_data, unpacked)
-                        if self.store.is_dir():
-                            rmtree(self.store)
-                        unpacked.replace(self.store)
-                    SeededRecord(
-                        digest = f"staging:{self.source}",
-                        packs  = tuple(str(p) for p in self.selected_packs)
-                    ).write(self.seeded_path)
+                    with refreshing(self.seeded_path.parent, keep=False) as landing:
+                        unpacked = landing / "store"
+                        copytree(staged_data, unpacked, symlinks=True)
+                        inventory = SeededRecord.inspect(unpacked)
+                        present = {Origins._owner(path) for path in inventory} - {None}
+                        if (
+                            not present
+                            or (self.only and set(self.selected_packs) - present)
+                        ):
+                            raise Unseeded("Staging data lacks requested packs")
+                        SeededRecord(
+                            digest    = f"staging:{self.source}",
+                            packs     = tuple(sorted(present)),
+                            inventory = inventory
+                        ).write(landing / self.seeded_path.name)
                     self.lay()
                     self.trim()
                     return 0
@@ -1658,15 +1705,19 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 return self._seed_snapshot(self.selected_packs, snapshot)
 
             # Historical 1.x read-only fallback via GitHub Releases.
-            release    = Release.tagged_public(self.tag)
-            packs      = [pack for pack in self.selected_packs if release.carries(pack)]
+            release = Release.tagged_public(self.tag)
+            packs   = [pack for pack in self.selected_packs if release.carries(pack)]
+            if self.only and (missing := set(self.selected_packs) - set(packs)):
+                raise Unseeded(f"Missing requested packs: {', '.join(sorted(missing))}")
+            if not packs:
+                raise Unseeded(f"No data packs in {self.tag}")
             pack_names = [str(pack) for pack in packs]
             prior      = SeededRecord.read(self.seeded_path)
 
             if not (
                 prior is not None
                 and prior.covers(f"legacy:{self.tag}", pack_names)
-                and self.store.is_dir()
+                and prior.intact(self.store)
             ):
                 def _restore_pack(pack: Pack, target: Path):
 
@@ -1685,36 +1736,20 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                             raise gh_error from None
 
                 self.directory.mkdir(exist_ok=True, parents=True)
-                with TemporaryDirectory(
-                    dir    = self.directory,
-                    prefix = ".store-"
-                ) as landing:
-                    unpacked = Path(landing, "store")
+                with refreshing(self.seeded_path.parent, keep=False) as landing:
+                    unpacked = landing / "store"
                     unpacked.mkdir()
-
                     with Fetched.pool(len(packs)) as threads:
                         list(threads.map(_restore_pack, packs, repeat(unpacked)))
-
-                    if self.store.is_dir():
-                        copytree(
-                            unpacked,
-                            self.store,
-                            copy_function = replace,
-                            dirs_exist_ok = True
-                        )
-                    else:
-                        unpacked.replace(self.store)
-
-                prior_packs = (
-                    set(prior.packs)
-                    if prior is not None and prior.digest == f"legacy:{self.tag}"
-                    else set()
-                )
-                SeededRecord(
-                    digest = f"legacy:{self.tag}",
-                    packs  = tuple(sorted(prior_packs | set(pack_names)))
-                ).write(self.seeded_path)
-        except Unseeded as why:
+                    inventory = SeededRecord.inspect(unpacked)
+                    if not inventory:
+                        raise Unseeded("No files extracted")
+                    SeededRecord(
+                        digest    = f"legacy:{self.tag}",
+                        packs     = tuple(sorted(pack_names)),
+                        inventory = inventory
+                    ).write(landing / self.seeded_path.name)
+        except (Unseeded, ValidationError, OSError) as why:
             print(f"{self.tag or self.source} seeded no store, since {why}", flush=True)
             return 1
 

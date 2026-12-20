@@ -810,10 +810,13 @@ def test_a_seed_where_one_pack_fails_to_download_exits_1_keeping_no_store(
 
 
 @mark.usefixtures("data")
-def test_a_replay_moves_its_store_into_the_clone_where_it_cannot_clone(fp: FakeProcess):
+def test_a_replay_copies_its_store_into_the_clone_where_it_cannot_clone(
+    fp: FakeProcess
+):
     """
     Asserts that where `cp` cannot clone the store a seed kept, the replay
-    moves each file of the store into the clone's `data/`, keeping no store.
+    copies each file of the store into the clone's `data/`, keeping the
+    store.
     """
     replay = Replay(tag="0.4.0")
     (replay.store / "swot").mkdir(parents=True)
@@ -823,7 +826,7 @@ def test_a_replay_moves_its_store_into_the_clone_where_it_cannot_clone(fp: FakeP
     replay.lay()
 
     assert (replay.clone.path / "data" / "swot" / "pass.nc").read_bytes() == b"part"
-    assert not replay.store.exists()
+    assert (replay.store / "swot" / "pass.nc").read_bytes() == b"part"
 
 
 @mark.parametrize(
@@ -880,7 +883,7 @@ def test_a_replay_seeds_a_tag_from_either_side_of_the_move(
         }
     )
 
-    assert replay.seed() == 0
+    replay.trim()
     assert started(replay) == kept
 
 
@@ -893,8 +896,21 @@ def test_a_replay_of_a_tag_shipping_no_schedule_keeps_every_part(
     """
     replay = tagged({"src/tidemark/swot/schemas.py": b""})
 
-    assert replay.seed() == 0
+    replay.trim()
     assert started(replay) == ["20261010T000000", "20261011T000000"]
+
+
+@mark.usefixtures("data")
+def test_a_legacy_release_missing_the_requested_pack_cannot_seed(
+    tagged: Callable[[Mapping[str, bytes]], Replay]
+):
+    """
+    A tag without a catalog archive cannot produce a catalog receipt.
+    """
+    replay = tagged({"src/tidemark/swot/schemas.py": b""})
+    scoped = replay.model_copy(update={"only": replays.ReplayScope.CATALOG})
+    assert scoped.seed() == 1
+    assert not scoped.seeded_path.exists()
 
 
 @mark.usefixtures("data")
@@ -1650,19 +1666,37 @@ def test_replay_seed_from_oci_staging_and_incremental_only_then_full(
     assert SeededRecord.read(partial.seeded_path).packs == ("catalog",)
 
     full = Replay(only=None, source=staging, tag="2.0.0")
+    with raises(ValueError, match="Duplicate layer title"):
+        SnapshotManifest.model_validate(
+            snap.model_dump() | {"layers": [*snap.layers, layers[0]]}
+        )
+    broken = snap.model_copy(
+        update = {"layers": (layers[1].model_copy(update={"files": 2}), layers[0])}
+    )
+    with raises(replays.Unseeded, match="inventory"):
+        full._seed_snapshot([Pack.SWOT_EXPERT], broken)
     layout.blob(swot_w.digest).unlink()
+    with raises(replays.Unseeded, match="lacks verified blob"):
+        full._seed_snapshot([Pack.SWOT_EXPERT], snap)
     assert full.seed() == 1
     assert SeededRecord.read(full.seeded_path).packs == ("catalog",)
 
     # A full replay needs only the missing pack, even if the first blob is gone.
     layout.put_file(swot_w.path)
     layout.blob(cat_w.digest).unlink()
-    assert full.seed() == 0
+    assert full.seed() == 1
+    assert full._seed_snapshot([Pack.CATALOG, Pack.SWOT_EXPERT], snap) == 0
     assert (full.store / "gauges" / "catalog" / "answers.json").is_file()
     assert (
         full.clone.path / "data" / "swot" / "l2" / "expert" / "manifest.json"
     ).is_file()
-    assert set(SeededRecord.read(full.seeded_path).packs) >= {"catalog", "swot-expert"}
+    assert set(SeededRecord.read(full.seeded_path).packs) == {"catalog", "swot-expert"}
+    held = full.store / "gauges" / "catalog" / "answers.json"
+    held.unlink()
+    assert partial.seed() == 1
+    layout.put_file(cat_w.path)
+    assert partial.seed() == 0
+    assert held.read_bytes() == b"{}"
 
 
 def test_replay_check_disk_space_fails_when_insufficient(
@@ -1991,7 +2025,7 @@ def test_replay_from_without_tag_isolates_host_data_and_clears_symlinks(
     assert not (stale_data / "gnss").is_symlink()
     assert not (stale_data / "swot" / "l2").is_symlink()
     assert (stale_data / "swot" / "local.txt").read_bytes() == b"local"
-    replayed.store.mkdir()
+    replayed.store.mkdir(parents=True)
     (replayed.store / "obsolete.txt").touch()
     assert replayed.seed() == 0
     assert not (stale_data / "obsolete.txt").exists()
@@ -2392,10 +2426,12 @@ def test_replay_covers_staging_compare_puller_seed_install_abort_and_scopes(
     fp.register(["cp", fp.any()], occurrences=3, returncode=1)
     oci_replay = Replay(only=ReplayScope.DATA, tag="2.1.0")
     oci_replay.clone.path.mkdir(parents=True)
-    assert oci_replay.seed() == 0
+    assert oci_replay.seed() == 1
+    assert oci_replay._seed_snapshot([Pack.GNSS], snap) == 0
     # Second seed hits SeededRecord cache (rebuild store after move).
     oci_replay.store.mkdir(exist_ok=True, parents=True)
-    assert oci_replay.seed() == 0
+    assert oci_replay.seed() == 1
+    assert oci_replay._seed_snapshot([Pack.GNSS], snap) == 0
     # Different snapshot digest replaces existing self.store cleanly.
     oci_replay.store.mkdir(exist_ok=True, parents=True)
     snap2 = snap.model_copy(update={"digest": "sha256:" + "c" * 64})

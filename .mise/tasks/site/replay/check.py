@@ -14,7 +14,7 @@
 # MISE     "repo/docs/pages/figures/*.svg",
 # MISE     "repo/pyproject.toml",
 # MISE     "repo/src/**/*",
-# MISE     "seeded.json"
+# MISE     "seed/seeded.json"
 # MISE ]
 """
 Brings the samples table up to date inside a replay's clone and runs each

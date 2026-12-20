@@ -285,6 +285,7 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         Returns:
             A `(digest, size)` tuple for the top-level pre-commit OCI Image Index.
         """
+        SnapshotManifest.unique_titles(tuple(layers))
         self.ensure()
         config_bytes = canonical_json(
             payload = {
@@ -439,6 +440,12 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         Initializes the OCI Image Layout directory and writes `oci-layout`
         if absent or differing.
         """
+        for directory in (
+            self.root, self.blobs_dir.parent, self.blobs_dir,
+            self.root / ".locks"
+        ):
+            if directory.is_symlink():
+                raise Unseeded(f"Refusing linked cache directory {directory}")
         self.blobs_dir.mkdir(exist_ok=True, parents=True)
         marker = canonical_json({"imageLayoutVersion": OCI_LAYOUT_VERSION})
         if not self.layout_path.is_file() or self.layout_path.read_bytes() != marker:
@@ -448,7 +455,8 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     def has_blob(self, digest: str, *, verify: bool = True) -> bool:
         """
         Checks whether the blob for `digest` is present in the layout,
-        optionally verifying its SHA-256 content and removing corrupt files.
+        optionally verifying its SHA-256 content without changing the
+        layout.
 
         Args:
             digest: The expected SHA-256 digest (with or without `sha256:`).
@@ -458,15 +466,18 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
             True when the blob exists and (if `verify`) matches `digest`.
         """
         path = self.blob(digest)
-        if not path.is_file():
-            return False
-        if not verify:
-            return True
-        if Fingerprint.digest(path) == digest.removeprefix("sha256:"):
-            return True
+        return path.is_file(follow_symlinks=False) and (
+            not verify or Fingerprint.digest(path) == digest.removeprefix("sha256:")
+        )
 
-        path.unlink(missing_ok=True)
-        return False
+    @contextmanager
+    def lock(self, digest: str) -> Iterator[None]:
+        """
+        Serialize repairs to one digest without blocking unrelated
+        downloads.
+        """
+        with file_lock(self.root / ".locks" / self.blob(digest).name):
+            yield
 
     def prune(self, retain_digests: Iterable[str] = ()) -> int:
         """
@@ -481,7 +492,12 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         Returns:
             Number of unreferenced blob files deleted.
         """
-        if self.root.is_symlink() or not self.blobs_dir.is_dir():
+        if (
+            not self.blobs_dir.is_dir(follow_symlinks=False)
+            or self.root.is_symlink()
+            or self.blobs_dir.parent.is_symlink()
+            or (self.root / ".locks").is_symlink()
+        ):
             return 0
 
         snapshots: list[SnapshotManifest] = []
@@ -509,12 +525,11 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         removed = 0
 
         for path in self.blobs_dir.iterdir():
-            if path.is_file() and path.name not in marked:
-                try:
-                    path.unlink()
-                    removed += 1
-                except FileNotFoundError:
-                    pass
+            if path.name not in marked and fullmatch(SHA256_HEX_PATTERN, path.name):
+                with self.lock(path.name):
+                    if path.is_file(follow_symlinks=False):
+                        path.unlink()
+                        removed += 1
 
         return removed
 
@@ -578,21 +593,12 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         hexdigest = sha256(data).hexdigest()
         target    = self.blob(hexdigest)
 
-        if not self.has_blob(hexdigest, verify=True):
-            fd, raw_temp = mkstemp(
-                dir    = self.blobs_dir,
-                prefix = f".{hexdigest}.",
-                suffix = ".part"
-            )
-            close(fd)
-            temp = Path(raw_temp)
-            try:
-                temp.write_bytes(data)
-                chmod(temp, 0o444)
-                replace(temp, target)
-            except BaseException:
-                temp.unlink(missing_ok=True)
-                raise
+        with self.lock(hexdigest):
+            if not self.has_blob(hexdigest):
+                with Store.replacing(target) as staged:
+                    if staged.write_bytes(data) != len(data):
+                        raise OSError(f"Short write to {target}")
+                    chmod(staged, 0o444)
 
         return f"sha256:{hexdigest}", len(data)
 
@@ -604,8 +610,8 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         verified_digest : str | None = None
     ) -> tuple[str, int]:
         """
-        Ingests `source` into the layout under its SHA-256 digest using
-        `link_or_copy` sealed at `0o444`.
+        Copies `source` into a private cache inode, verifies it and seals it
+        at `0o444`.
 
         Args:
             source: Local file to ingest.
@@ -621,12 +627,11 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
                       digest.
         """
         self.ensure()
-        if verified_digest is not None:
-            hexdigest = verified_digest.removeprefix("sha256:")
-            target    = self.blob(hexdigest)
-        else:
-            hexdigest = Fingerprint.digest(source)
-            target    = self.blob(hexdigest)
+        hexdigest = (
+            verified_digest.removeprefix("sha256:")
+            if verified_digest is not None else Fingerprint.digest(source)
+        )
+        target = self.blob(hexdigest)
         digest = f"sha256:{hexdigest}"
 
         if expected_digest is not None and hexdigest != expected_digest.removeprefix(
@@ -636,16 +641,15 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
                 f"{source.name} reads as {digest}, where {expected_digest} was expected"
             )
 
-        size = source.stat().st_size
-        if not (
-            target.is_file()
-            and (
-                verified_digest is not None and target.stat().st_size == size
-                or self.has_blob(hexdigest, verify=True)
-            )
-        ):
-            link_or_copy(source, target, mode=0o444)
-
+        with self.lock(hexdigest):
+            if not self.has_blob(hexdigest):
+                # Keep the cache inode independent of mutable or user-supplied input.
+                with Store.replacing(target) as staged:
+                    copyfile(source, staged)
+                    if Fingerprint.digest(staged) != hexdigest:
+                        raise Unseeded(f"{source} does not match {digest}")
+                    chmod(staged, 0o444)
+            size = target.stat().st_size
         return digest, size
 
     def reachable(self, roots: Iterable[str]) -> set[str]:
@@ -719,13 +723,17 @@ def link_or_copy(source: Path, target: Path, *, mode: int = 0o444) -> Path:
 
     try:
         try:
-            link(source, temp)
+            if source.stat().st_mode & 0o7777 == mode:
+                link(source, temp)
+            else:
+                copyfile(source, temp)
         except OSError as error:
             if error.errno not in COPY_FALLBACK_ERRNOS:
                 raise
             copyfile(source, temp)
 
-        chmod(temp, mode)
+        if not temp.samefile(source):
+            chmod(temp, mode)
         replace(temp, target)
     except BaseException:
         temp.unlink(missing_ok=True)
@@ -780,32 +788,16 @@ class OciPuller:
         )
         return session
 
-    def pull_blob(
+    def download(
         self,
         layer      : LayerDescriptor,
-        *,
+        on_bytes   : Callable[[int], None] | None,
         registry   : str,
-        repository : str,
-        on_bytes   : Callable[[int], None] | None = None
+        repository : str
     ) -> tuple[Path, bool]:
         """
-        Ensures `layer` is cached and verified in `self.layout`, streaming
-        from the registry with HTTP `Range:` resume on retries if absent.
-
-        Args:
-            layer: Descriptor of the layer to fetch.
-            registry: OCI registry host.
-            repository: OCI repository path.
-            on_bytes: Optional callback receiving byte count increments.
-
-        Returns:
-            A `(blob_path, cache_hit)` pair.
-
-        Raises:
-            Unseeded: When download fails or SHA-256 verification
-                      mismatches.
+        Recheck the destination after acquiring the digest lock.
         """
-        self.layout.ensure()
         target = self.layout.blob(layer.hexdigest)
 
         if self.layout.has_blob(layer.hexdigest, verify=True):
@@ -925,6 +917,35 @@ class OciPuller:
             if not replaced:
                 part.unlink(missing_ok=True)
 
+    def pull_blob(
+        self,
+        layer      : LayerDescriptor,
+        *,
+        registry   : str,
+        repository : str,
+        on_bytes   : Callable[[int], None] | None = None
+    ) -> tuple[Path, bool]:
+        """
+        Ensures `layer` is cached and verified in `self.layout`, streaming
+        from the registry with HTTP `Range:` resume on retries if absent.
+
+        Args:
+            layer: Descriptor of the layer to fetch.
+            registry: OCI registry host.
+            repository: OCI repository path.
+            on_bytes: Optional callback receiving byte count increments.
+
+        Returns:
+            A `(blob_path, cache_hit)` pair.
+
+        Raises:
+            Unseeded: When download fails or SHA-256 verification
+                      mismatches.
+        """
+        self.layout.ensure()
+        with self.layout.lock(layer.hexdigest):
+            return self.download(layer, on_bytes, registry, repository)
+
     def pull_layers(
         self,
         layers     : Sequence[LayerDescriptor],
@@ -947,6 +968,8 @@ class OciPuller:
         Returns:
             A `(paths_by_title, cache_hits)` tuple.
         """
+        if len({layer.title for layer in layers}) != len(layers):
+            raise Unseeded("Duplicate layer title")
         total_bytes  = sum(layer.size for layer in layers)
         total_assets = len(layers)
         hits         = 0
@@ -1088,7 +1111,7 @@ class OciPuller:
         return value
 
     @staticmethod
-    def unpack_layer(blob: Path, staged: Path):
+    def unpack_layer(blob: Path, staged: Path) -> list[Path]:
         """
         Extracts a single `.tar.zst` blob into `staged`, draining the Zstd
         stream to verify its trailing frame checksum.
@@ -1104,8 +1127,22 @@ class OciPuller:
         try:
             with blob.open("rb") as raw, ZstdFile(raw) as whole:
                 with opened(fileobj=whole, mode="r|") as tar:
-                    tar.extractall(staged, filter=_dated_filter)
+                    extracted = []
+                    for entry in tar:
+                        path = staged / entry.name
+                        if (
+                            not entry.isfile()
+                            or path.exists(follow_symlinks=False)
+                            or Path(entry.name).is_absolute()
+                            or ".." in Path(entry.name).parts
+                        ):
+                            raise Unseeded(
+                                f"Unexpected or duplicate archive member {entry.name}"
+                            )
+                        tar.extract(entry, staged, filter=_dated_filter)
+                        extracted.append(path)
                 whole.read()
+                return extracted
         except (EOFError, ReadError, ZstdError) as error:
             raise Unseeded(f"{blob.name} is not a whole tar.zst archive") from error
 
@@ -1268,6 +1305,16 @@ class SnapshotManifest(
     """
     Snapshot schema version, currently `1`.
     """
+
+    @field_validator("layers")
+    @classmethod
+    def unique_titles(cls, layers: tuple[LayerDescriptor, ...]) -> tuple[LayerDescriptor, ...]:
+        """
+        A title must identify exactly one layer.
+        """
+        if len({layer.title for layer in layers}) != len(layers):
+            raise ValueError("Duplicate layer title")
+        return layers
 
     @property
     def by_title(self) -> dict[str, LayerDescriptor]:

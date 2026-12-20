@@ -160,6 +160,8 @@ def test_link_or_copy_seals_0o444_and_falls_back_on_exdev(
     linked = link_or_copy(src, tmp_path / "out" / "hardlinked.bin")
     assert linked.read_bytes() == b"payload"
     assert S_IMODE(stat(linked).st_mode) == 0o444
+    assert not linked.samefile(src)
+    src.chmod(0o444)
 
     def _exdev(origin: Path, target: Path):
         raise OSError(EXDEV, "cross-device link")
@@ -326,7 +328,10 @@ def test_oci_layout_prune_and_hold_splicing(
     monkeypatch.setattr(SnapshotManifest, "at", classmethod(lambda cls, ref: None))
     monkeypatch.setattr(SnapshotManifest, "replayed", classmethod(lambda cls: []))
 
+    pending = layout.blobs_dir / ".download.part"
+    pending.touch()
     assert layout.prune() >= 1
+    assert pending.exists()
     assert not layout.blob(orphan_digest).exists()
     assert layout.blob(b1_digest).exists()
     assert layout.blob(b2_digest).exists()
@@ -384,7 +389,7 @@ def test_oci_layout_push_command_and_errors(
 def test_oci_layout_put_file_mismatch_and_corrupt_blob_detection(tmp_path: Path):
     """
     Asserts that `put_file` rejects an expected digest mismatch and
-    `has_blob` unlinks a corrupted blob file.
+    `has_blob` leaves a corrupted blob file untouched.
     """
     layout = OciLayout(root=tmp_path / "oci")
     sample = tmp_path / "sample.bin"
@@ -401,7 +406,7 @@ def test_oci_layout_put_file_mismatch_and_corrupt_blob_detection(tmp_path: Path)
     chmod(blob, 0o644)
     blob.write_bytes(b"corrupted")
     assert not layout.has_blob(digest, verify=True)
-    assert not blob.exists()
+    assert blob.read_bytes() == b"corrupted"
 
 
 def test_oci_layout_put_file_verified_digest_and_edge_branches(
@@ -429,11 +434,11 @@ def test_oci_layout_put_file_verified_digest_and_edge_branches(
 
     monkeypatch.setattr(Fingerprint, "digest", staticmethod(counting))
     digest, size = layout.put_file(src, verified_digest=expected)
-    assert (digest, size, hashed) == (expected, len(b"packed-bytes"), 0)
+    assert (digest, size, hashed) == (expected, len(b"packed-bytes"), 1)
 
-    # Second call with verified_digest skips both source and blob hashing.
+    # Every hit checks the destination digest.
     digest2, size2 = layout.put_file(src, verified_digest=expected)
-    assert (digest2, size2, hashed) == (expected, len(b"packed-bytes"), 0)
+    assert (digest2, size2, hashed) == (expected, len(b"packed-bytes"), 2)
 
     # Assemble with no metadata layers and explicit ref_name.
     layer = LayerDescriptor(
