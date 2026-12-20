@@ -49,7 +49,7 @@ from tidemark.sources.services.pacing    import Deadline
 from tidemark.sources.services.schemas   import Fetched
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci        import (
-    OciPuller, SnapshotManifest, link_or_copy
+    LayerDescriptor, OciPuller, SnapshotManifest, link_or_copy
 )
 from tidemark.sources.storage.shipped import Shipped, Worktrees
 from tidemark.sources.storage.store   import Fingerprint, Store
@@ -475,6 +475,58 @@ class Pack(StrEnum):
         """
         return f"{self.unit[0]} {self.unit[1].counted(files)}"
 
+    def owns(self, path: Path, root: Path) -> bool:
+        """
+        Check the archive member's owner using the same paths as replay.
+        """
+        from tidemark.sources.swot.origins import Origins
+
+        return Origins._owner(path.relative_to(root).as_posix()) == self
+
+    @staticmethod
+    def payloads(names: Iterable[str], root: Path) -> set[Pack]:
+        """
+        Count nonempty data files across all layers of each pack. A SWOT
+        base archive can carry just records while its segments carry passes.
+        """
+        from tidemark.sources.services.tapes import Tape
+        from tidemark.sources.swot.origins   import Origins
+
+        present = set()
+        for name in names:
+            pack = Origins._owner(name)
+            if pack is None or pack in present:
+                continue
+            path = Path(name)
+            if pack.cycled:
+                usable = len(path.parts) == 4 and path.suffix == ".nc"
+            elif pack is Pack.CATALOG:
+                if path != Path("gauges", "catalog", Tape.index):
+                    continue
+                tape = Tape(directory=(root / path).parent)
+                try:
+                    bodies = tape.files()[1:]
+                except (TypeError, ValueError):
+                    continue
+                usable = bool(bodies) and all(
+                    body.is_file(follow_symlinks=False) and body.stat().st_size
+                    for body in bodies
+                )
+            elif pack in {Pack.COOPS, Pack.ERDDAP, Pack.USGS}:
+                usable = (
+                    len(path.parts) == 3
+                    and path.suffix == ".parquet"
+                    and Store.owned(path, frozenset({path.parent.name}))
+                )
+            else:
+                usable = path.suffix != ".json" and Store.owned(
+                    path,
+                    frozenset({path.parent.name})
+                )
+            if usable and (root / path).stat().st_size:
+                present.add(pack)
+        return present
+
     def seed[T](
         self,
         *,
@@ -530,12 +582,8 @@ class Pack(StrEnum):
                     staged = Path(staging)
                     for layer in layers:
                         paths = puller.unpack_layer(blobs[layer.title], staged)
-                        if not paths or len(paths) != layer.files or any(
-                            not self.owns(path, staged) for path in paths
-                        ):
-                            raise Unseeded(
-                                f"Incorrect extracted inventory for {layer.title}"
-                            )
+                        self.validate_layer(layer, paths, staged)
+                    self.validate_inventory(staged)
                     taken = take(wanted, staged)
 
                 named = (
@@ -560,28 +608,6 @@ class Pack(StrEnum):
             return Seeded(pack=self, why=str(why))
 
         return Seeded(pack=self, release=release.named, taken=taken)
-
-    def owns(self, path: Path, root: Path) -> bool:
-        """
-        Check the archive member's owner using the same paths as replay.
-        """
-        from tidemark.sources.swot.origins import Origins
-
-        return Origins._owner(path.relative_to(root).as_posix()) == self
-
-    def validate_inventory(self, root: Path):
-        """
-        Require at least one file and reject files belonging to other packs.
-        """
-        files = [
-            path for path in root.rglob("*")
-            if not path.is_dir(follow_symlinks=False) and path.name != Credit.path
-        ]
-        if not files:
-            raise Unseeded(f"No files extracted for {self}")
-        for path in files:
-            if not path.is_file(follow_symlinks=False) or not self.owns(path, root):
-                raise Unseeded(f"Unexpected file for {self}: {path.relative_to(root)}")
 
     @classmethod
     def segment_for(cls, cycle: str, *, settled_through: int = 0) -> str:
@@ -639,6 +665,39 @@ class Pack(StrEnum):
             for tar in [self.tar, *(Tar(cycle=cycle, pack=self) for cycle in cycles)]
             if tar.pieces(names)
         ]
+
+    def validate_inventory(self, root: Path):
+        """
+        Require a data payload and reject files belonging to other packs.
+        """
+        files = [
+            path for path in root.rglob("*")
+            if not path.is_dir(follow_symlinks=False) and path.name != Credit.path
+        ]
+        if not files:
+            raise Unseeded(f"No files extracted for {self}")
+        for path in files:
+            if not path.is_file(follow_symlinks=False) or not self.owns(path, root):
+                raise Unseeded(f"Unexpected file for {self}: {path.relative_to(root)}")
+        names = (path.relative_to(root).as_posix() for path in files)
+        if self not in self.payloads(names, root):
+            raise Unseeded(f"No data extracted for {self}")
+
+    def validate_layer(self, layer: LayerDescriptor, paths: list[Path], root: Path):
+        """
+        Check each segment separately. Only the base layer can contain
+        metadata alone, and the combined pack must still contain data.
+        """
+        if (
+            not paths
+            or len(paths) != layer.files
+            or any(not self.owns(path, root) for path in paths)
+            or (layer.segment is not None and self not in self.payloads(
+                (path.relative_to(root).as_posix() for path in paths),
+                root
+            ))
+        ):
+            raise Unseeded(f"Incorrect extracted inventory for {layer.title}")
 
 
 class WrittenTar(
@@ -1859,7 +1918,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
                             if chunk:
                                 sink.write(chunk)
 
-                Fetched.answered(url, read=save, stream=True, deadline=deadline)
+                Fetched.answered(url, deadline=deadline, read=save, stream=True)
                 deadline.limit()
                 asset.check(Fingerprint.digest(downloaded))
                 chmod(downloaded, 0o444)

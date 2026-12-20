@@ -12,7 +12,6 @@ from collections.abc    import Collection, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from enum               import StrEnum, auto
 from errno              import EADDRINUSE
-from filecmp            import cmpfiles
 from itertools          import repeat
 from json               import dumps, loads
 from os                 import chmod, environ, pathsep
@@ -37,7 +36,7 @@ from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci        import (
     LayerDescriptor, OciLayout, OciPuller, SnapshotManifest
 )
-from tidemark.sources.storage.releases import Pack, Release
+from tidemark.sources.storage.releases import Pack, Packs, Release
 from tidemark.sources.storage.shipped  import Shipped
 from tidemark.sources.storage.store    import Fingerprint, Store
 from tidemark.sources.swot.origins     import Origins
@@ -504,7 +503,9 @@ class Compared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             rebuilt_index = SiteIndex.build(rebuilt)
         except OSError as error:
             if missing:
-                raise OSError(f"{error}. Missing: {', '.join(sorted(missing))}") from error
+                raise OSError(
+                    f"{error}. Missing: {', '.join(sorted(missing))}"
+                ) from error
             raise
         missing |= rebuilt_index.files.keys() ^ index.files.keys()
         if missing:
@@ -514,34 +515,10 @@ class Compared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             if rebuilt_index.files[file].sha256 != index.files[file].sha256
         }
         return cls.report(
-            len(names) - len(differ), differ, rebuilt_index.visuals, index.visuals
-        )
-
-    @classmethod
-    def report(
-        cls,
-        same    : int,
-        differ  : Iterable[str],
-        *visuals: Mapping[str, dict[str, object]]
-    ) -> Self:
-        """
-        Collect visual references from both complete inventories.
-        """
-        return cls(
-            same = same,
-            differ = [
-                Differing(
-                    file = file,
-                    held = "both",
-                    visuals = sorted({
-                        key
-                        for names in visuals
-                        for key, kept in names.items()
-                        if file in kept.get("files", ())
-                    })
-                )
-                for file in sorted(differ)
-            ]
+            differ,
+            len(names) - len(differ),
+            rebuilt_index.visuals,
+            index.visuals
         )
 
     @classmethod
@@ -551,31 +528,36 @@ class Compared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         naming the visuals each differing file feeds as the `visuals.json`
         of each site holding it names them.
         """
-        roots = {"rebuilt": rebuilt, "released": released}
-        files = {
-            side: {
-                path.relative_to(root).as_posix()
-                for path in SiteIndex._visible_files(root)
-            }
-            for side, root in roots.items()
-        }
-        same, differ, errors = cmpfiles(
-            released,
-            rebuilt,
-            sorted(files["released"] & files["rebuilt"]),
-            shallow = False
+        return cls.compare_index(index=SiteIndex.build(released), rebuilt=rebuilt)
+
+    @classmethod
+    def report(
+        cls,
+        differ   : Iterable[str],
+        same     : int,
+        *visuals : Mapping[str, dict[str, object]]
+    ) -> Self:
+        """
+        Collect visual references from both complete inventories.
+        """
+        return cls(
+            same   = same,
+            differ = [
+                Differing(
+                    file    = file,
+                    held    = "both",
+                    visuals = sorted(
+                        {
+                            key
+                            for names in visuals
+                            for key, kept in names.items()
+                            if file in kept.get("files", ())
+                        }
+                    )
+                )
+                for file in sorted(differ)
+            ]
         )
-        missing = files["released"] ^ files["rebuilt"]
-        if problems := missing | set(errors):
-            raise OSError(
-                f"Missing or unreadable files: {', '.join(sorted(problems))}"
-            )
-        weighed = {
-            side: loads((root / "visuals.json").read_text(encoding="utf-8"))
-            if (root / "visuals.json").is_file() else {}
-            for side, root in roots.items()
-        }
-        return cls.report(len(same), differ, *weighed.values())
 
 
 class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -774,12 +756,23 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         return self.clone.path / "docs" / ".vitepress" / "dist"
 
     @property
-    def released(self) -> Path:
+    def released(self) -> Path | None:
         """
-        Locates the unpacked release site directory, preferring any
-        digest-keyed `released-<tag>-<digest[:12]>` directory over legacy
-        `released/`.
+        Serve the exact directory recorded by a staging comparison, or no
+        release site for an index. Other replays prefer the digest directory
+        over the legacy unpacked site.
         """
+        if self.source is not None:
+            site = (
+                loads(self.found.read_bytes()).get("site")
+                if self.found.is_file()
+                else None
+            )
+            if site == "site":
+                return self.source.resolve() / site
+            if site and site.startswith("released-") and Path(site).name == site:
+                return self.directory / site
+            return None
         if self.directory.is_dir():
             keyed = sorted(
                 path for path in self.directory.glob("released-*") if path.is_dir()
@@ -824,7 +817,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 self.ports,
                 strict = True
             )
-            if site.is_dir()
+            if site is not None and site.is_dir()
         }
 
     @property
@@ -849,7 +842,9 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         if compared is None:
             return 0
         report = Compared.model_validate(compared)
-        if missing := sorted(item.file for item in report.differ if item.held != "both"):
+        if missing := sorted(
+            item.file for item in report.differ if item.held != "both"
+        ):
             raise OSError(f"Missing files: {', '.join(missing)}")
         return report.unfed
 
@@ -994,7 +989,11 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             for layer in snapshot.pack_layers(prior.packs):
                 expected[layer.pack] += layer.files
             owners = Counter(map(Origins._owner, prior.inventory))
-            if set(owners) == set(prior.packs) and owners == expected:
+            if (
+                set(owners)          == set(prior.packs)
+                and owners           == expected
+                and set(prior.packs) == Pack.payloads(prior.inventory, self.store)
+            ):
                 already.update(prior.packs)
 
         needed_packs = sorted(pack_names - already)
@@ -1025,18 +1024,13 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     if blob.stat().st_size != layer.size:
                         raise Unseeded(f"Incorrect size for {layer.title}")
                     paths = OciPuller.unpack_layer(blob, unpacked)
-                    if not paths or len(paths) != layer.files or any(
-                        Origins._owner(
-                            path.relative_to(unpacked).as_posix()
-                        ) != layer.pack for path in paths
-                    ):
-                        raise Unseeded(
-                            f"Incorrect extracted inventory for {layer.title}"
-                        )
+                    Pack(layer.pack).validate_layer(layer, paths, unpacked)
                 inventory = SeededRecord.inspect(unpacked)
                 if already and not prior.inventory.items() <= inventory.items():
                     raise Unseeded("Previously seeded files changed during extraction")
                 combined = tuple(sorted(already | pack_names))
+                if missing := set(combined) - Pack.payloads(inventory, unpacked):
+                    raise Unseeded(f"Missing data for {', '.join(sorted(missing))}")
                 if len(inventory) != sum(
                     layer.files for layer in snapshot.pack_layers(combined)
                 ):
@@ -1366,6 +1360,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         )
         compared    = None
         release_tag = None
+        site        = None
         self.found.unlink(missing_ok=True)
 
         if self.source is not None:
@@ -1383,6 +1378,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 )
             elif (site_dir := self.source / "site").is_dir():
                 compared = Compared.read(rebuilt=self.rebuilt, released=site_dir)
+                site     = site_dir.name
             elif (site_tar := self.source / Release.site).is_file():
                 dest = self._unpack_site_tar(
                     site_tar,
@@ -1390,6 +1386,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     tag    = release_tag
                 )
                 compared = Compared.read(rebuilt=self.rebuilt, released=dest)
+                site     = dest.name
         else:
             release = self.compared_with
             if release is not None:
@@ -1422,6 +1419,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     "commit"   : self.clone.head,
                     "compared" : compared and compared.model_dump(),
                     "release"  : release_tag,
+                    **({"site": site} if self.source is not None else {}),
                     "tag"      : self.tag
                 }
             ),
@@ -1524,15 +1522,17 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         falling back to copying when the filesystem cannot clone a file. The
         verified store stays available for the next invocation.
         """
-        data = self.clone.path / "data"
         cloning = (
             ["cp", "-c", "-R"]
             if platform == "darwin"
             else ["cp", "-R", "--reflink=always"]
         )
 
-        with refreshing(data, keep=False) as staged:
-            if run([*cloning, f"{self.store}/.", staged], capture_output=True).returncode:
+        with refreshing(self.clone.path / "data", keep=False) as staged:
+            if run(
+                [*cloning, f"{self.store}/.", staged],
+                capture_output = True
+            ).returncode:
                 copytree(self.store, staged, dirs_exist_ok=True)
 
     def prepare(self) -> Clone:
@@ -1673,7 +1673,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                         unpacked = landing / "store"
                         copytree(staged_data, unpacked, symlinks=True)
                         inventory = SeededRecord.inspect(unpacked)
-                        present = {Origins._owner(path) for path in inventory} - {None}
+                        present   = Pack.payloads(inventory, unpacked)
                         if missing := set(self.selected_packs) - present:
                             raise Unseeded(
                                 f"Missing requested packs: {', '.join(sorted(missing))}"
@@ -1696,9 +1696,16 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 return self._seed_snapshot(self.selected_packs, snapshot)
 
             # Historical 1.x read-only fallback via GitHub Releases.
-            release = Release.tagged_public(self.tag)
-            packs   = [pack for pack in self.selected_packs if release.carries(pack)]
-            if missing := set(self.selected_packs) - set(packs):
+            release  = Release.tagged_public(self.tag)
+            required = self.selected_packs
+            if self.only is None:
+                pins   = Packs.at(self.tag)
+                assets = set(release.carried)
+                if pins is not None:
+                    assets.update(pins.assets)
+                required = tuple(pack for pack in required if pack.matching(assets))
+            packs = [pack for pack in required if release.carries(pack)]
+            if missing := set(required) - set(packs):
                 raise Unseeded(f"Missing requested packs: {', '.join(sorted(missing))}")
             if not packs:
                 raise Unseeded(f"No data packs in {self.tag}")
@@ -1709,7 +1716,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 prior is not None
                 and prior.covers(f"legacy:{self.tag}", pack_names)
                 and prior.intact(self.store)
-                and set(packs) <= set(map(Origins._owner, prior.inventory))
+                and set(packs) <= Pack.payloads(prior.inventory, self.store)
             ):
                 def _restore_pack(pack: Pack, target: Path):
 
@@ -1734,7 +1741,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     with Fetched.pool(len(packs)) as threads:
                         list(threads.map(_restore_pack, packs, repeat(unpacked)))
                     inventory = SeededRecord.inspect(unpacked)
-                    if missing := set(packs) - set(map(Origins._owner, inventory)):
+                    if missing := set(packs) - Pack.payloads(inventory, unpacked):
                         raise Unseeded(
                             f"Missing extracted packs: {', '.join(sorted(missing))}"
                         )
