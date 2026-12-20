@@ -9,8 +9,8 @@ from contextvars     import ContextVar
 from ctypes          import CDLL, get_errno
 from fcntl           import LOCK_EX, flock
 from json            import dumps, loads
-from os              import fsync
-from os              import O_DIRECTORY, O_NOFOLLOW, O_RDONLY, close, fsencode, open as os_open, stat_result, strerror
+from os              import O_DIRECTORY, O_NOFOLLOW, O_RDONLY, close, fsencode, fsync, open as os_open, stat_result
+from os              import strerror
 from pathlib         import Path
 from shutil          import copytree, rmtree
 from sys             import platform
@@ -42,19 +42,6 @@ def locked(directory: Path) -> Iterator[None]:
         close(descriptor)
 
 
-def publish(live: Path, staged: Path):
-    """
-    Exchange existing trees atomically, leaving the old one at the staging
-    path.
-    """
-    if not live.exists(follow_symlinks=False):
-        staged.replace(live)
-        return
-    if not live.is_dir(follow_symlinks=False):
-        raise ValueError(f"Refusing to replace {live}")
-    exchange(live, staged)
-
-
 def exchange(live: Path, staged: Path):
     """
     Swap two existing names without discarding the displaced entry.
@@ -71,25 +58,62 @@ def exchange(live: Path, staged: Path):
         raise OSError(error, strerror(error), live)
 
 
-def version(info: stat_result | None) -> tuple[int, ...] | None:
-    """
-    Identify a file revision without counting reads against it.
-    """
-    if info is None:
-        return None
-    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
-
-
 def inventory(directory: Path) -> dict[Path, tuple[int, ...]]:
     """
     Capture revisions below a directory, including nested replacements.
     """
     if not directory.exists(follow_symlinks=False):
         return {}
-    return {
-        path: version(path.lstat())
-        for path in (directory, *directory.rglob("*"))
-    }
+    return {path: version(path.lstat()) for path in (directory, *directory.rglob("*"))}
+
+
+def publish(live: Path, staged: Path):
+    """
+    Exchange existing trees atomically, leaving the old one at the staging
+    path.
+    """
+    if not live.exists(follow_symlinks=False):
+        staged.replace(live)
+        return
+    if not live.is_dir(follow_symlinks=False):
+        raise ValueError(f"Refusing to replace {live}")
+    exchange(live, staged)
+
+
+def recover(journal: Path):
+    """
+    Roll back only installed candidates. A second interruption can resume
+    from the same journal because each restored inode differs from its
+    candidate. Keep the backups until every destination is restored.
+    """
+    if not journal.is_file():
+        return
+    entries = loads(journal.read_bytes())
+    for name, folder, device, inode, existed in reversed(entries):
+        path      = Path(name)
+        candidate = Path(folder, path.name)
+        backup    = candidate.parent
+        if (
+            backup.parent != path.parent
+            or not backup.name.startswith(f".{path.name}.")
+            or backup.is_symlink()
+        ):
+            raise ValueError(f"Invalid publication backup for {path}")
+        if not path.exists(follow_symlinks=False):
+            continue
+        info = path.lstat()
+        if (info.st_dev, info.st_ino) != (device, inode):
+            continue
+        if not existed:
+            path.rename(candidate)
+        elif path.is_dir(follow_symlinks=False):
+            exchange(path, candidate)
+        else:
+            candidate.with_name("previous").rename(path)
+    for _, folder, *_ in entries:
+        if Path(folder).exists(follow_symlinks=False):
+            rmtree(folder)
+    journal.unlink()
 
 
 @contextmanager
@@ -145,34 +169,13 @@ def refreshing(
 PENDING = ContextVar[Stage | None]("publication", default=None)
 
 
-def recover(journal: Path):
+def version(info: stat_result | None) -> tuple[int, ...] | None:
     """
-    Roll back only installed candidates. A second interruption can resume
-    from the same journal because each restored inode differs from its
-    candidate. Keep the backups until every destination is restored.
+    Identify a file revision without counting reads against it.
     """
-    if not journal.is_file():
-        return
-    entries = loads(journal.read_bytes())
-    for name, folder, device, inode, existed in reversed(entries):
-        path      = Path(name)
-        candidate = Path(folder, path.name)
-        if candidate.parent.parent != path.parent or not candidate.parent.name.startswith(
-            f".{path.name}."
-        ):
-            raise ValueError(f"Invalid publication backup for {path}")
-        if not path.exists(follow_symlinks=False):
-            continue
-        info = path.lstat()
-        if (info.st_dev, info.st_ino) != (device, inode):
-            continue
-        if not existed:
-            path.rename(candidate)
-        elif path.is_dir(follow_symlinks=False):
-            exchange(path, candidate)
-        else:
-            candidate.with_name("previous").rename(path)
-    journal.unlink()
+    if info is None:
+        return None
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
 @contextmanager
@@ -205,7 +208,7 @@ def publication() -> Iterator[Stage]:
         path = path.absolute()
         if path not in files:
             path.parent.mkdir(exist_ok=True, parents=True)
-            folder = mkdtemp(dir=path.parent, prefix=f".{path.name}.")
+            folder      = mkdtemp(dir=path.parent, prefix=f".{path.name}.")
             files[path] = Path(folder, path.name)
         return files[path]
 
@@ -222,20 +225,24 @@ def publication() -> Iterator[Stage]:
 
             entries = []
             for path, candidate in files.items():
-                info = candidate.lstat()
+                info   = candidate.lstat()
                 exists = path.exists(follow_symlinks=False)
                 if exists and not candidate.is_dir(follow_symlinks=False):
                     if not path.is_file(follow_symlinks=False):
                         raise ValueError(f"Refusing to replace {path}")
                     candidate.with_name("previous").hardlink_to(path)
-                entries.append((
-                    str(path), str(candidate.parent), info.st_dev, info.st_ino, exists
-                ))
+                entries.append(
+                    (
+                        str(path),
+                        str(candidate.parent),
+                        info.st_dev, info.st_ino, exists
+                    )
+                )
 
             journal.parent.mkdir(exist_ok=True, parents=True)
             pending = True
             try:
-                with NamedTemporaryFile(dir=journal.parent, delete=False) as stream:
+                with NamedTemporaryFile(delete=False, dir=journal.parent) as stream:
                     stream.write(dumps(entries).encode())
                     stream.flush()
                     fsync(stream.fileno())
@@ -254,4 +261,5 @@ def publication() -> Iterator[Stage]:
     finally:
         if not pending:
             for candidate in files.values():
-                rmtree(candidate.parent)
+                if candidate.parent.exists(follow_symlinks=False):
+                    rmtree(candidate.parent)

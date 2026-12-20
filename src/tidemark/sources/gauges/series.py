@@ -647,8 +647,8 @@ class Series(BaseModel, extra="forbid", frozen=True):
     @property
     def fingerprint(self) -> Fingerprint:
         """
-        Include stakeholder readings in the analysis key alone. Release
-        archives continue to take their inventory from `files`.
+        Include stakeholder readings in the analysis key. Release archives
+        continue to take their inventory from `files`.
         """
         public = Fingerprint.read(self.directory, self.files)
         path   = self.provided.path
@@ -656,9 +656,14 @@ class Series(BaseModel, extra="forbid", frozen=True):
             return public
         private = Fingerprint.read(path.parent, [path])
         return public.model_copy(
-            update = {"digests": frozendict(
-                {**public.digests, "provided/" + path.name: private.digests[path.name]}
-            )}
+            update = {
+                "digests": frozendict(
+                    {
+                        **public.digests,
+                        "provided/" + path.name: private.digests[path.name]
+                    }
+                )
+            }
         )
 
     @property
@@ -673,6 +678,11 @@ class Series(BaseModel, extra="forbid", frozen=True):
         reads only the schema each range's file declares.
         """
         readings = self.ranges.scanned(self.ranges.held).filter(self.reached)
+        if self.provided.path.is_file():
+            readings = (
+                self.provided.replace(readings.with_columns(*self.elevations))
+                    .filter(self.reached)
+            )
 
         return readings.map_batches(
             self.distinct,
@@ -802,7 +812,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
                         .with_columns(*self.elevations)
                 )
             )
-            .filter(wanted.within)
+            .filter(wanted.within, self.reached)
             .collect()
         )
 

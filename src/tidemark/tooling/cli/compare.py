@@ -150,6 +150,13 @@ def compare(
     shown    = screen(verbose)
     recorded = Origins.shipped()
 
+    precomputed = only is Share.TABLES
+    before      = (
+        Origins.inputs("compare", precomputed=precomputed)
+        if precomputed or (not check and only is None)
+        else {}
+    )
+
     if recorded.stopped("compare", shown, check=check, only=only):
         return 1
     if only is Share.PARTS:
@@ -157,9 +164,9 @@ def compare(
             Digests.staged().write()
         return 0
 
-    precomputed = only is Share.TABLES and not check
-    before = Origins.inputs("compare", precomputed=precomputed) if not check else {}
-    digests = Digests.read() if precomputed else None
+    if precomputed:
+        Origins.verify("compare", before, precomputed=True)
+    digests = Digests.read() if precomputed and not check else None
 
     with shown.computing() as progress:
         graph = Graph.over(progress=progress)
@@ -217,6 +224,8 @@ def compare(
         return 0
 
     with published():
+        if precomputed:
+            Origins.verify("compare", before, precomputed=True)
         recorded.confirm("compare")
         return shown.drifted(
             [

@@ -1127,6 +1127,14 @@ def test_a_pass_whose_newer_file_revises_its_part_is_recorded_before_the_fetch(
     }
 
 
+    for tick in (1, 2):
+        time_machine.move_to(datetime(2025, 6, 10, 13, 45, 0, tick, UTC), tick=False)
+        Replacements.record(subset.directory, subset.revised([newer]).values())
+    assert [item.fetched.microsecond for item in Replacements.read(
+        subset.directory
+    )] == [1, 2]
+
+
 def test_a_pass_with_no_address_downloads_whole_beside_the_served_ones(
     archive : Archive,
     cores   : ThreadPoolExecutor,
@@ -1390,6 +1398,62 @@ def test_a_seed_from_a_tar_holding_no_manifest_moves_nothing(
 
     assert subset.seed(granules, tmp_path / "staged") == 0
     assert subset.absent(granules) == granules
+
+
+@mark.parametrize("changed", [True, False])
+def test_a_delayed_seed_rechecks_the_live_request_and_parts(
+    changed  : bool,
+    granules : list[Granule],
+    subset   : Subset,
+    tmp_path : Path
+):
+    """
+    A refresh after listing can change the request or fill the missing pass.
+    """
+    absent = subset.absent(granules[:1])
+    staged = tmp_path / "staged" / "swot" / "l2" / "expert"
+    staged.mkdir(parents=True)
+    Store.manifest(staged).write_text(subset.manifest)
+    (staged / absent[0].name).write_bytes(b"release")
+    Store.prepare(subset.directory, subset)
+    live = subset.directory / absent[0].name
+    live.write_bytes(b"newer")
+    if changed:
+        Store.manifest(subset.directory).write_text("{}")
+    assert subset.seed(absent, tmp_path / "staged") == 0
+    assert live.read_bytes() == b"newer"
+    assert Store.matches(subset.directory, subset) != changed
+
+
+@mark.parametrize("changed", [False, True])
+def test_a_named_release_restores_only_an_unchanged_directory(
+    changed     : bool,
+    granules    : list[Granule],
+    monkeypatch : MonkeyPatch,
+    subset      : Subset,
+    tmp_path    : Path
+):
+    """
+    A chosen release can replace an older request but never a later refresh.
+    """
+    staged = tmp_path / "staged" / "swot" / "l2" / "expert"
+    staged.mkdir(parents=True)
+    Store.manifest(staged).write_text(subset.manifest)
+    (staged / granules[0].name).write_bytes(b"release")
+    subset.directory.mkdir(exist_ok=True, parents=True)
+    Store.manifest(subset.directory).write_text("{}")
+    live = subset.directory / granules[0].name
+
+    def download(self: Pack, *, take: Callable, **kwargs: object) -> Seeded:
+
+        if changed:
+            live.write_bytes(b"newer")
+        return Seeded(pack=self, taken=take([subset], tmp_path / "staged"))
+
+    monkeypatch.setattr(Pack, "seed", download)
+    release = Release(tagName="1.4.0", publishedAt=datetime(2026, 1, 1, tzinfo=UTC))
+    assert subset.restored(release).taken == int(not changed)
+    assert live.read_bytes() == (b"newer" if changed else b"release")
 
 
 def test_a_seed_takes_no_part_the_listing_revises_and_records_the_releases_replacements(

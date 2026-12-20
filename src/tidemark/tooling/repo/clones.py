@@ -16,6 +16,8 @@ from sysconfig       import get_path
 from tempfile        import gettempdir, mkdtemp
 from typing          import ClassVar, Self
 
+from tidemark.sources.storage.atomic import published
+
 
 class Clone(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
@@ -90,6 +92,7 @@ class Clone(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         return cls(path=path)
 
     @classmethod
+    @published()
     def checkout(cls, path: Path) -> Self:
         """
         Clones the checkout into `path`, sharing its objects, or brings the

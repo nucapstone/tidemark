@@ -168,7 +168,8 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
             ):
                 raise Unsaved
             return stream.read(), (
-                info.st_dev, info.st_ino, info.st_ctime_ns, info.st_mtime_ns, info.st_mode
+                info.st_dev, info.st_ino, info.st_ctime_ns,
+                info.st_mtime_ns, info.st_mode
             )
 
     @staticmethod
@@ -208,7 +209,7 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
                 dir    = self.path.parent,
                 prefix = f"{self.path.name}."
             ) as stream:
-                staged = type(self)(path=Path(stream.name))
+                staged  = type(self)(path=Path(stream.name))
                 discard = True
                 try:
                     fchmod(stream.fileno(), 0o600)
@@ -276,27 +277,42 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
                         except FileExistsError as error:
                             raise Unsaved from error
                     else:
+                        def unchanged() -> bool:
+                            """
+                            Exchange changes ctime even when the bytes,
+                            mode, modification time, and inode remain
+                            intact.
+                            """
+                            content, stamp = staged.snapshot(private=True)
+                            return (
+                                content           == candidate[0]
+                                and stamp     is not None
+                                and stamp[:2]     == candidate[1][:2]
+                                and stamp[3:]     == candidate[1][3:]
+                            )
+
                         discard = False
                         try:
                             exchange(self.path, staged.path)
                         except OSError:
-                            discard = samestat(staged.path.lstat(), inode)
+                            discard = unchanged()
                             raise
                         try:
                             data, identity = staged.snapshot()
                             if (
-                                data != before[0]
-                                or identity is None
+                                data            != before[0]
+                                or identity     is None
                                 or identity[:2] != before[1][:2]
                                 or identity[3:] != before[1][3:]
                             ):
                                 raise Unsaved
                         except BaseException:
                             if self.path.exists(follow_symlinks=False) and samestat(
-                                self.path.lstat(), inode
+                                self.path.lstat(),
+                                inode
                             ):
                                 exchange(self.path, staged.path)
-                                discard = samestat(staged.path.lstat(), inode)
+                                discard = unchanged()
                             raise
                         discard = True
                 finally:

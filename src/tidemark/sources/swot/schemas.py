@@ -41,7 +41,7 @@ from tidemark.analysis.pipeline.config import Quality, Variant
 from tidemark.site.identity.terminal   import Item, Sheet
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.services.schemas import Fetched, Retrieved
-from tidemark.sources.storage.atomic   import refreshing
+from tidemark.sources.storage.atomic   import inventory, mutation, refreshing
 from tidemark.sources.storage.releases import Credit, Pack, Release, Seeded, ago
 from tidemark.sources.storage.store    import Evidence, Fingerprint, Replacement, Replacements, Request, Source, Store
 from tidemark.sources.swot.exceptions  import Unattributed, Unserved
@@ -1443,10 +1443,21 @@ class Parts(Request):
         if self.pack is None:
             return None
 
+        self.directory.parent.mkdir(exist_ok=True, parents=True)
+        with mutation(self.directory):
+            before = inventory(self.directory)
+
+        def restore(chosen: list[Parts], staged: Path) -> int:
+
+            with mutation(self.directory):
+                if before != inventory(self.directory):
+                    return 0
+                return self.taken(staged)
+
         return self.pack.seed(
             lagging = lambda instant: [self],
             release = release,
-            take    = lambda chosen, staged: self.taken(staged)
+            take    = restore
         )
 
     def revised[T: Named](self, absent: Iterable[T]) -> dict[str, Replacement]:
@@ -1460,7 +1471,7 @@ class Parts(Request):
             Each such replacement, under the name of the pass's file.
         """
         holding = self.holding
-        fetched = datetime.now(UTC).replace(microsecond=0)
+        fetched = datetime.now(UTC)
 
         return {
             found.name: Replacement(
@@ -1530,7 +1541,13 @@ class Parts(Request):
             time      = col("time").dt.cast_time_unit("us").dt.replace_time_zone("UTC")
         )
 
-    def seed(self, absent: Iterable[Filed], staged: Path) -> int:
+    def seed(
+        self,
+        absent    : Iterable[Filed],
+        staged    : Path,
+        *,
+        restoring : bool = False
+    ) -> int:
         """
         Moves into the fetch's directory, through `keep`, the part of each
         pass in `absent` that the release unpacked under `staged` holds,
@@ -1547,6 +1564,8 @@ class Parts(Request):
                     as `absent` lists them.
             staged: The directory a release's tar of the passes was unpacked
                     in, holding each file under its path below `data/`.
+            restoring: Allow a chosen release to replace another request
+                       after checking the directory has not changed.
 
         Returns:
             How many parts it moved, none where the tar holds no
@@ -1557,12 +1576,22 @@ class Parts(Request):
         if not Store.matches(unpacked, self):
             return 0
 
-        taken = [found for found in absent if self.keeps(unpacked, found)]
-        if taken:
-            with Store.refresh(self.directory, self) as staged:
-                for found in taken:
-                    (unpacked / found.name).replace(staged / found.name)
-                Replacements.record(staged, Replacements.read(unpacked))
+        self.directory.parent.mkdir(exist_ok=True, parents=True)
+        with mutation(self.directory):
+            if (
+                not restoring
+                and self.directory.exists()
+                and not Store.matches(self.directory, self)
+            ):
+                return 0
+            taken = [
+                found for found in self.absent(absent) if self.keeps(unpacked, found)
+            ]
+            if taken:
+                with Store.refresh(self.directory, self) as staged:
+                    for found in taken:
+                        (unpacked / found.name).replace(staged / found.name)
+                    Replacements.record(staged, Replacements.read(unpacked))
 
         return len(taken)
 
@@ -1666,10 +1695,9 @@ class Parts(Request):
 
         if Store.matches(unpacked, self) or not Store.manifest(unpacked).is_file():
             return self.seed(
-                self.absent(
-                    Packed(name=path.name) for path in sorted(unpacked.glob("*.nc"))
-                ),
-                staged
+                (Packed(name=path.name) for path in sorted(unpacked.glob("*.nc"))),
+                staged,
+                restoring = True
             )
 
         # Earlier releases used different request schemas. Keep the recorded

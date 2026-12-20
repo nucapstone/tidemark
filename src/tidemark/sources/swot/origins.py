@@ -444,6 +444,43 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             if missing else {}
         )
 
+    def commit(
+        self,
+        command     : Command,
+        snapshot    : dict[Path, tuple[int, ...]],
+        *,
+        precomputed : bool = False
+    ):
+        """
+        Reject a changed input and merge just this command into the latest
+        record while the caller holds the publication lock.
+        """
+        self.verify(command, snapshot, precomputed=precomputed)
+        latest     = self.shipped()
+        velocities = dict(latest.velocities)
+        velocities.pop(command, None)
+        if command in self.velocities:
+            velocities[command] = self.velocities[command]
+        latest.model_copy(
+            update = {
+                command      : getattr(self, command),
+                "velocities" : frozendict(velocities)
+            }
+        ).write()
+
+    def confirm(self, command: Command):
+        """
+        Check a multi-table read against the provenance it started with. The
+        caller holds the publication lock through the last table read.
+        """
+        latest = self.shipped()
+        if (
+            getattr(self, command)          != getattr(latest, command)
+            or self.velocities.get(command) != latest.velocities.get(command)
+            or self.catalog                 != latest.catalog
+        ):
+            raise RuntimeError(f"Published inputs changed while checking {command}")
+
     @classmethod
     def destination(cls) -> Path:
         """
@@ -570,6 +607,30 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             ).digests
             for folder in folders
             for directory in [self.root(command) / folder]
+        }
+
+    @staticmethod
+    @published()
+    def inputs(
+        command: Command, *, precomputed: bool = False
+    ) -> dict[Path, tuple[int, ...]]:
+        """
+        Capture the inputs before pinning and computing. Samples are derived
+        during computation and checked against their parts there.
+        """
+        store = Store()
+        roots = [Catalog.destination()]
+        if precomputed:
+            roots.extend((Digests.path(), Samples.folder()))
+        if command != "catalog":
+            roots.append(store.directory(Source.SWOT) / "l2")
+        if command in {"compare", "measure"}:
+            roots.append(store.directory(Source.SWOT) / "l3")
+            roots.extend(
+                store.directory(source) for source in Source if source != Source.SWOT
+            )
+        return {
+            path: stamp for root in roots for path, stamp in inventory(root).items()
         }
 
     def kept(
@@ -921,65 +982,15 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             )
         ]
 
-    def confirm(self, command: Command):
-        """
-        Check a multi-table read against the provenance it started with.
-        The caller holds the publication lock through the last table read.
-        """
-        latest = self.shipped()
-        if (
-            getattr(self, command) != getattr(latest, command)
-            or self.velocities.get(command) != latest.velocities.get(command)
-            or self.catalog != latest.catalog
-        ):
-            raise RuntimeError(f"Published inputs changed while checking {command}")
-
-    @staticmethod
-    @published()
-    def inputs(
-        command: Command, *, precomputed: bool = False
-    ) -> dict[Path, tuple[int, ...]]:
-        """
-        Capture the inputs before pinning and computing. Samples are
-        derived during computation and checked against their parts there.
-        """
-        store = Store()
-        roots = [Catalog.destination()]
-        if precomputed:
-            roots.extend((Digests.path(), Samples.folder()))
-        if command != "catalog":
-            roots.append(store.directory(Source.SWOT) / "l2")
-        if command in {"compare", "measure"}:
-            roots.append(store.directory(Source.SWOT) / "l3")
-            roots.extend(
-                store.directory(source) for source in Source if source != Source.SWOT
-            )
-        return {
-            path: stamp for root in roots for path, stamp in inventory(root).items()
-        }
-
-    def commit(
-        self,
-        command     : Command,
-        before      : dict[Path, tuple[int, ...]],
-        *,
-        precomputed : bool = False
+    @classmethod
+    def verify(
+        cls, command: Command, snapshot: dict[Path, tuple[int, ...]], *, precomputed: bool
     ):
         """
-        Reject a changed input and merge just this command into the latest
-        record while the caller holds the publication lock.
+        Keep validation, computation, and publication on the same inputs.
         """
-        if before != self.inputs(command, precomputed=precomputed):
+        if snapshot != cls.inputs(command, precomputed=precomputed):
             raise RuntimeError(f"Inputs changed while computing {command}")
-        latest = self.shipped()
-        velocities = dict(latest.velocities)
-        velocities.pop(command, None)
-        if command in self.velocities:
-            velocities[command] = self.velocities[command]
-        latest.model_copy(update={
-            command: getattr(self, command),
-            "velocities": frozendict(velocities)
-        }).write()
 
     def write(self):
         """

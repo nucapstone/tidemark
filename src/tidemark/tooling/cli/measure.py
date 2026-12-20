@@ -98,6 +98,13 @@ def measure(
     shown    = screen(verbose)
     recorded = Origins.shipped()
 
+    precomputed = only is Share.TABLES
+    before      = (
+        Origins.inputs("measure", precomputed=precomputed)
+        if precomputed or (not check and only is None)
+        else {}
+    )
+
     if recorded.stopped("measure", shown, check=check, only=only):
         return 1
     if only is Share.PARTS:
@@ -105,9 +112,9 @@ def measure(
             Digests.staged().write()
         return 0
 
-    precomputed = only is Share.TABLES and not check
-    before = Origins.inputs("measure", precomputed=precomputed) if not check else {}
-    digests = Digests.read() if precomputed else None
+    if precomputed:
+        Origins.verify("measure", before, precomputed=True)
+    digests = Digests.read() if precomputed and not check else None
 
     with shown.computing() as progress:
         graph = Graph.over(progress=progress)
@@ -149,5 +156,7 @@ def measure(
         return 0
 
     with published():
+        if precomputed:
+            Origins.verify("measure", before, precomputed=True)
         recorded.confirm("measure")
         return shown.drifted(Findings.shipped().drift(live))
