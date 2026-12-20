@@ -634,10 +634,11 @@ class Pack(StrEnum):
                 root.mkdir(exist_ok=True, parents=True)
                 with TemporaryDirectory(dir=root, prefix=".seed-") as staging:
                     staged = Path(staging)
+                    tag    = release.tag if release is not None else None
                     for layer in layers:
                         paths = puller.unpack_layer(blobs[layer.title], staged)
-                        self.validate_layer(layer, paths, staged)
-                    self.validate_inventory(staged)
+                        self.validate_layer(layer, paths, staged, tag=tag)
+                    self.validate_inventory(staged, tag=tag)
                     taken = take(wanted, staged)
 
                 named = (
@@ -656,7 +657,7 @@ class Pack(StrEnum):
                 return None
 
             with release.unpacked(self, Store().root) as staged:
-                self.validate_inventory(staged)
+                self.validate_inventory(staged, tag=release.tag)
                 taken = take(wanted, staged)
         except Unseeded as why:
             return Seeded(pack=self, why=str(why))

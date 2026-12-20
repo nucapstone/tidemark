@@ -799,6 +799,53 @@ def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
     assert search(fetches(seeded=()).removeprefix("^"), result.unwrapped)
 
 
+@mark.usefixtures("archive", "shore", "threaded")
+def test_two_unchanged_fetches_reuse_every_pass_digest(
+    granules    : list[Granule],
+    listing     : Searching,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Count pass reads across listing, sample staging, and the next fetch.
+    """
+    assert invoke("fetch", "swot").code == 0
+    subsets = Subset.packed()
+    for subset in subsets:
+        for path in subset.passes:
+            utime(path, (1, 1))
+        assert subset.revisions
+
+    reads  = []
+    digest = Fingerprint.digest
+
+    def counted(path: Path) -> str:
+        """
+        Count only reads of pass contents.
+        """
+        if path.suffix == ".nc":
+            reads.append(path)
+        return digest(path)
+
+    monkeypatch.setattr(Fingerprint, "digest", staticmethod(counted))
+    listing(granules[:1])
+    assert invoke("fetch", "swot").code == 0
+    assert reads == []
+    assert all(len(subset.passes) == 1 for subset in subsets)
+    inodes = {path: path.stat().st_ino for subset in subsets for path in subset.passes}
+    for _ in range(2):
+        assert invoke("fetch", "swot").code == 0
+        assert reads == []
+        assert all(path.stat().st_ino == inode for path, inode in inodes.items())
+
+    live = subsets[0].passes[0]
+    copy = live.with_suffix(".partial")
+    copy.write_bytes(bytes(live.stat().st_size))
+    utime(copy, (1, 1))
+    copy.replace(live)
+    assert subsets[0].revisions == {(live, digest(live))}
+    assert reads == [live]
+
+
 @mark.usefixtures("listing", "shore", "terminal", "typed")
 def test_fetching_at_a_terminal_stops_on_a_login_earthdata_rejects(
     archive      : Archive,
@@ -2241,6 +2288,39 @@ def test_fetching_under_release_seeds_from_that_release_alone(
     )
 
 
+@mark.parametrize("tag", ["1.0.0", "1.1.0"])
+@mark.usefixtures("recorded")
+def test_a_named_release_restores_all_three_swot_products(
+    data     : Store,
+    released : Releasing,
+    tag      : str,
+    tmp_path : Path
+):
+    """
+    Restore each product under its level even when the archive uses the
+    original collection directories and an earlier request schema.
+    """
+    folders = Origins.collections if tag == "1.0.0" else Origins.levels
+    packed  = tmp_path / "packed"
+    names   = {
+        Pack.SWOT_EXPERT        : listed(214)[0].name,
+        Pack.SWOT_UNSMOOTHED    : listed(214, variant=Variant.UNSMOOTHED)[0].name,
+        Pack.SWOT_L3_UNSMOOTHED : Path(aviso_path(52, 270)).name
+    }
+    tars = {}
+    for folder, pack in folders.items():
+        directory = packed / folder
+        directory.mkdir(parents=True)
+        Store.manifest(directory).write_text('{"request": "earlier"}')
+        (directory / names[pack]).write_bytes(pack.encode())
+        tars[pack] = tarred(pack, directory, directory=tmp_path, root=packed)
+
+    released(others=tars, skipped=(tag,))
+    assert invoke("fetch", "swot", "l2", "l3", "--release", tag).code == 0
+    for folder, pack in Origins.levels.items():
+        assert (data.root / folder / names[pack]).read_bytes() == pack.encode()
+
+
 @mark.parametrize("concurrent", [False, True])
 @mark.usefixtures("recorded")
 def test_a_named_level_three_restoration_checks_the_revision(
@@ -2270,8 +2350,8 @@ def test_a_named_level_three_restoration_checks_the_revision(
     forward  = Dataset(attrs={"temporality": "forward"})
     validate = Pack.validate_inventory
 
-    def change(pack: Pack, root: Path):
-        validate(pack, root)
+    def change(pack: Pack, root: Path, *, tag: str):
+        validate(pack, root, tag=tag)
         forward.to_netcdf(live, engine="netcdf4")
 
     if concurrent:
@@ -2311,8 +2391,8 @@ def test_a_named_level_three_restoration_requires_every_requested_part(
     validate = Pack.validate_inventory
     other    = subset.directory / Path(aviso_path(52, 313)).name
 
-    def change(pack: Pack, root: Path):
-        validate(pack, root)
+    def change(pack: Pack, root: Path, *, tag: str):
+        validate(pack, root, tag=tag)
         other.write_bytes(b"newer")
 
     monkeypatch.setattr(Pack, "validate_inventory", change)
@@ -2335,8 +2415,8 @@ def test_a_named_restoration_refuses_a_concurrent_manifest_change(
     expert   = packing(data=data, released=released, tmp_path=tmp_path)[0]
     validate = Pack.validate_inventory
 
-    def change(pack: Pack, root: Path):
-        validate(pack, root)
+    def change(pack: Pack, root: Path, *, tag: str):
+        validate(pack, root, tag=tag)
         Store.manifest(expert.directory).write_text("{}")
 
     monkeypatch.setattr(Pack, "validate_inventory", change)

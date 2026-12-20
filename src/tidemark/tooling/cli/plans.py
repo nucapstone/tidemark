@@ -6,18 +6,19 @@ reads to ask before a large fetch and to fetch every file at once.
 
 from collections.abc    import Callable, Collection, Iterator, Mapping, Sequence
 from concurrent.futures import Executor, FIRST_COMPLETED, wait
-from contextlib         import ExitStack
+from contextlib         import ExitStack, contextmanager
 from dataclasses        import dataclass, replace
 from datetime           import timedelta
 from more_itertools     import map_reduce
 from operator           import itemgetter
+from pathlib            import Path
 
 from tidemark.analysis.pipeline.config import Level
 from tidemark.site.identity.terminal   import Failure, Notice, Screen, Unit, documented
-from tidemark.sources.storage.atomic   import refreshing
-from tidemark.sources.storage.store    import Replacement, Replacements, Source, Store
-from tidemark.sources.swot.aviso       import AvisoPass, AvisoSubset
-from tidemark.sources.swot.samples     import Samples
+from tidemark.sources.storage.atomic   import inventory, mutation, refreshing
+from tidemark.sources.storage.store    import Replacement, Replacements, Source, Stamps, Store
+from tidemark.sources.swot.aviso       import AvisoPass, AvisoSubset, DerivedStamps
+from tidemark.sources.swot.samples     import Footer, Samples
 from tidemark.sources.swot.schemas     import Granule, Listing, Named, Parts, PassRevision, Tally
 
 
@@ -25,6 +26,42 @@ class Incomplete(Exception):
     """
     Discard a partial refresh when there is an existing snapshot.
     """
+
+
+@contextmanager
+def staging(table: Samples) -> Iterator[Path]:
+    """
+    Carry verified digests into the private copy. The directory exchange
+    preserves the copied files' inodes, so their stamps can move with them
+    after publication. A failed fetch leaves the live stamps alone.
+    """
+    live = Store().directory(Source.SWOT)
+    live.parent.mkdir(exist_ok=True, parents=True)
+    with mutation(live):
+        held = {
+            fetch.directory: Stamps.read(fetch.directory) for fetch in table.fetches
+        }
+        caches = {}
+        try:
+            with refreshing(live) as staged:
+                for directory, stamps in held.items():
+                    copy = staged / directory.relative_to(live)
+                    for cache in (Stamps, DerivedStamps):
+                        caches[cache.path(copy)] = cache.path(directory)
+                    verified = {
+                        path: (stamps.root[path.name].digest, path.stat())
+                        for path in copy.glob("*.nc")
+                        if path.is_file(follow_symlinks=False)
+                        and stamps.holds(path.name, (directory / path.name).lstat())
+                    }
+                    Stamps(frozendict()).stamped(copy, verified)
+                yield staged
+            for source, target in caches.items():
+                if source.is_file():
+                    source.replace(target)
+        finally:
+            for source in caches:
+                source.unlink(missing_ok=True)
 
 
 @dataclass(eq=False, frozen=True, kw_only=True)
@@ -163,6 +200,73 @@ class Planned:
             for plan in planned
         ]
 
+    @staticmethod
+    def current(planned: Sequence[Planned], table: Samples) -> list[Tally] | None:
+        """
+        Report an unchanged fetch without copying the pass tree. Check the
+        complete listing and all sample footers under the publication lock.
+        """
+        live = Store().directory(Source.SWOT)
+        if not live.is_dir(follow_symlinks=False) or any(
+            plan.absent or plan.refresh for plan in planned
+        ):
+            return None
+        with mutation(live):
+            folder = table.folder()
+            if not folder.is_symlink():
+                return None
+            before     = inventory(live)
+            sampling   = table.sampling
+            generation = Store.generation(folder, sampling.manifest)
+            if (
+                folder.readlink() != Path(generation.name)
+                or any(path != folder and path.is_symlink() for path in before)
+                or not Store.matches(folder, sampling)
+            ):
+                return None
+            for plan in planned:
+                subset = plan.subset
+                listed = {found.name for found in plan.listing}
+                if (
+                    not listed
+                    or {path.name for path in subset.passes} != listed
+                    or subset.absent(plan.listing)
+                    or (
+                        isinstance(subset, AvisoSubset)
+                        and subset.underived(table.coastline)
+                    )
+                ):
+                    return None
+
+            remaining = set(table.tables)
+            rows      = {}
+            for fetch in table.fetches:
+                for path, stamp in fetch.stamps.items():
+                    file = table.table(path)
+                    if file not in remaining:
+                        return None
+                    footer = Footer.read(file)
+                    if not footer or not footer.records(stamp):
+                        return None
+                    remaining.remove(file)
+                    rows[path] = footer.rows
+            if remaining:
+                return None
+            tallies = [
+                Tally.counted(
+                    absent   = (),
+                    failed   = (),
+                    fetched  = (),
+                    folder   = folder,
+                    listing  = plan.listing,
+                    replaced = (),
+                    rows     = rows,
+                    subset   = plan.subset
+                )
+                for plan in planned
+            ]
+            return tallies if before == inventory(live) else None
+
     @classmethod
     def fetched(
         cls,
@@ -183,9 +287,11 @@ class Planned:
         """
         if not planned:
             return []
-        live = Store().directory(Source.SWOT)
+        if tallies := cls.current(planned, table):
+            cls.finish(planned, shown, tallies)
+            return []
         try:
-            with refreshing(live) as staged:
+            with staging(table) as staged:
                 def candidate(parts: Parts) -> Parts:
                     """
                     Route worker reads and writes to this invocation's
@@ -222,6 +328,18 @@ class Planned:
         except Incomplete:
             return failures
 
+        cls.finish(planned, shown, tallies)
+        return failures
+
+    @staticmethod
+    def finish(
+        planned : Sequence[Planned],
+        shown   : Screen,
+        tallies : Sequence[Tally | None]
+    ):
+        """
+        Show the counts of every file available after the fetch.
+        """
         for plan, tally in zip(planned, tallies, strict=True):
             if tally:
                 shown.closed(
@@ -229,7 +347,6 @@ class Planned:
                     where = plan.subset.directory,
                     word  = "Fetched"
                 )
-        return failures
 
     @staticmethod
     def landed(
