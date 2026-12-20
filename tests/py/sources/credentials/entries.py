@@ -108,6 +108,12 @@ def test_an_entry_offers_the_username_it_holds(before: str | None, offered: str)
             id = "between-fields"
         ),
         param(
+            "machine example.org\n  # keep  \r\n\t#note\r\nlogin old password one\n",
+            "machine example.org\n  # keep  \r\n\t#note\r\n"
+            "\tlogin jybbs\n\tpassword secret\n",
+            id = "indented-comments"
+        ),
+        param(
             "machine example.org login first password one\n"
             "machine example.org login second password two\n",
             "machine example.org login first password one\n{entry}\n",

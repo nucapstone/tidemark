@@ -54,12 +54,13 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         it, and a macro runs to the first empty line after its name. A token
         opening on `#` where a keyword belongs is passed over, along with
         the rest of its line where it sits on the line `netrc` last read
-        from, inside an entry or as a bare `#` outside one.
+        from, inside an entry or as a bare `#` outside one. Keep a comment
+        only when the rest of its line holds no fields for `netrc` to read.
         """
         name, start, end, after = None, 0, 0, 0
 
         while token := NetrcToken.read(text, after):
-            alone, after = "\n" in text[after : token.start], token.after
+            crossed, after = "\n" in text[after : token.after], token.after
 
             if token.word in {"default", "macdef", "machine"} and name is not None:
                 yield name, slice(start, end)
@@ -81,10 +82,13 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
                     if token.word == "machine":
                         name, start = value.word, token.start
                 case _ if token.word.startswith("#"):
-                    if not alone and (name is not None or token.word == "#"):
-                        after = text.find("\n", token.stop) + 1 or len(text)
-                    if comments is not None:
-                        comments.append(slice(token.start, after))
+                    line_end = text.find("\n", token.stop) + 1 or len(text)
+                    if not crossed and (name is not None or token.word == "#"):
+                        after = line_end
+                    if comments is not None and not text[after:line_end].strip():
+                        line  = text.rfind("\n", 0, token.start) + 1
+                        first = token.start if text[line:token.start].strip() else line
+                        comments.append(slice(first, line_end))
 
         if name is not None:
             yield name, slice(start, end)
