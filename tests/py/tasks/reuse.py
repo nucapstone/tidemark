@@ -318,10 +318,6 @@ def test_the_build_job_holds_the_reads_the_reuse_task_makes():
     assert reused["env"] == {"GH_TOKEN": "${{ github.token }}"}
     assert [step["name"] for step in steps if "GH_TOKEN" in step.get("env", {})] == [
         reused["name"],
-        (
-            "Copy the talk's recording from its release into the site, held to its "
-            "pinned digest"
-        ),
         "Build the site"
     ]
 

@@ -107,7 +107,7 @@ def test_every_row_reading_the_built_site_takes_it_from_the_build_row():
     ) == (
         set(jobs["built"].tasks),
         ["build"],
-        ["build"],
+        ["build", "recording"],
         ["built"],
         {key: artifact("build")[key] for key in ("name", "path")}
     )

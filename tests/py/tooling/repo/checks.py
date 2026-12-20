@@ -431,17 +431,17 @@ DRIFTS = [
             check       = GateCheck,
             message     = "the gate job does not wait for deploy",
             path        = ".github/workflows/pages.yml",
-            pattern     = r"needs           : \[build, deploy\]",
-            replacement = "needs           : build"
+            pattern     = r"needs           : \[build, deploy, recording\]",
+            replacement = "needs           : [build, recording]"
         ),
         id = "gate-unwatched"
     ),
     param(
         Altered(
             check       = GateCheck,
-            message     = "the gate job does not wait for build and deploy",
+            message     = "the gate job does not wait for build, deploy, and recording",
             path        = ".github/workflows/pages.yml",
-            pattern     = r"    needs           : \[build, deploy\]\n",
+            pattern     = r"    needs           : \[build, deploy, recording\]\n",
             replacement = ""
         ),
         id = "gate-needs-absent"
