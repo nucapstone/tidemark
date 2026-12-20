@@ -85,6 +85,23 @@ describe('the portrait when the page changes', () => {
     badge.place(12, 598, false, player)
     expect(opacity()).toBe('1')
   })
+
+  test('closes the WebKit route on disposal even after a pause detached the analyser', () => {
+    const { badge, sound } = speaking()
+    const audio = document.createElement('audio')
+    Object.defineProperty(audio, 'captureStream', { value: undefined })
+    // The analyser mock only generates samples for copied streams. Exercise
+    // the media-element route during the introduction before the first word.
+    badge.place(0, 0, true, audio)
+    const close = vi.spyOn(sound.contexts.at(-1)!, 'close')
+    badge.place(0, 1, false, audio)
+    expect(close).not.toHaveBeenCalled()
+    badge.place(0, 1, true, audio)
+    badge.place(0, 2, false, audio)
+    badge.dispose()
+    expect(sound.contexts).toHaveLength(1)
+    expect(close).toHaveBeenCalledOnce()
+  })
 })
 
 describe('the recording’s voice', () => {

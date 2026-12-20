@@ -44,6 +44,15 @@ const routes = new WeakMap<
   { analyser: AnalyserNode, context: AudioContext, source: MediaElementAudioSourceNode, voice: Voice }
 >()
 
+/** Release the permanent speaker route only when its media element leaves the page. */
+export function disposeRecordedVoice(audio: HTMLAudioElement): void {
+  const route = routes.get(audio)
+  if (!route) return
+  routes.delete(audio)
+  route.source.disconnect()
+  void route.context.close()
+}
+
 /**
  * Reads the recording through the player's own route to the speakers, for a
  * browser that cannot copy the player's stream. Closing disconnects the
@@ -52,21 +61,25 @@ const routes = new WeakMap<
  * silence the native player.
  */
 function routedVoice(audio: Player): { close: () => void, voice: Voice } | undefined {
+  let created: AudioContext | undefined
   try {
     let route = routes.get(audio)
     if (!route) {
       const context  = new AudioContext()
-      const source   = context.createMediaElementSource(audio)
+      created = context
       const analyser = new AnalyserNode(context, { fftSize: 2048 })
+      const source   = context.createMediaElementSource(audio)
       source.connect(context.destination)
       route = { analyser, context, source, voice: measured(analyser) }
       routes.set(audio, route)
+      created = undefined
     }
     const { analyser, context, source, voice } = route
     if (context.state === 'suspended') void context.resume()
     source.connect(analyser)
     return { close: () => { source.disconnect(analyser) }, voice }
   } catch {
+    void created?.close()
     return undefined
   }
 }

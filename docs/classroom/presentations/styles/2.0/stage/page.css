@@ -60,7 +60,8 @@
   color : inherit;
 }
 
-.tm-talk button:focus-visible {
+.tm-talk button:focus-visible,
+.tm-talk [tabindex]:focus-visible {
   outline        : var(--tm-stroke-2) solid var(--tm-link);
   outline-offset : var(--tm-space-2);
 }
@@ -82,8 +83,8 @@
 :is([data-paused], [data-paused] *) .tm-talk *,
 :is([data-paused], [data-paused] *) .tm-talk *::before,
 :is([data-paused], [data-paused] *) .tm-talk *::after {
-  transition-duration : 0s !important;
-  animation-duration  : 0s !important;
+  transition-duration : initial !important;
+  animation-duration  : initial !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -348,9 +349,18 @@
 /* ============================================================================
  * Inline Annotated Caption Tokens + Cross-Highlighting
  * ============================================================================ */
-.tm-talk-unsaid {
-  font-style : italic;
-  color      : var(--tm-quiet);
+.tm-talk-line {
+  cursor        : pointer;
+  border-radius : var(--tm-radius-3);
+}
+
+.tm-talk-line:hover,
+.tm-talk-line[aria-current] {
+  background : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-12), transparent);
+}
+
+.tm-talk-line[aria-current] {
+  box-shadow : 0 var(--tm-stroke-1) var(--tm-talk-hue-text);
 }
 
 .tm-talk .tm-talk-tok {
@@ -402,13 +412,7 @@
   text-underline-offset     : var(--tm-space-3);
 }
 
-.tm-talk [data-focus='metric'] .tm-talk-tok-metric,
-.tm-talk [data-focus='datum']  .tm-talk-tok-datum,
-.tm-talk [data-focus='place']  .tm-talk-tok-place,
-.tm-talk [data-focus='emma']   .tm-talk-tok-emma,
-.tm-talk [data-focus='kaylee'] .tm-talk-tok-kaylee,
-.tm-talk [data-focus='james']  .tm-talk-tok-james,
-.tm-talk [data-focus='key']    .tm-talk-tok-key {
+.tm-talk .tm-talk-highlight {
   box-shadow : var(--tm-rim);
   background : color-mix(in srgb, currentColor var(--tm-share-18), transparent);
 }
@@ -489,7 +493,7 @@
  * Horizontal 3-Lane Speaker Time Tape (Phone & Tablet < 1024px)
  * ============================================================================ */
 .tm-talk-tape {
-  --tm-lane             : var(--tm-space-16);
+  --tm-lane             : var(--tm-space-24);
   --tm-gap              : var(--tm-space-2);
   display               : grid;
   grid-template-columns : auto minmax(0, 1fr);
@@ -526,6 +530,22 @@
   padding   : var(--tm-space-2) 0;
 }
 
+/* Geometry shared by both timelines. Each mark supplies its own coordinates. */
+.tm-talk-tfield,
+.tm-talk-vfield {
+  --tm-a   : 0;
+  --tm-d   : 0;
+  --tm-s   : 0;
+  --tm-w   : 0;
+  --tm-t   : 0;
+  --tm-row : 0;
+  --tm-col : 0;
+  --tm-r1  : 0;
+  --tm-r2  : 0;
+  --tm-c1  : 0;
+  --tm-c2  : 0;
+}
+
 .tm-talk-tfield {
   position    : relative;
   height      : calc(3 * var(--tm-lane) + 2 * var(--tm-gap));
@@ -534,35 +554,6 @@
   user-select : none;
   cursor      : ew-resize;
   touch-action: none;
-}
-
-@media (width < 48rem) {
-  .tm-talk-tape {
-    --tm-lane : var(--tm-space-14);
-    --tm-gap  : var(--tm-space-3);
-    gap       : var(--tm-space-6);
-  }
-
-  .tm-talk .tm-talk-tblock {
-    padding: 0;
-  }
-
-  .tm-talk-tbn {
-    display: none;
-  }
-
-  .tm-talk-tspan {
-    top        : 0;
-    bottom     : 0;
-    height     : auto;
-    background : color-mix(in srgb, var(--tm-talk-hue-text) var(--tm-share-32), transparent);
-  }
-
-  .tm-talk-ttick {
-    top    : var(--tm-space-2);
-    bottom : var(--tm-space-2);
-    height : auto;
-  }
 }
 
 .tm-talk-tlane {
@@ -591,21 +582,27 @@
 
 .tm-talk .tm-talk-tblock {
   position        : absolute;
-  left            : calc(var(--tm-a) * 100% + var(--tm-space-1));
-  width           : max(var(--tm-space-6), calc(var(--tm-d) * 100% - var(--tm-space-2)));
+  --tm-block-width : max(var(--tm-space-24), calc(var(--tm-d) * 100% - var(--tm-space-2)));
+  left            : min(calc(100% - var(--tm-block-width)), calc(var(--tm-a) * 100% + var(--tm-space-1)));
+  width           : var(--tm-block-width);
   top             : calc(var(--tm-row) * (var(--tm-lane) + var(--tm-gap)));
   height          : var(--tm-lane);
-  padding         : var(--tm-space-1) var(--tm-space-4) 0;
-  border          : var(--tm-stroke-1) solid color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-48), var(--tm-rule));
+  padding         : 0 var(--tm-space-3);
+  border          : var(--tm-stroke-1) solid var(--tm-talk-hue-text);
   border-radius   : var(--tm-radius-3);
   background      : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-9), var(--tm-page));
   color           : var(--tm-talk-hue-text);
   overflow        : hidden;
   cursor          : pointer;
   display         : flex;
-  align-items     : flex-start;
+  align-items     : center;
   justify-content : flex-start;
   transition      : background-color var(--tm-time-hover) var(--tm-glide), border-color var(--tm-time-hover) var(--tm-glide);
+}
+
+/* Grow the first of two consecutive chapters back from their shared edge. */
+.tm-talk .tm-talk-tblock-pair {
+  left: calc((var(--tm-a) + var(--tm-d)) * 100% - var(--tm-space-1) - var(--tm-block-width));
 }
 
 .tm-talk .tm-talk-tblock:hover {
@@ -644,7 +641,7 @@
   position             : relative;
   z-index              : var(--tm-stack-1);
   font-family          : var(--vp-font-family-mono);
-  font-size            : var(--tm-text-8\.96);
+  font-size            : var(--tm-text-10);
   font-weight          : var(--tm-weight-700);
   line-height          : var(--tm-leading-1);
   letter-spacing       : var(--tm-tracking-0\.04);
@@ -702,8 +699,8 @@
 .tm-talk-ttip {
   position      : absolute;
   bottom        : calc(100% + var(--tm-space-7));
-  left          : 50%;
-  transform     : translateX(-50%);
+  left          : 0;
+  transform     : translateX(calc(-100% * var(--tm-a)));
   display       : inline-flex;
   align-items   : baseline;
   gap           : var(--tm-space-6);
@@ -964,6 +961,25 @@
   min-width: 0;
 }
 
+.tm-talk-viewport {
+  min-width             : 0;
+  overflow-x            : auto;
+  overscroll-behavior-x : contain;
+  border-radius         : var(--tm-radius-12);
+}
+
+@media (width < 48rem) {
+  .tm-talk-zoomed .tm-talk-frame {
+    min-width: var(--tm-space-736);
+  }
+}
+
+@media (width >= 48rem) {
+  .tm-talk .tm-talk-zoom {
+    display: none;
+  }
+}
+
 .tm-talk .tm-talk-frame {
   width          : 100%;
   height         : auto;
@@ -1085,8 +1101,11 @@
 }
 
 .tm-talk-sheet-grid {
-  display : grid;
-  gap     : var(--tm-space-12);
+  display               : grid;
+  gap                   : var(--tm-space-12);
+  max-height            : var(--tm-space-480);
+  overflow-y            : auto;
+  overscroll-behavior-y : contain;
 }
 
 @media (width >= 48rem) {
@@ -1145,7 +1164,10 @@
   background    : transparent;
   text-align    : left;
   display       : grid;
-  gap           : var(--tm-space-3);
+  border-inline-start : var(--tm-stroke-2) solid transparent;
+  grid-template-columns : auto 1fr;
+  align-items   : baseline;
+  gap           : var(--tm-space-8);
   cursor        : pointer;
 }
 
@@ -1153,27 +1175,9 @@
   background: color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-10), transparent);
 }
 
-.tm-talk .tm-talk-tbeat-on {
-  background: color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-10), transparent);
-}
-
-.tm-talk .tm-talk-tbeat .tm-talk-tok {
-  background : transparent;
-  padding    : 0;
-}
-
-.tm-talk-tbtop {
-  display         : flex;
-  align-items     : baseline;
-  justify-content : space-between;
-  gap             : var(--tm-space-8);
-}
-
-.tm-talk-tbname {
-  font-family : var(--vp-font-family-base);
-  font-size   : var(--tm-text-12\.5);
-  font-weight : var(--tm-weight-600);
-  color       : var(--tm-ink);
+.tm-talk .tm-talk-tbeat[aria-current] {
+  background : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-10), transparent);
+  border-inline-start-color : var(--tm-talk-hue-text);
 }
 
 .tm-talk-twords {
@@ -1183,6 +1187,6 @@
   color       : var(--tm-quiet);
 }
 
-.tm-talk-tbeat-on .tm-talk-twords {
+.tm-talk-tbeat[aria-current] .tm-talk-twords {
   color: var(--tm-ink);
 }

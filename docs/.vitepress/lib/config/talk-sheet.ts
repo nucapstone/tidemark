@@ -4,6 +4,7 @@ import path from 'node:path'
 import { compile, optimize }                   from '@tailwindcss/node'
 import type { HeadConfig, TransformContext }   from 'vitepress'
 
+import { LIFTED }      from '../shared/sandbox/cabinet.ts'
 import { sectionPage } from '../shared/site/routes.ts'
 import { TALK_SHEET }  from '../shared/talk/tracks.ts'
 import { legacy }      from './layer.ts'
@@ -15,7 +16,7 @@ const TALK_PAGE = sectionPage('background', 'talk')
  * initial render paints with the talk layout already applied.
  */
 export function talkHead({ pageData, siteData }: Pick<TransformContext, 'pageData' | 'siteData'>): HeadConfig[] {
-  return pageData.relativePath === TALK_PAGE
+  return pageData.relativePath === TALK_PAGE || pageData.params?.[LIFTED] === 'talk'
     ? [['link', { href: `${siteData.base}${TALK_SHEET}`, rel: 'stylesheet' }]]
     : []
 }

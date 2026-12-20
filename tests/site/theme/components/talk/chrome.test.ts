@@ -4,8 +4,8 @@ import { describe, expect, vi } from 'vitest'
 import { nextTick }             from 'vue'
 
 import { RECORDING }                 from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { cueOf }                     from '../../../../../docs/.vitepress/theme/components/talk/captions.tsx'
-import { CHAPTERS, said }            from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
+import { BeatCaption, cueOf }                     from '../../../../../docs/.vitepress/theme/components/talk/captions.tsx'
+import { CHAPTERS }            from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
 import { RecordedTalk }              from '../../../../../docs/.vitepress/theme/components/talk/talk.tsx'
 import { frames, test }              from '../../../common/harness/mounting.ts'
 
@@ -57,6 +57,23 @@ describe('rail and tape transport', () => {
     await tfield.trigger('pointerleave')
     expect(audio.currentTime).toBeCloseTo(RECORDING.duration * 0.3, 1)
   })
+})
+
+describe('pointer and audio controls', () => {
+  test.each(['pointercancel', 'lostpointercapture'])('settles the initiating pointer on %s using its original geometry', async event => {
+    const talk  = await mounted()
+    const field = talk.get('.tm-talk-vfield')
+    const rect  = vi.spyOn(field.element, 'getBoundingClientRect')
+    rect.mockReturnValue(new DOMRect(0, 0, 80, 500))
+    await field.trigger('pointerdown', { button: 0, clientY: 100, pointerId: 7 })
+    rect.mockReturnValue(new DOMRect(0, 0, 80, 550))
+    await field.trigger('pointerup', { clientY: 210, pointerId: 8 })
+    await field.trigger('pointermove', { clientY: 250, pointerId: 7 })
+    await field.trigger(event, { clientY: 0, pointerId: 7 })
+    await field.trigger('pointermove', { clientY: 400, pointerId: 7 })
+    expect(talk.get('audio').element.currentTime).toBeCloseTo(RECORDING.duration / 2)
+    expect(location.hash).toBe(`#t=${RECORDING.duration / 2}`)
+  })
 
   test('toggles audio playback and mute from rail controls', async () => {
     const talk  = await mounted()
@@ -75,29 +92,47 @@ describe('rail and tape transport', () => {
 })
 
 describe('annotated captions and transcript', () => {
-  test('renders annotated spoken captions and toggles semantic fact-token highlighting', async () => {
-    const talk    = await mounted(RECORDING.slides[6]![2])
-    const caption = talk.get('p.tm-talk-caption')
-    expect(caption.text()).toBe(said(CHAPTERS[6]!.beats[2]!))
-    expect(caption.findAll('strong.tm-talk-tok').length).toBeGreaterThan(0)
-    const facts = talk.findAll('button.tm-talk-fact')
-    await facts[0]!.trigger('click')
-    expect(caption.attributes('data-focus')).toBe('datum')
-    await facts[0]!.trigger('click')
-    expect(caption.attributes('data-focus')).toBeUndefined()
-    expect(cueOf({ ...CHAPTERS[0]!, n: 99 }, 0).facts[0]?.label).toBe('BEAT')
+  const cases = CHAPTERS.flatMap(chapter => chapter.beats.flatMap(beat => {
+    const facts = cueOf(chapter, beat.index).facts
+    return facts.map((fact, index) => ({ beat, fact, facts, index }))
+  }))
+  test.each(cases)('highlights the words of $fact.label at $beat.globalAt independently', async ({ beat, fact, facts, index }) => {
+    const caption = mount(BeatCaption, { props: { beat, facts, onSeek: vi.fn<(seconds: number) => void>(), playing: false, spoken: -1 } })
+    const button = caption.findAll('button')[index]!
+    await button.trigger('click')
+    expect(caption.findAll('button[aria-pressed="true"]')).toHaveLength(1)
+    const highlights = caption.findAll('.tm-talk-highlight').map(span => span.text())
+    expect(new Set(highlights)).toEqual(new Set(fact.phrases))
+    await button.trigger('click')
+    expect(caption.find('.tm-talk-highlight').exists()).toBe(false)
   })
 
-  test('opens the transcript sheet, seeks on beat click, and closes cleanly', async () => {
-    const talk   = await mounted(RECORDING.slides[2]![1]! + 0.01)
+  test('names the radar gauge in the pair that misses both thresholds', () => {
+    expect(cueOf(CHAPTERS[8]!, 3).facts.find(f => f.label === 'OFFSET + MAD')?.value).toBe('Fore River · Machias radar')
+  })
+
+  test('keeps the spoken line selectable across visual beat boundaries', async () => {
+    const talk = await mounted(304)
+    const line = talk.get('.tm-talk-caption [aria-current]')
+    expect(line.text()).toContain('Across five anchors')
+    await line.trigger('click')
+    expect(talk.get('audio').element.currentTime).toBe(RECORDING.lines[81]!.at)
+  })
+})
+
+describe('transcript and announcements', () => {
+  test('opens the transcript sheet, seeks on line click, and closes cleanly', async () => {
+    const talk   = await mounted(RECORDING.lines[23]!.at)
     const toggle = talk.get('.tm-talk-rail button[aria-controls]')
     await toggle.trigger('click')
     const sheet = talk.get('section[aria-label="Transcript"]')
-    const beats = sheet.findAll('button.tm-talk-tbeat')
+    const lines = sheet.findAll('button.tm-talk-tbeat')
+    expect(lines).toHaveLength(RECORDING.lines.length)
     expect(sheet.attributes('id')).toBe(toggle.attributes('aria-controls'))
-    expect(beats.find(btn => btn.attributes('aria-current') === 'true')?.text()).toContain(CHAPTERS[2]!.beats[1]!.name)
-    await beats[0]!.trigger('click')
-    expect(talk.get('audio').element.currentTime).toBe(RECORDING.slides[0]![0])
+    expect(lines[23]!.attributes('aria-current')).toBe('true')
+    await lines[3]!.trigger('click')
+    expect(talk.get('audio').element.currentTime).toBe(RECORDING.lines[3]!.at)
+    expect(lines[3]!.attributes('aria-current')).toBe('true')
     await talk.get('button[aria-label="Close transcript"]').trigger('click')
     frames(1 / 60)
     await nextTick()

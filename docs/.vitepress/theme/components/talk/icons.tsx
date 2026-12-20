@@ -55,6 +55,14 @@ export const IconMuted = (): VNode => (
   </svg>
 )
 
+export const IconZoom = ({ zoomed }: { zoomed: boolean }): VNode => (
+  <svg aria-hidden='true' class='tm-talk-ico' fill='none' stroke='currentColor' stroke-linecap='round' stroke-width='1.5' viewBox='0 0 16 16'>
+    <circle cx='6.5' cy='6.5' r='5' />
+    <path d='M10.2 10.2L14 14M4.4 6.5H8.6' />
+    {!zoomed && <path d='M6.5 4.4V8.6' />}
+  </svg>
+)
+
 export const IconLink = (): VNode => (
   <svg aria-hidden='true' class='tm-talk-ico' viewBox='0 0 16 16'>
     <path d='M6.6 9.4L9.4 6.6M5.2 10.8L4.1 11.9C3.1 12.9 1.6 11.4 2.6 10.4L4.4 8.6C5.4 7.6 6.9 9.1 5.9 10.1M10.8 5.2L11.9 4.1C12.9 3.1 14.4 4.6 13.4 5.6L11.6 7.4C10.6 8.4 9.1 6.9 10.1 5.9' fill='none' stroke='currentColor' stroke-linecap='round' stroke-width='1.5' />

@@ -4,6 +4,7 @@
  */
 import { Plate }      from '../../../../.vitepress/lib/shared/front/cycle/plate.ts'
 import { SETTLING }   from '../../../../.vitepress/lib/shared/front/cycle/schemas.ts'
+import { SHORE }      from '../../../../.vitepress/lib/shared/gauges/map/coast.ts'
 import type { Scene } from '../../beats/scene.ts'
 import { H, W }       from '../../stage/schemas.ts'
 import { monoWidth }  from '../../stage/type.ts'
@@ -23,7 +24,10 @@ function chart(sc: Scene) {
   const view = [{ latitude: 44, longitude: -71.1 }, { latitude: 44, longitude: -66.5 }]
   const fit  = new Plate(view, { ...SETTLING.plate, height: H, pad: 0, reach: 250, width: W })
   const path = sc.el('path', { d: fit.shore, id: sc.id('shore') }, sc.defs)
-  return `#${path.id}`
+  // Stroking every cove at widths up to 427 units stalls WebKit for seconds.
+  // Keep the fine shoreline intact and thin only the broad halos and masks.
+  const broad = sc.el('path', { d: fit.traced(SHORE, 12), id: sc.id('broad') }, sc.defs)
+  return { broad: `#${broad.id}`, shore: `#${path.id}` }
 }
 
 /**
@@ -73,15 +77,15 @@ function contour(sc: Scene, parent: Element, href: string, width: number, opacit
  * appeared the crest brightens each line in turn, then lets it settle.
  */
 export function coast(sc: Scene, parent: SVGGElement, labels: readonly SVGTextElement[]) {
-  const href = chart(sc)
+  const { broad, shore } = chart(sc)
   parent.setAttribute('mask', cleared(sc, labels))
   for (const [width, opacity] of [[1.2, 0.3], [70, 0.035], [28, 0.05]] as const) {
     sc.el('use', {
-      'fill': 'none', href, 'stroke': INK, 'stroke-linejoin': 'round',
+      'fill': 'none', 'href': width === 1.2 ? shore : broad, 'stroke': INK, 'stroke-linejoin': 'round',
       'stroke-opacity': opacity, 'stroke-width': width
     }, parent)
   }
-  const lines = DEPTHS.map(([width, opacity]) => contour(sc, parent, href, width, opacity))
+  const lines = DEPTHS.map(([width, opacity]) => contour(sc, parent, broad, width, opacity))
   return (now: number): void => {
     alpha(parent, run(now, 0.15, 1.8, EASE.inOut))
     const crest = lines.length + 1 - ((now - SWELL) % 9) / 6 * (lines.length + 3)

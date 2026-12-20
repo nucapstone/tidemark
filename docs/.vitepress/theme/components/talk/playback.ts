@@ -1,15 +1,18 @@
 import * as svg                                                                         from '@tidemark/kit/drawing'
 import { useEventListener, useTimeoutFn }                                               from '@vueuse/core'
-import { type ComputedRef, type Ref, computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { type ComputedRef, type Ref, computed, ref, shallowRef, watch } from 'vue'
 
 import { RECORDING }                                    from '../../../lib/shared/talk/recorded.ts'
 import { type Stop, addressOf, heldIn, lineAt, stopAt } from '../../../lib/shared/talk/recording.ts'
+import { followAudio }                                  from './audio.ts'
 import { STOPS, indexOfStop }                           from './stops.ts'
 
 /**
  * What the page reads of the recording's playback.
  */
 export interface Playback {
+  /** A recording or playback error to announce to the reader. */
+  error       : Ref<string>
   /** Pauses playback and seeks to the opening moment of `stop`. */
   go          : (stop: Stop) => void
   /** Whether the audio element is muted. */
@@ -97,70 +100,27 @@ function limitSlide(
  * limit so the native player can play the whole talk again.
  */
 function oneSlide(
-  audio : Ref<HTMLAudioElement | undefined>,
-  shown : Playback['shown'],
-  seek  : Playback['seek']
+  audio         : Ref<HTMLAudioElement | undefined>,
+  shown         : Playback['shown'],
+  seek          : Playback['seek'],
+  startPlayback : () => void,
+  error         : Playback['error']
 ): Pick<Playback, 'playSlide' | 'single'> {
   const clip = shallowRef<Clip>()
   limitSlide(audio, clip, seek)
+  watch(error, message => { if (message) clip.value = undefined }, { flush: 'sync' })
   return {
     playSlide(slide = shown.value.slide) {
-      const player = audio.value
-      if (!player) return
-      const start     = RECORDING.slides[slide]![0]!
-      const next      = RECORDING.slides[slide + 1]?.[0]
-      const end       = next === undefined ? RECORDING.duration : RECORDING.voices?.[slide]?.[1] ?? next
-      const limit     = { end, start }
-      clip.value      = limit
+      if (!audio.value) return
+      const start = RECORDING.slides[slide]![0]!
+      const next  = RECORDING.slides[slide + 1]?.[0]
+      const end   = next === undefined ? RECORDING.duration : RECORDING.voices?.[slide]?.[1] ?? next
+      clip.value  = { end, start }
       seek(start)
-      void player.play().catch(() => {
-        if (clip.value === limit) clip.value = undefined
-      })
+      startPlayback()
     },
     single: computed(() => !!clip.value)
   }
-}
-
-/**
- * Tracks the element's playhead, mute state, and playing state from its own
- * properties on each native event, with a frame loop while playing so timeline
- * playheads glide smoothly between `timeupdate` ticks.
- */
-function followAudio(audio: Ref<HTMLAudioElement | undefined>) {
-  const currentTime = shallowRef(0)
-  const playing     = shallowRef(false)
-  const muted       = shallowRef(false)
-  let frame         = 0
-  const stopFrame   = (): void => {
-    if (frame) {
-      cancelAnimationFrame(frame)
-      frame = 0
-    }
-  }
-  const readTime = (): void => { currentTime.value = audio.value!.currentTime }
-  const tick     = (): void => {
-    if (!playing.value || !audio.value) {
-      frame = 0
-      return
-    }
-    readTime()
-    frame = requestAnimationFrame(tick)
-  }
-  const syncMute = (): void => { muted.value = Boolean(audio.value?.muted) }
-  useEventListener(audio, 'timeupdate', readTime, { passive: true })
-  useEventListener(audio, 'volumechange', syncMute)
-  useEventListener(audio, ['play', 'playing', 'pause', 'ended'], () => {
-    const active = !audio.value!.paused && !audio.value!.ended
-    playing.value = active
-    if (active && !frame && typeof requestAnimationFrame === 'function') {
-      frame = requestAnimationFrame(tick)
-    } else if (!active) {
-      stopFrame()
-    }
-  })
-  watch(audio, syncMute, { flush: 'post' })
-  onScopeDispose(stopFrame)
-  return { currentTime, muted, playing, readTime }
 }
 
 /**
@@ -170,7 +130,7 @@ function followAudio(audio: Ref<HTMLAudioElement | undefined>) {
 function transport(
   audio       : Ref<HTMLAudioElement | undefined>,
   currentTime : Ref<number>,
-  playing     : Ref<boolean>,
+  startPlayback : () => void,
   muted       : Ref<boolean>,
   stepped     : Ref<Stop | undefined>,
   move        : (seconds: number) => void,
@@ -189,10 +149,10 @@ function transport(
   const togglePlay = (): void => {
     const player = audio.value
     if (!player) return
-    if (playing.value) { player.pause(); return }
+    if (!player.paused) { player.pause(); return }
     if (currentTime.value >= RECORDING.duration - 0.5) move(0)
     else if (stepped.value) move(RECORDING.slides[stepped.value.slide]![stepped.value.beat]!)
-    void player.play().catch(() => {})
+    startPlayback()
   }
   const toggleMute = (): void => {
     const player = audio.value
@@ -203,18 +163,13 @@ function transport(
   return { go, pause, toggleMute, togglePlay }
 }
 
-/**
- * Follows the recording in `audio`: the stop it stands at, the line being
- * spoken, and the stop a reader stepped the figure to while it is paused,
- * which the next play or seek gives back to the recording. The moment the
- * page's address carries is set once the file's length is known, and each seek
- * and each pause writes its moment into the address.
- */
-export function usePlayback(audio: Ref<HTMLAudioElement | undefined>): Playback {
-  const { currentTime, muted, playing, readTime } = followAudio(audio)
-  const stepped = ref<Stop>()
-  const at      = computed(() => stopAt(RECORDING.slides, currentTime.value))
-  const shown   = computed(() => playing.value ? at.value : stepped.value ?? at.value)
+function position(
+  audio       : Ref<HTMLAudioElement | undefined>,
+  stepped     : Ref<Stop | undefined>,
+  currentTime : Ref<number>,
+  readTime    : () => void
+) {
+  let previewing = false
   // Move the actual playhead once before play() can start and update the figure
   // before the browser's next timeupdate, without a second reactive seek.
   const move = (seconds: number): void => {
@@ -225,23 +180,53 @@ export function usePlayback(audio: Ref<HTMLAudioElement | undefined>): Playback 
   }
   const opened = (): void => {
     const held = heldIn(location.hash)
-    if (held !== undefined) move(Math.min(held, RECORDING.duration))
+    if (!previewing && held !== undefined) move(Math.min(held, RECORDING.duration))
   }
-  const written = (): void => { history.replaceState(history.state, '', addressOf(currentTime.value)) }
-  const seek    = (seconds: number): void => { move(seconds); written() }
+  const written = (): void => {
+    const hash = addressOf(currentTime.value)
+    if (!previewing && location.hash !== hash) history.replaceState(history.state, '', hash)
+  }
+  const seek = (seconds: number): void => {
+    previewing = false
+    move(seconds)
+    written()
+  }
   useEventListener('hashchange', opened)
   useEventListener(audio, 'loadedmetadata', opened, { once: true })
   watch(audio, element => { if (element && element.readyState > 0) opened() }, { flush: 'post' })
   useEventListener(audio, 'seeking', () => { stepped.value = undefined; readTime() })
-  useEventListener(audio, 'seeked', () => { readTime(); written() })
+  // A single drag can complete hundreds of native seeks. Only the gesture's
+  // final seek commits a fragment, keeping WebKit below its history rate limit.
+  useEventListener(audio, 'seeked', readTime)
   useEventListener(audio, 'pause', () => { if (audio.value!.paused) { readTime(); written() } })
+  const previewSeek = (seconds: number): void => {
+    previewing = true
+    move(seconds)
+  }
+  return { move, previewSeek, seek }
+}
+
+/**
+ * Follows the recording in `audio`: the stop it stands at, the line being
+ * spoken, and the stop a reader stepped the figure to while it is paused,
+ * which the next play or seek gives back to the recording. The moment the
+ * page's address carries is set once the file's length is known, and each seek
+ * and each pause writes its moment into the address.
+ */
+export function usePlayback(audio: Ref<HTMLAudioElement | undefined>): Playback {
+  const { currentTime, error, muted, playing, readTime, startPlayback } = followAudio(audio)
+  const stepped = ref<Stop>()
+  const at      = computed(() => stopAt(RECORDING.slides, currentTime.value))
+  const shown   = computed(() => playing.value ? at.value : stepped.value ?? at.value)
+  const { move, previewSeek, seek } = position(audio, stepped, currentTime, readTime)
   watch(playing, active => { if (active) stepped.value = undefined })
   return {
-    ...oneSlide(audio, shown, seek),
-    ...transport(audio, currentTime, playing, muted, stepped, move, seek),
+    ...oneSlide(audio, shown, seek, startPlayback, error),
+    ...transport(audio, currentTime, startPlayback, muted, stepped, move, seek),
+    error,
     muted,
     playing,
-    previewSeek : move,
+    previewSeek,
     seek,
     shown,
     spoken      : computed(() => lineAt(RECORDING.lines, currentTime.value, RECORDING.voices)),

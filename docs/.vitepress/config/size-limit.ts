@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 
 import type { Loads, Weighed } from '../lib/config/weighing.ts'
+import { TALK_SHEET }          from '../lib/shared/talk/tracks.ts'
 
 /**
  * The most each visual's data may weigh in the chunk holding it, gzipped.
@@ -55,15 +56,22 @@ const above = (weighs: number): string => `${Math.ceil(weighs + HEADROOM)} kB`
  * The budgets the built site is held to, its theme, its CSS, the sheet KaTeX
  * ships, which only a page setting a formula loads, the entry every page
  * loads, and each page's first load, each `HEADROOM` above what the build
- * weighs, the heaviest page setting the limit every page shares, then the data
- * each visual reads, held gzipped in the chunks holding it.
+ * weighs. Only the two pages rendering the recorded talk load its separate
+ * sheet and use its higher limit. Each visual's data is measured gzipped.
  */
 export default [
   { limit: above(39.52), name: 'Theme', path: built(['assets/chunks/theme.*.js']) },
   { limit: above(53.11), name: 'CSS', path: built(['assets/style.*.css']) },
   { limit: above(2.94), name: 'KaTeX’s sheet', path: built(['assets/katex/*.css']) },
   { limit: above(103.65), name: 'The entry every page loads', path: built(LOADS.entry) },
-  ...Object.entries(LOADS.pages).map(([page, files]) => ({ limit: above(377.75), name: `The first load of ${page}`, path: built(files) })),
+  ...Object.entries(LOADS.pages).map(([page, files]) => {
+    const talk = WEIGHED['talk']!.files.includes(page)
+    return {
+      limit : above(talk ? 389 : 373.25),
+      name  : `The first load of ${page}`,
+      path  : built(talk ? [...files, TALK_SHEET] : files)
+    }
+  }),
   ...Object.entries(WEIGHED)
     .filter(([, weighed]) => weighed.data.length > 0)
     .map(([key, weighed]) => ({

@@ -33,6 +33,21 @@ describe('the recording’s playhead', () => {
     expect([audio.currentTime, location.hash]).toStrictEqual([79.4, '#t=79.4'])
   })
 
+  it('commits a scrub once even across native pause and seek completions', async () => {
+    const { audio, playback } = await player()
+    const writes = vi.spyOn(history, 'replaceState')
+    for (let i = 1; i <= 120; i++) {
+      playback.previewSeek(i)
+      audio.dispatchEvent(new Event('seeked'))
+    }
+    audio.dispatchEvent(new Event('pause'))
+    expect(writes).not.toHaveBeenCalled()
+    playback.seek(121.25)
+    audio.dispatchEvent(new Event('seeked'))
+    expect(location.hash).toBe('#t=121.25')
+    expect(writes).toHaveBeenCalledOnce()
+  })
+
   it('replays the same moment between clock updates and writes even a seek to zero', async () => {
     const { audio, playback } = await player()
     playback.seek(0)

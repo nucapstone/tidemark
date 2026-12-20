@@ -1,7 +1,7 @@
 import { SLIDES }                       from '../../../../classroom/presentations/2.0/talk/slides.ts'
 import { PORTRAITS, type Speaker }        from '../../../../classroom/presentations/corner/portraits.ts'
 import { RECORDING }                      from '../../../lib/shared/talk/recorded.ts'
-import { type Stop, chapters, stopAt }    from '../../../lib/shared/talk/recording.ts'
+import { type Stop, captions, chapters, stopAt }    from '../../../lib/shared/talk/recording.ts'
 
 export { PORTRAITS }
 export type { Speaker }
@@ -40,7 +40,7 @@ export const FILE = RECORDING.file
 /**
  * Transcript lines grouped by slide, keeping their place in the recording.
  */
-export const LINES = RECORDING.lines.map((line, index) => ({ ...line, index }))
+export const LINES = captions(RECORDING).map(({ at, end, text }, index) => ({ at, end, index, words: text }))
 
 export type SpokenLine = (typeof LINES)[number]
 
@@ -83,8 +83,8 @@ export const CHAPTERS: readonly Chapter[] = chapters(RECORDING, NAMES).map(({ at
   const beats: Beat[]      = slide.beats.map((name, beatIndex) => {
     const from  = starts[beatIndex] ?? at
     const to    = starts[beatIndex + 1] ?? end
-    // A line spoken just before its beat mark belongs to that beat, matching how the recording sets visual marks.
-    const lines = LINES.filter(line => line.at + 0.3 >= from && line.at + 0.3 < to)
+    // A single spoken line can span more than one visual beat.
+    const lines = LINES.filter(line => line.at < to && line.end > from)
     return { at: from - at, globalAt: from, index: beatIndex, lines, name }
   })
   return {
@@ -134,11 +134,6 @@ export const hueClass = (speaker: Speaker): string => `tm-talk-hue-${PEOPLE[spea
  */
 export const beatSpan = (chapter: Chapter, beatIndex: number): number =>
   (chapter.beats[beatIndex + 1]?.at ?? chapter.seconds) - chapter.beats[beatIndex]!.at
-
-/**
- * The spoken words of a beat joined into a single string.
- */
-export const said = (beat: Beat): string => beat.lines.map(line => line.words).join(' ')
 
 /**
  * Resolves a recording timestamp in seconds to its clamped time, stop, and chapter.

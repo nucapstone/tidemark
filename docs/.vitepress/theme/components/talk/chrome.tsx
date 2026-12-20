@@ -3,7 +3,7 @@ import { withBase }                     from 'vitepress'
 import { type Ref, type VNode, mergeProps } from 'vue'
 
 import { FOLDER, TRACKS }                           from '../../../lib/shared/talk/tracks.ts'
-import { FactTokens, type SemanticKind, SpokenCaption, cueOf } from './captions.tsx'
+import { BeatCaption, cueOf } from './captions.tsx'
 import * as icons                                   from './icons.tsx'
 import type { Playback }                            from './playback.ts'
 import { SlimTape, VerticalRail }                   from './rail.tsx'
@@ -11,7 +11,6 @@ import { ShareMoment }                              from './share.tsx'
 import { CHAPTERS, FILE, clock, hueClass, numbered } from './stops.ts'
 
 export { TranscriptSheet } from './transcript.tsx'
-export type { SemanticKind }
 
 /** Moves across beats and slide boundaries via `playback.go`. */
 export function stepBeat(playback: Playback, delta: -1 | 1): void {
@@ -48,7 +47,8 @@ export function mobileBar(
   scrubbing : Ref<boolean>,
   open      : boolean,
   controls  : string | undefined,
-  onToggle  : (event: MouseEvent) => void
+  onToggle  : () => void,
+  zoomed    : Ref<boolean>
 ): VNode {
   const shown   = playback.shown.value
   const now     = CHAPTERS[shown.slide]!
@@ -64,6 +64,16 @@ export function mobileBar(
         </button>
         <span class='tm-talk-mono-num'>{`${numbered(now.n)}/${CHAPTERS.length}`}</span>
         <div class='tm-talk-mbar-actions'>
+          <button
+            aria-label='Zoom slide'
+            aria-pressed={zoomed.value}
+            class={['tm-talk-ibtn tm-talk-zoom', zoomed.value && 'tm-talk-ibtn-on']}
+            onClick={() => { zoomed.value = !zoomed.value }}
+            title={zoomed.value ? 'Fit slide' : 'Zoom slide'}
+            type='button'
+          >
+            <icons.IconZoom zoomed={zoomed.value} />
+          </button>
           <button aria-label={muted ? 'Unmute audio' : 'Mute audio'} aria-pressed={muted} class={['tm-talk-ibtn', muted && 'tm-talk-ibtn-on']} onClick={playback.toggleMute} title={muted ? 'Unmute (M)' : 'Mute (M)'} type='button'>
             {muted ? <icons.IconMuted /> : <icons.IconVolume />}
           </button>
@@ -72,7 +82,7 @@ export function mobileBar(
           </button>
         </div>
       </div>
-      <SlimTape onGo={playback.go} onPause={playback.pause} onPreviewSeek={playback.previewSeek} onSeek={playback.seek} playing={playing} scrubbing={scrubbing} shown={shown} time={seconds} />
+      <SlimTape playback={playback} scrubbing={scrubbing} />
     </div>
   )
 }
@@ -82,15 +92,14 @@ export function desktopRail(
   playback  : Playback,
   scrubbing : Ref<boolean>,
   fold      : Collapsible,
-  open      : boolean,
-  noteOpen  : (event: MouseEvent) => void
+  open      : boolean
 ): VNode {
   const playing = playback.playing.value
   const muted   = playback.muted.value
   const seconds = playback.time.value
   return (
     <aside aria-label='Vertical three-speaker timeline' class='tm-talk-rail'>
-      <VerticalRail onGo={playback.go} onPause={playback.pause} onPreviewSeek={playback.previewSeek} onSeek={playback.seek} playing={playing} scrubbing={scrubbing} shown={playback.shown.value} time={seconds} />
+      <VerticalRail playback={playback} scrubbing={scrubbing} />
       <div class='tm-talk-rail-foot'>
         <button aria-label={playing ? 'Pause (Space)' : 'Play (Space)'} aria-pressed={playing} class='tm-talk-play-sq' onClick={playback.togglePlay} title={playing ? 'Pause (Space)' : 'Play (Space)'} type='button'>
           {playing ? <icons.IconPause /> : <icons.IconPlay />}
@@ -100,7 +109,7 @@ export function desktopRail(
           <button aria-label={muted ? 'Unmute audio' : 'Mute audio'} aria-pressed={muted} class={['tm-talk-ibtn tm-talk-ibtn-sm', muted && 'tm-talk-ibtn-on']} onClick={playback.toggleMute} title={muted ? 'Unmute (M)' : 'Mute (M)'} type='button'>
             {muted ? <icons.IconMuted /> : <icons.IconVolume />}
           </button>
-          <button {...mergeProps(fold.trigger, { 'aria-label': open ? 'Close transcript' : 'Open transcript', class: ['tm-talk-ibtn tm-talk-ibtn-sm', open && 'tm-talk-ibtn-on'], onClick: noteOpen, title: 'Transcript (T)', type: 'button' })}>
+          <button {...mergeProps(fold.trigger, { 'aria-label': open ? 'Close transcript' : 'Open transcript', class: ['tm-talk-ibtn tm-talk-ibtn-sm', open && 'tm-talk-ibtn-on'], title: 'Transcript (T)', type: 'button' })}>
             <icons.IconTranscript />
           </button>
         </div>
@@ -112,9 +121,7 @@ export function desktopRail(
 /** Caption strip beneath the wide stage: beat navigation, annotated line, and fact tokens. */
 export function captionFoot(
   playback    : Playback,
-  audio       : Ref<HTMLAudioElement | undefined>,
-  focusKind   : SemanticKind | null,
-  toggleFocus : (kind: SemanticKind) => void
+  audio       : Ref<HTMLAudioElement | undefined>
 ): VNode {
   const shown = playback.shown.value
   const now   = CHAPTERS[shown.slide]!
@@ -145,10 +152,14 @@ export function captionFoot(
           <ShareMoment audio={audio} />
         </div>
       </div>
-      <div aria-live={playback.playing.value ? 'off' : 'polite'}>
-        <SpokenCaption beat={beat} cls='tm-talk-caption' focusKind={focusKind} />
-      </div>
-      <FactTokens facts={cueOf(now, shown.beat).facts} focusKind={focusKind} onToggleFocus={toggleFocus} />
+      <BeatCaption
+        beat={beat}
+        facts={cueOf(now, shown.beat).facts}
+        key={beat.globalAt}
+        onSeek={playback.seek}
+        playing={playback.playing.value}
+        spoken={playback.spoken.value}
+      />
     </article>
   )
 }

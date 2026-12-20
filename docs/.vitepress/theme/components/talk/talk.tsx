@@ -1,11 +1,10 @@
 import { Collapsible }                                     from '@tidemark/kit/controls'
 import { useEventListener }                                from '@vueuse/core'
-import { type VNode, defineComponent, onMounted, ref, watch } from 'vue'
+import { type Ref, type VNode, defineComponent, onMounted, ref, watch } from 'vue'
 
 import { linked }                     from '../../../lib/shared/site/sheets.ts'
 import { TALK_SHEET }                 from '../../../lib/shared/talk/tracks.ts'
 import {
-  type SemanticKind,
   TranscriptSheet,
   audioElement,
   captionFoot,
@@ -18,11 +17,16 @@ import { type Playback, usePlayback } from './playback.ts'
 import { useStage }                   from './stage.ts'
 import { CHAPTERS, hueClass }         from './stops.ts'
 
-function useTalkKeys(playback: Playback, onTranscript: () => void): void {
+function useTalkKeys(root: Ref<HTMLElement | undefined>, playback: Playback, onTranscript: () => void): void {
   useEventListener(typeof document === 'undefined' ? undefined : document, 'keydown', (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return
     const target = event.target instanceof Element ? event.target : null
-    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+    if (target && target !== document.body && !root.value?.contains(target)) return
+    if (target?.closest('input, textarea, select, a, [contenteditable]')) return
+    if (event.repeat && /^[ mMtT]$/u.test(event.key)) {
+      event.preventDefault()
+      return
+    }
     const cur = CHAPTERS[playback.shown.value.slide]!
     if (event.key === ' ') {
       if (target?.closest('button, a, summary, [role="button"]')) return
@@ -40,10 +44,32 @@ function useTalkKeys(playback: Playback, onTranscript: () => void): void {
   })
 }
 
-function focusActiveBeat(sheet: HTMLElement | undefined): void {
-  const target = sheet?.querySelector<HTMLButtonElement>('[aria-current="true"]')
-    ?? sheet?.querySelector<HTMLButtonElement>('button.tm-talk-tbeat')
-  target?.focus()
+function pan(event: KeyboardEvent): void {
+  const box = event.currentTarget as HTMLElement
+  if (box.scrollWidth <= box.clientWidth) return
+  if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
+  event.preventDefault()
+  box.scrollLeft += event.key === 'ArrowRight' ? 48 : -48
+}
+
+function useTranscriptFocus(
+  root     : Ref<HTMLElement | undefined>,
+  sheetRef : Ref<HTMLElement | undefined>,
+  open     : Ref<boolean>
+): void {
+  watch(open, visible => {
+    if (!visible) {
+      const buttons = root.value?.querySelectorAll<HTMLButtonElement>('button[aria-controls]')
+      const trigger = buttons && [...buttons].find(button => button.getClientRects().length)
+      trigger?.focus()
+      return
+    }
+    const sheet = sheetRef.value
+    const line = sheet?.querySelector<HTMLButtonElement>('button[aria-current]')
+      ?? sheet?.querySelector<HTMLButtonElement>('.tm-talk-tslide-on button')
+    line?.focus({ preventScroll: true })
+    line?.scrollIntoView({ behavior: 'instant', block: 'center' })
+  }, { flush: 'post' })
 }
 
 /**
@@ -57,41 +83,50 @@ export const RecordedTalk = defineComponent({
   name: 'RecordedTalk',
 
   setup() {
+    const root      = ref<HTMLElement>()
     const audio     = ref<HTMLAudioElement>()
     const frame     = ref<HTMLElement>()
     const sheetRef  = ref<HTMLElement>()
     const scrubbing = ref(false)
-    const focusKind = ref<SemanticKind | null>(null)
+    const zoomed    = ref(false)
     const open      = ref(false)
     const fold      = new Collapsible(open)
     const playback  = usePlayback(audio)
-    let keyboard    = false
-
-    const noteOpen    = (event: MouseEvent): void => { keyboard = event.detail === 0 }
-    const toggleFocus = (kind: SemanticKind): void => { focusKind.value = focusKind.value === kind ? null : kind }
-
+    const toggle    = (): void => { fold.setOpen(!open.value) }
     onMounted(() => { void linked(`/${TALK_SHEET}`) })
     useStage(frame, () => playback.shown.value, playback, audio)
-    useTalkKeys(playback, () => { keyboard = true; fold.setOpen(!open.value) })
-    watch(open, visible => { if (visible && keyboard) { keyboard = false; focusActiveBeat(sheetRef.value) } }, { flush: 'post' })
-
+    useTalkKeys(root, playback, toggle)
+    useTranscriptFocus(root, sheetRef, open)
     return (): VNode => {
       const shown    = playback.shown.value
       const trigger  = fold.trigger as Record<string, unknown>
       const controls = typeof trigger['aria-controls'] === 'string' ? trigger['aria-controls'] : undefined
       return (
-        <section aria-label='The recorded talk' class={['tr tm-talk', hueClass(CHAPTERS[shown.slide]!.speaker)]}>
+        <section aria-label='The recorded talk' class={['tr tm-talk', hueClass(CHAPTERS[shown.slide]!.speaker)]} ref={root}>
           {audioElement(audio)}
           <div {...fold.root} class='tm-talk-root'>
-            {mobileBar(playback, scrubbing, open.value, controls, event => { noteOpen(event); fold.setOpen(!open.value) })}
+            {playback.error.value && <p role='alert'>{playback.error.value}</p>}
+            {mobileBar(playback, scrubbing, open.value, controls, toggle, zoomed)}
             <div class='tm-talk-layout'>
-              {desktopRail(playback, scrubbing, fold, open.value, noteOpen)}
+              {desktopRail(playback, scrubbing, fold, open.value)}
               <div class='tm-talk-main'>
-                <figure class='tm-talk-stage'><div class='tm-talk-frame' ref={frame} /></figure>
-                {captionFoot(playback, audio, focusKind.value, toggleFocus)}
+                <figure class='tm-talk-stage'>
+                  <div aria-label='Slide' class={['tm-talk-viewport', zoomed.value && 'tm-talk-zoomed']} onKeydown={pan} role='region' tabindex={zoomed.value ? 0 : undefined}>
+                    <div class='tm-talk-frame' ref={frame} />
+                  </div>
+                </figure>
+                {captionFoot(playback, audio)}
               </div>
             </div>
-            <TranscriptSheet contentProps={fold.content()} onClose={() => { fold.setOpen(false) }} onGo={playback.go} open={open.value} sheetRef={sheetRef} shown={shown} />
+            <TranscriptSheet
+              contentProps={fold.content(true)}
+              onClose={toggle}
+              onSeek={playback.seek}
+              open={open.value}
+              sheetRef={sheetRef}
+              slide={shown.slide}
+              spoken={playback.spoken.value}
+            />
           </div>
         </section>
       )

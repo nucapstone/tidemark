@@ -1,10 +1,9 @@
-import type { VNode } from 'vue'
+import { type PropType, type VNode, defineComponent, shallowRef } from 'vue'
 
 import type { FactChip, SemanticKind } from './cues.ts'
-import { type Beat, said }             from './stops.ts'
+import { type Beat, clock }            from './stops.ts'
 
 export { cueOf } from './cues.ts'
-export type { SemanticKind } from './cues.ts'
 
 /**
  * Ordered semantic matcher table for live talk-track captioning. Longer, more
@@ -16,7 +15,7 @@ const RULES: readonly { kind: SemanticKind, re: RegExp }[] = [
   { kind: 'james', re: /\b(?:James Parkington|James)\b/gu },
   {
     kind : 'place',
-    re   : /\b(?:Dr\. Hannah Baranes|Dr\. Baranes|Gulf of Maine Research Institute|National Weather Service|U\.S\. East Coast|Seavey Island|East Boothbay|Jordan's Pier|Lindsey Brook|Bar Harbor|Fore River|Main Street|Stonington|Jonesport|Kennebec|Machias|Portland|Australia|NERACOOS|NOAA|USGS|Maine|Bath|tidemark\.fyi)\b/gu
+    re   : /\b(?:Dr\. Hannah Baranes|Dr\. Baranes|Gulf of Maine Research Institute|National Weather Service|U\.S\. East Coast|Tidemark|Seavey Island|East Boothbay|Jordan's Pier|Lindsey Brook|Bar Harbor|Fore River|Main Street|Stonington|Jonesport|Kennebec|Machias|Portland|Australia|NERACOOS|NOAA|USGS|Maine|Bath|tidemark\.fyi)\b/gu
   },
   {
     kind : 'metric',
@@ -33,6 +32,7 @@ const RULES: readonly { kind: SemanticKind, re: RegExp }[] = [
 ]
 
 interface Span {
+  active? : boolean
   end   : number
   kind  : SemanticKind
   start : number
@@ -42,8 +42,14 @@ interface Span {
  * Splits a spoken talk-track string into plain text and bold, color-coded
  * semantic segments without overlapping spans.
  */
-function annotateText(text: string): (string | VNode)[] {
+function annotateText(text: string, fact?: FactChip): (string | VNode)[] {
   const found: Span[] = []
+  if (fact) {
+    for (const phrase of fact.phrases) {
+      const start = text.indexOf(phrase)
+      if (start >= 0) found.push({ active: true, end: start + phrase.length, kind: fact.kind, start })
+    }
+  }
   for (const rule of RULES) {
     rule.re.lastIndex = 0
     for (const match of text.matchAll(rule.re)) {
@@ -60,7 +66,7 @@ function annotateText(text: string): (string | VNode)[] {
   for (const span of found) {
     if (span.start > cursor) nodes.push(text.slice(cursor, span.start))
     nodes.push(
-      <strong class={['tm-talk-tok', `tm-talk-tok-${span.kind}`]} key={`${span.start}-${span.end}`}>
+      <strong class={['tm-talk-tok', `tm-talk-tok-${span.kind}`, span.active && 'tm-talk-highlight']} key={`${span.start}-${span.end}`}>
         {text.slice(span.start, span.end)}
       </strong>
     )
@@ -71,53 +77,65 @@ function annotateText(text: string): (string | VNode)[] {
 }
 
 /**
- * Annotated spoken beat caption in Literata with interactive semantic
- * cross-highlighting.
+ * Each timed line is a separate control, wrapping like ordinary prose. Keep
+ * the selected fact local to this beat even when two facts share a color.
  */
-export const SpokenCaption = ({
-  beat,
-  cls,
-  focusKind
-}: {
-  beat      : Beat
-  cls       : string
-  focusKind : SemanticKind | null
-}): VNode => {
-  const raw = said(beat)
-  if (!raw) return <p class={[cls, 'tm-talk-unsaid']}>Visual beat — no spoken line.</p>
-  return <p class={cls} data-focus={focusKind ?? undefined}>{annotateText(raw)}</p>
-}
-
-/**
- * Non-boxed tactile fact tokens (tracked uppercase mono key + Literata value;
- * clicking highlights matching semantic tokens in the spoken caption).
- */
-export const FactTokens = ({
-  facts,
-  focusKind,
-  onToggleFocus
-}: {
-  facts         : readonly FactChip[]
-  focusKind     : SemanticKind | null
-  onToggleFocus : (kind: SemanticKind) => void
-}): VNode => (
-  <div aria-label='Beat key facts' class='tm-talk-facts' role='group'>
-    {facts.map((fact, idx) => {
-      const active = focusKind === fact.kind
-      return (
-        <button
-          aria-pressed={active}
-          class={['tm-talk-fact', `tm-talk-fk-${fact.kind}`, active && 'tm-talk-fact-on']}
-          key={`${fact.label}-${idx}`}
-          onClick={() => { onToggleFocus(fact.kind) }}
-          title={`${fact.label}: ${fact.value}`}
-          type='button'
-        >
-          <span aria-hidden='true' class='tm-talk-fdot' />
-          <span class='tm-talk-fkey'>{fact.label}</span>
-          <span class='tm-talk-fval'>{fact.value}</span>
-        </button>
-      )
-    })}
-  </div>
-)
+export const BeatCaption = defineComponent({
+  name  : 'BeatCaption',
+  props : {
+    beat    : { required: true, type: Object as PropType<Beat> },
+    facts   : { required: true, type: Array as PropType<readonly FactChip[]> },
+    onSeek  : { required: true, type: Function as PropType<(time: number) => void> },
+    playing : { required: true, type: Boolean },
+    spoken  : { required: true, type: Number }
+  },
+  setup(props) {
+    const selected = shallowRef<FactChip>()
+    return (): VNode => (
+      <>
+        <div aria-live={props.playing ? 'off' : 'polite'}>
+          <p class='tm-talk-caption'>
+            {props.beat.lines.map(line => (
+              <span key={line.index}>
+                <span
+                  aria-current={line.index === props.spoken ? 'true' : undefined}
+                  class='tm-talk-line'
+                  onClick={() => { props.onSeek(line.at) }}
+                  onKeydown={event => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return
+                    event.preventDefault()
+                    if (!event.repeat) props.onSeek(line.at)
+                  }}
+                  role='button'
+                  tabindex={0}
+                  title={`Seek to ${clock(line.at)}`}
+                >
+                  {annotateText(line.words, selected.value)}
+                </span>{' '}
+              </span>
+            ))}
+          </p>
+        </div>
+        <div aria-label='Beat key facts' class='tm-talk-facts' role='group'>
+          {props.facts.map(fact => {
+            const active = selected.value === fact
+            return (
+              <button
+                aria-pressed={active}
+                class={['tm-talk-fact', `tm-talk-fk-${fact.kind}`, active && 'tm-talk-fact-on']}
+                key={fact.label}
+                onClick={() => { selected.value = active ? undefined : fact }}
+                title={`${fact.label}: ${fact.value}`}
+                type='button'
+              >
+                <span aria-hidden='true' class='tm-talk-fdot' />
+                <span class='tm-talk-fkey'>{fact.label}</span>
+                <span class='tm-talk-fval'>{fact.value}</span>
+              </button>
+            )
+          })}
+        </div>
+      </>
+    )
+  }
+})

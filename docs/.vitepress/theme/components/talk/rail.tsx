@@ -2,6 +2,7 @@ import { type PropType, type Ref, type VNode, defineComponent } from 'vue'
 
 import type { Stop }  from '../../../lib/shared/talk/recording.ts'
 import { SpeakerDot } from './icons.tsx'
+import type { Playback } from './playback.ts'
 import { useScrub }   from './scrub.ts'
 import {
   CHAPTERS,
@@ -21,15 +22,48 @@ import {
 const speakerLane = (speaker: Speaker): number => SPEAKERS.indexOf(speaker)
 
 const RAIL_PROPS = {
-  onGo          : { required: true, type: Function as PropType<(stop: Stop) => void> },
-  onPause       : { required: true, type: Function as PropType<() => void> },
-  onPreviewSeek : { required: true, type: Function as PropType<(seconds: number) => void> },
-  onSeek        : { required: true, type: Function as PropType<(seconds: number) => void> },
-  playing       : { required: true, type: Boolean },
-  scrubbing     : { required: true, type: Object as PropType<Ref<boolean>> },
-  shown         : { required: true, type: Object as PropType<Stop> },
-  time          : { required: true, type: Number }
+  playback  : { required: true, type: Object as PropType<Playback> },
+  scrubbing : { required: true, type: Object as PropType<Ref<boolean>> }
 } as const
+
+/** The playhead is a focusable slider beside the chapter buttons in the tab order. */
+function playhead(playback: Playback, vertical: boolean): VNode {
+  const time = playback.time.value
+  const onKeydown = (event: KeyboardEvent): void => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    const step = event.shiftKey ? 0.1 : 1
+    const targets: Record<string, number> = {
+      ArrowDown  : time - step,
+      ArrowLeft  : time - step,
+      ArrowRight : time + step,
+      ArrowUp    : time + step,
+      End        : DURATION,
+      Home       : 0,
+      PageDown   : time - 10,
+      PageUp     : time + 10
+    }
+    const target = targets[event.key]
+    if (target === undefined) return
+    event.preventDefault()
+    playback.pause()
+    playback.seek(Math.round(target * 1000) / 1000)
+  }
+  return (
+    <span
+      aria-label='Seek recording'
+      aria-orientation={vertical ? 'vertical' : 'horizontal'}
+      aria-valuemax={DURATION}
+      aria-valuemin={0}
+      aria-valuenow={Math.round(time * 1000) / 1000}
+      aria-valuetext={`${clock(time)} of ${clock(DURATION)}`}
+      class={vertical ? 'tm-talk-vnow' : 'tm-talk-tnow'}
+      onKeydown={onKeydown}
+      role='slider'
+      style={{ '--tm-a': ratio(time / DURATION) }}
+      tabindex={0}
+    />
+  )
+}
 
 function tapeJoins(): (VNode | null)[] {
   return CHAPTERS.slice(0, -1).map((each, k) => {
@@ -65,20 +99,20 @@ function railJoins(): (VNode | null)[] {
   })
 }
 
-function tapeBlock(each: Chapter, k: number, shown: Stop, time: number, press: (slide: number) => void): VNode {
+function tapeBlock(each: Chapter, k: number, shown: Stop, time: number, press: ReturnType<typeof useScrub>['pressBlock']): VNode {
   const active           = k === shown.slide
   const beat             = each.beats[shown.beat]
   const playheadLeftHalf = active && (time - each.at) / each.seconds < 0.55
   return (
     <button
       aria-current={active ? 'true' : undefined}
-      aria-label={`Slide ${numbered(each.n)}: ${each.slideName}, ${each.by}, ${clock(each.at)}`}
+      aria-label={`Slide ${numbered(each.n)}: ${each.slideName}, ${each.by}, ${clock(each.at)}. Play this slide only`}
       aria-pressed={active}
-      class={['tm-talk-tblock', hueClass(each.speaker)]}
+      class={['tm-talk-tblock', hueClass(each.speaker), CHAPTERS[k + 1]?.speaker === each.speaker && 'tm-talk-tblock-pair']}
       key={each.n}
-      onClick={() => { press(k) }}
+      onClick={event => { press(event, k) }}
       style={{ '--tm-a': ratio(each.at / DURATION), '--tm-d': ratio(each.seconds / DURATION), '--tm-row': String(speakerLane(each.speaker)) }}
-      title={`${numbered(each.n)} · ${each.slideName} (${each.by})`}
+      title={`Play slide ${numbered(each.n)} only · ${each.slideName} (${each.by})`}
       type='button'
     >
       {active && beat && (
@@ -96,20 +130,20 @@ function tapeBlock(each: Chapter, k: number, shown: Stop, time: number, press: (
   )
 }
 
-function railBlock(each: Chapter, k: number, shown: Stop, time: number, press: (slide: number) => void): VNode {
+function railBlock(each: Chapter, k: number, shown: Stop, time: number, press: ReturnType<typeof useScrub>['pressBlock']): VNode {
   const active          = k === shown.slide
   const beat            = each.beats[shown.beat]
   const playheadTopHalf = active && (time - each.at) / each.seconds < 0.55
   return (
     <button
       aria-current={active ? 'true' : undefined}
-      aria-label={`Slide ${numbered(each.n)}: ${each.slideName}, ${each.by}, ${clock(each.at)}`}
+      aria-label={`Slide ${numbered(each.n)}: ${each.slideName}, ${each.by}, ${clock(each.at)}. Play this slide only`}
       aria-pressed={active}
       class={['tm-talk-vblock', hueClass(each.speaker), playheadTopHalf && 'tm-talk-vblock-end']}
       key={each.n}
-      onClick={() => { press(k) }}
+      onClick={event => { press(event, k) }}
       style={{ '--tm-a': ratio(each.at / DURATION), '--tm-col': String(speakerLane(each.speaker)), '--tm-d': ratio(each.seconds / DURATION) }}
-      title={`${numbered(each.n)} · ${each.slideName} (${each.by})`}
+      title={`Play slide ${numbered(each.n)} only · ${each.slideName} (${each.by})`}
       type='button'
     >
       {active && beat && (
@@ -145,19 +179,13 @@ export const SlimTape = defineComponent({
   name  : 'TalkSlimTape',
   props : RAIL_PROPS,
   setup(props) {
-    const scrub = useScrub({
-      axis          : 'x',
-      blockSelector : 'button.tm-talk-tblock',
-      onGo          : stop => { props.onGo(stop) },
-      onPause       : () => { props.onPause() },
-      onPreviewSeek : seconds => { props.onPreviewSeek(seconds) },
-      onSeek        : seconds => { props.onSeek(seconds) },
-      scrubbing     : props.scrubbing,
-      time          : () => props.time
-    })
+    const { playback, scrubbing } = props
+    const scrub = useScrub('x', playback, scrubbing)
     return (): VNode => {
-      const now     = CHAPTERS[props.shown.slide]!
-      const instant = props.scrubbing.value || props.playing
+      const shown   = playback.shown.value
+      const time    = playback.time.value
+      const now     = CHAPTERS[shown.slide]!
+      const instant = scrubbing.value || playback.playing.value
       return (
         <div class={['tm-talk-tape', instant && 'tm-talk-tape-instant']}>
           <div aria-hidden='true' class='tm-talk-tdots'>
@@ -169,21 +197,16 @@ export const SlimTape = defineComponent({
             <div
               aria-label='Three-speaker talk timeline'
               class='tm-talk-tfield'
-              onPointercancel={scrub.onPointerUp}
-              onPointerdown={scrub.onPointerDown}
-              onPointerleave={scrub.onPointerLeave}
-              onPointermove={scrub.onPointerMove}
-              onPointerup={scrub.onPointerUp}
-              ref={scrub.fieldRef}
+              {...scrub.listeners}
               role='group'
             >
+              {playhead(playback, false)}
               {SPEAKERS.map((sp, row) => (
                 <span aria-hidden='true' class={['tm-talk-tlane', hueClass(sp), sp === now.speaker && 'tm-talk-tlane-on']} key={sp} style={{ '--tm-row': String(row) }} />
               ))}
               {tapeJoins()}
-              {CHAPTERS.map((each, k) => tapeBlock(each, k, props.shown, props.time, scrub.pressBlock))}
+              {CHAPTERS.map((each, k) => tapeBlock(each, k, shown, time, scrub.pressBlock))}
               {hoverTip(scrub.hoverTime.value, 'tm-talk-tghost', 'tm-talk-ttip')}
-              <span aria-hidden='true' class='tm-talk-tnow' style={{ '--tm-a': ratio(props.time / DURATION) }} />
             </div>
           </div>
         </div>
@@ -197,19 +220,13 @@ export const VerticalRail = defineComponent({
   name  : 'TalkVerticalRail',
   props : RAIL_PROPS,
   setup(props) {
-    const scrub = useScrub({
-      axis          : 'y',
-      blockSelector : 'button.tm-talk-vblock',
-      onGo          : stop => { props.onGo(stop) },
-      onPause       : () => { props.onPause() },
-      onPreviewSeek : seconds => { props.onPreviewSeek(seconds) },
-      onSeek        : seconds => { props.onSeek(seconds) },
-      scrubbing     : props.scrubbing,
-      time          : () => props.time
-    })
+    const { playback, scrubbing } = props
+    const scrub = useScrub('y', playback, scrubbing)
     return (): VNode => {
-      const now     = CHAPTERS[props.shown.slide]!
-      const instant = props.scrubbing.value || props.playing
+      const shown   = playback.shown.value
+      const time    = playback.time.value
+      const now     = CHAPTERS[shown.slide]!
+      const instant = scrubbing.value || playback.playing.value
       return (
         <div class={['tm-talk-vrail', instant && 'tm-talk-tape-instant']}>
           <div aria-label='Speakers' class='tm-talk-vheads'>
@@ -222,21 +239,16 @@ export const VerticalRail = defineComponent({
           <div
             aria-label='Vertical three-speaker timeline'
             class='tm-talk-vfield'
-            onPointercancel={scrub.onPointerUp}
-            onPointerdown={scrub.onPointerDown}
-            onPointerleave={scrub.onPointerLeave}
-            onPointermove={scrub.onPointerMove}
-            onPointerup={scrub.onPointerUp}
-            ref={scrub.fieldRef}
+            {...scrub.listeners}
             role='group'
           >
+            {playhead(playback, true)}
             {SPEAKERS.map((sp, col) => (
               <span aria-hidden='true' class={['tm-talk-vlane', hueClass(sp), sp === now.speaker && 'tm-talk-vlane-on']} key={sp} style={{ '--tm-col': String(col) }} />
             ))}
             {railJoins()}
-            {CHAPTERS.map((each, k) => railBlock(each, k, props.shown, props.time, scrub.pressBlock))}
+            {CHAPTERS.map((each, k) => railBlock(each, k, shown, time, scrub.pressBlock))}
             {hoverTip(scrub.hoverTime.value, 'tm-talk-vghost', 'tm-talk-vtip')}
-            <span aria-hidden='true' class='tm-talk-vnow' style={{ '--tm-a': ratio(props.time / DURATION) }} />
           </div>
         </div>
       )

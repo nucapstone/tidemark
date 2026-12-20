@@ -1,70 +1,99 @@
 import { type Ref, ref } from 'vue'
 
-import type { Stop } from '../../../lib/shared/talk/recording.ts'
-import { DURATION }  from './stops.ts'
+import type { Playback } from './playback.ts'
+import { DURATION }      from './stops.ts'
 
 const DRAG_THRESHOLD = 4
 
-interface ScrubOptions {
-  axis          : 'x' | 'y'
-  blockSelector : string
-  onGo          : (stop: Stop) => void
-  onPause       : () => void
-  onPreviewSeek : (seconds: number) => void
-  onSeek        : (seconds: number) => void
-  scrubbing     : Ref<boolean>
-  time          : () => number
+interface Gesture {
+  block  : Element | null
+  box    : DOMRect
+  down   : PointerEvent
+  last   : number | undefined
 }
 
-function pointerTime(field: HTMLElement | null, axis: 'x' | 'y', coord: number, fallback: number): number {
-  const box    = field?.getBoundingClientRect()
-  const len    = axis === 'x' ? box?.width : box?.height
-  const origin = axis === 'x' ? box?.left : box?.top
-  if (!box || !len || len <= 0 || origin === undefined) return fallback
-  return Math.max(0, Math.min(1, (coord - origin) / len)) * DURATION
+type Axis = 'x' | 'y'
+
+function pointerTime(box: DOMRect, axis: Axis, event: PointerEvent): number {
+  const fraction = axis === 'x' ? (event.clientX - box.left) / box.width : (event.clientY - box.top) / box.height
+  return Math.max(0, Math.min(1, fraction)) * DURATION
+}
+
+function update(drag: Gesture | undefined, axis: Axis, event: PointerEvent, playback: Playback): number {
+  const box = drag?.box ?? (event.currentTarget as HTMLElement).getBoundingClientRect()
+  const time = pointerTime(box, axis, event)
+  if (drag) {
+    const { block, down, last } = drag
+    if (last === undefined) {
+      if (block && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < DRAG_THRESHOLD) return time
+      playback.pause()
+    }
+    drag.last = time
+    playback.previewSeek(time)
+  }
+  return time
+}
+
+function capture(event: PointerEvent): Gesture | undefined {
+  const field = event.currentTarget as HTMLElement
+  const box   = field.getBoundingClientRect()
+  if (!box.width || !box.height) return undefined
+  const block = (event.target as Element).closest('button')
+  const owner = block ?? field
+  owner.setPointerCapture?.(event.pointerId)
+  return { block, box, down: event, last: undefined }
 }
 
 /**
- * Shared pointer-scrubbing and hover-preview state for both the horizontal
- * tape and vertical rail, distinguishing a clean click on a chapter block from
- * a pointer drag.
+ * Capture on the pressed button so a tap still activates it. Keep the field's
+ * initial bounds throughout the gesture, even as the caption reflows below it.
  */
-export function useScrub(options: ScrubOptions) {
-  const fieldRef  = ref<HTMLElement | null>(null)
+export function useScrub(axis: Axis, playback: Playback, scrubbing: Ref<boolean>) {
   const hoverTime = ref<number | null>(null)
-  let downCoord   = 0
-  let dragged     = false
-  let onBlock     = false
-  const coordOf   = (event: PointerEvent): number => options.axis === 'x' ? event.clientX : event.clientY
-  const timeOf    = (coord: number): number => pointerTime(fieldRef.value, options.axis, coord, options.time())
-  const capture   = (id: number): void => { fieldRef.value?.setPointerCapture?.(id) }
+  let gesture: Gesture | undefined
+  let consumed: Element | null = null
 
-  const onPointerDown = (event: PointerEvent): void => {
-    if (event.button !== 0) return
-    downCoord = coordOf(event)
-    dragged   = false
-    onBlock   = Boolean((event.target as Element | null)?.closest(options.blockSelector))
-    options.onPause()
-    options.scrubbing.value = true
-    const seconds = timeOf(downCoord)
-    hoverTime.value = seconds
-    if (!onBlock) { capture(event.pointerId); options.onPreviewSeek(seconds) }
+  function onPointerdown(event: PointerEvent): void {
+    if (event.button !== 0 || scrubbing.value) return
+    gesture = capture(event)
+    if (!gesture) return
+    consumed = null
+    scrubbing.value = true
+    hoverTime.value = update(gesture, axis, event, playback)
   }
-  const onPointerMove = (event: PointerEvent): void => {
-    const coord   = coordOf(event)
-    const seconds = timeOf(coord)
-    hoverTime.value = seconds
-    if (!options.scrubbing.value) return
-    if (!dragged && Math.abs(coord - downCoord) >= DRAG_THRESHOLD) { dragged = true; capture(event.pointerId) }
-    if (dragged || !onBlock) options.onPreviewSeek(seconds)
+
+  function onPointermove(event: PointerEvent): void {
+    if (gesture && gesture.down.pointerId !== event.pointerId) return
+    if (!gesture && scrubbing.value) return
+    hoverTime.value = update(gesture, axis, event, playback)
   }
-  const onPointerUp = (event: PointerEvent): void => {
-    if (!options.scrubbing.value) return
-    options.scrubbing.value = false
-    if (fieldRef.value?.hasPointerCapture?.(event.pointerId)) fieldRef.value.releasePointerCapture(event.pointerId)
-    if (dragged || !onBlock) options.onSeek(timeOf(coordOf(event)))
+
+  function finish(event: PointerEvent): void {
+    if (!gesture || event.pointerId !== gesture.down.pointerId) return
+    const { block, box, last } = gesture
+    gesture = undefined
+    scrubbing.value = false
+    hoverTime.value = null
+    // Cancellation and lost capture can carry meaningless coordinates.
+    if (last !== undefined) {
+      consumed = block
+      playback.seek(event.type === 'pointerup' ? pointerTime(box, axis, event) : last)
+    }
   }
-  const onPointerLeave = (): void => { if (!options.scrubbing.value) hoverTime.value = null }
-  const pressBlock     = (slide: number): void => { if (dragged) { dragged = false; return } options.onGo({ beat: 0, slide }) }
-  return { fieldRef, hoverTime, onPointerDown, onPointerLeave, onPointerMove, onPointerUp, pressBlock }
+
+  function pressBlock(event: MouseEvent, slide: number): void {
+    // A drag may produce no click at all. A fresh press clears the guard,
+    // and keyboard and assistive activations always have zero click detail.
+    if (event.detail && event.currentTarget === consumed) {
+      consumed = null
+      return
+    }
+    playback.playSlide(slide)
+  }
+
+  const listeners = {
+    onLostpointercapture: finish, onPointercancel: finish, onPointerdown, onPointermove, onPointerup: finish,
+    onPointerleave: () => { if (!gesture) hoverTime.value = null }
+  }
+  return { hoverTime, listeners, pressBlock }
 }

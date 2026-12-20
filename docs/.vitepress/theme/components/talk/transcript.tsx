@@ -1,13 +1,11 @@
 import type { Ref, VNode } from 'vue'
 
-import type { Stop }                                                from '../../../lib/shared/talk/recording.ts'
-import { SpokenCaption }                                            from './captions.tsx'
-import { IconClose, SpeakerDot }                                    from './icons.tsx'
+import { IconClose, SpeakerDot }                                     from './icons.tsx'
 import { CHAPTERS, type Chapter, DURATION, clock, hueClass, numbered } from './stops.ts'
 
-function slideCard(ch: Chapter, chIdx: number, shown: Stop, onGo: (stop: Stop) => void): VNode {
+function slideCard(ch: Chapter, current: boolean, spoken: number, seek: (seconds: number) => void): VNode {
   return (
-    <div class={['tm-talk-tslide', hueClass(ch.speaker), chIdx === shown.slide && 'tm-talk-tslide-on']} key={ch.n}>
+    <div class={['tm-talk-tslide', hueClass(ch.speaker), current && 'tm-talk-tslide-on']} key={ch.n}>
       <div class='tm-talk-tshead'>
         <span class='tm-talk-mono-num'>{numbered(ch.n)}</span>
         <span class='tm-talk-tsname'>{ch.slideName}</span>
@@ -15,47 +13,54 @@ function slideCard(ch: Chapter, chIdx: number, shown: Stop, onGo: (stop: Stop) =
         <span class='tm-talk-mono'>{clock(ch.at)}</span>
       </div>
       <ol class='tm-talk-tbeats'>
-        {ch.beats.map((one, bIdx) => {
-          const isHere = chIdx === shown.slide && bIdx === shown.beat
-          return (
-            <li key={bIdx}>
-              <button
-                aria-current={isHere ? 'true' : undefined}
-                class={['tm-talk-tbeat', isHere && 'tm-talk-tbeat-on']}
-                onClick={() => { onGo({ beat: bIdx, slide: chIdx }) }}
-                type='button'
-              >
-                <span class='tm-talk-tbtop'>
-                  <span class='tm-talk-tbname'>{one.name}</span>
-                  <span class='tm-talk-mono'>{clock(one.globalAt)}</span>
-                </span>
-                <SpokenCaption beat={one} cls='tm-talk-twords' focusKind={null} />
-              </button>
-            </li>
-          )
-        })}
+        {ch.lines.map(line => (
+          <li key={line.index}>
+            <button
+              aria-current={spoken === line.index ? 'true' : undefined}
+              class='tm-talk-tbeat'
+              onClick={() => { seek(line.at) }}
+              type='button'
+            >
+              <span aria-hidden='true' class='tm-talk-mono'>{clock(line.at)}</span>
+              <span class='tm-talk-twords'>{line.words}</span>
+            </button>
+          </li>
+        ))}
       </ol>
     </div>
   )
 }
 
-/** Collapsible full-talk transcript sheet organized by slide and beat. */
+// Rebuild the line buttons only when the active slide or spoken line changes.
+const TranscriptGrid = ({ onSeek, slide, spoken }: {
+  onSeek : (seconds: number) => void
+  slide  : number
+  spoken : number
+}): VNode => (
+  <div class='tm-talk-sheet-grid'>
+    {CHAPTERS.map((ch, index) => slideCard(ch, index === slide, spoken, onSeek))}
+  </div>
+)
+
+/** One button per timed line, independent of the slide's visual beat boundaries. */
 export const TranscriptSheet = ({
   contentProps,
   onClose,
-  onGo,
+  onSeek,
   open,
   sheetRef,
-  shown
+  slide,
+  spoken
 }: {
   contentProps : Record<string, unknown>
   onClose      : () => void
-  onGo         : (stop: Stop) => void
+  onSeek       : (seconds: number) => void
   open         : boolean
   sheetRef     : Ref<HTMLElement | undefined>
-  shown        : Stop
+  slide        : number
+  spoken       : number
 }): VNode => (
-  <section {...contentProps} aria-label='Transcript' class='tm-talk-sheet' ref={sheetRef}>
+  <section {...contentProps} aria-label='Transcript' class='tm-talk-sheet' hidden={!open} ref={sheetRef}>
     {open && (
       <>
         <div class='tm-talk-sheet-head'>
@@ -64,9 +69,7 @@ export const TranscriptSheet = ({
             <IconClose />
           </button>
         </div>
-        <div class='tm-talk-sheet-grid'>
-          {CHAPTERS.map((ch, chIdx) => slideCard(ch, chIdx, shown, onGo))}
-        </div>
+        <TranscriptGrid onSeek={onSeek} slide={slide} spoken={spoken} />
       </>
     )}
   </section>
