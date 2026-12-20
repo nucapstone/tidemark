@@ -184,6 +184,18 @@ DRIFTS = [
     ),
     param(
         Altered(
+            check   = LockCheck,
+            message = ".mise/mise.lock locks no checksum and url for uv on "
+            "macos-x64",
+            path    = ".mise/mise.lock",
+            pattern = r"(\[\[tools\.uv\]\]\n)([\s\S]*?)"
+            r'\[tools\.uv\."platforms\.macos-x64"\]\n(?:.+\n)+',
+            replacement = r'\1unsupported_platforms = ["macos-x64"]\n\2'
+        ),
+        id = "locked-intel-mac-required"
+    ),
+    param(
+        Altered(
             check       = LockCheck,
             message     = ".mise/mise.lock locks no uv at 0.0.0",
             path        = ".mise/config.toml",
@@ -636,19 +648,6 @@ def test_serial_joins_names_the_way_english_writes_a_list(
     assert Check.serial(names) == joined
 
 
-@mark.parametrize("workflow", ["ci.yml", "site.yml"])
-def test_the_audit_is_a_row_of_each_pull_request_workflow(workflow: str):
-    """
-    Asserts that `🦈 Audit` runs where a change to the site's folders alone
-    starts only `🌊 Site`, on the tools the package's rows install.
-    """
-    rows = Tree().jobs[Path(".github/workflows", workflow)]["check"].matrix
-
-    assert [
-        row["tools"] for row in rows if row["command"] == "mise run repo:audit"
-    ] == ["python uv"]
-
-
 def test_every_check_but_render_has_a_drift():
     """
     Asserts that the drifts name every check `repo:audit` runs but
@@ -657,6 +656,17 @@ def test_every_check_but_render_has_a_drift():
     assert {drift.values[0].check for drift in DRIFTS} == set(
         Audit.checks
     ) - {RenderCheck}
+
+
+def test_listed_names_every_value_in_order_and_nothing_where_none():
+    """
+    Asserts one finding names every value found in sorted order after the
+    message, and that an empty collection makes no finding.
+    """
+    assert [finding.message for finding in Check.listed(["b", "a"], "found")] == [
+        "found: a and b"
+    ]
+    assert Check.listed(set(), "found") == []
 
 
 @mark.parametrize(
@@ -688,12 +698,37 @@ def test_drift_fails_its_check(altered: Altered, audited: Copy):
     assert altered.message in altered.reported(audited)
 
 
-def test_listed_names_every_value_in_order_and_nothing_where_none():
+def test_site_changes_run_repository_checks_once_and_skip_package_ci():
     """
-    Asserts one finding names every value found in sorted order after the
-    message, and that an empty collection makes no finding.
+    Every pull request runs formatting and audit once. The package suite and
+    fresh clone run for site inputs only where the package reads them.
     """
-    assert [finding.message for finding in Check.listed(["b", "a"], "found")] == [
-        "found: a and b"
+    tree = Tree()
+    ci   = Path(".github/workflows/ci.yml")
+    repo = ci.with_name("repo.yml")
+    assert tree.triggers(ci)["pull_request"]["paths"] == [
+        "**", "!docs/.vitepress/**", "!docs/pages/**",
+        "!tests/site/**", "docs/.vitepress/lib/rendered/**", "docs/pages/figures/**",
+        "docs/pages/identity/index.md", "tests/site/package.json"
     ]
-    assert Check.listed(set(), "found") == []
+    request = tree.triggers(repo)["pull_request"]
+    assert not {"paths", "paths-ignore"}.intersection(request)
+    pulls = {
+        path: jobs
+        for path, jobs in tree.jobs.items()
+        if "pull_request" in tree.triggers(path)
+    }
+    assert [path for path, jobs in pulls.items() if "clone" in jobs] == [ci]
+    assert sorted(
+        (row["command"], path, row.get("tools"))
+        for path, jobs in pulls.items()
+        for job in jobs.values()
+        for row in job.matrix
+        if row["command"] in {
+            "mise run py:cover", "mise run repo:audit", "mise run repo:style"
+        }
+    ) == [
+        ("mise run py:cover", ci, "aqua:jqlang/jq bun node python uv"),
+        ("mise run repo:audit", repo, "python uv"),
+        ("mise run repo:style", repo, None)
+    ]

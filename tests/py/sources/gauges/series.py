@@ -15,9 +15,9 @@ and the frame the saved ranges and a provided file make together.
 
 from collections.abc    import Callable, Mapping, Sequence
 from common.series      import fresh, saved, saved_air, saved_levels, utc, whole_month
-from common.services    import AIR, Answered, Answering, CAMP_ELLIS, CoopsReading, FLAGGED, HOURLY, PRELIMINARY
-from common.services    import UsgsReading, VERIFIED, coops_air, coops_inventory, coops_levels, coops_means, erddap_info
-from common.services    import erddap_nothing, erddap_readings, erddap_refusal, erddap_series, erddap_tally
+from common.services    import AIR, Answering, CAMP_ELLIS, CoopsReading, FLAGGED, HOURLY, PRELIMINARY, UsgsReading
+from common.services    import VERIFIED, coops_air, coops_inventory, coops_levels, coops_means, erddap_info
+from common.services    import erddap_nothing, erddap_readings, erddap_refusal, erddap_series, erddap_tally, reply
 from common.services    import usgs_feature, usgs_page, usgs_series
 from concurrent.futures import ThreadPoolExecutor
 from datetime           import date, datetime, timedelta
@@ -32,7 +32,7 @@ from pyarrow.parquet    import read_metadata
 from pydantic           import ValidationError
 from pydantic_core      import from_json
 from pytest             import FixtureRequest, MonkeyPatch, Subtests, approx, fixture, mark, param, raises
-from requests           import HTTPError
+from requests           import HTTPError, Response
 from subprocess         import check_output
 from threading          import Event
 from time_machine       import TimeMachineFixture
@@ -55,7 +55,6 @@ from tidemark.sources.services.schemas  import Fetched
 from tidemark.sources.storage.store     import Evidence, Pinned, Replacements, Store
 
 pytestmark = mark.reads()
-
 # `VERIFIED_EDGES` and `PRELIMINARY_EDGES` hold the first and the last reading
 # of March 2025 and of April 2025, one verified and one preliminary.
 PRELIMINARY_EDGES: list[CoopsReading] = [
@@ -227,7 +226,7 @@ def hourly(series: Series, *, levels: Sequence[float]):
         )
 
 
-def tallied(held: DataFrame) -> list[Answered]:
+def tallied(held: DataFrame) -> list[Response]:
     """
     Builds the tallies an ERDDAP holding `held` answers a rerun with, the
     count and the mean of every month and then of every day from June 2025
@@ -1114,7 +1113,7 @@ def test_a_noaa_fetch_refused_after_a_revised_month_records_it(
     answering(
         CoopsLevels,
         coops_levels(("2025-04-01 00:00", 0.2, "v")),
-        Answered(status_code=403, text='{"message":"Forbidden"}')
+        reply(status_code=403, text='{"message":"Forbidden"}')
     )
     months = [
         Month(covered=whole_month(2025, 4), evidence=Evidence.MEAN, held=True),
@@ -1143,7 +1142,7 @@ def test_a_noaa_fetch_refused_partway_keeps_each_month_saved_before(
     answering(
         CoopsLevels,
         coops_levels(("2025-05-01 00:00", 0.2, "v")),
-        Answered(status_code=403, text='{"message":"Forbidden"}'),
+        reply(status_code=403, text='{"message":"Forbidden"}'),
         coops_levels(("2025-07-01 00:00", 0.3, "v"))
     )
     months = [whole_month(2025, 5), whole_month(2025, 6), whole_month(2025, 7)]
@@ -1502,7 +1501,7 @@ def test_a_tally_the_erddap_answers_with_a_page_raises_naming_it(
     """
     answering(
         ErddapRecord,
-        Answered(text="<html>Down for maintenance</html>"),
+        reply(text="<html>Down for maintenance</html>"),
         erddap_info()
     )
 
@@ -1665,7 +1664,7 @@ def test_a_patch_the_erddap_answers_with_no_parquet_raises_and_leaves_the_day(
     answering(
         ErddapRecord,
         *tallied(erddap_readings([0.25, 0.3], [0, 60 * 24])),
-        Answered(content=b"<html>Bad Gateway</html>")
+        reply(content=b"<html>Bad Gateway</html>")
     )
 
     with raises(ArrowInvalid):
@@ -2871,16 +2870,20 @@ def test_a_seed_records_each_replacement_the_release_records_beside_the_stations
     "answer, named",
     [
         param(
-            Answered(text="Error: The supported Datum values are: MHHW, MHW, MLLW"),
-            "asked answered Error: The supported Datum values",
+            reply(text="Error: The supported Datum values are: MHHW, MHW, MLLW"),
+            "answered Error: The supported Datum values",
             id = "an error line"
         ),
-        param(Answered(status_code=400, text="Bad Request"), "400 for", id="a refusal")
+        param(
+            reply(status_code=400, text="Bad Request"),
+            "400 Client Error: Bad Request for url:",
+            id = "a refusal"
+        )
     ]
 )
 @mark.usefixtures("in_turn")
 def test_a_noaa_month_answered_with_an_error_raises_and_saves_nothing(
-    answer    : Answered,
+    answer    : Response,
     answering : Answering,
     named     : str,
     portland  : CoopsSeries
@@ -2892,9 +2895,10 @@ def test_a_noaa_month_answered_with_an_error_raises_and_saves_nothing(
     """
     answering(CoopsLevels, answer)
 
-    with raises(HTTPError, match=named):
+    with raises(HTTPError, match=named) as refused:
         portland.save(fresh(whole_month(2025, 6)))
 
+    assert CoopsLevels.service in str(refused.value)
     assert portland.ranges.held == []
 
 
@@ -3211,7 +3215,7 @@ def gardiner(
         Answers the series' monitoring location as `feature` changes it and
         builds the series, which reads that location again.
         """
-        answering(UsgsLocation, Answered(body=usgs_feature(**feature)))
+        answering(UsgsLocation, reply(body=usgs_feature(**feature)))
 
         return UsgsSeries(station="USGS_tide_Gardiner_ME", usgs_id="USGS-01049505")
 
@@ -3407,7 +3411,7 @@ def test_camp_ellis_reads_navd_88_through_its_offset_as_its_altitude_gives(
     through that offset as the elevation its range holds.
     """
     (saco,) = catalog.series("USGS_tide_Saco_ME")
-    answering(UsgsLocation, Answered(body=usgs_feature(**CAMP_ELLIS)))
+    answering(UsgsLocation, reply(body=usgs_feature(**CAMP_ELLIS)))
     fetched_once(answering, lambda: saco, *GARDINER_JUNE)
 
     assert saco.navd88_offset_m == CAMP_ELLIS["altitude"] * 0.3048
@@ -3679,7 +3683,7 @@ def test_a_usgs_refresh_stopping_partway_keeps_the_ranges_held(
     )
     held = fetched_once(answering, gardiner, reading).ranges.held
     answering(UsgsTimeSeries, usgs_series("2025-06-01T00:00:00+00:00"))
-    answering(UsgsPage, Answered(status_code=400, text="Bad Request"))
+    answering(UsgsPage, reply(status_code=400, text="Bad Request"))
     series = gardiner()
 
     with raises(HTTPError):
@@ -4033,7 +4037,7 @@ def test_a_usgs_whole_fetch_stopping_partway_keeps_no_window(
     answering(
         UsgsPage,
         usgs_page(reading),
-        Answered(status_code=400, text="Bad Request")
+        reply(status_code=400, text="Bad Request")
     )
 
     with raises(HTTPError):
@@ -4092,7 +4096,7 @@ def test_an_answer_that_is_not_parquet_raises_and_leaves_no_range(
     answering(
         ErddapRecord,
         erddap_info(),
-        Answered(content=b"<html>Bad Gateway</html>")
+        reply(content=b"<html>Bad Gateway</html>")
     )
 
     with raises(ArrowInvalid):

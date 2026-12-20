@@ -9,9 +9,7 @@ from common.credentials import stored
 from common.granules    import BAR_HARBOR
 from common.series      import utc
 from common.services     import (
-    Answered,
-    Answering,
-    CAMP_ELLIS,
+    Answering, CAMP_ELLIS,
     HOURLY,
     K22_OFFSET,
     PRELIMINARY,
@@ -28,6 +26,8 @@ from common.services     import (
     erddap_info,
     ngs_mark,
     raised,
+    refusal,
+    reply,
     usgs_feature,
     usgs_page,
     usgs_series,
@@ -41,12 +41,12 @@ from pathlib             import Path
 from pydantic            import BaseModel, ValidationError
 from pytest              import MonkeyPatch, Subtests, approx, fail, mark, param, raises
 from requests            import ConnectTimeout, ConnectionError as Unreachable, HTTPError, PreparedRequest, ReadTimeout
-from requests            import RequestException
+from requests            import RequestException, Response
 from requests.exceptions import ChunkedEncodingError, SSLError
 from socket              import gaierror
 from ssl                 import SSLError as Untrusted
 from tenacity            import wait
-from urllib.parse        import urlsplit
+from urllib.parse        import urlencode, urlsplit
 
 from tidemark.analysis.geodesy.datums    import Datum
 from tidemark.analysis.geodesy.offsets   import Offset, Route, Tie
@@ -240,7 +240,7 @@ def test_a_bench_mark_sheet_reads_every_mark_bar_harbor_publishes(answering: Ans
     water, `K 22` at 18.126 m and 14.790 m.
     """
     page = Path(__file__).with_name("fixtures") / "bar-harbor-sheet.html"
-    answering(CoopsSheet, Answered(content=page.read_bytes()))
+    answering(CoopsSheet, reply(content=page.read_bytes()))
     sheet = CoopsSheet.from_station("8413320")
 
     assert len(sheet.heights) == 8
@@ -298,11 +298,14 @@ def test_a_bench_mark_sheet_without_its_table_raises_naming_its_address(
     """
     answering(
         CoopsSheet,
-        Answered(text="<HTML><BODY><PRE>Page  1 of  7</PRE></BODY></HTML>")
+        reply(text="<HTML><BODY><PRE>Page  1 of  7</PRE></BODY></HTML>")
     )
 
-    with raises(HTTPError, match="service.test/asked carries no table of bench mark"):
+    with raises(HTTPError) as refused:
         CoopsSheet.from_station("8413320")
+    assert str(refused.value) == (
+        f"{CoopsSheet.service}/8413320.html carries no table of bench mark heights"
+    )
 
 
 @mark.parametrize(
@@ -323,7 +326,7 @@ def test_every_coops_record_sends_again_a_request_the_throttle_refuses(
     and read from its second answer, whether it went to the metadata API,
     the data inventory, or the Data API.
     """
-    answering(record, coops_throttled(), Answered(text="answered"))
+    answering(record, coops_throttled(), reply(text="answered"))
 
     assert record.answered(record.service).text == "answered"
     assert len(answering.calls(record)) == 2
@@ -339,7 +342,7 @@ def test_every_coops_record_sends_again_a_request_the_throttle_refuses(
             id = "no stretch"
         ),
         param(
-            [Answered(content=b'<html><meta charset="utf-8"><body>busy</body></html>')],
+            [reply(content=b'<html><meta charset="utf-8"><body>busy</body></html>')],
             0,
             "answered no XML: mismatched tag",
             id = "no xml"
@@ -348,7 +351,7 @@ def test_every_coops_record_sends_again_a_request_the_throttle_refuses(
 )
 def test_an_unreadable_or_empty_coops_inventory_raises_naming_its_address(
     answering : Answering,
-    answers   : list[Answered],
+    answers   : list[Response],
     message   : str,
     waited    : list[float],
     waits     : int
@@ -363,9 +366,12 @@ def test_an_unreadable_or_empty_coops_inventory_raises_naming_its_address(
     """
     answering(CoopsInventory, *answers)
 
-    with raises(HTTPError, match=f"service.test/asked {message}"):
+    with raises(HTTPError) as refused:
         CoopsInventory.from_station("8419317")
 
+    assert str(refused.value).startswith(
+        f"{CoopsInventory.service}/response.jsp?format=xml&stationId=8419317 {message}"
+    )
     assert len(waited) == waits
 
 
@@ -473,7 +479,7 @@ def test_a_refused_request_raises_before_any_field_is_read(
     naming the status, rather than handing an error page to the record to
     read.
     """
-    answering(CoopsStation, Answered(status_code=status, text="<html>error</html>"))
+    answering(CoopsStation, reply(status_code=status, text="<html>error</html>"))
 
     with raises(HTTPError, match=str(status)):
         CoopsStation.from_identifier("8419317")
@@ -537,7 +543,7 @@ def test_a_coops_station_without_its_expanded_blocks_refuses_to_validate(
                     latitude   = 43.658054,
                     longitude  = -70.24416,
                     name       = "Portland"
-                ).body
+                ).json()
             ),
             (-70.24416, 43.658054),
             id = "coops"
@@ -695,12 +701,12 @@ def test_a_dataset_naming_no_elevation_is_still_asked_for_one():
     "record, answer",
     [
         param(CoopsLevels, coops_throttled(), id="the coops throttle"),
-        param(ErddapRecord, Answered(status_code=429), id="an erddap 429"),
-        param(CoopsRoster, Answered(status_code=503), id="a coops 503")
+        param(ErddapRecord, reply(status_code=429), id="an erddap 429"),
+        param(CoopsRoster, reply(status_code=503), id="a coops 503")
     ]
 )
 def test_a_refused_request_is_sent_again_once_its_host_reopens_ten_times_at_most(
-    answer      : Answered,
+    answer      : Response,
     answering   : Answering,
     monkeypatch : MonkeyPatch,
     record      : type[Fetched],
@@ -747,7 +753,7 @@ def test_a_request_whose_connection_the_service_dropped_is_sent_again(
     reply the connection cut short partway, is sent again and read from its
     second answer, by every record, those of SWOT's two services among them.
     """
-    answering(record, failure, Answered(text="answered"))
+    answering(record, failure, reply(text="answered"))
 
     assert record.answered("https://service.test/asked").text == "answered"
     assert len(answering.calls(record)) == 2
@@ -759,35 +765,35 @@ def test_a_request_whose_connection_the_service_dropped_is_sent_again(
         *(
             param(
                 ErddapRecord,
-                Answered(status_code=status).refusal,
+                refusal(reply(status_code=status)),
                 True,
                 id = f"{status}"
             )
             for status in (429, 500, 502, 503, 504)
         ),
-        param(ErddapRecord, Answered(status_code=404).refusal, False, id="404"),
-        param(ErddapRecord, Answered(status_code=403).refusal, False, id="403"),
+        param(ErddapRecord, refusal(reply(status_code=404)), False, id="404"),
+        param(ErddapRecord, refusal(reply(status_code=403)), False, id="403"),
         param(
             ErddapRecord,
-            coops_throttled().refusal,
+            refusal(coops_throttled()),
             False,
             id = "the coops throttle at the erddap"
         ),
         param(
             CoopsLevels,
-            coops_throttled().refusal,
+            refusal(coops_throttled()),
             True,
             id = "the coops throttle"
         ),
         param(
             CoopsLevels,
-            Answered(status_code=403).refusal,
+            refusal(reply(status_code=403)),
             False,
             id = "another coops 403"
         ),
         param(
             CoopsInventory,
-            Answered(status_code=504).refusal,
+            refusal(reply(status_code=504)),
             True,
             id = "a coops 504"
         ),
@@ -796,7 +802,7 @@ def test_a_request_whose_connection_the_service_dropped_is_sent_again(
         param(ErddapRecord, ChunkedEncodingError(), True, id="cut short"),
         param(AvisoPass, ChunkedEncodingError(), True, id="cut short at aviso"),
         param(AvisoPass, Truncated(), True, id="a dods answer cut short"),
-        param(AvisoPass, Answered(status_code=404).refusal, False, id="an aviso 404"),
+        param(AvisoPass, refusal(reply(status_code=404)), False, id="an aviso 404"),
         param(
             ErddapRecord,
             Truncated(),
@@ -1011,16 +1017,16 @@ def test_a_dataset_under_an_undeclared_prefix_is_undeclared_and_names_no_vendor(
     "answer, held, line",
     [
         param(
-            Answered(
+            reply(
                 status_code = 400,
                 text        = '{"code": "InvalidQuery", "description": "too large"}'
             ),
             None,
-            "400 for https://service.test/asked",
+            "400 Client Error: Bad Request for url: {url}",
             id = "another refusal"
         ),
         param(
-            Answered(
+            reply(
                 headers     = {"Retry-After": "1465"},
                 status_code = 429,
                 text        = '{"error": {"code": "OVER_RATE_LIMIT"}}'
@@ -1031,44 +1037,44 @@ def test_a_dataset_under_an_undeclared_prefix_is_undeclared_and_names_no_vendor(
             id = "the hourly limit"
         ),
         param(
-            Answered(status_code=429),
+            reply(status_code=429),
             None,
             "which resets in an unstated number of seconds, and a key saved through "
             "`mise run data:login:usgs` or set in API_USGS_PAT raises it",
             id = "the hourly limit naming no reset"
         ),
         param(
-            Answered(headers={"Retry-After": "1465"}, status_code=429),
+            reply(headers={"Retry-After": "1465"}, status_code=429),
             Source.ENVIRONMENT,
             "past the hourly limit on requests with the key API_USGS_PAT supplies, "
             "which resets in 1465 seconds",
             id = "a keyed hourly limit"
         ),
         param(
-            Answered(reason="Forbidden", status_code=403),
+            reply(reason="Forbidden", status_code=403),
             Source.ENVIRONMENT,
-            "https://service.test/asked rejected the key API_USGS_PAT supplies (403 "
+            "{url} rejected the key API_USGS_PAT supplies (403 "
             "Forbidden), so correct or unset it",
             id = "a rejected variable"
         ),
         param(
-            Answered(reason="Forbidden", status_code=403),
+            reply(reason="Forbidden", status_code=403),
             Source.NETRC,
-            "https://service.test/asked rejected the key the api.waterdata.usgs.gov "
+            "{url} rejected the key the api.waterdata.usgs.gov "
             "entry in ~/.netrc supplies (403 Forbidden), so run `mise run "
             "data:login:usgs` to save a new one",
             id = "a rejected entry"
         ),
         param(
-            Answered(reason="Forbidden", status_code=403),
+            reply(reason="Forbidden", status_code=403),
             None,
-            "403 for https://service.test/asked",
+            "403 Client Error: Forbidden for url: {url}",
             id = "a keyless 403"
         )
     ]
 )
 def test_a_usgs_refusal_raises_at_once_naming_the_limit_or_the_key(
-    answer      : Answered,
+    answer      : Response,
     answering   : Answering,
     held        : Source | None,
     line        : str,
@@ -1094,7 +1100,9 @@ def test_a_usgs_refusal_raises_at_once_naming_the_limit_or_the_key(
     with raises(HTTPError) as refused:
         UsgsPage.collected(monitoring_location_id="USGS-01049505")
 
-    assert str(refused.value).endswith(line)
+    query = urlencode(UsgsPage.asked | {"monitoring_location_id": "USGS-01049505"})
+    url   = f"{UsgsPage.service}/continuous/items?{query}"
+    assert str(refused.value).endswith(line.format(url=url))
     assert "s3cret" not in str(refused.value)
     assert (len(answering.calls(UsgsPage)), waited) == (1, [])
 
@@ -1216,7 +1224,7 @@ def test_a_refused_request_to_a_host_silent_for_ten_minutes_raises_at_once(
     """
     monkeypatch.setattr(pacing, "monotonic", lambda: 600)
     Pace.paces[urlsplit(ErddapRecord.service).netloc] = Pace(answered=0)
-    answering(ErddapRecord, Answered(status_code=503))
+    answering(ErddapRecord, reply(status_code=503))
 
     with raises(HTTPError, match="503"):
         ErddapRecord.answered(ErddapRecord.service)
@@ -1234,7 +1242,7 @@ def test_a_usgs_box_reaches_a_thousandth_of_a_degree_and_keeps_its_tidal_locatio
     """
     answering(
         UsgsLocations,
-        Answered(
+        reply(
             body = {
                 "features": [
                     usgs_feature("USGS-01"),
@@ -1285,8 +1293,8 @@ def test_a_catalog_the_erddap_answers_with_a_page_raises_naming_it(
     """
     answering(
         ErddapCatalog,
-        *[Answered(content=b"griddap,Dataset ID\n,Hohonu_tide_Bath_ME")] * searched,
-        Answered(text="<html>Down for maintenance</html>")
+        *[reply(content=b"griddap,Dataset ID\n,Hohonu_tide_Bath_ME")] * searched,
+        reply(text="<html>Down for maintenance</html>")
     )
 
     with raises(HTTPError, match="answered <html>Down for maintenance</html>"):
@@ -1410,8 +1418,8 @@ def test_a_refusal_closes_its_host_as_long_as_its_retry_after_header_asks(
     """
     answering(
         ErddapRecord,
-        Answered(headers={"Retry-After": header}, status_code=429),
-        Answered(text="answered")
+        reply(headers={"Retry-After": header}, status_code=429),
+        reply(text="answered")
     )
     monkeypatch.setattr(wait.random, "uniform", lambda low, high: high / 2)
 
@@ -1425,7 +1433,7 @@ def test_a_usgs_location_reads_its_gage_datum_and_position(answering: Answering)
     in feet, the accuracy and the datum of that altitude, and its position
     longitude first.
     """
-    answering(UsgsLocation, Answered(body=usgs_feature()))
+    answering(UsgsLocation, reply(body=usgs_feature()))
     location = UsgsLocation.from_identifier("USGS-01049505")
 
     assert (
@@ -1501,7 +1509,7 @@ def test_a_usgs_request_reads_its_answer_through_the_read_it_is_given(
     Asserts that a request to the API reads the response it answers with
     through the `read` a caller names, sending none of it as the query.
     """
-    answering(UsgsPage, Answered(body={"features": []}))
+    answering(UsgsPage, reply(body={"features": []}))
 
     assert UsgsPage.answered(
         f"{UsgsPage.service}/continuous/items",
@@ -1603,7 +1611,7 @@ def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
     )
     answering(
         ErddapCatalog,
-        Answered(
+        reply(
             content = b"\n".join(
                 [
                     b"griddap,Dataset ID", b",Hohonu_tide_Bath_ME",
@@ -1611,7 +1619,7 @@ def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
                 ]
             )
         ),
-        Answered(content=listing.encode())
+        reply(content=listing.encode())
     )
     carried = ErddapCatalog.from_service()
 
@@ -1699,7 +1707,7 @@ def test_a_coops_station_without_a_navd_88_tie_measures_its_offset_from_its_mark
         )
     )
     answering(CoopsSheet, coops_sheet(*listed))
-    answering(NgsMarks, Answered(body=[ngs_mark(**graded)]))
+    answering(NgsMarks, reply(body=[ngs_mark(**graded)]))
     answering(VdatumConversion, vdatum_answer())
     tie = CoopsStation.from_identifier("8413320").tie
 

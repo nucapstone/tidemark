@@ -37,6 +37,7 @@ dependencies    = [
     "scipy",
     "tenacity",
     "threadpoolctl",
+    "tomlkit",
     "turbohtml",
     "urllib3",
     "utide",
@@ -88,7 +89,6 @@ dev = [
     "skia-pathops",
     "syrupy",
     "time-machine",
-    "tomlkit",
     "uharfbuzz"
 ]
 

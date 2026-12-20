@@ -1,16 +1,40 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "build"
-#MISE depends     = ["site:install"]
+#MISE depends     = ["site:install", "site:revision"]
 #MISE description = "Build docs/ into docs/.vitepress/dist, which the Pages workflow deploys, or under `SITE_BUILT` hold the site already there to the commit checked out"
 #MISE dir         = "docs"
+#MISE outputs     = [".vitepress/dist/**", ".vitepress/dist/commit", ".vitepress/dist/index.html", ".vitepress/dist/files.json"]
+#MISE sources     = [
+#MISE   ".vitepress/**", "assets/**", "classroom/**", "kit/**", "pages/**", "public/**",
+#MISE   "bun.lock", "package.json", "../tests/site/package.json", "../tests/site/common/**/*.json",
+#MISE   "../.cache/site/revision", "../.mise/config.toml", "../.mise/mise.lock", "../.mise/tasks/site/build",
+#MISE   "../pyproject.toml", "../uv.lock", "../src/**", "../.github/*.md", "../CITATION.cff",
+#MISE   "!**/node_modules/**", "!.vitepress/.temp/**", "!.vitepress/dist/**"
+#MISE ]
 #MISE quiet       = true
+
+dist=.vitepress/dist
+inventory() {
+  node --input-type=module -e '
+    import { globSync, statSync } from "node:fs"
+    process.chdir(process.argv[1])
+    const files = globSync("**/*", { exclude: ["files.json"] }).sort()
+    const entries = []
+    for (const path of files) {
+      const info = statSync(path)
+      if (info.isFile()) entries.push([path, info.size])
+    }
+    console.log(JSON.stringify(entries))
+  ' "$dist"
+}
 
 if [[ -z "${SITE_BUILT:-}" ]]; then
   node_modules/.bin/vitepress build "$@"
+  inventory > "$dist/files.json"
   exit
 fi
 
-stamp=.vitepress/dist/commit
+stamp=$dist/commit
 
 [[ -f "$stamp" ]] || { echo "No built site at $stamp" >&2; exit 1; }
 
@@ -19,5 +43,10 @@ commit=$(git rev-parse HEAD)
 
 [[ "$built" == "$commit" ]] || {
   echo "The built site comes from $built, not from $commit" >&2
+  exit 1
+}
+
+[[ -s "$dist/index.html" ]] && inventory | cmp -s "$dist/files.json" - || {
+  echo "Incomplete built site in $dist" >&2
   exit 1
 }

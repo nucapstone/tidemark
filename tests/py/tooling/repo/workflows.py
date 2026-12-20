@@ -221,25 +221,18 @@ def test_the_manifest_check_reads_an_action_under_either_suffix(audited: Copy):
     [
         param(
             r"      - tests/site/package\.json\n",
-            "",
+            r"\g<0>      - '!tests/site/**'\n",
             "tests/site/package.json",
-            id = "exception-removed"
+            id = "site-tests"
         ),
         param(
-            r"(      - '!tests/site/\*\*'\n(?:      - .*\n)*?)"
-            r"(      - tests/site/package\.json\n)",
-            r"\2\1",
-            "tests/site/package.json",
-            id = "exception-before-exclusion"
-        ),
-        param(
-            r"      - tests/site/package\.json\n",
+            r"      - '\*\*'\n",
             r"\g<0>      - '!docs/bun.lock'\n",
             "docs/bun.lock",
             id = "site-lockfile"
         ),
         param(
-            r"      - tests/site/package\.json\n",
+            r"      - '\*\*'\n",
             r"\g<0>      - '!.mise/tasks/gha/summarize.*'\n",
             ".mise/tasks/gha/summarize.py and .mise/tasks/gha/summarize.py.lock",
             id = "inline-dependencies"
@@ -252,7 +245,7 @@ def test_the_manifest_check_reads_an_action_under_either_suffix(audited: Copy):
         ),
         param(
             r"      - '\*\*'\n",
-            "",
+            "      - tests/site/package.json\n",
             ".mise/config.toml, .mise/mise.lock, .mise/tasks/gha/summarize.py, "
             ".mise/tasks/gha/summarize.py.lock, docs/bun.lock, "
             "docs/kit/package.json, docs/package.json, docs/public/mise, "
@@ -275,10 +268,10 @@ def test_the_row_check_names_each_lock_input_that_cannot_trigger_ci(
     replacement : str
 ):
     """
-    Asserts that a missing or misplaced exception skips the site test
-    manifest, that excluding a script also catches its lockfile when both
-    match, that a filter without `**` skips each input no other pattern
-    matches, and that a workflow without a path filter skips nothing.
+    Asserts that an exclusion skips the site test manifest, that excluding a
+    script also catches its lockfile when both match, that a filter without
+    `**` skips each input no other pattern matches, and that a workflow
+    without a path filter skips nothing.
     """
     audited.drift(".github/workflows/ci.yml", pattern, replacement)
 

@@ -209,7 +209,7 @@ def test_an_advisory_affects_a_version_bun_reads_inside_its_range(
     reports through its exit status.
     """
     fp.register(
-        ["bun", "-e", fp.any(max=1, min=1), "8.3.3", "<8.3.3"],
+        ["bun", "--no-orphans", "-e", fp.any(max=1, min=1), "8.3.3", "<8.3.3"],
         returncode = returncode
     )
 

@@ -2,11 +2,11 @@
 Holds what the `lock:lift` task reads and writes, meaning `Lift`, one
 pin beside the newest release of what it pins, and `Manager`, the pins
 one manager resolves as its own report names them, which `Actions`,
-`Packages`, `Requirements`, `Site`, and `Tools` each read and write into
-a checkout. `Lifts` prints each manager's eligible lifts and the releases
-still `Waiting` in separate tables. It writes the eligible lifts and tries
-them in a scratch clone, recording each `Attempt` in a `Trial`. The module
-writes TOML through tomlkit from the dev group and reads `gh` through
+`Packages`, `Requirements`, `Site`, and `Tools` each read and write
+into a checkout. `Lifts` prints each manager's eligible lifts and the
+releases still `Waiting` in separate tables. It writes the eligible
+lifts and tries them in a scratch clone, recording each `Attempt` in a
+`Trial`. The module writes TOML through tomlkit and reads `gh` through
 `tidemark.tooling.repo.registries`, so it imports only inside a checkout.
 """
 

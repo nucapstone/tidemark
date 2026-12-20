@@ -1652,6 +1652,7 @@ dependencies = [
     { name = "scipy" },
     { name = "tenacity" },
     { name = "threadpoolctl" },
+    { name = "tomlkit" },
     { name = "turbohtml" },
     { name = "urllib3" },
     { name = "utide" },
@@ -1676,7 +1677,6 @@ dev = [
     { name = "skia-pathops" },
     { name = "syrupy" },
     { name = "time-machine" },
-    { name = "tomlkit" },
     { name = "uharfbuzz" },
 ]
 
@@ -1710,6 +1710,7 @@ requires-dist = [
     { name = "scipy" },
     { name = "tenacity" },
     { name = "threadpoolctl" },
+    { name = "tomlkit" },
     { name = "turbohtml" },
     { name = "urllib3" },
     { name = "utide" },
@@ -1734,7 +1735,6 @@ dev = [
     { name = "skia-pathops" },
     { name = "syrupy" },
     { name = "time-machine" },
-    { name = "tomlkit" },
     { name = "uharfbuzz" },
 ]
 

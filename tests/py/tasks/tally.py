@@ -8,14 +8,14 @@ Python suite reduced to one entry per module folder.
 """
 
 from collections.abc  import Iterable
-from common.services  import Answered, Answering
+from common.services  import Answering, reply
 from common.tasks     import ManifestWriter, TaskLoader
 from coverage.results import Numbers
 from json             import dumps, loads
 from pathlib          import Path
 from pydantic         import ValidationError
 from pytest           import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
-from requests         import HTTPError
+from requests         import HTTPError, Response
 from shlex            import split
 from types            import ModuleType
 
@@ -207,16 +207,16 @@ def test_the_pooled_total_rounds_as_coverage_rounds_its_own(
 @mark.parametrize(
     "answer, error",
     [
-        param(Answered(status_code=503), HTTPError, id="site-unavailable"),
+        param(reply(status_code=503), HTTPError, id="site-unavailable"),
         param(
-            Answered(body=[{"commit": COMMIT}]),
+            reply(body=[{"commit": COMMIT}]),
             ValidationError,
             id = "history-malformed"
         )
     ]
 )
 def test_a_failed_read_of_the_history_writes_nothing(
-    answer    : Answered,
+    answer    : Response,
     answering : Answering,
     error     : type[Exception],
     tmp_path  : Path,
@@ -250,7 +250,7 @@ def test_publishing_reads_the_history_from_the_address_the_manifest_declares(
     homepage the manifest declares and writes the whole number beside it
     into the directory named.
     """
-    answering(total.History, Answered(status_code=404))
+    answering(total.History, reply(status_code=404))
 
     total.main(publish_to=measured)
 
@@ -279,10 +279,10 @@ def test_the_task_prints_the_total_of_each_suite_s_last_run(
 @mark.parametrize(
     "answer, kept",
     [
-        param(Answered(status_code=404), [], id="no-history-yet"),
-        param(Answered(body=HELD), HELD[:19], id="twenty-held"),
+        param(reply(status_code=404), [], id="no-history-yet"),
+        param(reply(body=HELD), HELD[:19], id="twenty-held"),
         param(
-            Answered(body=[{"commit": COMMIT, "total": 99.5}, *HELD[:19]]),
+            reply(body=[{"commit": COMMIT, "total": 99.5}, *HELD[:19]]),
             HELD[:19],
             id = "same-commit-again"
         )
@@ -290,7 +290,7 @@ def test_the_task_prints_the_total_of_each_suite_s_last_run(
 )
 @mark.usefixtures("commit")
 def test_publishing_puts_the_run_ahead_of_the_history_the_site_holds(
-    answer      : Answered,
+    answer      : Response,
     answering   : Answering,
     kept        : list[dict],
     monkeypatch : MonkeyPatch,
@@ -506,7 +506,7 @@ def test_publishing_writes_the_results_beside_the_total(
     Asserts that the task, told to publish, writes the results of the Python
     suite's last run into `suite.json` beside the total.
     """
-    answering(total.History, Answered(status_code=404))
+    answering(total.History, reply(status_code=404))
 
     total.main(publish_to=measured)
 
@@ -523,7 +523,7 @@ def test_publishing_from_a_reused_report_writes_its_results(
     Asserts that the task, told to publish beside a reused report, writes
     the results that report holds in place of the suite's own last run.
     """
-    answering(total.History, Answered(status_code=404))
+    answering(total.History, reply(status_code=404))
     (measured / "reused/python-coverage").mkdir(parents=True)
     (measured / "reused/python-coverage/results.xml").write_text(
         reported([("tests/py/hooks/route.py", "0.500", None)])

@@ -4,16 +4,16 @@
 
 window=$(
   python -c '
-import re, tomllib
+import tomllib
 uv = tomllib.load(open("pyproject.toml", "rb"))["tool"]["uv"].get("exclude-newer")
 bun = tomllib.load(open(".mise/config.toml", "rb"))["env"].get("BUN_RELEASE_AGE")
 mise = tomllib.load(open(".mise/config.toml", "rb")).get("settings", {}).get("minimum_release_age")
-days = re.fullmatch(r"P(\d+)D", str(uv))
-if not days or str(int(days[1]) * 86400) != bun or f"{days[1]}d" != mise:
-    print(f"pyproject.toml sets exclude-newer at {uv}, and .mise/config.toml sets BUN_RELEASE_AGE at {bun} seconds and minimum_release_age at {mise}, so set all three to the same number of days")
+if (uv, bun, mise) != ("P3D", "259200", "3d"):
+    print(f"pyproject.toml sets exclude-newer at {uv}, and .mise/config.toml sets BUN_RELEASE_AGE at {bun} seconds and minimum_release_age at {mise}, so set all three to three days")
 '
 )
 [[ -z "$window" ]] || { echo "$window" >&2; exit 1; }
+uv lock --check
 uv audit --locked
 while IFS= read -r script; do
   uv audit --locked --script "$script"
@@ -58,7 +58,9 @@ pinned=$(
   python -c '
 import tomllib
 tools = tomllib.load(open(".mise/config.toml", "rb"))["tools"]
-print(*(f"{name}@{version}" for name, version in tools.items()))
+for name, pin in tools.items():
+    version = pin["version"] if isinstance(pin, dict) else pin
+    print(f"{name}@{version}", end=" ")
 '
 )
 read -ra pinned <<< "$pinned"

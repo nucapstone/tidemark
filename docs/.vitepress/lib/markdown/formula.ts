@@ -1,10 +1,10 @@
-import markdownItKatex            from '@vscode/markdown-it-katex'
+import markdownItKatex from '@vscode/markdown-it-katex'
 import type { MarkdownRenderer } from 'vitepress'
 
-import { FORMULAS }             from '../config/formulas.ts'
+import { FORMULAS } from '../config/formulas.ts'
 import { LENGTH_ORDER, tinted } from '../shared/drawing/letters.ts'
-import type { Length }          from '../shared/drawing/paint.ts'
-import { htmlBlock }            from './tokens.ts'
+import type { Length } from '../shared/drawing/paint.ts'
+import { htmlBlock } from './tokens.ts'
 
 // The package ships CommonJS, so Node's loader, which reads the site's
 // configuration, hands back its exports object where Vite hands back the plugin.
@@ -22,7 +22,8 @@ const RULES = ['math_block', 'math_inline', 'math_inline_block'] as const
 const formula = (type: string): boolean => (RULES as readonly string[]).includes(type)
 
 const LETTER = new RegExp(
-  `<span class="mord mathnormal"((?: style="[^"]*")?)>([${LENGTH_ORDER.join('')}])</span>`, 'gu'
+  `<span class="mord mathnormal"((?: style="[^"]*")?)>([${LENGTH_ORDER.join('')}])</span>`,
+  'gu'
 )
 
 /**
@@ -49,7 +50,10 @@ export function formulaMark(md: MarkdownRenderer): void {
   md.use(katex)
   md.core.ruler.push('tidemark-formulas', state => {
     if (state.tokens.some(token => formula(token.type) || token.children?.some(child => formula(child.type)))) {
-      state.tokens.unshift(htmlBlock(state, `<script>\nimport '${FORMULAS}'\n</script>\n`))
+      const page = JSON.stringify(state.env.relativePath ?? 'index.md')
+      state.tokens.unshift(
+        htmlBlock(state, `<script>\nimport formulas from '${FORMULAS}'\nawait formulas(${page})\n</script>\n`)
+      )
     }
     return true
   })

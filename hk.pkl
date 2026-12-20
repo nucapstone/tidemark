@@ -1,0 +1,17 @@
+amends "package://github.com/jdx/hk/releases/download/v1.58.1/hk@1.58.1#/Config.pkl"
+
+local checks = new Mapping<String, Step> {
+    ["style"] {
+        check = "mise run repo:style"
+    }
+}
+
+hooks {
+    ["check"] {
+        steps = checks
+    }
+    ["pre-commit"] {
+        stash = "git"
+        steps = checks
+    }
+}

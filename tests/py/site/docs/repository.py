@@ -192,7 +192,8 @@ def test_the_pin_table_names_every_tool_with_its_version_beside_its_note():
     `docs/pages/reproduce/clone.md` on the next render.
     """
     notes = {f"`{tool}`": f"Note on {tool}" for tool in MISE["tools"]}
-    table = Pins.read().table(notes | {"`retired`": "Note on retired"})
+    pins  = Pins.read()
+    table = pins.table(notes | {"`retired`": "Note on retired"})
 
     tabulated(
         headers  = "| **Pin** | **Value** | **Note** |",
@@ -201,10 +202,11 @@ def test_the_pin_table_names_every_tool_with_its_version_beside_its_note():
     )
     assert Table.read(table).rows == [
         [f"`{tool}`", f"`{version}`", f"Note on {tool}"]
-        for tool, version in MISE["tools"].items()
+        for tool, pin in MISE["tools"].items()
+        for version in [pin["version"] if isinstance(pin, dict) else pin]
     ]
     assert [row[0] for row in Table.read(
-        Pins(tools=dict(reversed(MISE["tools"].items()))).table(notes)
+        Pins(tools=dict(reversed(pins.tools.items()))).table(notes)
     ).rows] == [f"`{tool}`" for tool in reversed(MISE["tools"])]
 
 

@@ -4,9 +4,11 @@ opens, the soft limit on open files it raises for its requests, and the
 fan-out sending one request for each item at once.
 """
 
-from collections.abc import Iterator, Sequence
-from pytest          import FixtureRequest, MonkeyPatch, fixture, mark, raises
-from threading       import Barrier
+from collections.abc     import Iterator, Sequence
+from common.services     import Answering, reply
+from pytest              import FixtureRequest, MonkeyPatch, fixture, mark, raises
+from requests.exceptions import JSONDecodeError
+from threading           import Barrier
 
 from tidemark.sources.services         import schemas
 from tidemark.sources.services.schemas import Fetched
@@ -139,3 +141,30 @@ def test_a_pool_for_no_request_still_holds_one_thread():
     """
     with Fetched.pool(0) as pool:
         assert pool.submit(int).result() == 0
+
+
+def test_the_service_decodes_the_body_using_its_declared_encoding(answering: Answering):
+    """
+    Reads a non-UTF-8 response through the production JSON reader, including
+    the encoding the transport took from its content type.
+    """
+    answering(
+        Fetched,
+        reply(
+            headers = {"Content-Type": "application/json; charset=iso-8859-1"},
+            content = '{"name":"café"}'.encode("latin-1")
+        )
+    )
+    response = Fetched.answered("https://service.test/asked", station="a b")
+    assert response.request.url == "https://service.test/asked?station=a+b"
+    assert Fetched.payload(response) == {"name": "café"}
+    assert response.text == '{"name":"café"}'
+
+
+def test_the_service_rejects_malformed_json(answering: Answering):
+    """
+    Requests raises its own decoding error for an incomplete response.
+    """
+    answering(Fetched, reply(content=b'{"station":'))
+    with raises(JSONDecodeError):
+        Fetched.payload(Fetched.answered("https://service.test/asked"))
