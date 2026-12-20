@@ -28,15 +28,7 @@ function enter(corner: Corner, index: number, seconds: number): void {
  */
 export function speaker(host: HTMLElement) {
   const corner = new Corner(host, true)
-  const scheme = useMutationObserver(
-    document.documentElement,
-    () => {
-      corner.restyle()
-    },
-    {
-      attributeFilter: ['class']
-    }
-  )
+  const scheme = useMutationObserver(document.documentElement, () => corner.restyle(), { attributeFilter: ['class'] })
   let feed: ReturnType<typeof recordedVoice>
   let player: HTMLAudioElement | undefined
   let index = -1

@@ -95,16 +95,7 @@ function headwall(sc: Scene, parent: Element) {
   return { courses: stroke(sc, parent, d, 'stroke:var(--tm-ink)', 2), radius, wall }
 }
 
-/**
- * Lindsey Brook: the culvert's headwall and arch around the staff, Main
- * Street on top, the brook inside, and the harbor away to the right, where
- * SWOT looks.
- */
-export function lindsey(sc: Scene, scene: SVGGElement) {
-  const group = sc.g({}, scene)
-  const { courses, radius, wall } = headwall(sc, group)
-  const deck = sc.el('rect', { height: 22, rx: 4, style: 'fill:var(--tm-ink)', width: 304, x: 548, y: top + 28 }, group)
-  const deckL = label(sc, 868, top + 47, 'MAIN STREET', { ink: true }, group)
+function brookWater(sc: Scene, group: SVGGElement, radius: number) {
   const brook = sc.el(
     'rect',
     {
@@ -124,6 +115,20 @@ export function lindsey(sc: Scene, scene: SVGGElement) {
   const brookL = sc.g({}, group)
   stroke(sc, brookL, `M792 ${bed - 22}H834`, 'stroke:var(--tm-ink)', 2)
   label(sc, 844, bed - 13, 'THE BROOK', { ink: true }, brookL)
+  return { brook, brookL, brookW }
+}
+
+/**
+ * Lindsey Brook: the culvert's headwall and arch around the staff, Main
+ * Street on top, the brook inside, and the harbor away to the right, where
+ * SWOT looks.
+ */
+export function lindsey(sc: Scene, scene: SVGGElement) {
+  const group = sc.g({}, scene)
+  const { courses, radius, wall } = headwall(sc, group)
+  const deck = sc.el('rect', { height: 22, rx: 4, style: 'fill:var(--tm-ink)', width: 304, x: 548, y: top + 28 }, group)
+  const deckL = label(sc, 868, top + 47, 'MAIN STREET', { ink: true }, group)
+  const { brook, brookL, brookW } = brookWater(sc, group, radius)
   const waves = sine(1080, 1520, 590, 4, 5, (2 * Math.PI) / 80)
   const harbor = filled(
     sc,

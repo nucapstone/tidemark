@@ -127,13 +127,8 @@ function flag(sc: Scene, parent: Element) {
   return { cold, group, hot }
 }
 
-/**
- * The sheets, each in a group with its band of pictograms and the gray copies
- * of them, and a painter of the column and the flag at `now`.
- */
-export function column(sc: Scene) {
-  const left = sc.g({ class: 'tk-cb-left' })
-  const sheets = SHEETS.map((sheet, k) => {
+function sheetsOf(sc: Scene, left: SVGGElement) {
+  return SHEETS.map((sheet, k) => {
     const group = sc.g({}, left)
     label(sc, 82, COLUMN.name, sheet.name, { hue: HUE.toronto }, group)
     sc.text(76, COLUMN.figure, sheet.fig, 'tk-fig', { style: 'font-size:140px' }, group)
@@ -151,6 +146,56 @@ export function column(sc: Scene) {
     pivot(lines)
     return { boxes: lines.map(boxOf), ghosts, group, lines }
   })
+}
+
+function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: number): void {
+  sheets.forEach(({ ghosts, group, lines }, k) => {
+    const inAt = time.inAt[k]!
+    const out = time.leave[k] ?? Infinity
+    alpha(
+      group,
+      steps(now, 0, [
+        [inAt, 0.56, 1],
+        [out, 0.28, 0, EASE.in]
+      ])
+    )
+    place(
+      group,
+      steps(now, 28, [
+        [inAt, 0.56, 0, EASE.spring],
+        [out, 0.28, -28, EASE.in]
+      ]),
+      0
+    )
+    lines.forEach((line, i) => {
+      const land = time.land[k]![i]!
+      const p = run(now, land, 0.56, EASE.spring)
+      alpha(
+        line,
+        steps(now, 0, [
+          [land, 0.3, 1],
+          [out, 0.4, 0]
+        ])
+      )
+      place(line, 0, 12 * (1 - p), 0.9 + 0.1 * p)
+      alpha(
+        ghosts[i]!,
+        steps(now, 0, [
+          [time.ghostIn[k]![i] ?? Infinity, 0.4, 1],
+          [time.ghostOut[k]![i] ?? Infinity, 0.3, 0]
+        ])
+      )
+    })
+  })
+}
+
+/**
+ * The sheets, each in a group with its band of pictograms and the gray copies
+ * of them, and a painter of the column and the flag at `now`.
+ */
+export function column(sc: Scene) {
+  const left = sc.g({ class: 'tk-cb-left' })
+  const sheets = sheetsOf(sc, left)
   const time = schedule(sheets.map(sheet => sheet.boxes))
   const pill = flag(sc, left)
   const close = sc.text(80, 777, 'So SWOT can already flag a gauge whose datum is wrong.', 'tk-lede tk-halo', {
@@ -158,44 +203,7 @@ export function column(sc: Scene) {
   })
   return {
     paint(now: number): void {
-      sheets.forEach(({ ghosts, group, lines }, k) => {
-        const inAt = time.inAt[k]!
-        const out = time.leave[k] ?? Infinity
-        alpha(
-          group,
-          steps(now, 0, [
-            [inAt, 0.56, 1],
-            [out, 0.28, 0, EASE.in]
-          ])
-        )
-        place(
-          group,
-          steps(now, 28, [
-            [inAt, 0.56, 0, EASE.spring],
-            [out, 0.28, -28, EASE.in]
-          ]),
-          0
-        )
-        lines.forEach((line, i) => {
-          const land = time.land[k]![i]!
-          const p = run(now, land, 0.56, EASE.spring)
-          alpha(
-            line,
-            steps(now, 0, [
-              [land, 0.3, 1],
-              [out, 0.4, 0]
-            ])
-          )
-          place(line, 0, 12 * (1 - p), 0.9 + 0.1 * p)
-          alpha(
-            ghosts[i]!,
-            steps(now, 0, [
-              [time.ghostIn[k]![i] ?? Infinity, 0.4, 1],
-              [time.ghostOut[k]![i] ?? Infinity, 0.3, 0]
-            ])
-          )
-        })
-      })
+      paintSheets(sheets, time, now)
       const lit = steps(
         now,
         1,

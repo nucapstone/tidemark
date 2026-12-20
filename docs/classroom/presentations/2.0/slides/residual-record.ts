@@ -110,10 +110,7 @@ function plot(sc: Scene, group: Element) {
   return { cols, craft, dots, floor, frame, left, rows, rules, title, zero }
 }
 
-/**
- * The curve the passes melt into, and the offset and spread marked on it.
- */
-function melt(sc: Scene, group: Element) {
+function residualAxis(sc: Scene, group: Element) {
   const axis = sc.g({}, group)
   const shelf = pen(sc, `M${FRAME.left} ${FLAT}H${FRAME.right}`, 'tk-rs-axis', axis)
   const ticks = sc.g({}, axis)
@@ -126,6 +123,14 @@ function melt(sc: Scene, group: Element) {
     { class: 'tk-rs-ink-s tk-rs-pen', d: `M${fx(value(0))} ${FLAT}V${OFFSET_Y - 22}` },
     axis
   )
+  return { axis, shelf, ticks, zeroLine }
+}
+
+/**
+ * The curve the passes melt into, and the offset and spread marked on it.
+ */
+function melt(sc: Scene, group: Element) {
+  const { axis, shelf, ticks, zeroLine } = residualAxis(sc, group)
   const { area, line } = density(FLAT - TOP)
   const clipId = sc.id('band')
   const [near, far] = [OFFSET.median - OFFSET.mad, OFFSET.median + OFFSET.mad]

@@ -50,16 +50,8 @@ function board(sc: Scene, staff: SVGGElement): SVGTextElement[] {
     const y0 = bed - 10 * cm * (n + 1)
     if (y0 < top + 4) break
     marks += `M${left + 6} ${y0}h${2 * cm}v${5 * cm}h${-2 * cm}z${[0, 2, 4].map(i => `M${left + 6} ${y0 + i * cm}h28v${cm}h-28z`).join('')}`
-    numerals.push(
-      label(
-        sc,
-        right - 6,
-        y0 + Math.round(2.5 * cm + 8),
-        String(n + 1),
-        { anchor: 'end', halo: true, ink: true, size: 22 },
-        staff
-      )
-    )
+    const y = y0 + Math.round(2.5 * cm + 8)
+    numerals.push(label(sc, right - 6, y, String(n + 1), { anchor: 'end', halo: true, ink: true, size: 22 }, staff))
   }
   for (let v = 2; v * cm < bed - top - 4; v += 2)
     if (v % 10) rect(left, bed - v * cm - 0.75, v % 10 === 5 ? 12 : 7, 1.5, 'fill:var(--tm-ink)')
@@ -105,23 +97,15 @@ function clips(sc: Scene) {
  */
 function tide(sc: Scene, scene: SVGGElement, ids: ReturnType<typeof clips>) {
   const shelf = sc.g({ mask: ids.mask }, scene)
-  sc.el(
-    'rect',
-    {
-      height: 10,
-      style: 'fill:color-mix(in srgb, var(--tm-cashmere, var(--tm-quiet)) 40%, transparent)',
-      width: end - edge,
-      x: edge,
-      y: bed - 10
-    },
-    shelf
-  )
+  const style = 'fill:color-mix(in srgb, var(--tm-cashmere, var(--tm-quiet)) 40%, transparent)'
+  sc.el('rect', { height: 10, style, width: end - edge, x: edge, y: bed - 10 }, shelf)
   stroke(sc, shelf, `M${edge} ${bed}H${end}`, 'stroke:var(--tm-ink);opacity:.5', 2)
   const outer = sc.g({ 'clip-path': ids.sea }, scene)
   const masked = sc.g({ mask: ids.mask }, outer)
   const body = sc.g({}, masked)
   const swell = sc.g({}, body)
-  const wave = sine(edge - 80, end + 80, water, 4, 5, (2 * Math.PI) / 80)
+  const surface = (y: number, amplitude: number) => sine(edge - 80, end + 80, y, amplitude, 5, (2 * Math.PI) / 80)
+  const wave = surface(water, 4)
   sc.el(
     'path',
     { d: `${wave}V${bed + 260}H${edge - 80}Z`, style: 'fill:color-mix(in srgb, var(--tm-toronto) 30%, transparent)' },
@@ -132,13 +116,7 @@ function tide(sc: Scene, scene: SVGGElement, ids: ReturnType<typeof clips>) {
     [62, 0.22],
     [96, 0.14]
   ] as const)
-    stroke(
-      sc,
-      swell,
-      sine(edge - 80, end + 80, water + dy, 2.5, 5, (2 * Math.PI) / 80),
-      `stroke:var(--tm-toronto);opacity:${a}`,
-      2
-    )
+    stroke(sc, swell, surface(water + dy, 2.5), `stroke:var(--tm-toronto);opacity:${a}`, 2)
   sc.el('path', { class: 'tk-cb-pen', d: wave, 'stroke-width': 4 }, swell)
   const labels = sc.g({}, scene)
   const named = tag(sc, labels, end, water - 16, 'SWOT’S WATER LINE', 'swot', { halo: true, hue: HUE.toronto }, 42)
@@ -164,19 +142,10 @@ function mark(sc: Scene, scene: SVGGElement) {
   const move = sc.g({}, scene)
   const group = sc.g({}, move)
   stroke(sc, group, `M${right + 8} ${water}H1180`, 'stroke:var(--tm-apricot);stroke-dasharray:10 8', 3)
-  sc.el(
-    'rect',
-    { height: 6, rx: 2, style: 'fill:var(--tm-apricot)', width: right - left + 12, x: left - 6, y: water - 3 },
-    group
-  )
-  sc.el(
-    'path',
-    {
-      d: `M${left - 30} ${water - 12}L${left - 10} ${water}L${left - 30} ${water + 12}Z`,
-      style: 'fill:var(--tm-apricot)'
-    },
-    group
-  )
+  const style = 'fill:var(--tm-apricot)'
+  sc.el('rect', { height: 6, rx: 2, style, width: right - left + 12, x: left - 6, y: water - 3 }, group)
+  const d = `M${left - 30} ${water - 12}L${left - 10} ${water}L${left - 30} ${water + 12}Z`
+  sc.el('path', { d, style }, group)
   const named = tag(sc, group, 1180, water - 16, 'GAUGE’S LEVEL', 'gauge', { halo: true, hue: HUE.apricot }, 12)
   return { group, move, named }
 }

@@ -197,11 +197,7 @@ function layNotes(pencil: Pencil, notes: readonly Margin[]): void {
   })
 }
 
-/**
- * The page and its edits. Returns the page's group and the painter that draws
- * the page and the pencil's work at `now`.
- */
-export function plan(sc: Scene, pencil: Pencil): { page: SVGGElement; paint: (now: number) => void } {
+function ruledPage(sc: Scene) {
   const page = sc.g()
   const top = PLAN.top
   const rules = [top - 34, top - 29].map(y =>
@@ -217,6 +213,23 @@ export function plan(sc: Scene, pencil: Pencil): { page: SVGGElement; paint: (no
     sc.text(132, top - 44, 'NO.', 'tk-fb-label tk-is-quiet tk-end', { opacity: 0 }, page),
     sc.text(1520, top - 44, 'REMARKS', 'tk-fb-label tk-is-quiet tk-end', { opacity: 0 }, page)
   ]
+  return {
+    page,
+    paint(now: number): void {
+      rules.forEach((rule, index) => draw(rule, run(now, 0.2 + index * 0.09, 0.9, EASE.inOut)))
+      draw(side, run(now, 0.5, 0.9, EASE.inOut))
+      rise(title, run(now, 0.4, 0.7, EASE.spring), 8)
+      heads.forEach((head, index) => rise(head, run(now, 0.5 + index * 0.15, 0.7, EASE.spring), 8))
+    }
+  }
+}
+
+/**
+ * The page and its edits. Returns the page's group and the painter that draws
+ * the page and the pencil's work at `now`.
+ */
+export function plan(sc: Scene, pencil: Pencil): { page: SVGGElement; paint: (now: number) => void } {
+  const { page, paint: paintPage } = ruledPage(sc)
   const first = struck(sc, pencil, page, 0, '1', 'Compare SWOT with each gauge’s', 'raw distances and survey records')
   const ours = pencil.write(() => first.info.bx + 2, baseline(1) + 2, 'published water level', { parent: page })
   const caret = pencil.stroke(page)
@@ -247,10 +260,7 @@ export function plan(sc: Scene, pencil: Pencil): { page: SVGGElement; paint: (no
   const glyph = noPass(sc, pencil, page, notes.at(-1)!)
   layNotes(pencil, notes)
   const paint = (now: number): void => {
-    rules.forEach((rule, index) => draw(rule, run(now, 0.2 + index * 0.09, 0.9, EASE.inOut)))
-    draw(side, run(now, 0.5, 0.9, EASE.inOut))
-    rise(title, run(now, 0.4, 0.7, EASE.spring), 8)
-    heads.forEach((head, index) => rise(head, run(now, 0.5 + index * 0.15, 0.7, EASE.spring), 8))
+    paintPage(now)
     ;[first, second, third].forEach((one, index) => rise(one.group, run(now, 0.9 + index * 0.26, 0.8, EASE.spring), 10))
     first.run(now, SAID.either)
     caret.run(now, SAID.pub - 0.38, 0.22)

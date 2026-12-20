@@ -67,7 +67,9 @@ describe('what the configuration adds to a page', () => {
   ])('gives $file what each drawing it places reads, keeping what the page itself set', ({ file, read }) => {
     expect(added(file, { title: 'Kept' })?.frontmatter).toStrictEqual({ ...read, title: 'Kept' })
   })
+})
 
+describe('pages without an outline', () => {
   it('opens the Reproduce overview on a splash with no On This Page, keeping its own keys', () => {
     expect(added('reproduce/index.md', { title: 'Kept' })?.frontmatter).toStrictEqual({
       aside: false,
@@ -92,7 +94,9 @@ describe('what the configuration adds to a page', () => {
       withPageData(page('reproduce/index.md', { title: 'Kept' }), import.meta.url, plates, reads)?.frontmatter
     ).toStrictEqual({ aside: false, outline: false, pageClass: 'tm-splash', title: 'Kept', walkthrough })
   })
+})
 
+describe('the home page layout', () => {
   it('never gives one page both a layout and a closing drawing', () => {
     expect(added('index.md')?.frontmatter?.[CLOSING_KEY]).toBeUndefined()
   })

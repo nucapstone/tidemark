@@ -58,42 +58,25 @@ function bars(sc: Scene, parent: Element, kept: readonly number[], strays: reado
   const stack = counts(strays)
   const unit = TALL / Math.max(...base.map((count, bin) => count + stack[bin]!))
   const width = (TO - FROM) / BINS
+  const bar = (layer: Element, bin: number, count: number, below: number, color: string) =>
+    sc.el(
+      'rect',
+      {
+        class: color,
+        height: count * unit,
+        rx: 1.5,
+        width: width - 4,
+        x: FROM + bin * width + 2,
+        y: BASE - (below + count) * unit
+      },
+      layer
+    )
   const nodes = base.flatMap((count, bin) =>
-    count > 0
-      ? [
-          {
-            bin,
-            node: sc.el(
-              'rect',
-              {
-                class: 'tk-rs-f-toronto',
-                height: count * unit,
-                rx: 1.5,
-                width: width - 4,
-                x: FROM + bin * width + 2,
-                y: BASE - count * unit
-              },
-              parent
-            )
-          }
-        ]
-      : []
+    count > 0 ? [{ bin, node: bar(parent, bin, count, 0, 'tk-rs-f-toronto') }] : []
   )
   const over = sc.g({}, parent)
   stack.forEach((count, bin) => {
-    if (count > 0)
-      sc.el(
-        'rect',
-        {
-          class: 'tk-rs-f-apricot',
-          height: count * unit,
-          rx: 1.5,
-          width: width - 4,
-          x: FROM + bin * width + 2,
-          y: BASE - (base[bin]! + count) * unit
-        },
-        over
-      )
+    if (count > 0) bar(over, bin, count, base[bin]!, 'tk-rs-f-apricot')
   })
   const column = (x: number, count: number, out: boolean): void => {
     const top = BASE - count * unit

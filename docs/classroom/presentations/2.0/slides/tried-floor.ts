@@ -29,11 +29,7 @@ function curve(n0: number, n1: number): string {
   return d
 }
 
-/**
- * The plot's lines and anchors, the reading at the left, the shared error's
- * tag, and the correction that rides the curve down, with a painter at `now`.
- */
-export function floor(sc: Scene) {
+function plot(sc: Scene) {
   const rule = stroke(
     sc,
     sc.svg,
@@ -58,6 +54,15 @@ export function floor(sc: Scene) {
   const dots = [1, 2, 3, 4, 5].map(n =>
     sc.el('circle', { cx: at(n), cy: err(n).toFixed(1), r: 8, style: 'fill:var(--tm-celadon)' })
   )
+  return { arrow, dots, line, more, rule, shown }
+}
+
+/**
+ * The plot's lines and anchors, the reading at the left, the shared error's
+ * tag, and the correction that rides the curve down, with a painter at `now`.
+ */
+export function floor(sc: Scene) {
+  const { arrow, dots, line, more, rule, shown } = plot(sc)
   const reads = sc.g({})
   const figure = sc.text(80, READ_Y + 20, '0.8 cm', 'tk-fig-m', { style: HUE.toronto }, sc.g({}, reads))
   const tag = sc.text(at(1) - 18, FLOOR_Y + 8, 'SHARED ERROR STAYS', 'tk-label', {

@@ -133,6 +133,26 @@ function stageFigure(frame: Ref<HTMLElement | undefined>, playback: Playback, zo
   )
 }
 
+function transcript(
+  playback: Playback,
+  fold: Collapsible,
+  open: boolean,
+  sheetRef: Ref<HTMLElement | undefined>,
+  toggle: () => void
+): VNode {
+  return (
+    <TranscriptSheet
+      contentProps={fold.content(true)}
+      onClose={toggle}
+      onSeek={playback.seek}
+      open={open}
+      sheetRef={sheetRef}
+      slide={playback.shown.value.slide}
+      spoken={playback.spoken.value}
+    />
+  )
+}
+
 /** The recording, synchronized slide, sounding staff, and transcript share one playhead. */
 export const RecordedTalk = defineComponent({
   name: 'RecordedTalk',
@@ -178,15 +198,7 @@ export const RecordedTalk = defineComponent({
                 {captionFoot(playback, selected)}
               </article>
             </div>
-            <TranscriptSheet
-              contentProps={fold.content(true)}
-              onClose={toggle}
-              onSeek={playback.seek}
-              open={open.value}
-              sheetRef={sheetRef}
-              slide={shown.slide}
-              spoken={playback.spoken.value}
-            />
+            {transcript(playback, fold, open.value, sheetRef, toggle)}
           </div>
         </section>
       )

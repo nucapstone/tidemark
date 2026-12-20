@@ -82,12 +82,7 @@ export class Deck {
 
   constructor(host: HTMLElement, talk: Talk) {
     this.#talk = talk
-    this.#stops = talk.slides.flatMap(({ slide }, index) =>
-      slide.beats.map((_, beat) => ({
-        beat: beat,
-        slide: index
-      }))
-    )
+    this.#stops = talk.slides.flatMap(({ slide }, index) => slide.beats.map((_, beat) => ({ beat, slide: index })))
     sound.join(talk.sounds)
     host.classList.add('tk-deck')
     this.#frame = Object.assign(document.createElement('div'), { className: 'tk-frame tk-stage' })

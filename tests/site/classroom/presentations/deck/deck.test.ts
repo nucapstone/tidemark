@@ -54,19 +54,15 @@ afterAll(() => {
   vi.doUnmock('../../../../../docs/classroom/presentations/transition/transition.ts')
 })
 
-/**
- * A slide named `name` holding `count` beats, which draws nothing.
- */
+/** A blank slide with `count` beats. */
 const slide = (name: string, count: number): Slide => ({
   beats: Array.from({ length: count }, (_, beat) => `${name} ${beat}`),
   cls: `tk-${name}`,
   draw: () => {},
-  name: name
+  name
 })
 
-/**
- * A cue that counts each time it plays under `name` and stops at once.
- */
+/** Count each opening or closing cue and stop it immediately. */
 const cue = (name: 'closing' | 'opening') => ({
   play: (): (() => void) => {
     seen[name] += 1
@@ -80,13 +76,11 @@ const TALK: Talk = {
   closing: cue('closing'),
   gaps: [GAP, GAP],
   opening: { ...cue('opening'), lead: 0 },
-  slides: (
-    [
-      ['one', 2, 'kaylee'],
-      ['two', 1, 'emma'],
-      ['three', 2, 'kaylee']
-    ] as const
-  ).map(([name, count, speaker]) => ({ slide: slide(name, count), speaker })),
+  slides: [
+    { slide: slide('one', 2), speaker: 'kaylee' },
+    { slide: slide('two', 1), speaker: 'emma' },
+    { slide: slide('three', 2), speaker: 'kaylee' }
+  ],
   sounds: { cues: {}, loudest: {}, transitions: {} }
 }
 
@@ -128,11 +122,7 @@ const press = (key: string, held: KeyboardEventInit = {}): boolean =>
  * Presses `key` with the modifiers `held`, then the name of the slide on the
  * stage once every motion it starts has settled.
  */
-async function pressed(
-  host: HTMLElement,
-  key: string,
-  held: KeyboardEventInit = {}
-): Promise<string | null | undefined> {
+async function pressed(host: HTMLElement, key: string, held: KeyboardEventInit = {}) {
   press(key, held)
   await expect.poll(() => host.querySelectorAll('.tk-layer').length).toBe(1)
   return onStage(host)
@@ -186,13 +176,6 @@ describe('the step-through', () => {
     host.click()
     await expect.poll(() => onStage(host)).toBe('two')
   })
-
-  it('brings in no speaker the address set in the corner', async () => {
-    const host = await started('#1.2')
-    await pressed(host, 'ArrowRight')
-    await pressed(host, 'ArrowRight')
-    expect(seen.entered).toStrictEqual(['emma'])
-  })
 })
 
 describe('the step-through’s page', () => {
@@ -211,6 +194,13 @@ describe('the step-through’s page', () => {
     window.dispatchEvent(new Event('pagehide'))
     expect(host.children).toHaveLength(0)
     deck = null
+  })
+
+  it('brings in no speaker the address set in the corner', async () => {
+    const host = await started('#1.2')
+    await pressed(host, 'ArrowRight')
+    await pressed(host, 'ArrowRight')
+    expect(seen.entered).toStrictEqual(['emma'])
   })
 })
 

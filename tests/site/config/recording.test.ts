@@ -79,7 +79,9 @@ describe("the recording's tracks", () => {
   it('passes on every request for anything but a track', async () => {
     expect(await requested('/tidemark/background/talk')).toStrictEqual({ body: [], header: [] })
   })
+})
 
+describe('the built recording tracks', () => {
   test("writes each track into the client's build alone", async ({ checkout }) => {
     const { root } = checkout()
     const [client, server] = [path.join(root, 'client'), path.join(root, 'server')]

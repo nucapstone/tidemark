@@ -53,26 +53,7 @@ export async function chapterTargets(blocks: Locator): Promise<void> {
   }
 }
 
-/** The active tick meets the playhead at the second beat of slide 03, clear of its number. */
-export async function railBeat(page: Page): Promise<void> {
-  const at = RECORDING.slides[2]![1]!
-  const rail = page.locator('.tm-talk-tfield:visible, .tm-talk-vfield:visible')
-  const slider = rail.getByRole('slider')
-  await expect(slider.locator('img')).toHaveCSS('width', '24px')
-  await expect(slider.locator('img')).toHaveCSS('height', '24px')
-  await slider.focus()
-  await seekKey(page, ']', RECORDING.slides[1]![0]!)
-  await seekKey(page, ']', RECORDING.slides[2]![0]!)
-  await seekKey(page, '2', at)
-  await expect(slider).toHaveAttribute('aria-valuenow', String(at))
-  await expect(rail.locator('[aria-current]')).toHaveAccessibleName(/^Slide 03:/u)
-  await expect(page.locator('.tm-talk-counter')).toContainText('PLATE 03 / 13')
-  const indices = page.locator('.tm-talk-index-step:visible')
-  const verticalRail = (await slider.getAttribute('aria-orientation')) === 'vertical'
-  const numbers = RECORDING.slides.map((_, index) => String(index + 1).padStart(2, '0'))
-  await expect(indices).toHaveText(verticalRail ? numbers : numbers.filter((_, index) => index % 3 === 0))
-  await expect(page.locator('.tm-talk-mark:visible')).toHaveText(['0:00', '2:30', '5:00', '7:30', '9:59'])
-  await expect(rail.locator('.tm-talk-ttick-on, .tm-talk-vtick-on')).toBeVisible()
+async function railGeometry(rail: Locator, at: number): Promise<void> {
   await expect
     .poll(() =>
       rail.evaluate((field, fraction) => {
@@ -115,6 +96,29 @@ export async function railBeat(page: Page): Promise<void> {
       }, at / RECORDING.duration)
     )
     .toEqual({ aligned: true, clear: true, inside: true, onTime: true, visible: true })
+}
+
+/** The active tick meets the playhead at the second beat of slide 03, clear of its number. */
+export async function railBeat(page: Page): Promise<void> {
+  const at = RECORDING.slides[2]![1]!
+  const rail = page.locator('.tm-talk-tfield:visible, .tm-talk-vfield:visible')
+  const slider = rail.getByRole('slider')
+  await expect(slider.locator('img')).toHaveCSS('width', '24px')
+  await expect(slider.locator('img')).toHaveCSS('height', '24px')
+  await slider.focus()
+  await seekKey(page, ']', RECORDING.slides[1]![0]!)
+  await seekKey(page, ']', RECORDING.slides[2]![0]!)
+  await seekKey(page, '2', at)
+  await expect(slider).toHaveAttribute('aria-valuenow', String(at))
+  await expect(rail.locator('[aria-current]')).toHaveAccessibleName(/^Slide 03:/u)
+  await expect(page.locator('.tm-talk-counter')).toContainText('PLATE 03 / 13')
+  const indices = page.locator('.tm-talk-index-step:visible')
+  const verticalRail = (await slider.getAttribute('aria-orientation')) === 'vertical'
+  const numbers = RECORDING.slides.map((_, index) => String(index + 1).padStart(2, '0'))
+  await expect(indices).toHaveText(verticalRail ? numbers : numbers.filter((_, index) => index % 3 === 0))
+  await expect(page.locator('.tm-talk-mark:visible')).toHaveText(['0:00', '2:30', '5:00', '7:30', '9:59'])
+  await expect(rail.locator('.tm-talk-ttick-on, .tm-talk-vtick-on')).toBeVisible()
+  await railGeometry(rail, at)
 }
 
 /** The desktop staff leaves the full plate width available beside it. */

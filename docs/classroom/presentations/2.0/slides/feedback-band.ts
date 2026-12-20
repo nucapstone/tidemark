@@ -9,7 +9,7 @@ import { clamp, lerp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import * as site from '../../stage/site.ts'
-import { BAND, label, line } from './feedback-ink.ts'
+import { BAND, dimension, label, line } from './feedback-ink.ts'
 import { SAID } from './feedback-said.ts'
 import { shore } from './feedback-shore.ts'
 import { fx, rise, show } from './motion.ts'
@@ -20,10 +20,6 @@ import { EASE, run } from './timeline.ts'
  * The lab's pier: its deck's ends, its deck's top, and the gauge's foot.
  */
 const PIER = { from: 196, gauge: { x: 392, y: 700 }, to: 350, top: 652 } as const
-/**
- * A dimension's head length and half width, and the tick across each end.
- */
-const HEAD = { length: 16, tick: 10, width: 5.5 } as const
 
 /**
  * The sea's surface at `x` and `seconds`, two swells riding the rest line.
@@ -97,47 +93,6 @@ function station(sc: Scene, deep: string, x: number, name: string, parent: Eleme
   label(sc, gx + 30, 666, name, 'tk-is-ink', group)
   const ring = sc.el('circle', { class: 'tk-fb-ring', cx: gx, cy: gy + 18, r: 38, opacity: 0 }, group)
   return { gx, group, ring, x }
-}
-
-/**
- * A slim filled head at (`x`, `y`) pointing along (`dx`, `dy`).
- */
-function head(x: number, y: number, dx: number, dy: number): string {
-  const { length, width } = HEAD
-  return (
-    `M${fx(x)} ${fx(y)}L${fx(x - dx * length - dy * width)} ${fx(y - dy * length + dx * width)}` +
-    `Q${fx(x - dx * length * 0.78)} ${fx(y - dy * length * 0.78)} ${fx(x - dx * length + dy * width)} ${fx(y - dy * length - dx * width)}Z`
-  )
-}
-
-/**
- * A dimension as slide 3 draws one: a shaft stopping short of two slim filled
- * heads, a witness tick across each end. `vertical` and `horizontal` set it.
- */
-function dimension(sc: Scene, parent: Element, cls: string) {
-  const group = sc.g({ opacity: 0 }, parent)
-  const shaft = sc.el('path', { class: `tk-fb-dim ${cls}` }, group)
-  const heads = sc.el('path', { class: `tk-fb-head ${cls}` }, group)
-  return {
-    group,
-    horizontal(x0: number, x1: number, y: number): void {
-      const { length, tick } = HEAD
-      shaft.setAttribute(
-        'd',
-        `M${x0} ${y - tick}V${y + tick}M${x1} ${y - tick}V${y + tick}M${fx(x0 + length * 0.7)} ${y}H${fx(x1 - length * 0.7)}`
-      )
-      heads.setAttribute('d', head(x0, y, -1, 0) + head(x1, y, 1, 0))
-    },
-    vertical(x: number, y0: number, y1: number): void {
-      const { length, tick } = HEAD
-      const sign = Math.sign(y1 - y0) || 1
-      shaft.setAttribute(
-        'd',
-        `M${x} ${fx(y0 + sign * length * 0.7)}V${fx(y1 - sign * length * 0.7)}M${x - tick} ${fx(y0)}H${x + tick}M${x - tick} ${fx(y1)}H${x + tick}`
-      )
-      heads.setAttribute('d', head(x, y0, 0, -sign) + head(x, y1, 0, sign))
-    }
-  }
 }
 
 /**

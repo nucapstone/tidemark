@@ -60,11 +60,7 @@ export function column(
   return { cx, group, high, left, survey, top }
 }
 
-/**
- * Port Clyde's offset, first mixed, then in two parts. The seam settles
- * where the two parts separate, and the survey alone lights up on “compare”.
- */
-export function offset(sc: Scene) {
+function offsetBar(sc: Scene) {
   const { mixed, shine } = gradients(sc)
   const d = data.barD(x, TOP, w, h, 6)
   const clip = sc.el('clipPath', { id: sc.id('bar') }, sc.defs)
@@ -81,6 +77,15 @@ export function offset(sc: Scene) {
     width: w,
     x
   })
+  return { glint, group, parts, upper, whole }
+}
+
+/**
+ * Port Clyde's offset, first mixed, then in two parts. The seam settles
+ * where the two parts separate, and the survey alone lights up on “compare”.
+ */
+export function offset(sc: Scene) {
+  const { glint, group, parts, upper, whole } = offsetBar(sc)
   const ink = 'stroke:var(--tm-ink)'
   const seam = stroke(sc, sc.svg, `M${x - 14} 0h${w + 28}`, ink, 3, { 'stroke-dasharray': '8 6' })
   const check = sc.el('rect', {

@@ -58,14 +58,13 @@ function ripples(sc: Scene, parent: Element, cx: number, at: readonly number[]) 
     })
 }
 
-/**
- * The gauge's scene: a staff with a tick every 15 and a heavy zero, planted
- * with a splash, that lifts by the gap with a wobble beside a ghost of its old
- * zero, and the bracket over the gap.
- */
-function gauge(sc: Scene, parent: Element) {
-  const sea = ground(sc, STAFF, parent)
-  const planted = sc.g({ opacity: 0 }, sea.group)
+function gapBracket(sc: Scene, parent: Element, x: number) {
+  const d = `M${x} ${WATER - GAP}h8V${WATER}h-8M${x + 8} ${WATER - GAP / 2}h7`
+  return sc.el('path', { class: 'tk-ys-ink', d, 'stroke-width': 2.5 }, parent)
+}
+
+function gaugeStaff(sc: Scene, parent: Element) {
+  const planted = sc.g({ opacity: 0 }, parent)
   const staff = sc.g({}, planted)
   sc.el('rect', { class: 'tk-ys-staff', height: 170, rx: 3, width: 24, x: 1138, y: 360 }, staff)
   sc.el(
@@ -81,8 +80,19 @@ function gauge(sc: Scene, parent: Element) {
   const ghost = sc.el(
     'path',
     { class: 'tk-ys-ink', d: `M1130 ${WATER}H1170`, 'stroke-dasharray': '4 4', 'stroke-width': 2 },
-    sea.group
+    parent
   )
+  return { ghost, planted, staff, zero }
+}
+
+/**
+ * The gauge's scene: a staff with a tick every 15 and a heavy zero, planted
+ * with a splash, that lifts by the gap with a wobble beside a ghost of its old
+ * zero, and the bracket over the gap.
+ */
+function gauge(sc: Scene, parent: Element) {
+  const sea = ground(sc, STAFF, parent)
+  const { ghost, planted, staff, zero } = gaugeStaff(sc, sea.group)
   const lift = sc.el(
     'path',
     {
@@ -94,11 +104,7 @@ function gauge(sc: Scene, parent: Element) {
     },
     sea.group
   )
-  const bracket = sc.el(
-    'path',
-    { class: 'tk-ys-ink', d: `M1180 ${WATER - GAP}h8V${WATER}h-8M1188 ${WATER - GAP / 2}h7`, 'stroke-width': 2.5 },
-    sea.group
-  )
+  const bracket = gapBracket(sc, sea.group, 1180)
   sc.text(STAFF, 300, 'GAUGE', 'tk-label tk-mid tk-is-ink', {}, sea.group)
   const rings = ripples(sc, sea.group, STAFF, [SAID.misplaced, SAID.misplaced + 0.22, SAID.misplaced + 0.45])
   return {
@@ -150,11 +156,7 @@ function satellite(sc: Scene, parent: Element) {
     { class: 'tk-ys-water', d: `M1356 ${WATER - GAP}H1424`, 'stroke-linecap': 'round', 'stroke-width': 4 },
     sea.group
   )
-  const bracket = sc.el(
-    'path',
-    { class: 'tk-ys-ink', d: `M1432 ${WATER - GAP}h8V${WATER}h-8M1440 ${WATER - GAP / 2}h7`, 'stroke-width': 2.5 },
-    sea.group
-  )
+  const bracket = gapBracket(sc, sea.group, 1432)
   sc.text(SAT, 300, 'SWOT', 'tk-label tk-mid tk-is-ink', {}, sea.group)
   const rings = ripples(sc, sea.group, SAT, [SAID.biased + 0.7, SAID.biased + 0.92])
   return {

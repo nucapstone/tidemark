@@ -51,11 +51,7 @@ const FIGURES = [
   [SAID.partner, SAID.harbor + 0.2]
 ] as const
 
-/**
- * One verdict: its ribbon behind a clip, a lane of cells per correction, the
- * cells landing at its end, its count, its figure and tag, and its edge.
- */
-function verdict(sc: Scene, gone: SVGGElement, verdicts: SVGGElement, r: Row, a0: number) {
+function verdictRibbon(sc: Scene, gone: SVGGElement, r: Row, a0: number) {
   const h = r.n * cell
   const b0 = r.mid - h / 2
   const clip = sc.el('clipPath', { id: sc.id('rb-' + r.key) }, sc.defs)
@@ -78,6 +74,15 @@ function verdict(sc: Scene, gone: SVGGElement, verdicts: SVGGElement, r: Row, a0
       ribs
     )
   })
+  return { b0, lanes, wipe }
+}
+
+/**
+ * One verdict: its ribbon behind a clip, a lane of cells per correction, the
+ * cells landing at its end, its count, its figure and tag, and its edge.
+ */
+function verdict(sc: Scene, gone: SVGGElement, verdicts: SVGGElement, r: Row, a0: number) {
+  const { b0, lanes, wipe } = verdictRibbon(sc, gone, r, a0)
   const style =
     r.key === 'open' ? 'fill:var(--tm-page);stroke:var(--tm-toronto);stroke-width:2' : 'fill:var(--tm-' + r.hue + ')'
   const cells = Array.from({ length: r.n }, (_, i) =>

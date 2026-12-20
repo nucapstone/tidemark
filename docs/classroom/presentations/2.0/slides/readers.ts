@@ -218,6 +218,18 @@ function peak(sc: Scene, world: SVGGElement): (float: number) => void {
   }
 }
 
+function annotations(sc: Scene): void {
+  heading(sc, 'WHY IT MATTERS', "Who reads Maine's tide")
+  const note = sc.at(0, sc.g(), 'rise')
+  sc.text(1520, 222, 'Illustrative shape,', 'tk-note tk-halo tk-end', {}, note)
+  sc.text(1520, 252, 'not dated readings', 'tk-note tk-halo tk-end', {}, note)
+  sc.at(
+    3,
+    sc.text(80, 236, 'Every gauge waits on a crew to survey its sensor’s height.', 'tk-lede tk-halo tk-is-ink'),
+    'rise'
+  )
+}
+
 /**
  * Slide 2 in its four beats: the forecast points, the stations' cost, the
  * lab's gauges at the storm, and the survey every gauge waits on.
@@ -240,15 +252,7 @@ export const READERS: Slide = {
     const glow = sc.at(2, sc.el('circle', { class: 'tk-glow', r: 20 }, record))
     figures(sc, record)
     const mark = peak(sc, record)
-    heading(sc, 'WHY IT MATTERS', "Who reads Maine's tide")
-    const note = sc.at(0, sc.g(), 'rise')
-    sc.text(1520, 222, 'Illustrative shape,', 'tk-note tk-halo tk-end', {}, note)
-    sc.text(1520, 252, 'not dated readings', 'tk-note tk-halo tk-end', {}, note)
-    sc.at(
-      3,
-      sc.text(80, 236, 'Every gauge waits on a crew to survey its sensor’s height.', 'tk-lede tk-halo tk-is-ink'),
-      'rise'
-    )
+    annotations(sc)
     sc.tick(s => {
       const at = camera(s)
       const head = at + HEAD

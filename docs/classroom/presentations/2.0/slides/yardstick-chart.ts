@@ -119,6 +119,32 @@ function median(sc: Scene, under: Element, over: Element) {
   }
 }
 
+function passCount(sc: Scene, stage: Element, index: number) {
+  const anchor = ANCHORS[index]!
+  const y = LANES[index]!
+  const length = (anchor.res.length / 167) * 100
+  const strip = sc.el(
+    'rect',
+    { class: 'tk-ys-fill', height: 6, opacity: 0, rx: 3, width: length, x: KEY.x + 22, y: y + 27, style: anchor.hue },
+    stage
+  )
+  const count = sc.text(
+    KEY.x + 32 + length,
+    y + 38,
+    '0 PASSES',
+    'tk-mono tk-is-quiet',
+    { opacity: 0, style: 'font-size:18px;letter-spacing:.06em' },
+    stage
+  )
+  const hundred = SAID.hundred - 0.2 + index * 0.08
+  return (now: number): void => {
+    const grown = run(now, hundred, 0.9)
+    scaled(strip, grown, 1, KEY.x + 22, y + 30)
+    show(count, run(now, hundred, 0.2))
+    count.textContent = `${Math.round(anchor.res.length * grown)} PASSES`
+  }
+}
+
 /**
  * One strip's marks over its anchor's median: the tick on its halo, the
  * median and its spread as figures in the anchor's hue, and the bar over the
@@ -135,21 +161,7 @@ function lane(sc: Scene, parent: Element, stage: Element, index: number) {
   const chip = sc.g({}, place)
   const med = sc.text(-6, 0, signed(anchor.median), 'tk-ys-med tk-halo', { 'text-anchor': 'end' }, chip)
   sc.text(6, 0, `± ${anchor.mad.toFixed(1)}`, 'tk-ys-mad tk-halo', { 'text-anchor': 'start' }, chip)
-  const length = (anchor.res.length / 167) * 100
-  const strip = sc.el(
-    'rect',
-    { class: 'tk-ys-fill', height: 6, opacity: 0, rx: 3, width: length, x: KEY.x + 22, y: y + 27, style: anchor.hue },
-    stage
-  )
-  const count = sc.text(
-    KEY.x + 32 + length,
-    y + 38,
-    '0 PASSES',
-    'tk-mono tk-is-quiet',
-    { opacity: 0, style: 'font-size:18px;letter-spacing:.06em' },
-    stage
-  )
-  const hundred = SAID.hundred - 0.2 + index * 0.08
+  const paintCount = passCount(sc, stage, index)
   return {
     paint(now: number, view: View): void {
       const x = slid(anchor.median, view)
@@ -168,10 +180,7 @@ function lane(sc: Scene, parent: Element, stage: Element, index: number) {
       scaled(chip, 0.6 + 0.4 * lift, 0.6 + 0.4 * lift, 0, 0)
       chip.setAttribute('opacity', fx(Math.min(1, lift * 3)))
       med.textContent = fixed(anchor.median - OFFSET * run(now, SAID.those, 1.2))
-      const grown = run(now, hundred, 0.9)
-      scaled(strip, grown, 1, KEY.x + 22, y + 30)
-      show(count, run(now, hundred, 0.2))
-      count.textContent = `${Math.round(anchor.res.length * grown)} PASSES`
+      paintCount(now)
     },
     knock(now: number, view: View, node: SVGElement): void {
       node.setAttribute('x', fx(slid(anchor.median, view) - 68))

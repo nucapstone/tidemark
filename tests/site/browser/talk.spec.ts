@@ -13,13 +13,13 @@ import {
   datumChain,
   dragOutside,
   loaded,
-  nextFocus,
+  keyboardChapter,
   panSlide,
   played,
   playhead,
   playbackKeys,
   recordingTracks,
-  seekKey,
+  sliderKeys,
   tapeEdges,
   timelineScope
 } from '../common/browser/talk.ts'
@@ -209,43 +209,13 @@ for (const width of [390, 1920] as const) {
     }) => {
       await opened(page, PAGE, width)
       await loaded(page)
-      const audio = page.locator('audio')
-      await audio.evaluate(player => {
-        ;(player as HTMLAudioElement).muted = true
-      })
-      const chapters = page.locator(timelineScope(width)).getByRole('button', { name: /^Slide /u })
-      await chapters.first().focus()
-      await page.keyboard.press(nextFocus(browserName))
-      const second = chapters.nth(1)
-      await expect(second).toBeFocused()
-      await page.keyboard.press('Enter')
-      await expect.poll(async () => (await playhead(page)).paused).toBe(false)
-      await expect.poll(() => heldIn(new URL(page.url()).hash)).toBe(READERS)
-      const end = RECORDING.voices![1]![1]!
-      await audio.evaluate((player, at) => {
-        ;(player as HTMLAudioElement).currentTime = at
-      }, end - 0.75)
-      await expect.poll(async () => (await playhead(page)).paused).toBe(true)
-      await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(end, 2)
-      await expect(second).toHaveAttribute('aria-current', 'true')
-      await expect.poll(() => heldIn(new URL(page.url()).hash)).toBe(end)
+      await keyboardChapter(page, width, browserName, READERS)
     })
 
     test('seeks with the slider independently of beat shortcuts', async ({ page }) => {
       await opened(page, PAGE, width)
       await loaded(page)
-      const slider = page.getByRole('slider', { name: 'Seek recording' })
-      await slider.focus()
-      await seekKey(page, 'End', RECORDING.duration)
-      await seekKey(page, 'Home', 0)
-      await seekKey(page, 'PageUp', 10)
-      await seekKey(page, 'ArrowRight', 11)
-      await seekKey(page, 'ArrowUp', 12)
-      await seekKey(page, 'ArrowDown', 11)
-      await seekKey(page, 'PageDown', 1)
-      await seekKey(page, 'Shift+ArrowLeft', 0.9)
-      await expect(slider).toHaveAttribute('aria-valuenow', '0.9')
-      await expect(slider).toHaveAttribute('aria-valuetext', /of 9:59/u)
+      await sliderKeys(page)
     })
   })
 

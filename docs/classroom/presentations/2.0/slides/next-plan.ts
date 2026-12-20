@@ -30,6 +30,19 @@ const MOVES = ARRIVALS.map((arrival, i) => {
   return [from, Math.max(0.24, arrival - from), PLAN_X[i]!, i ? EASE.inOut : EASE.out] as const
 })
 
+function stepRing(sc: Scene, cx: number, filed: boolean) {
+  return sc.el('circle', {
+    cx,
+    cy: y,
+    fill: 'none',
+    r: radius + 9,
+    stroke: BLUE,
+    'stroke-linecap': 'round',
+    'stroke-width': 3,
+    ...(filed ? { pathLength: 1, transform: `rotate(-90 ${cx} ${y})` } : { 'stroke-dasharray': '7 7' })
+  })
+}
+
 /**
  * A solid ring traces a filed issue and a rotating dashed one marks a
  * step still to come. The picture rises inside the disc's rim.
@@ -53,16 +66,7 @@ function medallion(sc: Scene, i: number, target: Point) {
     },
     disc
   )
-  const ring = sc.el('circle', {
-    cx,
-    cy: y,
-    fill: 'none',
-    r: radius + 9,
-    stroke: BLUE,
-    'stroke-linecap': 'round',
-    'stroke-width': 3,
-    ...(filed ? { pathLength: 1, transform: `rotate(-90 ${cx} ${y})` } : { 'stroke-dasharray': '7 7' })
-  })
+  const ring = stepRing(sc, cx, filed)
   const clip = sc.el('clipPath', { id: sc.id('med') }, sc.defs)
   sc.el('circle', { cx, cy: y, r: radius - 5 }, clip)
   const lift = sc.g({}, sc.g({ 'clip-path': `url(#${clip.id})` }, disc))

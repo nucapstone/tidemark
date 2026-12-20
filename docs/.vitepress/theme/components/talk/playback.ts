@@ -172,6 +172,18 @@ function transport(
   return { go, pause, toggleMute, togglePlay }
 }
 
+function followAddress(audio: Ref<HTMLAudioElement | undefined>, opened: () => void): void {
+  useEventListener('hashchange', opened)
+  useEventListener(audio, 'loadedmetadata', opened, { once: true })
+  watch(
+    audio,
+    element => {
+      if (element && element.readyState > 0) opened()
+    },
+    { flush: 'post' }
+  )
+}
+
 function position(
   audio: Ref<HTMLAudioElement | undefined>,
   stepped: Ref<Stop | undefined>,
@@ -200,15 +212,7 @@ function position(
     move(seconds)
     written()
   }
-  useEventListener('hashchange', opened)
-  useEventListener(audio, 'loadedmetadata', opened, { once: true })
-  watch(
-    audio,
-    element => {
-      if (element && element.readyState > 0) opened()
-    },
-    { flush: 'post' }
-  )
+  followAddress(audio, opened)
   useEventListener(audio, 'seeking', () => {
     stepped.value = undefined
     readTime()

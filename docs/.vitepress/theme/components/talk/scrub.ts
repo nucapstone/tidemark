@@ -44,6 +44,25 @@ function capture(event: PointerEvent): Gesture | undefined {
   return { block, box, down: event, last: undefined }
 }
 
+function chapterPress(playback: Playback) {
+  let consumed: Element | null = null
+  function pressBlock(event: MouseEvent, slide: number): void {
+    // A drag may produce no click at all. A fresh press clears the guard,
+    // and keyboard and assistive activations always have zero click detail.
+    if (event.detail && event.currentTarget === consumed) {
+      consumed = null
+      return
+    }
+    playback.playSlide(slide)
+  }
+  return {
+    pressBlock,
+    consume(block: Element | null): void {
+      consumed = block
+    }
+  }
+}
+
 /**
  * Capture on the pressed button so a tap still activates it. Keep the field's
  * initial bounds throughout the gesture, even as the caption reflows below it.
@@ -51,13 +70,13 @@ function capture(event: PointerEvent): Gesture | undefined {
 export function useScrub(axis: Axis, playback: Playback, scrubbing: Ref<boolean>) {
   const hoverTime = ref<number | null>(null)
   let gesture: Gesture | undefined
-  let consumed: Element | null = null
+  const chapters = chapterPress(playback)
 
   function onPointerdown(event: PointerEvent): void {
     if (event.button !== 0 || scrubbing.value) return
     gesture = capture(event)
     if (!gesture) return
-    consumed = null
+    chapters.consume(null)
     scrubbing.value = true
     hoverTime.value = update(gesture, axis, event, playback)
   }
@@ -76,19 +95,9 @@ export function useScrub(axis: Axis, playback: Playback, scrubbing: Ref<boolean>
     hoverTime.value = null
     // Cancellation and lost capture can carry meaningless coordinates.
     if (last !== undefined) {
-      consumed = block
+      chapters.consume(block)
       playback.seek(event.type === 'pointerup' ? pointerTime(box, axis, event) : last)
     }
-  }
-
-  function pressBlock(event: MouseEvent, slide: number): void {
-    // A drag may produce no click at all. A fresh press clears the guard,
-    // and keyboard and assistive activations always have zero click detail.
-    if (event.detail && event.currentTarget === consumed) {
-      consumed = null
-      return
-    }
-    playback.playSlide(slide)
   }
 
   const listeners = {
@@ -101,5 +110,5 @@ export function useScrub(axis: Axis, playback: Playback, scrubbing: Ref<boolean>
       if (!gesture) hoverTime.value = null
     }
   }
-  return { hoverTime, listeners, pressBlock }
+  return { hoverTime, listeners, pressBlock: chapters.pressBlock }
 }

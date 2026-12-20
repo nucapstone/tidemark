@@ -1,38 +1,12 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { localTime } from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
-import { RecordedTalk } from '../../../../../docs/.vitepress/theme/components/talk/talk.tsx'
 import { test } from '../../../common/harness/mounting.ts'
-
-const staged = vi.hoisted(() => vi.fn<(...shown: unknown[]) => void>())
-
-vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
-vi.mock('../../../../../docs/.vitepress/theme/components/talk/stage.ts', () => ({ useStage: staged }))
-
-async function drive(audio: HTMLAudioElement, seconds?: number, playing?: boolean): Promise<void> {
-  if (seconds !== undefined) {
-    audio.currentTime = seconds
-    audio.dispatchEvent(new Event('timeupdate'))
-  }
-  if (playing !== undefined) {
-    Object.defineProperty(audio, 'paused', { configurable: true, value: !playing, writable: true })
-    audio.dispatchEvent(new Event(playing ? 'play' : 'pause'))
-  }
-  await nextTick()
-}
-
-async function mounted(seconds = 0, playing = false) {
-  const talk = mount(RecordedTalk, { attachTo: document.body })
-  const audio = talk.get('audio').element
-  Object.defineProperty(audio, 'currentTime', { configurable: true, value: seconds, writable: true })
-  await nextTick()
-  if (seconds || playing) await drive(audio, seconds || undefined, playing || undefined)
-  return talk
-}
+import { mounted, staged } from './mounted.ts'
 
 describe('the recording and its tracks', () => {
   test('keeps playing through a failed caption track but reports a failed recording until retry', async () => {
@@ -282,7 +256,7 @@ describe('shared address and stage', () => {
     expect(held).toBe(12.5)
 
     await mounted(RECORDING.slides[4]![2])
-    const stop = staged.mock.calls.at(-1)![1] as () => unknown
+    const stop = staged.mock.calls.at(-1)![1]
     expect(stop()).toStrictEqual({ beat: 2, slide: 4 })
   })
 })

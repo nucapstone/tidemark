@@ -9,7 +9,8 @@
 import type { Slide } from '../../beats/scene.ts'
 import { heading } from '../../stage/type.ts'
 import { buildCouriers, buildLedger, flyCouriers, openLedger } from './ledger.ts'
-import { aimFocus, buildOrb, flyOrbit, placeMarks, pose, sizeOrb } from './orb.ts'
+import { aimFocus, buildOrb, placeMarks, pose, sizeOrb } from './orb.ts'
+import { flyOrbit } from './orbit.ts'
 import { MOMENTS, type Moment } from './studies.ts'
 
 /**

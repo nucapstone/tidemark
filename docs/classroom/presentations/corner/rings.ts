@@ -27,6 +27,23 @@ export const CANVAS = { height: 330, left: 1248, top: 570, width: 352 } as const
 export const UNITS = SPOT.r / 54.3
 
 /**
+ * The canvas the rings are drawn on inside `frame`, set over the box they are
+ * drawn in on the stage.
+ */
+export function canvasIn(frame: HTMLElement): HTMLCanvasElement {
+  const canvas = Object.assign(document.createElement('canvas'), { className: 'tk-rings' })
+  const { height, left, top, width } = CANVAS
+  Object.assign(canvas.style, {
+    height: `${(height / H) * 100}%`,
+    left: `${(left / W) * 100}%`,
+    top: `${(top / H) * 100}%`,
+    width: `${(width / W) * 100}%`
+  })
+  frame.append(canvas)
+  return canvas
+}
+
+/**
  * Waves open between 198 and 372 degrees, clear of the stamp and stage foot.
  * The rim's stroke extends 1.5 units past its center line. A wave travels
  * at about 70 units a second, keeping four units clear of the stage edges.

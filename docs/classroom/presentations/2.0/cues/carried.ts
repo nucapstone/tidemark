@@ -158,7 +158,7 @@ export function carried(svg: SVGSVGElement, sheet: SVGGElement, pieces: SVGGElem
   return ms => {
     sheet.setAttribute(
       'transform',
-      `translate(800 450) scale(${1 + 0.24 * cubicInOut(share(ms, HIT, 2200))})` + ' translate(-800 -450)'
+      `translate(800 450) scale(${1 + 0.24 * cubicInOut(share(ms, HIT, 2200))}) translate(-800 -450)`
     )
     sheet.style.opacity = opacityOf(1 - cubicInOut(share(ms, HIT + 80, 1900)))
     const r = front(ms)

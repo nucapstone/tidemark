@@ -121,18 +121,23 @@ const ringsOf = (sc: Scene, marks: readonly Mark[], parent: Element): SVGCircleE
     return [0, 1].map(() => sc.el('circle', { class: 'tk-dt-ping', cx: mark.x, cy: mark.y, opacity: 0, r }, parent))
   })
 
-/**
- * The map's passes and gauges, and its painter at `now`, with the passes
- * landing from `from` to `to`.
- */
-export function map(sc: Scene, from: number, to: number) {
-  const ch = site.plate(sc, BOX, 26)
+function passesOf(sc: Scene, ch: site.Plated, from: number, to: number) {
   const numbers = [...new Set(ACTIVE.flatMap(gauge => gauge.numbers))].toSorted((a, b) => a - b)
   const passes = numbers.map(number => {
     const group = site.halves(sc, ch, number)
     group.setAttribute('opacity', '0')
     return { group, number, start: from + ((to - from) * (number - 1)) / CYCLE.passes }
   })
+  return { numbers, passes }
+}
+
+/**
+ * The map's passes and gauges, and its painter at `now`, with the passes
+ * landing from `from` to `to`.
+ */
+export function map(sc: Scene, from: number, to: number) {
+  const ch = site.plate(sc, BOX, 26)
+  const { numbers, passes } = passesOf(sc, ch, from, to)
   const shade = shadeOf(sc, ch, numbers)
   const marks: Mark[] = ACTIVE.map(gauge => {
     const [x, y] = ch.P(gauge)
@@ -142,11 +147,8 @@ export function map(sc: Scene, from: number, to: number) {
     )
     return { at: gap ? SAID.kennebec : landed, gap, gauge, node, x, y }
   })
-  const capsule = capsuleOf(
-    sc,
-    marks.filter(mark => mark.gap),
-    ch.top
-  )
+  const gaps = marks.filter(mark => mark.gap)
+  const capsule = capsuleOf(sc, gaps, ch.top)
   const rings = ringsOf(sc, marks, ch.top)
   const craft = site.craft(ch.top, 0.5)
   const tracks = passes.map(pass => site.endsOf(ch, pass.number))

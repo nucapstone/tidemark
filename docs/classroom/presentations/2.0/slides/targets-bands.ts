@@ -11,6 +11,25 @@ import { run } from './timeline.ts'
 import { PLOT, type View } from './targets-data.ts'
 import { SAID } from './targets-said.ts'
 
+function labels(sc: Scene, parent: Element) {
+  const labV = sc.g({}, parent)
+  const labH = sc.g({}, parent)
+  const textV = sc.g({ opacity: 0 }, labV)
+  const textH = sc.g({ opacity: 0 }, labH)
+  sc.text(0, PLOT.top - 14, 'OFFSET WITHIN 5 CM', 'tk-label tk-halo tk-is-toronto', { 'text-anchor': 'middle' }, textV)
+  for (const [j, words] of ['SPREAD', 'WITHIN 5 CM'].entries())
+    sc.text(PLOT.left + 14, j * 28, words, 'tk-label tk-halo tk-is-toronto', {}, textH)
+  return (now: number, v: View, z: number): void => {
+    const fade = fx(clamp(1 - z * 4))
+    rise(textV, run(now, SAID.ten, 0.5), 8)
+    labV.setAttribute('transform', `translate(${fx(v.sx(0))} 0)`)
+    labV.setAttribute('opacity', fade)
+    labH.setAttribute('transform', `translate(0 ${fx(v.sy(5) + 32)})`)
+    rise(textH, run(now, SAID.eight, 0.5), 8)
+    labH.setAttribute('opacity', fade)
+  }
+}
+
 /**
  * The bands, their edges and labels, and the shared square, with a painter
  * placing them at `now` on the view `v` widened by `z`.
@@ -20,13 +39,7 @@ export function bands(sc: Scene, parent: Element) {
   const edgeV = sc.el('path', { class: 'tk-tg-edge', opacity: 0 }, parent)
   const upward = sc.el('rect', { class: 'tk-tg-band', opacity: 0, x: PLOT.left, width: PLOT.right - PLOT.left }, parent)
   const edgeH = sc.el('path', { class: 'tk-tg-edge', opacity: 0 }, parent)
-  const labV = sc.g({}, parent)
-  const labH = sc.g({}, parent)
-  const textV = sc.g({ opacity: 0 }, labV)
-  const textH = sc.g({ opacity: 0 }, labH)
-  sc.text(0, PLOT.top - 14, 'OFFSET WITHIN 5 CM', 'tk-label tk-halo tk-is-toronto', { 'text-anchor': 'middle' }, textV)
-  for (const [j, words] of ['SPREAD', 'WITHIN 5 CM'].entries())
-    sc.text(PLOT.left + 14, j * 28, words, 'tk-label tk-halo tk-is-toronto', {}, textH)
+  const paintLabels = labels(sc, parent)
   const fill = sc.el('rect', { class: 'tk-tg-square', opacity: 0, rx: 4 }, parent)
   const pen = sc.el('rect', { class: 'tk-tg-pen', opacity: 0, pathLength: 1, rx: 4 }, parent)
   return {
@@ -37,7 +50,6 @@ export function bands(sc: Scene, parent: Element) {
       const h = 5 * v.ky
       const p = run(now, SAID.ten - 0.3, 0.8)
       const q = run(now, SAID.eight - 0.4, 0.8)
-      const fade = fx(clamp(1 - z * 4))
       across.setAttribute('x', fx(x + (w * (1 - p)) / 2))
       across.setAttribute('width', fx(w * p))
       show(across, p)
@@ -48,12 +60,7 @@ export function bands(sc: Scene, parent: Element) {
       show(upward, q)
       edgeH.setAttribute('d', `M${PLOT.left} ${fx(y + h * (1 - q))}H${PLOT.right}`)
       show(edgeH, q)
-      rise(textV, run(now, SAID.ten, 0.5), 8)
-      labV.setAttribute('transform', `translate(${fx(v.sx(0))} 0)`)
-      labV.setAttribute('opacity', fade)
-      labH.setAttribute('transform', `translate(0 ${fx(v.sy(5) + 32)})`)
-      rise(textH, run(now, SAID.eight, 0.5), 8)
-      labH.setAttribute('opacity', fade)
+      paintLabels(now, v, z)
       for (const part of [fill, pen]) {
         for (const [name, value] of [
           ['x', x],

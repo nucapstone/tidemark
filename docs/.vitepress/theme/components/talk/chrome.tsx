@@ -118,41 +118,42 @@ function footTransport(playback: Playback): VNode {
   )
 }
 
+function slideButton(playback: Playback, delta: -1 | 1): VNode {
+  const slide = playback.shown.value.slide
+  const target = CHAPTERS[slide + delta]
+  const prev = delta < 0
+  const number = numbered(target?.n ?? slide + 1)
+  const label = `${prev ? 'Previous' : 'Next'} slide ${number}: ${target?.slideName ?? 'Unavailable'}`
+  return (
+    <button
+      aria-label={label}
+      class='tm-talk-step'
+      disabled={!target}
+      onClick={() => {
+        stepSlide(playback, delta)
+      }}
+      title={label}
+      type='button'
+    >
+      {prev && <icons.IconPrev />}
+      {number}
+      {!prev && <icons.IconNext />}
+    </button>
+  )
+}
+
 function footActions(
   playback: Playback,
   audio: Ref<HTMLAudioElement | undefined>,
   fold: Collapsible,
   open: boolean
 ): VNode {
-  const slide = playback.shown.value.slide
-  const step = (delta: -1 | 1): VNode => {
-    const target = CHAPTERS[slide + delta]
-    const prev = delta < 0
-    const number = numbered(target?.n ?? slide + 1)
-    const label = `${prev ? 'Previous' : 'Next'} slide ${number}: ${target?.slideName ?? 'Unavailable'}`
-    return (
-      <button
-        aria-label={label}
-        class='tm-talk-step'
-        disabled={!target}
-        onClick={() => {
-          stepSlide(playback, delta)
-        }}
-        title={label}
-        type='button'
-      >
-        {prev && <icons.IconPrev />}
-        {number}
-        {!prev && <icons.IconNext />}
-      </button>
-    )
-  }
   return (
     <div class='tm-talk-foot-actions'>
       <div aria-label='Slide navigation' class='tm-talk-steps' role='group'>
-        {step(-1)}
+        {slideButton(playback, -1)}
         <span aria-hidden='true'>·</span>
-        {step(1)}
+        {slideButton(playback, 1)}
       </div>
       <button
         {...mergeProps(fold.trigger, {

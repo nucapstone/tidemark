@@ -33,23 +33,6 @@ interface Entry {
 export const ENTRANCE = { chip: 0.15, exit: 0.5, lead: 1.1, tail: 0.55 } as const
 
 /**
- * The canvas the rings are drawn on inside `frame`, set over the box they are
- * drawn in on the stage.
- */
-function canvasIn(frame: HTMLElement): HTMLCanvasElement {
-  const canvas = Object.assign(document.createElement('canvas'), { className: 'tk-rings' })
-  const { height, left, top, width } = rings.CANVAS
-  Object.assign(canvas.style, {
-    height: `${(height / schemas.H) * 100}%`,
-    left: `${(left / schemas.W) * 100}%`,
-    top: `${(top / schemas.H) * 100}%`,
-    width: `${(width / schemas.W) * 100}%`
-  })
-  frame.append(canvas)
-  return canvas
-}
-
-/**
  * The corner on one frame: the portrait in its circle, the rings printed from
  * the voice around it, and the stamp naming the speaker.
  */
@@ -79,7 +62,7 @@ export class Corner implements loop.Framed {
 
   constructor(frame: HTMLElement, externalClock = false) {
     const { cx, cy, r } = schemas.SPOT
-    this.#canvas = canvasIn(frame)
+    this.#canvas = rings.canvasIn(frame)
     this.svg = node('svg', { 'aria-hidden': 'true', class: 'tk-corner', viewBox: schemas.VIEW_BOX })
     const clip = uid('face')
     const grown = `translate(${cx} ${cy}) scale(${rings.UNITS.toFixed(3)})`
