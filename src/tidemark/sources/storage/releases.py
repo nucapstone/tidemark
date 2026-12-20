@@ -486,8 +486,9 @@ class Pack(StrEnum):
     @staticmethod
     def payloads(names: Iterable[str], root: Path) -> set[Pack]:
         """
-        Count nonempty data files across all layers of each pack. A SWOT
-        base archive can carry just records while its segments carry passes.
+        Count data files across all layers of each pack. A SWOT base archive
+        can carry just records. One empty pass or gauge file invalidates the
+        entire pack, even after another file established coverage.
         """
         from tidemark.sources.gauges.ranges  import Range
         from tidemark.sources.services.tapes import Tape
@@ -502,7 +503,16 @@ class Pack(StrEnum):
         invalid = set()
         for name in names:
             pack = Origins._owner(name)
-            if pack is None or (pack in present and not pack.cycled):
+            if pack is None or pack in invalid:
+                continue
+            if (
+                name.startswith("gauges/")
+                and name.endswith(".parquet")
+                and not (root / name).stat().st_size
+            ):
+                invalid.add(pack)
+                continue
+            if pack in present and not pack.cycled:
                 continue
             path = Path(name)
             if pack.cycled:
@@ -513,14 +523,28 @@ class Pack(StrEnum):
                     if pack is Pack.SWOT_L3_UNSMOOTHED
                     else r"[A-Z0-9]{4}_[0-9]{2}"
                 )
-                usable = Store.owned(path) and fullmatch(
-                    products[pack] + r"_[0-9]{3}_[0-9]{3}(?:_[0-9]{8}T[0-9]{6}){2}_"
-                    + revision + r"[.]nc",
+                stamp = r"([0-9]{8}T[0-9]{6})"
+                match = fullmatch(
+                    products[pack] + r"_[0-9]{3}_[0-9]{3}_"
+                    + stamp + "_" + stamp + "_" + revision + r"[.]nc",
                     path.name
                 )
-                if not usable:
+                if (
+                    len(path.parts) != 4
+                    or not match
+                    or not (root / path).stat().st_size
+                ):
                     invalid.add(pack)
-            elif pack is Pack.CATALOG:
+                    continue
+                try:
+                    for instant in match.groups():
+                        datetime.strptime(instant, "%Y%m%dT%H%M%S")
+                except ValueError:
+                    invalid.add(pack)
+                    continue
+                present.add(pack)
+                continue
+            if pack is Pack.CATALOG:
                 if path != Path("gauges", "catalog", Tape.index):
                     continue
                 tape = Tape(directory=(root / path).parent)

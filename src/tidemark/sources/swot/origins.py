@@ -362,6 +362,7 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         for prefix, pack in (
             ("swot/l2/expert/", Pack.SWOT_EXPERT),
+            ("swot/SWOT_L2_LR_SSH_D/Expert/", Pack.SWOT_EXPERT),
             ("swot/l2/unsmoothed/", Pack.SWOT_UNSMOOTHED),
             ("swot/l3/unsmoothed/", Pack.SWOT_L3_UNSMOOTHED),
             ("gauges/catalog/", Pack.CATALOG),

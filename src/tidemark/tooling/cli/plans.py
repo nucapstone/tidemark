@@ -18,7 +18,7 @@ from tidemark.sources.storage.atomic   import refreshing
 from tidemark.sources.storage.store    import Replacement, Replacements, Source, Store
 from tidemark.sources.swot.aviso       import AvisoPass, AvisoSubset
 from tidemark.sources.swot.samples     import Samples
-from tidemark.sources.swot.schemas     import Granule, Listing, Named, Parts, Tally
+from tidemark.sources.swot.schemas     import Granule, Listing, Named, Parts, PassRevision, Tally
 
 
 class Incomplete(Exception):
@@ -61,9 +61,9 @@ class Planned:
     The most requests in flight at once, or `None` for one for each pass.
     """
 
-    before: frozenset[str] = frozenset()
+    before: frozenset[PassRevision] = frozenset()
     """
-    Files present before listing began, which the source may have retired.
+    Revisions present before listing began, which the source may have retired.
     """
 
     refresh: bool = False

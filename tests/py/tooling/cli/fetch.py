@@ -21,6 +21,7 @@ from common.services    import Answered, Answering, usgs_feature
 from datetime           import date
 from hashlib            import sha256
 from json               import loads
+from os                 import utime
 from pathlib            import Path
 from polars             import DataFrame, col, read_parquet
 from pyarrow            import ArrowInvalid
@@ -1437,16 +1438,24 @@ def test_a_delayed_forward_fetch_preserves_the_reprocessed_pass(
     monkeypatch : MonkeyPatch
 ):
     """
-    Install the reprocessed file under the forward name after listing.
+    Upgrade a listed and an unlisted pass while a third stays retired.
     """
-    subset = AvisoSubset.over()
-    found  = AvisoPass.named(aviso_path(52, 270))
-    live   = subset.directory / found.name
+    subset   = AvisoSubset.over()
+    found    = AvisoPass.named(aviso_path(52, 270))
+    live     = subset.directory / found.name
+    upgraded = subset.directory / Path(aviso_path(52, 313)).name
+    retired  = subset.directory / Path(aviso_path(52, 214)).name
+    subset.prepare()
+    for path in (upgraded, retired):
+        Dataset(attrs={"temporality": "forward"}).to_netcdf(path, engine="netcdf4")
     monkeypatch.setattr(AvisoPass, "listed", Mock(return_value=[found]))
 
     def install(*args):
-        subset.prepare()
-        Dataset(attrs={"temporality": "reproc"}).to_netcdf(live, engine="netcdf4")
+
+        original = upgraded.stat()
+        for path in (live, upgraded):
+            Dataset(attrs={"temporality": "reproc"}).to_netcdf(path, engine="netcdf4")
+        utime(upgraded, ns=(original.st_atime_ns, original.st_mtime_ns))
 
     monkeypatch.setattr(fetch, "declined", install)
     monkeypatch.setattr(AvisoSubset, "underived", lambda self, coastline: [])
@@ -1458,8 +1467,41 @@ def test_a_delayed_forward_fetch_preserves_the_reprocessed_pass(
     monkeypatch.setattr(AvisoSubset, "downloaded", Mock(side_effect=AssertionError))
     assert invoke("fetch", "swot", "l3", *flags).code == 0
     AvisoSubset.downloaded.assert_not_called()
+    assert not retired.exists()
+    for path in (live, upgraded):
+        with subset.opened(path) as held:
+            assert held.temporality == "reproc"
+
+
+@mark.parametrize("stream", ["forward", "reproc"])
+@mark.usefixtures("data", "saved", "shore", "threaded")
+def test_an_explicit_refresh_replaces_an_unreadable_pass(
+    monkeypatch : MonkeyPatch,
+    stream      : str
+):
+    """
+    Missing temporality in a damaged file must not prevent a fresh download.
+    """
+    subset = AvisoSubset.over()
+    found  = AvisoPass.named(aviso_path(52, 270, stream))
+    subset.prepare()
+    live = subset.directory / found.name
+    live.write_bytes(b"not NetCDF")
+    monkeypatch.setattr(AvisoPass, "listed", Mock(return_value=[found]))
+    monkeypatch.setattr(
+        AvisoPass,
+        "subset",
+        Mock(return_value=Dataset(attrs={"temporality": stream}))
+    )
+    monkeypatch.setattr(AvisoSubset, "underived", lambda self, coastline: [])
+    monkeypatch.setattr(
+        fetch.Samples,
+        "update",
+        lambda self, cores: {path: 1 for path in self.level3.passes}
+    )
+    assert invoke("fetch", "swot", "l3", "--refresh").code == 0
     with subset.opened(live) as held:
-        assert held.temporality == "reproc"
+        assert held.temporality == stream
 
 
 @mark.usefixtures("archive", "shore", "threaded")
@@ -2197,6 +2239,52 @@ def test_fetching_under_release_seeds_from_that_release_alone(
         [],
         lacking
     )
+
+
+@mark.parametrize("concurrent", [False, True])
+@mark.usefixtures("recorded")
+def test_a_named_level_three_restoration_checks_the_revision(
+    concurrent  : bool,
+    data        : Store,
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    tmp_path    : Path
+):
+    """
+    Replace an existing forward pass, but report one installed during
+    extraction.
+    """
+    subset = AvisoSubset.over()
+    subset.prepare()
+    packed = tmp_path / "packed"
+    folder = packed / subset.directory.relative_to(data.root)
+    Store.prepare(folder, subset)
+    live     = subset.directory / Path(aviso_path(52, 270)).name
+    archived = folder / live.name
+    Dataset(attrs={"temporality": "reproc"}).to_netcdf(archived, engine="netcdf4")
+    released(
+        carried = {
+            subset.pack: tarred(subset.pack, folder, directory=tmp_path, root=packed)
+        }
+    )
+    forward  = Dataset(attrs={"temporality": "forward"})
+    validate = Pack.validate_inventory
+
+    def change(pack: Pack, root: Path):
+        validate(pack, root)
+        forward.to_netcdf(live, engine="netcdf4")
+
+    if concurrent:
+        monkeypatch.setattr(Pack, "validate_inventory", change)
+    else:
+        forward.to_netcdf(live, engine="netcdf4")
+
+    fetched = invoke("fetch", "swot", "l3", "--release", "0.4.0")
+    assert fetched.code == int(concurrent)
+    if concurrent:
+        assert "changed during restoration" in fetched.unwrapped
+    with subset.opened(live) as held:
+        assert held.temporality == ("forward" if concurrent else "reproc")
 
 
 @mark.usefixtures("recorded")

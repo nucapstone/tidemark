@@ -41,7 +41,7 @@ from tidemark.analysis.pipeline.config   import Quality, Variant
 from tidemark.site.identity.terminal     import Item, Sheet
 from tidemark.sources.gauges.catalog     import Catalog
 from tidemark.sources.services.schemas   import Fetched, Retrieved
-from tidemark.sources.storage.atomic     import inventory, mutation, refreshing
+from tidemark.sources.storage.atomic     import inventory, mutation, refreshing, version
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.releases   import Credit, Pack, Release, Seeded, ago
 from tidemark.sources.storage.store      import Evidence, Fingerprint, Replacement, Replacements, Request, Source, Store
@@ -52,7 +52,8 @@ from tidemark.sources.swot.frames        import TrackSchema
 # Only this import registers xarray's `netcdf4` engine, which a lazy import never runs.
 import_module("xarray.backends.netCDF4_")
 
-type Track = tuple[Orbit, int]
+type PassRevision = tuple[Path, tuple[int, ...]]
+type Track        = tuple[Orbit, int]
 
 
 class Filed(Protocol):
@@ -1152,6 +1153,16 @@ class Parts(Request):
         return sorted(self.directory.glob("*.nc"))
 
     @property
+    def revisions(self) -> frozenset[PassRevision]:
+        """
+        Capture the revisions eligible for retirement before listing.
+        """
+        if not self.directory.exists():
+            return frozenset()
+        with mutation(self.directory):
+            return frozenset((path, version(path.lstat())) for path in self.passes)
+
+    @property
     def rows(self) -> Expr:
         """
         Matches the rows of the samples table read from the fetch's parts,
@@ -1304,9 +1315,20 @@ class Parts(Request):
         if not refresh:
             return not found.revises(part)
         if isinstance(found, AvisoPass) and found.stream is Temporality.FORWARD:
-            with Parts.opened(part) as held:
+            with suppress(OSError, ValueError), Parts.opened(part) as held:
                 return vars(held).get("temporality") == Temporality.REPROC
         return False
+
+    def matches_part(self, archived: Path) -> bool:
+        """
+        Level 2 filenames identify revisions. Level 3 passes can share a
+        name across streams, so compare their contents too.
+        """
+        held = self.directory / archived.name
+        return held.is_file() and (
+            self.level is not Level.L3
+            or Fingerprint.digest(held) == Fingerprint.digest(archived)
+        )
 
     @staticmethod
     def newer(first: Path, second: Path) -> bool:
@@ -1395,11 +1417,11 @@ class Parts(Request):
         self,
         listing : Iterable[Named],
         *,
-        before  : frozenset[str] = frozenset()
+        before  : frozenset[PassRevision] = frozenset()
     ) -> int:
         """
         Remove superseded revisions of listed passes. Retire unlisted files
-        only if they were present before listing began.
+        only if they have not changed since listing began.
 
         Returns:
             How many parts it removed.
@@ -1412,10 +1434,18 @@ class Parts(Request):
                 self.numbered(Path(found.name)): self.preferred(found, holding)
                 for found in listing
             }
+            # Compare live files under the mutation lock. Staging copies each
+            # pass to a different inode, even when its contents are unchanged.
+            retired = {
+                path.name for path, stamp in before
+                if self.numbered(path) not in named
+                and path.is_file()
+                and version(path.lstat()) == stamp
+            }
             stale = []
             for path in self.passes:
                 preferred = named.get(self.numbered(path))
-                if preferred is None and path.name not in before:
+                if preferred is None and path.name not in retired:
                     continue
                 if preferred != path.name:
                     stale.append(path)
@@ -1505,10 +1535,8 @@ class Parts(Request):
 
     def restored(self, release: Release) -> Seeded | None:
         """
-        Seeds every part the tar of `pack` that `release` carries holds of
-        a pass the fetch's directory lacks, as `Pack.seed` reads a chosen
-        release, with no listing of the passes, so nothing is asked of any
-        service but `gh`, as `taken` moves them.
+        Restore the requested revisions without listing passes. Preserve a
+        concurrent update and report any revision it left unrestored.
 
         Returns:
             What `Pack.seed` returns, or `None` where no tar carries the
@@ -1523,16 +1551,18 @@ class Parts(Request):
 
         def restore(chosen: list[Parts], staged: Path) -> int:
 
-            requested = {path.name for path in staged.rglob("*.nc")}
+            requested = list(staged.rglob("*.nc"))
             with mutation(self.directory):
                 changed = before != inventory(self.directory)
                 if changed:
                     taken = 0
                 else:
                     taken = self.taken(staged)
-                missing = requested.difference(
-                    path.name for path in self.passes if path.is_file()
-                )
+                missing = {
+                    path.name for path in requested
+                    if not (self.directory / path.name).is_file()
+                    or (path.is_file() and not self.matches_part(path))
+                }
                 if changed and (missing or not Store.matches(self.directory, self)):
                     raise Unseeded(f"{self.kind} changed during restoration")
                 if missing:
@@ -1557,18 +1587,25 @@ class Parts(Request):
         """
         holding = self.holding
         fetched = datetime.now(UTC)
-
-        return {
-            found.name: Replacement(
+        revised = {}
+        for found in absent:
+            part = holding.get((found.cycle_number, found.pass_number))
+            if part is None:
+                continue
+            try:
+                evidence = found.revises(part)
+            except (OSError, ValueError):
+                # A damaged file supplies no evidence of a change of stream.
+                continue
+            if evidence is None:
+                continue
+            revised[found.name] = Replacement(
                 evidence = evidence,
                 fetched  = fetched,
                 replaced = None if part.name == found.name else part.name,
                 revised  = found.name
             )
-            for found in absent
-            if (part := holding.get((found.cycle_number, found.pass_number)))
-            and (evidence := found.revises(part))
-        }
+        return revised
 
     def sampled(self, decoded: Dataset, names: Sequence[str]) -> DataFrame:
         """
@@ -1649,7 +1686,7 @@ class Parts(Request):
                     as `absent` lists them.
             staged: The directory a release's tar of the passes was unpacked
                     in, holding each file under its path below `data/`.
-            restoring: Restore exact filenames, including older revisions,
+            restoring: Restore exact revisions, including older passes,
                        after checking the directory has not changed.
 
         Returns:
@@ -1673,7 +1710,7 @@ class Parts(Request):
                 matching = Store.matches(self.directory, self)
                 missing  = [
                     found for found in absent
-                    if not matching or not self.keeps(self.directory, found)
+                    if not matching or not self.matches_part(unpacked / found.name)
                 ]
             else:
                 missing = self.absent(absent)

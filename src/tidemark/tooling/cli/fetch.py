@@ -666,7 +666,7 @@ def level2(
 
     for subset in Subset.kept(config, variant):
         with shown.waiting("Listing"):
-            before  = frozenset(path.name for path in subset.passes)
+            before  = subset.revisions
             listing = Listing.searched(subset)
 
         if not listing:
@@ -721,7 +721,7 @@ def level3(
 
     try:
         with shown.waiting("Listing"):
-            before  = frozenset(path.name for path in subset.passes)
+            before  = subset.revisions
             listing = AvisoPass.listed(tracks())
     except RequestException as error:
         yield Failure(

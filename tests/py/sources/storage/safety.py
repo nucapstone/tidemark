@@ -235,12 +235,14 @@ def test_confirmation_cannot_authorize_a_different_root(
     [
         "notes.nc",
         "SWOT_L3_LR_SSH_Unsmoothed_012_007_20250601T000000_20250601T005112_v3.0.nc",
-        "SWOT_L2_LR_SSH_Expert_012_007_20250601T000000_20250601T005112_PIC2_X.nc"
+        "SWOT_L2_LR_SSH_Expert_012_007_20250601T000000_20250601T005112_PIC2_X.nc",
+        "SWOT_L2_LR_SSH_Expert_012_007_20250231T000000_20250601T005112_PIC2_01.nc",
+        "SWOT_L2_LR_SSH_Expert_012_007_20250601T000000_20250601T245112_PIC2_01.nc"
     ]
 )
 def test_expert_coverage_requires_a_numbered_pass(name: str, tmp_path: Path):
     """
-    Check the product, cycle, pass, and numeric revision of every part.
+    Check the product, cycle, pass, timestamps, and revision of every part.
     """
     folder = tmp_path / "swot" / "l2" / "expert"
     folder.mkdir(parents=True)
@@ -251,6 +253,43 @@ def test_expert_coverage_requires_a_numbered_pass(name: str, tmp_path: Path):
     (folder / valid).write_bytes(b"part")
     with raises(Unseeded, match="No data"):
         Pack.SWOT_EXPERT.validate_inventory(tmp_path)
+
+
+@mark.parametrize(
+    "pack, folder, first, second",
+    [
+        (
+            Pack.SWOT_L3_UNSMOOTHED, "swot/l3/unsmoothed",
+            "SWOT_L3_LR_SSH_Unsmoothed_012_007_20250601T000000_20250601T005112_v3.0.nc",
+            "SWOT_L3_LR_SSH_Unsmoothed_012_008_20250601T005112_20250601T014224_v3.0.nc"
+        ),
+        (
+            Pack.COOPS, "gauges/NWLON_8418150",
+            "20250101T000000Z--20250201T000000Z.parquet",
+            "20250201T000000Z--20250301T000000Z.parquet"
+        )
+    ]
+)
+def test_one_empty_part_invalidates_the_pack(
+    pack     : Pack,
+    folder   : str,
+    first    : str,
+    second   : str,
+    tmp_path : Path
+):
+    """
+    Check both orders of an empty part and a valid sibling.
+    """
+    directory = tmp_path / folder
+    directory.mkdir(parents=True)
+    (directory / first).write_bytes(b"data")
+    pack.validate_inventory(tmp_path)
+    (directory / second).touch()
+    names = [f"{folder}/{first}", f"{folder}/{second}"]
+    assert not Pack.payloads(names, tmp_path)
+    assert not Pack.payloads(reversed(names), tmp_path)
+    with raises(Unseeded, match="No data"):
+        pack.validate_inventory(tmp_path)
 
 
 @mark.parametrize("name", ["manifest.json", "notes.txt"])
