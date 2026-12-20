@@ -660,13 +660,14 @@ def test_the_tracks_step_reads_every_part_the_fetch_kept(monkeypatch: MonkeyPatc
 @mark.usefixtures("data")
 def test_the_tracks_read_only_the_parts_their_snapshot_lists():
     """
-    Asserts that the tracks read each part the snapshot of the fetch lists
-    and leave out a part the fetch kept after the snapshot was taken.
+    Asserts that the tracks read only the parts in a narrowed snapshot, even
+    when the fetch keeps another part later.
     """
     subset = Subset.over()
     subset.directory.mkdir(parents=True)
     whole(subset.directory / "pass-214.nc", pass_number=214)
-    snapshot = steps.parts(Catalog.shipped(), PipelineConfig())
+    parts    = steps.parts(Catalog.shipped(), PipelineConfig())
+    snapshot = parts.model_copy(update={"narrowed": True})
     whole(subset.directory / "pass-242.nc", pass_number=242)
 
     assert steps.tracks(snapshot)["pass_number"].unique().to_list() == [214]
@@ -1012,14 +1013,14 @@ def test_no_samples_file_gives_no_height_and_no_selection():
 @mark.usefixtures("converted")
 def test_the_heights_and_the_selection_read_only_the_samples_their_snapshot_lists():
     """
-    Asserts that the heights and the selection read each samples file the
-    snapshot of the samples folder lists and leave out the Level 3 samples
-    written into the folder after the snapshot was taken, which would give
-    the pass its height where a step read them.
+    Asserts that the heights and the selection read each samples file a
+    narrowed snapshot lists and leave out the Level 3 samples written into
+    the folder after the snapshot was taken, which would give the pass its
+    height where a step read them.
     """
     surrounding(9, Level.L2)
     config   = PipelineConfig()
-    snapshot = taken(config)
+    snapshot = taken(config).model_copy(update={"narrowed": True})
     stations = Catalog.shipped().stations
     surrounding(6, Level.L3)
     heights = steps.heights(

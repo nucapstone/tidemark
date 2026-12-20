@@ -211,7 +211,7 @@ def rewritten(path: Path):
         param(retimed, ["b.nc"], id="retimed")
     ]
 )
-@mark.usefixtures("data")
+@mark.usefixtures("data", "settled_files")
 def test_a_fingerprint_hashes_only_the_files_changed_since_their_stamp(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path,
@@ -230,6 +230,15 @@ def test_a_fingerprint_hashes_only_the_files_changed_since_their_stamp(
         utime(path, ns=(0, 10**18))
 
     Fingerprint.read(tmp_path, files)
+    if touched is restored:
+        # Model a previous clock tick even on filesystems with coarse timestamps.
+        stamps = Stamps.read(tmp_path)
+        stamp  = stamps.root["b.nc"]
+        older  = stamp.model_copy(update={"changed": stamp.changed - Stamps.settling})
+        Stamps.path(tmp_path).write_text(
+            Stamps(stamps.root | {"b.nc": older}).model_dump_json(),
+            encoding = "utf-8"
+        )
     touched(files[1])
     read   = []
     digest = Fingerprint.digest
@@ -243,6 +252,26 @@ def test_a_fingerprint_hashes_only_the_files_changed_since_their_stamp(
         {path.name: sha256(path.read_bytes()).hexdigest() for path in files},
         hashed
     )
+
+
+@mark.usefixtures("data")
+def test_a_fingerprint_detects_a_rewrite_with_a_restored_modification_time(
+    tmp_path: Path
+):
+    """
+    An old modification time alone cannot establish that a file has settled.
+    A same-size rewrite can still share its inode change time.
+    """
+    path = tmp_path / "b.nc"
+    path.write_bytes(b"b")
+    utime(path, ns=(0, 10**18))
+    Fingerprint.read(tmp_path, [path])
+    assert Stamps.read(tmp_path) == Stamps(frozendict())
+
+    restored(path)
+    assert Fingerprint.read(tmp_path, [path]).digests == {
+        path.name: sha256(b"B").hexdigest()
+    }
 
 
 @mark.usefixtures("data")
@@ -262,7 +291,7 @@ def test_a_fingerprint_leaves_a_file_modified_within_the_settling_time_unstamped
     assert Stamps.read(tmp_path) == Stamps(frozendict())
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "settled_files")
 def test_a_fingerprint_drops_the_stamp_of_a_file_gone_from_its_directory(
     tmp_path: Path
 ):
@@ -274,7 +303,6 @@ def test_a_fingerprint_drops_the_stamp_of_a_file_gone_from_its_directory(
 
     for path in (earlier, later):
         path.write_bytes(path.name.encode())
-        utime(path, ns=(0, 10**18))
 
     Fingerprint.read(tmp_path, [earlier])
     earlier.replace(tmp_path / "a.junk")
@@ -788,7 +816,8 @@ def test_a_snapshot_lists_the_files_it_fingerprinted_and_no_file_written_since(
     Asserts that a snapshot holds the fingerprint its record read and
     lists each file that fingerprint holds a digest of, leaving out the
     `manifest.json` and the digested `revisions.json` that `Store.records`
-    names, and a file written after the snapshot was taken.
+    names. Only a narrowed snapshot accepts a file added later, and it still
+    rejects a change to a file it lists.
     """
     Store.prepare(tmp_path, Gauge(station="8418150"))
     Replacements.record(tmp_path, [MEAN_MAY])
@@ -806,6 +835,10 @@ def test_a_snapshot_lists_the_files_it_fingerprinted_and_no_file_written_since(
         [*Store.records(tmp_path), tmp_path / "a.nc"]
     )
     assert snapshot.record is record
+
+    (tmp_path / "a.nc").write_bytes(b"x")
+    with raises(RuntimeError, match="changed"):
+        narrowed.verify()
 
 
 @mark.parametrize(

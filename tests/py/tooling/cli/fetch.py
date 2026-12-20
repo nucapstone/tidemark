@@ -799,7 +799,7 @@ def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
     assert search(fetches(seeded=()).removeprefix("^"), result.unwrapped)
 
 
-@mark.usefixtures("archive", "shore", "threaded")
+@mark.usefixtures("archive", "settled_files", "shore", "threaded")
 def test_two_unchanged_fetches_reuse_every_pass_digest(
     granules    : list[Granule],
     listing     : Searching,

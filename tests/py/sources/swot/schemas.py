@@ -1333,6 +1333,7 @@ def test_a_tally_lists_what_a_fetch_did_as_its_ledger(
     ]
 
 
+@mark.usefixtures("settled_files")
 def test_a_same_size_replacement_invalidates_only_its_own_stamp(
     granules    : list[Granule],
     monkeypatch : MonkeyPatch,

@@ -579,7 +579,7 @@ class Stamp(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     changed: int
     """
     The instant the file's inode last changed, in nanoseconds since the
-    epoch, which every write moves whatever modification time it restores.
+    epoch. Writes within one filesystem clock tick can share this value.
     """
 
     digest: str
@@ -652,13 +652,12 @@ class Stamps(RootModel[frozendict[str, Stamp]]):
 
     def stamped(self, directory: Path, hashed: Mapping[Path, tuple[str, stat_result]]):
         """
-        Writes the stamps of `directory` again, adding each file of
-        `hashed` beside its digest and what `os.stat` read of it before it
-        was hashed, as `Store.replacing` writes a file, and dropping the
-        stamp of each file no longer in `directory`. A file modified within
-        `settling` of the write is left unstamped, since a change to it
-        within the same tick of the filesystem's clock would stat the same,
-        and nothing is written where no file is stamped.
+        Writes the stamps of `directory` again, adding each file of `hashed`
+        beside its digest and what `os.stat` read of it before it was
+        hashed, as `Store.replacing` writes a file, and dropping the stamp
+        of each file no longer in `directory`. Both the modification and
+        inode change times must have settled, since a writer can restore an
+        old modification time within the same filesystem clock tick.
         """
         settled = time_ns() - self.settling
         added   = {
@@ -670,7 +669,7 @@ class Stamps(RootModel[frozendict[str, Stamp]]):
                 size     = stat.st_size
             )
             for path, (digest, stat) in hashed.items()
-            if stat.st_mtime_ns < settled
+            if max(stat.st_mtime_ns, stat.st_ctime_ns) < settled
         }
 
         if not added:
@@ -1074,11 +1073,6 @@ class Snapshot[R: BaseModel](
     lists beyond the directory's records.
     """
 
-    narrowed: bool = False
-    """
-    Whether the caller deliberately selected only some files.
-    """
-
     fingerprint: Fingerprint
     """
     The fingerprint of the files `record` names, as `record` read it when
@@ -1091,14 +1085,17 @@ class Snapshot[R: BaseModel](
     filled it.
     """
 
+    narrowed: bool = False
+    """
+    Whether the caller deliberately selected only some files.
+    """
+
     @property
     def paths(self) -> list[Path]:
         """
-        Locates each file `record` names that the fingerprint holds a digest
-        of, in the order `record` names them, so a file added since the
-        snapshot was taken is left out, as is each file `Store.records`
-        names, which records what filled the directory rather than holding
-        what a step reads.
+        Lists the verified files in record order, excluding the metadata
+        files named by `Store.records`. A narrowed snapshot ignores files
+        added later. A full snapshot rejects such additions.
         """
         self.verify()
         directory = getattr(self.record, "directory", None)
@@ -1340,10 +1337,12 @@ class Store(BaseModel, extra="forbid"):
                 raise ValueError(f"Data root changed during cleanup: {self.root}")
 
             from tidemark.sources.gauges.catalog import Catalog
-            from tidemark.sources.gauges.frames import KEY
+            from tidemark.sources.gauges.frames  import KEY
 
-            catalog = Catalog.shipped().stations
-            stations = frozenset(catalog[KEY]) | frozenset(catalog["coops_id"].drop_nulls())
+            catalog  = Catalog.shipped().stations
+            stations = frozenset(catalog[KEY]) | frozenset(
+                catalog["coops_id"].drop_nulls()
+            )
             owned = {*Source, "packs"} - {Source.PROVIDED}
             for name in owned.intersection(os.listdir(descriptor)):
                 if not os.path.samestat(identity, self.root.lstat()):
@@ -1451,7 +1450,7 @@ class Store(BaseModel, extra="forbid"):
                 return record or name in {
                     "constants.parquet", "elements.parquet", "nodes.parquet"
                 }
-            if len(folders) == 2 and folders[0] in {"predictions", "gomofs"}:
+            if len(folders) == 2 and folders[0] in {"gomofs", "predictions"}:
                 if folders[1] not in stations:
                     return False
             elif not folders or folders[0] not in stations:
@@ -1589,7 +1588,11 @@ class Store(BaseModel, extra="forbid"):
                     os.rmdir(name, dir_fd=parent)
             finally:
                 close(child)
-        elif S_ISREG(info.st_mode) and folder.parts and cls.owned(folder / name, stations):
+        elif (
+            S_ISREG(info.st_mode)
+            and folder.parts
+            and cls.owned(folder / name, stations)
+        ):
             os.unlink(name, dir_fd=parent)
 
     @staticmethod
