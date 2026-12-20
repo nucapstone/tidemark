@@ -1,12 +1,12 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
-import type { Plugin, ResolvedConfig }     from 'vite'
+import type { Plugin, ResolvedConfig } from 'vite'
 import type { SiteData, TransformContext } from 'vitepress'
-import { describe, expect, it }            from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { FORMULAS, Formulas, KATEX, SET } from '../../../docs/.vitepress/lib/config/formulas.ts'
-import { test }                           from '../common/harness/checkout.ts'
+import { test } from '../common/harness/checkout.ts'
 
 const SITE = { base: '/tidemark/' } as SiteData
 
@@ -25,8 +25,10 @@ function served(command: ResolvedConfig['command']): unknown {
  * the environment `name` does.
  */
 function written(plugin: Plugin, dir: string, name: string): void {
-  (plugin.writeBundle as (this: { environment: { name: string } }, options: { dir: string }) => void)
-    .call({ environment: { name } }, { dir })
+  ;(plugin.writeBundle as (this: { environment: { name: string } }, options: { dir: string }) => void).call(
+    { environment: { name } },
+    { dir }
+  )
 }
 
 describe('KaTeX’s sheet', () => {
@@ -41,21 +43,22 @@ describe('KaTeX’s sheet', () => {
 
   it.each([
     { content: `<p><span ${SET}"><span class="katex-mathml"></span></span></p>`, links: 1, says: 'a formula' },
-    { content: `<p><span ${SET}-error">h +</span></p>`,                          links: 1, says: 'a formula KaTeX could not set' },
-    { content: '<p>A pass gives the height.</p>',                                 links: 0, says: 'no formula' }
+    { content: `<p><span ${SET}-error">h +</span></p>`, links: 1, says: 'a formula KaTeX could not set' },
+    { content: '<p>A pass gives the height.</p>', links: 0, says: 'no formula' }
   ])('links the sheet from the head of a page setting $says $links times', ({ content, links }) => {
     expect(KATEX.head({ content, siteData: SITE } as TransformContext)).toStrictEqual(
-      Array.from({ length: links }, () => ['link', { href: `/tidemark/${KATEX.href}`, rel: 'stylesheet' }]))
+      Array.from({ length: links }, () => ['link', { href: `/tidemark/${KATEX.href}`, rel: 'stylesheet' }])
+    )
   })
 })
 
 describe('the module a page setting a formula imports', () => {
-  it('awaits the sheet’s link in the build', () => {
-    expect(served('build')).toMatch(new RegExp(`^import \\{ linked \\} from ".+/sheets\\.ts"\\nawait linked\\("/${RegExp.escape(KATEX.href)}"\\)\\n$`, 'u'))
+  it('registers each formula page with the built sheet’s address', () => {
+    expect(served('build')).toContain(`export default page => registerSheet(page, "/${KATEX.href}")`)
   })
 
   it('imports the sheet KaTeX ships as any other under the server a page is edited through', () => {
-    expect(served('serve')).toBe('import "katex/dist/katex.min.css"\n')
+    expect(served('serve')).toBe('import "katex/dist/katex.min.css"\nexport default () => {}\n')
   })
 })
 

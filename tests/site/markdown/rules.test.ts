@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { FORMULAS }                       from '../../../docs/.vitepress/lib/config/formulas.ts'
-import { markdownRules }                  from '../../../docs/.vitepress/lib/markdown/rules.ts'
-import { SWATCH_MARK }                    from '../../../docs/.vitepress/lib/markdown/swatch.ts'
+import { FORMULAS } from '../../../docs/.vitepress/lib/config/formulas.ts'
+import { markdownRules } from '../../../docs/.vitepress/lib/markdown/rules.ts'
+import { SWATCH_MARK } from '../../../docs/.vitepress/lib/markdown/swatch.ts'
 import { LENGTH_ORDER, lettered, tinted } from '../../../docs/.vitepress/lib/shared/drawing/letters.ts'
-import { PLATE_MARK }                     from '../../../docs/.vitepress/lib/shared/drawing/paint.ts'
-import * as markup                        from '../common/harness/markup.ts'
-import { markdownOf }                     from '../common/site/pages.ts'
-import { renderer }                       from '../common/site/renderer.ts'
+import { PLATE_MARK } from '../../../docs/.vitepress/lib/shared/drawing/paint.ts'
+import * as markup from '../common/harness/markup.ts'
+import { markdownOf } from '../common/site/pages.ts'
+import { renderer } from '../common/site/renderer.ts'
 
 const site = await renderer(markdownRules)
 
@@ -21,7 +21,9 @@ const rendered = (page: string): markup.Held[] =>
 
 describe('the rules the site adds, against a page the site ships', () => {
   it('sets a drawing a page embeds inside the page rather than loading it as an image', () => {
-    const page = markup.elementsIn(site.render('![A drawing](figures/measurement_sum.svg)', { relativePath: 'embedding.md' }))
+    const page = markup.elementsIn(
+      site.render('![A drawing](figures/measurement_sum.svg)', { relativePath: 'embedding.md' })
+    )
     expect(page.flatMap(one => markup.classesOf(one.node))).toContain(PLATE_MARK)
     expect(page.filter(markup.figured)).toStrictEqual([])
   })
@@ -41,8 +43,9 @@ describe('the rules the site adds, against a page the site ships', () => {
 
   it('sets each length the network page names beneath its drawing as that length’s letter', () => {
     const set = rendered('background/network.md').filter(one => one.node.tag === 'var')
-    expect(new Set(set.map(one => markup.classesOf(one.node).join(' '))))
-      .toStrictEqual(new Set(LENGTH_ORDER.map(lettered)))
+    expect(new Set(set.map(one => markup.classesOf(one.node).join(' ')))).toStrictEqual(
+      new Set(LENGTH_ORDER.map(lettered))
+    )
   })
 
   // The committed file paints itself by the desktop's scheme rather than by the theme's class.
@@ -73,12 +76,18 @@ describe('the formulas a page writes between dollar signs', () => {
   })
 
   it.each([
-    { scripts: [`<script>\nimport '${FORMULAS}'\n</script>`], says: 'imports the sheet’s module on a page setting one', words: 'A pass gives $h + d = z$.' },
-    { scripts: [],                                             says: 'leaves a page setting none as it was written',  words: 'A pass gives \\$75,000.'  }
+    {
+      scripts: [`<script>\nimport formulas from '${FORMULAS}'\nawait formulas("test.md")\n</script>`],
+      says: 'registers the sheet on a page setting one',
+      words: 'A pass gives $h + d = z$.'
+    },
+    { scripts: [], says: 'leaves a page setting none as it was written', words: 'A pass gives \\$75,000.' }
   ])('$says', ({ scripts, words }) => {
-    const env: Record<string, unknown> = {}
+    const env: Record<string, unknown> = { relativePath: 'test.md' }
     site.render(words, env)
-    expect((env.sfcBlocks as { scripts: { content: string }[] }).scripts.map(script => script.content)).toStrictEqual(scripts)
+    expect((env.sfcBlocks as { scripts: { content: string }[] }).scripts.map(script => script.content)).toStrictEqual(
+      scripts
+    )
   })
 })
 
@@ -86,19 +95,29 @@ describe('the order the rules walk a page in', () => {
   it('marks words behind the inline rules, then keeps runs whole, marks shared keys, sets captions, holds runs of citations, flies the list’s numbers, places drawings, and shares the sandbox last', async () => {
     const built = await renderer()
     const after = vi.spyOn(built.core.ruler, 'after')
-    const push  = vi.spyOn(built.core.ruler, 'push')
+    const push = vi.spyOn(built.core.ruler, 'push')
     markdownRules(built)
-    expect(after.mock.calls.filter(([anchor]) => anchor === 'inline').map(([, name]) => name))
-      .toStrictEqual(['tidemark-glossary', 'tidemark-length', 'tidemark-name', 'tidemark-swatch'])
+    expect(after.mock.calls.filter(([anchor]) => anchor === 'inline').map(([, name]) => name)).toStrictEqual([
+      'tidemark-glossary',
+      'tidemark-length',
+      'tidemark-name',
+      'tidemark-swatch'
+    ])
     expect(push.mock.calls.map(([name]) => name).slice(-7)).toStrictEqual([
-      'tidemark-whole', 'tidemark-joins', 'tidemark-caption', 'tidemark-cite-run', 'tidemark-cite-list', 'tidemark-figures', 'tidemark-sandbox'
+      'tidemark-whole',
+      'tidemark-joins',
+      'tidemark-caption',
+      'tidemark-cite-run',
+      'tidemark-cite-list',
+      'tidemark-figures',
+      'tidemark-sandbox'
     ])
   })
 
   it('places the drawings after the rules that mark a word, so a heading is one by the time the placing reads it', async () => {
     const built = await renderer()
     const after = vi.spyOn(built.core.ruler, 'after')
-    const push  = vi.spyOn(built.core.ruler, 'push')
+    const push = vi.spyOn(built.core.ruler, 'push')
     markdownRules(built)
     const marked = Math.max(...after.mock.invocationCallOrder)
     const placing = push.mock.calls.findIndex(([name]) => name === 'tidemark-figures')

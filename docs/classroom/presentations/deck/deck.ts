@@ -5,25 +5,25 @@
  * sound, the speaker in the corner entering the first time they speak, and the
  * closing cue after the last slide's last beat.
  */
-import { landing }                         from '@tidemark/kit/controls'
+import { landing } from '@tidemark/kit/controls'
 import { useEventListener, useFullscreen } from '@vueuse/core'
 
-import * as loop             from '../beats/loop.ts'
+import * as loop from '../beats/loop.ts'
 import { Scene, type Slide } from '../beats/scene.ts'
-import { Corner, ENTRANCE }  from '../corner/corner.ts'
-import { Microphone }        from '../corner/microphone.ts'
-import type { Speaker }      from '../corner/portraits.ts'
-import * as sound            from '../sound/sound.ts'
-import { ZOOM }              from '../stage/schemas.ts'
-import { type Take, run }    from '../transition/transition.ts'
+import { Corner, ENTRANCE } from '../corner/corner.ts'
+import { Microphone } from '../corner/microphone.ts'
+import type { Speaker } from '../corner/portraits.ts'
+import * as sound from '../sound/sound.ts'
+import { ZOOM } from '../stage/schemas.ts'
+import { type Take, run } from '../transition/transition.ts'
 
 /**
  * A cue at one end of the talk: the sound it plays and what it does to the
  * slide it plays over, which hands back what stops it early.
  */
 export interface Cue {
-  play  : (svg: SVGSVGElement, corner: Corner) => () => void
-  voice : string
+  play: (svg: SVGSVGElement, corner: Corner) => () => void
+  voice: string
 }
 
 /**
@@ -31,8 +31,8 @@ export interface Cue {
  * yet played before the first, and the closing played after the last.
  */
 interface Stop {
-  beat  : number
-  slide : number
+  beat: number
+  slide: number
 }
 
 /**
@@ -41,11 +41,11 @@ interface Stop {
  * its sounds.
  */
 export interface Talk {
-  closing : Cue
-  gaps    : readonly Take[]
-  opening : Cue & { lead: number }
-  slides  : readonly { slide: Slide, speaker: Speaker }[]
-  sounds  : sound.Sounds
+  closing: Cue
+  gaps: readonly Take[]
+  opening: Cue & { lead: number }
+  slides: readonly { slide: Slide; speaker: Speaker }[]
+  sounds: sound.Sounds
 }
 
 /**
@@ -53,40 +53,36 @@ export interface Talk {
  * the site's own choices answer.
  */
 const KEYS: Readonly<Record<string, string>> = {
-  ' '       : 'ArrowRight',
-  Backspace : 'ArrowLeft',
-  Enter     : 'ArrowRight',
-  PageDown  : 'ArrowRight',
-  PageUp    : 'ArrowLeft'
+  ' ': 'ArrowRight',
+  Backspace: 'ArrowLeft',
+  Enter: 'ArrowRight',
+  PageDown: 'ArrowRight',
+  PageUp: 'ArrowLeft'
 }
 
 /**
  * Plays `talk` in `host`, which fills the window, until the page closes.
  */
 export class Deck {
-  readonly #closed   : (() => void)[] = []
-  #closedOver        = false
-  readonly #corner   : Corner
-  readonly #frame    : HTMLElement
-  #gone              = false
-  #layer             : HTMLElement
-  readonly #mic      = new Microphone()
-  #pending           = 0
-  #running           = false
-  #scene             : Scene
-  readonly #spoken   = new Set<Speaker>()
-  readonly #stops    : readonly Stop[]
-  #stopped           : (() => void) | null = null
-  #at                = 0
-  #opened            = false
-  readonly #talk     : Talk
+  readonly #closed: (() => void)[] = []
+  #closedOver = false
+  readonly #corner: Corner
+  readonly #frame: HTMLElement
+  #layer: HTMLElement
+  readonly #mic = new Microphone()
+  #pending = 0
+  #running: (() => void) | null = null
+  #scene: Scene
+  readonly #spoken = new Set<Speaker>()
+  readonly #stops: readonly Stop[]
+  #stopped: (() => void) | null = null
+  #at = 0
+  #opened = false
+  readonly #talk: Talk
 
   constructor(host: HTMLElement, talk: Talk) {
-    this.#talk  = talk
-    this.#stops = talk.slides.flatMap(({ slide }, index) => slide.beats.map((_, beat) => ({
-      beat  : beat,
-      slide : index
-    })))
+    this.#talk = talk
+    this.#stops = talk.slides.flatMap(({ slide }, index) => slide.beats.map((_, beat) => ({ beat, slide: index })))
     sound.join(talk.sounds)
     host.classList.add('tk-deck')
     this.#frame = Object.assign(document.createElement('div'), { className: 'tk-frame tk-stage' })
@@ -97,14 +93,14 @@ export class Deck {
     this.#corner.set(talk.slides[0]!.speaker)
     this.#seek()
     const fullscreen = useFullscreen(host)
-    const keyed      = (event: KeyboardEvent): void => {
+    const keyed = (event: KeyboardEvent): void => {
       if (event.metaKey || event.ctrlKey || event.altKey) return
       if (event.key === 'f') void fullscreen.toggle()
       else if (event.key === 'd') this.#scheme()
       else {
         const key = KEYS[event.key] ?? event.key
         const end = this.#stops.length
-        const to  = key === 'End' ? end - 1 : landing(key, this.#at, end + 1, false)
+        const to = key === 'End' ? end - 1 : landing(key, this.#at, end + 1, false)
         if (to === undefined) return
         event.preventDefault()
         this.#step(to)
@@ -120,11 +116,11 @@ export class Deck {
 
   /**
    * Closes the talk: every listener taken off, the microphone and the page's
-   * sound closed, and the stage taken down, a slide a transition under way
-   * brings in going once the transition ends.
+   * sound closed, and both layers of a transition under way taken down.
    */
   close(): void {
-    this.#gone = true
+    this.#running?.()
+    this.#running = null
     this.#stopped?.()
     for (const undo of this.#closed.splice(0)) undo()
     this.#mic.stop()
@@ -158,8 +154,7 @@ export class Deck {
   }
 
   /**
-   * A slide drawn on a layer of its own under the corner, set at its first
-   * beat.
+   * Draws a slide's first beat on its own layer under the corner.
    */
   #place(index: number): [HTMLElement, Scene] {
     const layer = Object.assign(document.createElement('div'), { className: 'tk-layer' })
@@ -179,7 +174,8 @@ export class Deck {
     const to = this.#stops.findIndex(stop => stop.slide === slide - 1 && stop.beat === beat - 1)
     if (to < 0) return
     this.#opened = true
-    this.#at     = to
+    this.#pending = 0
+    this.#at = to
     this.#jump(to)
   }
 
@@ -193,9 +189,7 @@ export class Deck {
   }
 
   /**
-   * The speaker of the slide at `index` in the corner as the talk reaches it:
-   * entering where they have not yet spoken, landing `land` seconds from now,
-   * the speaker standing there leaving first, and set at once otherwise.
+   * A new speaker lands in `land` seconds. A returning one appears at once.
    */
   #arrive(index: number, land: number): void {
     const { speaker } = this.#talk.slides[index]!
@@ -210,15 +204,16 @@ export class Deck {
   }
 
   /**
-   * Sets the talk at stop `to` at once, the slide drawn at its beat and its
-   * speaker in the corner.
+   * Shows stop `to` at once with its speaker in the corner.
    */
   #jump(to: number): void {
     this.#stopped?.()
-    this.#stopped         = null
+    this.#stopped = null
     const { beat, slide } = this.#stops[to]!
-    // A slide the closing cue has played over is drawn afresh, since the cue takes its drawing apart.
-    if (this.#scene.slide !== this.#talk.slides[slide]!.slide || this.#closedOver) {
+    // An interrupted transition or the closing cue can leave even the same slide partly taken apart.
+    if (this.#running || this.#closedOver || this.#scene.slide !== this.#talk.slides[slide]!.slide) {
+      this.#running?.()
+      this.#running = null
       this.#closedOver = false
       this.#scene.dispose()
       this.#layer.remove()
@@ -231,14 +226,13 @@ export class Deck {
   }
 
   /**
-   * Plays the motion from stop `from` on to the next, `to`: the opening cue,
-   * a beat, the transition into the next slide, or the closing cue.
+   * Plays the next beat, slide transition or closing cue.
    */
   async #on(from: number, to: number): Promise<void> {
     const stops = this.#stops
     if (to === stops.length) {
       this.#closedOver = true
-      this.#stopped    = this.#talk.closing.play(this.#scene.svg, this.#corner)
+      this.#stopped = this.#talk.closing.play(this.#scene.svg, this.#corner)
       return
     }
     const [was, now] = [stops[from]!, stops[to]!]
@@ -247,32 +241,45 @@ export class Deck {
       return
     }
     this.#stopped?.()
-    this.#stopped        = null
-    this.#running        = true
+    this.#stopped = null
     const [layer, scene] = this.#place(now.slide)
-    await run(this.#frame, this.#layer, layer, this.#talk.gaps[was.slide]!)
-    if (this.#gone) {
+    const stop = new AbortController()
+    this.#running = () => {
+      stop.abort()
       scene.dispose()
-      return
+      layer.remove()
     }
+    await run(this.#frame, this.#layer, layer, this.#talk.gaps[was.slide]!, stop.signal)
+    if (stop.signal.aborted) return
     this.#scene.dispose()
     this.#layer.remove()
     ;[this.#layer, this.#scene] = [layer, scene]
     layer.style.zIndex = ''
     this.#arrive(now.slide, ENTRANCE.exit + 0.15 + ENTRANCE.lead)
-    this.#running = false
-    for (; this.#pending > 0; this.#pending--) this.#step(this.#at + 1)
+    this.#running = null
+    // The next transition takes over the queue as soon as it starts.
+    while (!this.#running && this.#pending > 0) {
+      this.#pending -= 1
+      this.#advance()
+    }
   }
 
   /**
-   * Steps the talk to stop `to`, playing the motion between where it stands
-   * and there where `to` is the next stop, and setting it there at once
-   * otherwise. A press forward while a transition runs waits for it.
+   * Advances without asking for the microphone again on a queued press.
+   */
+  #advance(): void {
+    const from = this.#at
+    this.#at += 1
+    void this.#on(from, this.#at)
+  }
+
+  /**
+   * A forward press waits for a running transition. Other jumps land at once.
    */
   #step(to: number): void {
     void this.#listen()
     if (this.#running) {
-      if (to > this.#at) this.#pending += 1
+      if (to > this.#at && this.#at + this.#pending < this.#stops.length) this.#pending += 1
       return
     }
     if (!this.#opened && to >= this.#at) {
@@ -280,9 +287,10 @@ export class Deck {
       return
     }
     if (to < 0 || to > this.#stops.length || to === this.#at) return
-    const from = this.#at
-    this.#at   = to
-    if (to === from + 1) void this.#on(from, to)
-    else this.#jump(to)
+    if (to === this.#at + 1) this.#advance()
+    else {
+      this.#at = to
+      this.#jump(to)
+    }
   }
 }

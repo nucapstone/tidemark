@@ -1,0 +1,56 @@
+/* Slide 2 of the 2.0 talk, who reads Maine's tide: two traces over a Toronto sea, the lab's trace in
+   apricot and the federal gauge's in celadon. */
+
+@utility tk-readers {
+  & .tk-mask-in { stop-color: white; }
+
+  & .tk-mask-out { stop-color: black; }
+
+  & .tk-sea-top { stop-color: light-dark(color-mix(in srgb, var(--tm-toronto) 60%, var(--tm-ground-lift)), color-mix(in srgb, var(--tm-toronto) 50%, var(--tm-dark))); }
+
+  & .tk-sea-foot { stop-color: light-dark(color-mix(in srgb, var(--tm-toronto-deep) 70%, var(--tm-ground-lift)), color-mix(in srgb, var(--tm-toronto-deep) 80%, var(--tm-dark))); }
+
+  & .tk-sea-far {
+    fill         : light-dark(color-mix(in srgb, var(--tm-toronto) 34%, var(--tm-ground-lift)), color-mix(in srgb, var(--tm-toronto) 32%, var(--tm-dark)));
+    fill-opacity : 0.8;
+  }
+
+  & .tk-trace {
+    fill            : none;
+    stroke-linecap  : round;
+    stroke-linejoin : round;
+    stroke-width    : 4;
+  }
+
+  & .tk-trace-federal { stroke: var(--tm-celadon); }
+
+  & .tk-trace-lab { stroke: var(--tm-apricot); }
+
+  & .tk-head-federal { fill: var(--tm-celadon); }
+
+  & .tk-head-lab { fill: var(--tm-apricot); }
+
+  & .tk-glow {
+    fill         : none;
+    stroke       : var(--tm-apricot);
+    stroke-width : 2;
+  }
+
+  & .tk-peak-line {
+    fill            : none;
+    stroke          : var(--tm-ink);
+    stroke-linejoin : round;
+    stroke-width    : 2.4;
+  }
+
+  & .tk-peak-float {
+    stroke-dasharray : 4 4;
+    stroke-width     : 2;
+  }
+
+  & .tk-peak-plate {
+    fill         : var(--tm-page);
+    stroke       : var(--tm-celadon);
+    stroke-width : 2;
+  }
+}

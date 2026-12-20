@@ -1,14 +1,14 @@
-import { inline }                      from '@tidemark/kit/chrome'
-import { tv }                          from 'tailwind-variants/lite'
+import { inline } from '@tidemark/kit/chrome'
+import { tv } from 'tailwind-variants/lite'
 import { type DefaultTheme, withBase } from 'vitepress'
-import type { VNode }                  from 'vue'
+import type { VNode } from 'vue'
 
-import { figures }                                    from '../../../lib/shared/common/listed.ts'
-import * as cabinet                                   from '../../../lib/shared/sandbox/cabinet.ts'
-import { blobOf, markOf, worded }                     from '../../../lib/shared/sandbox/fields.ts'
-import { type Replayed, findingsOf }                  from '../../../lib/shared/sandbox/replay.ts'
+import { figures } from '../../../lib/shared/common/listed.ts'
+import * as cabinet from '../../../lib/shared/sandbox/cabinet.ts'
+import { blobOf, markOf, worded } from '../../../lib/shared/sandbox/fields.ts'
+import { type Replayed, findingsOf } from '../../../lib/shared/sandbox/replay.ts'
 import { type Provenance, type Stamped, readingData } from '../../../lib/shared/sandbox/schemas.ts'
-import { chip, mark, sourced }                        from './pieces.tsx'
+import { chip, mark, sourced } from './pieces.tsx'
 
 /**
  * The glass's words: its rows sharing the cabinet's grid, so every word and
@@ -22,22 +22,22 @@ import { chip, mark, sourced }                        from './pieces.tsx'
  */
 const PARTS = tv({
   slots: {
-    at     : 'text-ink tabular-nums',
-    commit : [
+    at: 'text-ink tabular-nums',
+    commit: [
       'font-numerals text-13 font-500 text-link no-underline underline-offset-3',
       'hover:underline focus-visible:underline'
     ],
-    name : 'col-start-2 -col-end-1 m-0 border-0 p-0 text-24 leading-1.25 max-40:col-span-full',
-    page : [
+    name: 'col-start-2 -col-end-1 m-0 border-0 p-0 text-24/1.25 max-40:col-span-full',
+    page: [
       'text-link no-underline underline-offset-3 hover:underline focus-visible:underline',
       'max-40:col-start-2 max-40:-col-end-1 max-40:row-start-1 max-40:justify-self-end'
     ],
-    place  : 'col-span-full m-0 grid grid-cols-subgrid items-baseline caps leading-1.4 text-quiet max-40:gap-y-2',
-    row    : 'col-span-full m-0 grid grid-cols-subgrid items-baseline leading-1.55 max-40:gap-y-2',
-    says   : 'grow basis-240 text-15 text-ink',
-    values : 'col-start-2 -col-end-1 flex flex-wrap items-baseline gap-x-10 gap-y-6 max-40:col-span-full',
-    where  : 'max-40:col-span-full max-40:row-start-2',
-    word   : 'caps text-quiet max-40:col-span-full'
+    place: 'col-span-full m-0 grid grid-cols-subgrid items-baseline caps leading-1.4 text-quiet max-40:gap-y-2',
+    row: 'col-span-full m-0 grid grid-cols-subgrid items-baseline leading-1.55 max-40:gap-y-2',
+    says: 'grow basis-240 text-15 text-ink',
+    values: 'col-start-2 -col-end-1 flex flex-wrap items-baseline gap-x-10 gap-y-6 max-40:col-span-full',
+    where: 'max-40:col-span-full max-40:row-start-2',
+    word: 'caps text-quiet max-40:col-span-full'
   }
 })()
 
@@ -46,10 +46,10 @@ const PARTS = tv({
  * the cabinet holds, each page's title, and what the last replay found.
  */
 export interface Reading {
-  built    : Provenance
-  replayed : Replayed | null
-  titles   : ReadonlyMap<string, string>
-  visuals  : readonly Stamped[]
+  built: Provenance
+  replayed: Replayed | null
+  titles: ReadonlyMap<string, string>
+  visuals: readonly Stamped[]
 }
 
 /**
@@ -58,7 +58,9 @@ export interface Reading {
  */
 const row = (word: string, ...values: VNode[]): VNode => (
   <p class={PARTS.row()} data-row=''>
-    <span class={PARTS.word()} data-word=''>{word}</span>
+    <span class={PARTS.word()} data-word=''>
+      {word}
+    </span>
     <span class={PARTS.values()}>{values}</span>
   </p>
 )
@@ -68,15 +70,23 @@ const row = (word: string, ...values: VNode[]): VNode => (
  * chip carrying its source's mark, then the one release whose tars feed those
  * files, a chip under the word naming whether it is published.
  */
-const facts = (visual: Stamped, built: Provenance): VNode[] => worded(built, visual).map(([word, held]) => {
-  if (word === 'Commit') {
-    return row(word, ...held.map(each => <a class={PARTS.commit()} href={each.href} title={each.title}>{each.label}</a>))
-  }
-  if (word === 'Data') {
-    return row(word, ...visual.data.map(datum => chip(datum, 'file', blobOf(built, datum), sourced(markOf(datum)))))
-  }
-  return row(word, ...held.map(each => chip(each.label, 'release', each.href)))
-})
+const facts = (visual: Stamped, built: Provenance): VNode[] =>
+  worded(built, visual).map(([word, held]) => {
+    if (word === 'Commit') {
+      return row(
+        word,
+        ...held.map(each => (
+          <a class={PARTS.commit()} href={each.href} title={each.title}>
+            {each.label}
+          </a>
+        ))
+      )
+    }
+    if (word === 'Data') {
+      return row(word, ...visual.data.map(datum => chip(datum, 'file', blobOf(built, datum), sourced(markOf(datum)))))
+    }
+    return row(word, ...held.map(each => chip(each.label, 'release', each.href)))
+  })
 
 /**
  * What the glass names of a visual: its place among the cabinet's visuals and
@@ -92,12 +102,19 @@ export const readout = (visual: Stamped, { built, replayed, titles, visuals }: R
   <p class={PARTS.place()}>
     <span class={PARTS.at()} data-at=''>{`${figures(visuals.indexOf(visual) + 1)} of ${visuals.length}`}</span>
     <span class={PARTS.where()}>{cabinet.placeOf(visual, titles)}</span>
-    <a class={PARTS.page()} href={withBase(cabinet.routeOf(visual))}>On its page</a>
+    <a class={PARTS.page()} href={withBase(cabinet.routeOf(visual))}>
+      On its page
+    </a>
   </p>,
   <h2 class={PARTS.name()}>{cabinet.nameOf(visual, titles)}</h2>,
   ...facts(visual, built),
   ...findingsOf(visual, replayed).map(([word, found]) =>
-    row(word, chip(found.word, 'result', undefined, mark(found)), <span class={PARTS.says()}>{inline(found.says)}</span>))
+    row(
+      word,
+      chip(found.word, 'result', undefined, mark(found)),
+      <span class={PARTS.says()}>{inline(found.says)}</span>
+    )
+  )
 ]
 
 /**
@@ -109,9 +126,9 @@ export const readout = (visual: Stamped, { built, replayed, titles, visuals }: R
  */
 export function readingOf(theme: DefaultTheme.Config & { provenance: Provenance }, ready: Replayed | null): Reading {
   return {
-    built    : theme.provenance,
-    replayed : ready,
-    titles   : cabinet.titlesOf(theme.sidebar as DefaultTheme.SidebarMulti),
-    visuals  : readingData(theme.provenance.visuals)
+    built: theme.provenance,
+    replayed: ready,
+    titles: cabinet.titlesOf(theme.sidebar as DefaultTheme.SidebarMulti),
+    visuals: readingData(theme.provenance.visuals)
   }
 }

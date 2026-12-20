@@ -1,0 +1,43 @@
+/* The 2.0 talk's type beside the stage's: a figure in the display face, a caption in the mono face's
+   capitals, and a quiet line, each at the size the slide's grid is set for. */
+
+@utility tk-fig {
+  font-family          : var(--tm-font-display);
+  font-size            : 96px;
+  font-variant-numeric : lining-nums tabular-nums;
+  font-weight          : 400;
+  line-height          : 1;
+}
+
+@utility tk-fig-m {
+  @apply tk-fig;
+  font-size: 56px;
+}
+
+@utility tk-fig-s {
+  @apply tk-fig;
+  font-size: 36px;
+}
+
+@utility tk-cap {
+  @apply tk-label-ink;
+  font-size: 26px;
+}
+
+@utility tk-note {
+  fill        : var(--tm-quiet);
+  font-family : var(--vp-font-family-base);
+  font-size   : 26px;
+}
+
+@utility tk-is-celadon { fill: var(--tm-celadon-text); }
+
+@utility tk-is-apricot { fill: var(--tm-apricot-text); }
+
+@utility tk-is-ube { fill: var(--tm-ube-text); }
+
+@utility tk-is-toronto { fill: var(--tm-deep); }
+
+@utility tk-is-ink { fill: var(--tm-ink); }
+
+@utility tk-is-quiet { fill: var(--tm-quiet); }

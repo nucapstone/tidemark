@@ -1,0 +1,155 @@
+/* Slide 7 of the 2.0 talk, from a pass to one residual: a lens of the pass's samples, the tape's three
+   widgets drawn in pen strokes, and the record's dots, each in the hue of what it stands for. */
+
+@utility tk-residual {
+  & .tk-rs-pen {
+    fill            : none;
+    stroke-linecap  : round;
+    stroke-linejoin : round;
+    stroke-width    : 4;
+  }
+
+  & .tk-rs-thin { stroke-width: 2.5; }
+
+  & .tk-rs-thick { stroke-width: 6; }
+
+  & .tk-rs-bold { stroke-width: 5; }
+
+  & .tk-rs-ink-s { stroke: var(--tm-ink); }
+
+  & .tk-rs-quiet-s { stroke: var(--tm-quiet); }
+
+  & .tk-rs-apricot-s { stroke: var(--tm-apricot-text); }
+
+  & .tk-rs-celadon-s { stroke: var(--tm-celadon-text); }
+
+  & .tk-rs-toronto-s { stroke: var(--tm-deep); }
+
+  & .tk-rs-toronto-ink-s { stroke: var(--tm-deep); }
+
+  & .tk-rs-ghost {
+    stroke       : var(--tm-quiet);
+    stroke-width : 2.5;
+    opacity      : 0;
+  }
+
+  & .tk-rs-f-apricot { fill: var(--tm-apricot-text); }
+
+  & .tk-rs-f-celadon { fill: color-mix(in srgb, var(--tm-celadon-text) 55%, transparent); }
+
+  & .tk-rs-f-quiet { fill: var(--tm-quiet); }
+
+  & .tk-rs-f-toronto { fill: var(--tm-deep); }
+
+  & .tk-rs-s0 {
+    fill    : var(--tm-quiet);
+    opacity : var(--o0, 1);
+  }
+
+  & .tk-rs-s1 {
+    fill    : var(--tm-apricot-text);
+    opacity : var(--o1, 1);
+  }
+
+  & .tk-rs-s2 {
+    fill    : var(--tm-deep);
+    opacity : var(--o2, 1);
+  }
+
+  & .tk-rs-cover { fill: color-mix(in srgb, var(--tm-page) 78%, transparent); }
+
+  & .tk-rs-rim {
+    fill         : none;
+    stroke       : var(--tm-ink);
+    stroke-width : 3;
+  }
+
+  & .tk-rs-ring {
+    fill             : none;
+    stroke           : var(--tm-deep);
+    stroke-dasharray : 1;
+    stroke-width     : 3;
+  }
+
+  & .tk-rs-gauge {
+    fill         : var(--tm-ink);
+    stroke       : var(--tm-page);
+    stroke-width : 3;
+  }
+
+  & .tk-rs-land { fill: color-mix(in srgb, var(--tm-cashmere-deep) 45%, transparent); }
+
+  & .tk-rs-pool { fill: color-mix(in srgb, var(--tm-celadon-text) 40%, transparent); }
+
+  & .tk-rs-bench {
+    fill         : var(--tm-page);
+    stroke       : var(--tm-ink);
+    stroke-width : 3;
+  }
+
+  & .tk-rs-bead {
+    fill         : var(--tm-deep);
+    stroke       : var(--tm-page);
+    stroke-width : 3;
+  }
+
+  & .tk-rs-drop {
+    fill         : var(--tm-raised);
+    stroke       : var(--tm-ink);
+    stroke-width : 3;
+  }
+
+  & .tk-rs-h {
+    fill        : var(--tm-ink);
+    font-family : var(--tm-font-display);
+    font-size   : 28px;
+    font-style  : italic;
+  }
+
+  & .tk-rs-mean {
+    fill             : none;
+    stroke           : var(--tm-apricot-text);
+    stroke-dasharray : 8 6;
+    stroke-width     : 4;
+  }
+
+  & .tk-rs-median {
+    fill         : none;
+    stroke       : var(--tm-deep);
+    stroke-width : 4;
+  }
+
+  & .tk-rs-axis {
+    fill         : none;
+    stroke       : var(--tm-ink);
+    stroke-width : 2;
+  }
+
+  & .tk-rs-rule {
+    fill         : none;
+    stroke       : var(--tm-rule);
+    stroke-width : 1;
+  }
+
+  & .tk-rs-dot {
+    fill         : var(--tm-deep);
+    stroke       : var(--tm-page);
+    stroke-width : 1;
+  }
+
+  & .tk-rs-left {
+    fill         : var(--tm-page);
+    stroke       : var(--tm-ink);
+    stroke-width : 2;
+  }
+
+  & .tk-rs-curve {
+    fill         : none;
+    stroke       : var(--tm-deep);
+    stroke-width : 4;
+  }
+
+  & .tk-rs-wash { fill: color-mix(in srgb, var(--tm-toronto) 16%, transparent); }
+
+  & .tk-rs-wash-mid { fill: color-mix(in srgb, var(--tm-toronto) 34%, transparent); }
+}

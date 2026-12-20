@@ -6,7 +6,7 @@ and dates.
 """
 
 from common.midas    import line, written
-from common.services import Answered, Answering
+from common.services import Answering, reply
 from datetime        import UTC, date, datetime
 from numpy           import array, degrees
 from polars          import DataFrame
@@ -301,7 +301,7 @@ def test_fetch_writes_the_table_and_records_the_day_ngl_wrote_it(answering: Answ
     """
     answering(
         Fetched,
-        Answered(
+        reply(
             content = b"table",
             headers = {"Last-Modified": "Wed, 14 Oct 2026 04:55:19 GMT"}
         )
@@ -325,11 +325,11 @@ def test_fetching_again_keeps_the_table_unless_asked_to_refresh(answering: Answe
     """
     answering(
         Fetched,
-        Answered(
+        reply(
             content = b"old",
             headers = {"Last-Modified": "Wed, 07 Oct 2026 04:55:19 GMT"}
         ),
-        Answered(
+        reply(
             content = b"new",
             headers = {"Last-Modified": "Wed, 14 Oct 2026 04:55:19 GMT"}
         )
@@ -396,11 +396,11 @@ def test_a_table_lost_after_its_manifest_is_fetched_again(answering: Answering):
     """
     answering(
         Fetched,
-        Answered(
+        reply(
             content = b"old",
             headers = {"Last-Modified": "Wed, 07 Oct 2026 04:55:19 GMT"}
         ),
-        Answered(
+        reply(
             content = b"new",
             headers = {"Last-Modified": "Wed, 14 Oct 2026 04:55:19 GMT"}
         )
@@ -423,7 +423,7 @@ def test_a_table_recorded_from_another_address_is_fetched_again(answering: Answe
     """
     answering(
         Fetched,
-        Answered(
+        reply(
             content = b"new",
             headers = {"Last-Modified": "Wed, 14 Oct 2026 04:55:19 GMT"}
         )

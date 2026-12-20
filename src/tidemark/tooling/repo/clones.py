@@ -186,11 +186,10 @@ class Clone(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         """
         Links each folder `caches` names under the clone's `.cache/` to the
         checkout's folder it pairs with, so a step inside the clone reads
-        and fills the checkout's own, such as the packages `bun` keeps or
-        the files a seed downloads, creating each checkout folder where
-        it is missing. A folder the clone already holds in place of a link
-        moves to the checkout's place where that is missing, and is removed
-        otherwise.
+        and fills the checkout's own, such as the preview cards or the files
+        a seed downloads, creating each checkout folder where it is missing.
+        A folder the clone already holds in place of a link moves to the
+        checkout's place where that is missing, and is removed otherwise.
         """
         (self.path / ".cache").mkdir(exist_ok=True)
 

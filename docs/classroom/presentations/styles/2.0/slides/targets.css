@@ -1,0 +1,107 @@
+/* Slide 9 of the 2.0 talk, eight of seventeen targets within 5 cm: a target's mark in its region's
+   shape and hue, the chart's bands, and the callouts for the far four. */
+
+@utility tk-targets {
+  & .tk-tg-ring {
+    fill         : var(--tm-page);
+    stroke       : var(--tm-apricot);
+    stroke-width : 3;
+  }
+
+  & .tk-tg-touch {
+    fill   : none;
+    stroke : var(--hue);
+  }
+
+  & .tk-tg-disc { fill: var(--tm-toronto); }
+
+  & .tk-tg-wash { fill: color-mix(in srgb, var(--tm-toronto) 32%, transparent); }
+
+  & .tk-tg-miss {
+    fill             : none;
+    stroke           : var(--tm-apricot-text);
+    stroke-dasharray : var(--tm-dash-unknown);
+    stroke-width     : 2.2;
+  }
+
+  & .tk-tg-grid {
+    fill         : none;
+    stroke       : var(--tm-rule);
+    stroke-width : 1.2;
+  }
+
+  & .tk-tg-axis {
+    fill         : none;
+    stroke       : var(--tm-ink);
+    stroke-width : 2;
+  }
+
+  & .tk-tg-zero {
+    fill         : none;
+    stroke       : var(--tm-celadon);
+    stroke-width : 3;
+  }
+
+  & .tk-tg-tick {
+    fill         : var(--tm-quiet);
+    font-weight  : 400;
+    font-variant-numeric: tabular-nums;
+  }
+
+  & .tk-tg-band { fill: color-mix(in srgb, var(--tm-toronto) 10%, transparent); }
+
+  & .tk-tg-edge {
+    fill             : none;
+    stroke           : var(--tm-toronto);
+    stroke-dasharray : 8 6;
+    stroke-width     : 2;
+  }
+
+  & .tk-tg-square { fill: color-mix(in srgb, var(--tm-toronto) 16%, transparent); }
+
+  & .tk-tg-pen {
+    fill         : none;
+    stroke       : var(--tm-toronto);
+    stroke-width : 3;
+  }
+
+  & .tk-tg-lead {
+    fill           : none;
+    stroke         : var(--tm-toronto);
+    stroke-linecap : round;
+    stroke-width   : 3;
+  }
+
+  & .tk-tg-ripple {
+    fill         : none;
+    stroke       : var(--tm-toronto);
+    stroke-width : 2;
+  }
+
+  & .tk-tg-leader {
+    fill           : none;
+    stroke         : var(--tm-quiet);
+    stroke-linecap : round;
+    stroke-width   : 1.4;
+  }
+
+  & .tk-tg-chip { fill: var(--tm-page); }
+
+  & .tk-tg-tint { fill: color-mix(in srgb, var(--tm-apricot) var(--tint), transparent); }
+
+  & .tk-tg-name {
+    fill           : var(--tm-ink);
+    font-family    : var(--vp-font-family-mono);
+    font-size      : 15px;
+    font-weight    : 500;
+    letter-spacing : 0.12em;
+  }
+
+  & .tk-tg-off {
+    fill                 : var(--tm-apricot-text);
+    font-family          : var(--vp-font-family-mono);
+    font-size            : 26px;
+    font-variant-numeric : tabular-nums;
+    font-weight          : 700;
+  }
+}

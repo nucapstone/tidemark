@@ -9,7 +9,7 @@ points of every line, and the pieces a long segment is split into.
 """
 
 from common.coast    import SHORE, WEST, archived, ranged
-from common.services import Answered, Answering
+from common.services import Answering, reply
 from datetime        import date
 from io              import BytesIO
 from numpy           import arcsin, array, concatenate, cos, full_like, linspace, radians, sin, zeros
@@ -17,7 +17,7 @@ from numpy.random    import default_rng
 from polars          import DataFrame
 from pyproj          import Geod
 from pytest          import approx, mark, param, raises
-from requests        import HTTPError
+from requests        import HTTPError, Response
 from zipfile         import ZipFile
 
 from tidemark.analysis.geodesy.coast   import Coastline, Segments
@@ -28,7 +28,6 @@ from tidemark.sources.swot.frames      import SampleSchema
 from tidemark.sources.swot.schemas     import Reach
 
 pytestmark = mark.usefixtures("shelved")
-
 # `CORNER` and `SIDE` place a corner west of Bar Harbor and the length in
 # degrees of each line meeting there, and `NEWER` is the archive of `SHORE` a
 # day after the one `archived` states by default.
@@ -74,7 +73,7 @@ def test_a_fetch_writes_the_cut_beside_the_request_that_filled_it(answering: Ans
     the day of the data, and keeps nothing of the archive.
     """
     coastline = Coastline.over()
-    answering(Fetched, Answered(content=archived(SHORE)))
+    answering(Fetched, reply(content=archived(SHORE)))
 
     assert coastline.fetch()
     assert [call["url"] for call in answering.calls(Fetched)] == [coastline.address]
@@ -92,7 +91,7 @@ def test_fetching_again_keeps_the_cut_without_a_request(answering: Answering):
     wrote without a request, whatever day its data were taken on.
     """
     coastline = Coastline.over()
-    answering(Fetched, Answered(content=archived(SHORE)))
+    answering(Fetched, reply(content=archived(SHORE)))
     coastline.fetch()
 
     assert not coastline.fetch()
@@ -104,19 +103,19 @@ def test_fetching_again_keeps_the_cut_without_a_request(answering: Answering):
     [
         param([ranged(archived(SHORE))], False, date(2026, 10, 31), id="unchanged"),
         param(
-            [ranged(NEWER), Answered(content=NEWER)],
+            [ranged(NEWER), reply(content=NEWER)],
             True,
             date(2026, 11, 1),
             id = "newer"
         ),
         param(
-            [ranged(NEWER, len(NEWER) // 2), ranged(NEWER), Answered(content=NEWER)],
+            [ranged(NEWER, len(NEWER) // 2), ranged(NEWER), reply(content=NEWER)],
             True,
             date(2026, 11, 1),
             id = "readme before the end"
         ),
         param(
-            [Answered(content=NEWER), Answered(content=NEWER)],
+            [reply(content=NEWER), reply(content=NEWER)],
             True,
             date(2026, 11, 1),
             id = "ranges ignored"
@@ -126,7 +125,7 @@ def test_fetching_again_keeps_the_cut_without_a_request(answering: Answering):
 @mark.usefixtures("data")
 def test_a_refresh_downloads_only_where_the_readme_states_another_day(
     answering  : Answering,
-    answers    : list[Answered],
+    answers    : list[Response],
     downloaded : bool,
     published  : date
 ):
@@ -138,7 +137,7 @@ def test_a_refresh_downloads_only_where_the_readme_states_another_day(
     where the server answers with the whole archive rather than the range.
     """
     coastline = Coastline.over()
-    answering(Fetched, Answered(content=archived(SHORE)), *answers)
+    answering(Fetched, reply(content=archived(SHORE)), *answers)
     coastline.fetch()
 
     assert coastline.fetch(refresh=True) is downloaded
@@ -153,7 +152,7 @@ def test_a_refused_fetch_writes_no_cut(answering: Answering):
     directory is readied, so a later fetch downloads the archive again.
     """
     coastline = Coastline.over()
-    answering(Fetched, Answered(reason="Not Found", status_code=404))
+    answering(Fetched, reply(reason="Not Found", status_code=404))
 
     with raises(HTTPError):
         coastline.fetch()

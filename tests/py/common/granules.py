@@ -13,7 +13,7 @@ plan `plan_of` builds, keeps a pass through `parted` as a fetch does, and
 writes a part again under its name holding other bytes through `rewritten`.
 """
 from collections.abc    import Iterable, Iterator, Sequence
-from common.services    import Answered
+from common.services    import reply
 from concurrent.futures import Executor
 from datetime           import datetime, timedelta
 from functools          import cache
@@ -21,6 +21,7 @@ from netCDF4            import Dataset as File
 from numpy              import arange, array, full, int32, nan
 from pathlib            import Path
 from re                 import findall
+from requests           import Response
 from xarray             import DataArray, DataTree, Dataset, open_datatree
 
 from tidemark.analysis.geodesy.sphere  import Position
@@ -192,7 +193,7 @@ class Service:
         params  : dict[str, str] | None = None,
         stream  : bool       = False,
         timeout : int | None = None
-    ) -> Answered:
+    ) -> Response:
         """
         Answers the request for `url`, whose last part names the pass's stem
         beside `.dmr` or `.dap.nc4`, with the constraint `params` carries.
@@ -207,9 +208,9 @@ class Service:
         if stem in self.failing:
             raise ConnectionError(f"the request for {stem} failed")
         if stem in self.missing:
-            return Answered(status_code=404, url=url)
+            return reply(status_code=404, url=url)
 
-        return Answered(content=self.answer(constraint, stem, suffix))
+        return reply(content=self.answer(constraint, stem, suffix))
 
 
 def around() -> Subset:

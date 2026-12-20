@@ -7,7 +7,6 @@ lines a drift comparison reports.
 from collections.abc import Callable, Iterator
 from common.series   import saved_levels, utc, whole_month
 from common.services     import (
-    Answered,
     Answering,
     CAMP_ELLIS,
     coops_listing,
@@ -15,6 +14,7 @@ from common.services     import (
     coops_station,
     erddap_dataset,
     erddap_info,
+    reply,
     usgs_feature,
     vdatum_answer
 )
@@ -1033,7 +1033,7 @@ def test_assembled_names_the_one_usgs_location_each_usgs_gauge_reads(
     notice naming what it found.
     """
     answering(ErddapVariables, erddap_info())
-    answering(UsgsLocations, Answered(body={"features": features}))
+    answering(UsgsLocations, reply(body={"features": features}))
     publishing(erddap_dataset("USGS_tide_Gardiner_ME", "Gardiner, ME USGS"))
     built = Catalog.assembled()
 
@@ -1056,7 +1056,7 @@ def test_assembled_carries_an_unsurveyed_usgs_altitude_as_the_gauges_offset(
     answering(ErddapVariables, erddap_info())
     answering(
         UsgsLocations,
-        Answered(
+        reply(
             body = {"features": [usgs_feature(**CAMP_ELLIS)]}
         )
     )

@@ -5,7 +5,7 @@ reads as empty, and the tolerance a mark's order and class carry.
 """
 
 from common.granules import BAR_HARBOR
-from common.services import Answered, Answering, ngs_mark, vdatum_answer
+from common.services import Answering, ngs_mark, reply, vdatum_answer
 from pytest          import approx, mark, param
 
 from tidemark.analysis.geodesy.datums  import Datum
@@ -61,7 +61,7 @@ def test_ngs_marks_asks_for_every_pid_in_one_request_and_keys_the_tolerated_ones
     """
     answering(
         NgsMarks,
-        Answered(
+        reply(
             body = [ngs_mark(), ngs_mark("AI8315", height="3.276", vertical_class="1")]
         )
     )
