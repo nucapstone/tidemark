@@ -26,12 +26,13 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack
 from earthaccess.auth   import netrc_path
 from fcntl              import LOCK_EX, flock
-from functools          import partial
+from functools          import partial, reduce
 from hashlib            import sha256
 from inspect            import getattr_static
 from logging            import lastResort
 from loguru             import logger
 from netrc              import netrc
+from operator           import add
 from pathlib            import Path
 from pickle             import dumps, loads
 from pydantic           import BaseModel
@@ -45,7 +46,6 @@ from syrupy.assertion  import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from tempfile      import mkdtemp
 from threading     import Barrier, BrokenBarrierError
-from time          import monotonic
 from time_machine  import TimeMachineFixture
 from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
@@ -949,20 +949,23 @@ def typed(request: FixtureRequest) -> Iterator[MagicMock]:
 
 
 @fixture
-def waited(monkeypatch: MonkeyPatch) -> list[float]:
+def waited(monkeypatch: MonkeyPatch, request: FixtureRequest) -> list[float]:
     """
     Records each wait a refused request would sleep through before it is
     sent again in place of sleeping, on a clock every pace reads that moves
-    on by each wait recorded, so a host reopens once its wait is recorded.
+    on by each wait recorded, starting at zero or the instant the case
+    supplies through an indirect parameter.
 
     Returns:
         The waits in the order they were drawn, in seconds.
     """
     waits: list[float] = []
-    started            = monotonic()
+    started            = getattr(request, "param", 0.0)
     monkeypatch.setattr(Fetched.patience, "sleep", waits.append)
     monkeypatch.setattr(OciPuller.patience, "sleep", waits.append)
-    monkeypatch.setattr(pacing, "monotonic", lambda: started + sum(waits))
+    # Add each wait to the previous instant, as Pace does. Summing the waits
+    # first can round down and leave the frozen clock short of the deadline.
+    monkeypatch.setattr(pacing, "monotonic", lambda: reduce(add, waits, started))
 
     return waits
 
