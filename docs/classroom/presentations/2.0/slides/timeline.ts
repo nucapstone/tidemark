@@ -11,8 +11,8 @@ import type { Scene } from '../../beats/scene.ts'
  * A slide's recording: the second each beat opens at and the second it ends.
  */
 export interface Recording {
-  starts : readonly number[]
-  total  : number
+  starts: readonly number[]
+  total: number
 }
 
 /**
@@ -26,12 +26,12 @@ export type Ease = (share: number) => number
  * and easing into its end.
  */
 export const EASE = {
-  in     : (u: number): number => clamp(u) ** 2,
-  inOut  : cubicInOut,
-  line   : (u: number): number => clamp(u),
-  out    : cubicOut,
-  pen    : (u: number): number => 1 - (1 - clamp(u)) ** 1.7,
-  spring : (u: number): number => u >= 1 ? 1 : 1 - Math.exp(-6 * clamp(u)) * Math.cos(10.5 * clamp(u))
+  in: (u: number): number => clamp(u) ** 2,
+  inOut: cubicInOut,
+  line: (u: number): number => clamp(u),
+  out: cubicOut,
+  pen: (u: number): number => 1 - (1 - clamp(u)) ** 1.7,
+  spring: (u: number): number => (u >= 1 ? 1 : 1 - Math.exp(-6 * clamp(u)) * Math.cos(10.5 * clamp(u)))
 } as const satisfies Record<string, Ease>
 
 /**
@@ -47,13 +47,17 @@ export const run = (now: number, from: number, length: number, ease: Ease = EASE
  * A move runs from the value the move before it ended on, whether or not that
  * move had finished.
  */
-export function steps(now: number, start: number, moves: readonly (readonly [number, number, number, Ease?])[]): number {
+export function steps(
+  now: number,
+  start: number,
+  moves: readonly (readonly [number, number, number, Ease?])[]
+): number {
   let value = start
-  let from  = start
+  let from = start
   for (const [at, length, to, ease] of moves) {
     if (now < at) break
     value = lerp(from, to, run(now, at, length, ease))
-    from  = to
+    from = to
   }
   return value
 }
@@ -68,7 +72,7 @@ export function clock(recording: Recording): (sc: Scene) => number {
     const { beat } = sc
     if (beat < 0) return 0
     const start = recording.starts[beat] ?? 0
-    const end   = recording.starts[beat + 1] ?? recording.total
+    const end = recording.starts[beat + 1] ?? recording.total
     return Math.min(start + sc.p(beat, 1e4, 0, share => share) * 1e4, end)
   }
 }

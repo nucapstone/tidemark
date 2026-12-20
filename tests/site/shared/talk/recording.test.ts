@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { RECORDING }  from '../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import * as recording from '../../../../docs/.vitepress/lib/shared/talk/recording.ts'
 
 const STARTS = [0, 30.8, 79.4, 108.85, 147.2, 199.17, 237.5, 282.75, 328.16, 381.94, 436.21, 491.31, 559.32]
-const BEATS  = [3, 4, 5, 5, 4, 4, 5, 4, 5, 6, 5, 4, 3]
+const BEATS = [3, 4, 5, 5, 4, 4, 5, 4, 5, 6, 5, 4, 3]
 
 describe('the 2.0 recording', () => {
   it('times the thirteen chapters and all their beats within the edited master', () => {
@@ -26,7 +26,7 @@ describe('the 2.0 recording', () => {
 
   it('ends the caption and spoken line when each voice falls silent', () => {
     const { lines, voices } = RECORDING
-    const captions          = recording.captions(RECORDING)
+    const captions = recording.captions(RECORDING)
     expect(voices).toHaveLength(13)
     expect(captions.every(({ at, end }) => end > at)).toBe(true)
     for (const [, end] of voices!) {
@@ -42,18 +42,24 @@ describe('the 2.0 recording', () => {
   })
 })
 
-const SLIDES = [[0, 2, 4], [6, 8]]
-const MADE   = {
-  duration : 10,
-  file     : 'x.webm',
-  lines    : [{ at: 0, words: 'One <b> & two' }, { at: 5.25, words: 'Three' }],
-  release  : '1.0.0',
-  sha256   : '0'.repeat(64),
-  slides   : SLIDES,
-  talk     : '1.0'
+const SLIDES = [
+  [0, 2, 4],
+  [6, 8]
+]
+const MADE = {
+  duration: 10,
+  file: 'x.webm',
+  lines: [
+    { at: 0, words: 'One <b> & two' },
+    { at: 5.25, words: 'Three' }
+  ],
+  release: '1.0.0',
+  sha256: '0'.repeat(64),
+  slides: SLIDES,
+  talk: '1.0'
 }
 
-describe('the recording\'s moments', () => {
+describe("the recording's moments", () => {
   it.each([
     [0, 0, 0],
     [3.9, 0, 1],
@@ -61,7 +67,7 @@ describe('the recording\'s moments', () => {
     [5.99, 0, 2],
     [6, 1, 0],
     [9, 1, 1]
-  ])('stands at slide %#\'s place for %f seconds', (seconds, slide, beat) => {
+  ])("stands at slide %#'s place for %f seconds", (seconds, slide, beat) => {
     expect(recording.stopAt(SLIDES, seconds)).toStrictEqual({ beat, slide })
   })
 
@@ -69,8 +75,22 @@ describe('the recording\'s moments', () => {
     expect(recording.stopAt([[1, 2]], 0.5)).toStrictEqual({ beat: 0, slide: 0 })
   })
 
-  it.each([[0.5, -1], [1, 0], [2.9, 0], [3, 1], [99, 1]])('puts second %f on line %i', (seconds, index) => {
-    expect(recording.lineAt([{ at: 1, words: 'a' }, { at: 3, words: 'b' }], seconds)).toBe(index)
+  it.each([
+    [0.5, -1],
+    [1, 0],
+    [2.9, 0],
+    [3, 1],
+    [99, 1]
+  ])('puts second %f on line %i', (seconds, index) => {
+    expect(
+      recording.lineAt(
+        [
+          { at: 1, words: 'a' },
+          { at: 3, words: 'b' }
+        ],
+        seconds
+      )
+    ).toBe(index)
   })
 })
 
@@ -85,11 +105,15 @@ describe('the address of a moment', () => {
     expect(recording.heldIn(recording.addressOf(seconds))).toBe(seconds)
   })
 
-  it.each([['#t=83.5', 83.5], ['#t=6', 6], ['#t=', undefined], ['#t=-1', undefined], ['#other', undefined]])(
-    'reads %s as %s', (hash, seconds) => {
-      expect(recording.heldIn(hash)).toBe(seconds)
-    }
-  )
+  it.each([
+    ['#t=83.5', 83.5],
+    ['#t=6', 6],
+    ['#t=', undefined],
+    ['#t=-1', undefined],
+    ['#other', undefined]
+  ])('reads %s as %s', (hash, seconds) => {
+    expect(recording.heldIn(hash)).toBe(seconds)
+  })
 })
 
 describe('the WebVTT tracks', () => {
@@ -107,7 +131,10 @@ describe('the WebVTT tracks', () => {
   })
 
   it('sets a caption for each line of the transcript to the next line, the last to the end', () => {
-    expect(recording.captions(MADE).map(({ at, end }) => [at, end])).toStrictEqual([[0, 5.25], [5.25, 10]])
+    expect(recording.captions(MADE).map(({ at, end }) => [at, end])).toStrictEqual([
+      [0, 5.25],
+      [5.25, 10]
+    ])
   })
 
   it('writes the file with its cues numbered and their text escaped onto one line', () => {
@@ -132,8 +159,14 @@ describe('the inputs against their talk', () => {
   it('names each way the inputs disagree with the talk', () => {
     const wrong = {
       ...MADE,
-      lines  : [{ at: 6, words: '' }, { at: 5, words: 'x' }],
-      slides : [[0, 2], [2, 12]]
+      lines: [
+        { at: 6, words: '' },
+        { at: 5, words: 'x' }
+      ],
+      slides: [
+        [0, 2],
+        [2, 12]
+      ]
     }
     expect(recording.problems(wrong, [3, 2, 1])).toStrictEqual([
       '2 slides are timed where the talk holds 3',

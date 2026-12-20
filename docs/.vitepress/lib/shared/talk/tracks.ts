@@ -13,6 +13,6 @@ export const TALK_SHEET = `${FOLDER}/talk.css`
  * Where the site serves each WebVTT track of the recording, from its base.
  */
 export const TRACKS = {
-  captions : `${FOLDER}/captions.vtt`,
-  chapters : `${FOLDER}/chapters.vtt`
+  captions: `${FOLDER}/captions.vtt`,
+  chapters: `${FOLDER}/chapters.vtt`
 } as const

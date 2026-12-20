@@ -23,33 +23,52 @@ export const REGIONS = [
  * median anchor offset, the region it lies in, and where it stands.
  */
 export interface Target {
-  both      : boolean
-  far       : boolean
-  inOff     : boolean
-  latitude  : number
-  longitude : number
-  mad       : number
-  miss      : number
-  name      : string
-  off       : number
-  region    : 0 | 1 | 2
+  both: boolean
+  far: boolean
+  inOff: boolean
+  latitude: number
+  longitude: number
+  mad: number
+  miss: number
+  name: string
+  off: number
+  region: 0 | 1 | 2
 }
 
 const ROWS = [
-  ['Apprenticeshop', 4.3, 3.9, 1, -69.1079, 44.1075], ['Cape Neddick', 2.9, 3.1, 0, -70.6053, 43.1888],
-  ['Chebeague Island', 0.5, 4.3, 0, -70.1265, 43.7163], ['East Boothbay', 10.4, 3.6, 1, -69.5837, 43.8651],
-  ['Boothbay Harbor', 1.3, 3, 1, -69.64, 43.8423], ['Fore River', -5.3, 6.7, 0, -70.31, 43.6614],
-  ['Fort Popham', -0.8, 4.4, 1, -69.7849, 43.755], ['Jordan’s Pier', -71.3, 3.7, 2, -67.8558, 44.5131],
-  ['Kennebunkport', -2.1, 3.2, 0, -70.4733, 43.3496], ['Lindsey Brook', -254.7, 77.1, 1, -69.10987, 44.10536],
-  ['Machias radar', 5.6, 9.3, 2, -67.4496, 44.7195], ['Machias ultrasonic', 3.9, 6.7, 2, -67.4496, 44.7195],
-  ['Bath', 4.1, 14.8, 1, -69.8148, 43.8943], ['Port Clyde', 0.5, 3.4, 1, -69.2603, 43.9286],
-  ['Rockland Landing', 4.5, 2.3, 1, -69.10706, 44.10041], ['Stonington', -78.8, 3.6, 2, -68.6629, 44.154],
+  ['Apprenticeshop', 4.3, 3.9, 1, -69.1079, 44.1075],
+  ['Cape Neddick', 2.9, 3.1, 0, -70.6053, 43.1888],
+  ['Chebeague Island', 0.5, 4.3, 0, -70.1265, 43.7163],
+  ['East Boothbay', 10.4, 3.6, 1, -69.5837, 43.8651],
+  ['Boothbay Harbor', 1.3, 3, 1, -69.64, 43.8423],
+  ['Fore River', -5.3, 6.7, 0, -70.31, 43.6614],
+  ['Fort Popham', -0.8, 4.4, 1, -69.7849, 43.755],
+  ['Jordan’s Pier', -71.3, 3.7, 2, -67.8558, 44.5131],
+  ['Kennebunkport', -2.1, 3.2, 0, -70.4733, 43.3496],
+  ['Lindsey Brook', -254.7, 77.1, 1, -69.10987, 44.10536],
+  ['Machias radar', 5.6, 9.3, 2, -67.4496, 44.7195],
+  ['Machias ultrasonic', 3.9, 6.7, 2, -67.4496, 44.7195],
+  ['Bath', 4.1, 14.8, 1, -69.8148, 43.8943],
+  ['Port Clyde', 0.5, 3.4, 1, -69.2603, 43.9286],
+  ['Rockland Landing', 4.5, 2.3, 1, -69.10706, 44.10041],
+  ['Stonington', -78.8, 3.6, 2, -68.6629, 44.154],
   ['Jonesport', -47.3, 4.7, 2, -67.595, 44.531]
 ] as const
 
 export const TARGETS: readonly Target[] = ROWS.map(([name, off, mad, region, longitude, latitude]) => {
   const inOff = Math.abs(off) <= 5
-  return { both: inOff && mad <= 5, far: Math.abs(off) > 20, inOff, latitude, longitude, mad, miss: Math.abs(off), name, off, region }
+  return {
+    both: inOff && mad <= 5,
+    far: Math.abs(off) > 20,
+    inOff,
+    latitude,
+    longitude,
+    mad,
+    miss: Math.abs(off),
+    name,
+    off,
+    region
+  }
 })
 
 /**
@@ -68,7 +87,12 @@ export function view(z: number) {
   const top = 16.15 * (80 / 16.15) ** z
   const kx = (PLOT.right - PLOT.left) / (HALF - lo)
   const ky = (PLOT.base - PLOT.top) / top
-  return { kx, ky, sx: (v: number): number => PLOT.right - (HALF - v) * kx, sy: (m: number): number => PLOT.base - m * ky }
+  return {
+    kx,
+    ky,
+    sx: (v: number): number => PLOT.right - (HALF - v) * kx,
+    sy: (m: number): number => PLOT.base - m * ky
+  }
 }
 
 export type View = ReturnType<typeof view>

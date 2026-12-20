@@ -5,16 +5,16 @@
  * parts into a strip for each, with the 5 cm band round the median of their
  * medians, and the reading slides by that median onto the agency's zero.
  */
-import type { Slide }                from '../../beats/scene.ts'
-import { heading }                   from '../../stage/type.ts'
-import { fx, rise }                  from './motion.ts'
-import { EASE, clock, run }          from './timeline.ts'
-import { bridge }                    from './yardstick-bridge.ts'
-import { chart }                     from './yardstick-chart.ts'
-import { coast }                     from './yardstick-coast.ts'
-import { OFFSET, type View }         from './yardstick-data.ts'
-import { clipOf, dots }              from './yardstick-dots.ts'
-import { RECORDING, SAID }           from './yardstick-said.ts'
+import type { Slide } from '../../beats/scene.ts'
+import { heading } from '../../stage/type.ts'
+import { fx, rise } from './motion.ts'
+import { EASE, clock, run } from './timeline.ts'
+import { bridge } from './yardstick-bridge.ts'
+import { chart } from './yardstick-chart.ts'
+import { coast } from './yardstick-coast.ts'
+import { OFFSET, type View } from './yardstick-data.ts'
+import { clipOf, dots } from './yardstick-dots.ts'
+import { RECORDING, SAID } from './yardstick-said.ts'
 
 /**
  * The claim under the chart each beat makes, with the second it comes in and
@@ -31,29 +31,29 @@ const CLAIMS = [
  * yardstick.
  */
 export const YARDSTICK: Slide = {
-  beats : ['The anchors', 'The median', 'The band', 'The yardstick'],
-  cls   : 'tk-yardstick',
-  name  : 'A small, steady offset',
+  beats: ['The anchors', 'The median', 'The band', 'The yardstick'],
+  cls: 'tk-yardstick',
+  name: 'A small, steady offset',
 
   draw(sc) {
-    const read   = clock(RECORDING)
-    const out    = SAID.anchors - 1.3
-    const shore  = coast(sc, out)
+    const read = clock(RECORDING)
+    const out = SAID.anchors - 1.3
+    const shore = coast(sc, out)
     heading(sc, 'RESULT 1', 'A small, steady offset')
-    const first  = bridge(sc, sc.svg, out, shore.at)
-    const world  = sc.g()
-    const under  = sc.g({}, world)
+    const first = bridge(sc, sc.svg, out, shore.at)
+    const world = sc.g()
+    const under = sc.g({}, world)
     const layers = { over: sc.g({}, world), under }
-    const axis   = chart(sc, sc.svg, layers)
-    const swarm  = dots(sc, layers.under, shore.origins)
-    const clip   = clipOf(sc)
-    const lines  = CLAIMS.map(([words]) => sc.text(80, 838, words, 'tk-lede tk-is-ink', { opacity: 0 }))
+    const axis = chart(sc, sc.svg, layers)
+    const swarm = dots(sc, layers.under, shore.origins)
+    const clip = clipOf(sc)
+    const lines = CLAIMS.map(([words]) => sc.text(80, 838, words, 'tk-lede tk-is-ink', { opacity: 0 }))
     sc.tick(s => {
-      const now  = read(s)
+      const now = read(s)
       const view: View = {
-        part : run(now, SAID.within - 0.5, 1.3, EASE.spring),
-        sh   : OFFSET * run(now, SAID.those, 1.4, EASE.spring),
-        z    : run(now, SAID.each + 0.45, 1.6, EASE.line)
+        part: run(now, SAID.within - 0.5, 1.3, EASE.spring),
+        sh: OFFSET * run(now, SAID.those, 1.4, EASE.spring),
+        z: run(now, SAID.each + 0.45, 1.6, EASE.line)
       }
       shore.paint(now)
       first.paint(now)

@@ -1,7 +1,7 @@
-import { SLIDES }                       from '../../../../classroom/presentations/2.0/talk/slides.ts'
-import { PORTRAITS, type Speaker }        from '../../../../classroom/presentations/corner/portraits.ts'
-import { RECORDING }                      from '../../../lib/shared/talk/recorded.ts'
-import { type Stop, captions, chapters, stopAt }    from '../../../lib/shared/talk/recording.ts'
+import { SLIDES } from '../../../../classroom/presentations/2.0/talk/slides.ts'
+import { PORTRAITS, type Speaker } from '../../../../classroom/presentations/corner/portraits.ts'
+import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
+import { type Stop, captions, chapters, stopAt } from '../../../lib/shared/talk/recording.ts'
 
 export { PORTRAITS }
 export type { Speaker }
@@ -15,10 +15,10 @@ export const DURATION = RECORDING.duration
  * Each speaker's display name and palette hue class suffix, matching the team's
  * hues across the site.
  */
-export const PEOPLE: Readonly<Record<Speaker, { hue: 'apricot' | 'celadon' | 'ube', name: string }>> = {
-  emma   : { hue: 'celadon', name: 'Emma' },
-  james  : { hue: 'apricot', name: 'James' },
-  kaylee : { hue: 'ube', name: 'Kaylee' }
+export const PEOPLE: Readonly<Record<Speaker, { hue: 'apricot' | 'celadon' | 'ube'; name: string }>> = {
+  emma: { hue: 'celadon', name: 'Emma' },
+  james: { hue: 'apricot', name: 'James' },
+  kaylee: { hue: 'ube', name: 'Kaylee' }
 }
 
 /**
@@ -49,11 +49,11 @@ type SpokenLine = (typeof LINES)[number]
  * the recording, its display name, and the transcript lines spoken during it.
  */
 export interface Beat {
-  readonly at       : number
-  readonly globalAt : number
-  readonly index    : number
-  readonly lines    : readonly SpokenLine[]
-  readonly name     : string
+  readonly at: number
+  readonly globalAt: number
+  readonly index: number
+  readonly lines: readonly SpokenLine[]
+  readonly name: string
 }
 
 /**
@@ -61,16 +61,16 @@ export interface Beat {
  * transcript lines.
  */
 export interface Chapter {
-  readonly at        : number
-  readonly beats     : readonly Beat[]
-  readonly by        : string
-  readonly end       : number
-  readonly lines     : readonly SpokenLine[]
-  readonly n         : number
-  readonly seconds   : number
-  readonly slideName : string
-  readonly speaker   : Speaker
-  readonly title     : string
+  readonly at: number
+  readonly beats: readonly Beat[]
+  readonly by: string
+  readonly end: number
+  readonly lines: readonly SpokenLine[]
+  readonly n: number
+  readonly seconds: number
+  readonly slideName: string
+  readonly speaker: Speaker
+  readonly title: string
 }
 
 /**
@@ -78,26 +78,26 @@ export interface Chapter {
  */
 export const CHAPTERS: readonly Chapter[] = chapters(RECORDING, NAMES).map(({ at, end, text }, index) => {
   const { slide, speaker } = SLIDES[index]!
-  const who                = speaker as Speaker
-  const starts             = RECORDING.slides[index]!
-  const beats: Beat[]      = slide.beats.map((name, beatIndex) => {
-    const from  = starts[beatIndex] ?? at
-    const to    = starts[beatIndex + 1] ?? end
+  const who = speaker as Speaker
+  const starts = RECORDING.slides[index]!
+  const beats: Beat[] = slide.beats.map((name, beatIndex) => {
+    const from = starts[beatIndex] ?? at
+    const to = starts[beatIndex + 1] ?? end
     // A single spoken line can span more than one visual beat.
     const lines = LINES.filter(line => line.at < to && line.end > from)
     return { at: from - at, globalAt: from, index: beatIndex, lines, name }
   })
   return {
-    at        : at,
-    beats     : beats,
-    by        : PEOPLE[who].name,
-    end       : end,
-    lines     : LINES.filter(line => line.at >= at && line.at < end),
-    n         : index + 1,
-    seconds   : end - at,
-    slideName : text,
-    speaker   : who,
-    title     : `${index + 1}. ${text}`
+    at: at,
+    beats: beats,
+    by: PEOPLE[who].name,
+    end: end,
+    lines: LINES.filter(line => line.at >= at && line.at < end),
+    n: index + 1,
+    seconds: end - at,
+    slideName: text,
+    speaker: who,
+    title: `${index + 1}. ${text}`
   }
 })
 
@@ -105,7 +105,8 @@ export const CHAPTERS: readonly Chapter[] = chapters(RECORDING, NAMES).map(({ at
  * Every stop of the talk in order, each beat of each slide.
  */
 export const STOPS: readonly Stop[] = SLIDES.flatMap(({ slide }, index) =>
-  slide.beats.map((_, beat) => ({ beat, slide: index })))
+  slide.beats.map((_, beat) => ({ beat, slide: index }))
+)
 
 /**
  * The position of `stop` among the talk's stops.
@@ -138,9 +139,9 @@ export const beatSpan = (chapter: Chapter, beatIndex: number): number =>
 /**
  * Resolves a recording timestamp in seconds to its clamped time, stop, and chapter.
  */
-export function positionAtTime(seconds: number): { chapter: Chapter, clamped: number, stop: Stop } {
+export function positionAtTime(seconds: number): { chapter: Chapter; clamped: number; stop: Stop } {
   const clamped = Math.max(0, Math.min(DURATION - 0.01, seconds))
-  const stop    = stopAt(RECORDING.slides, clamped)
+  const stop = stopAt(RECORDING.slides, clamped)
   return { chapter: CHAPTERS[stop.slide]!, clamped, stop }
 }
 
@@ -158,14 +159,14 @@ export const ratio = (value: number): string => String(Math.round(value * 10_000
  */
 export function localTime({ beat, slide }: Stop, seconds?: number): number {
   const { recording, rest = 0 } = SLIDES[slide]!
-  const from                    = recording.starts[beat]!
-  const to                      = recording.starts[beat + 1] ?? recording.total
+  const from = recording.starts[beat]!
+  const to = recording.starts[beat + 1] ?? recording.total
   if (seconds === undefined) return to
   const starts = RECORDING.slides[slide]!
-  const voice  = RECORDING.voices?.[slide]
-  const at     = beat === 0 && voice ? voice[0]! : starts[beat]!
-  const end    = starts[beat + 1] ?? voice?.[1] ?? RECORDING.slides[slide + 1]?.[0] ?? RECORDING.duration
-  const share  = Math.min(1, Math.max(0, (seconds - at) / (end - at)))
-  const hold   = beat === starts.length - 1 ? rest : 0
+  const voice = RECORDING.voices?.[slide]
+  const at = beat === 0 && voice ? voice[0]! : starts[beat]!
+  const end = starts[beat + 1] ?? voice?.[1] ?? RECORDING.slides[slide + 1]?.[0] ?? RECORDING.duration
+  const share = Math.min(1, Math.max(0, (seconds - at) / (end - at)))
+  const hold = beat === starts.length - 1 ? rest : 0
   return from + share * (to - from - hold) + Math.min(hold, Math.max(0, seconds - end))
 }

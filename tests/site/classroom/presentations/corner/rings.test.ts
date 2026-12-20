@@ -2,9 +2,9 @@
 import { describe, expect, vi } from 'vitest'
 
 import { CANVAS, Printing } from '../../../../../docs/classroom/presentations/corner/rings.ts'
-import { holding, test }    from '../../../common/harness/mounting.ts'
-import { voiced }           from '../../../common/presentations/audio.ts'
-import { BLUE, canvases }   from '../../../common/presentations/stage.ts'
+import { holding, test } from '../../../common/harness/mounting.ts'
+import { voiced } from '../../../common/presentations/audio.ts'
+import { BLUE, canvases } from '../../../common/presentations/stage.ts'
 
 /**
  * A canvas the rings are drawn on, standing `width` wide on the page.
@@ -14,7 +14,7 @@ function drawnOn(width: number = CANVAS.width): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   document.body.append(canvas)
   Object.defineProperty(canvas, 'clientWidth', { value: width })
-  Object.defineProperty(canvas, 'clientHeight', { value: width * CANVAS.height / CANVAS.width })
+  Object.defineProperty(canvas, 'clientHeight', { value: (width * CANVAS.height) / CANVAS.width })
   return canvas
 }
 
@@ -31,17 +31,12 @@ function printing(): Printing {
  * The rings printed from `levels`, one a frame sixty a second, drawn on
  * `canvas`, beside how many rings the last frame filled.
  */
-function spoken(
-  rings  : Printing,
-  canvas : HTMLCanvasElement,
-  levels : readonly number[],
-  voice  = voiced()
-): number {
+function spoken(rings: Printing, canvas: HTMLCanvasElement, levels: readonly number[], voice = voiced()): number {
   const fill = vi.spyOn(canvas.getContext('2d')!, 'fill')
   levels.forEach((level, frame) => {
     fill.mockClear()
     voice.level = level
-    rings.draw(canvas, 1000 * frame / 60, voice, { alpha: 1, size: 1 })
+    rings.draw(canvas, (1000 * frame) / 60, voice, { alpha: 1, size: 1 })
   })
   return fill.mock.calls.length
 }
@@ -49,16 +44,26 @@ function spoken(
 describe('the rings the voice prints', () => {
   test('prints a ring on each syllable’s onset, the rings traveling out until they fade', () => {
     const canvas = drawnOn()
-    const rings  = printing()
+    const rings = printing()
     rings.fit(canvas)
     const said = [0.1, 0.1, 0.7, 0.7, 0.7, 0.7, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.7, 0.7, 0.7]
-    const two  = spoken(rings, canvas, said)
-    const none = spoken(rings, canvas, Array.from({ length: 200 }, () => 0))
+    const two = spoken(rings, canvas, said)
+    const none = spoken(
+      rings,
+      canvas,
+      Array.from({ length: 200 }, () => 0)
+    )
     expect([two, none]).toStrictEqual([2, 0])
   })
 
   test('takes no syllable from a voice that only hums along', () => {
-    expect(spoken(printing(), drawnOn(), Array.from({ length: 30 }, () => 0.5))).toBe(0)
+    expect(
+      spoken(
+        printing(),
+        drawnOn(),
+        Array.from({ length: 30 }, () => 0.5)
+      )
+    ).toBe(0)
   })
 
   test('takes no syllable from the voice while the site’s drawings hold', async () => {
@@ -78,7 +83,9 @@ describe('the rings the voice prints', () => {
     rings.tint('not a color')
     const bare = document.createElement('canvas')
     vi.spyOn(bare, 'getContext').mockReturnValue(null)
-    expect(() => { rings.draw(bare, 0, voiced(0.7), { alpha: 1, size: 1 }) }).not.toThrow()
+    expect(() => {
+      rings.draw(bare, 0, voiced(0.7), { alpha: 1, size: 1 })
+    }).not.toThrow()
   })
 })
 
@@ -88,31 +95,31 @@ describe('the rings the voice prints', () => {
  */
 function wave(bright: number, level: number, now: number) {
   const canvas = drawnOn()
-  const rings  = printing()
-  const ctx    = canvas.getContext('2d')!
-  const move   = vi.spyOn(ctx, 'moveTo')
-  const line   = vi.spyOn(ctx, 'lineTo')
-  const voice  = voiced()
-  const shown  = { alpha: 1, size: 1 }
+  const rings = printing()
+  const ctx = canvas.getContext('2d')!
+  const move = vi.spyOn(ctx, 'moveTo')
+  const line = vi.spyOn(ctx, 'lineTo')
+  const voice = voiced()
+  const shown = { alpha: 1, size: 1 }
   voice.bright = bright
   rings.draw(canvas, 0, voice, shown)
   voice.level = level
   rings.draw(canvas, 20, voice, shown)
   rings.draw(canvas, 20 + now, null, shown)
   const points = [...move.mock.calls, ...line.mock.calls]
-  const outer  = points[14]!
-  const inner  = points[43]!
+  const outer = points[14]!
+  const inner = points[43]!
   return {
-    angle : Math.atan2(outer[1], outer[0]),
-    inner : Math.hypot(...inner),
-    outer : Math.hypot(...outer),
+    angle: Math.atan2(outer[1], outer[0]),
+    inner: Math.hypot(...inner),
+    outer: Math.hypot(...outer),
     points
   }
 }
 
 describe('the waves on the portrait rim', () => {
   test('opens a tapered arc at the top left for a low tone and toward the right for a bright one', () => {
-    const low  = wave(0, 0.9, 1)
+    const low = wave(0, 0.9, 1)
     const high = wave(1, 0.9, 1)
     expect(low.points).toHaveLength(58)
     expect(low.inner).toBeCloseTo(77.5, 0)
@@ -128,12 +135,12 @@ describe('the waves on the portrait rim', () => {
   })
 
   test('fans equal tones apart and lets both waves fade after the voice falls silent', () => {
-    const rings  = printing()
+    const rings = printing()
     const canvas = drawnOn()
-    const ctx    = canvas.getContext('2d')!
-    const line   = vi.spyOn(ctx, 'lineTo')
-    const fill   = vi.spyOn(ctx, 'fill')
-    const shown  = { alpha: 1, size: 1 }
+    const ctx = canvas.getContext('2d')!
+    const line = vi.spyOn(ctx, 'lineTo')
+    const fill = vi.spyOn(ctx, 'fill')
+    const shown = { alpha: 1, size: 1 }
     for (const at of [0, 180]) {
       rings.draw(canvas, at, voiced(0), shown)
       rings.draw(canvas, at + 20, voiced(0.9), shown)
@@ -142,7 +149,7 @@ describe('the waves on the portrait rim', () => {
     rings.draw(canvas, 240, null, shown)
     const angles = [13, 70].map(i => {
       const [x, y] = line.mock.calls[i]!
-      return Math.atan2(y, x) * 180 / Math.PI
+      return (Math.atan2(y, x) * 180) / Math.PI
     })
     expect(Math.abs(angles[0]! - angles[1]!)).toBeCloseTo(26)
     fill.mockClear()
@@ -151,9 +158,9 @@ describe('the waves on the portrait rim', () => {
   })
 
   test('forgets waves and the previous onset when a reader seeks', () => {
-    const rings  = printing()
+    const rings = printing()
     const canvas = drawnOn()
-    const first  = spoken(rings, canvas, [0, 0.8, 0.8])
+    const first = spoken(rings, canvas, [0, 0.8, 0.8])
     rings.reset()
     const reset = spoken(rings, canvas, [0.8, 0.8, 0.8])
     const again = spoken(rings, canvas, [0, 0.8, 0.8])

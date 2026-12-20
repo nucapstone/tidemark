@@ -4,22 +4,28 @@
  */
 import type { Point } from '@tidemark/kit/drawing'
 
-import type { Scene }      from '../../beats/scene.ts'
-import { stroke }          from './casebook-icons.ts'
-import * as move           from './motion.ts'
-import { BLUE, PEN }       from './next-bars.ts'
-import * as data           from './next-data.ts'
-import { miniature }       from './next-mini.ts'
+import type { Scene } from '../../beats/scene.ts'
+import { stroke } from './casebook-icons.ts'
+import * as move from './motion.ts'
+import { BLUE, PEN } from './next-bars.ts'
+import * as data from './next-data.ts'
+import { miniature } from './next-mini.ts'
 import { RECORDING, SAID } from './next-said.ts'
-import * as time           from './timeline.ts'
+import * as time from './timeline.ts'
 
 const { BASE, BIG, LINE, PLAN, PLAN_X, RAIL, ROW } = data
-const { arrowTip, ends: [start, end], radius, scale, y } = LINE
+const {
+  arrowTip,
+  ends: [start, end],
+  radius,
+  scale,
+  y
+} = LINE
 const { EASE, run } = time
-const THIRD    = RECORDING.starts[2]!
+const THIRD = RECORDING.starts[2]!
 const ARRIVALS = PLAN.map(step => step.word - 0.15)
-const LAST     = ARRIVALS.at(-1)!
-const MOVES    = ARRIVALS.map((arrival, i) => {
+const LAST = ARRIVALS.at(-1)!
+const MOVES = ARRIVALS.map((arrival, i) => {
   const from = i ? ARRIVALS[i - 1]! + 0.18 : Math.min(THIRD, SAID.leave - 1.1)
   return [from, Math.max(0.24, arrival - from), PLAN_X[i]!, i ? EASE.inOut : EASE.out] as const
 })
@@ -30,26 +36,40 @@ const MOVES    = ARRIVALS.map((arrival, i) => {
  */
 function medallion(sc: Scene, i: number, target: Point) {
   const { filed, id, kind, line } = PLAN[i]!
-  const cx    = PLAN_X[i]!
-  const at    = ARRIVALS[i]!
+  const cx = PLAN_X[i]!
+  const at = ARRIVALS[i]!
   const flash = streak(sc, cx, target)
-  const disc  = sc.g({ 'aria-label': line })
-  sc.el('circle', {
-    cx, 'cy': y, 'fill': 'var(--tm-page)', 'r': radius, 'stroke': BLUE, 'stroke-opacity': 0.55,
-    'stroke-width': 2
-  }, disc)
+  const disc = sc.g({ 'aria-label': line })
+  sc.el(
+    'circle',
+    {
+      cx,
+      cy: y,
+      fill: 'var(--tm-page)',
+      r: radius,
+      stroke: BLUE,
+      'stroke-opacity': 0.55,
+      'stroke-width': 2
+    },
+    disc
+  )
   const ring = sc.el('circle', {
-    cx, 'cy': y, 'fill': 'none', 'r': radius + 9, 'stroke': BLUE, 'stroke-linecap': 'round',
+    cx,
+    cy: y,
+    fill: 'none',
+    r: radius + 9,
+    stroke: BLUE,
+    'stroke-linecap': 'round',
     'stroke-width': 3,
     ...(filed ? { pathLength: 1, transform: `rotate(-90 ${cx} ${y})` } : { 'stroke-dasharray': '7 7' })
   })
   const clip = sc.el('clipPath', { id: sc.id('med') }, sc.defs)
   sc.el('circle', { cx, cy: y, r: radius - 5 }, clip)
-  const lift  = sc.g({}, sc.g({ 'clip-path': `url(#${clip.id})` }, disc))
-  const base  = y + scale * (kind === 'pass' ? 51 : 36)
+  const lift = sc.g({}, sc.g({ 'clip-path': `url(#${clip.id})` }, disc))
+  const base = y + scale * (kind === 'pass' ? 51 : 36)
   const group = sc.g({ transform: `translate(${cx} ${base}) scale(${scale})` }, lift)
-  const loop  = miniature(sc, group, kind)
-  const tag   = sc.text(cx, y - radius - 20, id, 'tk-label-ink tk-mid', {
+  const loop = miniature(sc, group, kind)
+  const tag = sc.text(cx, y - radius - 20, id, 'tk-label-ink tk-mid', {
     style: filed ? 'fill:var(--tm-link)' : ''
   })
   return (now: number): void => {
@@ -71,8 +91,8 @@ function medallion(sc: Scene, i: number, target: Point) {
  * A short stroke travels up to the point the step changes.
  */
 function streak(sc: Scene, x: number, [cx, cy]: Point) {
-  const top  = y - radius - 46
-  const d    = `M${x} ${top}C${x} ${top - 90} ${cx} ${cy + 110} ${cx} ${cy}`
+  const top = y - radius - 46
+  const d = `M${x} ${top}C${x} ${top - 90} ${cx} ${cy + 110} ${cx} ${cy}`
   const path = stroke(sc, sc.svg, d, PEN, 3, { pathLength: 1 })
   const ring = sc.el('circle', { cx, cy, fill: 'none', stroke: BLUE, 'stroke-width': 2.5 })
   return (t: number): void => {
@@ -87,26 +107,30 @@ function streak(sc: Scene, x: number, [cx, cy]: Point) {
  */
 export function plan(sc: Scene, first: number) {
   const targets: readonly Point[] = [
-    [first, BASE + 12], [ROW.start, BASE + 12], [ROW.newHub, RAIL + 26], [BIG.x + BIG.w / 2, BASE + 12]
+    [first, BASE + 12],
+    [ROW.start, BASE + 12],
+    [ROW.newHub, RAIL + 26],
+    [BIG.x + BIG.w / 2, BASE + 12]
   ]
-  const clip  = sc.el('clipPath', { id: sc.id('thread') }, sc.defs)
-  const done  = sc.el('rect', { height: 24, x: start, y: y - 12 }, clip)
+  const clip = sc.el('clipPath', { id: sc.id('thread') }, sc.defs)
+  const done = sc.el('rect', { height: 24, x: start, y: y - 12 }, clip)
   const track = stroke(sc, sc.svg, `M${start} ${y}H${end}`, PEN, 2, {
-    'pathLength': 1, 'stroke-opacity': 0.4
+    pathLength: 1,
+    'stroke-opacity': 0.4
   })
   const group = sc.g({ 'clip-path': `url(#${clip.id})` })
   stroke(sc, group, `M${start} ${y}H${PLAN_X[0]}`, PEN, 3.5)
   const ahead = stroke(sc, group, `M${PLAN_X[0]} ${y}H${end}`, PEN, 3.5, { 'stroke-dasharray': '10 8' })
   const arrow = stroke(sc, sc.svg, `M${arrowTip - 13} ${y - 10}l13 10l-13 10`, PEN, 2.5)
-  const bead  = sc.g({ fill: BLUE })
-  sc.el('circle', { 'fill-opacity': 0.22, 'r': 15 }, bead)
+  const bead = sc.g({ fill: BLUE })
+  sc.el('circle', { 'fill-opacity': 0.22, r: 15 }, bead)
   sc.el('circle', { r: 7.5 }, bead)
   const parts = targets.map((target, i) => medallion(sc, i, target))
   return (now: number): void => {
-    const x       = time.steps(now, start, MOVES)
-    const tail    = run(now, LAST + 0.5, 0.7, EASE.inOut)
-    const width   = now < THIRD - 0.2 ? 0 : x - start + tail * (end - PLAN_X[3])
-    const pulse   = ARRIVALS.reduce((k, at) => k + move.keyed([0, 0.5, 0], run(now, at, 0.42)), 1)
+    const x = time.steps(now, start, MOVES)
+    const tail = run(now, LAST + 0.5, 0.7, EASE.inOut)
+    const width = now < THIRD - 0.2 ? 0 : x - start + tail * (end - PLAN_X[3])
+    const pulse = ARRIVALS.reduce((k, at) => k + move.keyed([0, 0.5, 0], run(now, at, 0.42)), 1)
     const arrived = run(now, LAST + 0.7, 0.5)
     move.drawn(track, run(now, THIRD - 0.5, 0.9, EASE.inOut))
     done.setAttribute('width', move.fx(width))

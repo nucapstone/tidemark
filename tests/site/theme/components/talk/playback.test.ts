@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { effectScope, nextTick, shallowRef }        from 'vue'
+import { effectScope, nextTick, shallowRef } from 'vue'
 
-import { RECORDING }   from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { usePlayback } from '../../../../../docs/.vitepress/theme/components/talk/playback.ts'
 
 /**
@@ -12,14 +12,14 @@ async function player(hash = '') {
   history.replaceState(null, '', '/background/talk' + hash)
   const audio = document.createElement('audio')
   Object.defineProperty(audio, 'currentTime', { configurable: true, value: 0, writable: true })
-  const play  = vi.spyOn(audio, 'play').mockResolvedValue()
+  const play = vi.spyOn(audio, 'play').mockResolvedValue()
   const pause = vi.spyOn(audio, 'pause').mockImplementation(() => {})
   const scope = effectScope()
   onTestFinished(() => {
     scope.stop()
     history.replaceState(null, '', '/')
   })
-  const element  = shallowRef<HTMLAudioElement | undefined>(audio)
+  const element = shallowRef<HTMLAudioElement | undefined>(audio)
   const playback = scope.run(() => usePlayback(element))!
   await nextTick()
   return { audio, element, pause, play, playback }
@@ -110,8 +110,8 @@ describe('returning to the full recording', () => {
     audio.dispatchEvent(new Event('timeupdate'))
     expect(pause).not.toHaveBeenCalled()
     Object.defineProperties(audio, {
-      ended  : { configurable: true, value: true },
-      paused : { configurable: true, value: false }
+      ended: { configurable: true, value: true },
+      paused: { configurable: true, value: false }
     })
     audio.dispatchEvent(new Event('ended'))
     expect(playback.single.value).toBe(false)
@@ -189,7 +189,9 @@ describe('playback between native events', () => {
 
   it('stops at double speed before the next clock update reaches another chapter', async () => {
     vi.useFakeTimers()
-    onTestFinished(() => { vi.useRealTimers() })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
     const { audio, pause, playback } = await player()
     Object.defineProperty(audio, 'paused', { value: false })
     playback.seek(79.4)
@@ -228,7 +230,9 @@ describe('changes to the audio element during playback', () => {
 
   it('reads the native clock between events and stops scheduling frames when the element leaves', async () => {
     vi.useFakeTimers()
-    onTestFinished(() => { vi.useRealTimers() })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
     const { audio, element, playback } = await player()
     const frames = vi.spyOn(window, 'requestAnimationFrame')
     Object.defineProperty(audio, 'paused', { value: false })
@@ -250,9 +254,9 @@ describe('native media synchronization', () => {
     let time = 0
     const writes: number[] = []
     Object.defineProperty(audio, 'currentTime', {
-      configurable : true,
-      get          : () => time,
-      set          : (seconds: number) => {
+      configurable: true,
+      get: () => time,
+      set: (seconds: number) => {
         time = seconds
         writes.push(seconds)
       }
@@ -265,10 +269,10 @@ describe('native media synchronization', () => {
   it('reads playing state from the element across late play events, buffering, and end', async () => {
     const { audio, playback } = await player()
     let paused = true
-    let ended  = false
+    let ended = false
     Object.defineProperties(audio, {
-      ended  : { configurable: true, get: () => ended },
-      paused : { configurable: true, get: () => paused }
+      ended: { configurable: true, get: () => ended },
+      paused: { configurable: true, get: () => paused }
     })
     playback.step(1)
     audio.dispatchEvent(new Event('play'))

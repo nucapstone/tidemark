@@ -4,23 +4,23 @@
  */
 import { lerp } from '@tidemark/kit/drawing'
 
-import type { Scene }      from '../../beats/scene.ts'
-import { BOX }             from '../../stage/schemas.ts'
-import anchors             from './anchors.json' with { type: 'json' }
-import { stroke }          from './casebook-icons.ts'
-import * as move           from './motion.ts'
-import * as bars           from './next-bars.ts'
-import * as data           from './next-data.ts'
+import type { Scene } from '../../beats/scene.ts'
+import { BOX } from '../../stage/schemas.ts'
+import anchors from './anchors.json' with { type: 'json' }
+import { stroke } from './casebook-icons.ts'
+import * as move from './motion.ts'
+import * as bars from './next-bars.ts'
+import * as data from './next-data.ts'
 import { RECORDING, SAID } from './next-said.ts'
-import { EASE, run }       from './timeline.ts'
+import { EASE, run } from './timeline.ts'
 
 const { BASE, COVERED, HUB_AT, PASSES, RAIL, ROW, SLOTS } = data
 const { BLUE, PEN } = bars
 const FRAME_TOP = BASE - 124
-const INK       = 'var(--tm-ink)'
-const LEFT      = ROW.start - ROW.width / 2
-const PORT      = 'Hohonu_tide_Port_Clyde_ME'
-const SECOND    = RECORDING.starts[1]!
+const INK = 'var(--tm-ink)'
+const LEFT = ROW.start - ROW.width / 2
+const PORT = 'Hohonu_tide_Port_Clyde_ME'
+const SECOND = RECORDING.starts[1]!
 
 /**
  * The last pass reaches toward the open places on the Kennebec.
@@ -30,8 +30,8 @@ function gap(sc: Scene) {
     const d = `M${move.fx(cx - ROW.width / 2)} ${BASE}v-60h${ROW.width}v60`
     return stroke(sc, sc.svg, d, `stroke:${INK}`, 2, { 'stroke-dasharray': '4 4' })
   })
-  const x     = SLOTS.reduce((sum, cx) => sum + cx, 0) / Math.max(1, SLOTS.length)
-  const d     = `M${ROW.hub1} ${RAIL + 22}C${ROW.hub1} 390 ${x} 420 ${x} ${BASE - 104}`
+  const x = SLOTS.reduce((sum, cx) => sum + cx, 0) / Math.max(1, SLOTS.length)
+  const d = `M${ROW.hub1} ${RAIL + 22}C${ROW.hub1} 390 ${x} 420 ${x} ${BASE - 104}`
   const reach = stroke(sc, sc.svg, d, `stroke:${INK}`, 2, { 'stroke-dasharray': '7 6' })
   const label = sc.text(ROW.end + ROW.width / 2, BASE - 74, 'NO PASS YET', 'tk-label-ink tk-end')
   return (now: number): void => {
@@ -47,15 +47,28 @@ function gap(sc: Scene) {
  */
 function columns(sc: Scene) {
   return COVERED.map((g, i) => {
-    const cx  = ROW.start + i * data.STEP
-    const h   = data.HEIGHTS[i]!
+    const cx = ROW.start + i * data.STEP
+    const h = data.HEIGHTS[i]!
     const bar = bars.column(sc, sc.svg, cx, BASE, ROW.width, h.own, h.survey)
-    const cap = Object.hasOwn(anchors, g.station) ? sc.el('rect', {
-      fill: 'var(--tm-celadon)', height: 8, rx: 2, width: ROW.width + 4, x: bar.left - 2, y: BASE + 5
-    }) : null
+    const cap = Object.hasOwn(anchors, g.station)
+      ? sc.el('rect', {
+          fill: 'var(--tm-celadon)',
+          height: 8,
+          rx: 2,
+          width: ROW.width + 4,
+          x: bar.left - 2,
+          y: BASE + 5
+        })
+      : null
     const check = sc.el('rect', {
-      'fill': 'none', 'height': h.survey + 6, 'rx': 3, 'stroke': INK, 'stroke-width': 2.5,
-      'width': ROW.width + 6, 'x': bar.left - 3, 'y': bar.top - 3
+      fill: 'none',
+      height: h.survey + 6,
+      rx: 3,
+      stroke: INK,
+      'stroke-width': 2.5,
+      width: ROW.width + 6,
+      x: bar.left - 3,
+      y: bar.top - 3
     })
     return Object.assign(bar, { cap, check, g })
   })
@@ -65,19 +78,19 @@ function columns(sc: Scene) {
  * The survey portion of each bar rises as the two sources part.
  */
 function gauges(sc: Scene) {
-  const row   = columns(sc)
-  const port  = row.find(bar => bar.g.station === PORT)!
-  const d     = `M${port.cx - 15} ${BASE}V${FRAME_TOP + 6}q0 -6 6 -6h18q6 0 6 6V${BASE}`
-  const box   = stroke(sc, sc.svg, d, PEN, 2.5, { pathLength: 1 })
+  const row = columns(sc)
+  const port = row.find(bar => bar.g.station === PORT)!
+  const d = `M${port.cx - 15} ${BASE}V${FRAME_TOP + 6}q0 -6 6 -6h18q6 0 6 6V${BASE}`
+  const box = stroke(sc, sc.svg, d, PEN, 2.5, { pathLength: 1 })
   const label = sc.text(port.cx, BASE + 46, 'PORT CLYDE', 'tk-label-ink tk-mid')
   const title = sc.text(LEFT, BASE + 46, `${row.length} GAUGES SHARE PASSES`, 'tk-label', {
     style: 'fill:var(--tm-link)'
   })
-  const base   = stroke(sc, sc.svg, `M${LEFT - 20} ${BASE}H${BOX.right}`, bars.AXIS, 2, { pathLength: 1 })
-  const fixed  = row.filter(bar => bar.cap)
-  const near   = (x: number) => Math.min(...fixed.map(anchor => Math.abs(x - anchor.cx)))
+  const base = stroke(sc, sc.svg, `M${LEFT - 20} ${BASE}H${BOX.right}`, bars.AXIS, 2, { pathLength: 1 })
+  const fixed = row.filter(bar => bar.cap)
+  const near = (x: number) => Math.min(...fixed.map(anchor => Math.abs(x - anchor.cx)))
   const spread = row.toSorted((a, b) => near(a.cx) - near(b.cx))
-  const rings  = [...fixed, ...spread].map(({ cx }, i) => ({
+  const rings = [...fixed, ...spread].map(({ cx }, i) => ({
     ring: sc.el('circle', { cx, cy: BASE, fill: 'none', stroke: 'var(--tm-celadon)', 'stroke-width': 2.5 }),
     start: SAID.agency + (i < fixed.length ? 0.3 + i * 0.034 : 1.1 + (i - fixed.length) * 0.034)
   }))
@@ -93,8 +106,9 @@ function gauges(sc: Scene) {
       move.rise(title, run(now, SECOND + 0.7, 0.7), 10)
       row.forEach((bar, i) => {
         const start = bar === port ? SAID.any + 0.3 : SECOND + 0.1 + i * 0.036
-        const lift  = 3 * run(now, SAID.unknown - 0.2 + i * 0.02, 0.6)
-                    + 5 * run(now, SAID.split + 0.1 + i * 0.018, 0.7, EASE.spring)
+        const lift =
+          3 * run(now, SAID.unknown - 0.2 + i * 0.02, 0.6) +
+          5 * run(now, SAID.split + 0.1 + i * 0.018, 0.7, EASE.spring)
         move.scaled(bar.group, 1, run(now, start, 0.7, EASE.spring), bar.cx, BASE)
         move.alpha(bar.group, run(now, start, 0.7))
         move.place(bar.high, 0, -lift)
@@ -116,17 +130,20 @@ function rail(sc: Scene, most: number) {
   const line = stroke(sc, sc.svg, `M736 ${RAIL}H${BOX.right}`, PEN, 2.5, { pathLength: 1 })
   const name = sc.text(LEFT, RAIL + 8, 'PASSES', 'tk-label')
   const hubs = [...PASSES, null].map((pass, i) => {
-    const cx    = pass === null ? ROW.newHub : HUB_AT.get(pass)!
+    const cx = pass === null ? ROW.newHub : HUB_AT.get(pass)!
     const group = sc.g()
     sc.el('circle', { cx, cy: RAIL, fill: 'var(--tm-page)', r: 20, stroke: BLUE, 'stroke-width': 2 }, group)
-    const dot   = sc.el('circle', { cx, cy: RAIL, fill: BLUE, r: 11 }, group)
+    const dot = sc.el('circle', { cx, cy: RAIL, fill: BLUE, r: 11 }, group)
     const style = pass === null ? 'fill:var(--tm-link)' : ''
     const label = sc.text(cx, RAIL - 36, String(pass ?? 'NEW'), 'tk-label tk-mid', { style })
     const start = pass === null ? SAID.add : SAID.pass - 0.2 + i * 0.07
     return (now: number): void => {
-      const pulse = pass === null ? 0 : 0.25 * bars.pulse(now, SAID.two - 0.1 + i * 0.05, 0.65)
-        + 0.25 * bars.pulse(now, SAID.add + 0.3 + i * 0.05, 0.65)
-        + (pass === most ? 0.4 * bars.pulse(now, SAID.crosses - 0.2, 0.7) : 0)
+      const pulse =
+        pass === null
+          ? 0
+          : 0.25 * bars.pulse(now, SAID.two - 0.1 + i * 0.05, 0.65) +
+            0.25 * bars.pulse(now, SAID.add + 0.3 + i * 0.05, 0.65) +
+            (pass === most ? 0.4 * bars.pulse(now, SAID.crosses - 0.2, 0.7) : 0)
       move.popped(group, run(now, start, 0.7, EASE.spring) + pulse / 0.7, 0.3, cx, RAIL)
       move.rise(label, run(now, pass === null ? SAID.add + 0.2 : SAID.pass + i * 0.05, 0.7), 8)
       dot.setAttribute('r', move.fx(11 + 1.4 * Math.sin(now * 1.8 + i * 0.7)))
@@ -144,26 +161,28 @@ function rail(sc: Scene, most: number) {
  * each highlighted link.
  */
 function connections(
-  sc    : Scene,
-  row   : ReturnType<typeof columns>,
-  picks : ReturnType<typeof columns>,
-  each  : number,
-  most  : number
+  sc: Scene,
+  row: ReturnType<typeof columns>,
+  picks: ReturnType<typeof columns>,
+  each: number,
+  most: number
 ) {
   const links = sc.g()
   const glows = sc.g()
   sc.svg.prepend(links, glows)
   let cross = 0
-  return row.flatMap(bar => bar.g.numbers.map((n, i) => {
-    const x    = move.fx(bar.cx)
-    const hub  = move.fx(HUB_AT.get(n)!)
-    const d    = `M${hub} ${RAIL + 20}C${hub} ${RAIL + 110} ${x} ${bar.top - 90} ${x} ${bar.top - 8}`
-    const line = stroke(sc, links, d, PEN, 1.2, { 'pathLength': 1, 'stroke-opacity': 0.4 })
-    const glow = stroke(sc, glows, d, PEN, 4.5, { pathLength: 1 })
-    const seen = n === most ? SAID.crosses + cross++ * 0.06 : Infinity
-    const hold = picks.includes(bar) ? SAID.leave + picks.indexOf(bar) * each + 0.04 : Infinity
-    return { glow, hold, i, line, seen }
-  }))
+  return row.flatMap(bar =>
+    bar.g.numbers.map((n, i) => {
+      const x = move.fx(bar.cx)
+      const hub = move.fx(HUB_AT.get(n)!)
+      const d = `M${hub} ${RAIL + 20}C${hub} ${RAIL + 110} ${x} ${bar.top - 90} ${x} ${bar.top - 8}`
+      const line = stroke(sc, links, d, PEN, 1.2, { pathLength: 1, 'stroke-opacity': 0.4 })
+      const glow = stroke(sc, glows, d, PEN, 4.5, { pathLength: 1 })
+      const seen = n === most ? SAID.crosses + cross++ * 0.06 : Infinity
+      const hold = picks.includes(bar) ? SAID.leave + picks.indexOf(bar) * each + 0.04 : Infinity
+      return { glow, hold, i, line, seen }
+    })
+  )
 }
 
 /**
@@ -172,17 +191,24 @@ function connections(
  * the picture the same after a backward step.
  */
 export function network(sc: Scene) {
-  const chart   = gauges(sc)
+  const chart = gauges(sc)
   const { row } = chart
-  const picks   = row.filter((_, i) => i % 3 === 1)
-  const each    = Math.max(0.42, (SAID.compare - SAID.leave - 0.2) / picks.length)
-  const count   = (n: number) => row.filter(bar => bar.g.numbers.includes(n)).length
-  const most    = PASSES.reduce((a, b) => count(b) > count(a) ? b : a)
-  const hubs    = rail(sc, most)
+  const picks = row.filter((_, i) => i % 3 === 1)
+  const each = Math.max(0.42, (SAID.compare - SAID.leave - 0.2) / picks.length)
+  const count = (n: number) => row.filter(bar => bar.g.numbers.includes(n)).length
+  const most = PASSES.reduce((a, b) => (count(b) > count(a) ? b : a))
+  const hubs = rail(sc, most)
   const waiting = gap(sc)
-  const frame   = sc.el('rect', {
-    'fill': 'none', 'height': 120, 'rx': 6, 'stroke': BLUE, 'stroke-dasharray': '6 5',
-    'stroke-width': 2.5, 'width': 28, 'x': -14, 'y': FRAME_TOP
+  const frame = sc.el('rect', {
+    fill: 'none',
+    height: 120,
+    rx: 6,
+    stroke: BLUE,
+    'stroke-dasharray': '6 5',
+    'stroke-width': 2.5,
+    width: 28,
+    x: -14,
+    y: FRAME_TOP
   })
   const paths = connections(sc, row, picks, each, most)
   return {
@@ -192,9 +218,9 @@ export function network(sc: Scene) {
       hubs(now)
       waiting(now)
       const index = Math.max(0, Math.min(picks.length - 1, Math.floor((now - SAID.leave) / each)))
-      const at    = SAID.leave + index * each
-      const from  = picks[Math.max(0, index - 1)]!.cx
-      const pick  = picks[index]!
+      const at = SAID.leave + index * each
+      const from = picks[Math.max(0, index - 1)]!.cx
+      const pick = picks[index]!
       move.place(frame, lerp(from, pick.cx, run(now, at, Math.min(0.3, each * 0.4))), 0)
       move.alpha(frame, run(now, SAID.leave, 0.3) - run(now, SAID.leave + picks.length * each, 0.26))
       if (now >= at) move.alpha(pick.group, 1 - 0.75 * bars.pulse(now, at, each))

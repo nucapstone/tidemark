@@ -1,15 +1,15 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
-import type { Connect }             from 'vite'
+import type { Connect } from 'vite'
 import { describe, expect, it, vi } from 'vitest'
 
 import { recorded, talkDefines } from '../../../docs/.vitepress/lib/config/recording.ts'
-import { projectFacts }          from '../../../docs/.vitepress/lib/shared/site/manifest.ts'
-import { RECORDING }             from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { TALK_SHEET, TRACKS }    from '../../../docs/.vitepress/lib/shared/talk/tracks.ts'
-import { NAMES }                 from '../../../docs/.vitepress/theme/components/talk/stops.ts'
-import { test }                  from '../common/harness/checkout.ts'
+import { projectFacts } from '../../../docs/.vitepress/lib/shared/site/manifest.ts'
+import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { TALK_SHEET, TRACKS } from '../../../docs/.vitepress/lib/shared/talk/tracks.ts'
+import { NAMES } from '../../../docs/.vitepress/theme/components/talk/stops.ts'
+import { test } from '../common/harness/checkout.ts'
 
 type Written = (this: { environment: { name: string } }, options: { dir: string }) => Promise<void>
 
@@ -18,22 +18,36 @@ type Written = (this: { environment: { name: string } }, options: { dir: string 
  * the base `/tidemark/`, as the headers it set and the text it ended the
  * response on, empty where it passed the request on.
  */
-function requested(url: string): Promise<{ body: unknown[], header: unknown[] }> {
+function requested(url: string): Promise<{ body: unknown[]; header: unknown[] }> {
   let handle: Connect.NextHandleFunction | undefined
-  const server = { config: { base: '/tidemark/' }, middlewares: { use: (used: typeof handle) => { handle = used } } }
+  const server = {
+    config: { base: '/tidemark/' },
+    middlewares: {
+      use: (used: typeof handle) => {
+        handle = used
+      }
+    }
+  }
   ;(recorded(import.meta.url).configureServer as (server: never) => void)(server as never)
   return new Promise(settle => {
     const header: unknown[] = []
-    const response: { end: (...body: unknown[]) => void, setHeader: (...set: unknown[]) => unknown } = {
-      end       : (...body) => { settle({ body, header }) },
-      setHeader : vi.fn<(...set: unknown[]) => unknown>((...set) => { header.push(...set); return response })
+    const response: { end: (...body: unknown[]) => void; setHeader: (...set: unknown[]) => unknown } = {
+      end: (...body) => {
+        settle({ body, header })
+      },
+      setHeader: vi.fn<(...set: unknown[]) => unknown>((...set) => {
+        header.push(...set)
+        return response
+      })
     }
-    handle!({ url } as Connect.IncomingMessage, response as never, () => { settle({ body: [], header }) })
+    handle!({ url } as Connect.IncomingMessage, response as never, () => {
+      settle({ body: [], header })
+    })
   })
 }
 
-describe('the recording\'s tracks', () => {
-  it('serves the chapters titled by the talk\'s slides as WebVTT from the site\'s own origin', async () => {
+describe("the recording's tracks", () => {
+  it("serves the chapters titled by the talk's slides as WebVTT from the site's own origin", async () => {
     const { body, header } = await requested(`/tidemark/${TRACKS.chapters}`)
     expect(header).toStrictEqual(['Content-Type', 'text/vtt; charset=utf-8'])
     expect(String(body[0]).startsWith('WEBVTT\n\n1\n00:00:00.000 --> ')).toBe(true)
@@ -53,7 +67,7 @@ describe('the recording\'s tracks', () => {
 
   it('serves the compiled 2.0 talk sheet on its own with no undefined palette tokens', async () => {
     const { body, header } = await requested(`/tidemark/${TALK_SHEET}`)
-    const css              = String(body[0])
+    const css = String(body[0])
     expect(header).toStrictEqual(['Content-Type', 'text/css; charset=utf-8'])
     expect(css).toContain('.tk-frame')
     expect(css).toContain('.tk-is-toronto')
@@ -66,20 +80,31 @@ describe('the recording\'s tracks', () => {
     expect(await requested('/tidemark/background/talk')).toStrictEqual({ body: [], header: [] })
   })
 
-  test('writes each track into the client\'s build alone', async ({ checkout }) => {
-    const { root }         = checkout()
+  test("writes each track into the client's build alone", async ({ checkout }) => {
+    const { root } = checkout()
     const [client, server] = [path.join(root, 'client'), path.join(root, 'server')]
-    await Promise.all(([[client, 'client'], [server, 'ssr']] as const).map(([dir, name]) =>
-      (recorded(import.meta.url).writeBundle as Written).call({ environment: { name } }, { dir })))
-    expect(Object.values(TRACKS).map(file => fs.readFileSync(path.join(client, file), 'utf8').startsWith('WEBVTT')))
-      .toStrictEqual([true, true])
+    await Promise.all(
+      (
+        [
+          [client, 'client'],
+          [server, 'ssr']
+        ] as const
+      ).map(([dir, name]) =>
+        (recorded(import.meta.url).writeBundle as Written).call({ environment: { name } }, { dir })
+      )
+    )
+    expect(
+      Object.values(TRACKS).map(file => fs.readFileSync(path.join(client, file), 'utf8').startsWith('WEBVTT'))
+    ).toStrictEqual([true, true])
     expect(fs.existsSync(server)).toBe(false)
   })
 })
 
 describe('the facts the talk is built with', () => {
-  it('defines the manifest\'s host and its repository as an owner and a name, no leading slash', () => {
-    const defined = Object.fromEntries(Object.entries(talkDefines(import.meta.url)).map(([name, value]) => [name, JSON.parse(value) as string]))
+  it("defines the manifest's host and its repository as an owner and a name, no leading slash", () => {
+    const defined = Object.fromEntries(
+      Object.entries(talkDefines(import.meta.url)).map(([name, value]) => [name, JSON.parse(value) as string])
+    )
     expect(defined['import.meta.env.TIDEMARK_HOST']).toBe(projectFacts(import.meta.url).host)
     expect(defined['import.meta.env.TIDEMARK_REPOSITORY']).toMatch(/^[^/]+\/[^/]+$/u)
   })

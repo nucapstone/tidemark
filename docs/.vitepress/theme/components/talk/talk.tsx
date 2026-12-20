@@ -1,8 +1,8 @@
-import { Collapsible }                                                  from '@tidemark/kit/controls'
-import { useEventListener }                                             from '@vueuse/core'
+import { Collapsible } from '@tidemark/kit/controls'
+import { useEventListener } from '@vueuse/core'
 import { type Ref, type VNode, defineComponent, onMounted, ref, watch } from 'vue'
 
-import { linked }     from '../../../lib/shared/site/sheets.ts'
+import { linked } from '../../../lib/shared/site/sheets.ts'
 import { TALK_SHEET } from '../../../lib/shared/talk/tracks.ts'
 import {
   IconZoom,
@@ -16,9 +16,9 @@ import {
   useLinkedFact
 } from './chrome.tsx'
 import { type Playback, usePlayback } from './playback.ts'
-import { SoundingStaff }              from './rail.tsx'
-import { useStage }                   from './stage.ts'
-import { CHAPTERS, hueClass }         from './stops.ts'
+import { SoundingStaff } from './rail.tsx'
+import { useStage } from './stage.ts'
+import { CHAPTERS, hueClass } from './stops.ts'
 
 function useTalkKeys(root: Ref<HTMLElement | undefined>, playback: Playback, onTranscript: () => void): void {
   useEventListener(typeof document === 'undefined' ? undefined : document, 'keydown', (event: KeyboardEvent) => {
@@ -35,15 +35,28 @@ function useTalkKeys(root: Ref<HTMLElement | undefined>, playback: Playback, onT
       if (target?.closest('button, a, summary, [role="button"]')) return
       event.preventDefault()
       playback.togglePlay()
-    } else if (event.key === 'ArrowRight') { event.preventDefault(); stepBeat(playback, 1) }
-    else if (event.key === 'ArrowLeft') { event.preventDefault(); stepBeat(playback, -1) }
-    else if (event.key === ']') { event.preventDefault(); stepSlide(playback, 1) }
-    else if (event.key === '[') { event.preventDefault(); stepSlide(playback, -1) }
-    else if (/^[1-9]$/u.test(event.key) && Number(event.key) - 1 < cur.beats.length) {
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      stepBeat(playback, 1)
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      stepBeat(playback, -1)
+    } else if (event.key === ']') {
+      event.preventDefault()
+      stepSlide(playback, 1)
+    } else if (event.key === '[') {
+      event.preventDefault()
+      stepSlide(playback, -1)
+    } else if (/^[1-9]$/u.test(event.key) && Number(event.key) - 1 < cur.beats.length) {
       event.preventDefault()
       playback.go({ beat: Number(event.key) - 1, slide: playback.shown.value.slide })
-    } else if (event.key === 't' || event.key === 'T') { event.preventDefault(); onTranscript() }
-    else if (event.key === 'm' || event.key === 'M') { event.preventDefault(); playback.toggleMute() }
+    } else if (event.key === 't' || event.key === 'T') {
+      event.preventDefault()
+      onTranscript()
+    } else if (event.key === 'm' || event.key === 'M') {
+      event.preventDefault()
+      playback.toggleMute()
+    }
   })
 }
 
@@ -57,42 +70,59 @@ function pan(event: KeyboardEvent): void {
 
 function useZoom(root: Ref<HTMLElement | undefined>): Ref<boolean> {
   const zoomed = ref(false)
-  watch(zoomed, enlarged => {
-    const target = enlarged ? '.tm-talk-viewport' : '.tm-talk-zoom'
-    root.value?.querySelector<HTMLElement>(target)?.focus({ preventScroll: true })
-  }, { flush: 'post' })
+  watch(
+    zoomed,
+    enlarged => {
+      const target = enlarged ? '.tm-talk-viewport' : '.tm-talk-zoom'
+      root.value?.querySelector<HTMLElement>(target)?.focus({ preventScroll: true })
+    },
+    { flush: 'post' }
+  )
   return zoomed
 }
 
 function useTranscriptFocus(
-  root     : Ref<HTMLElement | undefined>,
-  sheetRef : Ref<HTMLElement | undefined>,
-  open     : Ref<boolean>
+  root: Ref<HTMLElement | undefined>,
+  sheetRef: Ref<HTMLElement | undefined>,
+  open: Ref<boolean>
 ): void {
-  watch(open, visible => {
-    if (!visible) {
-      root.value?.querySelector<HTMLButtonElement>('button[aria-controls]')?.focus()
-      return
-    }
-    const sheet = sheetRef.value
-    const line = sheet?.querySelector<HTMLButtonElement>('button[aria-current]')
-      ?? sheet?.querySelector<HTMLButtonElement>('.tm-talk-tslide-on button')
-    line?.focus({ preventScroll: true })
-    line?.scrollIntoView({ behavior: 'instant', block: 'center' })
-  }, { flush: 'post' })
+  watch(
+    open,
+    visible => {
+      if (!visible) {
+        root.value?.querySelector<HTMLButtonElement>('button[aria-controls]')?.focus()
+        return
+      }
+      const sheet = sheetRef.value
+      const line =
+        sheet?.querySelector<HTMLButtonElement>('button[aria-current]') ??
+        sheet?.querySelector<HTMLButtonElement>('.tm-talk-tslide-on button')
+      line?.focus({ preventScroll: true })
+      line?.scrollIntoView({ behavior: 'instant', block: 'center' })
+    },
+    { flush: 'post' }
+  )
 }
 
 function stageFigure(frame: Ref<HTMLElement | undefined>, playback: Playback, zoomed: Ref<boolean>): VNode {
   return (
     <figure class='tm-talk-stage'>
-      <div aria-label='Slide' class={['tm-talk-viewport', zoomed.value && 'tm-talk-zoomed']} onKeydown={pan} role='region' tabindex={zoomed.value ? 0 : undefined}>
+      <div
+        aria-label='Slide'
+        class={['tm-talk-viewport', zoomed.value && 'tm-talk-zoomed']}
+        onKeydown={pan}
+        role='region'
+        tabindex={zoomed.value ? 0 : undefined}
+      >
         <div class='tm-talk-frame' ref={frame} />
       </div>
       <button
         aria-label='Zoom slide'
         aria-pressed={zoomed.value}
         class='tm-talk-zbtn tm-talk-zoom'
-        onClick={() => { zoomed.value = !zoomed.value }}
+        onClick={() => {
+          zoomed.value = !zoomed.value
+        }}
         title={zoomed.value ? 'Fit slide' : 'Zoom slide'}
         type='button'
       >
@@ -108,25 +138,33 @@ export const RecordedTalk = defineComponent({
   name: 'RecordedTalk',
 
   setup() {
-    const root      = ref<HTMLElement>()
-    const audio     = ref<HTMLAudioElement>()
-    const frame     = ref<HTMLElement>()
-    const sheetRef  = ref<HTMLElement>()
+    const root = ref<HTMLElement>()
+    const audio = ref<HTMLAudioElement>()
+    const frame = ref<HTMLElement>()
+    const sheetRef = ref<HTMLElement>()
     const scrubbing = ref(false)
-    const zoomed    = useZoom(root)
-    const open      = ref(false)
-    const fold      = new Collapsible(open)
-    const playback  = usePlayback(audio)
-    const selected  = useLinkedFact(playback)
-    const toggle    = (): void => { fold.setOpen(!open.value) }
-    onMounted(() => { void linked(`/${TALK_SHEET}`) })
+    const zoomed = useZoom(root)
+    const open = ref(false)
+    const fold = new Collapsible(open)
+    const playback = usePlayback(audio)
+    const selected = useLinkedFact(playback)
+    const toggle = (): void => {
+      fold.setOpen(!open.value)
+    }
+    onMounted(() => {
+      void linked(`/${TALK_SHEET}`)
+    })
     useStage(frame, () => playback.shown.value, playback, audio)
     useTalkKeys(root, playback, toggle)
     useTranscriptFocus(root, sheetRef, open)
     return (): VNode => {
       const shown = playback.shown.value
       return (
-        <section aria-label='The recorded talk' class={['tr tm-talk', hueClass(CHAPTERS[shown.slide]!.speaker)]} ref={root}>
+        <section
+          aria-label='The recorded talk'
+          class={['tr tm-talk', hueClass(CHAPTERS[shown.slide]!.speaker)]}
+          ref={root}
+        >
           {audioElement(audio)}
           <div {...fold.root} class='tm-talk-root'>
             {playback.error.value && <p role='alert'>{playback.error.value}</p>}

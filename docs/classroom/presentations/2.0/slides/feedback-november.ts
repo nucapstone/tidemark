@@ -6,11 +6,11 @@
  */
 import { clamp, lerp } from '@tidemark/kit/drawing'
 
-import type { Scene }            from '../../beats/scene.ts'
-import { monoWidth }             from '../../stage/type.ts'
-import { SAID }                  from './feedback-said.ts'
-import { fx, rise }              from './motion.ts'
-import { EASE, run }             from './timeline.ts'
+import type { Scene } from '../../beats/scene.ts'
+import { monoWidth } from '../../stage/type.ts'
+import { SAID } from './feedback-said.ts'
+import { fx, rise } from './motion.ts'
+import { EASE, run } from './timeline.ts'
 
 /**
  * The cards' top, height, and width.
@@ -23,8 +23,26 @@ const CARD = { height: 232, top: 604, width: 500 } as const
  * gauges.
  */
 const CARDS = [
-  { at: SAID.base, gauges: ['Apprenticeshop', 'Fort Popham'], hue: 'celadon', icon: 'base', method: 'Base station on a benchmark', stamp: 'TRUSTED', stamped: SAID.trust, x: 80 },
-  { at: SAID.rt, gauges: ['Rockland Public Landing', 'Stonington'], hue: 'apricot', icon: 'net', method: 'Real-time GPS network', stamp: 'TRUSTED LESS', stamped: SAID.less, x: 620 }
+  {
+    at: SAID.base,
+    gauges: ['Apprenticeshop', 'Fort Popham'],
+    hue: 'celadon',
+    icon: 'base',
+    method: 'Base station on a benchmark',
+    stamp: 'TRUSTED',
+    stamped: SAID.trust,
+    x: 80
+  },
+  {
+    at: SAID.rt,
+    gauges: ['Rockland Public Landing', 'Stonington'],
+    hue: 'apricot',
+    icon: 'net',
+    method: 'Real-time GPS network',
+    stamp: 'TRUSTED LESS',
+    stamped: SAID.less,
+    x: 620
+  }
 ] as const
 
 const show = (part: SVGElement, p: number): void => part.setAttribute('opacity', fx(clamp(p)))
@@ -36,8 +54,18 @@ const draw = (part: SVGElement, p: number): void => {
 /**
  * The signal arcs over a method's drawing.
  */
-const signal = (sc: Scene, parent: Element, y: number): SVGPathElement[] => [0, 1].map(step =>
-  sc.el('path', { class: 'tk-fb-signal', d: `M${-12 - step * 9} ${y - step * 8}a${12 + step * 9} ${10 + step * 7} 0 0 1 ${24 + step * 18} 0`, opacity: 0 }, parent))
+const signal = (sc: Scene, parent: Element, y: number): SVGPathElement[] =>
+  [0, 1].map(step =>
+    sc.el(
+      'path',
+      {
+        class: 'tk-fb-signal',
+        d: `M${-12 - step * 9} ${y - step * 8}a${12 + step * 9} ${10 + step * 7} 0 0 1 ${24 + step * 18} 0`,
+        opacity: 0
+      },
+      parent
+    )
+  )
 
 /**
  * A method's small drawing: a base station on a benchmark, or a network of
@@ -77,13 +105,33 @@ function stamp(sc: Scene, info: (typeof CARDS)[number], parent: Element) {
  */
 function card(sc: Scene, info: (typeof CARDS)[number]) {
   const group = sc.g()
-  const dim   = sc.g({}, group)
+  const dim = sc.g({}, group)
   const plate = sc.g({ opacity: 0 }, dim)
-  sc.el('rect', { class: 'tk-card tk-fb-plate', height: CARD.height, rx: 14, width: CARD.width, x: info.x, y: CARD.top }, plate)
-  const icon  = sc.g({ opacity: 0, transform: `translate(${info.x + CARD.width - 66} ${CARD.top + 92})` }, dim)
-  const arcs  = method(sc, info.icon, icon)
-  const name  = sc.text(info.x + 24, CARD.top + 84, info.method, 'tk-fb-name tk-fb-strong tk-is-ink', { opacity: 0 }, dim)
-  const rule  = sc.el('path', { class: 'tk-fb-rule', d: `M${info.x + 24} ${CARD.top + 108}H${info.x + CARD.width - 110}`, pathLength: 1, opacity: 0 }, dim)
+  sc.el(
+    'rect',
+    { class: 'tk-card tk-fb-plate', height: CARD.height, rx: 14, width: CARD.width, x: info.x, y: CARD.top },
+    plate
+  )
+  const icon = sc.g({ opacity: 0, transform: `translate(${info.x + CARD.width - 66} ${CARD.top + 92})` }, dim)
+  const arcs = method(sc, info.icon, icon)
+  const name = sc.text(
+    info.x + 24,
+    CARD.top + 84,
+    info.method,
+    'tk-fb-name tk-fb-strong tk-is-ink',
+    { opacity: 0 },
+    dim
+  )
+  const rule = sc.el(
+    'path',
+    {
+      class: 'tk-fb-rule',
+      d: `M${info.x + 24} ${CARD.top + 108}H${info.x + CARD.width - 110}`,
+      pathLength: 1,
+      opacity: 0
+    },
+    dim
+  )
   const gauges = info.gauges.map((words, index) => {
     const row = sc.g({ opacity: 0 }, index ? group : dim)
     sc.el('circle', { class: 'tk-gauge tk-gauge-target', cx: info.x + 33, cy: CARD.top + 146 + index * 46, r: 8 }, row)
@@ -120,16 +168,18 @@ function paint(now: number, one: Card): void {
   }
   const bx = info.x + CARD.width - 24 - one.width / 2
   const struck = run(now, info.stamped - 0.15, 0.52, EASE.out)
-  one.stamped.setAttribute('transform',
-    `translate(${fx(bx)} ${CARD.top}) rotate(-4) scale(${lerp(1.6, 1, struck).toFixed(3)}) translate(${fx(-one.width / 2)} -27)`)
+  one.stamped.setAttribute(
+    'transform',
+    `translate(${fx(bx)} ${CARD.top}) rotate(-4) scale(${lerp(1.6, 1, struck).toFixed(3)}) translate(${fx(-one.width / 2)} -27)`
+  )
   show(one.stamped, struck * 1.6)
   const burst = clamp((now - info.stamped - 0.25) / 0.7)
   if (burst > 0 && burst < 1) {
     const near = one.width / 2 + 8 + 20 * EASE.out(burst)
-    const far  = near + 16 * (1 - burst)
+    const far = near + 16 * (1 - burst)
     let d = ''
     for (let ray = 0; ray < 8; ray++) {
-      const angle = (ray + 0.5) * Math.PI / 4
+      const angle = ((ray + 0.5) * Math.PI) / 4
       const sx = Math.cos(angle)
       const sy = Math.sin(angle) * 0.38
       d += `M${fx(bx + sx * near)} ${fx(CARD.top + sy * near)}L${fx(bx + sx * far)} ${fx(CARD.top + sy * far)}`

@@ -6,16 +6,16 @@
  */
 import { lerp } from '@tidemark/kit/drawing'
 
-import type { Scene }                                          from '../../beats/scene.ts'
-import { fx, keyed, rise, scaled, show }                   from './motion.ts'
-import { EASE, run }                                           from './timeline.ts'
-import { SAID }                                                from './yardstick-said.ts'
+import type { Scene } from '../../beats/scene.ts'
+import { fx, keyed, rise, scaled, show } from './motion.ts'
+import { EASE, run } from './timeline.ts'
+import { SAID } from './yardstick-said.ts'
 
-const WATER  = 470
-const GAP    = 28
-const STAFF  = 1150
-const SAT    = 1390
-const WIDTH  = 192
+const WATER = 470
+const GAP = 28
+const STAFF = 1150
+const SAT = 1390
+const WIDTH = 192
 const PERIOD = 24
 
 /**
@@ -24,7 +24,8 @@ const PERIOD = 24
  */
 const wave = (x0: number, x1: number, phase: number): string => {
   let d = ''
-  for (let x = x0; x <= x1; x += 4) d += `${d ? 'L' : 'M'}${x} ${(WATER - 2.6 * Math.sin(2 * Math.PI * x / PERIOD + phase)).toFixed(1)}`
+  for (let x = x0; x <= x1; x += 4)
+    d += `${d ? 'L' : 'M'}${x} ${(WATER - 2.6 * Math.sin((2 * Math.PI * x) / PERIOD + phase)).toFixed(1)}`
   return d
 }
 
@@ -45,13 +46,16 @@ function ground(sc: Scene, cx: number, parent: Element) {
  * `at`.
  */
 function ripples(sc: Scene, parent: Element, cx: number, at: readonly number[]) {
-  const rings = at.map(() => sc.el('ellipse', { class: 'tk-ys-water', cx, cy: WATER + 2, opacity: 0, 'stroke-width': 2 }, parent))
-  return (now: number): void => rings.forEach((ring, k) => {
-    const p = run(now, at[k]!, 0.9)
-    ring.setAttribute('rx', fx(10 * (1 + 3.2 * p)))
-    ring.setAttribute('ry', fx(3 * (1 + 3.2 * p)))
-    ring.setAttribute('opacity', fx(p > 0 && p < 1 ? 0.9 * (1 - p) : 0))
-  })
+  const rings = at.map(() =>
+    sc.el('ellipse', { class: 'tk-ys-water', cx, cy: WATER + 2, opacity: 0, 'stroke-width': 2 }, parent)
+  )
+  return (now: number): void =>
+    rings.forEach((ring, k) => {
+      const p = run(now, at[k]!, 0.9)
+      ring.setAttribute('rx', fx(10 * (1 + 3.2 * p)))
+      ring.setAttribute('ry', fx(3 * (1 + 3.2 * p)))
+      ring.setAttribute('opacity', fx(p > 0 && p < 1 ? 0.9 * (1 - p) : 0))
+    })
 }
 
 /**
@@ -60,22 +64,48 @@ function ripples(sc: Scene, parent: Element, cx: number, at: readonly number[]) 
  * zero, and the bracket over the gap.
  */
 function gauge(sc: Scene, parent: Element) {
-  const sea    = ground(sc, STAFF, parent)
+  const sea = ground(sc, STAFF, parent)
   const planted = sc.g({ opacity: 0 }, sea.group)
-  const staff  = sc.g({}, planted)
+  const staff = sc.g({}, planted)
   sc.el('rect', { class: 'tk-ys-staff', height: 170, rx: 3, width: 24, x: 1138, y: 360 }, staff)
-  sc.el('path', { class: 'tk-ys-ink', d: Array.from({ length: 10 }, (_, k) => `M1138 ${380 + k * 15}h${k % 2 ? 8 : 13}`).join(''), 'stroke-width': 1.6 }, staff)
-  const zero  = sc.el('path', { class: 'tk-ys-ink', d: `M1130 ${WATER}H1170`, 'stroke-linecap': 'round' }, staff)
-  const ghost = sc.el('path', { class: 'tk-ys-ink', d: `M1130 ${WATER}H1170`, 'stroke-dasharray': '4 4', 'stroke-width': 2 }, sea.group)
-  const lift  = sc.el('path', { class: 'tk-ys-ink', d: `M1118 ${WATER - 4}V${WATER - GAP + 6}m-6 6l6 -6 6 6`, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-width': 2.5 }, sea.group)
-  const bracket = sc.el('path', { class: 'tk-ys-ink', d: `M1180 ${WATER - GAP}h8V${WATER}h-8M1188 ${WATER - GAP / 2}h7`, 'stroke-width': 2.5 }, sea.group)
+  sc.el(
+    'path',
+    {
+      class: 'tk-ys-ink',
+      d: Array.from({ length: 10 }, (_, k) => `M1138 ${380 + k * 15}h${k % 2 ? 8 : 13}`).join(''),
+      'stroke-width': 1.6
+    },
+    staff
+  )
+  const zero = sc.el('path', { class: 'tk-ys-ink', d: `M1130 ${WATER}H1170`, 'stroke-linecap': 'round' }, staff)
+  const ghost = sc.el(
+    'path',
+    { class: 'tk-ys-ink', d: `M1130 ${WATER}H1170`, 'stroke-dasharray': '4 4', 'stroke-width': 2 },
+    sea.group
+  )
+  const lift = sc.el(
+    'path',
+    {
+      class: 'tk-ys-ink',
+      d: `M1118 ${WATER - 4}V${WATER - GAP + 6}m-6 6l6 -6 6 6`,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'stroke-width': 2.5
+    },
+    sea.group
+  )
+  const bracket = sc.el(
+    'path',
+    { class: 'tk-ys-ink', d: `M1180 ${WATER - GAP}h8V${WATER}h-8M1188 ${WATER - GAP / 2}h7`, 'stroke-width': 2.5 },
+    sea.group
+  )
   sc.text(STAFF, 300, 'GAUGE', 'tk-label tk-mid tk-is-ink', {}, sea.group)
   const rings = ripples(sc, sea.group, STAFF, [SAID.misplaced, SAID.misplaced + 0.22, SAID.misplaced + 0.45])
   return {
     bracket,
-    group : sea.group,
+    group: sea.group,
     paint(now: number, phase: number): void {
-      const at   = SAID.misplaced
+      const at = SAID.misplaced
       const drop = run(now, at - 0.65, 0.65, EASE.in)
       planted.setAttribute('transform', `translate(0 ${fx(-120 * (1 - drop))})`)
       show(planted, drop * 3)
@@ -101,25 +131,42 @@ function gauge(sc: Scene, parent: Element) {
  * bracket over the gap.
  */
 function satellite(sc: Scene, parent: Element) {
-  const sea   = ground(sc, SAT, parent)
+  const sea = ground(sc, SAT, parent)
   const craft = sc.g({ opacity: 0 }, sea.group)
-  const body  = sc.g({}, craft)
+  const body = sc.g({}, craft)
   sc.el('path', { class: 'tk-ys-ink', d: 'M1356 366h22M1402 366h22', 'stroke-width': 2 }, body)
-  const wings = [1334, 1420].map(x => sc.el('rect', { class: 'tk-ys-wing', height: 14, rx: 2, width: 26, x, y: 359 }, body))
+  const wings = [1334, 1420].map(x =>
+    sc.el('rect', { class: 'tk-ys-wing', height: 14, rx: 2, width: 26, x, y: 359 }, body)
+  )
   sc.el('rect', { class: 'tk-ys-staff', height: 24, rx: 4, width: 28, x: 1376, y: 354 }, body)
-  const beam    = sc.el('path', { class: 'tk-ys-water', d: '', 'stroke-dasharray': '5 6', 'stroke-width': 2 }, sea.group)
-  const ping    = sc.el('circle', { class: 'tk-ys-fill', cx: SAT, cy: 382, opacity: 0, r: 6, style: '--ys:var(--tm-toronto)' }, sea.group)
-  const reading = sc.el('path', { class: 'tk-ys-water', d: `M1356 ${WATER - GAP}H1424`, 'stroke-linecap': 'round', 'stroke-width': 4 }, sea.group)
-  const bracket = sc.el('path', { class: 'tk-ys-ink', d: `M1432 ${WATER - GAP}h8V${WATER}h-8M1440 ${WATER - GAP / 2}h7`, 'stroke-width': 2.5 }, sea.group)
+  const beam = sc.el('path', { class: 'tk-ys-water', d: '', 'stroke-dasharray': '5 6', 'stroke-width': 2 }, sea.group)
+  const ping = sc.el(
+    'circle',
+    { class: 'tk-ys-fill', cx: SAT, cy: 382, opacity: 0, r: 6, style: '--ys:var(--tm-toronto)' },
+    sea.group
+  )
+  const reading = sc.el(
+    'path',
+    { class: 'tk-ys-water', d: `M1356 ${WATER - GAP}H1424`, 'stroke-linecap': 'round', 'stroke-width': 4 },
+    sea.group
+  )
+  const bracket = sc.el(
+    'path',
+    { class: 'tk-ys-ink', d: `M1432 ${WATER - GAP}h8V${WATER}h-8M1440 ${WATER - GAP / 2}h7`, 'stroke-width': 2.5 },
+    sea.group
+  )
   sc.text(SAT, 300, 'SWOT', 'tk-label tk-mid tk-is-ink', {}, sea.group)
   const rings = ripples(sc, sea.group, SAT, [SAID.biased + 0.7, SAID.biased + 0.92])
   return {
     bracket,
-    group : sea.group,
+    group: sea.group,
     paint(now: number, phase: number): void {
-      const at     = SAID.biased
+      const at = SAID.biased
       const flight = run(now, at - 0.9, 1.1)
-      craft.setAttribute('transform', `translate(${fx(-300 * (1 - flight))} ${fx(-70 * (1 - flight))}) rotate(${fx(-14 * (1 - flight))} ${SAT} 366)`)
+      craft.setAttribute(
+        'transform',
+        `translate(${fx(-300 * (1 - flight))} ${fx(-70 * (1 - flight))}) rotate(${fx(-14 * (1 - flight))} ${SAT} 366)`
+      )
       show(craft, flight * 3)
       const open = run(now, at - 0.9, 1.3, EASE.inOut)
       wings.forEach((wing, k) => scaled(wing, 0.1 + 0.9 * open, 1, k ? 1420 : 1360, 366))
@@ -142,14 +189,18 @@ function satellite(sc: Scene, parent: Element) {
  * Both scenes and the bracket the bridge draws between the two readings, which
  * pulses with the others once the satellite is named, and a painter at `now`.
  */
-export function scenes(sc: Scene, parent: Element, brace: { at: readonly [number, number], node: SVGElement }) {
+export function scenes(sc: Scene, parent: Element, brace: { at: readonly [number, number]; node: SVGElement }) {
   const staff = gauge(sc, parent)
   const craft = satellite(sc, parent)
   const either = sc.text(1270, WATER + 8, 'or', 'tk-lede tk-mid', {}, parent)
-  const pulsed = [[brace.node, ...brace.at], [staff.bracket, 1184, WATER - GAP / 2], [craft.bracket, 1436, WATER - GAP / 2]] as const
+  const pulsed = [
+    [brace.node, ...brace.at],
+    [staff.bracket, 1184, WATER - GAP / 2],
+    [craft.bracket, 1436, WATER - GAP / 2]
+  ] as const
   return {
     paint(now: number, from: number, until: number): void {
-      const phase = -Math.min(Math.max(now - from, 0), until - from) / 0.9 * 2 * Math.PI
+      const phase = (-Math.min(Math.max(now - from, 0), until - from) / 0.9) * 2 * Math.PI
       rise(staff.group, run(now, SAID.misplaced - 0.7, 0.6), 10)
       rise(craft.group, run(now, SAID.biased - 0.9, 0.6), 10)
       rise(either, run(now, SAID.from, 0.6), 8)
@@ -157,7 +208,11 @@ export function scenes(sc: Scene, parent: Element, brace: { at: readonly [number
       craft.paint(now, phase)
       pulsed.forEach(([node, ox, oy], k) => {
         const u = run(now, SAID.satellite + 0.7 + 0.14 * k, 0.7, EASE.line)
-        if (u > 0) node.setAttribute('transform', `translate(${fx(ox)} ${fx(oy)}) scale(${(1 + 0.18 * Math.sin(Math.PI * u)).toFixed(3)}) translate(${fx(-ox)} ${fx(-oy)})`)
+        if (u > 0)
+          node.setAttribute(
+            'transform',
+            `translate(${fx(ox)} ${fx(oy)}) scale(${(1 + 0.18 * Math.sin(Math.PI * u)).toFixed(3)}) translate(${fx(-ox)} ${fx(-oy)})`
+          )
       })
     }
   }

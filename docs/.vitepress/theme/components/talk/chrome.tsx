@@ -1,12 +1,12 @@
-import type { Collapsible }                                    from '@tidemark/kit/controls'
-import { withBase }                                            from 'vitepress'
+import type { Collapsible } from '@tidemark/kit/controls'
+import { withBase } from 'vitepress'
 import { type Ref, type VNode, mergeProps, shallowRef, watch } from 'vue'
 
-import { FOLDER, TRACKS }                            from '../../../lib/shared/talk/tracks.ts'
-import { BeatCaption, type LinkedFact, cueOf }       from './captions.tsx'
-import * as icons                                    from './icons.tsx'
-import type { Playback }                             from './playback.ts'
-import { ShareMoment }                               from './share.tsx'
+import { FOLDER, TRACKS } from '../../../lib/shared/talk/tracks.ts'
+import { BeatCaption, type LinkedFact, cueOf } from './captions.tsx'
+import * as icons from './icons.tsx'
+import type { Playback } from './playback.ts'
+import { ShareMoment } from './share.tsx'
 import { CHAPTERS, DURATION, FILE, clock, numbered } from './stops.ts'
 
 export { IconZoom } from './icons.tsx'
@@ -15,7 +15,7 @@ export { TranscriptSheet } from './transcript.tsx'
 /** Moves across beats and slide boundaries via `playback.go`. */
 export function stepBeat(playback: Playback, delta: -1 | 1): void {
   const { beat, slide } = playback.shown.value
-  const cur             = CHAPTERS[slide]!
+  const cur = CHAPTERS[slide]!
   if (delta > 0) {
     if (beat + 1 < cur.beats.length) playback.go({ beat: beat + 1, slide })
     else if (slide + 1 < CHAPTERS.length) playback.go({ beat: 0, slide: slide + 1 })
@@ -44,18 +44,23 @@ export const audioElement = (audio: Ref<HTMLAudioElement | undefined>): VNode =>
 /** Clear the linked phrase only when the playhead changes beats. */
 export function useLinkedFact(playback: Playback): Ref<LinkedFact | undefined> {
   const selected = shallowRef<LinkedFact>()
-  watch(() => {
-    const { beat, slide } = playback.shown.value
-    return CHAPTERS[slide]!.beats[beat]!.globalAt
-  }, () => { selected.value = undefined })
+  watch(
+    () => {
+      const { beat, slide } = playback.shown.value
+      return CHAPTERS[slide]!.beats[beat]!.globalAt
+    },
+    () => {
+      selected.value = undefined
+    }
+  )
   return selected
 }
 
 /** Each part spans the corresponding chapters of the presentation. */
 export function plateHeader(playback: Playback, selected: Ref<LinkedFact | undefined>): VNode {
   const { beat, slide } = playback.shown.value
-  const now             = CHAPTERS[slide]!
-  const part            = slide < 4 ? 'I · THE QUESTION' : slide < 8 ? 'II · THE METHOD' : 'III · THE FINDINGS'
+  const now = CHAPTERS[slide]!
+  const part = slide < 4 ? 'I · THE QUESTION' : slide < 8 ? 'II · THE METHOD' : 'III · THE FINDINGS'
   const clear = (): void => {
     selected.value?.origin.focus()
     selected.value = undefined
@@ -67,7 +72,9 @@ export function plateHeader(playback: Playback, selected: Ref<LinkedFact | undef
         <div class={['tm-talk-linked', `tm-talk-fk-${selected.value.fact.kind}`]} role='status'>
           <span aria-hidden='true' class='tm-talk-fdot' />
           <span>LINKED · {selected.value.fact.label}</span>
-          <button onClick={clear} type='button'>CLEAR</button>
+          <button onClick={clear} type='button'>
+            CLEAR
+          </button>
         </div>
       )}
       <span class='tm-talk-mono'>{`BEAT ${numbered(beat + 1)} / ${numbered(now.beats.length)}`}</span>
@@ -77,12 +84,19 @@ export function plateHeader(playback: Playback, selected: Ref<LinkedFact | undef
 
 function footTransport(playback: Playback): VNode {
   const playing = playback.playing.value
-  const muted   = playback.muted.value
-  const time    = playback.time.value
-  const label   = `${playing ? 'Pause' : 'Play'} ${clock(time)} / ${clock(DURATION)}`
+  const muted = playback.muted.value
+  const time = playback.time.value
+  const label = `${playing ? 'Pause' : 'Play'} ${clock(time)} / ${clock(DURATION)}`
   return (
     <div class='tm-talk-bar-transport'>
-      <button aria-label={label} aria-pressed={playing} class='tm-talk-play' onClick={playback.togglePlay} title={playing ? 'Pause (Space)' : 'Play (Space)'} type='button'>
+      <button
+        aria-label={label}
+        aria-pressed={playing}
+        class='tm-talk-play'
+        onClick={playback.togglePlay}
+        title={playing ? 'Pause (Space)' : 'Play (Space)'}
+        type='button'
+      >
         <icons.RadialPlayDial playing={playing} progress={time / DURATION} />
       </button>
       <span class='tm-talk-time'>
@@ -90,7 +104,14 @@ function footTransport(playback: Playback): VNode {
         <span class='tm-talk-time-sep'>/</span>
         <span class='tm-talk-time-tot'>{clock(DURATION)}</span>
       </span>
-      <button aria-label={muted ? 'Unmute audio' : 'Mute audio'} aria-pressed={muted} class={['tm-talk-ibtn tm-talk-ibtn-sm', muted && 'tm-talk-ibtn-on']} onClick={playback.toggleMute} title={muted ? 'Unmute (M)' : 'Mute (M)'} type='button'>
+      <button
+        aria-label={muted ? 'Unmute audio' : 'Mute audio'}
+        aria-pressed={muted}
+        class={['tm-talk-ibtn tm-talk-ibtn-sm', muted && 'tm-talk-ibtn-on']}
+        onClick={playback.toggleMute}
+        title={muted ? 'Unmute (M)' : 'Mute (M)'}
+        type='button'
+      >
         {muted ? <icons.IconMuted /> : <icons.IconVolume />}
       </button>
     </div>
@@ -98,23 +119,25 @@ function footTransport(playback: Playback): VNode {
 }
 
 function footActions(
-  playback : Playback,
-  audio    : Ref<HTMLAudioElement | undefined>,
-  fold     : Collapsible,
-  open     : boolean
+  playback: Playback,
+  audio: Ref<HTMLAudioElement | undefined>,
+  fold: Collapsible,
+  open: boolean
 ): VNode {
   const slide = playback.shown.value.slide
-  const step  = (delta: -1 | 1): VNode => {
+  const step = (delta: -1 | 1): VNode => {
     const target = CHAPTERS[slide + delta]
-    const prev   = delta < 0
+    const prev = delta < 0
     const number = numbered(target?.n ?? slide + 1)
-    const label  = `${prev ? 'Previous' : 'Next'} slide ${number}: ${target?.slideName ?? 'Unavailable'}`
+    const label = `${prev ? 'Previous' : 'Next'} slide ${number}: ${target?.slideName ?? 'Unavailable'}`
     return (
       <button
         aria-label={label}
         class='tm-talk-step'
         disabled={!target}
-        onClick={() => { stepSlide(playback, delta) }}
+        onClick={() => {
+          stepSlide(playback, delta)
+        }}
         title={label}
         type='button'
       >
@@ -131,7 +154,14 @@ function footActions(
         <span aria-hidden='true'>·</span>
         {step(1)}
       </div>
-      <button {...mergeProps(fold.trigger, { 'aria-label': open ? 'Close transcript' : 'Open transcript', class: ['tm-talk-tbtn tm-talk-bar-transcript', open && 'tm-talk-ibtn-on'], title: 'Transcript (T)', type: 'button' })}>
+      <button
+        {...mergeProps(fold.trigger, {
+          'aria-label': open ? 'Close transcript' : 'Open transcript',
+          class: ['tm-talk-tbtn tm-talk-bar-transcript', open && 'tm-talk-ibtn-on'],
+          title: 'Transcript (T)',
+          type: 'button'
+        })}
+      >
         <icons.IconTranscript />
         <span>TRANSCRIPT</span>
       </button>
@@ -143,8 +173,8 @@ function footActions(
 /** The caption and its links belong to the current beat. */
 export function captionFoot(playback: Playback, selected: Ref<LinkedFact | undefined>): VNode {
   const shown = playback.shown.value
-  const now   = CHAPTERS[shown.slide]!
-  const beat  = now.beats[shown.beat]!
+  const now = CHAPTERS[shown.slide]!
+  const beat = now.beats[shown.beat]!
   return (
     <BeatCaption
       beat={beat}
@@ -161,22 +191,40 @@ export function captionFoot(playback: Playback, selected: Ref<LinkedFact | undef
 
 /** Keep playback and navigation above the variable-height readout. */
 export function transportBar(
-  playback : Playback,
-  audio    : Ref<HTMLAudioElement | undefined>,
-  fold     : Collapsible,
-  open     : boolean
+  playback: Playback,
+  audio: Ref<HTMLAudioElement | undefined>,
+  fold: Collapsible,
+  open: boolean
 ): VNode {
   const shown = playback.shown.value
-  const now   = CHAPTERS[shown.slide]!
+  const now = CHAPTERS[shown.slide]!
   return (
     <div class='tm-talk-bar'>
       {footTransport(playback)}
       <div class='tm-talk-foot-beats'>
-        <button aria-label='Previous beat' class='tm-talk-ibtn tm-talk-ibtn-sm' disabled={shown.slide === 0 && shown.beat === 0} onClick={() => { stepBeat(playback, -1) }} title='Previous beat (←)' type='button'>
+        <button
+          aria-label='Previous beat'
+          class='tm-talk-ibtn tm-talk-ibtn-sm'
+          disabled={shown.slide === 0 && shown.beat === 0}
+          onClick={() => {
+            stepBeat(playback, -1)
+          }}
+          title='Previous beat (←)'
+          type='button'
+        >
           <icons.IconPrev />
         </button>
         <icons.BeatVernier onGo={playback.go} shown={shown} />
-        <button aria-label='Next beat' class='tm-talk-ibtn tm-talk-ibtn-sm' disabled={shown.slide === CHAPTERS.length - 1 && shown.beat === now.beats.length - 1} onClick={() => { stepBeat(playback, 1) }} title='Next beat (→)' type='button'>
+        <button
+          aria-label='Next beat'
+          class='tm-talk-ibtn tm-talk-ibtn-sm'
+          disabled={shown.slide === CHAPTERS.length - 1 && shown.beat === now.beats.length - 1}
+          onClick={() => {
+            stepBeat(playback, 1)
+          }}
+          title='Next beat (→)'
+          type='button'
+        >
           <icons.IconNext />
         </button>
       </div>

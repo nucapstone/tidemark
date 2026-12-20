@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { describe, expect } from 'vitest'
 
-import { OPENING_CUE }             from '../../../../../../docs/classroom/presentations/2.0/cues/opening.ts'
-import { OPENING }                 from '../../../../../../docs/classroom/presentations/2.0/slides/opening.ts'
-import { SOUNDS }                  from '../../../../../../docs/classroom/presentations/2.0/talk/sounds.ts'
-import type { Corner }             from '../../../../../../docs/classroom/presentations/corner/corner.ts'
-import { after, holding }          from '../../../../common/harness/mounting.ts'
-import { hearing, tonesOf }        from '../../../../common/presentations/audio.ts'
+import { OPENING_CUE } from '../../../../../../docs/classroom/presentations/2.0/cues/opening.ts'
+import { OPENING } from '../../../../../../docs/classroom/presentations/2.0/slides/opening.ts'
+import { SOUNDS } from '../../../../../../docs/classroom/presentations/2.0/talk/sounds.ts'
+import type { Corner } from '../../../../../../docs/classroom/presentations/corner/corner.ts'
+import { after, holding } from '../../../../common/harness/mounting.ts'
+import { hearing, tonesOf } from '../../../../common/presentations/audio.ts'
 import { broken, staged, staging, test } from '../../../../common/presentations/stage.ts'
 
 describe('the 2.0 opening cue', () => {
@@ -16,24 +16,22 @@ describe('the 2.0 opening cue', () => {
     const scene = staged(OPENING)
     scene.go(0, true)
     const stop = OPENING_CUE.play(scene.svg, {} as Corner)
-    const odd  = await [700, 700, 1200, 800, 900].reduce(async (done: Promise<string[]>, step) => {
+    const odd = await [700, 700, 1200, 800, 900].reduce(async (done: Promise<string[]>, step) => {
       const seen = await done
       await after(step)
       return [...seen, ...broken(scene.svg)]
     }, Promise.resolve([]))
     const display = (scene.svg.lastElementChild as SVGGElement).style.display
     stop()
-    expect([odd, display, audio.tones()]).toStrictEqual([
-      [], 'none', tonesOf(SOUNDS.cues[OPENING_CUE.voice]!)
-    ])
+    expect([odd, display, audio.tones()]).toStrictEqual([[], 'none', tonesOf(SOUNDS.cues[OPENING_CUE.voice]!)])
   })
 
   test('lands at once while the site’s drawings hold and cleans up on stop', async () => {
     staging()
     await holding()
-    const scene  = staged(OPENING)
+    const scene = staged(OPENING)
     const before = scene.svg.childElementCount
-    const stop   = OPENING_CUE.play(scene.svg, {} as Corner)
+    const stop = OPENING_CUE.play(scene.svg, {} as Corner)
     await after(50)
     expect(scene.svg.childElementCount).toBe(before + 1)
     stop()

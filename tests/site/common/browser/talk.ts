@@ -1,20 +1,21 @@
 import path from 'node:path'
 
-import { AxeBuilder }                      from '@axe-core/playwright'
+import { AxeBuilder } from '@axe-core/playwright'
 import { type Locator, type Page, expect } from '@playwright/test'
 
-import { docsDir }        from '../../../../docs/.vitepress/lib/shared/site/paths.ts'
-import { RECORDING }      from '../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { heldIn }         from '../../../../docs/.vitepress/lib/shared/talk/recording.ts'
+import { docsDir } from '../../../../docs/.vitepress/lib/shared/site/paths.ts'
+import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { heldIn } from '../../../../docs/.vitepress/lib/shared/talk/recording.ts'
 import { FOLDER, TRACKS } from '../../../../docs/.vitepress/lib/shared/talk/tracks.ts'
 
 export const FILE = path.join(docsDir(import.meta.url), '.vitepress/dist', FOLDER, RECORDING.file)
 
 /** Reads the recording's playhead and whether it plays. */
-export const playhead = (page: Page) => page.locator('audio').evaluate(audio => ({
-  paused : (audio as HTMLAudioElement).paused,
-  time   : (audio as HTMLAudioElement).currentTime
-}))
+export const playhead = (page: Page) =>
+  page.locator('audio').evaluate(audio => ({
+    paused: (audio as HTMLAudioElement).paused,
+    time: (audio as HTMLAudioElement).currentTime
+  }))
 
 /** Waits for the recording's metadata, so a seek has a place to go. */
 export async function loaded(page: Page): Promise<void> {
@@ -23,23 +24,29 @@ export async function loaded(page: Page): Promise<void> {
 }
 
 /** Returns the visible timeline container selector for `width`. */
-export const timelineScope = (width: number): string => width >= 1280 ? '.tm-talk-vfield' : '.tm-talk-tfield'
+export const timelineScope = (width: number): string => (width >= 1280 ? '.tm-talk-vfield' : '.tm-talk-tfield')
 
 /** Picks a slide block from whichever timeline rail/tape is visible at the current width. */
 export async function chosen(page: Page, slide: number, width: number): Promise<void> {
-  await page.locator('audio').evaluate(player => { (player as HTMLAudioElement).muted = true })
+  await page.locator('audio').evaluate(player => {
+    ;(player as HTMLAudioElement).muted = true
+  })
   const num = String(slide).padStart(2, '0')
-  await page.locator(timelineScope(width)).getByRole('button', { name: new RegExp(`^Slide ${num}:`, 'u') }).click()
+  await page
+    .locator(timelineScope(width))
+    .getByRole('button', { name: new RegExp(`^Slide ${num}:`, 'u') })
+    .click()
   await expect.poll(async () => (await playhead(page)).paused).toBe(false)
 }
 
 /** Starts the recording without sounding it and reads its length in seconds. */
-export const played = (page: Page) => page.locator('audio').evaluate(async player => {
-  const audio = player as HTMLAudioElement
-  audio.muted = true
-  await audio.play()
-  return { duration: audio.duration, src: audio.currentSrc }
-})
+export const played = (page: Page) =>
+  page.locator('audio').evaluate(async player => {
+    const audio = player as HTMLAudioElement
+    audio.muted = true
+    await audio.play()
+    return { duration: audio.duration, src: audio.currentSrc }
+  })
 
 /** macOS WebKit uses Option+Tab for buttons without Full Keyboard Access. */
 export const nextFocus = (browser: string): string =>
@@ -83,7 +90,7 @@ export async function playbackKeys(page: Page): Promise<void> {
 /** Zoom hands the arrows to the slide immediately and returns focus when the slide fits. */
 export async function panSlide(page: Page, browser: string): Promise<void> {
   const slide = page.getByRole('region', { exact: true, name: 'Slide' })
-  const zoom  = page.getByRole('button', { name: 'Zoom slide' })
+  const zoom = page.getByRole('button', { name: 'Zoom slide' })
   expect(await slide.evaluate(frame => frame.scrollWidth)).toBeLessThanOrEqual(390)
   await zoom.press('Enter')
   await expect(slide).toBeFocused()
@@ -107,7 +114,7 @@ async function edgeTip(page: Page, tape: Locator, x: number): Promise<void> {
 
 export async function tapeEdges(page: Page): Promise<void> {
   const tape = page.locator('.tm-talk-tfield')
-  const box  = (await tape.boundingBox())!
+  const box = (await tape.boundingBox())!
   await edgeTip(page, tape, 1)
   await edgeTip(page, tape, box.width - 1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
@@ -117,7 +124,9 @@ export async function tapeEdges(page: Page): Promise<void> {
 export async function dragOutside(page: Page, chapter: Locator, width: number): Promise<void> {
   const field = page.locator(timelineScope(width))
   // Let late web fonts settle before taking the same geometry snapshot as the player.
-  await page.evaluate(async () => { await document.fonts.ready })
+  await page.evaluate(async () => {
+    await document.fonts.ready
+  })
   // Firefox reports off-window pointer moves as (0, -85). Keep the full drag on screen.
   await field.scrollIntoViewIfNeeded()
   await chapter.hover()
@@ -195,7 +204,7 @@ export async function recordingTracks(page: Page, baseURL: string): Promise<void
   expect(captions).toContain(TRACKS.captions)
   expect(chapters).toContain(TRACKS.chapters)
   const transcript = await page.request.get(captions!)
-  const headings   = await page.request.get(chapters!)
+  const headings = await page.request.get(chapters!)
   expect((await transcript.text()).match(/-->/gu)).toHaveLength(RECORDING.lines.length)
   expect((await headings.text()).match(/-->/gu)).toHaveLength(13)
 }

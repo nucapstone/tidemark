@@ -1,13 +1,13 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
-import { compile, optimize }                   from '@tailwindcss/node'
-import type { HeadConfig, TransformContext }   from 'vitepress'
+import { compile, optimize } from '@tailwindcss/node'
+import type { HeadConfig, TransformContext } from 'vitepress'
 
-import { LIFTED }      from '../shared/sandbox/cabinet.ts'
+import { LIFTED } from '../shared/sandbox/cabinet.ts'
 import { sectionPage } from '../shared/site/routes.ts'
-import { TALK_SHEET }  from '../shared/talk/tracks.ts'
-import { legacy }      from './layer.ts'
+import { TALK_SHEET } from '../shared/talk/tracks.ts'
+import { legacy } from './layer.ts'
 
 const TALK_PAGE = sectionPage('background', 'talk')
 
@@ -47,16 +47,16 @@ const TOKEN = /[a-zA-Z0-9_:@./[\]-]+/gu
  *   docs: The absolute path of the repository's `docs/` folder.
  */
 export async function compileTalkSheet(docs: string): Promise<string> {
-  const entry      = path.join(docs, ENTRY)
-  const files      = SOURCES.flatMap(pattern => fs.globSync(pattern, { cwd: docs }))
+  const entry = path.join(docs, ENTRY)
+  const files = SOURCES.flatMap(pattern => fs.globSync(pattern, { cwd: docs }))
   const candidates = new Set<string>()
   for (const file of files) {
     const text = fs.readFileSync(path.join(docs, file), 'utf8')
     for (const token of text.match(TOKEN) ?? []) candidates.add(token)
   }
   const compiled = await compile(fs.readFileSync(entry, 'utf8'), {
-    base         : path.dirname(entry),
-    onDependency : () => {}
+    base: path.dirname(entry),
+    onDependency: () => {}
   })
   return legacy(optimize(compiled.build([...candidates])).code)
 }

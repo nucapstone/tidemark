@@ -45,40 +45,68 @@ function held(sc: Scene, figure: SVGTextElement): SVGElement {
 /**
  * When each row's figure and tag come in, in seconds on the recording.
  */
-const FIGURES = [[SAID.seavey - 0.3, SAID.seavey + 0.2], [SAID.worse - 0.2, SAID.worse + 0.1], [SAID.partner, SAID.harbor + 0.2]] as const
+const FIGURES = [
+  [SAID.seavey - 0.3, SAID.seavey + 0.2],
+  [SAID.worse - 0.2, SAID.worse + 0.1],
+  [SAID.partner, SAID.harbor + 0.2]
+] as const
 
 /**
  * One verdict: its ribbon behind a clip, a lane of cells per correction, the
  * cells landing at its end, its count, its figure and tag, and its edge.
  */
 function verdict(sc: Scene, gone: SVGGElement, verdicts: SVGGElement, r: Row, a0: number) {
-  const h    = r.n * cell
-  const b0   = r.mid - h / 2
+  const h = r.n * cell
+  const b0 = r.mid - h / 2
   const clip = sc.el('clipPath', { id: sc.id('rb-' + r.key) }, sc.defs)
   const wipe = sc.el('rect', { height: 900, width: 0, x: left + width, y: 0 }, clip)
   const ribs = sc.g({ 'clip-path': `url(#${clip.id})` }, gone)
   sc.el('path', { d: band(a0, a0 + h, b0, b0 + h), style: `fill:${r.tint}` }, ribs)
-  const m    = (left + width + ribbon) / 2
+  const m = (left + width + ribbon) / 2
   const lanes = Array.from({ length: r.n }, (_, i) => {
     const ya = a0 + (i + 0.5) * cell
     const yb = b0 + (i + 0.5) * cell
-    return sc.el('path', { 'd': `M${left + width} ${ya}C${m} ${ya} ${m} ${yb} ${ribbon} ${yb}`, 'fill': 'none', 'stroke-dasharray': '11 5', 'stroke-width': cell - 3, 'style': `stroke:${r.lane}` }, ribs)
+    return sc.el(
+      'path',
+      {
+        d: `M${left + width} ${ya}C${m} ${ya} ${m} ${yb} ${ribbon} ${yb}`,
+        fill: 'none',
+        'stroke-dasharray': '11 5',
+        'stroke-width': cell - 3,
+        style: `stroke:${r.lane}`
+      },
+      ribs
+    )
   })
-  const style = r.key === 'open' ? 'fill:var(--tm-page);stroke:var(--tm-toronto);stroke-width:2' : 'fill:var(--tm-' + r.hue + ')'
-  const cells = Array.from({ length: r.n }, (_, i) => sc.el('rect', { height: cell - 2, rx: 2, style, width: 22, x: ribbon, y: b0 + i * cell + 1 }, gone))
+  const style =
+    r.key === 'open' ? 'fill:var(--tm-page);stroke:var(--tm-toronto);stroke-width:2' : 'fill:var(--tm-' + r.hue + ')'
+  const cells = Array.from({ length: r.n }, (_, i) =>
+    sc.el('rect', { height: cell - 2, rx: 2, style, width: 22, x: ribbon, y: b0 + i * cell + 1 }, gone)
+  )
   pivot(cells)
   for (const c of cells) c.style.transformOrigin = 'left center'
-  const tg    = sc.g({}, verdicts)
+  const tg = sc.g({}, verdicts)
   const label = sc.text(text, r.mid + 20, '', 'tk-fig-m', {}, sc.g({}, tg))
-  const num   = sc.el('tspan', { style: HUE[r.hue], text: '0' }, label)
+  const num = sc.el('tspan', { style: HUE[r.hue], text: '0' }, label)
   sc.el('tspan', { text: ' ' + r.verdict }, label)
-  const vals  = sc.g({}, gone)
-  const ex    = [
+  const vals = sc.g({}, gone)
+  const ex = [
     sc.text(COL.fig, r.mid + 2, r.fig, 'tk-fig-s', { style: HUE[r.key === 'failed' ? 'apricot' : 'toronto'] }, vals),
     sc.text(COL.fig, r.mid + 38, r.tag, 'tk-label tk-is-ink', {}, vals)
   ]
-  const rms   = r.key === 'held' ? held(sc, ex[0]!) : null
-  const edge  = sc.el('rect', { height: 88, rx: 4, style: `fill:${r.key === 'failed' ? 'var(--tm-apricot)' : mix(r.key === 'open' ? 45 : 100, 'var(--tm-toronto)')}`, width: 6, x: text - 16, y: r.mid + 6 - 44 }, gone)
+  const rms = r.key === 'held' ? held(sc, ex[0]!) : null
+  const edge = sc.el(
+    'rect',
+    {
+      height: 88,
+      rx: 4,
+      style: `fill:${r.key === 'failed' ? 'var(--tm-apricot)' : mix(r.key === 'open' ? 45 : 100, 'var(--tm-toronto)')}`,
+      width: 6,
+      x: text - 16,
+      y: r.mid + 6 - 44
+    },
+    gone
+  )
   return { cells, edge, ex, label, lanes, num, r, rms, tg, wipe }
 }
 
@@ -111,11 +139,16 @@ function settle(now: number, row: ReturnType<typeof verdict>, index: number): vo
 export function ledger(sc: Scene, gone: SVGGElement, verdicts: SVGGElement) {
   const kick = sc.text(left, 230, 'SHRINKING SWOT’S PER-PASS ERROR', 'tk-label tk-is-ink')
   const head = sc.text(left, bar + 27 * cell + 44, '', 'tk-label tk-is-ink', {}, gone)
-  const n27  = sc.el('tspan', { text: '0' }, head)
+  const n27 = sc.el('tspan', { text: '0' }, head)
   sc.el('tspan', { text: ' JUDGED' }, head)
-  const src  = sc.g({}, gone)
+  const src = sc.g({}, gone)
   sc.el('rect', { height: 27 * cell, rx: 6, style: 'fill:var(--tm-toronto)', width, x: left, y: bar }, src)
-  for (let i = 1; i < 27; i++) sc.el('path', { 'd': `M${left} ${bar + i * cell}h${width}`, 'fill': 'none', 'stroke-width': 1.5, 'style': 'stroke:var(--tm-page)' }, src)
+  for (let i = 1; i < 27; i++)
+    sc.el(
+      'path',
+      { d: `M${left} ${bar + i * cell}h${width}`, fill: 'none', 'stroke-width': 1.5, style: 'stroke:var(--tm-page)' },
+      src
+    )
   pivot(src)
   src.style.transformOrigin = 'center top'
   let a = bar
@@ -129,7 +162,7 @@ export function ledger(sc: Scene, gone: SVGGElement, verdicts: SVGGElement) {
     rows,
     paint(now: number): void {
       const shown = run(now, SAID.shrink, 0.7)
-      const out   = run(now, SAID.every - 0.25, 0.45, EASE.inOut)
+      const out = run(now, SAID.every - 0.25, 0.45, EASE.inOut)
       alpha(kick, shown * (1 - out))
       place(kick, 0, 10 * (1 - shown) - 10 * out)
       const up = run(now, SAID.n27, 0.5)

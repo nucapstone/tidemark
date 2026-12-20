@@ -6,10 +6,10 @@
  */
 import { clamp } from '@tidemark/kit/drawing'
 
-import type { Scene }         from '../../beats/scene.ts'
-import { fx, rise }           from './motion.ts'
-import { EASE, run }          from './timeline.ts'
-import { SAID }               from './targets-said.ts'
+import type { Scene } from '../../beats/scene.ts'
+import { fx, rise } from './motion.ts'
+import { EASE, run } from './timeline.ts'
+import { SAID } from './targets-said.ts'
 
 const X = 900
 const Y = 275
@@ -19,24 +19,54 @@ const Y = 275
  * line comes in.
  */
 interface Readout {
-  count  : string
-  from   : number
-  lines  : readonly (readonly [string, number])[]
-  tone   : string
-  until  : number
+  count: string
+  from: number
+  lines: readonly (readonly [string, number])[]
+  tone: string
+  until: number
 }
 
 const READOUTS: readonly Readout[] = [
-  { count: '17', from: SAID.seventeen, lines: [['low-cost gauges, our targets', SAID.seventeen + 0.2]], tone: 'tk-is-ink', until: SAID.ten },
-  { count: '10 of 17', from: SAID.ten, lines: [['land within 5 cm of offset', SAID.ten + 0.15]], tone: 'tk-is-toronto', until: SAID.eight },
   {
-    count: '8 of 17', from: SAID.eight, tone: 'tk-is-toronto', until: SAID.nine,
-    lines: [['also keep their spread within 5 cm,', SAID.eight + 0.15], ['the median absolute deviation', SAID.median]]
+    count: '17',
+    from: SAID.seventeen,
+    lines: [['low-cost gauges, our targets', SAID.seventeen + 0.2]],
+    tone: 'tk-is-ink',
+    until: SAID.ten
   },
-  { count: '9 of 17', from: SAID.nine, lines: [['miss on one measure or both', SAID.nine + 0.15]], tone: 'tk-is-apricot', until: SAID.four },
   {
-    count: '4 of 17', from: SAID.four, tone: 'tk-is-apricot', until: Infinity,
-    lines: [['miss by tens of centimeters or more,', SAID.four + 0.15], ['worth a closer look', SAID.closer]]
+    count: '10 of 17',
+    from: SAID.ten,
+    lines: [['land within 5 cm of offset', SAID.ten + 0.15]],
+    tone: 'tk-is-toronto',
+    until: SAID.eight
+  },
+  {
+    count: '8 of 17',
+    from: SAID.eight,
+    tone: 'tk-is-toronto',
+    until: SAID.nine,
+    lines: [
+      ['also keep their spread within 5 cm,', SAID.eight + 0.15],
+      ['the median absolute deviation', SAID.median]
+    ]
+  },
+  {
+    count: '9 of 17',
+    from: SAID.nine,
+    lines: [['miss on one measure or both', SAID.nine + 0.15]],
+    tone: 'tk-is-apricot',
+    until: SAID.four
+  },
+  {
+    count: '4 of 17',
+    from: SAID.four,
+    tone: 'tk-is-apricot',
+    until: Infinity,
+    lines: [
+      ['miss by tens of centimeters or more,', SAID.four + 0.15],
+      ['worth a closer look', SAID.closer]
+    ]
   }
 ]
 
@@ -57,7 +87,10 @@ function figure(sc: Scene, readout: Readout): SVGTextElement {
  */
 export function figures(sc: Scene) {
   const parts = READOUTS.map(readout => ({
-    lines: readout.lines.map(([words, at], j) => ({ at, node: sc.text(X, 333 + j * 44, words, `tk-lede ${j ? readout.tone : 'tk-is-ink'}`, { opacity: 0 }) })),
+    lines: readout.lines.map(([words, at], j) => ({
+      at,
+      node: sc.text(X, 333 + j * 44, words, `tk-lede ${j ? readout.tone : 'tk-is-ink'}`, { opacity: 0 })
+    })),
     node: figure(sc, readout),
     readout
   }))

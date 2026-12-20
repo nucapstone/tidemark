@@ -13,12 +13,14 @@ afterAll(() => {
 
 describe('the 2.0 talk’s page', () => {
   test('declares what every slide draws from and plays the talk on the page’s stage', async () => {
-    const main        = document.createElement('main')
+    const main = document.createElement('main')
     main.dataset.deck = ''
     document.body.append(main)
     const { DECK } = await import('../../../../../docs/classroom/presentations/2.0/index.ts')
     expect([document.querySelector('#tk-title') !== null, vi.mocked(Deck).mock.calls, DECK]).toStrictEqual([
-      true, [[main, TALK]], vi.mocked(Deck).mock.instances[0]
+      true,
+      [[main, TALK]],
+      vi.mocked(Deck).mock.instances[0]
     ])
   })
 })

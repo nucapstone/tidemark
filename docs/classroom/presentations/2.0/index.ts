@@ -9,9 +9,9 @@ import 'virtual:tidemark-recorder.css'
 import 'virtual:tidemark-letters.css'
 import '../styles/2.0/stage/stage.css'
 
-import { Deck }   from '../deck/deck.ts'
+import { Deck } from '../deck/deck.ts'
 import { define } from '../stage/defs.ts'
-import { TALK }   from './talk/talk.ts'
+import { TALK } from './talk/talk.ts'
 
 define(document.body)
 

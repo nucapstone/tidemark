@@ -6,26 +6,26 @@
  * entry opens on its figure and the plot of what the study found. The last
  * turn lands on Maine, where SWOT crosses over a new gauge.
  */
-import type { Slide }                                             from '../../beats/scene.ts'
-import { heading }                                                from '../../stage/type.ts'
-import { buildCouriers, buildLedger, flyCouriers, openLedger }    from './ledger.ts'
+import type { Slide } from '../../beats/scene.ts'
+import { heading } from '../../stage/type.ts'
+import { buildCouriers, buildLedger, flyCouriers, openLedger } from './ledger.ts'
 import { aimFocus, buildOrb, flyOrbit, placeMarks, pose, sizeOrb } from './orb.ts'
-import { MOMENTS, type Moment }                                   from './studies.ts'
+import { MOMENTS, type Moment } from './studies.ts'
 
 /**
  * Slide 4 in its five beats: the globe forming under SWOT's orbit, then each
  * study's place in turn.
  */
 export const OTHERS: Slide = {
-  beats : ['The orbit', 'Bass Strait', 'The East Coast', 'The Atlantic', 'Maine'],
-  cls   : 'tk-others',
-  name  : 'What others measured',
+  beats: ['The orbit', 'Bass Strait', 'The East Coast', 'The Atlantic', 'Maine'],
+  cls: 'tk-others',
+  name: 'What others measured',
 
   draw(sc) {
     heading(sc, 'RELATED WORK', 'What others measured')
     const lapses = new Map<Moment, number>()
-    const lapse  = (key: Moment): number => lapses.get(key) ?? -1
-    const orb    = buildOrb(sc)
+    const lapse = (key: Moment): number => lapses.get(key) ?? -1
+    const orb = buildOrb(sc)
     const { entries, ledger } = buildLedger(sc, lapse)
     const couriers = buildCouriers(sc)
 

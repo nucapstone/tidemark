@@ -14,9 +14,12 @@ import { alpha, drawn, fx, keyed, place, popped } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
 const { map, x0, x1 } = COL
-const OPEN  = ROWS[2]!.mid - 4
+const OPEN = ROWS[2]!.mid - 4
 const LEVEL = ROWS[1]!.mid - 4
-const VIEW  = [{ latitude: 45.0, longitude: -70.85 }, { latitude: 43.0, longitude: -66.95 }] as const
+const VIEW = [
+  { latitude: 45.0, longitude: -70.85 },
+  { latitude: 43.0, longitude: -66.95 }
+] as const
 
 /**
  * One overpass, a Toronto swath crossing two partner gauges, the second of
@@ -24,9 +27,21 @@ const VIEW  = [{ latitude: 45.0, longitude: -70.85 }, { latitude: 43.0, longitud
  */
 export function overpass(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
-  const swath = sc.el('path', { d: `M${x0} ${OPEN + 30}L${x0 + 40} ${OPEN + 30}L${x1} ${OPEN - 34}L${x1 - 40} ${OPEN - 34}Z`, style: `fill:${mix(22, 'var(--tm-toronto)')}` }, group)
-  const spots = [[x0 + 70, OPEN + 12], [x0 + 150, OPEN - 18]] as const
-  const rings = spots.map(([cx, cy]) => sc.el('circle', { cx, cy, r: 10, style: 'fill:var(--tm-page);stroke:var(--tm-toronto);stroke-width:4' }, group))
+  const swath = sc.el(
+    'path',
+    {
+      d: `M${x0} ${OPEN + 30}L${x0 + 40} ${OPEN + 30}L${x1} ${OPEN - 34}L${x1 - 40} ${OPEN - 34}Z`,
+      style: `fill:${mix(22, 'var(--tm-toronto)')}`
+    },
+    group
+  )
+  const spots = [
+    [x0 + 70, OPEN + 12],
+    [x0 + 150, OPEN - 18]
+  ] as const
+  const rings = spots.map(([cx, cy]) =>
+    sc.el('circle', { cx, cy, r: 10, style: 'fill:var(--tm-page);stroke:var(--tm-toronto);stroke-width:4' }, group)
+  )
   const harbor = sc.el('circle', { cx: spots[1][0], cy: spots[1][1], r: 6, style: 'fill:var(--tm-toronto)' }, group)
   return {
     paint(now: number): void {
@@ -45,10 +60,12 @@ export function overpass(sc: Scene, parent: Element) {
  */
 export function leveling(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
-  const base  = LEVEL + 34
+  const base = LEVEL + 34
   const stair = `M${map} ${base}H${map + 44}V${LEVEL + 10}H${map + 92}V${LEVEL - 14}H${map + 140}V${LEVEL - 38}H${map + 176}`
-  const gap   = sc.el('path', { d: `${stair}V${base}H${map}Z`, style: `fill:${mix(30, 'var(--tm-apricot)')}` }, group)
-  stroke(sc, group, `M${map} ${base}H${map + 176}`, `stroke:${mix(45, 'var(--tm-ink)')}`, 2, { 'stroke-dasharray': '6 6' })
+  const gap = sc.el('path', { d: `${stair}V${base}H${map}Z`, style: `fill:${mix(30, 'var(--tm-apricot)')}` }, group)
+  stroke(sc, group, `M${map} ${base}H${map + 176}`, `stroke:${mix(45, 'var(--tm-ink)')}`, 2, {
+    'stroke-dasharray': '6 6'
+  })
   const steps = stroke(sc, group, stair, 'stroke:var(--tm-ink)', 3.5, { pathLength: 1 })
   return {
     paint(now: number): void {
@@ -66,20 +83,27 @@ export function leveling(sc: Scene, parent: Element) {
 export function pinned(sc: Scene, parent: Element, r: Row, at: number) {
   const [x, y, width, height] = [map - 8, r.mid - 58, 192, 112]
   const group = sc.g({}, parent)
-  const clip  = sc.el('clipPath', { id: sc.id('loc-' + r.key) }, sc.defs)
+  const clip = sc.el('clipPath', { id: sc.id('loc-' + r.key) }, sc.defs)
   sc.el('rect', { height, rx: 8, width, x, y }, clip)
-  const ch    = site.plate(sc, [x, y, width, height], 0, VIEW)
+  const ch = site.plate(sc, [x, y, width, height], 0, VIEW)
   ch.group.setAttribute('clip-path', `url(#${clip.id})`)
   group.append(ch.group)
   const [px, py] = ch.P(gauges.BY_STATION.get(r.station!)!)
-  const ring = sc.el('circle', { cx: fx(px), cy: fx(py), fill: 'none', r: 9, stroke: 'var(--tm-toronto)', 'stroke-width': 3 }, group)
-  const pin  = sc.el('circle', { cx: fx(px), cy: fx(py), r: 6, style: 'fill:var(--tm-toronto)' }, group)
+  const ring = sc.el(
+    'circle',
+    { cx: fx(px), cy: fx(py), fill: 'none', r: 9, stroke: 'var(--tm-toronto)', 'stroke-width': 3 },
+    group
+  )
+  const pin = sc.el('circle', { cx: fx(px), cy: fx(py), r: 6, style: 'fill:var(--tm-toronto)' }, group)
   return {
     paint(now: number): void {
       alpha(ch.group, run(now, at - 0.3, 0.5))
       popped(pin, run(now, at, 0.4), 0, px, py)
       const k = 2.6 - 1.6 * run(now, at + 0.12, 0.9, EASE.spring)
-      ring.setAttribute('transform', `translate(${fx(px)} ${fx(py)}) scale(${k.toFixed(3)}) translate(${fx(-px)} ${fx(-py)})`)
+      ring.setAttribute(
+        'transform',
+        `translate(${fx(px)} ${fx(py)}) scale(${k.toFixed(3)}) translate(${fx(-px)} ${fx(-py)})`
+      )
       alpha(ring, keyed([0, 1, 0.5], run(now, at + 0.12, 0.9, EASE.line)))
     }
   }

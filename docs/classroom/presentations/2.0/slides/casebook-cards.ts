@@ -20,7 +20,7 @@ const { gap, height, margin, top, width } = CARDS
  * measured on the loaded face.
  */
 const DROP = [0.273, 0.171, 0.275, 0.355, 0.372] as const
-const FIG  = 26
+const FIG = 26
 const LANE = 770 - COLUMN.figure
 const DASH = 'fill:none;stroke:var(--tm-quiet);stroke-dasharray:4 4;stroke-width:1.5'
 
@@ -29,17 +29,18 @@ const DASH = 'fill:none;stroke:var(--tm-quiet);stroke-dasharray:4 4;stroke-width
  * dashed blanks that stand where they go until the figure lands.
  */
 function card(sc: Scene, parent: Element, r: number) {
-  const x     = 80 + r * (width + gap)
+  const x = 80 + r * (width + gap)
   const frame = sc.g({}, parent)
   sc.el('rect', { class: 'tk-card', height, rx: 10, style: 'stroke-width:1.5px', width, x, y: top }, frame)
   const group = sc.g({}, frame)
-  const hot   = sc.g({}, group)
-  const cold  = sc.g({}, group)
-  const dim   = sc.g({ style: 'filter:grayscale(1);opacity:.55' }, cold)
-  for (const part of [hot, dim]) GLYPHS[r]!(sc, sc.g({ transform: `translate(${x + 10} ${top + 6}) scale(${32 / 56})` }, part))
-  const base  = top + 6 + 16 + FIG * DROP[r]!
+  const hot = sc.g({}, group)
+  const cold = sc.g({}, group)
+  const dim = sc.g({ style: 'filter:grayscale(1);opacity:.55' }, cold)
+  for (const part of [hot, dim])
+    GLYPHS[r]!(sc, sc.g({ transform: `translate(${x + 10} ${top + 6}) scale(${32 / 56})` }, part))
+  const base = top + 6 + 16 + FIG * DROP[r]!
   const style = `font-size:${FIG}px;fill:var(--tm-ink)`
-  const figs  = [
+  const figs = [
     sc.text(x + 54, base, ROWS[r]!.fig, 'tk-fig', { style }, hot),
     sc.text(x + 54, base, ROWS[r]!.fig, 'tk-fig', { style: `${style};fill:var(--tm-quiet)!important` }, cold)
   ]
@@ -65,8 +66,8 @@ function flyer(sc: Scene, parent: Element, fig: string): SVGGElement {
  * `now`.
  */
 export function cards(sc: Scene) {
-  const row    = sc.g({ class: 'tk-cb-log' })
-  const kept   = ROWS.map((_, r) => card(sc, row, r))
+  const row = sc.g({ class: 'tk-cb-log' })
+  const kept = ROWS.map((_, r) => card(sc, row, r))
   const flyers = SHEETS.map(sheet => flyer(sc, row, sheet.fig))
   return {
     paint(now: number): void {
@@ -74,10 +75,13 @@ export function cards(sc: Scene) {
         const land = 0.1 + r * 0.22
         const fall = run(now, land, 0.76, EASE.spring)
         const turn = ROW_OF.indexOf(r as never)
-        const at   = OPEN[turn + 1]!
+        const at = OPEN[turn + 1]!
         const home = at + 1.45
-        const lit  = r === 0 ? SAID.again + 0.3 : Infinity
-        const cool = steps(now, 1, [[at + 2.65, 0.5, 0], [lit, 0.4, 1]])
+        const lit = r === 0 ? SAID.again + 0.3 : Infinity
+        const cool = steps(now, 1, [
+          [at + 2.65, 0.5, 0],
+          [lit, 0.4, 1]
+        ])
         const bump = keyed([0, 5, 0], run(now, home, 0.42, EASE.line))
         const beat = keyed([1, 1.1, 1], run(now, lit, 0.7, EASE.line))
         alpha(one.frame, run(now, land, 0.76))
@@ -88,10 +92,16 @@ export function cards(sc: Scene) {
         alpha(one.cold, 1 - cool)
         for (const fig of one.figs) alpha(fig, now >= lit ? 0 : 1)
         const fly = flyers[turn]!
-        const to  = [one.x + 54 - 76, one.base - COLUMN.figure] as const
-        const x   = steps(now, 0, [[at, 0.35, margin - 76], [at + 0.75, 0.45, to[0], EASE.inOut]])
-        const y   = steps(now, 0, [[at + 0.35, 0.4, LANE, EASE.inOut], [at + 1.2, 0.25, to[1]]])
-        const k   = steps(now, 1, [[at, 0.35, FIG / 140]])
+        const to = [one.x + 54 - 76, one.base - COLUMN.figure] as const
+        const x = steps(now, 0, [
+          [at, 0.35, margin - 76],
+          [at + 0.75, 0.45, to[0], EASE.inOut]
+        ])
+        const y = steps(now, 0, [
+          [at + 0.35, 0.4, LANE, EASE.inOut],
+          [at + 1.2, 0.25, to[1]]
+        ])
+        const k = steps(now, 1, [[at, 0.35, FIG / 140]])
         place(fly, x, y, k)
         alpha(fly, now >= at && now < home ? 1 : 0)
       })

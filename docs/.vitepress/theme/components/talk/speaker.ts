@@ -1,10 +1,10 @@
 import { useMutationObserver } from '@vueuse/core'
 
-import { share }            from '../../../../classroom/presentations/2.0/cues/clock.ts'
-import { SLIDES }           from '../../../../classroom/presentations/2.0/talk/slides.ts'
-import * as loop            from '../../../../classroom/presentations/beats/loop.ts'
+import { share } from '../../../../classroom/presentations/2.0/cues/clock.ts'
+import { SLIDES } from '../../../../classroom/presentations/2.0/talk/slides.ts'
+import * as loop from '../../../../classroom/presentations/beats/loop.ts'
 import { Corner, ENTRANCE } from '../../../../classroom/presentations/corner/corner.ts'
-import { RECORDING }        from '../../../lib/shared/talk/recorded.ts'
+import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
 import { disposeRecordedVoice, recordedVoice } from './recorded-voice.ts'
 
 /**
@@ -13,9 +13,9 @@ import { disposeRecordedVoice, recordedVoice } from './recorded-voice.ts'
  */
 function enter(corner: Corner, index: number, seconds: number): void {
   const previous = SLIDES[index - 1]
-  const start    = RECORDING.slides[index]![0]!
-  const first    = RECORDING.voices?.[index]?.[0] ?? start
-  const land     = Math.max(first, previous ? start + ENTRANCE.exit + 0.15 : start) + ENTRANCE.lead
+  const start = RECORDING.slides[index]![0]!
+  const first = RECORDING.voices?.[index]?.[0] ?? start
+  const land = Math.max(first, previous ? start + ENTRANCE.exit + 0.15 : start) + ENTRANCE.lead
   corner.clock = seconds
   if (previous) corner.set(previous.speaker)
   corner.enter(SLIDES[index]!.speaker, land, previous ? start : null)
@@ -28,9 +28,15 @@ function enter(corner: Corner, index: number, seconds: number): void {
  */
 export function speaker(host: HTMLElement) {
   const corner = new Corner(host, true)
-  const scheme = useMutationObserver(document.documentElement, () => { corner.restyle() }, {
-    attributeFilter: ['class']
-  })
+  const scheme = useMutationObserver(
+    document.documentElement,
+    () => {
+      corner.restyle()
+    },
+    {
+      attributeFilter: ['class']
+    }
+  )
   let feed: ReturnType<typeof recordedVoice>
   let player: HTMLAudioElement | undefined
   let index = -1

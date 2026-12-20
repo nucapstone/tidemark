@@ -1,6 +1,6 @@
 import type { PageData } from 'vitepress'
 
-import { SPLASH }      from '../shared/site/constants.ts'
+import { SPLASH } from '../shared/site/constants.ts'
 import { sectionPage } from '../shared/site/routes.ts'
 
 /**
@@ -9,8 +9,8 @@ import { sectionPage } from '../shared/site/routes.ts'
  * Reproduce overview the class the layout's rules for a splash read.
  */
 const LAYOUT: Readonly<Record<string, Record<string, unknown>>> = {
-  [sectionPage('background', 'talk')] : { aside: false, outline: false },
-  [sectionPage('reproduce', 'index')] : { aside: false, outline: false, pageClass: SPLASH }
+  [sectionPage('background', 'talk')]: { aside: false, outline: false },
+  [sectionPage('reproduce', 'index')]: { aside: false, outline: false, pageClass: SPLASH }
 }
 
 /**
@@ -23,9 +23,7 @@ const LAYOUT: Readonly<Record<string, Record<string, unknown>>> = {
  * Args:
  *   page: The page VitePress is about to render.
  */
-export function withSplash(
-  page: Pick<PageData, 'frontmatter' | 'relativePath'>
-): Partial<PageData> | undefined {
+export function withSplash(page: Pick<PageData, 'frontmatter' | 'relativePath'>): Partial<PageData> | undefined {
   const added = LAYOUT[page.relativePath]
   return added ? { frontmatter: { ...page.frontmatter, ...added } } : undefined
 }

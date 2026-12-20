@@ -10,9 +10,9 @@
  * takes for a transition.
  */
 export interface Sounds {
-  cues        : Readonly<Record<string, Voice>>
-  loudest     : Readonly<Record<string, number>>
-  transitions : Readonly<Record<string, Voice>>
+  cues: Readonly<Record<string, Voice>>
+  loudest: Readonly<Record<string, number>>
+  transitions: Readonly<Record<string, Voice>>
 }
 
 /**
@@ -34,7 +34,7 @@ const LOUDEST: Record<string, number> = {}
  * Every voice a talk plays, by name, which each talk's sounds join as it loads.
  */
 const VOICES: Record<string, Voice> = {}
-const OUTS                          = new WeakMap<BaseAudioContext, DynamicsCompressorNode>()
+const OUTS = new WeakMap<BaseAudioContext, DynamicsCompressorNode>()
 
 let context: AudioContext | null = null
 
@@ -42,8 +42,7 @@ let context: AudioContext | null = null
  * The gain that sets `name` at -26 LUFS at its loudest, or at -24 for a cue,
  * which plays before anyone speaks.
  */
-const levelOf = (name: string): number =>
-  10 ** (((CUE_VOICES.has(name) ? -24 : -26) - (LOUDEST[name] ?? -26)) / 20)
+const levelOf = (name: string): number => 10 ** (((CUE_VOICES.has(name) ? -24 : -26) - (LOUDEST[name] ?? -26)) / 20)
 
 /**
  * The page's one output on `ctx`: every voice goes through a compressor that
@@ -53,11 +52,11 @@ function out(ctx: BaseAudioContext): DynamicsCompressorNode {
   let squeeze = OUTS.get(ctx)
   if (!squeeze) {
     squeeze = new DynamicsCompressorNode(ctx, {
-      attack    : 0.004,
-      knee      : 10,
-      ratio     : 4,
-      release   : 0.25,
-      threshold : -14
+      attack: 0.004,
+      knee: 10,
+      ratio: 4,
+      release: 0.25,
+      threshold: -14
     })
     squeeze.connect(ctx.destination)
     OUTS.set(ctx, squeeze)
@@ -71,7 +70,7 @@ function out(ctx: BaseAudioContext): DynamicsCompressorNode {
  */
 export async function close(): Promise<void> {
   const closing = context
-  context       = null
+  context = null
   await closing?.close()
 }
 
@@ -91,12 +90,18 @@ export function join({ cues, loudest, transitions }: Sounds): void {
  */
 export function play(name: string, signal?: AbortSignal): AudioContext | null {
   if (signal?.aborted) return null
-  const ctx   = ready()
+  const ctx = ready()
   const voice = VOICES[name]
   if (!ctx || !voice) return null
   const level = new GainNode(ctx, { gain: levelOf(name) })
   level.connect(out(ctx))
-  signal?.addEventListener('abort', () => { level.disconnect() }, { once: true })
+  signal?.addEventListener(
+    'abort',
+    () => {
+      level.disconnect()
+    },
+    { once: true }
+  )
   voice(ctx, ctx.currentTime + 0.03, level)
   return ctx
 }

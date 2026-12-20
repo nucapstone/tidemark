@@ -1,47 +1,66 @@
-import { hash }                     from 'node:crypto'
+import { hash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect } from '@playwright/test'
 
-import { RECORDING }      from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { heldIn, lineAt } from '../../../docs/.vitepress/lib/shared/talk/recording.ts'
-import { opened, test }   from '../common/browser/fixtures.ts'
+import { opened, test } from '../common/browser/fixtures.ts'
 import {
-  FILE, chosen, datumChain, dragOutside, loaded, nextFocus, panSlide, played, playhead, playbackKeys,
-  recordingTracks, seekKey, tapeEdges, timelineScope
+  FILE,
+  chosen,
+  datumChain,
+  dragOutside,
+  loaded,
+  nextFocus,
+  panSlide,
+  played,
+  playhead,
+  playbackKeys,
+  recordingTracks,
+  seekKey,
+  tapeEdges,
+  timelineScope
 } from '../common/browser/talk.ts'
 import { chapterTargets, dragToClosing, pauseAcrossBeat, railBeat, wideStage } from '../common/browser/talk-layout.ts'
 
-const PAGE      = '/background/talk'
+const PAGE = '/background/talk'
 const AVAILABLE = existsSync(FILE) || !!process.env.TIDEMARK_TALK_MASTER
-const READERS   = RECORDING.slides[1]![0]!
-const MEASURE   = RECORDING.slides[2]![0]!
-const CLOSING   = RECORDING.slides[12]![0]!
-const FIGURE    = 'figure .tk-layer:not([aria-hidden]) svg.tk-slide'
-const SPEAKER   = 'figure .tk-corner .tk-label text'
+const READERS = RECORDING.slides[1]![0]!
+const MEASURE = RECORDING.slides[2]![0]!
+const CLOSING = RECORDING.slides[12]![0]!
+const FIGURE = 'figure .tk-layer:not([aria-hidden]) svg.tk-slide'
+const SPEAKER = 'figure .tk-corner .tk-label text'
 
 if (!AVAILABLE && !process.env.TEST_WORKER_INDEX) {
-  console.warn(`${process.env.GITHUB_ACTIONS ? '::warning title=Talk playback untested::' : ''}Skipping talk playback and seeking. Set TIDEMARK_TALK_MASTER to the pinned master.`)
+  console.warn(
+    `${process.env.GITHUB_ACTIONS ? '::warning title=Talk playback untested::' : ''}Skipping talk playback and seeking. Set TIDEMARK_TALK_MASTER to the pinned master.`
+  )
 }
 
 test.beforeAll(() => {
   if (AVAILABLE) expect(hash('sha256', readFileSync(FILE))).toBe(RECORDING.sha256)
 })
 
-test('shows the compact horizontal tape above a full-width stage on a 390 px phone with no overflow', async ({ page }) => {
+test('shows the compact horizontal tape above a full-width stage on a 390 px phone with no overflow', async ({
+  page
+}) => {
   await opened(page, PAGE, 390)
   await expect(page.locator('.tm-talk-tape')).toBeVisible()
   await expect(page.locator('.tm-talk-play')).toHaveAccessibleName('Play 0:00 / 9:59')
   await expect(page.locator('.tm-talk-rail')).toBeHidden()
-  const bar   = (await page.locator('.tm-talk-tape').boundingBox())!
+  const bar = (await page.locator('.tm-talk-tape').boundingBox())!
   const stage = (await page.locator('.tm-talk-stage').boundingBox())!
   expect(bar.y + bar.height).toBeLessThanOrEqual(stage.y + 2)
   expect(stage.width).toBeLessThanOrEqual(390)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
 
-test('pans the slide with the keyboard and keeps numbered targets and both edge tips on the phone', async ({ browserName, page }) => {
+test('pans the slide with the keyboard and keeps numbered targets and both edge tips on the phone', async ({
+  browserName,
+  page
+}) => {
   await opened(page, PAGE, 390)
   await panSlide(page, browserName)
   await chapterTargets(page.locator('.tm-talk-tblock'))
@@ -78,7 +97,9 @@ for (const width of [768, 960, 1023, 1024, 1279]) {
 }
 
 for (const width of [1280, 1920] as const) {
-  test(`sets the vertical three-lane rail left of the wide stage at ${width} px with no On This Page column`, async ({ page }) => {
+  test(`sets the vertical three-lane rail left of the wide stage at ${width} px with no On This Page column`, async ({
+    page
+  }) => {
     await opened(page, PAGE, width)
     await wideStage(page)
     await chapterTargets(page.locator('.tm-talk-vblock'))
@@ -110,7 +131,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
 for (const width of [390, 1920] as const) {
   test.describe(`at ${width} px`, () => {
-    test('offers the recording and both tracks from the site\'s own origin', async ({ baseURL, page }) => {
+    test("offers the recording and both tracks from the site's own origin", async ({ baseURL, page }) => {
       await opened(page, PAGE, width)
       await recordingTracks(page, baseURL!)
     })
@@ -153,7 +174,9 @@ for (const width of [390, 1920] as const) {
       await chosen(page, 3, width)
       await expect.poll(() => heldIn(new URL(page.url()).hash)).toBe(MEASURE)
       expect((await playhead(page)).time).toBeGreaterThanOrEqual(MEASURE - 0.01)
-      await page.locator('audio').evaluate(audio => { (audio as HTMLAudioElement).pause() })
+      await page.locator('audio').evaluate(audio => {
+        ;(audio as HTMLAudioElement).pause()
+      })
       const figure = page.locator(FIGURE)
       await expect(figure).toHaveAttribute('aria-label', 'One number, read two ways')
       await expect(page.locator(SPEAKER)).toHaveText('Emma')
@@ -165,13 +188,13 @@ for (const width of [390, 1920] as const) {
       await chosen(page, 3, width)
       await expect.poll(() => heldIn(new URL(page.url()).hash)).toBeCloseTo(MEASURE, 0)
       await page.getByRole('button', { name: 'Next beat' }).click()
-      const beat  = 1
+      const beat = 1
       const parts = await page.locator(FIGURE).evaluate(svg => {
         const timed = svg.querySelectorAll<SVGElement>('[data-at]:not([data-until])')
         return [...timed].map(part => [Number(part.dataset['at']), part.classList.contains('on')] as const)
       })
       expect(parts.length).toBeGreaterThan(0)
-      expect(parts.filter(([at, on]) => on !== (at <= beat))).toEqual([])
+      expect(parts.filter(([at, on]) => on !== at <= beat)).toEqual([])
       const firstFact = page.locator('button.tm-talk-fact').first()
       await firstFact.click()
       await expect(firstFact).toHaveAttribute('aria-pressed', 'true')
@@ -180,11 +203,16 @@ for (const width of [390, 1920] as const) {
   })
 
   test.describe(`at ${width} px, keyboard navigation`, () => {
-    test('plays only the chapter selected with the keyboard and stops at its voice boundary', async ({ browserName, page }) => {
+    test('plays only the chapter selected with the keyboard and stops at its voice boundary', async ({
+      browserName,
+      page
+    }) => {
       await opened(page, PAGE, width)
       await loaded(page)
       const audio = page.locator('audio')
-      await audio.evaluate(player => { (player as HTMLAudioElement).muted = true })
+      await audio.evaluate(player => {
+        ;(player as HTMLAudioElement).muted = true
+      })
       const chapters = page.locator(timelineScope(width)).getByRole('button', { name: /^Slide /u })
       await chapters.first().focus()
       await page.keyboard.press(nextFocus(browserName))
@@ -194,7 +222,9 @@ for (const width of [390, 1920] as const) {
       await expect.poll(async () => (await playhead(page)).paused).toBe(false)
       await expect.poll(() => heldIn(new URL(page.url()).hash)).toBe(READERS)
       const end = RECORDING.voices![1]![1]!
-      await audio.evaluate((player, at) => { (player as HTMLAudioElement).currentTime = at }, end - 0.75)
+      await audio.evaluate((player, at) => {
+        ;(player as HTMLAudioElement).currentTime = at
+      }, end - 0.75)
       await expect.poll(async () => (await playhead(page)).paused).toBe(true)
       await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(end, 2)
       await expect(second).toHaveAttribute('aria-current', 'true')
@@ -223,7 +253,9 @@ for (const width of [390, 1920] as const) {
     test('commits only on release and keeps the next Enter activation after a captured drag', async ({ page }) => {
       await opened(page, PAGE, width)
       await loaded(page)
-      await page.locator('audio').evaluate(audio => { (audio as HTMLAudioElement).muted = true })
+      await page.locator('audio').evaluate(audio => {
+        ;(audio as HTMLAudioElement).muted = true
+      })
       const scope = page.locator(timelineScope(width))
       const chapter = scope.getByRole('button', { name: /^Slide 02:/u })
       await dragOutside(page, chapter, width)

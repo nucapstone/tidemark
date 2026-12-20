@@ -4,24 +4,19 @@
  * while the recording supplies the sound.
  */
 import { take, type Reading } from '../../transition/take.ts'
-import type { Moment, Take }  from '../../transition/transition.ts'
-import { coins, page }        from './book.ts'
-import { coast, trail }       from './coast.ts'
-import { pier, planet }       from './pier.ts'
-import { plucks }             from './plucks.ts'
-import { rain, stream }       from './rain.ts'
-import * as tide              from './tide.ts'
+import type { Moment, Take } from '../../transition/transition.ts'
+import { coins, page } from './book.ts'
+import { coast, trail } from './coast.ts'
+import { pier, planet } from './pier.ts'
+import { plucks } from './plucks.ts'
+import { rain, stream } from './rain.ts'
+import * as tide from './tide.ts'
 
 /**
  * All the movements run in milliseconds from the chapter boundary. Rewinding
  * across the last frame restores the veil the stage hid at the end.
  */
-function gap(
-  name     : string,
-  duration : number,
-  cue      : string,
-  build    : (parts: Reading) => Moment
-): Take {
+function gap(name: string, duration: number, cue: string, build: (parts: Reading) => Moment): Take {
   return take({
     cue,
     cueAt: 0,

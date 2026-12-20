@@ -4,8 +4,8 @@
  */
 import { clamp, node } from '@tidemark/kit/drawing'
 
-import * as loop    from '../beats/loop.ts'
-import * as sound   from '../sound/sound.ts'
+import * as loop from '../beats/loop.ts'
+import * as sound from '../sound/sound.ts'
 import { VIEW_BOX } from '../stage/schemas.ts'
 
 /**
@@ -20,11 +20,11 @@ export type Moment = (t: number, incoming: HTMLElement, outgoing: HTMLElement) =
  * the veil, which hands back the drawing for each moment.
  */
 export interface Take {
-  cue      : string
-  cueAt    : number
-  draw     : (veil: SVGSVGElement) => Moment
-  duration : number
-  name     : string
+  cue: string
+  cueAt: number
+  draw: (veil: SVGSVGElement) => Moment
+  duration: number
+  name: string
 }
 
 /**
@@ -33,22 +33,22 @@ export interface Take {
  * stands alone or the deck interrupts the transition to seek or close.
  */
 export function run(
-  frame    : HTMLElement,
-  outgoing : HTMLElement,
-  incoming : HTMLElement,
-  take     : Take,
-  signal?  : AbortSignal
+  frame: HTMLElement,
+  outgoing: HTMLElement,
+  incoming: HTMLElement,
+  take: Take,
+  signal?: AbortSignal
 ): Promise<void> {
   if (signal?.aborted) return Promise.resolve()
   return new Promise(resolve => {
-    const veil                 = veilIn(frame)
-    incoming.style.zIndex      = '2'
-    outgoing.style.zIndex      = '1'
-    incoming.style.clipPath    = 'inset(0 0 100% 0)'
-    const draw                 = take.draw(veil)
-    const start                = performance.now()
-    const duration             = loop.paused() ? 1 : take.duration
-    let cued                   = false
+    const veil = veilIn(frame)
+    incoming.style.zIndex = '2'
+    outgoing.style.zIndex = '1'
+    incoming.style.clipPath = 'inset(0 0 100% 0)'
+    const draw = take.draw(veil)
+    const start = performance.now()
+    const duration = loop.paused() ? 1 : take.duration
+    let cued = false
     const finish = (): void => {
       signal?.removeEventListener('abort', finish)
       loop.drop(running)

@@ -9,12 +9,12 @@
  */
 import { clamp } from '@tidemark/kit/drawing'
 
-import type { Scene, Slide }                                              from '../../beats/scene.ts'
-import * as site                                                          from '../../stage/site.ts'
-import { heading }                                                        from '../../stage/type.ts'
-import { G, dimensions, ease, flowTide, gauge, grid, pier, radar }        from './cutaway.ts'
-import { equation }                                                       from './equation.ts'
-import { above, card, foldWindow, lookDown }                              from './overhead.ts'
+import type { Scene, Slide } from '../../beats/scene.ts'
+import * as site from '../../stage/site.ts'
+import { heading } from '../../stage/type.ts'
+import { G, dimensions, ease, flowTide, gauge, grid, pier, radar } from './cutaway.ts'
+import { equation } from './equation.ts'
+import { above, card, foldWindow, lookDown } from './overhead.ts'
 
 /**
  * The pass's path along the drawing.
@@ -25,18 +25,22 @@ const PASS = { from: -80, to: 1700 } as const
  * SWOT's craft and its beam over the pier, flying in on the third beat and out
  * across the drawing. Returns the step that moves them.
  */
-function craftOf(sc: Scene): (s: Scene) => { shown: number, x: number } {
+function craftOf(sc: Scene): (s: Scene) => { shown: number; x: number } {
   const craft = sc.g()
-  const beam  = sc.el('path', { class: 'tk-beam', d: `M-6 16L6 16L40 ${G.surf - G.craft - 30}L-40 ${G.surf - G.craft - 30}Z` }, craft)
+  const beam = sc.el(
+    'path',
+    { class: 'tk-beam', d: `M-6 16L6 16L40 ${G.surf - G.craft - 30}L-40 ${G.surf - G.craft - 30}Z` },
+    craft
+  )
   site.craft(craft, 0.7)
   return s => {
     const approach = s.p(2, 9, 0.5, clamp)
-    const across   = s.p(3, 6, 0, clamp)
-    const x        = PASS.from + (G.sensor.x - PASS.from) * approach + (PASS.to - G.sensor.x) * across
-    const shown    = s.p(2, 0.6, 0.3, clamp) * (1 - s.p(3, 0.6, 3, clamp))
+    const across = s.p(3, 6, 0, clamp)
+    const x = PASS.from + (G.sensor.x - PASS.from) * approach + (PASS.to - G.sensor.x) * across
+    const shown = s.p(2, 0.6, 0.3, clamp) * (1 - s.p(3, 0.6, 3, clamp))
     craft.setAttribute('transform', `translate(${x.toFixed(1)} ${G.craft})`)
     craft.style.opacity = shown.toFixed(3)
-    beam.style.opacity  = (clamp(approach * 2 - 1) * (1 - s.p(3, 0.6, 2.4, clamp))).toFixed(3)
+    beam.style.opacity = (clamp(approach * 2 - 1) * (1 - s.p(3, 0.6, 2.4, clamp))).toFixed(3)
     return { shown, x }
   }
 }
@@ -46,9 +50,9 @@ function craftOf(sc: Scene): (s: Scene) => { shown: number, x: number } {
  * pass, the equation closed, and the bar.
  */
 export const MEASUREMENT: Slide = {
-  beats : ['The gauge', 'The survey', 'SWOT', 'The equation', 'The bar'],
-  cls   : 'tk-measurement',
-  name  : 'One number, read two ways',
+  beats: ['The gauge', 'The survey', 'SWOT', 'The equation', 'The bar'],
+  cls: 'tk-measurement',
+  name: 'One number, read two ways',
 
   draw(sc) {
     grid(sc)
@@ -56,7 +60,7 @@ export const MEASUREMENT: Slide = {
     heading(sc, 'THE MEASUREMENT', 'One number, read two ways')
     const light = gauge(sc)
     const { cone, pings, ripples } = radar(sc)
-    const { dimD, dimH, stack }    = dimensions(sc)
+    const { dimD, dimH, stack } = dimensions(sc)
     equation(sc)
     const fly = craftOf(sc)
     const win = above(sc)

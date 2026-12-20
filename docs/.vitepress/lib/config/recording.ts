@@ -1,15 +1,15 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
 import { type Plugin, type ViteDevServer, runnerImport } from 'vite'
 
-import type { Talk }                           from '../../../classroom/presentations/deck/deck.ts'
-import { projectFacts }                        from '../shared/site/manifest.ts'
-import { docsDir }                             from '../shared/site/paths.ts'
-import { RECORDING }                           from '../shared/talk/recorded.ts'
+import type { Talk } from '../../../classroom/presentations/deck/deck.ts'
+import { projectFacts } from '../shared/site/manifest.ts'
+import { docsDir } from '../shared/site/paths.ts'
+import { RECORDING } from '../shared/talk/recorded.ts'
 import { captions, chapters, problems, track } from '../shared/talk/recording.ts'
-import { TALK_SHEET, TRACKS }                  from '../shared/talk/tracks.ts'
-import { compileTalkSheet }                    from './talk-sheet.ts'
+import { TALK_SHEET, TRACKS } from '../shared/talk/tracks.ts'
+import { compileTalkSheet } from './talk-sheet.ts'
 
 /**
  * The facts the closing slide names that the package's manifest declares, as
@@ -21,8 +21,8 @@ import { compileTalkSheet }                    from './talk-sheet.ts'
 export function talkDefines(metaUrl: string): Record<string, string> {
   const { host, repository } = projectFacts(metaUrl)
   return {
-    'import.meta.env.TIDEMARK_HOST'       : JSON.stringify(host),
-    'import.meta.env.TIDEMARK_REPOSITORY' : JSON.stringify(new URL(repository).pathname.slice(1))
+    'import.meta.env.TIDEMARK_HOST': JSON.stringify(host),
+    'import.meta.env.TIDEMARK_REPOSITORY': JSON.stringify(new URL(repository).pathname.slice(1))
   }
 }
 
@@ -34,12 +34,12 @@ export function talkDefines(metaUrl: string): Record<string, string> {
  * Args:
  *   metaUrl: Where the configuration sits.
  */
-async function slidesOf(metaUrl: string): Promise<{ beats: number[], names: string[] }> {
-  const root       = path.join(docsDir(metaUrl), 'classroom', 'presentations', RECORDING.talk)
+async function slidesOf(metaUrl: string): Promise<{ beats: number[]; names: string[] }> {
+  const root = path.join(docsDir(metaUrl), 'classroom', 'presentations', RECORDING.talk)
   const { module } = await runnerImport<{ TALK: Talk }>(path.join(root, 'talk', 'talk.ts'), {
-    define   : talkDefines(metaUrl),
-    logLevel : 'silent',
-    root     : root
+    define: talkDefines(metaUrl),
+    logLevel: 'silent',
+    root: root
   })
   const slides = module.TALK.slides.map(({ slide }) => slide)
   return { beats: slides.map(slide => slide.beats.length), names: slides.map(slide => slide.name) }
@@ -58,22 +58,23 @@ async function slidesOf(metaUrl: string): Promise<{ beats: number[], names: stri
  */
 export function recorded(metaUrl: string): Plugin {
   const types: Readonly<Record<string, string>> = {
-    [TALK_SHEET]      : 'text/css; charset=utf-8',
-    [TRACKS.captions] : 'text/vtt; charset=utf-8',
-    [TRACKS.chapters] : 'text/vtt; charset=utf-8'
+    [TALK_SHEET]: 'text/css; charset=utf-8',
+    [TRACKS.captions]: 'text/vtt; charset=utf-8',
+    [TRACKS.chapters]: 'text/vtt; charset=utf-8'
   }
   const made = async (): Promise<Record<string, string>> => {
     const [{ beats, names }, sheet] = await Promise.all([slidesOf(metaUrl), compileTalkSheet(docsDir(metaUrl))])
-    const found                     = problems(RECORDING, beats)
-    if (found.length > 0) throw new Error(`the recording of ${RECORDING.talk} disagrees with its talk: ${found.join('; ')}`)
+    const found = problems(RECORDING, beats)
+    if (found.length > 0)
+      throw new Error(`the recording of ${RECORDING.talk} disagrees with its talk: ${found.join('; ')}`)
     return {
-      [TALK_SHEET]      : sheet,
-      [TRACKS.captions] : track(captions(RECORDING)),
-      [TRACKS.chapters] : track(chapters(RECORDING, names))
+      [TALK_SHEET]: sheet,
+      [TRACKS.captions]: track(captions(RECORDING)),
+      [TRACKS.chapters]: track(chapters(RECORDING, names))
     }
   }
   let writing: Promise<Record<string, string>> | undefined
-  const written = (): Promise<Record<string, string>> => writing ??= made()
+  const written = (): Promise<Record<string, string>> => (writing ??= made())
   return {
     configureServer(server: ViteDevServer) {
       server.middlewares.use((request, response, next) => {
@@ -86,11 +87,13 @@ export function recorded(metaUrl: string): Plugin {
     name: 'tidemark-recording',
     async writeBundle(options) {
       if (this.environment.name !== 'client') return
-      await Promise.all(Object.entries(await written()).map(async ([file, text]) => {
-        const target = path.join(options.dir!, file)
-        await fs.promises.mkdir(path.dirname(target), { recursive: true })
-        await fs.promises.writeFile(target, text)
-      }))
+      await Promise.all(
+        Object.entries(await written()).map(async ([file, text]) => {
+          const target = path.join(options.dir!, file)
+          await fs.promises.mkdir(path.dirname(target), { recursive: true })
+          await fs.promises.writeFile(target, text)
+        })
+      )
     }
   }
 }

@@ -1,15 +1,15 @@
 import { type Ref, ref } from 'vue'
 
 import type { Playback } from './playback.ts'
-import { DURATION }      from './stops.ts'
+import { DURATION } from './stops.ts'
 
 const DRAG_THRESHOLD = 4
 
 interface Gesture {
-  block  : Element | null
-  box    : DOMRect
-  down   : PointerEvent
-  last   : number | undefined
+  block: Element | null
+  box: DOMRect
+  down: PointerEvent
+  last: number | undefined
 }
 
 type Axis = 'x' | 'y'
@@ -36,7 +36,7 @@ function update(drag: Gesture | undefined, axis: Axis, event: PointerEvent, play
 
 function capture(event: PointerEvent): Gesture | undefined {
   const field = event.currentTarget as HTMLElement
-  const box   = field.getBoundingClientRect()
+  const box = field.getBoundingClientRect()
   if (!box.width || !box.height) return undefined
   const block = (event.target as Element).closest('button')
   const owner = block ?? field
@@ -92,8 +92,14 @@ export function useScrub(axis: Axis, playback: Playback, scrubbing: Ref<boolean>
   }
 
   const listeners = {
-    onLostpointercapture: finish, onPointercancel: finish, onPointerdown, onPointermove, onPointerup: finish,
-    onPointerleave: () => { if (!gesture) hoverTime.value = null }
+    onLostpointercapture: finish,
+    onPointercancel: finish,
+    onPointerdown,
+    onPointermove,
+    onPointerup: finish,
+    onPointerleave: () => {
+      if (!gesture) hoverTime.value = null
+    }
   }
   return { hoverTime, listeners, pressBlock }
 }

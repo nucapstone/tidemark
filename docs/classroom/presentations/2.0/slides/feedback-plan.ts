@@ -6,11 +6,11 @@
  */
 import { clamp, lerp } from '@tidemark/kit/drawing'
 
-import type { Scene }                 from '../../beats/scene.ts'
-import { SAID }                       from './feedback-said.ts'
-import { fx, rise }                   from './motion.ts'
+import type { Scene } from '../../beats/scene.ts'
+import { SAID } from './feedback-said.ts'
+import { fx, rise } from './motion.ts'
 import { type Pencil, type Stroke, type Written, SHAPE } from './pencil.ts'
-import { EASE, run }                  from './timeline.ts'
+import { EASE, run } from './timeline.ts'
 
 /**
  * The plan lines' left edge, their pitch, the first baseline, and how many.
@@ -21,10 +21,10 @@ const PLAN = { count: 6, left: 168, pitch: 46, top: 262 } as const
  * A box's position and size.
  */
 interface Box {
-  height : number
-  width  : number
-  x      : number
-  y      : number
+  height: number
+  width: number
+  x: number
+  y: number
 }
 
 /**
@@ -52,13 +52,22 @@ function widthOf(text: SVGTextElement): number {
  * A plan line: its number, the words it keeps, and the words the lab strikes
  * with strokes of the pencil.
  */
-function struck(sc: Scene, pencil: Pencil, page: Element, line: number, num: string, keep: string, cut: string, whole = false) {
+function struck(
+  sc: Scene,
+  pencil: Pencil,
+  page: Element,
+  line: number,
+  num: string,
+  keep: string,
+  cut: string,
+  whole = false
+) {
   const group = sc.g({ opacity: 0 }, page)
   sc.text(132, baseline(line), num, 'tk-fb-label tk-is-quiet tk-end', {}, group)
-  const kept  = sc.text(PLAN.left, baseline(line), keep, 'tk-fb-plan', {}, group)
-  const gone  = sc.text(PLAN.left, baseline(line), cut, 'tk-fb-plan', {}, group)
+  const kept = sc.text(PLAN.left, baseline(line), keep, 'tk-fb-plan', {}, group)
+  const gone = sc.text(PLAN.left, baseline(line), cut, 'tk-fb-plan', {}, group)
   const marks = Array.from({ length: whole ? 3 : 2 }, () => pencil.stroke(group))
-  const info: { bx: number, end: number } = { bx: PLAN.left, end: PLAN.left }
+  const info: { bx: number; end: number } = { bx: PLAN.left, end: PLAN.left }
   pencil.fit(() => {
     info.bx = keep ? Math.round(PLAN.left + widthOf(kept) + 7) : PLAN.left
     gone.setAttribute('x', String(info.bx))
@@ -76,7 +85,8 @@ function struck(sc: Scene, pencil: Pencil, page: Element, line: number, num: str
     }
   })
   return {
-    group, info,
+    group,
+    info,
     run(now: number, at: number): void {
       marks.forEach((mark, index) => mark.run(now, at + index * 0.3, 0.28))
       gone.setAttribute('opacity', fx(lerp(1, 0.45, run(now, at + 0.3, 0.5))))
@@ -88,29 +98,37 @@ function struck(sc: Scene, pencil: Pencil, page: Element, line: number, num: str
  * A margin note's marks: its underlines, the arrow's shaft and head.
  */
 interface Margin {
-  at     : number
-  from   : () => number
-  head   : Stroke
-  line   : number
-  marks  : Stroke[]
-  shaft  : Stroke
-  stop?  : number
-  words  : Written
-  x0     : number
+  at: number
+  from: () => number
+  head: Stroke
+  line: number
+  marks: Stroke[]
+  shaft: Stroke
+  stop?: number
+  words: Written
+  x0: number
 }
 
 /**
  * The margin notes, written right-aligned at the margin on their lines, each
  * underlined twice and joined to its edit by a drawn arrow.
  */
-function margin(pencil: Pencil, page: Element, edits: readonly { at: number, from: () => number, line: number, words: string }[]): Margin[] {
+function margin(
+  pencil: Pencil,
+  page: Element,
+  edits: readonly { at: number; from: () => number; line: number; words: string }[]
+): Margin[] {
   return edits.map(edit => ({
     ...edit,
-    head  : pencil.stroke(page, 2.2),
-    marks : [pencil.stroke(page), pencil.stroke(page)],
-    shaft : pencil.stroke(page, 2.2),
-    words : pencil.write(1520, baseline(edit.line) + 2, edit.words, { anchor: 'end', cls: 'tk-hand-note', parent: page }),
-    x0    : 1400
+    head: pencil.stroke(page, 2.2),
+    marks: [pencil.stroke(page), pencil.stroke(page)],
+    shaft: pencil.stroke(page, 2.2),
+    words: pencil.write(1520, baseline(edit.line) + 2, edit.words, {
+      anchor: 'end',
+      cls: 'tk-hand-note',
+      parent: page
+    }),
+    x0: 1400
   }))
 }
 
@@ -119,17 +137,17 @@ function margin(pencil: Pencil, page: Element, edits: readonly { at: number, fro
  * the swaths miss.
  */
 function noPass(sc: Scene, pencil: Pencil, page: Element, last: Margin) {
-  const group  = sc.g({ opacity: 0 }, page)
-  const chip   = sc.g({ opacity: 0 }, page)
-  const width  = 'NO PASS'.length * 16.8 - 2.4 + 40
-  const body   = sc.el('rect', { class: 'tk-fb-chip', height: 40, rx: 20, width }, chip)
-  const words  = sc.text(0, 0, 'NO PASS', 'tk-fb-label tk-fb-chip-words tk-mid', {}, chip)
+  const group = sc.g({ opacity: 0 }, page)
+  const chip = sc.g({ opacity: 0 }, page)
+  const width = 'NO PASS'.length * 16.8 - 2.4 + 40
+  const body = sc.el('rect', { class: 'tk-fb-chip', height: 40, rx: 20, width }, chip)
+  const words = sc.text(0, 0, 'NO PASS', 'tk-fb-label tk-fb-chip-words tk-mid', {}, chip)
   const swaths = [-21, 21].map(() => sc.el('rect', { class: 'tk-fb-swath-bar', height: 44, rx: 3, width: 18 }, group))
-  const dots   = [-13, 0, 13].map(() => sc.el('circle', { class: 'tk-fb-dot', r: 4.5 }, group))
+  const dots = [-13, 0, 13].map(() => sc.el('circle', { class: 'tk-fb-dot', r: 4.5 }, group))
   pencil.fit(() => {
     const left = Math.round(last.x0 - 24 - width)
-    const gx   = left - 46
-    const cy   = baseline(last.line) - 8
+    const gx = left - 46
+    const cy = baseline(last.line) - 8
     body.setAttribute('x', String(left))
     body.setAttribute('y', String(cy - 20))
     words.setAttribute('x', fx(left + width / 2))
@@ -167,12 +185,12 @@ function layNotes(pencil: Pencil, notes: readonly Margin[]): void {
     for (const note of notes) {
       const box = boxOf(note.words.text, { height: 40, width: 120, x: 1400, y: baseline(note.line) - 30 })
       note.x0 = box.x
-      const y  = baseline(note.line) - 8
+      const y = baseline(note.line) - 8
       const x1 = box.x + box.width
       note.marks[0]!.shape(SHAPE.swoosh(box.x, x1, baseline(note.line) + 9))
       note.marks[1]!.shape(SHAPE.swoosh(box.x + 10, x1 - 6, baseline(note.line) + 15, 2))
       const from = Math.round(note.from() + 18)
-      const to   = Math.max(from + 40, (note.stop ?? note.x0 - 14) - 4)
+      const to = Math.max(from + 40, (note.stop ?? note.x0 - 14) - 4)
       note.shaft.shape(SHAPE.shaft(to, y, from, y))
       note.head.shape(SHAPE.head(from, y + 1, -1))
     }
@@ -183,28 +201,44 @@ function layNotes(pencil: Pencil, notes: readonly Margin[]): void {
  * The page and its edits. Returns the page's group and the painter that draws
  * the page and the pencil's work at `now`.
  */
-export function plan(sc: Scene, pencil: Pencil): { page: SVGGElement, paint: (now: number) => void } {
-  const page  = sc.g()
-  const top   = PLAN.top
-  const rules = [top - 34, top - 29].map(y => sc.el('path', { class: 'tk-fb-rule-book', d: `M80 ${y}H1520`, pathLength: 1 }, page))
-  const side  = sc.el('path', { class: 'tk-fb-rule-book', d: `M148 ${top - 29}V${baseline(PLAN.count - 1) + 26}`, pathLength: 1 }, page)
+export function plan(sc: Scene, pencil: Pencil): { page: SVGGElement; paint: (now: number) => void } {
+  const page = sc.g()
+  const top = PLAN.top
+  const rules = [top - 34, top - 29].map(y =>
+    sc.el('path', { class: 'tk-fb-rule-book', d: `M80 ${y}H1520`, pathLength: 1 }, page)
+  )
+  const side = sc.el(
+    'path',
+    { class: 'tk-fb-rule-book', d: `M148 ${top - 29}V${baseline(PLAN.count - 1) + 26}`, pathLength: 1 },
+    page
+  )
   const title = sc.text(PLAN.left, top - 44, 'OUR FIRST PLAN', 'tk-fb-label tk-is-quiet', { opacity: 0 }, page)
-  const heads = [sc.text(132, top - 44, 'NO.', 'tk-fb-label tk-is-quiet tk-end', { opacity: 0 }, page),
-    sc.text(1520, top - 44, 'REMARKS', 'tk-fb-label tk-is-quiet tk-end', { opacity: 0 }, page)]
-  const first  = struck(sc, pencil, page, 0, '1', 'Compare SWOT with each gauge’s', 'raw distances and survey records')
-  const ours   = pencil.write(() => first.info.bx + 2, baseline(1) + 2, 'published water level', { parent: page })
-  const caret  = pencil.stroke(page)
+  const heads = [
+    sc.text(132, top - 44, 'NO.', 'tk-fb-label tk-is-quiet tk-end', { opacity: 0 }, page),
+    sc.text(1520, top - 44, 'REMARKS', 'tk-fb-label tk-is-quiet tk-end', { opacity: 0 }, page)
+  ]
+  const first = struck(sc, pencil, page, 0, '1', 'Compare SWOT with each gauge’s', 'raw distances and survey records')
+  const ours = pencil.write(() => first.info.bx + 2, baseline(1) + 2, 'published water level', { parent: page })
+  const caret = pencil.stroke(page)
   pencil.fit(() => caret.shape(SHAPE.caret(first.info.bx - 4, baseline(0) + 4)))
-  const plus   = [pencil.stroke(page), pencil.stroke(page)] as const
-  plus[0].shape([[123, baseline(2) - 9], [130, baseline(2) - 9.5], [141, baseline(2) - 10]])
-  plus[1].shape([[132, baseline(2) - 20], [131.5, baseline(2) - 9], [131, baseline(2) + 1]])
-  const truth  = pencil.write(PLAN.left + 2, baseline(2) + 2, 'Treat NOAA and USGS gauges as truth', { parent: page })
+  const plus = [pencil.stroke(page), pencil.stroke(page)] as const
+  plus[0].shape([
+    [123, baseline(2) - 9],
+    [130, baseline(2) - 9.5],
+    [141, baseline(2) - 10]
+  ])
+  plus[1].shape([
+    [132, baseline(2) - 20],
+    [131.5, baseline(2) - 9],
+    [131, baseline(2) + 1]
+  ])
+  const truth = pencil.write(PLAN.left + 2, baseline(2) + 2, 'Treat NOAA and USGS gauges as truth', { parent: page })
   const second = struck(sc, pencil, page, 3, '2', 'Check against', 'the lab’s own pier gauge')
   const portland = pencil.write(() => second.info.bx + 2, baseline(4) + 2, 'Portland’s NOAA station', { parent: page })
   const caret2 = pencil.stroke(page)
   pencil.fit(() => caret2.shape(SHAPE.caret(second.info.bx - 4, baseline(3) + 4)))
-  const third  = struck(sc, pencil, page, 5, '3', '', 'Include the gauges far up the Kennebec', true)
-  const notes  = margin(pencil, page, [
+  const third = struck(sc, pencil, page, 5, '3', '', 'Include the gauges far up the Kennebec', true)
+  const notes = margin(pencil, page, [
     { at: SAID.either + 0.35, from: () => first.info.end, line: 0, words: 'not needed' },
     { at: SAID.datums - 0.1, from: () => PLAN.left + widthOf(truth.text), line: 2, words: 'datums fixed' },
     { at: SAID.km - 0.1, from: () => second.info.bx + widthOf(portland.text), line: 4, words: 'about 1 km away' },

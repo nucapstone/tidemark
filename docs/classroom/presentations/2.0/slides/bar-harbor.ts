@@ -9,9 +9,9 @@
  * check leaves it out.
  */
 export interface Residual {
-  cm    : number
-  day   : number
-  left  : boolean
+  cm: number
+  day: number
+  left: boolean
 }
 
 /**

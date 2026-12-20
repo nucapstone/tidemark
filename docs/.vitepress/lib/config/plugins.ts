@@ -1,18 +1,18 @@
-import tailwindcss                   from '@tailwindcss/vite'
-import vueJsx                        from '@vitejs/plugin-vue-jsx'
+import tailwindcss from '@tailwindcss/vite'
+import vueJsx from '@vitejs/plugin-vue-jsx'
 import type { Plugin, PluginOption } from 'vite'
 
-import { lettersCss }     from '../shared/drawing/letters.ts'
-import { themedCss }      from '../shared/drawing/sheet.ts'
-import { facesCss }       from '../shared/identity/faces.ts'
-import { legacy }         from './layer.ts'
+import { lettersCss } from '../shared/drawing/letters.ts'
+import { themedCss } from '../shared/drawing/sheet.ts'
+import { facesCss } from '../shared/identity/faces.ts'
+import { legacy } from './layer.ts'
 import { virtualModules } from './virtual.ts'
 
-export { bundled }               from './bundled.ts'
-export { DEFERRED }              from './deferred.ts'
-export { KATEX }                 from './formulas.ts'
+export { bundled } from './bundled.ts'
+export { DEFERRED } from './deferred.ts'
+export { KATEX } from './formulas.ts'
 export { recorded, talkDefines } from './recording.ts'
-export { talkHead }              from './talk-sheet.ts'
+export { talkHead } from './talk-sheet.ts'
 
 /**
  * The sheet the site's utilities are built from, which sets the order of the
@@ -24,9 +24,9 @@ const ENTRY = 'theme/tailwind/site.css'
  * Each stylesheet a module writes, under the id the build imports it by.
  */
 export const SHEETS: Readonly<Record<string, () => Promise<string> | string>> = {
-  'virtual:tidemark-faces.css'    : facesCss,
-  'virtual:tidemark-letters.css'  : lettersCss,
-  'virtual:tidemark-recorder.css' : themedCss
+  'virtual:tidemark-faces.css': facesCss,
+  'virtual:tidemark-letters.css': lettersCss,
+  'virtual:tidemark-recorder.css': themedCss
 }
 
 /**
@@ -37,7 +37,7 @@ export const SHEETS: Readonly<Record<string, () => Promise<string> | string>> = 
 export function styled(id: string): boolean {
   const [file = '', query = ''] = id.split('?', 2)
   const asked = new URLSearchParams(query)
-  return query.endsWith('lang.css') || file.endsWith('.css') && !['inline', 'raw', 'url'].some(key => asked.has(key))
+  return query.endsWith('lang.css') || (file.endsWith('.css') && !['inline', 'raw', 'url'].some(key => asked.has(key)))
 }
 
 /**
@@ -45,7 +45,10 @@ export function styled(id: string): boolean {
  * beneath them, where `entry` is the sheet or sheets the utilities are built
  * from, the site's own or a talk's that builds on it.
  */
-export const layered = (entry: string | readonly string[] = ENTRY): PluginOption[] => [tailwindcss(), legacyLayer(entry)]
+export const layered = (entry: string | readonly string[] = ENTRY): PluginOption[] => [
+  tailwindcss(),
+  legacyLayer(entry)
+]
 
 /**
  * Wraps every stylesheet the build reads in the `legacy` cascade layer except
@@ -57,8 +60,8 @@ export const layered = (entry: string | readonly string[] = ENTRY): PluginOption
 export function legacyLayer(entry: string | readonly string[] = ENTRY): Plugin {
   const entries = typeof entry === 'string' ? [entry] : entry
   return {
-    enforce : 'pre',
-    name    : 'tidemark-legacy-layer',
+    enforce: 'pre',
+    name: 'tidemark-legacy-layer',
 
     transform(code, id) {
       const file = id.split('?', 1)[0]!

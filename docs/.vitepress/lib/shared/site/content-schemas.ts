@@ -1,5 +1,5 @@
-import type { Kind }   from '../data/credits.ts'
-import type { Tar }    from '../data/unpack.ts'
+import type { Kind } from '../data/credits.ts'
+import type { Tar } from '../data/unpack.ts'
 import type { Plates } from '../front/plate/schemas.ts'
 import type { Glyphs } from '../front/team/schemas.ts'
 
@@ -8,14 +8,14 @@ import type { Glyphs } from '../front/team/schemas.ts'
  * the vocabulary without leaving the sentence they are in.
  */
 export interface Entry {
-  definition : string
-  aliases?   : readonly string[]
-  href?      : string
+  definition: string
+  aliases?: readonly string[]
+  href?: string
   /**
    * The body that defines the word or operates the thing it names, for a term
    * the project did not coin, with the words the link reads under.
    */
-  source?: { said: string, url: string }
+  source?: { said: string; url: string }
 }
 
 /**
@@ -29,14 +29,14 @@ export interface Entry {
  * plate does.
  */
 interface Headed {
-  after   : string
-  draw    : Opening
-  defers? : never
-  of?     : string
-  opens?  : boolean
-  region? : never
-  rests?  : string
-  wraps?  : boolean
+  after: string
+  draw: Opening
+  defers?: never
+  of?: string
+  opens?: boolean
+  region?: never
+  rests?: string
+  wraps?: boolean
 }
 
 /**
@@ -47,8 +47,8 @@ interface Headed {
  * configuration sets on the overview's frontmatter under `CLONE_KEY`.
  */
 export interface Cloned {
-  blocks : Readonly<Record<string, string>>
-  tars   : readonly Tar[]
+  blocks: Readonly<Record<string, string>>
+  tars: readonly Tar[]
 }
 
 /**
@@ -59,12 +59,12 @@ export interface Cloned {
  * opens.
  */
 export interface Credit {
-  citation : string
-  key      : string
-  kind     : Kind
-  link     : string
-  short    : string
-  year     : string
+  citation: string
+  key: string
+  kind: Kind
+  link: string
+  short: string
+  year: string
 }
 
 /**
@@ -75,9 +75,9 @@ export interface Credit {
  * frontmatter under `CREDITS_KEY`.
  */
 export interface Credited {
-  kinds   : readonly Kind[]
-  seals   : readonly Sealed[]
-  sources : readonly Credit[]
+  kinds: readonly Kind[]
+  seals: readonly Sealed[]
+  sources: readonly Credit[]
 }
 
 /**
@@ -88,9 +88,9 @@ export interface Credited {
  * under `FRONT_KEY`.
  */
 export interface Front {
-  address : string
-  glyphs  : Glyphs
-  plates  : Plates
+  address: string
+  glyphs: Glyphs
+  plates: Plates
 }
 
 /**
@@ -118,14 +118,14 @@ export type Placement = Headed | Regioned
  * widget fetches its markup once a reader reaches for it.
  */
 interface Regioned {
-  draw    : Opening
-  region  : string
-  after?  : never
-  defers? : true
-  of?     : never
-  opens?  : never
-  rests?  : string
-  wraps?  : never
+  draw: Opening
+  region: string
+  after?: never
+  defers?: true
+  of?: never
+  opens?: never
+  rests?: string
+  wraps?: never
 }
 
 /**
@@ -138,17 +138,17 @@ interface Regioned {
  * credit, and what Tidemark `changed`, rendered as the site renders a page.
  */
 export interface Sealed extends Pick<Credit, 'key' | 'link' | 'short' | 'year'> {
-  changed   : string
-  creators  : string
-  doi       : string | null
-  license   : string
-  over      : string
-  publisher : string
-  term      : string
-  terms     : string
-  title     : string
-  under     : string
-  version   : string | null
+  changed: string
+  creators: string
+  doi: string | null
+  license: string
+  over: string
+  publisher: string
+  term: string
+  terms: string
+  title: string
+  under: string
+  version: string | null
 }
 
 /**
@@ -157,11 +157,11 @@ export interface Sealed extends Pick<Credit, 'key' | 'link' | 'short' | 'year'> 
  * the drawing prints on that source's pip.
  */
 export interface Source {
-  file   : string
-  number : number
-  page   : string
-  says   : string
-  title  : string
+  file: string
+  number: number
+  page: string
+  says: string
+  title: string
 }
 
 export const CLONE_KEY = 'clone' satisfies Opening
@@ -174,18 +174,83 @@ export const CREDITS_KEY = 'credits' satisfies Opening
  * The attribute naming where the site serves a region a page defers, on the
  * empty block standing in its place.
  */
-export const DEFERS    = 'data-deferred'
+export const DEFERS = 'data-deferred'
 export const FRONT_KEY = 'front'
-export const KIT_KEY   = 'kit' satisfies Opening
-export const OPENINGS  = [
-  'two-ways', 'identity', 'coast', 'graph', 'sources', 'first-soundings', 'pier', 'team',
-  'cadence', 'anchors', 'palette', 'roles', 'series', 'faces', 'emblems', 'title', 'ring',
-  'calendar', 'command-line', 'lanes', 'promises', 'cycle', 'catalog', 'clone', 'keyed', 'flags',
-  'establish', 'install', 'kit', 'offset', 'pairing', 'pass', 'plate', 'rail', 'residuals', 'sandbox', 'tides',
-  'averaging', 'four-sources', 'swath', 'lattice', 'wrong-height', 'sound', 'throttle', 'window',
-  'passes-kept', 'held', 'recompute', 'credits', 'traced', 'telescope', 'crossing', 'spreads', 'compared',
-  'causes', 'brook', 'filter', 'jumps', 'pass-lanes', 'cycle-slots', 'looks-kept', 'spread-rings', 'tide-short',
-  'tide-gaps', 'tide-check', 'ridges', 'transfers', 'walkthrough', 'portland-passes', 'corrections', 'two-datums', 'pass-climb', 'talk'
+export const KIT_KEY = 'kit' satisfies Opening
+export const OPENINGS = [
+  'two-ways',
+  'identity',
+  'coast',
+  'graph',
+  'sources',
+  'first-soundings',
+  'pier',
+  'team',
+  'cadence',
+  'anchors',
+  'palette',
+  'roles',
+  'series',
+  'faces',
+  'emblems',
+  'title',
+  'ring',
+  'calendar',
+  'command-line',
+  'lanes',
+  'promises',
+  'cycle',
+  'catalog',
+  'clone',
+  'keyed',
+  'flags',
+  'establish',
+  'install',
+  'kit',
+  'offset',
+  'pairing',
+  'pass',
+  'plate',
+  'rail',
+  'residuals',
+  'sandbox',
+  'tides',
+  'averaging',
+  'four-sources',
+  'swath',
+  'lattice',
+  'wrong-height',
+  'sound',
+  'throttle',
+  'window',
+  'passes-kept',
+  'held',
+  'recompute',
+  'credits',
+  'traced',
+  'telescope',
+  'crossing',
+  'spreads',
+  'compared',
+  'causes',
+  'brook',
+  'filter',
+  'jumps',
+  'pass-lanes',
+  'cycle-slots',
+  'looks-kept',
+  'spread-rings',
+  'tide-short',
+  'tide-gaps',
+  'tide-check',
+  'ridges',
+  'transfers',
+  'walkthrough',
+  'portland-passes',
+  'corrections',
+  'two-datums',
+  'pass-climb',
+  'talk'
 ] as const
 /**
  * The drawing the front page opens on beneath its title.

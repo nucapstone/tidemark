@@ -7,21 +7,21 @@
  */
 import { clamp } from '@tidemark/kit/drawing'
 
-import type { Scene }                                   from '../../beats/scene.ts'
-import { LENS }                                         from './residual-lens.ts'
-import { drawn, fx, popped, rise, scaled, show }        from './motion.ts'
-import { CARD, HEAD, LEFT, pen, row }                   from './residual-ink.ts'
-import { RECORDING, SAID }                              from './residual-said.ts'
-import { EASE, run }                                    from './timeline.ts'
+import type { Scene } from '../../beats/scene.ts'
+import { LENS } from './residual-lens.ts'
+import { drawn, fx, popped, rise, scaled, show } from './motion.ts'
+import { CARD, HEAD, LEFT, pen, row } from './residual-ink.ts'
+import { RECORDING, SAID } from './residual-said.ts'
+import { EASE, run } from './timeline.ts'
 
 /**
  * A glyph's width, where it stands, and the signs between the rows.
  */
 const GLYPH = { left: 968, width: 280 } as const
 const MIDDLE = GLYPH.left + GLYPH.width / 2
-const SIGN   = GLYPH.left - 52
-const SIGNS  = ['', '+', '−', '+', '=', '−', '='] as const
-const NAMES  = ['WGS 84', 'NAD83(2011)', 'GEOID18', 'EPOCH 2010.0', 'NAVD 88'] as const
+const SIGN = GLYPH.left - 52
+const SIGNS = ['', '+', '−', '+', '=', '−', '='] as const
+const NAMES = ['WGS 84', 'NAD83(2011)', 'GEOID18', 'EPOCH 2010.0', 'NAVD 88'] as const
 const SCROLL = 128
 
 /**
@@ -29,14 +29,14 @@ const SCROLL = 128
  * first pass's dot flies from.
  */
 export const FLIGHT: readonly [number, number] = [MIDDLE, row(6) - SCROLL - CARD.height]
-const DISC   = { rx: 96, ry: 13 } as const
+const DISC = { rx: 96, ry: 13 } as const
 
 /**
  * A swell of `n` waves across a glyph, amplitude `a`, as one smooth path.
  */
 function swell(n: number, a: number): string {
   let d = 'M0 0'
-  for (let x = 4; x <= GLYPH.width; x += 4) d += `L${x} ${fx(-a * Math.sin(2 * Math.PI * n * x / GLYPH.width))}`
+  for (let x = 4; x <= GLYPH.width; x += 4) d += `L${x} ${fx(-a * Math.sin((2 * Math.PI * n * x) / GLYPH.width))}`
   return d
 }
 
@@ -47,7 +47,7 @@ function swell(n: number, a: number): string {
 function disc(y: number, wave = 0, rx: number = DISC.rx, ry: number = DISC.ry): string {
   let d = ''
   for (let i = 0; i <= 72; i++) {
-    const a = 2 * Math.PI * i / 72
+    const a = (2 * Math.PI * i) / 72
     d += `${i ? 'L' : 'M'}${fx(LENS.cx + rx * Math.cos(a))} ${fx(y + ry * Math.sin(a) + wave * Math.sin(5 * a))}`
   }
   return `${d}Z`
@@ -62,7 +62,7 @@ const WATER = row(5)
  * levels have given way to the gauge's water.
  */
 const scrolled = (now: number): number => SCROLL * run(now, SAID.gauges - 0.9, 0.8, EASE.inOut)
-const gone     = (now: number): number => run(now, SAID.gauges - 0.9, 0.5)
+const gone = (now: number): number => run(now, SAID.gauges - 0.9, 0.5)
 
 /**
  * The ledger's rows: a glyph and a sign each, the pen strokes the glyphs are
@@ -72,13 +72,22 @@ function ledger(sc: Scene, tape: Element) {
   const stair = sc.g({}, sc.g({ transform: `translate(0 ${CARD.height})` }, tape))
   const title = sc.text(LEFT, HEAD, 'THE DATUM CHAIN', 'tk-label-ink', {}, stair)
   const rolls = sc.g({}, stair)
-  const rows  = SIGNS.map((_, k) => {
+  const rows = SIGNS.map((_, k) => {
     const group = sc.g({}, rolls)
     return { glyph: sc.g({ transform: `translate(${GLYPH.left} ${row(k)})` }, group), group }
   })
-  const signs = SIGNS.map((sign, k) => sign
-    ? sc.text(SIGN, row(k) + 12, sign, `tk-fig-s tk-mid${k === 5 ? ' tk-is-celadon' : k === 6 ? ' tk-is-toronto' : ''}`, {}, rows[k]!.group)
-    : null)
+  const signs = SIGNS.map((sign, k) =>
+    sign
+      ? sc.text(
+          SIGN,
+          row(k) + 12,
+          sign,
+          `tk-fig-s tk-mid${k === 5 ? ' tk-is-celadon' : k === 6 ? ' tk-is-toronto' : ''}`,
+          {},
+          rows[k]!.group
+        )
+      : null
+  )
   const strokes: SVGPathElement[][] = SIGNS.map(() => [])
   const ink = (k: number, d: string, cls = 'tk-rs-ink-s'): SVGPathElement => {
     const stroke = pen(sc, d, cls, rows[k]!.glyph)
@@ -99,9 +108,14 @@ function ledger(sc: Scene, tape: Element) {
   const mark = sc.g({}, rows[4]!.glyph)
   sc.el('circle', { class: 'tk-rs-bench', cx: GLYPH.width - 22, r: 10 }, mark)
   pen(sc, `M${GLYPH.width - 29} 0h14M${GLYPH.width - 22} -7v14`, 'tk-rs-ink-s tk-rs-thin', mark)
-  const wet  = sc.el('rect', { class: 'tk-rs-f-celadon', height: 22, rx: 3, width: GLYPH.width }, rows[5]!.glyph)
+  const wet = sc.el('rect', { class: 'tk-rs-f-celadon', height: 22, rx: 3, width: GLYPH.width }, rows[5]!.glyph)
   const wave = pen(sc, swell(2, 4), 'tk-rs-celadon-s', rows[5]!.glyph)
-  const gap  = pen(sc, `M${GLYPH.width + 8} ${row(4) - row(6)}h10V${row(5) - row(6)}h-10`, 'tk-rs-ink-s tk-rs-thin', rows[6]!.glyph)
+  const gap = pen(
+    sc,
+    `M${GLYPH.width + 8} ${row(4) - row(6)}h10V${row(5) - row(6)}h-10`,
+    'tk-rs-ink-s tk-rs-thin',
+    rows[6]!.glyph
+  )
   return { axes, bounce, gap, ghost, mark, rolls, rows, signs, stair, strokes, title, wave, wet }
 }
 
@@ -127,7 +141,10 @@ function paintLedger(part: ReturnType<typeof ledger>, now: number): void {
   const slid = 1 - run(now, STOPS[1] + 0.3, 0.7, EASE.inOut)
   part.axes.setAttribute('transform', `translate(${fx(-12 * slid)} ${fx(-8 * slid)})`)
   const bounce = run(now, STOPS[3] + 0.4, 1.1, v => v)
-  part.bounce.setAttribute('transform', `translate(0 ${fx(bounce > 0 && bounce < 1 ? -6 * Math.abs(Math.sin(2 * Math.PI * bounce)) : 0)})`)
+  part.bounce.setAttribute(
+    'transform',
+    `translate(0 ${fx(bounce > 0 && bounce < 1 ? -6 * Math.abs(Math.sin(2 * Math.PI * bounce)) : 0)})`
+  )
   popped(part.mark, run(now, STOPS[4] + 0.2, 0.5, EASE.spring), 0.2, GLYPH.width - 22, 0)
   drawn(part.wave, run(now, SAID.gauges - 0.2, 0.7))
   scaled(part.wet, 1, run(now, SAID.gauges + 0.1, 0.5, EASE.out), 0, 0)
@@ -139,19 +156,24 @@ function paintLedger(part: ReturnType<typeof ledger>, now: number): void {
  * named, the gauge's pool, and the gap between the last datum and the water.
  */
 function surface(sc: Scene) {
-  const surf   = sc.g({})
+  const surf = sc.g({})
   const levels = NAMES.map((words, k) => {
     const group = sc.g({}, surf)
     if (k === 3) sc.el('path', { class: 'tk-rs-land', d: disc(row(3)) }, group)
-    pen(sc, disc(row(k), k === 2 ? 5 : 0), `${k === 1 ? 'tk-rs-quiet-s' : 'tk-rs-ink-s'}${k === 4 ? ' tk-rs-thick' : ''}`, group)
+    pen(
+      sc,
+      disc(row(k), k === 2 ? 5 : 0),
+      `${k === 1 ? 'tk-rs-quiet-s' : 'tk-rs-ink-s'}${k === 4 ? ' tk-rs-thick' : ''}`,
+      group
+    )
     return { group, name: sc.text(LENS.cx + DISC.rx + 18, row(k) + 8, words, 'tk-label-ink', {}, group) }
   })
   const bench = sc.el('circle', { class: 'tk-rs-bench', cx: LENS.cx + DISC.rx, cy: row(4), r: 8 }, levels[4]!.group)
-  const pool  = sc.g({}, surf)
+  const pool = sc.g({}, surf)
   sc.el('path', { class: 'tk-rs-pool', d: disc(WATER, 0, 124, 16) }, pool)
   sc.text(LENS.cx + 124 + 18, WATER + 8, 'GAUGE', 'tk-label tk-is-celadon', {}, pool)
   const gapLine = pen(sc, `M${LENS.cx} ${row(4)}V${WATER}`, 'tk-rs-toronto-s tk-rs-bold', surf)
-  const bead    = sc.el('circle', { class: 'tk-rs-bead', cx: LENS.cx, cy: (row(4) + WATER) / 2, r: 9 }, surf)
+  const bead = sc.el('circle', { class: 'tk-rs-bead', cx: LENS.cx, cy: (row(4) + WATER) / 2, r: 9 }, surf)
   return { bead, bench, gapLine, levels, pool, surf }
 }
 
@@ -164,8 +186,8 @@ function paintSurface(part: ReturnType<typeof surface>, now: number, lift: numbe
   part.surf.setAttribute('transform', `translate(0 ${fx(-scrolled(now))})`)
   show(part.surf, 1 - run(now, BEAT5 - 1.1, 0.6))
   part.levels.forEach(({ group, name }, k) => {
-    const came   = run(now, STOPS[k]! - 0.4, 0.9, EASE.out)
-    const base   = came * (1 - (k < 4 ? 0.55 * run(now, STOPS[k + 1]! - 0.3, 0.4) : 0))
+    const came = run(now, STOPS[k]! - 0.4, 0.9, EASE.out)
+    const base = came * (1 - (k < 4 ? 0.55 * run(now, STOPS[k + 1]! - 0.3, 0.4) : 0))
     const target = k < 3 ? 0 : k === 3 ? 0.4 : base
     group.setAttribute('opacity', (base + (target - base) * away).toFixed(2))
     group.setAttribute('transform', `translate(0 ${fx(((k ? row(k - 1) : lift) - row(k)) * (1 - came))})`)
@@ -185,8 +207,8 @@ function paintSurface(part: ReturnType<typeof surface>, now: number, lift: numbe
  */
 function carrier(sc: Scene, tape: Element) {
   const plumb = pen(sc, '', 'tk-rs-ink-s', sc.svg)
-  const ride  = sc.el('circle', { class: 'tk-rs-drop', opacity: 0, r: 8 }, sc.svg)
-  const drop  = sc.g({ opacity: 0 }, tape)
+  const ride = sc.el('circle', { class: 'tk-rs-drop', opacity: 0, r: 8 }, sc.svg)
+  const drop = sc.g({ opacity: 0 }, tape)
   sc.el('circle', { class: 'tk-rs-drop', r: 17 }, drop)
   sc.text(0, 8, 'h', 'tk-rs-h tk-mid', {}, drop)
   return { drop, plumb, ride }
@@ -196,10 +218,10 @@ function carrier(sc: Scene, tape: Element) {
  * The h's place at `now`, hopping down the datums from `from`, and how much of
  * it shows.
  */
-function hop(now: number, from: readonly [number, number]): { seen: number, x: number, y: number, a: number } {
+function hop(now: number, from: readonly [number, number]): { seen: number; x: number; y: number; a: number } {
   let [x, y] = from
-  let seen   = clamp((now - (STOPS[0] - 1.3)) / 0.3)
-  const a    = run(now, STOPS[0] - 0.5, 0.7, EASE.inOut)
+  let seen = clamp((now - (STOPS[0] - 1.3)) / 0.3)
+  const a = run(now, STOPS[0] - 0.5, 0.7, EASE.inOut)
   if (a > 0) {
     x += (MIDDLE - x) * a
     y += (row(0) - 25 + CARD.height - y) * a
@@ -217,9 +239,14 @@ function hop(now: number, from: readonly [number, number]): { seen: number, x: n
  * The carrier at `now`: the plumb line down from the lens at height `top`, and
  * the h with the dot that rides the lens.
  */
-function paintCarrier(part: ReturnType<typeof carrier>, now: number, from: readonly [number, number], top: number): void {
+function paintCarrier(
+  part: ReturnType<typeof carrier>,
+  now: number,
+  from: readonly [number, number],
+  top: number
+): void {
   const down = run(now, STOPS[0] - 0.9, 0.7, EASE.inOut)
-  const out  = 1 - run(now, BEAT5 - 1.1, 0.6, EASE.inOut)
+  const out = 1 - run(now, BEAT5 - 1.1, 0.6, EASE.inOut)
   const foot = row(4) + 34 + (WATER + 30 - row(4) - 34) * run(now, SAID.gauges - 0.3, 0.9, EASE.inOut) - scrolled(now)
   part.plumb.setAttribute('d', down > 0 && out > 0 ? `M${LENS.cx} ${fx(top)}V${fx(top + (foot - top) * down)}` : '')
   part.plumb.setAttribute('opacity', out.toFixed(2))
@@ -235,8 +262,14 @@ function paintCarrier(part: ReturnType<typeof carrier>, now: number, from: reado
  * The ledger and the discs, with the second each is told at: `STOPS` for the
  * five datums, the gauge's water, and the residual's bracket.
  */
-export function chain(sc: Scene, tape: Element, from: readonly [number, number], lift: number, flat: (now: number) => number) {
-  const rows  = ledger(sc, tape)
+export function chain(
+  sc: Scene,
+  tape: Element,
+  from: readonly [number, number],
+  lift: number,
+  flat: (now: number) => number
+) {
+  const rows = ledger(sc, tape)
   const discs = surface(sc)
   const hopper = carrier(sc, tape)
   return {

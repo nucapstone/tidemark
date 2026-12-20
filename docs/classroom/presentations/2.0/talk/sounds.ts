@@ -3,9 +3,9 @@
  * of slide and the closing's four rings. The recorded talk already carries
  * these sounds in its master and plays that track alone.
  */
-import type { Sounds, Voice }      from '../../sound/sound.ts'
+import type { Sounds, Voice } from '../../sound/sound.ts'
 import { blip, hum, mallet, note } from '../../sound/voices.ts'
-import { seeded }                  from '../../stage/random.ts'
+import { seeded } from '../../stage/random.ts'
 
 const A = 220
 const B = 246.94
@@ -63,7 +63,7 @@ const TRANSITIONS: Sounds['transitions'] = {
   s12EachPlucks(ctx, at, out) {
     const scale = [A, B, C, E, F, 2 * A]
     for (let k = 0; k < 21; k++) {
-      const when = 0.13 + 0.594 * k / 20
+      const when = 0.13 + (0.594 * k) / 20
       mallet(ctx, at + when, out, scale[Math.floor(k / 3.5)]!, 0.012, 1.25 - when)
     }
     for (const [k, pitch] of [A, C, E, 2 * A].entries()) {
@@ -84,7 +84,7 @@ const TRANSITIONS: Sounds['transitions'] = {
   /** The view rises a fourth over the pier and an octave over the globe. */
   s34UpAndOut(ctx, at, out) {
     for (const pitch of [A, E]) {
-      hum(ctx, at, out, pitch, 0.032, 1.8, { bend: [[0.9, pitch * 4 / 3]], hold: 1.1 })
+      hum(ctx, at, out, pitch, 0.032, 1.8, { bend: [[0.9, (pitch * 4) / 3]], hold: 1.1 })
       hum(ctx, at + 3.1, out, pitch / 2, 0.03, 0.6)
     }
     mallet(ctx, at + 0.95, out, E, 0.03)
@@ -110,7 +110,7 @@ const TRANSITIONS: Sounds['transitions'] = {
   /** Each gauge sounds the next step up the scale along the coast. */
   coastFollow(ctx, at, out) {
     for (const [k, pitch] of [A, B, C, 293.66, E, F, 415.3, 2 * A].entries()) {
-      hum(ctx, at + 0.1 + k * 1.2 / 7, out, pitch, 0.026, 0.55, { hold: 0.15 })
+      hum(ctx, at + 0.1 + (k * 1.2) / 7, out, pitch, 0.026, 0.55, { hold: 0.15 })
     }
     hum(ctx, at + 1.2, out, E, 0.022, 1.16, { rise: 0.28 })
     mallet(ctx, at + 1.6, out, A / 2, 0.042)
@@ -200,22 +200,22 @@ function single(voices: Sounds['cues']): Sounds['cues'] {
  * from the stereo sine envelopes at 48 kHz before the output compressor.
  */
 export const SOUNDS: Sounds = {
-  cues        : single(CUES),
-  transitions : single(TRANSITIONS),
-  loudest     : {
-    coastFollow    : -32.0,
-    coinTurns      : -30.0,
-    outroLastDrop  : -24.5,
-    passRules      : -30.2,
-    s01StaffFrame  : -24.6,
-    s1011SeaFills  : -28.6,
-    s1112BarStacks : -33.1,
-    s1213RailTurns : -29.0,
-    s12EachPlucks  : -28.7,
-    s23PierRises   : -29.0,
-    s34UpAndOut    : -27.3,
-    s78Rain        : -29.6,
-    s89Stream      : -29.1,
-    s910Rise       : -28.7
+  cues: single(CUES),
+  transitions: single(TRANSITIONS),
+  loudest: {
+    coastFollow: -32.0,
+    coinTurns: -30.0,
+    outroLastDrop: -24.5,
+    passRules: -30.2,
+    s01StaffFrame: -24.6,
+    s1011SeaFills: -28.6,
+    s1112BarStacks: -33.1,
+    s1213RailTurns: -29.0,
+    s12EachPlucks: -28.7,
+    s23PierRises: -29.0,
+    s34UpAndOut: -27.3,
+    s78Rain: -29.6,
+    s89Stream: -29.1,
+    s910Rise: -28.7
   }
 }

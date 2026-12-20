@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { describe, expect, onTestFinished, vi } from 'vitest'
-import { nextTick }                            from 'vue'
+import { nextTick } from 'vue'
 
-import { recordedVoice }               from '../../../../../docs/.vitepress/theme/components/talk/recorded-voice.ts'
-import { speaker }                     from '../../../../../docs/.vitepress/theme/components/talk/speaker.ts'
-import { Corner }                      from '../../../../../docs/classroom/presentations/corner/corner.ts'
-import { holding }                     from '../../../common/harness/mounting.ts'
-import { hearing }                     from '../../../common/presentations/audio.ts'
+import { recordedVoice } from '../../../../../docs/.vitepress/theme/components/talk/recorded-voice.ts'
+import { speaker } from '../../../../../docs/.vitepress/theme/components/talk/speaker.ts'
+import { Corner } from '../../../../../docs/classroom/presentations/corner/corner.ts'
+import { holding } from '../../../common/harness/mounting.ts'
+import { hearing } from '../../../common/presentations/audio.ts'
 import { BLUE, framed, staging, test } from '../../../common/presentations/stage.ts'
 
 /**
@@ -15,12 +15,14 @@ import { BLUE, framed, staging, test } from '../../../common/presentations/stage
 function speaking() {
   staging()
   vi.spyOn(window, 'getComputedStyle').mockReturnValue({ stroke: BLUE } as CSSStyleDeclaration)
-  const host   = framed()
-  const badge  = speaker(host)
-  const sound  = hearing()
+  const host = framed()
+  const badge = speaker(host)
+  const sound = hearing()
   const stream = vi.fn<() => MediaStream>(() => sound.stream as unknown as MediaStream)
   const player = Object.assign(document.createElement('audio'), { captureStream: stream })
-  onTestFinished(() => { badge.dispose() })
+  onTestFinished(() => {
+    badge.dispose()
+  })
   return {
     badge,
     name: () => host.querySelector('.tk-label text')?.textContent,
@@ -131,7 +133,7 @@ describe('the recording’s voice', () => {
     copy.close()
     const unsupported = document.createElement('audio')
     Object.defineProperty(unsupported, 'captureStream', { value: undefined })
-    const first  = recordedVoice(unsupported)!
+    const first = recordedVoice(unsupported)!
     const routed = sound.contexts.at(-1)!
     const resume = vi.spyOn(routed, 'resume')
     Object.defineProperty(routed, 'state', { configurable: true, value: 'suspended' })
@@ -141,7 +143,15 @@ describe('the recording’s voice', () => {
     expect(resume).toHaveBeenCalledOnce()
     expect(second.voice).toBe(first.voice)
     expect(sound.nodes(routed, 'MediaElementAudioSourceNode')).toHaveLength(1)
-    expect(recordedVoice(Object.assign(player, { captureStream: () => { throw new Error('Unavailable') } }))).toBeUndefined()
+    expect(
+      recordedVoice(
+        Object.assign(player, {
+          captureStream: () => {
+            throw new Error('Unavailable')
+          }
+        })
+      )
+    ).toBeUndefined()
     expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
   })
 })

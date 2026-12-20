@@ -4,9 +4,9 @@
  */
 import { clamp } from '@tidemark/kit/drawing'
 
-import type { Scene }  from '../../beats/scene.ts'
-import { fx }          from './motion.ts'
-import { along }       from './pencil-marks.ts'
+import type { Scene } from '../../beats/scene.ts'
+import { fx } from './motion.ts'
+import { along } from './pencil-marks.ts'
 import type { Pencil } from './pencil.ts'
 
 /**
@@ -21,17 +21,17 @@ const INK = { perWidth: 0.0014, space: 0.07, base: 0.03 } as const
  */
 export class Written {
   duration = 0
-  readonly text : SVGTextElement
-  #glyphs       : { at: number, box: DOMRect, duration: number, path: SVGPathElement, share: number }[] = []
-  readonly #mask : SVGMaskElement
-  readonly #sc   : Scene
-  readonly #pencil : Pencil
+  readonly text: SVGTextElement
+  #glyphs: { at: number; box: DOMRect; duration: number; path: SVGPathElement; share: number }[] = []
+  readonly #mask: SVGMaskElement
+  readonly #sc: Scene
+  readonly #pencil: Pencil
 
   constructor(pencil: Pencil, sc: Scene, text: SVGTextElement, mask: SVGMaskElement) {
     this.#pencil = pencil
-    this.#sc     = sc
-    this.text    = text
-    this.#mask   = mask
+    this.#sc = sc
+    this.text = text
+    this.#mask = mask
   }
 
   /**
@@ -40,7 +40,7 @@ export class Written {
   fit(): void {
     this.#mask.replaceChildren()
     this.#glyphs = []
-    const words  = this.text.textContent ?? ''
+    const words = this.text.textContent ?? ''
     let at = 0
     for (let index = 0; index < words.length; index++) {
       if (words[index] === ' ') {
@@ -49,14 +49,28 @@ export class Written {
       }
       const box = this.#extent(index)
       if (!box) continue
-      const pad   = 3
+      const pad = 3
       const count = Math.max(2, Math.ceil((box.width + 2 * pad) / 7))
-      const step  = (box.width + 2 * pad) / count
+      const step = (box.width + 2 * pad) / count
       const slant = box.height * 0.16
-      const d = along(count, (_, point) =>
-        [box.x - pad + point * step + (point % 2 ? 0 : slant), point % 2 ? box.y + box.height : box.y])
-        .map(([x, y]) => `${fx(x)} ${fx(y)}`).join('L')
-      const path = this.#sc.el('path', { class: 'tk-uncover', d: `M${d}`, pathLength: 1, stroke: 'white', 'stroke-width': fx(step * 1.9 + 3), visibility: 'hidden' }, this.#mask)
+      const d = along(count, (_, point) => [
+        box.x - pad + point * step + (point % 2 ? 0 : slant),
+        point % 2 ? box.y + box.height : box.y
+      ])
+        .map(([x, y]) => `${fx(x)} ${fx(y)}`)
+        .join('L')
+      const path = this.#sc.el(
+        'path',
+        {
+          class: 'tk-uncover',
+          d: `M${d}`,
+          pathLength: 1,
+          stroke: 'white',
+          'stroke-width': fx(step * 1.9 + 3),
+          visibility: 'hidden'
+        },
+        this.#mask
+      )
       const duration = INK.base + INK.perWidth * box.width
       this.#glyphs.push({ at, box, duration, path, share: -1 })
       at += duration
@@ -86,7 +100,11 @@ export class Written {
         glyph.path.style.strokeDasharray = `${share.toFixed(4)} 2`
       }
       if (share > 0 && share < 1) {
-        this.#pencil.reach(glyph.box.x + share * glyph.box.width, glyph.box.y + glyph.box.height * 0.62 + 3 * Math.sin(now * 43.5), from + glyph.at)
+        this.#pencil.reach(
+          glyph.box.x + share * glyph.box.width,
+          glyph.box.y + glyph.box.height * 0.62 + 3 * Math.sin(now * 43.5),
+          from + glyph.at
+        )
       }
     }
   }

@@ -5,25 +5,25 @@
  * sound, the speaker in the corner entering the first time they speak, and the
  * closing cue after the last slide's last beat.
  */
-import { landing }                         from '@tidemark/kit/controls'
+import { landing } from '@tidemark/kit/controls'
 import { useEventListener, useFullscreen } from '@vueuse/core'
 
-import * as loop             from '../beats/loop.ts'
+import * as loop from '../beats/loop.ts'
 import { Scene, type Slide } from '../beats/scene.ts'
-import { Corner, ENTRANCE }  from '../corner/corner.ts'
-import { Microphone }        from '../corner/microphone.ts'
-import type { Speaker }      from '../corner/portraits.ts'
-import * as sound            from '../sound/sound.ts'
-import { ZOOM }              from '../stage/schemas.ts'
-import { type Take, run }    from '../transition/transition.ts'
+import { Corner, ENTRANCE } from '../corner/corner.ts'
+import { Microphone } from '../corner/microphone.ts'
+import type { Speaker } from '../corner/portraits.ts'
+import * as sound from '../sound/sound.ts'
+import { ZOOM } from '../stage/schemas.ts'
+import { type Take, run } from '../transition/transition.ts'
 
 /**
  * A cue at one end of the talk: the sound it plays and what it does to the
  * slide it plays over, which hands back what stops it early.
  */
 export interface Cue {
-  play  : (svg: SVGSVGElement, corner: Corner) => () => void
-  voice : string
+  play: (svg: SVGSVGElement, corner: Corner) => () => void
+  voice: string
 }
 
 /**
@@ -31,8 +31,8 @@ export interface Cue {
  * yet played before the first, and the closing played after the last.
  */
 interface Stop {
-  beat  : number
-  slide : number
+  beat: number
+  slide: number
 }
 
 /**
@@ -41,11 +41,11 @@ interface Stop {
  * its sounds.
  */
 export interface Talk {
-  closing : Cue
-  gaps    : readonly Take[]
-  opening : Cue & { lead: number }
-  slides  : readonly { slide: Slide, speaker: Speaker }[]
-  sounds  : sound.Sounds
+  closing: Cue
+  gaps: readonly Take[]
+  opening: Cue & { lead: number }
+  slides: readonly { slide: Slide; speaker: Speaker }[]
+  sounds: sound.Sounds
 }
 
 /**
@@ -53,39 +53,41 @@ export interface Talk {
  * the site's own choices answer.
  */
 const KEYS: Readonly<Record<string, string>> = {
-  ' '       : 'ArrowRight',
-  Backspace : 'ArrowLeft',
-  Enter     : 'ArrowRight',
-  PageDown  : 'ArrowRight',
-  PageUp    : 'ArrowLeft'
+  ' ': 'ArrowRight',
+  Backspace: 'ArrowLeft',
+  Enter: 'ArrowRight',
+  PageDown: 'ArrowRight',
+  PageUp: 'ArrowLeft'
 }
 
 /**
  * Plays `talk` in `host`, which fills the window, until the page closes.
  */
 export class Deck {
-  readonly #closed   : (() => void)[] = []
-  #closedOver        = false
-  readonly #corner   : Corner
-  readonly #frame    : HTMLElement
-  #layer             : HTMLElement
-  readonly #mic      = new Microphone()
-  #pending           = 0
-  #running           : (() => void) | null = null
-  #scene             : Scene
-  readonly #spoken   = new Set<Speaker>()
-  readonly #stops    : readonly Stop[]
-  #stopped           : (() => void) | null = null
-  #at                = 0
-  #opened            = false
-  readonly #talk     : Talk
+  readonly #closed: (() => void)[] = []
+  #closedOver = false
+  readonly #corner: Corner
+  readonly #frame: HTMLElement
+  #layer: HTMLElement
+  readonly #mic = new Microphone()
+  #pending = 0
+  #running: (() => void) | null = null
+  #scene: Scene
+  readonly #spoken = new Set<Speaker>()
+  readonly #stops: readonly Stop[]
+  #stopped: (() => void) | null = null
+  #at = 0
+  #opened = false
+  readonly #talk: Talk
 
   constructor(host: HTMLElement, talk: Talk) {
-    this.#talk  = talk
-    this.#stops = talk.slides.flatMap(({ slide }, index) => slide.beats.map((_, beat) => ({
-      beat  : beat,
-      slide : index
-    })))
+    this.#talk = talk
+    this.#stops = talk.slides.flatMap(({ slide }, index) =>
+      slide.beats.map((_, beat) => ({
+        beat: beat,
+        slide: index
+      }))
+    )
     sound.join(talk.sounds)
     host.classList.add('tk-deck')
     this.#frame = Object.assign(document.createElement('div'), { className: 'tk-frame tk-stage' })
@@ -96,14 +98,14 @@ export class Deck {
     this.#corner.set(talk.slides[0]!.speaker)
     this.#seek()
     const fullscreen = useFullscreen(host)
-    const keyed      = (event: KeyboardEvent): void => {
+    const keyed = (event: KeyboardEvent): void => {
       if (event.metaKey || event.ctrlKey || event.altKey) return
       if (event.key === 'f') void fullscreen.toggle()
       else if (event.key === 'd') this.#scheme()
       else {
         const key = KEYS[event.key] ?? event.key
         const end = this.#stops.length
-        const to  = key === 'End' ? end - 1 : landing(key, this.#at, end + 1, false)
+        const to = key === 'End' ? end - 1 : landing(key, this.#at, end + 1, false)
         if (to === undefined) return
         event.preventDefault()
         this.#step(to)
@@ -176,9 +178,9 @@ export class Deck {
     const [slide = Number.NaN, beat = 1] = location.hash.slice(1).split('.').map(Number)
     const to = this.#stops.findIndex(stop => stop.slide === slide - 1 && stop.beat === beat - 1)
     if (to < 0) return
-    this.#opened  = true
+    this.#opened = true
     this.#pending = 0
-    this.#at      = to
+    this.#at = to
     this.#jump(to)
   }
 
@@ -211,12 +213,12 @@ export class Deck {
    */
   #jump(to: number): void {
     this.#stopped?.()
-    this.#stopped         = null
+    this.#stopped = null
     const { beat, slide } = this.#stops[to]!
     // An interrupted transition or the closing cue can leave even the same slide partly taken apart.
     if (this.#running || this.#closedOver || this.#scene.slide !== this.#talk.slides[slide]!.slide) {
       this.#running?.()
-      this.#running    = null
+      this.#running = null
       this.#closedOver = false
       this.#scene.dispose()
       this.#layer.remove()
@@ -235,7 +237,7 @@ export class Deck {
     const stops = this.#stops
     if (to === stops.length) {
       this.#closedOver = true
-      this.#stopped    = this.#talk.closing.play(this.#scene.svg, this.#corner)
+      this.#stopped = this.#talk.closing.play(this.#scene.svg, this.#corner)
       return
     }
     const [was, now] = [stops[from]!, stops[to]!]
@@ -244,9 +246,9 @@ export class Deck {
       return
     }
     this.#stopped?.()
-    this.#stopped        = null
+    this.#stopped = null
     const [layer, scene] = this.#place(now.slide)
-    const stop           = new AbortController()
+    const stop = new AbortController()
     this.#running = () => {
       stop.abort()
       scene.dispose()

@@ -21,29 +21,34 @@ import { clock } from './timeline.ts'
  * seven, the floor, and the close.
  */
 export const TRIED: Slide = {
-  beats : ['Shrinking the error', 'Four held, sixteen failed', 'Seven still open', 'The floor', 'The close'],
-  cls   : 'tk-tried',
-  name  : 'What didn’t work, and why',
+  beats: ['Shrinking the error', 'Four held, sixteen failed', 'Seven still open', 'The floor', 'The close'],
+  cls: 'tk-tried',
+  name: 'What didn’t work, and why',
 
   draw(sc) {
-    const read     = clock(RECORDING)
+    const read = clock(RECORDING)
     heading(sc, 'DISCUSSION', 'What didn’t work, and why')
-    const gone     = sc.g({})
+    const gone = sc.g({})
     const verdicts = sc.g({})
-    const book     = ledger(sc, gone, verdicts)
-    const sides    = ROWS.map(() => sc.g({}))
-    const locs     = ROWS.map(() => sc.g({}, gone))
-    const held     = tide(sc, sides[0]!)
-    const failed   = waves(sc, sides[1]!)
-    const open     = overpass(sc, sides[2]!)
-    const steps    = leveling(sc, locs[1]!)
-    const pins     = [pinned(sc, locs[0]!, ROWS[0]!, SAID.seavey), pinned(sc, locs[2]!, ROWS[2]!, SAID.harbor)]
-    const plot     = floor(sc)
+    const book = ledger(sc, gone, verdicts)
+    const sides = ROWS.map(() => sc.g({}))
+    const locs = ROWS.map(() => sc.g({}, gone))
+    const held = tide(sc, sides[0]!)
+    const failed = waves(sc, sides[1]!)
+    const open = overpass(sc, sides[2]!)
+    const steps = leveling(sc, locs[1]!)
+    const pins = [pinned(sc, locs[0]!, ROWS[0]!, SAID.seavey), pinned(sc, locs[2]!, ROWS[2]!, SAID.harbor)]
+    const plot = floor(sc)
     sc.tick(s => {
       const now = read(s)
       book.paint(now)
       for (const part of [held, failed, open, steps, ...pins, plot]) part.paint(now)
-      fold(now, gone, book.rows.map(row => row.tg), sides)
+      fold(
+        now,
+        gone,
+        book.rows.map(row => row.tg),
+        sides
+      )
     })
   }
 }

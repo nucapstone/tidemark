@@ -1,6 +1,6 @@
 import type { Ref, VNode } from 'vue'
 
-import { IconClose, SpeakerDot }                                     from './icons.tsx'
+import { IconClose, SpeakerDot } from './icons.tsx'
 import { CHAPTERS, type Chapter, DURATION, clock, hueClass, numbered } from './stops.ts'
 
 function slideCard(ch: Chapter, current: boolean, spoken: number, seek: (seconds: number) => void): VNode {
@@ -18,10 +18,14 @@ function slideCard(ch: Chapter, current: boolean, spoken: number, seek: (seconds
             <button
               aria-current={spoken === line.index ? 'true' : undefined}
               class='tm-talk-tbeat'
-              onClick={() => { seek(line.at) }}
+              onClick={() => {
+                seek(line.at)
+              }}
               type='button'
             >
-              <span aria-hidden='true' class='tm-talk-mono'>{clock(line.at)}</span>
+              <span aria-hidden='true' class='tm-talk-mono'>
+                {clock(line.at)}
+              </span>
               <span class='tm-talk-twords'>{line.words}</span>
             </button>
           </li>
@@ -32,14 +36,16 @@ function slideCard(ch: Chapter, current: boolean, spoken: number, seek: (seconds
 }
 
 // Rebuild the line buttons only when the active slide or spoken line changes.
-const TranscriptGrid = ({ onSeek, slide, spoken }: {
-  onSeek : (seconds: number) => void
-  slide  : number
-  spoken : number
+const TranscriptGrid = ({
+  onSeek,
+  slide,
+  spoken
+}: {
+  onSeek: (seconds: number) => void
+  slide: number
+  spoken: number
 }): VNode => (
-  <div class='tm-talk-sheet-grid'>
-    {CHAPTERS.map((ch, index) => slideCard(ch, index === slide, spoken, onSeek))}
-  </div>
+  <div class='tm-talk-sheet-grid'>{CHAPTERS.map((ch, index) => slideCard(ch, index === slide, spoken, onSeek))}</div>
 )
 
 /** One button per timed line, independent of the slide's visual beat boundaries. */
@@ -52,13 +58,13 @@ export const TranscriptSheet = ({
   slide,
   spoken
 }: {
-  contentProps : Record<string, unknown>
-  onClose      : () => void
-  onSeek       : (seconds: number) => void
-  open         : boolean
-  sheetRef     : Ref<HTMLElement | undefined>
-  slide        : number
-  spoken       : number
+  contentProps: Record<string, unknown>
+  onClose: () => void
+  onSeek: (seconds: number) => void
+  open: boolean
+  sheetRef: Ref<HTMLElement | undefined>
+  slide: number
+  spoken: number
 }): VNode => (
   <section {...contentProps} aria-label='Transcript' class='tm-talk-sheet' hidden={!open} ref={sheetRef}>
     {open && (

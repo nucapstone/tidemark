@@ -6,8 +6,8 @@ import type { Voice } from '../../../../classroom/presentations/corner/rings.ts'
  * A copy of the player's own sound, where the browser can supply one.
  */
 interface Player extends HTMLAudioElement {
-  captureStream?    : () => MediaStream
-  mozCaptureStream? : () => MediaStream
+  captureStream?: () => MediaStream
+  mozCaptureStream?: () => MediaStream
 }
 
 /**
@@ -17,11 +17,11 @@ interface Player extends HTMLAudioElement {
  */
 function measured(analyser: AnalyserNode): Voice {
   const samples = new Float32Array(analyser.fftSize)
-  const scale   = analyser.context.sampleRate / (2 * Math.PI * 4000)
+  const scale = analyser.context.sampleRate / (2 * Math.PI * 4000)
   return {
-    bright : 0.5,
-    level  : 0,
-    pitch  : 0.5,
+    bright: 0.5,
+    level: 0,
+    pitch: 0.5,
 
     read() {
       analyser.getFloatTimeDomainData(samples)
@@ -41,7 +41,7 @@ function measured(analyser: AnalyserNode): Voice {
 /** The player's sound routed through one context, which an element allows once. */
 const routes = new WeakMap<
   HTMLAudioElement,
-  { analyser: AnalyserNode, context: AudioContext, source: MediaElementAudioSourceNode, voice: Voice }
+  { analyser: AnalyserNode; context: AudioContext; source: MediaElementAudioSourceNode; voice: Voice }
 >()
 
 /** Release the permanent speaker route only when its media element leaves the page. */
@@ -60,15 +60,15 @@ export function disposeRecordedVoice(audio: HTMLAudioElement): void {
  * take another, and each resume wakes a suspended context so Safari does not
  * silence the native player.
  */
-function routedVoice(audio: Player): { close: () => void, voice: Voice } | undefined {
+function routedVoice(audio: Player): { close: () => void; voice: Voice } | undefined {
   let created: AudioContext | undefined
   try {
     let route = routes.get(audio)
     if (!route) {
-      const context  = new AudioContext()
+      const context = new AudioContext()
       created = context
       const analyser = new AnalyserNode(context, { fftSize: 2048 })
-      const source   = context.createMediaElementSource(audio)
+      const source = context.createMediaElementSource(audio)
       source.connect(context.destination)
       route = { analyser, context, source, voice: measured(analyser) }
       routes.set(audio, route)
@@ -77,7 +77,12 @@ function routedVoice(audio: Player): { close: () => void, voice: Voice } | undef
     const { analyser, context, source, voice } = route
     if (context.state === 'suspended') void context.resume()
     source.connect(analyser)
-    return { close: () => { source.disconnect(analyser) }, voice }
+    return {
+      close: () => {
+        source.disconnect(analyser)
+      },
+      voice
+    }
   } catch {
     void created?.close()
     return undefined
@@ -89,7 +94,7 @@ function routedVoice(audio: Player): { close: () => void, voice: Voice } | undef
  * with neither capture nor a route still plays the native audio and shows the
  * portrait.
  */
-export function recordedVoice(audio: Player): { close: () => void, voice: Voice } | undefined {
+export function recordedVoice(audio: Player): { close: () => void; voice: Voice } | undefined {
   const capture = audio.captureStream ?? audio.mozCaptureStream
   if (!capture) return routedVoice(audio)
   let stream: MediaStream | undefined
@@ -118,7 +123,9 @@ export function recordedVoice(audio: Player): { close: () => void, voice: Voice 
         }
       }
       copy.addEventListener('addtrack', added, { once: true })
-      stopWaiting = () => { copy.removeEventListener('addtrack', added) }
+      stopWaiting = () => {
+        copy.removeEventListener('addtrack', added)
+      }
     }
     return { close, voice: measured(analyser) }
   } catch {

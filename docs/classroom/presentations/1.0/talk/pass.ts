@@ -1,4 +1,4 @@
-import narrated   from '../../../../.vitepress/lib/rendered/talk.json' with { type: 'json' }
+import narrated from '../../../../.vitepress/lib/rendered/talk.json' with { type: 'json' }
 import { Gauged } from '../../../../.vitepress/lib/shared/heights/gauged.ts'
 
 /**

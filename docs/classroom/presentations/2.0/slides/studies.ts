@@ -8,9 +8,9 @@ import type { Point } from '@tidemark/kit/drawing'
  * A pose of the globe: the longitude and latitude at its center and its zoom.
  */
 export interface View {
-  lat : number
-  lon : number
-  z   : number
+  lat: number
+  lon: number
+  z: number
 }
 
 /**
@@ -18,9 +18,24 @@ export interface View {
  * falls, by the beat it falls in.
  */
 export const MOMENTS = {
-  alt     : [3, 6], buoys: [1, 3.6], bass: [1, 0], checked: [0, 0.8], coast: [2, 4], fan: [2, 0.3],
-  gap     : [4, 11], hay: [1, 2.4], jumps: [3, 11], konst: [2, 9], level: [4, 5], low: [1, 6.5],
-  neu     : [4, 3], noaa: [2, 3], none: [4, 0], ray: [3, 0.5], scratch: [4, 8], spread: [1, 9.5]
+  alt: [3, 6],
+  buoys: [1, 3.6],
+  bass: [1, 0],
+  checked: [0, 0.8],
+  coast: [2, 4],
+  fan: [2, 0.3],
+  gap: [4, 11],
+  hay: [1, 2.4],
+  jumps: [3, 11],
+  konst: [2, 9],
+  level: [4, 5],
+  low: [1, 6.5],
+  neu: [4, 3],
+  noaa: [2, 3],
+  none: [4, 0],
+  ray: [3, 0.5],
+  scratch: [4, 8],
+  spread: [1, 9.5]
 } as const
 export type Moment = keyof typeof MOMENTS
 
@@ -41,8 +56,8 @@ export const VIEWS: readonly View[] = [
  * the globe's radii.
  */
 export const GLOBE = { cx: 500, cy: 512, r: 300 } as const
-export const INCLINATION = 77.6 * Math.PI / 180
-export const ALTITUDE    = 1.1
+export const INCLINATION = (77.6 * Math.PI) / 180
+export const ALTITUDE = 1.1
 /**
  * The ledger's left, width, and top, and the height of an entry shut, open, and
  * the gap between, and the margin round an open entry's ink.
@@ -57,15 +72,42 @@ export const HEADER = { x: LEDGER.x + 40, y: 38 } as const
  * stations on the East Coast, the gauges Ray checked on both shores of the
  * Atlantic and beyond, and Maine's new gauge, each as longitude and latitude.
  */
-export const HAY: readonly Point[] = [[144.7, -39.1], [146, -39.5], [147.3, -39.2], [146.5, -40.3]]
+export const HAY: readonly Point[] = [
+  [144.7, -39.1],
+  [146, -39.5],
+  [147.3, -39.2],
+  [146.5, -40.3]
+]
 export const FAN: readonly Point[] = [
-  [-67, 44.9], [-70.25, 43.66], [-71.05, 42.35], [-71.33, 41.5], [-74.01, 40.7], [-74.42, 39.36],
-  [-75.12, 38.78], [-76.33, 36.95], [-77.95, 34.23], [-79.92, 32.78], [-81.47, 30.67]
+  [-67, 44.9],
+  [-70.25, 43.66],
+  [-71.05, 42.35],
+  [-71.33, 41.5],
+  [-74.01, 40.7],
+  [-74.42, 39.36],
+  [-75.12, 38.78],
+  [-76.33, 36.95],
+  [-77.95, 34.23],
+  [-79.92, 32.78],
+  [-81.47, 30.67]
 ]
 export const RAY: readonly Point[] = [
-  [-157.9, 21.3], [-122.5, 37.8], [-122.3, 47.6], [-94.8, 29.3], [-81.8, 24.55], [-4.5, 48.4], [-5.5, 50.1],
-  [18, 59.3], [-16.9, 28.5], [18.4, -33.9], [-71.6, -33], [-38.5, -12.9], [-61.5, 10.6], [-8.6, 41.1],
-  [-52.7, 47.6], [-64.8, 32.4]
+  [-157.9, 21.3],
+  [-122.5, 37.8],
+  [-122.3, 47.6],
+  [-94.8, 29.3],
+  [-81.8, 24.55],
+  [-4.5, 48.4],
+  [-5.5, 50.1],
+  [18, 59.3],
+  [-16.9, 28.5],
+  [18.4, -33.9],
+  [-71.6, -33],
+  [-38.5, -12.9],
+  [-61.5, 10.6],
+  [-8.6, 41.1],
+  [-52.7, 47.6],
+  [-64.8, 32.4]
 ]
 export const MAINE: Point = [-69.1, 44.1]
 /**
@@ -89,14 +131,46 @@ export const PASSES = [
  * on and the moments they are spoken, and the plot beside them.
  */
 export const STUDIES = [
-  { fig: 'About 1 cm', figAt: 'low', glyph: 'buoy', note: 'on average; 3.3 cm spread', noteAt: 'spread', plot: 'hay', who: 'HAY ET AL. · 2025' },
-  { fig: 'A constant', figAt: 'konst', glyph: 'station', note: 'of its own, per gauge', noteAt: 'konst', plot: 'fan', who: 'FAN ET AL. · 2026' },
-  { fig: '1 cm to 1 dm', figAt: 'jumps', glyph: 'staff', note: 'steps in reference levels', noteAt: 'jumps', plot: 'ray', who: 'RAY ET AL. · 2023' },
-  { fig: 'From orbit', figAt: 'scratch', glyph: 'pier', note: 'the gap we set out to fill', noteAt: 'gap', plot: 'ours', who: 'OURS · 2026' }
+  {
+    fig: 'About 1 cm',
+    figAt: 'low',
+    glyph: 'buoy',
+    note: 'on average; 3.3 cm spread',
+    noteAt: 'spread',
+    plot: 'hay',
+    who: 'HAY ET AL. · 2025'
+  },
+  {
+    fig: 'A constant',
+    figAt: 'konst',
+    glyph: 'station',
+    note: 'of its own, per gauge',
+    noteAt: 'konst',
+    plot: 'fan',
+    who: 'FAN ET AL. · 2026'
+  },
+  {
+    fig: '1 cm to 1 dm',
+    figAt: 'jumps',
+    glyph: 'staff',
+    note: 'steps in reference levels',
+    noteAt: 'jumps',
+    plot: 'ray',
+    who: 'RAY ET AL. · 2023'
+  },
+  {
+    fig: 'From orbit',
+    figAt: 'scratch',
+    glyph: 'pier',
+    note: 'the gap we set out to fill',
+    noteAt: 'gap',
+    plot: 'ours',
+    who: 'OURS · 2026'
+  }
 ] as const
 /**
  * The moment each entry opens as, and where each instrument lifts off the
  * globe.
  */
-export const OPENS  = ['bass', 'fan', 'ray', 'none'] as const
+export const OPENS = ['bass', 'fan', 'ray', 'none'] as const
 export const LIFTS: readonly Point[] = [[146, -39.6], [-74.3, 37.8], RAY[8]!, MAINE]

@@ -4,10 +4,10 @@
  */
 import { type Point, lerp } from '@tidemark/kit/drawing'
 
-import type { Scene }    from '../../beats/scene.ts'
-import { fx }            from './motion.ts'
-import type { Pencil }   from './pencil.ts'
-import { EASE, run }     from './timeline.ts'
+import type { Scene } from '../../beats/scene.ts'
+import { fx } from './motion.ts'
+import type { Pencil } from './pencil.ts'
+import { EASE, run } from './timeline.ts'
 
 /**
  * The pencil's stroke width, and how far a stroke's ends thin.
@@ -33,11 +33,23 @@ export const along = (count: number, at: (share: number, index: number) => Point
  * unevenness fixed by `seed`.
  */
 export const SHAPE = {
-  caret: (x: number, y: number): Point[] => [[x - 10, y + 12], [x - 5, y + 6], [x, y], [x + 5, y + 6], [x + 10, y + 12]],
-  head: (x: number, y: number, dir = -1): Point[] => [[x - dir * 13, y - 8], [x, y], [x - dir * 13, y + 7]],
+  caret: (x: number, y: number): Point[] => [
+    [x - 10, y + 12],
+    [x - 5, y + 6],
+    [x, y],
+    [x + 5, y + 6],
+    [x + 10, y + 12]
+  ],
+  head: (x: number, y: number, dir = -1): Point[] => [
+    [x - dir * 13, y - 8],
+    [x, y],
+    [x - dir * 13, y + 7]
+  ],
   line: (from: number, to: number, y: number, seed = 0): Point[] =>
-    along(Math.max(3, Math.ceil((to - from + 14) / 8)), (share, index) =>
-      [lerp(from - 7, to + 7, share), y - 3 * share - 1.6 * Math.sin(Math.PI * share) + 0.7 * jit(seed + index)]),
+    along(Math.max(3, Math.ceil((to - from + 14) / 8)), (share, index) => [
+      lerp(from - 7, to + 7, share),
+      y - 3 * share - 1.6 * Math.sin(Math.PI * share) + 0.7 * jit(seed + index)
+    ]),
   shaft: (x0: number, y0: number, x1: number, y1: number): Point[] =>
     along(16, share => [lerp(x0, x1, share), lerp(y0, y1, share) + 6 * Math.sin(Math.PI * share)]),
   swoosh: (from: number, to: number, y: number, rise = 4): Point[] =>
@@ -50,7 +62,7 @@ export const SHAPE = {
 function lengths(points: readonly Point[]): number[] {
   const sums = [0]
   for (let index = 1; index < points.length; index++) {
-    const [x, y]   = points[index]!
+    const [x, y] = points[index]!
     const [px, py] = points[index - 1]!
     sums.push(sums[index - 1]! + Math.hypot(x - px, y - py))
   }
@@ -63,7 +75,7 @@ function lengths(points: readonly Point[]): number[] {
  * Returns the outline and where the point of the stroke stands.
  */
 function outline(points: readonly Point[], sums: readonly number[], limit: number, width: number) {
-  const left: string[]  = []
+  const left: string[] = []
   const right: string[] = []
   const total = sums.at(-1)!
   let head: Point = points[0]!
@@ -72,18 +84,18 @@ function outline(points: readonly Point[], sums: readonly number[], limit: numbe
     let reached = sums[index]!
     if (reached > limit) {
       const share = (limit - sums[index - 1]!) / (reached - sums[index - 1]! || 1)
-      x     = lerp(points[index - 1]![0], x, share)
-      y     = lerp(points[index - 1]![1], y, share)
+      x = lerp(points[index - 1]![0], x, share)
+      y = lerp(points[index - 1]![1], y, share)
       reached = limit
     }
     const [ax, ay] = points[Math.max(0, index - 1)]!
     const [bx, by] = points[Math.min(points.length - 1, index + 1)]!
-    const dx   = bx - ax
-    const dy   = by - ay
+    const dx = bx - ax
+    const dy = by - ay
     const norm = Math.hypot(dx, dy) || 1
-    const half = width * (0.32 + 0.68 * Math.min(1, (reached + 1) / PEN.taper, (total - reached + 1) / PEN.taper)) / 2
-    left.push(`${fx(x - dy / norm * half)} ${fx(y + dx / norm * half)}`)
-    right.push(`${fx(x + dy / norm * half)} ${fx(y - dx / norm * half)}`)
+    const half = (width * (0.32 + 0.68 * Math.min(1, (reached + 1) / PEN.taper, (total - reached + 1) / PEN.taper))) / 2
+    left.push(`${fx(x - (dy / norm) * half)} ${fx(y + (dx / norm) * half)}`)
+    right.push(`${fx(x + (dy / norm) * half)} ${fx(y - (dx / norm) * half)}`)
     head = [x, y]
     if (reached >= limit) break
   }
@@ -94,27 +106,27 @@ function outline(points: readonly Point[], sums: readonly number[], limit: numbe
  * One pen stroke, drawn on from its start as its progress runs from 0 to 1.
  */
 export class Stroke {
-  readonly path : SVGPathElement
-  #head         : Point = [0, 0]
-  #last         = -1
-  #lengths      : number[] = [0]
-  #points       : readonly Point[] = [[0, 0]]
-  readonly #pencil : Pencil
-  readonly #width  : number
+  readonly path: SVGPathElement
+  #head: Point = [0, 0]
+  #last = -1
+  #lengths: number[] = [0]
+  #points: readonly Point[] = [[0, 0]]
+  readonly #pencil: Pencil
+  readonly #width: number
 
   constructor(pencil: Pencil, sc: Scene, parent: Element, width: number) {
     this.#pencil = pencil
-    this.#width  = width
-    this.path    = sc.el('path', { class: 'tk-stroke', opacity: 0 }, parent)
+    this.#width = width
+    this.path = sc.el('path', { class: 'tk-stroke', opacity: 0 }, parent)
   }
 
   /**
    * Sets the stroke's center line.
    */
   shape(points: readonly Point[]): this {
-    this.#points  = points
+    this.#points = points
     this.#lengths = lengths(points)
-    this.#last    = -1
+    this.#last = -1
     return this
   }
 

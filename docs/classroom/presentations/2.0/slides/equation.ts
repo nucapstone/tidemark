@@ -5,8 +5,8 @@
  */
 import { type Point, clamp, lerp } from '@tidemark/kit/drawing'
 
-import type { Scene }                               from '../../beats/scene.ts'
-import * as site                                    from '../../stage/site.ts'
+import type { Scene } from '../../beats/scene.ts'
+import * as site from '../../stage/site.ts'
 import { G, HEAD, type Length, ease, letter, shaft } from './cutaway.ts'
 
 /**
@@ -56,7 +56,12 @@ function icons(sc: Scene): void {
   icon(sc, 'd', 2, 0, hop => {
     sc.el('rect', { class: 'tk-gauge', height: 19, rx: 6, width: 34, x: -17, y: -24 }, hop)
     sc.el('path', { class: 'tk-gauge', d: 'M-7 -5H7L13 6Q0 9.5 -13 6Z' }, hop)
-    for (const k of [0, 1]) sc.el('path', { class: 'tk-ping', d: `M${-10 - 7 * k} ${16 + 9 * k}Q0 ${22 + 11 * k} ${10 + 7 * k} ${16 + 9 * k}` }, hop)
+    for (const k of [0, 1])
+      sc.el(
+        'path',
+        { class: 'tk-ping', d: `M${-10 - 7 * k} ${16 + 9 * k}Q0 ${22 + 11 * k} ${10 + 7 * k} ${16 + 9 * k}` },
+        hop
+      )
   })
   icon(sc, 'z', 4, 1, hop => {
     sc.el('circle', { class: 'tk-survey', r: 20 }, hop)
@@ -72,12 +77,26 @@ function pips(sc: Scene): void {
     const pip = sc.at(4, sc.g({ transform: `translate(${PIPS.x + k * PIPS.dx} ${PIPS.y})` }), 'grow')
     sc.el('circle', { class: k < PIPS.met ? 'tk-pip tk-pip-met' : 'tk-pip', r: PIPS.r }, pip)
   }
-  const left  = PIPS.x - PIPS.r
+  const left = PIPS.x - PIPS.r
   const right = PIPS.x + (PIPS.met - 1) * PIPS.dx + PIPS.r
-  const y     = PIPS.y - 34
-  const bar   = sc.at(4, sc.g(), 'fade')
-  sc.el('path', { class: 'tk-dim tk-stroke-z', d: shaft(left, y, y) + `M${left + HEAD.length * 0.7} ${y}H${right - HEAD.length * 0.7}` }, bar)
-  sc.el('path', { class: 'tk-fill-z', d: `M${left} ${y}L${left + HEAD.length} ${y - HEAD.width}V${y + HEAD.width}ZM${right} ${y}L${right - HEAD.length} ${y - HEAD.width}V${y + HEAD.width}Z` }, bar)
+  const y = PIPS.y - 34
+  const bar = sc.at(4, sc.g(), 'fade')
+  sc.el(
+    'path',
+    {
+      class: 'tk-dim tk-stroke-z',
+      d: shaft(left, y, y) + `M${left + HEAD.length * 0.7} ${y}H${right - HEAD.length * 0.7}`
+    },
+    bar
+  )
+  sc.el(
+    'path',
+    {
+      class: 'tk-fill-z',
+      d: `M${left} ${y}L${left + HEAD.length} ${y - HEAD.width}V${y + HEAD.width}ZM${right} ${y}L${right - HEAD.length} ${y - HEAD.width}V${y + HEAD.width}Z`
+    },
+    bar
+  )
 }
 
 /**
@@ -86,11 +105,14 @@ function pips(sc: Scene): void {
  */
 function fly(sc: Scene, part: SVGGElement, index: number, beat: number, delay: number, from: Point, arc = 0): void {
   sc.tick(s => {
-    const q    = s.p(beat, 1.2, delay, ease)
-    const hop  = Math.sin(Math.PI * s.p(3, 0.56, 2 + 0.08 * index, clamp))
+    const q = s.p(beat, 1.2, delay, ease)
+    const hop = Math.sin(Math.PI * s.p(3, 0.56, 2 + 0.08 * index, clamp))
     const drop = index === 4 || index === 0 ? arc * Math.sin(Math.PI * q) : 0
     part.style.opacity = String(clamp(q * 4))
-    part.setAttribute('transform', `translate(${lerp(from[0], 0, q).toFixed(1)} ${(lerp(from[1], 0, q) + drop - 18 * hop).toFixed(1)}) scale(${lerp(0.46, 1, q).toFixed(3)})`)
+    part.setAttribute(
+      'transform',
+      `translate(${lerp(from[0], 0, q).toFixed(1)} ${(lerp(from[1], 0, q) + drop - 18 * hop).toFixed(1)}) scale(${lerp(0.46, 1, q).toFixed(3)})`
+    )
   })
 }
 

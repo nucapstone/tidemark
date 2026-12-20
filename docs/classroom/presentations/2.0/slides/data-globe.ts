@@ -4,10 +4,10 @@
  */
 import { clamp, lerp } from '@tidemark/kit/drawing'
 
-import type { Scene }                                         from '../../beats/scene.ts'
-import { RADIANS, fx }                                        from './motion.ts'
+import type { Scene } from '../../beats/scene.ts'
+import { RADIANS, fx } from './motion.ts'
 import { type Projector, coastline, facing, graticule, toView } from './sphere.ts'
-import { INCLINATION }                                        from './studies.ts'
+import { INCLINATION } from './studies.ts'
 
 /**
  * The globe's center and radius on the stage, and the longitude and latitude
@@ -33,7 +33,7 @@ const stage: Projector = (() => {
     const [x, y, z] = look(lon, lat)
     if (z >= 0) return [GLOBE.cx + GLOBE.r * x, GLOBE.cy - GLOBE.r * y, z]
     const edge = Math.hypot(x, y) || 1
-    return [GLOBE.cx + GLOBE.r * x / edge, GLOBE.cy - GLOBE.r * y / edge, z]
+    return [GLOBE.cx + (GLOBE.r * x) / edge, GLOBE.cy - (GLOBE.r * y) / edge, z]
   }
 })()
 
@@ -47,17 +47,21 @@ const MAINE_AT = stage(MAINE[0], MAINE[1]).slice(0, 2) as [number, number]
  * each shifted west of the one before.
  */
 function days(): string[] {
-  const shift = 360 * CYCLE.days / CYCLE.revolutions
+  const shift = (360 * CYCLE.days) / CYCLE.revolutions
   const paths = Array.from({ length: CYCLE.days }, () => '')
   for (let rev = 0; rev < CYCLE.revolutions; rev++) {
     const points = []
     for (let u = 0; u <= 360; u += 4) {
       const arg = u * RADIANS
       const lat = Math.asin(Math.sin(INCLINATION) * Math.sin(arg)) / RADIANS
-      const lon = -40 - rev * shift + Math.atan2(Math.cos(INCLINATION) * Math.sin(arg), Math.cos(arg)) / RADIANS - u / 360 * shift
+      const lon =
+        -40 -
+        rev * shift +
+        Math.atan2(Math.cos(INCLINATION) * Math.sin(arg), Math.cos(arg)) / RADIANS -
+        (u / 360) * shift
       points.push(stage(((lon + 540) % 360) - 180, lat))
     }
-    const day = Math.min(CYCLE.days - 1, Math.floor(rev * CYCLE.days / CYCLE.revolutions))
+    const day = Math.min(CYCLE.days - 1, Math.floor((rev * CYCLE.days) / CYCLE.revolutions))
     paths[day] += facing(points)
   }
   return paths
@@ -73,11 +77,11 @@ export function globe(sc: Scene, parent: Element) {
   sc.el('path', { class: 'tk-dt-grat', d: graticule(stage) }, group)
   const clip = sc.id('globe')
   sc.el('circle', { cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r }, sc.el('clipPath', { id: clip }, sc.defs))
-  sc.el('path', { 'class': 'tk-land tk-dt-land', 'clip-path': `url(#${clip})`, 'd': coastline(stage) }, group)
-  const each  = days()
+  sc.el('path', { class: 'tk-land tk-dt-land', 'clip-path': `url(#${clip})`, d: coastline(stage) }, group)
+  const each = days()
   const total = ['']
   for (const path of each) total.push(total.at(-1)! + path)
-  const done  = sc.el('path', { class: 'tk-dt-mesh' }, group)
+  const done = sc.el('path', { class: 'tk-dt-mesh' }, group)
   const fresh = sc.el('path', { class: 'tk-dt-mesh' }, group)
   const [mx, my] = MAINE_AT
   const ring = sc.el('circle', { class: 'tk-dt-ring', cx: fx(mx), cy: fx(my), opacity: 0, r: 16 }, group)
@@ -100,7 +104,10 @@ export function globe(sc: Scene, parent: Element) {
      */
     fall(share: number, x: number, y: number): void {
       const scale = 9 ** share
-      group.setAttribute('transform', `translate(${fx(lerp(mx, x, share))} ${fx(lerp(my, y, share))}) scale(${scale.toFixed(3)}) translate(${-mx} ${-my})`)
+      group.setAttribute(
+        'transform',
+        `translate(${fx(lerp(mx, x, share))} ${fx(lerp(my, y, share))}) scale(${scale.toFixed(3)}) translate(${-mx} ${-my})`
+      )
     }
   }
 }

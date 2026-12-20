@@ -1,10 +1,10 @@
 import type { Point } from '@tidemark/kit/drawing'
 
-import shipped                                              from '../../rendered/example.json' with { type: 'json' }
+import shipped from '../../rendered/example.json' with { type: 'json' }
 import { Gauged, type Sample, type Selected, type Settings } from './gauged.ts'
 
 export { type Document, Gauged, HELD, type Sample, type Selected, type Settings } from './gauged.ts'
-export { type Reduced, type Reduction, kept, reduced }                            from './reduction.ts'
+export { type Reduced, type Reduction, kept, reduced } from './reduction.ts'
 
 /**
  * The pass the page opens on, at the gauge `Example.STATION` names.
@@ -59,4 +59,5 @@ export const selected = (settings: Settings): Selected => OPENING.selected(setti
  * A length in meters as the uncertainties write it, in centimeters to two
  * places, and none where a reduction states none.
  */
-export const centimeters = (meters: number | null): string => meters === null ? 'none' : `${(meters * 100).toFixed(2)} cm`
+export const centimeters = (meters: number | null): string =>
+  meters === null ? 'none' : `${(meters * 100).toFixed(2)} cm`

@@ -5,16 +5,16 @@
  * spread, and its passes. The axis zooms from -15 to +20 cm onto -6 to +10 cm,
  * and the reading then slides by the median onto the agency's zero.
  */
-import type { Scene }                                   from '../../beats/scene.ts'
-import { drawn, fx, rise, scaled, show }                from './motion.ts'
-import { EASE, run }                                    from './timeline.ts'
+import type { Scene } from '../../beats/scene.ts'
+import { drawn, fx, rise, scaled, show } from './motion.ts'
+import { EASE, run } from './timeline.ts'
 import { ANCHORS, CHART, LANES, OFFSET, type View, across, signed } from './yardstick-data.ts'
-import { SAID }                                         from './yardstick-said.ts'
-import { KEY, LAUNCH }                                  from './yardstick-coast.ts'
+import { SAID } from './yardstick-said.ts'
+import { KEY, LAUNCH } from './yardstick-coast.ts'
 
 const LABELS = 226
-const TICKS  = [-15, -10, -5, 0, 5, 10, 15, 20, -6, -4, -2, 2, 4, 6, 8] as const
-const tickOf = (value: number): string => value > 0 ? `+${value}` : value < 0 ? `−${-value}` : '0'
+const TICKS = [-15, -10, -5, 0, 5, 10, 15, 20, -6, -4, -2, 2, 4, 6, 8] as const
+const tickOf = (value: number): string => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : '0')
 
 /**
  * Where `value` falls once the reading has slid by `sh`.
@@ -32,15 +32,19 @@ const reading = (now: number): number => OFFSET * (run(now, SAID.three - 0.1, 1)
  * places follow the zoom.
  */
 function furniture(sc: Scene, parent: Element) {
-  const rule    = sc.el('path', { class: 'tk-ys-rule', d: `M80 ${CHART.rule}H1520`, opacity: 0, pathLength: 1, 'stroke-width': 1.5 }, parent)
-  const title   = sc.text(80, LABELS, 'SWOT − GAUGE, CM', 'tk-label tk-is-ink', {}, parent)
-  const ticks   = TICKS.map(value => ({
-    before : value % 5 === 0,
-    after  : value % 2 === 0 && value >= -6 && value <= 10,
-    node   : sc.text(0, LABELS, tickOf(value), value ? 'tk-label tk-mid' : 'tk-label tk-mid tk-is-ink', {}, parent),
+  const rule = sc.el(
+    'path',
+    { class: 'tk-ys-rule', d: `M80 ${CHART.rule}H1520`, opacity: 0, pathLength: 1, 'stroke-width': 1.5 },
+    parent
+  )
+  const title = sc.text(80, LABELS, 'SWOT − GAUGE, CM', 'tk-label tk-is-ink', {}, parent)
+  const ticks = TICKS.map(value => ({
+    before: value % 5 === 0,
+    after: value % 2 === 0 && value >= -6 && value <= 10,
+    node: sc.text(0, LABELS, tickOf(value), value ? 'tk-label tk-mid' : 'tk-label tk-mid tk-is-ink', {}, parent),
     value
   }))
-  const zero    = sc.el('path', { class: 'tk-ys-ink', d: '', opacity: 0, pathLength: 1, 'stroke-width': 2.5 }, parent)
+  const zero = sc.el('path', { class: 'tk-ys-ink', d: '', opacity: 0, pathLength: 1, 'stroke-width': 2.5 }, parent)
   const caption = sc.text(0, 766, 'AGENCY ZERO', 'tk-label tk-mid tk-is-ink', {}, parent)
   return {
     paint(now: number, view: View): void {
@@ -69,14 +73,31 @@ function furniture(sc: Scene, parent: Element) {
  * line out behind each strip's figures.
  */
 function median(sc: Scene, under: Element, over: Element) {
-  const band  = sc.el('rect', { class: 'tk-ys-band', height: CHART.bottom - CHART.top, opacity: 0, y: CHART.top }, under)
-  const id    = sc.id('median')
-  const mask  = sc.el('mask', { id, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: 1600, height: 900 }, sc.defs)
+  const band = sc.el('rect', { class: 'tk-ys-band', height: CHART.bottom - CHART.top, opacity: 0, y: CHART.top }, under)
+  const id = sc.id('median')
+  const mask = sc.el('mask', { id, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: 1600, height: 900 }, sc.defs)
   sc.el('rect', { fill: '#fff', height: 900, width: 1600 }, mask)
-  const knocks = LANES.map(y => sc.el('rect', { fill: '#000', height: 28, opacity: 0, rx: 4, width: 132, y: y - 56 }, mask))
-  const halo  = sc.el('path', { class: 'tk-ys-halo', d: '', mask: `url(#${id})`, opacity: 0, pathLength: 1, 'stroke-width': 10 }, over)
-  const line  = sc.el('path', { class: 'tk-ys-water', d: '', mask: `url(#${id})`, opacity: 0, pathLength: 1, 'stroke-width': 4 }, over)
-  const label = sc.text(0, 728, '+0.0 cm', 'tk-fig-m tk-mid tk-is-toronto', { opacity: 0, style: 'font-size:44px' }, over)
+  const knocks = LANES.map(y =>
+    sc.el('rect', { fill: '#000', height: 28, opacity: 0, rx: 4, width: 132, y: y - 56 }, mask)
+  )
+  const halo = sc.el(
+    'path',
+    { class: 'tk-ys-halo', d: '', mask: `url(#${id})`, opacity: 0, pathLength: 1, 'stroke-width': 10 },
+    over
+  )
+  const line = sc.el(
+    'path',
+    { class: 'tk-ys-water', d: '', mask: `url(#${id})`, opacity: 0, pathLength: 1, 'stroke-width': 4 },
+    over
+  )
+  const label = sc.text(
+    0,
+    728,
+    '+0.0 cm',
+    'tk-fig-m tk-mid tk-is-toronto',
+    { opacity: 0, style: 'font-size:44px' },
+    over
+  )
   return {
     knocks,
     paint(now: number, view: View): void {
@@ -105,18 +126,29 @@ function median(sc: Scene, under: Element, over: Element) {
  */
 function lane(sc: Scene, parent: Element, stage: Element, index: number) {
   const anchor = ANCHORS[index]!
-  const y      = LANES[index]!
-  const group  = sc.g({ style: anchor.hue }, parent)
-  const bar    = sc.el('rect', { class: 'tk-ys-fill', height: 6, opacity: 0, rx: 3, y: y + 27 }, group)
-  const halo   = sc.el('path', { class: 'tk-ys-halo', 'stroke-width': 9 }, group)
-  const tick   = sc.el('path', { class: 'tk-ys-ink', 'stroke-width': 4 }, group)
-  const place  = sc.g({}, group)
-  const chip   = sc.g({}, place)
-  const med    = sc.text(-6, 0, signed(anchor.median), 'tk-ys-med tk-halo', { 'text-anchor': 'end' }, chip)
+  const y = LANES[index]!
+  const group = sc.g({ style: anchor.hue }, parent)
+  const bar = sc.el('rect', { class: 'tk-ys-fill', height: 6, opacity: 0, rx: 3, y: y + 27 }, group)
+  const halo = sc.el('path', { class: 'tk-ys-halo', 'stroke-width': 9 }, group)
+  const tick = sc.el('path', { class: 'tk-ys-ink', 'stroke-width': 4 }, group)
+  const place = sc.g({}, group)
+  const chip = sc.g({}, place)
+  const med = sc.text(-6, 0, signed(anchor.median), 'tk-ys-med tk-halo', { 'text-anchor': 'end' }, chip)
   sc.text(6, 0, `± ${anchor.mad.toFixed(1)}`, 'tk-ys-mad tk-halo', { 'text-anchor': 'start' }, chip)
-  const length = anchor.res.length / 167 * 100
-  const strip  = sc.el('rect', { class: 'tk-ys-fill', height: 6, opacity: 0, rx: 3, width: length, x: KEY.x + 22, y: y + 27, style: anchor.hue }, stage)
-  const count  = sc.text(KEY.x + 32 + length, y + 38, '0 PASSES', 'tk-mono tk-is-quiet', { opacity: 0, style: 'font-size:18px;letter-spacing:.06em' }, stage)
+  const length = (anchor.res.length / 167) * 100
+  const strip = sc.el(
+    'rect',
+    { class: 'tk-ys-fill', height: 6, opacity: 0, rx: 3, width: length, x: KEY.x + 22, y: y + 27, style: anchor.hue },
+    stage
+  )
+  const count = sc.text(
+    KEY.x + 32 + length,
+    y + 38,
+    '0 PASSES',
+    'tk-mono tk-is-quiet',
+    { opacity: 0, style: 'font-size:18px;letter-spacing:.06em' },
+    stage
+  )
   const hundred = SAID.hundred - 0.2 + index * 0.08
   return {
     paint(now: number, view: View): void {
@@ -148,16 +180,16 @@ function lane(sc: Scene, parent: Element, stage: Element, index: number) {
   }
 }
 
-const fixed = (value: number): string => Math.abs(value) < 0.05 ? '0.0' : signed(value)
+const fixed = (value: number): string => (Math.abs(value) < 0.05 ? '0.0' : signed(value))
 
 /**
  * The chart's furniture on the stage, and its band under the dots and its
  * median line and five strips over them in the `world` the zoom clips, and a painter of them at `now` for the
  * axis standing at `view`.
  */
-export function chart(sc: Scene, stage: Element, layers: { over: Element, under: Element }) {
-  const rule  = furniture(sc, stage)
-  const mid   = median(sc, layers.under, layers.over)
+export function chart(sc: Scene, stage: Element, layers: { over: Element; under: Element }) {
+  const rule = furniture(sc, stage)
+  const mid = median(sc, layers.under, layers.over)
   const lanes = ANCHORS.map((_, index) => lane(sc, layers.over, stage, index))
   return {
     paint(now: number, view: View): void {

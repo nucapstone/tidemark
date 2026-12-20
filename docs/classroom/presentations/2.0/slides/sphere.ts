@@ -4,8 +4,8 @@
  */
 import type { Point } from '@tidemark/kit/drawing'
 
-import land                   from './land.json' with { type: 'json' }
-import { RADIANS, fx }        from './motion.ts'
+import land from './land.json' with { type: 'json' }
+import { RADIANS, fx } from './motion.ts'
 import { GLOBE, INCLINATION, type View } from './studies.ts'
 
 /**
@@ -44,7 +44,11 @@ export function toView(lon0: number, lat0: number): Projector {
   return (lon, lat) => {
     const f = lat * RADIANS
     const l = (lon - lon0) * RADIANS
-    return [Math.cos(f) * Math.sin(l), c0 * Math.sin(f) - s0 * Math.cos(f) * Math.cos(l), s0 * Math.sin(f) + c0 * Math.cos(f) * Math.cos(l)]
+    return [
+      Math.cos(f) * Math.sin(l),
+      c0 * Math.sin(f) - s0 * Math.cos(f) * Math.cos(l),
+      s0 * Math.sin(f) + c0 * Math.cos(f) * Math.cos(l)
+    ]
   }
 }
 
@@ -58,7 +62,7 @@ export function globe(view: View, radius: number): Projector {
     const [x, y, z] = look(lon, lat)
     if (z >= 0) return [GLOBE.cx + radius * x, GLOBE.cy - radius * y, z]
     const edge = Math.hypot(x, y) || 1
-    return [GLOBE.cx + radius * x / edge, GLOBE.cy - radius * y / edge, z]
+    return [GLOBE.cx + (radius * x) / edge, GLOBE.cy - (radius * y) / edge, z]
   }
 }
 
@@ -70,14 +74,17 @@ export function sub(node: number, u: number): Point {
   const x = Math.cos(u)
   const y = Math.sin(u) * Math.cos(INCLINATION)
   const n = node * RADIANS
-  return [Math.atan2(x * Math.sin(n) + y * Math.cos(n), x * Math.cos(n) - y * Math.sin(n)) / RADIANS, Math.asin(Math.sin(u) * Math.sin(INCLINATION)) / RADIANS]
+  return [
+    Math.atan2(x * Math.sin(n) + y * Math.cos(n), x * Math.cos(n) - y * Math.sin(n)) / RADIANS,
+    Math.asin(Math.sin(u) * Math.sin(INCLINATION)) / RADIANS
+  ]
 }
 
 /**
  * The orbit whose ascending half passes over `at`: its node and the argument
  * of the pass.
  */
-export function through([lon, lat]: Point): { node: number, u0: number } {
+export function through([lon, lat]: Point): { node: number; u0: number } {
   const u0 = Math.asin(Math.sin(lat * RADIANS) / Math.sin(INCLINATION))
   return { node: lon - Math.atan2(Math.sin(u0) * Math.cos(INCLINATION), Math.cos(u0)) / RADIANS, u0 }
 }
@@ -86,12 +93,12 @@ export function through([lon, lat]: Point): { node: number, u0: number } {
  * The stretches of `points` that face the viewer, as a path.
  */
 export function facing(points: readonly Spot[]): string {
-  let d   = ''
+  let d = ''
   let pen = false
   for (const [x, y, z] of points) {
     if (z < 0) pen = false
     else {
-      d  += `${pen ? 'L' : 'M'}${fx(x)} ${fx(y)}`
+      d += `${pen ? 'L' : 'M'}${fx(x)} ${fx(y)}`
       pen = true
     }
   }
@@ -113,5 +120,7 @@ export function graticule(P: Projector): string {
  * The land under `P`, each ring with a point on the near side as a closed path.
  */
 export const coastline = (P: Projector): string =>
-  RINGS.map(ring => ring.map(([lon, lat]) => P(lon, lat))).filter(ring => ring.some(p => p[2] > 0))
-    .map(ring => `M${ring.map(p => `${fx(p[0])} ${fx(p[1])}`).join('L')}Z`).join('')
+  RINGS.map(ring => ring.map(([lon, lat]) => P(lon, lat)))
+    .filter(ring => ring.some(p => p[2] > 0))
+    .map(ring => `M${ring.map(p => `${fx(p[0])} ${fx(p[1])}`).join('L')}Z`)
+    .join('')

@@ -6,18 +6,18 @@
  * the gauge's mark on the coast.
  */
 import { clamp, cubicInOut } from '@tidemark/kit/drawing'
-import { median }            from 'd3-array'
+import { median } from 'd3-array'
 
-import type { Scene }                            from '../../beats/scene.ts'
-import { drawn, fx, rise, show }                 from './motion.ts'
-import { EASE, run }                             from './timeline.ts'
-import { ANCHORS, RADIUS, signed, swarm }        from './yardstick-data.ts'
-import { SAID }                                  from './yardstick-said.ts'
-import { scenes }                                from './yardstick-scenes.ts'
+import type { Scene } from '../../beats/scene.ts'
+import { drawn, fx, rise, show } from './motion.ts'
+import { EASE, run } from './timeline.ts'
+import { ANCHORS, RADIUS, signed, swarm } from './yardstick-data.ts'
+import { SAID } from './yardstick-said.ts'
+import { scenes } from './yardstick-scenes.ts'
 
 const BASE = 560
-const bx   = (value: number): number => 140 + (value + 15) * 24
-const smooth = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u)
+const bx = (value: number): number => 140 + (value + 15) * 24
+const smooth = (u: number): number => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u))
 
 /**
  * The anchor the bridge follows.
@@ -36,9 +36,19 @@ const SHUFFLED = GAUGE.res
  * The axis with its zero, its labels, and its heading and count.
  */
 function axis(sc: Scene, parent: Element) {
-  const pen   = (d: string, width: number): SVGPathElement => sc.el('path', { class: 'tk-ys-ink', d, opacity: 0, pathLength: 1, 'stroke-width': width }, parent)
+  const pen = (d: string, width: number): SVGPathElement =>
+    sc.el('path', { class: 'tk-ys-ink', d, opacity: 0, pathLength: 1, 'stroke-width': width }, parent)
   const lines = [pen(`M${bx(-15)} ${BASE}H${bx(20)}`, 2), pen(`M${bx(0)} ${BASE - 210}V${BASE}`, 2.5)]
-  const marks = [-10, -5, 0, 5, 10, 15, 20].map(value => sc.text(bx(value), BASE + 36, value > 0 ? `+${value}` : value < 0 ? `−${-value}` : '0', value ? 'tk-label tk-mid' : 'tk-label tk-mid tk-is-ink', {}, parent))
+  const marks = [-10, -5, 0, 5, 10, 15, 20].map(value =>
+    sc.text(
+      bx(value),
+      BASE + 36,
+      value > 0 ? `+${value}` : value < 0 ? `−${-value}` : '0',
+      value ? 'tk-label tk-mid' : 'tk-label tk-mid tk-is-ink',
+      {},
+      parent
+    )
+  )
   const count = sc.text(80, 344, 'PASSES 0', 'tk-mono tk-is-quiet', {}, parent)
   const words = [...marks, sc.text(80, 300, 'ONE GAUGE, EVERY PASS', 'tk-label tk-is-ink', {}, parent), count]
   return {
@@ -55,11 +65,24 @@ function axis(sc: Scene, parent: Element) {
  * the brace over the gap from zero to the final median.
  */
 function rain(sc: Scene, parent: Element, count: SVGElement) {
-  const rows  = swarm(SHUFFLED.map(bx), BASE - 100, 90, RADIUS)
-  const dots  = SHUFFLED.map((value, k) => sc.el('circle', { class: 'tk-ys-fill', cx: bx(value).toFixed(1), cy: rows[k]!.toFixed(1), opacity: 0, r: RADIUS, style: GAUGE.hue }, parent))
-  const rule  = `M0 ${BASE - 210}V${BASE + 4}`
-  const halo  = sc.el('path', { class: 'tk-ys-halo', d: rule, opacity: 0, 'stroke-width': 10 }, parent)
-  const line  = sc.el('path', { class: 'tk-ys-water', d: rule, opacity: 0, 'stroke-width': 4 }, parent)
+  const rows = swarm(SHUFFLED.map(bx), BASE - 100, 90, RADIUS)
+  const dots = SHUFFLED.map((value, k) =>
+    sc.el(
+      'circle',
+      {
+        class: 'tk-ys-fill',
+        cx: bx(value).toFixed(1),
+        cy: rows[k]!.toFixed(1),
+        opacity: 0,
+        r: RADIUS,
+        style: GAUGE.hue
+      },
+      parent
+    )
+  )
+  const rule = `M0 ${BASE - 210}V${BASE + 4}`
+  const halo = sc.el('path', { class: 'tk-ys-halo', d: rule, opacity: 0, 'stroke-width': 10 }, parent)
+  const line = sc.el('path', { class: 'tk-ys-water', d: rule, opacity: 0, 'stroke-width': 4 }, parent)
   const label = sc.text(0, BASE - 226, '', 'tk-fig-s tk-mid tk-is-toronto', { opacity: 0 }, parent)
   let held = -1
   return {
@@ -90,19 +113,25 @@ function rain(sc: Scene, parent: Element, count: SVGElement) {
  * with the passes setting out at `out` for the mark at (`tx`, `ty`).
  */
 export function bridge(sc: Scene, parent: Element, out: number, [tx, ty]: readonly [number, number]) {
-  const back  = sc.g({}, parent)
+  const back = sc.g({}, parent)
   const lines = axis(sc, back)
-  const pair  = [bx(Math.min(0, GAUGE.median)), bx(Math.max(0, GAUGE.median))] as const
-  const brace = sc.el('path', {
-    class : 'tk-ys-ink',
-    d     : `M${pair[0]} ${BASE + 52}V${BASE + 64}H${pair[1]}V${BASE + 52}M${(pair[0] + pair[1]) / 2} ${BASE + 64}V${BASE + 76}`,
-    opacity : 0, pathLength: 1, 'stroke-width': 2.5
-  }, back)
-  const sea    = scenes(sc, back, { at: [(pair[0] + pair[1]) / 2, BASE + 64], node: brace })
+  const pair = [bx(Math.min(0, GAUGE.median)), bx(Math.max(0, GAUGE.median))] as const
+  const brace = sc.el(
+    'path',
+    {
+      class: 'tk-ys-ink',
+      d: `M${pair[0]} ${BASE + 52}V${BASE + 64}H${pair[1]}V${BASE + 52}M${(pair[0] + pair[1]) / 2} ${BASE + 64}V${BASE + 76}`,
+      opacity: 0,
+      pathLength: 1,
+      'stroke-width': 2.5
+    },
+    back
+  )
+  const sea = scenes(sc, back, { at: [(pair[0] + pair[1]) / 2, BASE + 64], node: brace })
   const falling = rain(sc, parent, lines.count)
-  const xs     = SHUFFLED.map(bx)
+  const xs = SHUFFLED.map(bx)
   const [left, right] = [Math.min(...xs), Math.max(...xs)]
-  const early = xs.map(x => (x - left) / Math.max(1, right - left) * 0.3)
+  const early = xs.map(x => ((x - left) / Math.max(1, right - left)) * 0.3)
   const rainEnd = SAID.misplaced - 0.5
   return {
     paint(now: number): void {

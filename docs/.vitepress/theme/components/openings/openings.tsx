@@ -1,13 +1,13 @@
 import { type VNode, defineAsyncComponent } from 'vue'
 
-import { STARTING }     from '../../../lib/shared/site/constants.ts'
+import { STARTING } from '../../../lib/shared/site/constants.ts'
 import type { Opening } from '../../../lib/shared/site/content-schemas.ts'
-import * as findings    from './findings.ts'
-import { drawnLater }   from './later.ts'
-import * as loaded      from './loaded.ts'
-import * as network     from './network.ts'
-import * as previewed   from './previewed.ts'
-import { sources }      from './sources.tsx'
+import * as findings from './findings.ts'
+import { drawnLater } from './later.ts'
+import * as loaded from './loaded.ts'
+import * as network from './network.ts'
+import * as previewed from './previewed.ts'
+import { sources } from './sources.tsx'
 
 /**
  * Where a drawing is drawn, meaning the page it closes, what it is of where
@@ -15,9 +15,9 @@ import { sources }      from './sources.tsx'
  * wraps, each absent where it has none.
  */
 export interface Placed {
-  at?    : string
-  of?    : string
-  words? : () => VNode[]
+  at?: string
+  of?: string
+  words?: () => VNode[]
 }
 
 /**
@@ -29,8 +29,7 @@ const Calendar = defineAsyncComponent(async () => (await import('../schedule/cal
  * The Station Catalog's figure, loaded only on the page that carries it, since
  * it draws the coast and reads every column the catalog writes.
  */
-const StationCatalog = defineAsyncComponent(async () =>
-  (await import('../catalog/catalog.tsx')).StationCatalog)
+const StationCatalog = defineAsyncComponent(async () => (await import('../catalog/catalog.tsx')).StationCatalog)
 /**
  * The gauge map, loaded only on the page that carries it, since it draws the
  * coastline every gauge stands on.
@@ -60,7 +59,7 @@ const Emblems = defineAsyncComponent(async () => (await import('../identity/embl
  * The faces' widget, loaded only on the identity page, as every widget of that
  * page is.
  */
-const Faces   = defineAsyncComponent(async () => (await import('../identity/faces/faces.tsx')).Faces)
+const Faces = defineAsyncComponent(async () => (await import('../identity/faces/faces.tsx')).Faces)
 /**
  * The fetch's lanes, loaded only on the series page, the one page that sets
  * them.
@@ -114,8 +113,7 @@ const Palette = defineAsyncComponent(async () => (await import('../identity/pale
  * The promises each table's check keeps, loaded only on the page that sets
  * them, as the analysis graph is, since both lay out every step of the graph.
  */
-const TablePromises = defineAsyncComponent(async () =>
-  (await import('../analysis/promises.tsx')).TablePromises)
+const TablePromises = defineAsyncComponent(async () => (await import('../analysis/promises.tsx')).TablePromises)
 /**
  * The sandbox's cabinet, loaded only on the sandbox page, since it draws every
  * visual that reads data on its glass.
@@ -135,17 +133,17 @@ const RingMap = defineAsyncComponent(async () => (await import('../schedule/ring
  * The roles' widget, loaded only on the identity page, since the contrast its
  * cards give each role is measured through culori.
  */
-const Roles   = defineAsyncComponent(async () => (await import('../identity/roles/roles.tsx')).Roles)
+const Roles = defineAsyncComponent(async () => (await import('../identity/roles/roles.tsx')).Roles)
 /**
  * The series' widget, loaded only on the identity page, as each widget of
  * that page is.
  */
-const Series  = defineAsyncComponent(async () => (await import('../identity/series/series.tsx')).Series)
+const Series = defineAsyncComponent(async () => (await import('../identity/series/series.tsx')).Series)
 /**
  * The widget on how the title is built, loaded only on the identity page, as
  * each widget of that page is.
  */
-const Title   = defineAsyncComponent(async () => (await import('../identity/title/title.tsx')).Title)
+const Title = defineAsyncComponent(async () => (await import('../identity/title/title.tsx')).Title)
 /**
  * The Van de Casteele diagram, loaded only on the page on the water moving
  * between the readings, the one page that sets it.
@@ -154,7 +152,9 @@ const VanDeCasteele = defineAsyncComponent(async () => (await import('../studies
 /**
  * What more passes do, loaded only on the page taking the sources together.
  */
-const PassAveraging = defineAsyncComponent(async () => (await import('../studies/averaging/averaging.tsx')).PassAveraging)
+const PassAveraging = defineAsyncComponent(
+  async () => (await import('../studies/averaging/averaging.tsx')).PassAveraging
+)
 /**
  * The four sources on one line, loaded only on the page that sets them side
  * by side, since it reads the page's own table.
@@ -205,84 +205,88 @@ const Team = defineAsyncComponent(async () => (await import('../front/team/team.
 /** The two ways to establish a gauge's elevation, loaded only on the front page. */
 const TwoWays = drawnLater(async () => (await import('../network/ways.tsx')).twoWays)
 const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
-  anchors         : () => <network.Anchors />,
-  averaging       : () => <PassAveraging />,
-  cadence         : () => <network.Cadence />,
-  calendar        : ({ words }) => <Calendar>{{ default: words }}</Calendar>,
-  catalog         : ({ words }) => <StationCatalog>{{ default: words }}</StationCatalog>,
-  clone           : ({ words }) => <FreshClone>{{ default: words }}</FreshClone>,
-  coast           : () => <CoastMap />,
-  brook           : () => <findings.BrookAgainstHarbor />,
-  causes          : () => <findings.TwoCauses />,
-  compared        : () => <network.PassesNeeded />,
-  crossing        : ({ words }) => <findings.PassAcross>{{ default: words }}</findings.PassAcross>,
-  'command-line'  : () => <CommandLine />,
-  corrections     : ({ words }) => <findings.CorrectionsFilter>{{ default: words }}</findings.CorrectionsFilter>,
-  credits         : ({ words }) => <Credits>{{ default: words }}</Credits>,
-  cycle           : () => <NetworkCycle />,
-  emblems         : ({ words }) => <Emblems>{{ default: words }}</Emblems>,
-  establish       : () => <loaded.EstablishZ />,
-  faces           : ({ words }) => <Faces>{{ default: words }}</Faces>,
-  'four-sources'  : ({ words }) => <FourSources>{{ default: words }}</FourSources>,
-  filter          : ({ of, words }) => of === 'lanes'
-    ? <findings.LanesFilter>{{ default: words }}</findings.LanesFilter>
-    : <findings.PageFilter>{{ default: words }}</findings.PageFilter>,
-  flags           : ({ words }) => <FlagScale>{{ default: words }}</FlagScale>,
-  graph           : () => <loaded.AnalysisGraph />,
-  held            : ({ words }) => <LevelHeld>{{ default: words }}</LevelHeld>,
-  identity        : () => <network.Identity />,
-  install         : () => <loaded.InstallTerminal />,
-  'portland-passes' : ({ words }) => <findings.PortlandPasses>{{ default: words }}</findings.PortlandPasses>,
-  'tide-check'    : ({ words }) => <findings.NoaaCheck>{{ default: words }}</findings.NoaaCheck>,
-  'tide-gaps'     : ({ words }) => <findings.GapMiss>{{ default: words }}</findings.GapMiss>,
-  'tide-short'    : ({ words }) => <findings.ShortRecords>{{ default: words }}</findings.ShortRecords>,
-  'two-datums'    : () => <network.TwoDatums />,
-  jumps           : ({ words }) => <findings.ChangeJumps>{{ default: words }}</findings.ChangeJumps>,
-  keyed           : ({ words }) => <DataKey>{{ default: words }}</DataKey>,
-  kit             : ({ words }) => <KitCatalog>{{ default: words }}</KitCatalog>,
-  lattice         : () => <AnchorLattice />,
-  lanes           : ({ words }) => <FetchLanes>{{ default: words }}</FetchLanes>,
-  offset          : ({ words }) => <NavdOffset>{{ default: words }}</NavdOffset>,
-  pier            : ({ words }) => <Pier>{{ default: words }}</Pier>,
-  pairing         : () => <PairingWindow />,
-  transfers       : () => <TransferPanels />,
-  palette         : ({ words }) => <Palette>{{ default: words }}</Palette>,
-  'pass-lanes'    : ({ words }) => <findings.PassLanes>{{ default: words }}</findings.PassLanes>,
-  'cycle-slots'   : ({ words }) => <findings.CycleSlots>{{ default: words }}</findings.CycleSlots>,
-  'looks-kept'    : ({ words }) => <findings.LooksKept>{{ default: words }}</findings.LooksKept>,
-  pass            : () => <previewed.PassHeights />,
-  'pass-climb'    : () => <previewed.PassClimb />,
-  'passes-kept'   : ({ words }) => <loaded.PassesKept>{{ default: words }}</loaded.PassesKept>,
-  plate           : ({ of }) => <TablePlate of={of!} />,
-  promises        : () => <TablePromises />,
-  recompute       : () => <KeyRecompute />,
-  rail            : ({ words }) => <TableRail>{{ default: words }}</TableRail>,
-  ridges          : ({ words }) => <findings.GaugeRidges>{{ default: words }}</findings.GaugeRidges>,
-  residuals       : ({ words }) => <previewed.GaugeResiduals>{{ default: words }}</previewed.GaugeResiduals>,
-  'first-soundings' : () => <loaded.FirstSoundings />,
-  ring            : ({ words }) => <RingMap>{{ default: words }}</RingMap>,
-  roles           : ({ words }) => <Roles>{{ default: words }}</Roles>,
-  sandbox         : () => <Cabinet />,
-  series          : () => <Series />,
-  sound           : () => <SoundAir />,
-  sources         : ({ at }) => sources(at),
-  spreads         : ({ words }) => <findings.SpreadPanels>{{ default: words }}</findings.SpreadPanels>,
-  'spread-rings'  : ({ words }) => <findings.SpreadRings>{{ default: words }}</findings.SpreadRings>,
-  swath           : () => <SwathShape />,
-  talk            : () => <RecordedTalk />,
-  team            : ({ words }) => <Team>{{ default: words }}</Team>,
-  telescope       : ({ words }) => <findings.PassTelescope>{{ default: words }}</findings.PassTelescope>,
-  throttle        : () => <CoopsThrottle />,
-  tides           : () => <VanDeCasteele />,
-  title           : () => <Title />,
-  traced          : ({ words }) => <findings.GaugeGrouped>{{ default: words }}</findings.GaugeGrouped>,
-  'two-ways'      : () => <TwoWays />,
-  window          : () => <WindowSearch />,
-  'wrong-height'  : () => <WrongHeight />,
-  walkthrough     : ({ words }) =>
+  anchors: () => <network.Anchors />,
+  averaging: () => <PassAveraging />,
+  cadence: () => <network.Cadence />,
+  calendar: ({ words }) => <Calendar>{{ default: words }}</Calendar>,
+  catalog: ({ words }) => <StationCatalog>{{ default: words }}</StationCatalog>,
+  clone: ({ words }) => <FreshClone>{{ default: words }}</FreshClone>,
+  coast: () => <CoastMap />,
+  brook: () => <findings.BrookAgainstHarbor />,
+  causes: () => <findings.TwoCauses />,
+  compared: () => <network.PassesNeeded />,
+  crossing: ({ words }) => <findings.PassAcross>{{ default: words }}</findings.PassAcross>,
+  'command-line': () => <CommandLine />,
+  corrections: ({ words }) => <findings.CorrectionsFilter>{{ default: words }}</findings.CorrectionsFilter>,
+  credits: ({ words }) => <Credits>{{ default: words }}</Credits>,
+  cycle: () => <NetworkCycle />,
+  emblems: ({ words }) => <Emblems>{{ default: words }}</Emblems>,
+  establish: () => <loaded.EstablishZ />,
+  faces: ({ words }) => <Faces>{{ default: words }}</Faces>,
+  'four-sources': ({ words }) => <FourSources>{{ default: words }}</FourSources>,
+  filter: ({ of, words }) =>
+    of === 'lanes' ? (
+      <findings.LanesFilter>{{ default: words }}</findings.LanesFilter>
+    ) : (
+      <findings.PageFilter>{{ default: words }}</findings.PageFilter>
+    ),
+  flags: ({ words }) => <FlagScale>{{ default: words }}</FlagScale>,
+  graph: () => <loaded.AnalysisGraph />,
+  held: ({ words }) => <LevelHeld>{{ default: words }}</LevelHeld>,
+  identity: () => <network.Identity />,
+  install: () => <loaded.InstallTerminal />,
+  'portland-passes': ({ words }) => <findings.PortlandPasses>{{ default: words }}</findings.PortlandPasses>,
+  'tide-check': ({ words }) => <findings.NoaaCheck>{{ default: words }}</findings.NoaaCheck>,
+  'tide-gaps': ({ words }) => <findings.GapMiss>{{ default: words }}</findings.GapMiss>,
+  'tide-short': ({ words }) => <findings.ShortRecords>{{ default: words }}</findings.ShortRecords>,
+  'two-datums': () => <network.TwoDatums />,
+  jumps: ({ words }) => <findings.ChangeJumps>{{ default: words }}</findings.ChangeJumps>,
+  keyed: ({ words }) => <DataKey>{{ default: words }}</DataKey>,
+  kit: ({ words }) => <KitCatalog>{{ default: words }}</KitCatalog>,
+  lattice: () => <AnchorLattice />,
+  lanes: ({ words }) => <FetchLanes>{{ default: words }}</FetchLanes>,
+  offset: ({ words }) => <NavdOffset>{{ default: words }}</NavdOffset>,
+  pier: ({ words }) => <Pier>{{ default: words }}</Pier>,
+  pairing: () => <PairingWindow />,
+  transfers: () => <TransferPanels />,
+  palette: ({ words }) => <Palette>{{ default: words }}</Palette>,
+  'pass-lanes': ({ words }) => <findings.PassLanes>{{ default: words }}</findings.PassLanes>,
+  'cycle-slots': ({ words }) => <findings.CycleSlots>{{ default: words }}</findings.CycleSlots>,
+  'looks-kept': ({ words }) => <findings.LooksKept>{{ default: words }}</findings.LooksKept>,
+  pass: () => <previewed.PassHeights />,
+  'pass-climb': () => <previewed.PassClimb />,
+  'passes-kept': ({ words }) => <loaded.PassesKept>{{ default: words }}</loaded.PassesKept>,
+  plate: ({ of }) => <TablePlate of={of!} />,
+  promises: () => <TablePromises />,
+  recompute: () => <KeyRecompute />,
+  rail: ({ words }) => <TableRail>{{ default: words }}</TableRail>,
+  ridges: ({ words }) => <findings.GaugeRidges>{{ default: words }}</findings.GaugeRidges>,
+  residuals: ({ words }) => <previewed.GaugeResiduals>{{ default: words }}</previewed.GaugeResiduals>,
+  'first-soundings': () => <loaded.FirstSoundings />,
+  ring: ({ words }) => <RingMap>{{ default: words }}</RingMap>,
+  roles: ({ words }) => <Roles>{{ default: words }}</Roles>,
+  sandbox: () => <Cabinet />,
+  series: () => <Series />,
+  sound: () => <SoundAir />,
+  sources: ({ at }) => sources(at),
+  spreads: ({ words }) => <findings.SpreadPanels>{{ default: words }}</findings.SpreadPanels>,
+  'spread-rings': ({ words }) => <findings.SpreadRings>{{ default: words }}</findings.SpreadRings>,
+  swath: () => <SwathShape />,
+  talk: () => <RecordedTalk />,
+  team: ({ words }) => <Team>{{ default: words }}</Team>,
+  telescope: ({ words }) => <findings.PassTelescope>{{ default: words }}</findings.PassTelescope>,
+  throttle: () => <CoopsThrottle />,
+  tides: () => <VanDeCasteele />,
+  title: () => <Title />,
+  traced: ({ words }) => <findings.GaugeGrouped>{{ default: words }}</findings.GaugeGrouped>,
+  'two-ways': () => <TwoWays />,
+  window: () => <WindowSearch />,
+  'wrong-height': () => <WrongHeight />,
+  walkthrough: ({ words }) => (
     <previewed.Walkthrough title={STARTING} widgets={previewed.PREVIEWS}>
       {{ default: words }}
     </previewed.Walkthrough>
+  )
 }
 
 /**

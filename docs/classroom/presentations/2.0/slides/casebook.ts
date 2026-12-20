@@ -21,21 +21,28 @@ import { clock } from './timeline.ts'
  * Jonesport, Lindsey Brook, SWOT's processing, and Stonington again.
  */
 export const CASEBOOK: Slide = {
-  beats : ['The casebook', 'Stonington and Jordan’s Pier', 'Jonesport', 'Lindsey Brook', 'SWOT’s processing', 'Stonington again'],
-  cls   : 'tk-casebook',
-  name  : 'The big misses are the gauges',
+  beats: [
+    'The casebook',
+    'Stonington and Jordan’s Pier',
+    'Jonesport',
+    'Lindsey Brook',
+    'SWOT’s processing',
+    'Stonington again'
+  ],
+  cls: 'tk-casebook',
+  name: 'The big misses are the gauges',
 
   draw(sc) {
-    const read  = clock(RECORDING)
+    const read = clock(RECORDING)
     heading(sc, 'INTERPRETATION', 'The big misses are the gauges')
     const scene = sc.g()
     const stage = staffAndSea(sc, scene)
-    const step  = jonesport(sc, scene)
+    const step = jonesport(sc, scene)
     const brook = lindsey(sc, scene)
-    const hair  = processing(sc, scene)
-    const map   = locator(sc)
-    const left  = column(sc)
-    const row   = cards(sc)
+    const hair = processing(sc, scene)
+    const map = locator(sc)
+    const left = column(sc)
+    const row = cards(sc)
     sc.tick(s => {
       const now = read(s)
       stage.paint(now, s.seconds())

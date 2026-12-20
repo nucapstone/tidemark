@@ -5,22 +5,22 @@
  */
 import { clamp } from '@tidemark/kit/drawing'
 
-import * as loop    from '../../beats/loop.ts'
+import * as loop from '../../beats/loop.ts'
 import type { Cue } from '../../deck/deck.ts'
-import * as sound   from '../../sound/sound.ts'
+import * as sound from '../../sound/sound.ts'
 
 /**
  * The drawing over a slide takes the milliseconds since the cue began.
  * Seeking back draws the same moment without playing another note.
  */
 export interface Drawing {
-  dispose : () => void
-  frame   : (ms: number) => void
+  dispose: () => void
+  frame: (ms: number) => void
 }
 
 interface Timed extends Cue {
-  draw     : (svg: SVGSVGElement) => Drawing
-  duration : number
+  draw: (svg: SVGSVGElement) => Drawing
+  duration: number
 }
 
 /**
@@ -40,12 +40,12 @@ export function timed(voice: string, duration: number, draw: Timed['draw'], clos
 
     play(svg, corner) {
       const drawing = draw(svg)
-      const rings   = closing && corner.svg.parentNode?.querySelector<HTMLCanvasElement>('.tk-rings')
-      const parts   = closing ? (rings ? [corner.svg, rings] : [corner.svg]) : []
+      const rings = closing && corner.svg.parentNode?.querySelector<HTMLCanvasElement>('.tk-rings')
+      const parts = closing ? (rings ? [corner.svg, rings] : [corner.svg]) : []
       const opacity = parts.map(el => el.style.opacity)
-      const stop    = new AbortController()
-      const ctx     = sound.play(voice, stop.signal)
-      const start   = performance.now() + (ctx ? 30 : 0)
+      const stop = new AbortController()
+      const ctx = sound.play(voice, stop.signal)
+      const start = performance.now() + (ctx ? 30 : 0)
       const running: loop.Framed = {
         frame(now) {
           const ms = loop.paused() ? duration : Math.max(0, now - start)
@@ -60,7 +60,9 @@ export function timed(voice: string, duration: number, draw: Timed['draw'], clos
         stop.abort()
         loop.drop(running)
         drawing.dispose()
-        parts.forEach((el, k) => { el.style.opacity = opacity[k]! })
+        parts.forEach((el, k) => {
+          el.style.opacity = opacity[k]!
+        })
       }
     }
   }

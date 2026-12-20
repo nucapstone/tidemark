@@ -1,12 +1,12 @@
-import type { Drawing }                 from '../../../../classroom/presentations/2.0/cues/clock.ts'
-import { CLOSING_CUE }                  from '../../../../classroom/presentations/2.0/cues/closing.ts'
-import { OPENING_CUE }                  from '../../../../classroom/presentations/2.0/cues/opening.ts'
-import { SLIDES }                       from '../../../../classroom/presentations/2.0/talk/slides.ts'
-import { GAPS }                         from '../../../../classroom/presentations/2.0/transitions/transitions.ts'
-import * as loop                        from '../../../../classroom/presentations/beats/loop.ts'
-import { RECORDING }                    from '../../../lib/shared/talk/recorded.ts'
-import type { Stop }                    from '../../../lib/shared/talk/recording.ts'
-import { localTime }                    from './stops.ts'
+import type { Drawing } from '../../../../classroom/presentations/2.0/cues/clock.ts'
+import { CLOSING_CUE } from '../../../../classroom/presentations/2.0/cues/closing.ts'
+import { OPENING_CUE } from '../../../../classroom/presentations/2.0/cues/opening.ts'
+import { SLIDES } from '../../../../classroom/presentations/2.0/talk/slides.ts'
+import { GAPS } from '../../../../classroom/presentations/2.0/transitions/transitions.ts'
+import * as loop from '../../../../classroom/presentations/beats/loop.ts'
+import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
+import type { Stop } from '../../../lib/shared/talk/recording.ts'
+import { localTime } from './stops.ts'
 import { type Layer, handoff, layerIn } from './layers.ts'
 
 /**
@@ -35,7 +35,7 @@ export function stage(host: HTMLElement) {
         current?.dispose()
         current = layerIn(host, slide)
       }
-      const now   = localTime(stop, stepped ? undefined : seconds) * 1000
+      const now = localTime(stop, stepped ? undefined : seconds) * 1000
       const scene = current.scene
       if (beat === scene.beat) scene.frame(now)
       else scene.go(beat, !playing || scene.beat < 0, now)
@@ -45,7 +45,7 @@ export function stage(host: HTMLElement) {
         clear()
         return
       }
-      const gap   = GAPS[slide - 1]
+      const gap = GAPS[slide - 1]
       const atEnd = slide === SLIDES.length - 1 && now >= SLIDES[slide]!.recording.total * 1000
       if (closing !== atEnd) clear()
       if (gap && ms < gap.duration) {

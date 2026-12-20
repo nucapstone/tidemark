@@ -5,8 +5,8 @@ import { bisector, bisectRight } from 'd3-array'
  * which ends at the next line or the end of that speaker's voice.
  */
 export interface Line {
-  readonly at    : number
-  readonly words : string
+  readonly at: number
+  readonly words: string
 }
 
 /**
@@ -17,32 +17,32 @@ export interface Line {
  * beats begins, the first being the slide's own.
  */
 export interface Recording {
-  readonly duration : number
-  readonly file     : string
-  readonly lines    : readonly Line[]
-  readonly release  : string
-  readonly sha256   : string
-  readonly slides   : readonly (readonly number[])[]
-  readonly talk     : string
+  readonly duration: number
+  readonly file: string
+  readonly lines: readonly Line[]
+  readonly release: string
+  readonly sha256: string
+  readonly slides: readonly (readonly number[])[]
+  readonly talk: string
   /** The start and end of the voice on each slide, inside its chapter. */
-  readonly voices?  : readonly (readonly number[])[]
+  readonly voices?: readonly (readonly number[])[]
 }
 
 /**
  * One cue of a WebVTT track, shown from `at` to `end` seconds.
  */
 export interface Cue {
-  readonly at   : number
-  readonly end  : number
-  readonly text : string
+  readonly at: number
+  readonly end: number
+  readonly text: string
 }
 
 /**
  * A place in the talk, a slide and one of its beats, each counted from zero.
  */
 export interface Stop {
-  readonly beat  : number
-  readonly slide : number
+  readonly beat: number
+  readonly slide: number
 }
 
 /**
@@ -55,12 +55,8 @@ const FRAGMENT = /^#t=(\d+(?:\.\d+)?)$/u
  * Escapes the characters a WebVTT cue's text may not hold, since `<` opens a
  * tag, `&` a reference, and `-->` ends the timing line.
  */
-const escaped = (text: string): string => text
-  .replaceAll('&', '&amp;')
-  .replaceAll('<', '&lt;')
-  .replaceAll('>', '&gt;')
-  .replaceAll(/\s+/gu, ' ')
-  .trim()
+const escaped = (text: string): string =>
+  text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll(/\s+/gu, ' ').trim()
 
 /**
  * Writes `seconds` as a WebVTT timestamp, `00:01:23.500`.
@@ -75,8 +71,9 @@ export function stamp(seconds: number): string {
  * Writes a WebVTT file of `cues`, each numbered, in the order given.
  */
 export const track = (cues: readonly Cue[]): string =>
-  `WEBVTT\n\n${cues.map(({ at, end, text }, index) =>
-    `${index + 1}\n${stamp(at)} --> ${stamp(end)}\n${escaped(text)}\n`).join('\n')}`
+  `WEBVTT\n\n${cues
+    .map(({ at, end, text }, index) => `${index + 1}\n${stamp(at)} --> ${stamp(end)}\n${escaped(text)}\n`)
+    .join('\n')}`
 
 /**
  * The cues of the chapters track, one for each slide from its moment to the
@@ -84,9 +81,9 @@ export const track = (cues: readonly Cue[]): string =>
  */
 export const chapters = (recording: Recording, names: readonly string[]): Cue[] =>
   recording.slides.map(([at = 0], index) => ({
-    at   : at,
-    end  : recording.slides[index + 1]?.[0] ?? recording.duration,
-    text : names[index] ?? `Slide ${index + 1}`
+    at: at,
+    end: recording.slides[index + 1]?.[0] ?? recording.duration,
+    text: names[index] ?? `Slide ${index + 1}`
   }))
 
 /**
@@ -95,9 +92,9 @@ export const chapters = (recording: Recording, names: readonly string[]): Cue[] 
  */
 export const captions = (recording: Recording): Cue[] =>
   recording.lines.map(({ at, words }, index) => ({
-    at   : at,
-    end  : Math.min(recording.lines[index + 1]?.at ?? recording.duration, voiceEnd(recording.voices, at)),
-    text : words
+    at: at,
+    end: Math.min(recording.lines[index + 1]?.at ?? recording.duration, voiceEnd(recording.voices, at)),
+    text: words
   }))
 
 /**
@@ -124,7 +121,13 @@ export function lineAt(lines: readonly Line[], seconds: number, voices?: Recordi
  * before the talk's first moment.
  */
 export function stopAt(slides: Recording['slides'], seconds: number): Stop {
-  const slide = Math.max(0, bisectRight(slides.map(([at = 0]) => at), seconds) - 1)
+  const slide = Math.max(
+    0,
+    bisectRight(
+      slides.map(([at = 0]) => at),
+      seconds
+    ) - 1
+  )
   return { beat: Math.max(0, bisectRight(slides[slide]!, seconds) - 1), slide }
 }
 
@@ -156,9 +159,8 @@ const ordered = (list: readonly number[]): boolean => list.every((at, index) => 
  */
 export function problems(recording: Recording, beats: readonly number[]): string[] {
   const { duration, lines, slides } = recording
-  const found                       = slides.length === beats.length
-    ? []
-    : [`${slides.length} slides are timed where the talk holds ${beats.length}`]
+  const found =
+    slides.length === beats.length ? [] : [`${slides.length} slides are timed where the talk holds ${beats.length}`]
   slides.forEach((moments, slide) => {
     if (moments.length !== beats[slide]) {
       found.push(`slide ${slide + 1} times ${moments.length} beats where it holds ${beats[slide]}`)
@@ -168,10 +170,15 @@ export function problems(recording: Recording, beats: readonly number[]): string
     if (recording.voices.length !== slides.length) found.push('each chapter needs one voice interval')
     recording.voices.forEach((pair, index) => {
       const [begin, end] = pair
-      const starts       = slides[index]
-      const next         = slides[index + 1]?.[0] ?? duration
-      if (pair.length !== 2 || !starts?.length || begin === undefined || end === undefined ||
-          !(starts[0]! <= begin && begin < (starts[1] ?? end) && end > starts.at(-1)! && end <= next)) {
+      const starts = slides[index]
+      const next = slides[index + 1]?.[0] ?? duration
+      if (
+        pair.length !== 2 ||
+        !starts?.length ||
+        begin === undefined ||
+        end === undefined ||
+        !(starts[0]! <= begin && begin < (starts[1] ?? end) && end > starts.at(-1)! && end <= next)
+      ) {
         found.push(`slide ${index + 1} has a voice outside its first or last beat`)
       }
     })

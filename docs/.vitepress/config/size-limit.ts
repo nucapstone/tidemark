@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 
 import type { Loads, Weighed } from '../lib/config/weighing.ts'
-import { TALK_SHEET }          from '../lib/shared/talk/tracks.ts'
+import { TALK_SHEET } from '../lib/shared/talk/tracks.ts'
 
 /**
  * The most each visual's data may weigh in the chunk holding it, gzipped.
@@ -17,13 +17,13 @@ const BUDGET = '100 kB'
  * and talk pass.
  */
 const BUDGETS: Readonly<Record<string, string>> = {
-  'cycle-slots' : '120 kB',
-  'filter'      : '120 kB',
-  'looks-kept'  : '120 kB',
-  'pass'        : '151 kB',
-  'pass-climb'  : '136 kB',
-  'pass-lanes'  : '120 kB',
-  'talk'        : '128 kB'
+  'cycle-slots': '120 kB',
+  filter: '120 kB',
+  'looks-kept': '120 kB',
+  pass: '151 kB',
+  'pass-climb': '136 kB',
+  'pass-lanes': '120 kB',
+  talk: '128 kB'
 }
 /**
  * The kilobytes each limit on what a reader loads sits above what the build
@@ -67,17 +67,17 @@ export default [
   ...Object.entries(LOADS.pages).map(([page, files]) => {
     const talk = WEIGHED['talk']!.files.includes(page)
     return {
-      limit : above(talk ? 389 : 373.25),
-      name  : `The first load of ${page}`,
-      path  : built(talk ? [...files, TALK_SHEET] : files)
+      limit: above(talk ? 389 : 373.25),
+      name: `The first load of ${page}`,
+      path: built(talk ? [...files, TALK_SHEET] : files)
     }
   }),
   ...Object.entries(WEIGHED)
     .filter(([, weighed]) => weighed.data.length > 0)
     .map(([key, weighed]) => ({
-      gzip  : true,
-      limit : BUDGETS[key] ?? BUDGET,
-      name  : `The data ${key} reads`,
-      path  : built(weighed.data)
+      gzip: true,
+      limit: BUDGETS[key] ?? BUDGET,
+      name: `The data ${key} reads`,
+      path: built(weighed.data)
     }))
 ]

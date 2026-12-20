@@ -5,23 +5,37 @@
  */
 import { type Point, clamp, lerp } from '@tidemark/kit/drawing'
 
-import type { Scene }                                     from '../../beats/scene.ts'
-import * as site                                          from '../../stage/site.ts'
-import { type Glyph, glyph }                              from './glyph.ts'
-import { RADIANS, fx, ping, prog, rest }                  from './motion.ts'
+import type { Scene } from '../../beats/scene.ts'
+import * as site from '../../stage/site.ts'
+import { type Glyph, glyph } from './glyph.ts'
+import { RADIANS, fx, ping, prog, rest } from './motion.ts'
 import { type Projector, type Spot, coastline, globe, graticule, sub, through, toView } from './sphere.ts'
-import { ALTITUDE, FAN, FOCUS, GLOBE, HAY, MAINE, OPENS, PASSES, RAY, TURN, VIEWS, type Moment, type View } from './studies.ts'
+import {
+  ALTITUDE,
+  FAN,
+  FOCUS,
+  GLOBE,
+  HAY,
+  MAINE,
+  OPENS,
+  PASSES,
+  RAY,
+  TURN,
+  VIEWS,
+  type Moment,
+  type View
+} from './studies.ts'
 
 /**
  * One frame's reading of the slide: the seconds into each beat, the globe's
  * pose and projection, and the seconds since each spoken moment.
  */
 export interface Frame {
-  lapse : (key: Moment) => number
-  P     : Projector
+  lapse: (key: Moment) => number
+  P: Projector
   radius: number
-  sec   : number
-  since : readonly number[]
+  sec: number
+  since: readonly number[]
   turned: View
   zoomed: number
 }
@@ -31,13 +45,13 @@ export interface Frame {
  */
 interface Marks {
   group: SVGGElement
-  items: { at: Point, halo: SVGElement, part: SVGGElement }[]
+  items: { at: Point; halo: SVGElement; part: SVGGElement }[]
 }
 
 /**
  * The pass the orbit flies in the current view.
  */
-type Pass = (typeof PASSES)[number] & { node: number, u0: number }
+type Pass = (typeof PASSES)[number] & { node: number; u0: number }
 
 /**
  * The craft's position above the globe for an argument `u` of the orbit, with
@@ -66,28 +80,51 @@ function marksOf(sc: Scene, parent: Element, list: readonly Point[], kind: Glyph
  */
 export function buildOrb(sc: Scene) {
   const stage = sc.g({}, sc.g({}))
-  const halo  = sc.el('circle', { class: 'tk-globe-halo', cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r * 1.16 }, stage)
-  const back  = sc.el('path', { class: 'tk-orbit tk-orbit-back' }, stage)
-  const sea   = sc.el('circle', { class: 'tk-globe-sea', cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r }, stage)
+  const halo = sc.el('circle', { class: 'tk-globe-halo', cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r * 1.16 }, stage)
+  const back = sc.el('path', { class: 'tk-orbit tk-orbit-back' }, stage)
+  const sea = sc.el('circle', { class: 'tk-globe-sea', cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r }, stage)
   const discId = sc.id('disc')
-  const disc   = sc.el('circle', { cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r - 1.5 }, sc.el('clipPath', { id: discId }, sc.defs))
-  const inner  = sc.g({ 'clip-path': `url(#${discId})` }, stage)
-  const grat   = sc.el('path', { class: 'tk-grat' }, inner)
-  const coast  = sc.el('path', { class: 'tk-land' }, inner)
-  const world  = sc.el('circle', { class: 'tk-orbit tk-world', cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r + 18 }, stage)
-  const marks  = sc.g({}, inner)
-  const front  = sc.el('path', { class: 'tk-orbit tk-orbit-front', pathLength: 1 }, stage)
-  const craft  = sc.g({}, stage)
+  const disc = sc.el(
+    'circle',
+    { cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r - 1.5 },
+    sc.el('clipPath', { id: discId }, sc.defs)
+  )
+  const inner = sc.g({ 'clip-path': `url(#${discId})` }, stage)
+  const grat = sc.el('path', { class: 'tk-grat' }, inner)
+  const coast = sc.el('path', { class: 'tk-land' }, inner)
+  const world = sc.el('circle', { class: 'tk-orbit tk-world', cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r + 18 }, stage)
+  const marks = sc.g({}, inner)
+  const front = sc.el('path', { class: 'tk-orbit tk-orbit-front', pathLength: 1 }, stage)
+  const craft = sc.g({}, stage)
   site.craft(craft, 0.5)
-  const hay    = marksOf(sc, marks, HAY, 'buoy', 'tk-ring-blue')
-  const fan    = marksOf(sc, marks, FAN, 'station', 'tk-ring-blue')
-  const ray    = marksOf(sc, marks, RAY, 'staff', 'tk-ring-warm')
-  const track  = sc.el('path', { class: 'tk-track' }, inner)
-  const maine  = sc.g({}, marks)
+  const hay = marksOf(sc, marks, HAY, 'buoy', 'tk-ring-blue')
+  const fan = marksOf(sc, marks, FAN, 'station', 'tk-ring-blue')
+  const ray = marksOf(sc, marks, RAY, 'staff', 'tk-ring-warm')
+  const track = sc.el('path', { class: 'tk-track' }, inner)
+  const maine = sc.g({}, marks)
   const ripple = sc.el('circle', { class: 'tk-ring tk-ring-warm', r: 12 }, maine)
   glyph(sc, 'pier', sc.g({ transform: 'scale(1.4)' }, maine))
-  const focus  = sc.el('circle', { class: 'tk-ring tk-ring-blue tk-focus', r: 40 }, inner)
-  return { back, coast, craft, disc, fan, focus, front, grat, halo, hay, maine, ray, ripple, sea, seen: '', stage, track, world }
+  const focus = sc.el('circle', { class: 'tk-ring tk-ring-blue tk-focus', r: 40 }, inner)
+  return {
+    back,
+    coast,
+    craft,
+    disc,
+    fan,
+    focus,
+    front,
+    grat,
+    halo,
+    hay,
+    maine,
+    ray,
+    ripple,
+    sea,
+    seen: '',
+    stage,
+    track,
+    world
+  }
 }
 
 export type Orb = ReturnType<typeof buildOrb>
@@ -98,7 +135,7 @@ export type Orb = ReturnType<typeof buildOrb>
  */
 export function pose(since: readonly number[], sec: number, lapse: Frame['lapse']): Frame {
   const turned = VIEWS.slice(1).reduce<View>((view, to, index) => {
-    const p   = prog(since[index + 1]!, TURN, true)
+    const p = prog(since[index + 1]!, TURN, true)
     const lon = view.lon + (((to.lon - view.lon + 540) % 360) - 180) * p
     return { lat: lerp(view.lat, to.lat, p), lon, z: view.z * (to.z / view.z) ** p }
   }, VIEWS[0]!)
@@ -142,21 +179,21 @@ function aloft(f: Frame, pass: Pass): Above {
 function ringOrbit(orb: Orb, above: Above, u: number, draw: number, gone: number): void {
   if (gone > 0 && draw > 0) {
     let near = ''
-    let far  = ''
-    let pen  = false
+    let far = ''
+    let pen = false
     for (let k = 0; k <= 96 * draw; k++) {
-      const [x, y, z] = above(u - Math.PI + k / 96 * 2 * Math.PI)
+      const [x, y, z] = above(u - Math.PI + (k / 96) * 2 * Math.PI)
       far += `${k ? 'L' : 'M'}${fx(x)} ${fx(y)}`
       if (z > 0) {
         near += `${pen ? 'L' : 'M'}${fx(x)} ${fx(y)}`
-        pen   = true
+        pen = true
       } else pen = false
     }
     orb.front.setAttribute('d', near || 'M0 0')
     orb.back.setAttribute('d', far)
   }
   orb.front.style.opacity = fx(gone * (draw > 0 ? 1 : 0))
-  orb.back.style.opacity  = fx(gone * draw * 0.8)
+  orb.back.style.opacity = fx(gone * draw * 0.8)
 }
 
 /**
@@ -165,11 +202,21 @@ function ringOrbit(orb: Orb, above: Above, u: number, draw: number, gone: number
  */
 function placeCraft(orb: Orb, f: Frame, above: Above, u: number, draw: number): number {
   const [kx, ky, kz, kh] = above(u)
-  const [nx, ny]         = above(u + 0.02)
-  const turning = [1, 2, 3, 4].reduce((share, beat) => share * rest(clamp((Math.abs(f.since[beat]! - TURN / 2) - TURN / 2) / 0.4)), 1)
-  const clip    = lerp(1, clamp((f.radius - 12 - Math.hypot(kx - GLOBE.cx, ky - GLOBE.cy)) / 40), clamp((f.turned.z - 1) / 0.4))
-  const shown   = (kz > 0 ? 1 : clamp((kh - 1) / 0.04)) * clip * turning
-  orb.craft.setAttribute('transform', `translate(${fx(kx)} ${fx(ky)}) rotate(${fx(Math.atan2(ny - ky, nx - kx) / RADIANS)}) scale(0.3)`)
+  const [nx, ny] = above(u + 0.02)
+  const turning = [1, 2, 3, 4].reduce(
+    (share, beat) => share * rest(clamp((Math.abs(f.since[beat]! - TURN / 2) - TURN / 2) / 0.4)),
+    1
+  )
+  const clip = lerp(
+    1,
+    clamp((f.radius - 12 - Math.hypot(kx - GLOBE.cx, ky - GLOBE.cy)) / 40),
+    clamp((f.turned.z - 1) / 0.4)
+  )
+  const shown = (kz > 0 ? 1 : clamp((kh - 1) / 0.04)) * clip * turning
+  orb.craft.setAttribute(
+    'transform',
+    `translate(${fx(kx)} ${fx(ky)}) rotate(${fx(Math.atan2(ny - ky, nx - kx) / RADIANS)}) scale(0.3)`
+  )
   orb.craft.setAttribute('opacity', fx(shown * clamp((draw - 0.5) / 0.3)))
   return turning
 }
@@ -196,12 +243,12 @@ function trailOrb(orb: Orb, f: Frame, view: number, pass: Pass, u: number, turni
  * the turns begin.
  */
 export function flyOrbit(orb: Orb, f: Frame): void {
-  const view  = [1, 2, 3, 4].reduce((n, beat) => f.since[beat]! > TURN / 2 ? beat : n, 0)
-  const spec  = PASSES[view]!
+  const view = [1, 2, 3, 4].reduce((n, beat) => (f.since[beat]! > TURN / 2 ? beat : n), 0)
+  const spec = PASSES[view]!
   const pass: Pass = { ...through(spec.at), ...spec }
   const above = aloft(f, pass)
-  const u     = pass.u0 + pass.pace * f.lapse(pass.when)
-  const draw  = prog(f.lapse('checked') - 1, 1.4, true)
+  const u = pass.u0 + pass.pace * f.lapse(pass.when)
+  const draw = prog(f.lapse('checked') - 1, 1.4, true)
   ringOrbit(orb, above, u, draw, 1 - prog(f.since[1]! - 0.2, 0.7))
   trailOrb(orb, f, view, pass, u, placeCraft(orb, f, above, u, draw))
 }
@@ -213,7 +260,7 @@ export function flyOrbit(orb: Orb, f: Frame): void {
 function deal(marks: Marks, f: Frame, at: number, step: number, hop: (k: number) => number): void {
   marks.items.forEach((item, k) => {
     const [x, y, z] = f.P(...item.at)
-    const p = prog(at + (-k * step), 0.7, true)
+    const p = prog(at + -k * step, 0.7, true)
     item.part.setAttribute('transform', `translate(${fx(x)} ${fx(y + hop(k))}) scale(${Math.max(0.001, p).toFixed(3)})`)
     item.part.setAttribute('opacity', fx(rest(clamp((z - 0.02) / 0.1)) * clamp(p * 3)))
   })
@@ -230,7 +277,13 @@ export function placeMarks(orb: Orb, f: Frame): void {
   orb.ray.group.setAttribute('opacity', fx(lerp(1, 0.3, prog(lapse('none'), 0.7))))
   deal(orb.hay, f, lapse('buoys') + 0.2, -0.09, k => 2.5 * Math.sin(f.sec * 2.4 + k * 1.7))
   deal(orb.fan, f, lapse('noaa'), -0.07, () => 0)
-  deal(orb.ray, f, lapse('ray') + 0.4, -0.06, k => -14 * Math.sin(Math.PI * prog(lapse('jumps') - k * 0.045, 0.52, true)))
+  deal(
+    orb.ray,
+    f,
+    lapse('ray') + 0.4,
+    -0.06,
+    k => -14 * Math.sin(Math.PI * prog(lapse('jumps') - k * 0.045, 0.52, true))
+  )
   orb.hay.items.forEach((item, k) => ping(item.halo, lapse('buoys') - 0.4 - k * 0.26 + 0.8, 8, 30))
   orb.ray.items.forEach((item, k) => ping(item.halo, lapse('jumps') - k * 0.045 - 0.1 + 0.52 - 0.52, 7, 26, 0.9))
   const [mx, my, mz] = f.P(...MAINE)
@@ -248,9 +301,9 @@ export function placeMarks(orb: Orb, f: Frame): void {
  */
 export function aimFocus(orb: Orb, f: Frame, act: number): void {
   const { lapse } = f
-  const aim   = act >= 0 ? FOCUS[act] : null
+  const aim = act >= 0 ? FOCUS[act] : null
   const lands = prog(act >= 0 ? lapse(OPENS[act]!) - (TURN - 0.3) : -1, 0.7, true)
-  const fade  = act >= 0 && act < 3 ? 1 - prog(lapse(OPENS[act + 1]!) + 0.3, 0.3, true) : 1
+  const fade = act >= 0 && act < 3 ? 1 - prog(lapse(OPENS[act + 1]!) + 0.3, 0.3, true) : 1
   if (aim) {
     const [x, y, z]: Spot = f.P(aim.at[0], aim.at[1])
     orb.focus.setAttribute('cx', fx(x))

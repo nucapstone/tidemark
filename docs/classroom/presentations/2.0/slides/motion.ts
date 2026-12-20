@@ -30,7 +30,7 @@ export const prog = (seconds: number, length: number, inOut = false): number => 
  * motion and joined by straight lines.
  */
 export function keyed(stops: readonly number[], p: number): number {
-  const at   = clamp(p) * (stops.length - 1)
+  const at = clamp(p) * (stops.length - 1)
   const from = Math.min(Math.floor(at), stops.length - 2)
   return lerp(stops[from]!, stops[from + 1]!, at - from)
 }
@@ -74,7 +74,10 @@ export function drawn(part: SVGElement, p: number): void {
  * once either is above zero.
  */
 export function scaled(part: SVGElement, sx: number, sy: number, ox: number, oy: number): void {
-  part.setAttribute('transform', `translate(${fx(ox)} ${fx(oy)}) scale(${Math.max(sx, 1e-3).toFixed(3)} ${Math.max(sy, 1e-3).toFixed(3)}) translate(${fx(-ox)} ${fx(-oy)})`)
+  part.setAttribute(
+    'transform',
+    `translate(${fx(ox)} ${fx(oy)}) scale(${Math.max(sx, 1e-3).toFixed(3)} ${Math.max(sy, 1e-3).toFixed(3)}) translate(${fx(-ox)} ${fx(-oy)})`
+  )
   part.setAttribute('opacity', sx > 0 && sy > 0 ? '1' : '0')
 }
 
@@ -84,7 +87,10 @@ export function scaled(part: SVGElement, sx: number, sy: number, ox: number, oy:
  */
 export function popped(part: SVGElement, p: number, from: number, ox: number, oy: number): void {
   const k = from + (1 - from) * p
-  part.setAttribute('transform', `translate(${fx(ox)} ${fx(oy)}) scale(${k.toFixed(3)}) translate(${fx(-ox)} ${fx(-oy)})`)
+  part.setAttribute(
+    'transform',
+    `translate(${fx(ox)} ${fx(oy)}) scale(${k.toFixed(3)}) translate(${fx(-ox)} ${fx(-oy)})`
+  )
   part.setAttribute('opacity', clamp(p * 3).toFixed(2))
 }
 

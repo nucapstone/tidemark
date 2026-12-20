@@ -5,9 +5,9 @@
  */
 import { clamp, node } from '@tidemark/kit/drawing'
 
-import { H, W }           from '../../stage/schemas.ts'
+import { H, W } from '../../stage/schemas.ts'
 import { opacityOf, uid } from '../../stage/svg.ts'
-import { share }          from './clock.ts'
+import { share } from './clock.ts'
 
 /**
  * The attack of each Morse mark in milliseconds and the end of the last.
@@ -17,14 +17,14 @@ export const MARKS = [630, 810, 990, 1350, 1530, 1890, 2430, 2790, 3150, 3690, 3
  * The peaks of the ticks follow the measured attacks in the recording.
  */
 const PEAKS = [625, 804, 984, 1344, 1525, 1884, 2425, 2784, 3144, 3684]
-const STEPS = MARKS.map((_, k) => k < 6 ? k / 12 : k < 9 ? 0.5 + (k - 6) * 0.35 / 3 : k === 9 ? 0.85 : 1)
+const STEPS = MARKS.map((_, k) => (k < 6 ? k / 12 : k < 9 ? 0.5 + ((k - 6) * 0.35) / 3 : k === 9 ? 0.85 : 1))
 const SPANS = MARKS.slice(1).map((at, k) => at - MARKS[k]!)
 const RATES = SPANS.map((span, k) => (STEPS[k + 1]! - STEPS[k]!) / span)
 const SPEED = MARKS.map((_, k) => {
   if (!k || k === SPANS.length) return 0
   const a = SPANS[k - 1]!
   const b = SPANS[k]!
-  return 3 * (a + b) / ((2 * b + a) / RATES[k - 1]! + (b + 2 * a) / RATES[k]!)
+  return (3 * (a + b)) / ((2 * b + a) / RATES[k - 1]! + (b + 2 * a) / RATES[k]!)
 })
 
 /**
@@ -37,8 +37,12 @@ function built(ms: number): number {
   const h = SPANS[k - 1]!
   const t = (ms - MARKS[k - 1]!) / h
   const v = 1 - t
-  return (1 + 2 * t) * v * v * STEPS[k - 1]! + t * v * v * h * SPEED[k - 1]!
-       + (1 + 2 * v) * t * t * STEPS[k]! - v * t * t * h * SPEED[k]!
+  return (
+    (1 + 2 * t) * v * v * STEPS[k - 1]! +
+    t * v * v * h * SPEED[k - 1]! +
+    (1 + 2 * v) * t * t * STEPS[k]! -
+    v * t * t * h * SPEED[k]!
+  )
 }
 
 /**
@@ -56,11 +60,11 @@ function tickAt(p: number): string {
  * The mask opens over the chart's own rules, ladder and corner squares.
  */
 export function staff(svg: SVGSVGElement, layer: SVGGElement): (ms: number) => void {
-  const id     = uid('staff')
-  const clip   = node('clipPath', { id }, node('defs', {}, layer))
-  const left   = node('rect', { width: 74, x: -10 }, clip)
-  const rails  = [-10, H - 64].map(y => node('rect', { height: 74, x: -10, y }, clip))
-  const right  = [-10, H + 10].map(y => node('rect', { width: 74, x: W - 64, y }, clip))
+  const id = uid('staff')
+  const clip = node('clipPath', { id }, node('defs', {}, layer))
+  const left = node('rect', { width: 74, x: -10 }, clip)
+  const rails = [-10, H - 64].map(y => node('rect', { height: 74, x: -10, y }, clip))
+  const right = [-10, H + 10].map(y => node('rect', { width: 74, x: W - 64, y }, clip))
   const border = node('g', { 'clip-path': `url(#${id})` }, layer)
   for (const part of svg.querySelectorAll<SVGElement>('.tk-neat, .tk-ladder, .tk-ladder-corner')) {
     const copy = part.cloneNode(true) as SVGElement
@@ -71,19 +75,23 @@ export function staff(svg: SVGSVGElement, layer: SVGGElement): (ms: number) => v
   }
   const ticks = PEAKS.map((at, k) => ({
     at,
-    fade : Math.min(220, (PEAKS[k + 1] ?? Infinity) - at - 20, at < 3200 ? 3192 - at : Infinity),
-    mark : node('path', {
-      'd'              : tickAt(STEPS[k]!),
-      'fill'           : 'none',
-      'stroke'         : 'var(--tm-ink)',
-      'stroke-linecap' : 'round',
-      'stroke-width'   : 5
-    }, layer)
+    fade: Math.min(220, (PEAKS[k + 1] ?? Infinity) - at - 20, at < 3200 ? 3192 - at : Infinity),
+    mark: node(
+      'path',
+      {
+        d: tickAt(STEPS[k]!),
+        fill: 'none',
+        stroke: 'var(--tm-ink)',
+        'stroke-linecap': 'round',
+        'stroke-width': 5
+      },
+      layer
+    )
   }))
   return ms => {
-    const p    = built(ms)
-    const h    = (H + 20) * share(p, 0, 0.5)
-    const w    = (W + 20) * share(p, 0.5, 0.85)
+    const p = built(ms)
+    const h = (H + 20) * share(p, 0, 0.5)
+    const w = (W + 20) * share(p, 0.5, 0.85)
     const half = (H / 2 + 10) * share(p, 0.85, 1)
     left.setAttribute('y', String(H + 10 - h))
     left.setAttribute('height', String(h))

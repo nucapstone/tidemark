@@ -6,10 +6,10 @@
  * is shown by its source.
  */
 import type { Slide } from '../../beats/scene.ts'
-import { heading }    from '../../stage/type.ts'
-import { column }     from './data-column.ts'
-import { globe }  from './data-globe.ts'
-import { map }        from './data-map.ts'
+import { heading } from '../../stage/type.ts'
+import { column } from './data-column.ts'
+import { globe } from './data-globe.ts'
+import { map } from './data-map.ts'
 import { RECORDING, SAID } from './data-said.ts'
 import { EASE, clock, run } from './timeline.ts'
 
@@ -17,7 +17,7 @@ import { EASE, clock, run } from './timeline.ts'
  * When the globe starts to fall, how long it takes, and when the passes begin
  * and end landing on the map.
  */
-const FALL   = { from: SAID.swaths - 0.3, length: 1.3 } as const
+const FALL = { from: SAID.swaths - 0.3, length: 1.3 } as const
 const LANDED = { from: FALL.from + FALL.length + 0.15, to: SAID.kennebec - 1 } as const
 
 /**
@@ -25,20 +25,20 @@ const LANDED = { from: FALL.from + FALL.length + 0.15, to: SAID.kennebec - 1 } a
  * counts, and the sources.
  */
 export const DATA: Slide = {
-  beats : ['The mesh', 'The gap', 'The record', 'The sources'],
-  cls   : 'tk-data',
-  name  : 'Where SWOT sees Maine',
+  beats: ['The mesh', 'The gap', 'The record', 'The sources'],
+  cls: 'tk-data',
+  name: 'Where SWOT sees Maine',
 
   draw(sc) {
-    const read    = clock(RECORDING)
-    const lower   = map(sc, LANDED.from, LANDED.to)
-    const ball    = globe(sc, sc.svg)
+    const read = clock(RECORDING)
+    const lower = map(sc, LANDED.from, LANDED.to)
+    const ball = globe(sc, sc.svg)
     const [mx, my] = lower.ch.P({ latitude: 44.4, longitude: -68.9 })
     heading(sc, 'DATA', 'Where SWOT sees Maine')
-    const words   = column(sc, lower.marks, sc.svg)
+    const words = column(sc, lower.marks, sc.svg)
     sc.tick(s => {
-      const now   = read(s)
-      const day   = 21 * Math.min(1, Math.max(0, (now - SAID.swot) / (FALL.from - SAID.swot)))
+      const now = read(s)
+      const day = 21 * Math.min(1, Math.max(0, (now - SAID.swot) / (FALL.from - SAID.swot)))
       const share = run(now, FALL.from, FALL.length, EASE.inOut)
       ball.paint(day)
       ball.fall(share, mx, my)

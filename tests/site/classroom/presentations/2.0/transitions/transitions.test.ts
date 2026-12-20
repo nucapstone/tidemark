@@ -1,14 +1,14 @@
 // @vitest-environment happy-dom
 import { describe, expect, onTestFinished, vi } from 'vitest'
 
-import { RECORDING }                             from '../../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { stage }                                 from '../../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
-import { SLIDES }                                from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
-import { SOUNDS }                                from '../../../../../../docs/classroom/presentations/2.0/talk/sounds.ts'
-import { GAPS }                                  from '../../../../../../docs/classroom/presentations/2.0/transitions/transitions.ts'
-import { run }                                   from '../../../../../../docs/classroom/presentations/transition/transition.ts'
-import { FRAME, after, holding }                 from '../../../../common/harness/mounting.ts'
-import { hearing, tonesOf }                      from '../../../../common/presentations/audio.ts'
+import { RECORDING } from '../../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { stage } from '../../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
+import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
+import { SOUNDS } from '../../../../../../docs/classroom/presentations/2.0/talk/sounds.ts'
+import { GAPS } from '../../../../../../docs/classroom/presentations/2.0/transitions/transitions.ts'
+import { run } from '../../../../../../docs/classroom/presentations/transition/transition.ts'
+import { FRAME, after, holding } from '../../../../common/harness/mounting.ts'
+import { hearing, tonesOf } from '../../../../common/presentations/audio.ts'
 import { broken, framed, staged, staging, test } from '../../../../common/presentations/stage.ts'
 
 /**
@@ -19,7 +19,9 @@ function player() {
   staging()
   const host = framed()
   const view = stage(host)
-  onTestFinished(() => { view.dispose() })
+  onTestFinished(() => {
+    view.dispose()
+  })
   return {
     host,
 
@@ -41,9 +43,9 @@ function layered(frame: HTMLElement, beat: 'first' | 'last', index: number): HTM
 /**
  * A stage laid out for the 2.0 transition from slide `gap` into the next.
  */
-function stacked(gap: number): { frame: HTMLElement, incoming: HTMLElement, outgoing: HTMLElement } {
+function stacked(gap: number): { frame: HTMLElement; incoming: HTMLElement; outgoing: HTMLElement } {
   staging()
-  const frame    = framed()
+  const frame = framed()
   const outgoing = layered(frame, 'last', gap - 1)
   return { frame, incoming: layered(frame, 'first', gap), outgoing }
 }
@@ -52,10 +54,10 @@ describe('each 2.0 transition', () => {
   test.for(GAPS.map((take, gap) => ({ gap: gap + 1, name: take.name, take })))(
     'carries slide $gap into the next as $name, with its sound, until the next stands alone',
     async ({ gap, take }) => {
-      const audio                         = hearing({ sounds: SOUNDS })
+      const audio = hearing({ sounds: SOUNDS })
       const { frame, incoming, outgoing } = stacked(gap)
-      const running                       = run(frame, outgoing, incoming, take)
-      const odd                           = await [1, 2, 3].reduce(async (done: Promise<string[]>) => {
+      const running = run(frame, outgoing, incoming, take)
+      const odd = await [1, 2, 3].reduce(async (done: Promise<string[]>) => {
         const seen = await done
         await after(take.duration / 4)
         return [...seen, ...[...frame.querySelectorAll('svg')].flatMap(broken)]
@@ -65,16 +67,19 @@ describe('each 2.0 transition', () => {
       await running
       const left = [frame.querySelector('.tk-veil'), incoming.style.clipPath, outgoing.style.opacity]
       expect([odd, veiled, left, audio.tones()]).toStrictEqual([
-        [], true, [null, '', ''], tonesOf(SOUNDS.transitions[take.cue]!)
+        [],
+        true,
+        [null, '', ''],
+        tonesOf(SOUNDS.transitions[take.cue]!)
       ])
     }
   )
 
   test('drops the veil and leaves the cue silent when interrupted before the first frame', async () => {
-    const audio                         = hearing({ sounds: SOUNDS })
+    const audio = hearing({ sounds: SOUNDS })
     const { frame, incoming, outgoing } = stacked(1)
-    const stop                          = new AbortController()
-    const running                       = run(frame, outgoing, incoming, GAPS[0]!, stop.signal)
+    const stop = new AbortController()
+    const running = run(frame, outgoing, incoming, GAPS[0]!, stop.signal)
     stop.abort()
     expect(frame.querySelector('.tk-veil')).toBeNull()
     await after(GAPS[0]!.duration + FRAME)
@@ -85,7 +90,7 @@ describe('each 2.0 transition', () => {
   test('lands at once while the site’s drawings hold', async () => {
     await holding()
     const { frame, incoming, outgoing } = stacked(1)
-    const running                       = run(frame, outgoing, incoming, GAPS[0]!)
+    const running = run(frame, outgoing, incoming, GAPS[0]!)
     await after(20)
     await running
     expect(frame.querySelector('.tk-veil')).toBeNull()

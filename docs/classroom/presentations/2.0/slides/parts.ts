@@ -10,16 +10,16 @@ import type { Scene } from '../../beats/scene.ts'
  * color from.
  */
 export function figure(
-  sc     : Scene,
-  x      : number,
-  y      : number,
-  big    : string,
+  sc: Scene,
+  x: number,
+  y: number,
+  big: string,
   caption: string,
-  sub    : string,
-  hue    : string,
-  parent : Element = sc.svg
-): { figure: SVGTextElement, group: SVGGElement } {
-  const group  = sc.g({}, parent)
+  sub: string,
+  hue: string,
+  parent: Element = sc.svg
+): { figure: SVGTextElement; group: SVGGElement } {
+  const group = sc.g({}, parent)
   const value = sc.text(x, y, big, `tk-fig ${hue}`, {}, group)
   sc.text(x, y + 54, caption, 'tk-cap', {}, group)
   sc.text(x, y + 88, sub, 'tk-note', {}, group)

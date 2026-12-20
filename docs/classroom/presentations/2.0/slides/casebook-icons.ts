@@ -4,17 +4,17 @@
  * pictograms share.
  */
 import type { Scene } from '../../beats/scene.ts'
-import * as site      from '../../stage/site.ts'
+import * as site from '../../stage/site.ts'
 
 /**
  * The hues a label takes, each as the style that overrides the label's own.
  */
 export const HUE = {
-  apricot : 'fill:var(--tm-apricot-text)!important',
-  celadon : 'fill:var(--tm-celadon-text)!important',
-  page    : 'fill:var(--tm-page)!important',
-  quiet   : 'fill:var(--tm-quiet)!important',
-  toronto : 'fill:var(--tm-deep)!important'
+  apricot: 'fill:var(--tm-apricot-text)!important',
+  celadon: 'fill:var(--tm-celadon-text)!important',
+  page: 'fill:var(--tm-page)!important',
+  quiet: 'fill:var(--tm-quiet)!important',
+  toronto: 'fill:var(--tm-deep)!important'
 } as const
 
 /**
@@ -22,14 +22,14 @@ export const HUE = {
  * hue, and the end of it that `x` names.
  */
 export interface Words {
-  anchor? : 'end' | 'middle'
-  halo?   : boolean
-  hue?    : string
-  ink?    : boolean
-  size?   : number
+  anchor?: 'end' | 'middle'
+  halo?: boolean
+  hue?: string
+  ink?: boolean
+  size?: number
 }
 
-const LABEL   = 26
+const LABEL = 26
 const ADVANCE = 0.7
 
 /**
@@ -40,10 +40,17 @@ export const widthOf = (count: number): number => count * LABEL * ADVANCE
 /**
  * A label of the mono capitals at `x` and `y`.
  */
-export function label(sc: Scene, x: number, y: number, words: string, set: Words = {}, parent?: Element): SVGTextElement {
+export function label(
+  sc: Scene,
+  x: number,
+  y: number,
+  words: string,
+  set: Words = {},
+  parent?: Element
+): SVGTextElement {
   const cls = `tk-label${set.ink ? ' tk-is-ink' : ''}${set.halo ? ' tk-halo' : ''}`
   const style = `font-size:${set.size ?? LABEL}px${set.hue ? `;${set.hue}` : ''}`
-  return sc.text(x, y, words, cls, set.anchor ? { 'style': style, 'text-anchor': set.anchor } : { style }, parent)
+  return sc.text(x, y, words, cls, set.anchor ? { style: style, 'text-anchor': set.anchor } : { style }, parent)
 }
 
 /**
@@ -56,7 +63,8 @@ const dec = (value: number): string => value.toFixed(1)
  */
 export function sine(x0: number, x1: number, y: number, amp: number, step: number, waves: number): string {
   let d = ''
-  for (let x = x0; x <= x1 + 0.1; x += step) d += `${d ? 'L' : 'M'}${x.toFixed(1)} ${(y + amp * Math.sin(x * waves)).toFixed(2)}`
+  for (let x = x0; x <= x1 + 0.1; x += step)
+    d += `${d ? 'L' : 'M'}${x.toFixed(1)} ${(y + amp * Math.sin(x * waves)).toFixed(2)}`
   return d
 }
 
@@ -65,7 +73,7 @@ export function sine(x0: number, x1: number, y: number, amp: number, step: numbe
  */
 export function pivot(...parts: (SVGElement | readonly SVGElement[])[]): void {
   for (const part of parts.flat()) {
-    part.style.transformBox    = 'fill-box'
+    part.style.transformBox = 'fill-box'
     part.style.transformOrigin = 'center'
   }
 }
@@ -83,24 +91,39 @@ export const head = (x: number, y: number, k: number): string =>
  * slim filled heads with a witness tick across each end, as one path for the
  * shaft and ticks and one for the heads.
  */
-export function dimension(x: number, y0: number, y1: number): { heads: string, line: string } {
-  const k     = Math.sign(y1 - y0) || 1
+export function dimension(x: number, y0: number, y1: number): { heads: string; line: string } {
+  const k = Math.sign(y1 - y0) || 1
   const { head: h, tick } = ARROW
   const ticks = `M${x - tick} ${dec(y0)}H${x + tick}M${x - tick} ${dec(y1)}H${x + tick}`
   if (Math.abs(y1 - y0) < 2 * h) return { heads: '', line: ticks }
-  return { heads: head(x, y0, -k) + head(x, y1, k), line: `M${x} ${dec(y0 + k * h * 0.7)}V${dec(y1 - k * h * 0.7)}${ticks}` }
+  return {
+    heads: head(x, y0, -k) + head(x, y1, k),
+    line: `M${x} ${dec(y0 + k * h * 0.7)}V${dec(y1 - k * h * 0.7)}${ticks}`
+  }
 }
 
 /**
  * A stroke path in `style` at width `w`.
  */
-export const stroke = (sc: Scene, parent: Element, d: string, style: string, w = 3, extra: Record<string, string | number> = {}): SVGPathElement =>
-  sc.el('path', { 'd': d, 'fill': 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-width': w, style, ...extra }, parent)
+export const stroke = (
+  sc: Scene,
+  parent: Element,
+  d: string,
+  style: string,
+  w = 3,
+  extra: Record<string, string | number> = {}
+): SVGPathElement =>
+  sc.el(
+    'path',
+    { d: d, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-width': w, style, ...extra },
+    parent
+  )
 
 /**
  * A path filled in `style`.
  */
-export const filled = (sc: Scene, parent: Element, d: string, style: string): SVGPathElement => sc.el('path', { d, style }, parent)
+export const filled = (sc: Scene, parent: Element, d: string, style: string): SVGPathElement =>
+  sc.el('path', { d, style }, parent)
 
 /**
  * A gauge's target on its post, or a bare target ring, at (`x`, `y`).
@@ -120,8 +143,20 @@ export const ICON = {
   },
   station(sc: Scene, parent: Element, scale = 1, marker = false): SVGGElement {
     const group = sc.g({ transform: `scale(${scale})` }, parent)
-    if (marker) sc.el('circle', { cx: 0, cy: 0, r: 15, style: 'fill:var(--tm-page);stroke:var(--tm-celadon);stroke-width:2.5' }, group)
-    sc.el('path', { d: marker ? 'M-7 8V-1L0 -8L7 -1V8Z' : 'M-8 10V-2L0 -10L8 -2V10Z', style: 'fill:var(--tm-celadon);stroke:var(--tm-ink);stroke-width:1.8;stroke-linejoin:round' }, group)
+    if (marker)
+      sc.el(
+        'circle',
+        { cx: 0, cy: 0, r: 15, style: 'fill:var(--tm-page);stroke:var(--tm-celadon);stroke-width:2.5' },
+        group
+      )
+    sc.el(
+      'path',
+      {
+        d: marker ? 'M-7 8V-1L0 -8L7 -1V8Z' : 'M-8 10V-2L0 -10L8 -2V10Z',
+        style: 'fill:var(--tm-celadon);stroke:var(--tm-ink);stroke-width:1.8;stroke-linejoin:round'
+      },
+      group
+    )
     return group
   },
   swot(sc: Scene, parent: Element, scale = 1, inverse = false): SVGGElement {
@@ -139,7 +174,15 @@ export type Icon = keyof typeof ICON
 /**
  * An icon in a group of its own at (`x`, `y`), which the motion moves.
  */
-export function placed(sc: Scene, parent: Element, icon: Icon, x: number, y: number, scale = 1, extra = false): SVGGElement {
+export function placed(
+  sc: Scene,
+  parent: Element,
+  icon: Icon,
+  x: number,
+  y: number,
+  scale = 1,
+  extra = false
+): SVGGElement {
   const group = sc.g({ transform: `translate(${x} ${y})` }, parent)
   ICON[icon](sc, group, scale, extra)
   return group
@@ -149,7 +192,16 @@ export function placed(sc: Scene, parent: Element, icon: Icon, x: number, y: num
  * A label led by its icon, anchored at its right end `xr`: the icon stands
  * before the text, centered on the caps.
  */
-export function tag(sc: Scene, parent: Element, xr: number, y: number, words: string, icon: Icon, set: Words, room = 22): SVGGElement {
+export function tag(
+  sc: Scene,
+  parent: Element,
+  xr: number,
+  y: number,
+  words: string,
+  icon: Icon,
+  set: Words,
+  room = 22
+): SVGGElement {
   const group = sc.g({}, parent)
   placed(sc, group, icon, xr - widthOf(words.length) - 12 - room / 2, y - 9, 1, set.ink)
   label(sc, xr, y, words, { ...set, anchor: 'end' }, group)
@@ -161,8 +213,14 @@ export function tag(sc: Scene, parent: Element, xr: number, y: number, words: st
  */
 export function badge(sc: Scene, parent: Element, x: number, y: number, ok: boolean, r = 11): void {
   const group = sc.g({ transform: `translate(${x} ${y})` }, parent)
-  sc.el('circle', { r, style: `fill:var(--${ok ? 'tm-toronto' : 'tm-apricot'});stroke:var(--tm-page);stroke-width:2.5` }, group)
+  sc.el(
+    'circle',
+    { r, style: `fill:var(--${ok ? 'tm-toronto' : 'tm-apricot'});stroke:var(--tm-page);stroke-width:2.5` },
+    group
+  )
   const k = r / 11
-  const d = ok ? `M${-5 * k} 0L${-1.5 * k} ${4 * k}L${5.5 * k} ${-4 * k}` : `M${-4 * k} ${-4 * k}L${4 * k} ${4 * k}M${4 * k} ${-4 * k}L${-4 * k} ${4 * k}`
+  const d = ok
+    ? `M${-5 * k} 0L${-1.5 * k} ${4 * k}L${5.5 * k} ${-4 * k}`
+    : `M${-4 * k} ${-4 * k}L${4 * k} ${4 * k}M${4 * k} ${-4 * k}L${-4 * k} ${4 * k}`
   stroke(sc, group, d, 'stroke:var(--tm-page)', 2.6)
 }

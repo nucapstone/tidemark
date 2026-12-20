@@ -6,12 +6,12 @@
  */
 import { clamp, lerp, smoothstep } from '@tidemark/kit/drawing'
 
-import authors                     from '../../../../.vitepress/lib/rendered/authors.json' with { type: 'json' }
-import type { Scene, Slide }       from '../../beats/scene.ts'
+import authors from '../../../../.vitepress/lib/rendered/authors.json' with { type: 'json' }
+import type { Scene, Slide } from '../../beats/scene.ts'
 import { PORTRAITS, type Speaker } from '../../corner/portraits.ts'
-import { titleMark }               from '../../1.0/slides/ground.ts'
-import * as gauges                 from '../../stage/gauges.ts'
-import * as site                   from '../../stage/site.ts'
+import { titleMark } from '../../1.0/slides/ground.ts'
+import * as gauges from '../../stage/gauges.ts'
+import * as site from '../../stage/site.ts'
 
 /**
  * The pass that flies over the chart.
@@ -25,12 +25,15 @@ const BANNER = { float: 148, foot: 300, left: 36, right: 1564, top: 36 } as cons
 /**
  * The frame's outer rule and the inner one inside it.
  */
-const RULES = [{ cls: 'tk-neat-outer', inset: 0 }, { cls: 'tk-neat-inner', inset: 12 }] as const
+const RULES = [
+  { cls: 'tk-neat-outer', inset: 0 },
+  { cls: 'tk-neat-inner', inset: 12 }
+] as const
 /**
  * The title's width on the banner, and the left edge of the team's column.
  */
 const TITLE = { left: 80, wide: 760 } as const
-const TEAM  = { left: 1180, pitch: 46, portrait: 40 } as const
+const TEAM = { left: 1180, pitch: 46, portrait: 40 } as const
 /**
  * The quote's left edge, its first baseline, and the lines' pitch.
  */
@@ -46,16 +49,28 @@ function neatlines(sc: Scene): void {
   for (const { cls, inset } of RULES) {
     sc.at(0, sc.el('path', { class: `tk-neat ${cls}`, d: frameD(inset) }), 'draw')
   }
-  const corners = [[30, 30], [1570, 30], [1570, 870], [30, 870]] as const
-  const ladder  = sc.g()
-  sc.el('path', {
-    class : 'tk-ladder',
-    d     : corners.map(([x, y], index) => {
-      const [nx, ny] = corners[(index + 1) % corners.length]!
-      return `M${x} ${y}L${nx} ${ny}`
-    }).join('')
-  }, ladder)
-  for (const [x, y] of corners) sc.el('rect', { class: 'tk-ladder-corner', height: 12, width: 12, x: x - 6, y: y - 6 }, ladder)
+  const corners = [
+    [30, 30],
+    [1570, 30],
+    [1570, 870],
+    [30, 870]
+  ] as const
+  const ladder = sc.g()
+  sc.el(
+    'path',
+    {
+      class: 'tk-ladder',
+      d: corners
+        .map(([x, y], index) => {
+          const [nx, ny] = corners[(index + 1) % corners.length]!
+          return `M${x} ${y}L${nx} ${ny}`
+        })
+        .join('')
+    },
+    ladder
+  )
+  for (const [x, y] of corners)
+    sc.el('rect', { class: 'tk-ladder-corner', height: 12, width: 12, x: x - 6, y: y - 6 }, ladder)
   sc.at(0, ladder)
 }
 
@@ -65,10 +80,10 @@ function neatlines(sc: Scene): void {
  * ringing each gauge its swath covers as the craft's front crosses it.
  */
 function chart(sc: Scene): void {
-  const ch    = site.plate(sc, [BANNER.left, BANNER.float, BANNER.right - BANNER.left, 864 - BANNER.float], 40)
-  const fly   = site.sweep(sc, ch, PASS, site.halves(sc, ch, PASS), 0.6)
+  const ch = site.plate(sc, [BANNER.left, BANNER.float, BANNER.right - BANNER.left, 864 - BANNER.float], 40)
+  const fly = site.sweep(sc, ch, PASS, site.halves(sc, ch, PASS), 0.6)
   const rings = gauges.ACTIVE.flatMap(gauge => {
-    const at   = ch.P(gauge)
+    const at = ch.P(gauge)
     const mark = gauges.gaugeDot(at, gauge, ch.top, 7)
     sc.at(1, mark)
     if (!gauge.numbers.includes(PASS)) return []
@@ -88,7 +103,13 @@ function chart(sc: Scene): void {
  * credit under it.
  */
 function quote(sc: Scene): void {
-  const words = sc.lines(QUOTE.left, QUOTE.top, ['Could SWOT one day', 'stand in for', 'the survey at', 'a new gauge?'], 'tk-lede tk-quote tk-halo', QUOTE.pitch)
+  const words = sc.lines(
+    QUOTE.left,
+    QUOTE.top,
+    ['Could SWOT one day', 'stand in for', 'the survey at', 'a new gauge?'],
+    'tk-lede tk-quote tk-halo',
+    QUOTE.pitch
+  )
   sc.at(2, words, 'rise')
   const credit = sc.g()
   sc.text(QUOTE.left, 690, 'IN PARTNERSHIP WITH', 'tk-label tk-partner-label tk-halo', {}, credit)
@@ -102,17 +123,21 @@ function quote(sc: Scene): void {
  */
 function byline(sc: Scene, name: string, parent: Element): SVGGElement {
   const [given, family] = name.split(' ') as [string, string]
-  const group           = sc.g({}, parent)
-  const R               = TEAM.portrait / 2
-  const clip            = sc.id('face')
+  const group = sc.g({}, parent)
+  const R = TEAM.portrait / 2
+  const clip = sc.id('face')
   sc.el('circle', { cx: R, cy: R, r: R }, sc.el('clipPath', { id: clip }, sc.defs))
-  sc.el('image', {
-    'clip-path'           : `url(#${clip})`,
-    'height'              : TEAM.portrait,
-    'href'                : PORTRAITS[given.toLowerCase() as Speaker],
-    'preserveAspectRatio' : 'xMidYMid slice',
-    'width'               : TEAM.portrait
-  }, group)
+  sc.el(
+    'image',
+    {
+      'clip-path': `url(#${clip})`,
+      height: TEAM.portrait,
+      href: PORTRAITS[given.toLowerCase() as Speaker],
+      preserveAspectRatio: 'xMidYMid slice',
+      width: TEAM.portrait
+    },
+    group
+  )
   sc.el('circle', { class: 'tk-byline-ring', cx: R, cy: R, r: R }, group)
   const text = sc.text(TEAM.portrait + 14, 30, '', 'tk-body tk-byline-name', {}, group)
   sc.el('tspan', { class: 'tk-given', text: given }, text)
@@ -127,34 +152,47 @@ function byline(sc: Scene, name: string, parent: Element): SVGGElement {
  */
 function banner(sc: Scene): void {
   const group = sc.g()
-  const rect  = sc.el('rect', { class: 'tk-band', width: BANNER.right - BANNER.left, x: BANNER.left, y: BANNER.top }, group)
-  const rule  = sc.el('path', { class: 'tk-band-rule', d: `M${BANNER.left} ${BANNER.foot}H${BANNER.right}` }, group)
+  const rect = sc.el(
+    'rect',
+    { class: 'tk-band', width: BANNER.right - BANNER.left, x: BANNER.left, y: BANNER.top },
+    group
+  )
+  const rule = sc.el('path', { class: 'tk-band-rule', d: `M${BANNER.left} ${BANNER.foot}H${BANNER.right}` }, group)
   sc.at(0, rect, 'fade')
   sc.at(0, rule, 'draw')
   const arriving = sc.at(0, sc.g({}, group), 'rise')
-  const mark     = sc.g({ class: 'tk-band-mark' }, arriving)
-  const base     = (BANNER.top + BANNER.foot) / 2 + 40
+  const mark = sc.g({ class: 'tk-band-mark' }, arriving)
+  const base = (BANNER.top + BANNER.foot) / 2 + 40
   titleMark(TITLE.left, base, TITLE.wide, mark)
   const kicker = sc.text(TITLE.left, BANNER.top + 42, 'OPENING', 'tk-label tk-band-label', {}, group)
-  const cap    = sc.g({}, sc.at(0, sc.g({}, group), 'fade'))
-  const top    = (BANNER.top + BANNER.foot) / 2 - (17 + 16 + 3 * TEAM.portrait + 2 * (TEAM.pitch - TEAM.portrait)) / 2
-  sc.el('path', { class: 'tk-band-rule-up', d: `M${TEAM.left - 44} ${top}V${top + 33 + 2 * TEAM.pitch + TEAM.portrait}` }, cap)
+  const cap = sc.g({}, sc.at(0, sc.g({}, group), 'fade'))
+  const top = (BANNER.top + BANNER.foot) / 2 - (17 + 16 + 3 * TEAM.portrait + 2 * (TEAM.pitch - TEAM.portrait)) / 2
+  sc.el(
+    'path',
+    { class: 'tk-band-rule-up', d: `M${TEAM.left - 44} ${top}V${top + 33 + 2 * TEAM.pitch + TEAM.portrait}` },
+    cap
+  )
   sc.text(TEAM.left, top + 17, 'MADE BY', 'tk-label tk-band-label', {}, cap)
   const names = authors.map(author => author.name)
   const faces = names.map((name, index) => {
     const face = byline(sc, name, sc.at(0, sc.g({}, group), 'rise'))
     return { face, index }
   })
-  const row = (index: number): [number, number] =>
-    [1430 - (names.length - index) * (TEAM.portrait + 12), (BANNER.top + BANNER.float) / 2 - TEAM.portrait / 2]
-  const scaleTo = (BANNER.float - BANNER.top - 20) / (TITLE.wide / 1023.2 * 243.8)
+  const row = (index: number): [number, number] => [
+    1430 - (names.length - index) * (TEAM.portrait + 12),
+    (BANNER.top + BANNER.float) / 2 - TEAM.portrait / 2
+  ]
+  const scaleTo = (BANNER.float - BANNER.top - 20) / ((TITLE.wide / 1023.2) * 243.8)
   sc.tick(s => {
     const f = smoothstep(s.p(2, 1.3))
     rect.setAttribute('height', String(lerp(BANNER.foot, BANNER.float, f) - BANNER.top))
     rule.setAttribute('transform', `translate(0 ${lerp(0, BANNER.float - BANNER.foot, f)})`)
-    mark.setAttribute('transform', `translate(${TITLE.left * (1 - lerp(1, scaleTo, f))} ${(base - 36) * (1 - lerp(1, scaleTo, f)) * f}) scale(${lerp(1, scaleTo, f)})`)
+    mark.setAttribute(
+      'transform',
+      `translate(${TITLE.left * (1 - lerp(1, scaleTo, f))} ${(base - 36) * (1 - lerp(1, scaleTo, f)) * f}) scale(${lerp(1, scaleTo, f)})`
+    )
     kicker.style.opacity = String(1 - clamp(f * 2.5))
-    cap.style.opacity    = String(1 - clamp(f * 2.5))
+    cap.style.opacity = String(1 - clamp(f * 2.5))
     for (const { face, index } of faces) {
       const [x, y] = row(index)
       face.setAttribute('transform', `translate(${lerp(TEAM.left, x, f)} ${lerp(top + 33 + index * TEAM.pitch, y, f)})`)
@@ -167,9 +205,9 @@ function banner(sc: Scene): void {
  * partner and the gauges, and the question with the pass over the coast.
  */
 export const OPENING: Slide = {
-  beats : ['The team', 'The partner', 'The question'],
-  cls   : 'tk-chart-opening',
-  name  : 'Opening',
+  beats: ['The team', 'The partner', 'The question'],
+  cls: 'tk-chart-opening',
+  name: 'Opening',
 
   draw(sc) {
     chart(sc)

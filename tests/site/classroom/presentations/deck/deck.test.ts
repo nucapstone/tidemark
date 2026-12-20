@@ -1,32 +1,32 @@
 // @vitest-environment happy-dom
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { Slide }      from '../../../../../docs/classroom/presentations/beats/scene.ts'
+import type { Slide } from '../../../../../docs/classroom/presentations/beats/scene.ts'
 import { Deck, type Talk } from '../../../../../docs/classroom/presentations/deck/deck.ts'
-import * as sound          from '../../../../../docs/classroom/presentations/sound/sound.ts'
-import { run, type Take }  from '../../../../../docs/classroom/presentations/transition/transition.ts'
-import { holding }         from '../../../common/harness/mounting.ts'
-import { test }            from '../../../common/presentations/audio.ts'
+import * as sound from '../../../../../docs/classroom/presentations/sound/sound.ts'
+import { run, type Take } from '../../../../../docs/classroom/presentations/transition/transition.ts'
+import { holding } from '../../../common/harness/mounting.ts'
+import { test } from '../../../common/presentations/audio.ts'
 
 const unseen = vi.hoisted(() => () => ({
-  closing  : 0,
-  entered  : [] as string[],
-  opening  : 0,
-  restyled : 0,
-  voice    : null as unknown
+  closing: 0,
+  entered: [] as string[],
+  opening: 0,
+  restyled: 0,
+  voice: null as unknown
 }))
-const seen   = vi.hoisted(() => unseen())
+const seen = vi.hoisted(() => unseen())
 
 vi.mock('../../../../../docs/classroom/presentations/corner/corner.ts', async original => ({
-  ...await original<typeof import('../../../../../docs/classroom/presentations/corner/corner.ts')>(),
+  ...(await original<typeof import('../../../../../docs/classroom/presentations/corner/corner.ts')>()),
   Corner: class {
-    clock   = 0
-    person  : string | null = null
+    clock = 0
+    person: string | null = null
     showing = false
     dispose(): void {}
     enter(person: string): void {
       seen.entered.push(person)
-      this.person  = person
+      this.person = person
       this.showing = true
     }
     restyle(): void {
@@ -58,10 +58,10 @@ afterAll(() => {
  * A slide named `name` holding `count` beats, which draws nothing.
  */
 const slide = (name: string, count: number): Slide => ({
-  beats : Array.from({ length: count }, (_, beat) => `${name} ${beat}`),
-  cls   : `tk-${name}`,
-  draw  : () => {},
-  name  : name
+  beats: Array.from({ length: count }, (_, beat) => `${name} ${beat}`),
+  cls: `tk-${name}`,
+  draw: () => {},
+  name: name
 })
 
 /**
@@ -77,12 +77,17 @@ const cue = (name: 'closing' | 'opening') => ({
 
 const GAP: Take = { cue: 'gap', cueAt: 0, draw: () => () => {}, duration: 0, name: 'gap' }
 const TALK: Talk = {
-  closing : cue('closing'),
-  gaps    : [GAP, GAP],
-  opening : { ...cue('opening'), lead: 0 },
-  slides  : ([['one', 2, 'kaylee'], ['two', 1, 'emma'], ['three', 2, 'kaylee']] as const)
-    .map(([name, count, speaker]) => ({ slide: slide(name, count), speaker })),
-  sounds  : { cues: {}, loudest: {}, transitions: {} }
+  closing: cue('closing'),
+  gaps: [GAP, GAP],
+  opening: { ...cue('opening'), lead: 0 },
+  slides: (
+    [
+      ['one', 2, 'kaylee'],
+      ['two', 1, 'emma'],
+      ['three', 2, 'kaylee']
+    ] as const
+  ).map(([name, count, speaker]) => ({ slide: slide(name, count), speaker })),
+  sounds: { cues: {}, loudest: {}, transitions: {} }
 }
 
 let deck: Deck | null = null
@@ -107,7 +112,7 @@ async function started(hash = ''): Promise<HTMLElement> {
     await heard
   }
   Object.assign(seen, unseen())
-  const host    = document.createElement('div')
+  const host = document.createElement('div')
   document.body.append(host)
   deck = new Deck(host, TALK)
   return host
@@ -124,9 +129,9 @@ const press = (key: string, held: KeyboardEventInit = {}): boolean =>
  * stage once every motion it starts has settled.
  */
 async function pressed(
-  host : HTMLElement,
-  key  : string,
-  held : KeyboardEventInit = {}
+  host: HTMLElement,
+  key: string,
+  held: KeyboardEventInit = {}
 ): Promise<string | null | undefined> {
   press(key, held)
   await expect.poll(() => host.querySelectorAll('.tk-layer').length).toBe(1)
@@ -140,10 +145,13 @@ afterEach(() => {
 
 describe('the step-through', () => {
   it('opens on the first press, its first speaker entering, and brings each speaker in once', async () => {
-    const host  = await started()
+    const host = await started()
     const shown = [
-      await pressed(host, 'ArrowRight'), await pressed(host, 'ArrowRight'), await pressed(host, 'Enter'),
-      await pressed(host, ' '), await pressed(host, 'PageDown')
+      await pressed(host, 'ArrowRight'),
+      await pressed(host, 'ArrowRight'),
+      await pressed(host, 'Enter'),
+      await pressed(host, ' '),
+      await pressed(host, 'PageDown')
     ]
     expect(shown).toStrictEqual(['one', 'one', 'two', 'three', 'three'])
     expect([seen.opening, seen.entered]).toStrictEqual([1, ['kaylee', 'emma']])
@@ -151,9 +159,7 @@ describe('the step-through', () => {
 
   it('steps back with Backspace and holds at the first beat', async () => {
     const host = await started('#2')
-    const back = [
-      await pressed(host, 'Backspace'), await pressed(host, 'Backspace'), await pressed(host, 'Backspace')
-    ]
+    const back = [await pressed(host, 'Backspace'), await pressed(host, 'Backspace'), await pressed(host, 'Backspace')]
     expect(back).toStrictEqual(['one', 'one', 'one'])
   })
 
@@ -163,11 +169,13 @@ describe('the step-through', () => {
     expect([shown, seen.closing]).toStrictEqual([['three', 'three'], 1])
   })
 
-  it.each([['PageUp', '#2', 'one'], ['Home', '#3', 'one'], ['End', '#1', 'three']])(
-    'takes %s from %s to slide %s', async (key, hash, name) => {
-      expect(await pressed(await started(hash), key)).toBe(name)
-    }
-  )
+  it.each([
+    ['PageUp', '#2', 'one'],
+    ['Home', '#3', 'one'],
+    ['End', '#1', 'three']
+  ])('takes %s from %s to slide %s', async (key, hash, name) => {
+    expect(await pressed(await started(hash), key)).toBe(name)
+  })
 
   it('leaves a press held with a modifier to the browser', async () => {
     expect(await pressed(await started('#1.2'), 'ArrowRight', { metaKey: true })).toBe('one')
@@ -189,9 +197,9 @@ describe('the step-through', () => {
 
 describe('the step-through’s page', () => {
   it('takes D for the scheme and F for the screen, and leaves a key it has no step for alone', async () => {
-    const host  = await started('#1.2')
+    const host = await started('#1.2')
     const steps = [await pressed(host, 'd'), await pressed(host, 'f'), await pressed(host, 'x')]
-    const dark  = document.documentElement.classList.contains('dark')
+    const dark = document.documentElement.classList.contains('dark')
     document.documentElement.classList.remove('dark')
     expect([steps, dark, seen.restyled]).toStrictEqual([['one', 'one', 'one'], true, 1])
   })
@@ -254,15 +262,17 @@ describe('the step-through’s motion and sound', () => {
 describe('navigation during a transition', () => {
   it('queues presses across two transitions and takes the last beat just once', async () => {
     const second = Promise.withResolvers<void>()
-    vi.mocked(run).mockImplementationOnce(async () => {}).mockImplementationOnce(() => {
-      // A press retried before this transition ends can spin forever. Seek to its target to break the loop.
-      vi.spyOn(sound, 'ready').mockImplementation(() => {
-        history.replaceState(null, '', '#3.2')
-        window.dispatchEvent(new Event('hashchange'))
-        return null
+    vi.mocked(run)
+      .mockImplementationOnce(async () => {})
+      .mockImplementationOnce(() => {
+        // A press retried before this transition ends can spin forever. Seek to its target to break the loop.
+        vi.spyOn(sound, 'ready').mockImplementation(() => {
+          history.replaceState(null, '', '#3.2')
+          window.dispatchEvent(new Event('hashchange'))
+          return null
+        })
+        return second.promise
       })
-      return second.promise
-    })
     const host = await started('#1.2')
     host.click()
     press('ArrowRight')

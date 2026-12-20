@@ -5,11 +5,11 @@
  */
 import { clamp } from '@tidemark/kit/drawing'
 
-import type { Scene }                          from '../../beats/scene.ts'
-import { drawn, fx, rise, show }               from './motion.ts'
-import { run }                                 from './timeline.ts'
-import { PLOT, type View }                     from './targets-data.ts'
-import { SAID }                                from './targets-said.ts'
+import type { Scene } from '../../beats/scene.ts'
+import { drawn, fx, rise, show } from './motion.ts'
+import { run } from './timeline.ts'
+import { PLOT, type View } from './targets-data.ts'
+import { SAID } from './targets-said.ts'
 
 /**
  * The bands, their edges and labels, and the shared square, with a painter
@@ -17,17 +17,18 @@ import { SAID }                                from './targets-said.ts'
  */
 export function bands(sc: Scene, parent: Element) {
   const across = sc.el('rect', { class: 'tk-tg-band', opacity: 0, y: PLOT.top, height: PLOT.base - PLOT.top }, parent)
-  const edgeV  = sc.el('path', { class: 'tk-tg-edge', opacity: 0 }, parent)
+  const edgeV = sc.el('path', { class: 'tk-tg-edge', opacity: 0 }, parent)
   const upward = sc.el('rect', { class: 'tk-tg-band', opacity: 0, x: PLOT.left, width: PLOT.right - PLOT.left }, parent)
-  const edgeH  = sc.el('path', { class: 'tk-tg-edge', opacity: 0 }, parent)
-  const labV   = sc.g({}, parent)
-  const labH   = sc.g({}, parent)
-  const textV  = sc.g({ opacity: 0 }, labV)
-  const textH  = sc.g({ opacity: 0 }, labH)
+  const edgeH = sc.el('path', { class: 'tk-tg-edge', opacity: 0 }, parent)
+  const labV = sc.g({}, parent)
+  const labH = sc.g({}, parent)
+  const textV = sc.g({ opacity: 0 }, labV)
+  const textH = sc.g({ opacity: 0 }, labH)
   sc.text(0, PLOT.top - 14, 'OFFSET WITHIN 5 CM', 'tk-label tk-halo tk-is-toronto', { 'text-anchor': 'middle' }, textV)
-  for (const [j, words] of ['SPREAD', 'WITHIN 5 CM'].entries()) sc.text(PLOT.left + 14, j * 28, words, 'tk-label tk-halo tk-is-toronto', {}, textH)
+  for (const [j, words] of ['SPREAD', 'WITHIN 5 CM'].entries())
+    sc.text(PLOT.left + 14, j * 28, words, 'tk-label tk-halo tk-is-toronto', {}, textH)
   const fill = sc.el('rect', { class: 'tk-tg-square', opacity: 0, rx: 4 }, parent)
-  const pen  = sc.el('rect', { class: 'tk-tg-pen', opacity: 0, pathLength: 1, rx: 4 }, parent)
+  const pen = sc.el('rect', { class: 'tk-tg-pen', opacity: 0, pathLength: 1, rx: 4 }, parent)
   return {
     paint(now: number, v: View, z: number): void {
       const x = v.sx(-5)
@@ -37,7 +38,7 @@ export function bands(sc: Scene, parent: Element) {
       const p = run(now, SAID.ten - 0.3, 0.8)
       const q = run(now, SAID.eight - 0.4, 0.8)
       const fade = fx(clamp(1 - z * 4))
-      across.setAttribute('x', fx(x + w * (1 - p) / 2))
+      across.setAttribute('x', fx(x + (w * (1 - p)) / 2))
       across.setAttribute('width', fx(w * p))
       show(across, p)
       edgeV.setAttribute('d', `M${fx(x)} ${PLOT.top}V${PLOT.base}M${fx(x + w)} ${PLOT.top}V${PLOT.base}`)
@@ -54,7 +55,13 @@ export function bands(sc: Scene, parent: Element) {
       rise(textH, run(now, SAID.eight, 0.5), 8)
       labH.setAttribute('opacity', fade)
       for (const part of [fill, pen]) {
-        for (const [name, value] of [['x', x], ['y', y], ['width', w], ['height', h]] as const) part.setAttribute(name, fx(value))
+        for (const [name, value] of [
+          ['x', x],
+          ['y', y],
+          ['width', w],
+          ['height', h]
+        ] as const)
+          part.setAttribute(name, fx(value))
       }
       show(fill, run(now, SAID.spread, 0.5))
       drawn(pen, run(now, SAID.spread, 0.9))

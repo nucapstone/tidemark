@@ -21,7 +21,12 @@ const CHECKS = [SAID.matches + 0.46, SAID.matches + 0.32, SAID.same + 0.32, SAID
  * the ring leaving.
  */
 const RING = [
-  [SAID.stonington, 0], [SAID.steady, 1], [SAID.jonesport, 2], [SAID.lindsey, 3], [SAID.processing, null], [SAID.again, 0]
+  [SAID.stonington, 0],
+  [SAID.steady, 1],
+  [SAID.jonesport, 2],
+  [SAID.lindsey, 3],
+  [SAID.processing, null],
+  [SAID.again, 0]
 ] as const
 
 type Pins = readonly (readonly [number, number])[]
@@ -30,7 +35,7 @@ type Pins = readonly (readonly [number, number])[]
  * The ring's place, opacity, and size at `now`: it lands from large on the
  * first pin, glides between pins, shrinks away, and lands again.
  */
-function ringAt(now: number, pins: Pins): { k: number, o: number, x: number, y: number } {
+function ringAt(now: number, pins: Pins): { k: number; o: number; x: number; y: number } {
   const x: [number, number, number, ((u: number) => number)?][] = []
   const y: [number, number, number, ((u: number) => number)?][] = []
   const o: [number, number, number, ((u: number) => number)?][] = []
@@ -65,22 +70,26 @@ export function locator(sc: Scene) {
   const { height, width, x, y } = LOCATOR
   const group = sc.g({})
   sc.el('rect', { class: 'tk-card', height, rx: 12, style: 'stroke-width:1.5px', width, x, y }, group)
-  const clip  = sc.el('clipPath', { id: sc.id('loc') }, sc.defs)
+  const clip = sc.el('clipPath', { id: sc.id('loc') }, sc.defs)
   sc.el('rect', { height, rx: 12, width, x, y }, clip)
-  const ch    = site.plate(sc, [x, y, width, height], 14, [...PLACES, BAR])
+  const ch = site.plate(sc, [x, y, width, height], 14, [...PLACES, BAR])
   group.append(ch.group)
   ch.group.setAttribute('clip-path', `url(#${clip.id})`)
-  const home  = ch.P(BAR)
+  const home = ch.P(BAR)
   const station = sc.g({}, group)
   ICON.station(sc, sc.g({ transform: `translate(${fx(home[0])} ${fx(home[1])})` }, station), 0.8, true)
-  const pins  = PLACES.map(place0 => {
+  const pins = PLACES.map(place0 => {
     const [px, py] = ch.P(place0)
     const pin = sc.g({}, group)
     target(sc, pin, px, py, 7)
     const check = sc.el('circle', { cx: px, cy: py, r: 4, style: 'fill:var(--tm-toronto)' }, pin)
     return { check, pin, px, py }
   })
-  const ring  = sc.el('circle', { cx: 0, cy: 0, fill: 'none', r: 16, stroke: 'var(--tm-toronto)', 'stroke-width': 3 }, group)
+  const ring = sc.el(
+    'circle',
+    { cx: 0, cy: 0, fill: 'none', r: 16, stroke: 'var(--tm-toronto)', 'stroke-width': 3 },
+    group
+  )
   const spots: Pins = pins.map(({ px, py }) => [px, py])
   return {
     paint(now: number): void {
@@ -91,7 +100,10 @@ export function locator(sc: Scene) {
         const lit = run(now, CHECKS[i]!, 0.4)
         const beat = run(now, SAID.flag + i * 0.09, 0.6, EASE.line)
         const k = (0.2 + 0.8 * lit) * keyed([1, 1.8, 1], beat)
-        check.setAttribute('transform', `translate(${fx(px)} ${fx(py)}) scale(${k.toFixed(3)}) translate(${fx(-px)} ${fx(-py)})`)
+        check.setAttribute(
+          'transform',
+          `translate(${fx(px)} ${fx(py)}) scale(${k.toFixed(3)}) translate(${fx(-px)} ${fx(-py)})`
+        )
         alpha(check, lit * 3)
       })
       popped(station, run(now, SAID.bar, 0.4), 0.3, home[0], home[1])

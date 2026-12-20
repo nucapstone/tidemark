@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { describe, expect, onTestFinished } from 'vitest'
 
-import { RECORDING }                    from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { stopAt }                       from '../../../../../docs/.vitepress/lib/shared/talk/recording.ts'
-import { stage }                        from '../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
-import { localTime }                    from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
-import { SLIDES }                       from '../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
+import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { stopAt } from '../../../../../docs/.vitepress/lib/shared/talk/recording.ts'
+import { stage } from '../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
+import { localTime } from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
+import { SLIDES } from '../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { broken, framed, staging, test } from '../../../common/presentations/stage.ts'
 
 /**
@@ -16,7 +16,9 @@ function player() {
   staging()
   const host = framed()
   const view = stage(host)
-  onTestFinished(() => { view.dispose() })
+  onTestFinished(() => {
+    view.dispose()
+  })
   return {
     host,
 
@@ -30,11 +32,11 @@ function player() {
 describe('seeking across beats', () => {
   test('clears the Maine ground track on rewind and redraws it on the next pass', () => {
     const { seek } = player()
-    const beats    = RECORDING.slides[3]!
-    const maine    = beats[4]! + 5
-    const globe    = seek(maine)
-    const trail    = globe.querySelector('.tk-track')!
-    const path     = trail.getAttribute('d')
+    const beats = RECORDING.slides[3]!
+    const maine = beats[4]! + 5
+    const globe = seek(maine)
+    const trail = globe.querySelector('.tk-track')!
+    const path = trail.getAttribute('d')
     expect(path).toContain('L')
     seek(beats[1]! - 0.1)
     expect(trail.getAttribute('d')).toBe('M0 0')
@@ -46,7 +48,7 @@ describe('seeking across beats', () => {
   test('opens each beat at the corresponding moment of the original take, in either direction', () => {
     const times = RECORDING.slides.flat()
     for (const seconds of [...times, ...times.toReversed()]) {
-      const stop   = stopAt(RECORDING.slides, seconds)
+      const stop = stopAt(RECORDING.slides, seconds)
       const source = SLIDES[stop.slide]!.recording
       expect(localTime(stop, seconds)).toBeCloseTo(source.starts[stop.beat]!, 5)
       const ends = [...source.starts.slice(1), source.total]
@@ -58,22 +60,22 @@ describe('seeking across beats', () => {
 describe('the recorded figures', () => {
   test('keeps slide 11’s moving point finite when a seek rewinds past its entrance', () => {
     const { seek } = player()
-    const start    = RECORDING.slides[10]![0]!
+    const start = RECORDING.slides[10]![0]!
     expect(broken(seek(RECORDING.slides[10]!.at(-1)!))).toStrictEqual([])
     expect(broken(seek(start))).toStrictEqual([])
   })
 
   test('restores the frame on a backward seek within the same beat', () => {
     const { seek } = player()
-    const [start]  = RECORDING.slides[11]!
-    const first    = seek(start! + 4).innerHTML
+    const [start] = RECORDING.slides[11]!
+    const first = seek(start! + 4).innerHTML
     expect(seek(start! + 8).innerHTML).not.toBe(first)
     expect(seek(start! + 4).innerHTML).toBe(first)
   })
 
   test('a seek from the outro into the last incoming transition replaces both layers, in either direction', () => {
     const { host, seek } = player()
-    const closing        = RECORDING.slides.at(-1)![0]!
+    const closing = RECORDING.slides.at(-1)![0]!
     seek(RECORDING.duration - 1)
     expect(host.querySelector('[data-cue="closing"]')).not.toBeNull()
     seek(closing + 1)
@@ -90,7 +92,9 @@ describe('the recorded cues', () => {
     staging()
     const host = framed()
     const view = stage(host)
-    onTestFinished(() => { view.dispose() })
+    onTestFinished(() => {
+      view.dispose()
+    })
     view.place({ beat: 0, slide: 0 }, 0, false, false)
     const initial = host.querySelector('svg.tk-slide')!.childElementCount
     view.place({ beat: 0, slide: 0 }, 1.2, false, true)

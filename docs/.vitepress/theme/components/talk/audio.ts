@@ -10,9 +10,14 @@ function audioStart(audio: Ref<HTMLAudioElement | undefined>, stopped: () => voi
     error.value = 'The recording could not play. Press Play to try again.'
   }
   // A failed <source> can leave play() pending indefinitely without an audio error.
-  useEventListener(audio, 'error', event => {
-    if (event.target === audio.value || event.target instanceof HTMLSourceElement) failed()
-  }, { capture: true })
+  useEventListener(
+    audio,
+    'error',
+    event => {
+      if (event.target === audio.value || event.target instanceof HTMLSourceElement) failed()
+    },
+    { capture: true }
+  )
   const startPlayback = (): void => {
     const player = audio.value
     if (!player) return
@@ -37,10 +42,10 @@ function audioStart(audio: Ref<HTMLAudioElement | undefined>, stopped: () => voi
  */
 export function followAudio(audio: Ref<HTMLAudioElement | undefined>) {
   const currentTime = shallowRef(0)
-  const playing     = shallowRef(false)
-  const muted       = shallowRef(false)
-  let frame         = 0
-  const stopFrame   = (): void => {
+  const playing = shallowRef(false)
+  const muted = shallowRef(false)
+  let frame = 0
+  const stopFrame = (): void => {
     if (frame) {
       cancelAnimationFrame(frame)
       frame = 0
@@ -50,8 +55,10 @@ export function followAudio(audio: Ref<HTMLAudioElement | undefined>) {
     playing.value = false
     stopFrame()
   })
-  const readTime = (): void => { currentTime.value = audio.value!.currentTime }
-  const tick     = (): void => {
+  const readTime = (): void => {
+    currentTime.value = audio.value!.currentTime
+  }
+  const tick = (): void => {
     if (!playing.value || !audio.value) {
       frame = 0
       return
@@ -59,7 +66,9 @@ export function followAudio(audio: Ref<HTMLAudioElement | undefined>) {
     readTime()
     frame = requestAnimationFrame(tick)
   }
-  const syncMute = (): void => { muted.value = Boolean(audio.value?.muted) }
+  const syncMute = (): void => {
+    muted.value = Boolean(audio.value?.muted)
+  }
   useEventListener(audio, 'timeupdate', readTime, { passive: true })
   useEventListener(audio, 'volumechange', syncMute)
   useEventListener(audio, ['play', 'playing', 'pause', 'ended'], () => {

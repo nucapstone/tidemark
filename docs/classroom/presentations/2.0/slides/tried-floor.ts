@@ -15,10 +15,10 @@ import { EASE, run } from './timeline.ts'
 
 const { cm, own, shared, zero } = FLOOR
 const FLOOR_Y = zero - shared * cm
-const READ_Y  = Math.round(zero - 0.8 * cm)
-const GREY    = 'stroke:color-mix(in srgb, var(--tm-ink) 45%, transparent)'
-const at      = (n: number): number => 384 + (n - 1) * 56
-const err     = (n: number): number => zero - Math.sqrt(shared * shared + own * own / n) * cm
+const READ_Y = Math.round(zero - 0.8 * cm)
+const GREY = 'stroke:color-mix(in srgb, var(--tm-ink) 45%, transparent)'
+const at = (n: number): number => 384 + (n - 1) * 56
+const err = (n: number): number => zero - Math.sqrt(shared * shared + (own * own) / n) * cm
 
 /**
  * The curve from `n0` anchors to `n1`, a point each tenth.
@@ -34,21 +34,44 @@ function curve(n0: number, n1: number): string {
  * tag, and the correction that rides the curve down, with a painter at `now`.
  */
 export function floor(sc: Scene) {
-  const rule  = stroke(sc, sc.svg, `M${at(1)} ${zero}H${at(14)}`, 'stroke:color-mix(in srgb, var(--tm-ink) 40%, transparent)', 1.5, { pathLength: 1 })
-  const shown = stroke(sc, sc.svg, `M${at(1)} ${FLOOR_Y}H${at(14)}`, 'stroke:var(--tm-apricot)', 2.5, { 'stroke-dasharray': '7 6' })
-  const line  = stroke(sc, sc.svg, curve(1, 5), 'stroke:var(--tm-ink)', 3.5, { pathLength: 1 })
-  const more  = stroke(sc, sc.svg, curve(5, 14), GREY, 3.5, { pathLength: 1 })
-  const arrow = stroke(sc, sc.svg, `M${at(5)} ${err(5).toFixed(1)}H276M${at(5)} ${err(5).toFixed(1)}V${zero}`, 'stroke:var(--tm-toronto)', 2, { 'stroke-dasharray': '3 6' })
-  const dots  = [1, 2, 3, 4, 5].map(n => sc.el('circle', { cx: at(n), cy: err(n).toFixed(1), r: 8, style: 'fill:var(--tm-celadon)' }))
+  const rule = stroke(
+    sc,
+    sc.svg,
+    `M${at(1)} ${zero}H${at(14)}`,
+    'stroke:color-mix(in srgb, var(--tm-ink) 40%, transparent)',
+    1.5,
+    { pathLength: 1 }
+  )
+  const shown = stroke(sc, sc.svg, `M${at(1)} ${FLOOR_Y}H${at(14)}`, 'stroke:var(--tm-apricot)', 2.5, {
+    'stroke-dasharray': '7 6'
+  })
+  const line = stroke(sc, sc.svg, curve(1, 5), 'stroke:var(--tm-ink)', 3.5, { pathLength: 1 })
+  const more = stroke(sc, sc.svg, curve(5, 14), GREY, 3.5, { pathLength: 1 })
+  const arrow = stroke(
+    sc,
+    sc.svg,
+    `M${at(5)} ${err(5).toFixed(1)}H276M${at(5)} ${err(5).toFixed(1)}V${zero}`,
+    'stroke:var(--tm-toronto)',
+    2,
+    { 'stroke-dasharray': '3 6' }
+  )
+  const dots = [1, 2, 3, 4, 5].map(n =>
+    sc.el('circle', { cx: at(n), cy: err(n).toFixed(1), r: 8, style: 'fill:var(--tm-celadon)' })
+  )
   const reads = sc.g({})
   const figure = sc.text(80, READ_Y + 20, '0.8 cm', 'tk-fig-m', { style: HUE.toronto }, sc.g({}, reads))
-  const tag   = sc.text(at(1) - 18, FLOOR_Y + 8, 'SHARED ERROR STAYS', 'tk-label', { style: `font-size:22px;${HUE.apricot}`, 'text-anchor': 'end' })
+  const tag = sc.text(at(1) - 18, FLOOR_Y + 8, 'SHARED ERROR STAYS', 'tk-label', {
+    style: `font-size:22px;${HUE.apricot}`,
+    'text-anchor': 'end'
+  })
   const rider = sc.el('circle', { r: 6, style: 'fill:var(--tm-toronto)' })
-  const close = sc.text(LAY.left, 232, 'Every test’s bar, written down first.', 'tk-lede', { style: 'fill:var(--tm-ink)!important' })
+  const close = sc.text(LAY.left, 232, 'Every test’s bar, written down first.', 'tk-lede', {
+    style: 'fill:var(--tm-ink)!important'
+  })
   pivot(reads)
   reads.style.transformOrigin = 'left center'
   shown.style.transformOrigin = 'left center'
-  shown.style.transformBox    = 'fill-box'
+  shown.style.transformBox = 'fill-box'
   return {
     paint(now: number): void {
       drawn(rule, run(now, SAID.five - 0.4, 0.6))
@@ -76,18 +99,31 @@ export function floor(sc: Scene) {
  * verdict glides up into its column, and each picture comes back under it,
  * still moving, once the verdict has landed.
  */
-export function fold(now: number, gone: SVGElement, verdicts: readonly SVGElement[], sides: readonly SVGElement[]): void {
+export function fold(
+  now: number,
+  gone: SVGElement,
+  verdicts: readonly SVGElement[],
+  sides: readonly SVGElement[]
+): void {
   const start = RECORDING.starts[3]! - 0.2
-  const out   = 1 - run(now, RECORDING.starts[3]! - 0.5, 0.4, EASE.inOut)
+  const out = 1 - run(now, RECORDING.starts[3]! - 0.5, 0.4, EASE.inOut)
   alpha(gone, out)
   ROWS.forEach((r, i) => {
-    const col    = FOLD.cols[i]!
-    const glide  = run(now, start + FOLD.delay[i]!, 1, EASE.inOut)
-    const lift   = FOLD.rise * (1 - run(now, start + FOLD.delay[i]! + 1, FOLD.back, EASE.inOut))
-    const back   = run(now, start + FOLD.delay[i]! + 1, FOLD.back, EASE.inOut)
-    const pulse  = keyed([1, 0.45, 1], run(now, SAID.bar - 0.2 + i * 0.14, 0.7, EASE.inOut))
-    verdicts[i]!.setAttribute('transform', `translate(${((col - LAY.text) * glide).toFixed(1)} ${((FOLD.verdict - r.mid - 20) * glide).toFixed(1)})`)
-    sides[i]!.setAttribute('transform', now - start > 0.15 ? `translate(${col} ${(FOLD.picture + lift).toFixed(1)}) scale(${FOLD.grow}) translate(-750 ${4 - r.mid})` : '')
+    const col = FOLD.cols[i]!
+    const glide = run(now, start + FOLD.delay[i]!, 1, EASE.inOut)
+    const lift = FOLD.rise * (1 - run(now, start + FOLD.delay[i]! + 1, FOLD.back, EASE.inOut))
+    const back = run(now, start + FOLD.delay[i]! + 1, FOLD.back, EASE.inOut)
+    const pulse = keyed([1, 0.45, 1], run(now, SAID.bar - 0.2 + i * 0.14, 0.7, EASE.inOut))
+    verdicts[i]!.setAttribute(
+      'transform',
+      `translate(${((col - LAY.text) * glide).toFixed(1)} ${((FOLD.verdict - r.mid - 20) * glide).toFixed(1)})`
+    )
+    sides[i]!.setAttribute(
+      'transform',
+      now - start > 0.15
+        ? `translate(${col} ${(FOLD.picture + lift).toFixed(1)}) scale(${FOLD.grow}) translate(-750 ${4 - r.mid})`
+        : ''
+    )
     alpha(sides[i]!, clamp(now < start + FOLD.delay[i]! + 1 ? out : back) * pulse)
   })
 }

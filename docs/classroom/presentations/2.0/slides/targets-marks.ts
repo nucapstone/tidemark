@@ -4,8 +4,8 @@
  * it, a wash once the offset is within 5 cm, a disc once the spread is too,
  * and the dashed miss otherwise.
  */
-import type { Scene }                from '../../beats/scene.ts'
-import { fx }                        from './motion.ts'
+import type { Scene } from '../../beats/scene.ts'
+import { fx } from './motion.ts'
 
 type Kind = 0 | 1 | 2
 
@@ -13,13 +13,36 @@ type Kind = 0 | 1 | 2
  * A region's shape about the origin at the size of a circle of radius `r`: a
  * circle, a rounded square, or a diamond.
  */
-function shape(sc: Scene, kind: Kind, r: number, cls: string, parent: Element, attributes: Record<string, string | number> = {}): SVGElement {
+function shape(
+  sc: Scene,
+  kind: Kind,
+  r: number,
+  cls: string,
+  parent: Element,
+  attributes: Record<string, string | number> = {}
+): SVGElement {
   if (kind === 1) {
-    return sc.el('rect', { class: cls, height: fx(1.8 * r), rx: fx(0.3 * r), width: fx(1.8 * r), x: fx(-0.9 * r), y: fx(-0.9 * r), ...attributes }, parent)
+    return sc.el(
+      'rect',
+      {
+        class: cls,
+        height: fx(1.8 * r),
+        rx: fx(0.3 * r),
+        width: fx(1.8 * r),
+        x: fx(-0.9 * r),
+        y: fx(-0.9 * r),
+        ...attributes
+      },
+      parent
+    )
   }
   if (kind === 2) {
     const d = fx(1.25 * r)
-    return sc.el('path', { class: cls, d: `M0 -${d}L${d} 0L0 ${d}L-${d} 0Z`, 'stroke-linejoin': 'round', ...attributes }, parent)
+    return sc.el(
+      'path',
+      { class: cls, d: `M0 -${d}L${d} 0L0 ${d}L-${d} 0Z`, 'stroke-linejoin': 'round', ...attributes },
+      parent
+    )
   }
   return sc.el('circle', { class: cls, cx: 0, cy: 0, r, ...attributes }, parent)
 }
@@ -29,7 +52,10 @@ function shape(sc: Scene, kind: Kind, r: number, cls: string, parent: Element, a
  */
 function touch(sc: Scene, kind: Kind, r: number, parent: Element, hue: string): SVGElement {
   const big = r >= 9
-  return shape(sc, kind, r - (big ? 3.2 : 2.4), 'tk-tg-touch', parent, { style: `--hue:var(${hue})`, 'stroke-width': big ? 1.8 : 1.3 })
+  return shape(sc, kind, r - (big ? 3.2 : 2.4), 'tk-tg-touch', parent, {
+    style: `--hue:var(${hue})`,
+    'stroke-width': big ? 1.8 : 1.3
+  })
 }
 
 /**
@@ -37,10 +63,10 @@ function touch(sc: Scene, kind: Kind, r: number, parent: Element, hue: string): 
  * size, and a pulse on the whole mark.
  */
 export interface Layers {
-  disc  : number
-  miss  : number
-  pulse : number
-  wash  : number
+  disc: number
+  miss: number
+  pulse: number
+  wash: number
 }
 
 /**
@@ -56,9 +82,9 @@ function layer(part: SVGElement, p: number, from: number): void {
  */
 export function mark(sc: Scene, parent: Element, r: number, kind: Kind, hue: string) {
   const group = sc.g({}, parent)
-  const disc  = shape(sc, kind, r + 6, 'tk-tg-disc', group)
-  const wash  = shape(sc, kind, r + 6, 'tk-tg-wash', group)
-  const miss  = shape(sc, kind, r + 5, 'tk-tg-miss', group)
+  const disc = shape(sc, kind, r + 6, 'tk-tg-disc', group)
+  const wash = shape(sc, kind, r + 6, 'tk-tg-wash', group)
+  const miss = shape(sc, kind, r + 5, 'tk-tg-miss', group)
   shape(sc, kind, r, 'tk-tg-ring', group, { 'stroke-width': 3 })
   touch(sc, kind, r, group, hue)
   return {
