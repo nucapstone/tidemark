@@ -1,0 +1,492 @@
+"""
+Regression tests for interrupted publications, concurrent writers and
+changed inputs.
+"""
+
+from concurrent.futures import ThreadPoolExecutor
+from datetime           import UTC, datetime, timedelta, timezone
+from hashlib            import sha256
+from pathlib            import Path
+from pytest             import MonkeyPatch, mark, raises
+from subprocess         import PIPE, Popen
+from sys                import executable
+from threading          import Barrier
+
+from tidemark.sources.credentials.entries    import NetrcFile
+from tidemark.sources.credentials.exceptions import Unsaved
+from tidemark.sources.gauges.ranges          import Range
+from tidemark.sources.services.exceptions    import Unrecorded
+from tidemark.sources.services.schemas       import Fetched
+from tidemark.sources.services.tapes         import Tape
+from tidemark.sources.storage                import store
+from tidemark.sources.storage.atomic         import publication
+from tidemark.sources.storage.exceptions     import Unseeded
+from tidemark.sources.storage.oci            import OciLayout
+from tidemark.sources.storage.releases       import Asset, Release, TarPiece
+from tidemark.sources.storage.store          import Evidence, Fingerprint, Replacement, Replacements, Request, Source
+from tidemark.sources.storage.store          import Store
+from tidemark.tooling.cli.clean              import clean
+from tidemark.tooling.repo import replays
+
+
+@mark.parametrize("entry", ["cli", "store"])
+def test_cleanup_refuses_a_linked_root(data: Store, entry: str):
+    """
+    Both entry points must keep files outside the checkout intact even with
+    consent.
+    """
+    outside = data.root.with_name("outside")
+    data.root.rename(outside)
+    data.root.symlink_to(outside)
+    sentinel = outside / "coast" / "coastline.parquet"
+    sentinel.parent.mkdir()
+    sentinel.write_bytes(b"external")
+
+    if entry == "cli":
+        assert clean(yes=True) == 1
+    else:
+        with raises(ValueError):
+            data.clean(yes=True)
+    assert sentinel.read_bytes() == b"external"
+
+
+def test_changed_candidate_mode_aborts_the_login(tmp_path: Path):
+    """
+    Permission changes during verification must prevent publication.
+    """
+    file = NetrcFile(path=tmp_path / ".netrc")
+    with raises(Unsaved), file.updating("host", "user", "secret") as staged:
+        staged.chmod(0o644)
+    assert not file.path.exists()
+
+
+def test_changing_file_is_not_stamped(monkeypatch: MonkeyPatch, tmp_path: Path):
+    """
+    A replacement during hashing cannot associate the digest with the wrong
+    inode.
+    """
+    file = tmp_path / "one"
+    file.write_bytes(b"old")
+    def changing(path: Path) -> str:
+        assert path.read_bytes() == b"old"
+        path.write_bytes(b"different")
+        return sha256(b"old").hexdigest()
+
+    monkeypatch.setattr(Fingerprint, "digest", staticmethod(changing))
+    with raises(RuntimeError, match="changed"):
+        Fingerprint.read(tmp_path, [file])
+
+
+@mark.parametrize(
+    "field",
+    ["a b", "a\nlogin injected", "a\\b", '"quoted"', "", "a\x00"]
+)
+def test_reject_injected_credentials(field: str, tmp_path: Path):
+    """
+    No field can add tokens or change how the entry reads back.
+    """
+    file = NetrcFile(path=tmp_path / ".netrc")
+    for index in range(3):
+        fields        = ["host", "user", "secret"]
+        fields[index] = field
+        with raises(Unsaved):
+            file.save(*fields)
+    assert not file.path.exists()
+
+
+@mark.parametrize("link", ["symlink", "hardlink"])
+def test_credentials_refuse_links(link: str, tmp_path: Path):
+    """
+    A save cannot chmod or rewrite another file.
+    """
+    target = tmp_path / "other"
+    target.write_bytes(b"# private\n")
+    file = NetrcFile(path=tmp_path / ".netrc")
+    if link == "symlink":
+        file.path.symlink_to(target)
+    else:
+        file.path.hardlink_to(target)
+    mode = target.stat().st_mode
+    with raises(Unsaved):
+        file.save("host", "user", "secret")
+    assert (target.read_bytes(), target.stat().st_mode) == (b"# private\n", mode)
+
+
+def test_cleanup_skips_generations_and_unowned_files(data: Store):
+    """
+    A name beside the samples link does not confer ownership.
+    """
+    folder     = data.directory(Source.SWOT)
+    generation = Store.generation(folder / "samples", "{}")
+    generation.mkdir(parents=True)
+    (generation / "table.parquet").touch()
+    (folder / "samples").symlink_to(generation.name)
+    (folder / "notes.txt").touch()
+    (folder / "user.parquet").touch()
+    (folder / "private.nc").touch()
+    personal = folder / "notes" / "manifest.json"
+    personal.parent.mkdir()
+    personal.touch()
+    (folder / "external").symlink_to(data.root.parent)
+    data.clean(yes=True)
+    assert (folder / "samples" / "table.parquet").exists()
+    assert (folder / "notes.txt").exists()
+    assert (folder / "user.parquet").exists()
+    assert (folder / "private.nc").exists()
+    assert personal.exists()
+    assert not (folder / "external").is_symlink()
+
+
+def test_concurrent_refresh_preserves_the_first_commit(tmp_path: Path):
+    """
+    Do not replace a successful refresh with an older writer's copy.
+    """
+    root = tmp_path / "records"
+    Store.prepare(root, Request())
+    with raises(RuntimeError, match="changed"), Store.refresh(root, Request()) as older:
+        (older / "value").write_bytes(b"older")
+        with Store.refresh(root, Request()) as newer:
+            (newer / "value").write_bytes(b"newer")
+    assert (root / "value").read_bytes() == b"newer"
+
+
+def test_concurrent_revision_merges(tmp_path: Path):
+    """
+    No writer loses the records read by the others.
+    """
+    revisions = [
+        Replacement(evidence=Evidence.MEAN, fetched=datetime.now(UTC), revised=str(i))
+        for i in range(8)
+    ]
+    with ThreadPoolExecutor(4) as threads:
+        list(
+            threads.map(lambda entry: Replacements.record(tmp_path, [entry]), revisions)
+        )
+    assert set(Replacements.read(tmp_path)) == set(revisions)
+
+
+def test_confirmation_cannot_authorize_a_different_root(
+    data        : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Switch the directory while confirmation is pending.
+    """
+    def switch(prompt: str) -> str:
+        data.root.rename(data.root.with_name("before"))
+        (data.root / "swot").mkdir(parents=True)
+        (data.root / "swot" / "pass.nc").touch()
+        return "yes"
+
+    monkeypatch.setattr(store.stdin, "isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", switch)
+    with raises(ValueError, match="changed"):
+        data.clean()
+    assert (data.root / "swot" / "pass.nc").exists()
+
+
+def test_failed_manifest_write_keeps_the_previous_bytes(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Never truncate a live manifest on a same-request refresh.
+    """
+    request  = Request()
+    manifest = Store.manifest(tmp_path)
+    manifest.write_bytes(b"{}\n")
+    def interrupted(path: Path, *args: object, **kwargs: object):
+        path.write_bytes(b"{")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "write_text", interrupted)
+    with raises(OSError, match="disk full"):
+        Store.prepare(tmp_path, request)
+    assert manifest.read_bytes() == b"{}\n"
+    assert list(tmp_path.iterdir()) == [manifest]
+
+
+def test_index_names_every_vanished_file(tmp_path: Path):
+    """
+    A listed name still counts when its target has disappeared.
+    """
+    for name in ("a.js", "b.css"):
+        (tmp_path / name).symlink_to("gone")
+    with raises(OSError, match="a.js.*b.css"):
+        replays.SiteIndex.build(tmp_path)
+
+
+def test_interrupted_refresh_keeps_manifest_and_bytes(tmp_path: Path):
+    """
+    Changing a request does not destroy a readable previous generation.
+    """
+    class Record(Request):
+
+        number: int
+
+    root = tmp_path / "data.2026"
+    one  = Record(number=1)
+    Store.prepare(root, one)
+    (root / "values").write_bytes(b"before")
+    with raises(KeyboardInterrupt), Store.refresh(root, Record(number=2)) as staged:
+        assert staged.name == root.name
+        (staged / "values").write_bytes(b"after")
+        assert Store.matches(root, one)
+        raise KeyboardInterrupt
+    assert Store.matches(root, one)
+    assert (root / "values").read_bytes() == b"before"
+
+
+def test_interrupted_table_publication_rolls_back(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    A failure installing provenance restores the table it describes.
+    """
+    table, record = tmp_path / "table.parquet", tmp_path / "parts.json"
+    for path in (table, record):
+        path.write_bytes(b"before")
+    replace = Path.replace
+    def interrupt(path: Path, target: Path) -> Path:
+
+        if path.name == record.name:
+            raise KeyboardInterrupt
+        return replace(path, target)
+
+    monkeypatch.setattr(Path, "replace", interrupt)
+    with raises(KeyboardInterrupt), publication() as stage:
+        stage(table).write_bytes(b"new")
+        stage(record).write_bytes(b"new")
+    assert table.read_bytes() == record.read_bytes() == b"before"
+
+
+def test_intervening_edit_wins(tmp_path: Path):
+    """
+    A concurrent editor need not take the lock to have its changes
+    protected.
+    """
+    file = NetrcFile(path=tmp_path / ".netrc")
+    file.path.write_bytes(b"# original\n")
+    with raises(Unsaved), file.updating("host", "user", "secret") as staged:
+        assert staged.stat().st_mode & 0o777 == 0o600
+        assert staged.parent == file.path.parent
+        file.path.write_bytes(b"# another writer\n")
+    assert file.path.read_bytes() == b"# another writer\n"
+    assert list(tmp_path.iterdir()) == [file.path]
+
+
+def test_matching_air_and_water_windows_have_distinct_fingerprints(tmp_path: Path):
+    """
+    Air and water readings for a month share a filename.
+    """
+    water = tmp_path / "month.parquet"
+    air   = tmp_path / "air" / water.name
+    air.parent.mkdir()
+    water.write_bytes(b"water")
+    air.write_bytes(b"air")
+    before = Fingerprint.read(tmp_path, [water, air])
+    assert set(before.digests) == {"air/month.parquet", "month.parquet"}
+    water.write_bytes(b"other")
+    assert Fingerprint.read(tmp_path, [water, air]) != before
+
+
+def test_nested_and_threaded_tapes_are_isolated(tmp_path: Path):
+    """
+    Each invocation propagates only its own tape to its pool.
+    """
+    barrier = Barrier(2, timeout=10)
+    def run(name: str) -> str:
+
+        with Fetched.taping(Tape(directory=tmp_path / name)):
+            with Fetched.taping(Tape(directory=tmp_path)):
+                barrier.wait()
+            with Fetched.pool(1) as workers:
+                return (
+                    workers.submit(lambda: Fetched.tape.get().directory.name)
+                           .result()
+                )
+
+    with ThreadPoolExecutor(2) as threads:
+        assert list(threads.map(run, ["one", "two"])) == ["one", "two"]
+
+
+def test_same_size_blob_repair(tmp_path: Path):
+    """
+    A trusted source digest cannot vouch for a different cache inode.
+    """
+    source = tmp_path / "layer"
+    source.write_bytes(b"good")
+    layout    = OciLayout(root=tmp_path / "oci")
+    digest, _ = layout.put_file(source)
+    blob      = layout.blob(digest)
+    blob.chmod(0o600)
+    blob.write_bytes(b"fake")
+    assert not layout.has_blob(digest)
+    assert blob.read_bytes() == b"fake"
+    layout.put_file(source, verified_digest=digest)
+    assert blob.read_bytes() == b"good"
+
+
+@mark.parametrize("stalled", [True, False])
+def test_streaming_a_pack_drains_stderr_and_ends_a_stall(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path,
+    stalled     : bool
+):
+    """
+    A pipeful of diagnostics cannot deadlock a download or prevent its
+    timeout.
+    """
+    asset = Asset(
+        name   = "one",
+        digest = f"sha256:{sha256(b'ok').hexdigest()}",
+        state  = "uploaded"
+    )
+    command = (
+        "from threading import Event; Event().wait()" if stalled else
+        "import sys; sys.stderr.write('x'*2000000); sys.stdout.buffer.write(b'ok')"
+    )
+    monkeypatch.setattr(Release, "kept", lambda name: tmp_path / name)
+    monkeypatch.setattr(Release, "cache", lambda: tmp_path)
+    monkeypatch.setattr(
+        Release,
+        "streamed",
+        lambda *args: Popen(
+            [executable, "-c", command], stderr=PIPE, stdout=PIPE
+        )
+    )
+    monkeypatch.setattr(TarPiece, "deadline", 0.1 if stalled else 30)
+    with TarPiece(asset, "tag") as piece:
+        if stalled:
+            with raises(Unseeded, match="Timed out"):
+                piece.read()
+            assert not piece.kept.exists()
+        else:
+            assert piece.read() == b"ok"
+            assert len(piece.diagnostics) == 65536
+
+
+@mark.parametrize("failure", ["short write", "sync", "replace"])
+def test_failed_netrc_commit_never_touches_the_original(
+    failure     : str,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Fail at each step that can leave a truncated credentials file.
+    """
+    from tempfile import NamedTemporaryFile
+    from tidemark.sources.credentials import entries
+
+    file   = NetrcFile(path=tmp_path / ".netrc")
+    before = b"# private\nmachine other login a password b\n"
+    file.path.write_bytes(before)
+    inode = file.path.stat().st_ino
+    assert inode > 0
+
+    def failed(*args: object):
+        raise OSError("interrupted")
+
+    def short(**kwargs: object) -> object:
+        stream       = NamedTemporaryFile(**kwargs)
+        write        = stream.write
+        stream.write = lambda data: write(data[:-1])
+        return stream
+
+    if failure == "sync":
+        monkeypatch.setattr(entries, "fsync", failed)
+    elif failure == "replace":
+        monkeypatch.setattr(Path, "replace", failed)
+    else:
+        monkeypatch.setattr(entries, "NamedTemporaryFile", short)
+
+    with raises((Unsaved, OSError)):
+        file.save("host", "user", "pass")
+    assert file.path.read_bytes() == before
+    assert file.path.stat().st_ino == inode
+    assert list(tmp_path.iterdir()) == [file.path]
+
+
+def test_stopped_tape_and_table_commit_restores_both(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    A table which cannot be installed must not invalidate the old recording.
+    """
+    tape, table = tmp_path / "catalog", tmp_path / "stations.parquet"
+    tape.mkdir()
+    original = tape / Tape.index
+    original.write_bytes(b"{}")
+    table.write_bytes(b"previous")
+    replace = Path.replace
+
+    def interrupt(path: Path, target: Path) -> Path:
+
+        if path.name == table.name:
+            raise OSError("interrupted")
+        return replace(path, target)
+
+    monkeypatch.setattr(Path, "replace", interrupt)
+    with raises(OSError, match="interrupted"), publication() as stage:
+        staged = stage(tape)
+        staged.mkdir()
+        (staged / Tape.index).write_bytes(b"new")
+        stage(table).write_bytes(b"next")
+    assert original.read_bytes() == b"{}"
+    assert table.read_bytes() == b"previous"
+
+
+def test_tape_lacking_a_body_cannot_be_replayed(tmp_path: Path):
+    """
+    The index alone is insufficient to serve a response.
+    """
+    (tmp_path / Tape.index).write_bytes(b'{"https://example.test/": "text/plain"}')
+    with raises(Unrecorded, match="example.test"):
+        Tape.played(tmp_path)
+
+
+def test_two_logins_preserve_each_other(tmp_path: Path):
+    """
+    Both writers read the last committed file while holding a stable lock.
+    """
+    file    = NetrcFile(path=tmp_path / ".netrc")
+    barrier = Barrier(2, timeout=10)
+    def write(host: str):
+        barrier.wait()
+        file.save(host, "user", host)
+
+    with ThreadPoolExecutor(2) as threads:
+        list(threads.map(write, ["a", "b"]))
+
+    assert file.held("a") == ("user", "a")
+    assert file.held("b") == ("user", "b")
+
+
+def test_unreadable_comparison_reports_each_file(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Errors from cmpfiles must prevent a successful comparison.
+    """
+    monkeypatch.setattr(
+        replays,
+        "cmpfiles",
+        lambda *a, **kw: ([], [], ["a.js", "b.css"])
+    )
+    with raises(OSError, match="a.js.*b.css"):
+        replays.Compared.read(rebuilt=tmp_path, released=tmp_path)
+
+
+def test_utc_interval_round_trip():
+    """
+    Fractional window boundaries in a non-UTC offset keep their exact
+    instants.
+    """
+    start = datetime(2026, 1, 1, microsecond=1, tzinfo=timezone(timedelta(hours=-5)))
+    first = Range(start=start, end=start + timedelta(microseconds=1))
+    later = Range(start=first.end, end=first.end + timedelta(microseconds=1))
+    assert first.name != later.name
+    assert Range.from_path(Path(first.name)) == first
