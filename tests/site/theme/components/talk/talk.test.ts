@@ -159,7 +159,7 @@ describe('listening from the keyboard', () => {
 describe('sharing a moment', () => {
   test('refreshes the shown share address on seek and pause rather than every timeupdate', async () => {
     const talk  = await mounted(0, true)
-    let at = 0
+    let at      = 0
     const audio = talk.get('audio').element
     Object.defineProperty(audio, 'currentTime', { configurable: true, get: () => at, set: (v: number) => { at = v } })
     const shown = (): string => talk.find('span.wrap-anywhere').text()
@@ -171,6 +171,7 @@ describe('sharing a moment', () => {
     }
     expect(shown()).toBe(new URL('#t=0', location.href).href)
     expect(await send(14, 'timeupdate')).toBe(new URL('#t=0', location.href).href)
+    Object.defineProperty(audio, 'paused', { configurable: true, value: true })
     expect(await send(14, 'pause')).toBe(new URL('#t=14', location.href).href)
     expect(await send(27, 'seeked')).toBe(new URL('#t=27', location.href).href)
   })
@@ -223,7 +224,7 @@ describe('one slide at a time', () => {
 describe('the recorded talk\'s figure and address', () => {
   test('opens at the moment a shared address carries', async () => {
     window.history.replaceState(null, '', '/background/talk#t=12.5')
-    const talk = await mounted()
+    const talk  = await mounted()
     const audio = talk.find('audio').element
     let held    = 0
     Object.defineProperty(audio, 'currentTime', {

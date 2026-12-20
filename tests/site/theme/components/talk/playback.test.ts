@@ -93,6 +93,10 @@ describe('returning to the full recording', () => {
     audio.currentTime = 598
     audio.dispatchEvent(new Event('timeupdate'))
     expect(pause).not.toHaveBeenCalled()
+    Object.defineProperties(audio, {
+      ended  : { configurable: true, value: true },
+      paused : { configurable: true, value: false }
+    })
     audio.dispatchEvent(new Event('ended'))
     expect(playback.single.value).toBe(false)
   })

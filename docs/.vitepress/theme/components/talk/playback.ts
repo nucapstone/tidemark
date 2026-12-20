@@ -65,7 +65,7 @@ function limitSlide(
   useEventListener(audio, ['timeupdate', 'playing', 'ratechange', 'seeked'], check)
   useEventListener(audio, 'waiting', timer.stop)
   useEventListener(audio, ['pause', 'ended'], () => {
-    if (audio.value?.paused) {
+    if (audio.value?.paused || audio.value?.ended) {
       timer.stop()
       clip.value = undefined
     }

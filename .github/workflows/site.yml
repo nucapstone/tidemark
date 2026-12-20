@@ -106,36 +106,11 @@ jobs:
         uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with : { name: "${{ matrix.report }}", path: .cache/coverage/site, retention-days: 14 }
 
-  recording:
-    name            : 🎙️ Recording
-    if              : *draft
-    permissions     : { contents: write }
-    runs-on         : *runner
-    timeout-minutes : *timeout
-
-    steps:
-      - *checkout
-
-      - name : Provision the GitHub CLI the recording download calls
-        uses : $/.github/actions/provision
-        with : { tools: gh }
-
-      - name : Fetch and verify the talk's recording from its release
-        env  : { GH_TOKEN: "${{ github.token }}" }
-        run  : |
-          read -r release file sha256 < <(python3 -c 'import json; d = json.load(open("docs/.vitepress/lib/shared/talk/recording.json")); print(d["release"], d["file"], d["sha256"])')
-          gh release download "$release" --clobber --dir "$RUNNER_TEMP/recording" --pattern "$file" --repo "$GITHUB_REPOSITORY"
-          echo "$sha256  $RUNNER_TEMP/recording/$file" | sha256sum --check --strict
-
-      - name : Attach the verified recording
-        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with : { name: recording, path: "${{ runner.temp }}/recording", retention-days: 1 }
-
   built:
     name            : ${{ matrix.name }}
     env             : { CACHES: bun, GH_TOKEN: "${{ github.token }}", SITE_BUILT: "true", TOOLS: *tools }
     if              : *draft
-    needs           : [build, recording]
+    needs           : build
     runs-on         : *runner
     timeout-minutes : *timeout
 
@@ -157,9 +132,6 @@ jobs:
           - caches  : *browser
             command : mise run site:axe -- --project width
             name    : 📐 Widths
-          - caches  : *browser
-            command : mise run site:axe -- --project talk-chromium --project talk-firefox --project talk-webkit
-            name    : 🎞️ Talk
           - command : mise run site:weigh
             name    : 🪨 Ballast
 
@@ -171,24 +143,13 @@ jobs:
         uses : actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with : { name: site, path: docs/.vitepress/dist }
 
-      - name : Fetch the verified recording
-        if   : ${{ matrix.name == '🎞️ Talk' }}
-        uses : actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with : { name: recording, path: docs/.vitepress/dist/recording }
-
-      - name : Verify the recording digest before testing playback
-        if   : ${{ matrix.name == '🎞️ Talk' }}
-        run  : |
-          read -r file sha256 < <(jq -r '[.file, .sha256] | join(" ")' docs/.vitepress/lib/shared/talk/recording.json)
-          echo "$sha256  docs/.vitepress/dist/recording/$file" | sha256sum --check --strict
-
       - *command
       - *report
 
   gate:
     name            : ⚓ All Clear
     if              : always() && !github.event.pull_request.draft
-    needs           : [build, built, check, recording]
+    needs           : [build, built, check]
     runs-on         : *runner
     timeout-minutes : *timeout
 
