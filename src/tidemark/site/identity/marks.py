@@ -2,12 +2,12 @@
 Draws the marks, the title standing the monogram on a fine horizon above
 the dashes its light breaks into, which `Water` declares once for the title
 and the section cards alike, and the logo, the touch icon, and the favicon
-each setting the monogram alone. `Marks` holds what every mark is drawn
-from, where `Masthead` lays out the title, `Tile` each mark set on its own,
-`Marks.risen` the monogram, its horizon, and its dashes alone, which the
-section cards set in their own night, and `Marks.stamped` the name with
-the monogram alone, which the team's disk stamps. `docs:render` writes each
-file.
+each setting the standalone t+m symbol alone. `Marks` holds what every mark
+is drawn from, where `Masthead` lays out the title, `Tile` each mark set on
+its own, `Marks.risen` the t+m symbol, its horizon, and its dashes alone,
+which the section cards set in their own night, and `Marks.stamped` the name
+with the monogram alone, which the team's disk stamps. `docs:render` writes
+each file.
 """
 
 from collections         import defaultdict
@@ -64,6 +64,49 @@ class Cut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
         shows it.
         """
         return mark.wide / self.shown
+
+
+class Gradient(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    A linear gradient written into a drawing's `<defs>` under `#g`, running
+    from `start` to `end` in user space across each `(class, offset)` pair
+    in `stops`.
+    """
+
+    end: tuple[float, float]
+    """
+    Where the gradient ends, as its `x2` and `y2` in the file's own units.
+    """
+
+    start: tuple[float, float]
+    """
+    Where the gradient starts, as its `x1` and `y1` in the file's own units.
+    """
+
+    stops: tuple[tuple[str, str], ...]
+    """
+    Each stop as its CSS class beside its offset along the gradient.
+    """
+
+    def drawn(self, into: Element):
+        """
+        Writes `<defs><linearGradient id="g" ...>` and its `<stop>` elements
+        into `into`.
+        """
+        line = SubElement(
+            SubElement(into, "defs"),
+            "linearGradient",
+            {
+                "gradientUnits" : "userSpaceOnUse",
+                "id"            : "g",
+                "x1"            : tenths(self.start[0]),
+                "x2"            : tenths(self.end[0]),
+                "y1"            : tenths(self.start[1]),
+                "y2"            : tenths(self.end[1])
+            }
+        )
+        for name, offset in self.stops:
+            SubElement(line, "stop", {"class": name, "offset": offset})
 
 
 class Lit(BaseModel, extra="forbid", frozen=True):
@@ -123,6 +166,23 @@ class Monogram(BaseModel, extra="forbid", frozen=True):
         """
         return self.outline.wide / self.outline.tall
 
+    @classmethod
+    @cache
+    def loaded(cls, drawing: str) -> Self:
+        """
+        Reads one outline the package ships under `drawings/` beside this
+        module, once per process.
+        """
+        drawn = fromstring(
+            read_text(
+                "tidemark.site.identity",
+                "drawings",
+                drawing,
+                encoding = "utf-8"
+            )
+        )
+        return cls(outline=Shape.read(drawn.find(f"{{{SVG}}}path").get("d")))
+
     def placed(self, *, foot: float, left: float, wide: float) -> Shape:
         """
         Sets the monogram `wide` across with its left edge at `left` and its
@@ -132,21 +192,20 @@ class Monogram(BaseModel, extra="forbid", frozen=True):
         return self.outline.moved(scale, left, foot - self.outline.tall * scale)
 
     @classmethod
-    @cache
     def shipped(cls) -> Self:
         """
-        Reads the monogram the package ships beside this module, once per
-        process.
+        Reads the m monogram the package ships beside this module, once
+        per process.
         """
-        drawn = fromstring(
-            read_text(
-                "tidemark.site.identity",
-                "drawings",
-                "monogram.svg",
-                encoding = "utf-8"
-            )
-        )
-        return cls(outline=Shape.read(drawn.find(f"{{{SVG}}}path").get("d")))
+        return cls.loaded("monogram.svg")
+
+    @classmethod
+    def symbol(cls) -> Self:
+        """
+        Reads the standalone t+m symbol the package ships beside this
+        module, once per process.
+        """
+        return cls.loaded("symbol.svg")
 
 
 def outlined(size: float, text: str) -> list[Shape]:
@@ -290,25 +349,27 @@ class Drawing(BaseModel, extra="forbid", frozen=True):
     """
     One mark's file `across` wide and `down` tall from `left` and `top`,
     filled in the class `k` where `back` is set, its corners rounded by
-    `corner`, holding the water `lit` lays beneath the monogram where the
-    mark keeps it, and over it each outline of `inked` in its class, moved
-    by the translation beside it where it needs one.
+    `corner`, carrying `gradient` in `<defs>` where set, holding the water
+    `lit` lays beneath the monogram where the mark keeps it, and over it
+    each outline of `inked` in its class, moved by the translation beside it
+    where it needs one.
     """
 
-    across : float
-    down   : float
-    inked  : list[tuple[str, InstanceOf[Shape], tuple[float, float] | None]]
-    back   : bool       = False
-    corner : float      = 0
-    left   : float      = 0
-    lit    : Lit | None = None
-    top    : float      = 0
+    across   : float
+    down     : float
+    inked    : list[tuple[str, InstanceOf[Shape], tuple[float, float] | None]]
+    back     : bool            = False
+    corner   : float           = 0
+    gradient : Gradient | None = None
+    left     : float           = 0
+    lit      : Lit | None      = None
+    top      : float           = 0
 
     def drawn(self, sheet: str) -> str:
         """
         Writes the file, opening on `sheet` and drawing its elements from
-        the bottom layer up, the ground where it is filled, the water, and
-        the outlines it inks.
+        the bottom layer up, any gradient definitions, the ground where it
+        is filled, the water, and the outlines it inks.
         """
         root = Element(
             "svg",
@@ -318,6 +379,8 @@ class Drawing(BaseModel, extra="forbid", frozen=True):
             xmlns = SVG
         )
         SubElement(root, "style").text = sheet
+        if self.gradient:
+            self.gradient.drawn(root)
         if self.back:
             SubElement(
                 root,
@@ -503,7 +566,7 @@ class Shimmer(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 class Tile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     A mark set on its own, the logo, the touch icon, or the favicon, the
-    monogram alone with its ink centered in it across and down.
+    standalone t+m symbol alone with its ink centered in it across and down.
     """
 
     across: PositiveFloat
@@ -526,22 +589,29 @@ class Tile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     Whether the mark is filled in the class `k`, as a square a phone rounds.
     """
 
+    gradient: Gradient | None = None
+    """
+    The linear gradient written into `<defs>` where the mark paints its
+    symbol with a gradient instead of a flat fill.
+    """
+
     @property
     def drawing(self) -> Drawing:
         """
-        Lays the mark out, the monogram `mark` wide with its ink centered in
-        the mark.
+        Lays the mark out, the standalone t+m symbol `mark` wide with its
+        ink centered in the mark.
         """
-        monogram = Monogram.shipped()
+        symbol = Monogram.symbol()
         return Drawing(
-            across = self.across,
-            back   = self.back,
-            down   = self.down,
-            inked  = [
+            across   = self.across,
+            back     = self.back,
+            down     = self.down,
+            gradient = self.gradient,
+            inked    = [
                 (
                     "m",
-                    monogram.placed(
-                        foot = (self.down + self.mark / monogram.ratio) / 2,
+                    symbol.placed(
+                        foot = (self.down + self.mark / symbol.ratio) / 2,
                         left = (self.across - self.mark) / 2,
                         wide = self.mark
                     ),
@@ -776,7 +846,16 @@ class Marks(BaseModel, extra="forbid", frozen=True):
     start   : Start                 = Start()
     tiles   : frozendict[str, Tile] = frozendict(
         {
-            "docs/assets/identity/logo.svg"  : Tile(across=260, down=144, mark=211.7),
+            "docs/assets/identity/logo.svg"  : Tile(
+                across   = 260,
+                down     = 144,
+                gradient = Gradient(
+                    end   = (142, 122.2),
+                    start = (46, 10.2),
+                    stops = (("t", "0%"), ("s", "100%"))
+                ),
+                mark = 211.7
+            ),
             "docs/assets/identity/touch.svg" : Tile(
                 across = 180,
                 back   = True,
@@ -803,19 +882,23 @@ class Marks(BaseModel, extra="forbid", frozen=True):
     @cached_property
     def risen(self) -> str:
         """
-        Draws the monogram as the title sets it, on its horizon above every
-        row of the water the section cards keep. The file's zero stands at
-        the monogram's middle on the horizon, so a card scales the file by
-        the monogram's width in `title.json` and stands that zero on its
-        own horizon.
+        Draws the standalone t+m symbol at the width the title sets its
+        monogram at, on its horizon above every row of the water the section
+        cards keep. The file's zero stands at the symbol's middle on the
+        horizon, so a card scales the file by the monogram's width in
+        `title.json` and stands that zero on its own horizon.
         """
-        monogram = Wordmark.set().mark
-        lit      = self.water.lit(
+        symbol = Monogram.symbol().placed(
+            foot = 0,
+            left = 0,
+            wide = Wordmark.set().mark.wide
+        )
+        lit = self.water.lit(
             cut  = self.water.shimmer.card,
-            mark = monogram.moved(
+            mark = symbol.moved(
                 1,
-                -monogram.middle,
-                self.water.sunk * monogram.tall - monogram.bounds[3]
+                -symbol.middle,
+                self.water.sunk * symbol.tall - symbol.bounds[3]
             )
         )
         left, top, right, bottom = lit.bounds

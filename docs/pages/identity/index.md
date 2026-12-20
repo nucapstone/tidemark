@@ -8,7 +8,7 @@
 
 The palette declares a small set of colors, and every other color the project sets is a shade mixed from one of them.
 
-- **Toronto** leads, the deep periwinkle blue the logo and the title draw the monogram in.
+- **Toronto** leads, the deep periwinkle blue of the logo's t+m symbol and the title's monogram.
 - **Cashmere** is the second color, reading as dry sand against the blue.
 - **The complements**, Celadon, Ube, Chambray, Seacaller, and Heath, color the chart series, and Celadon, Ube, and Seacaller color the drawings as well.
 - **The state colors**, Apricot and Eureka, mark a failure and a warning.
@@ -21,7 +21,7 @@ A shade is a darker or a lighter form of its color, mixed toward black or white 
 
 | **Token** | **Hex** | **Name** | **Purpose** |
 |---|---|---|---|
-| `toronto` | `#5069ad` | Toronto | *The lead color, on the monogram in the logo and the title and on the title's water, on the favicon's monogram under the light scheme, on the touch icon's square, on the buttons and the badges under both schemes, and on a link under the light one* |
+| `toronto` | `#5069ad` | Toronto | *The lead color, on the t+m symbol in the logo, on the title's monogram and its water, on the favicon's t+m symbol under the light scheme, on the touch icon's square, on the buttons and the badges under both schemes, and on a link under the light one* |
 | `cashmere` | `#e3c3a3` | Cashmere | *The second color and the sand, on fills and washes under either scheme, on words under the dark one alone, and on the datum and the shore in every drawing* |
 | `celadon` | `#8cc5a3` | Celadon | *The cool complement and the success state, and the gauge and the distance it reads in every drawing* |
 | `ube` | `#8a80cb` | Ube | *The violet below the lead, a chart series, the sensor's height in every drawing, and a citation on every page* |
@@ -31,7 +31,7 @@ A shade is a darker or a lighter form of its color, mixed toward black or white 
 | `apricot` | `#e8876f` | Apricot | *The critical state, and the water's height above the datum and the pass in every drawing* |
 | `eureka` | `#e8c840` | Eureka | *The warning state, on a line a coverage report finds partly covered* |
 | `october` | `#c67533` | October | *The pumpkin of the jack-o'-lanterns floating on the front page's strip through October* |
-| `ground` | `#f2f1ee` | Cararra | *GMRI's warm white, the light ground, body text on the dark ground, and the touch icon's monogram* |
+| `ground` | `#f2f1ee` | Cararra | *GMRI's warm white, the light ground, body text on the dark ground, and the touch icon's t+m symbol* |
 | `muted` | `#999999` | Mid Gray | *The rule dividing a page, a mark on the dark ground, and the base of quiet text there* |
 | `grid` | `#535353` | Emperor | *GMRI's dark gray, for the grid of every chart and quiet text on the light ground* |
 | `dark` | `#1a1a1a` | Near Black | *The dark ground on the site and on every chart, and body text on the light ground* |
@@ -144,22 +144,22 @@ Every mark is drawn as outlined paths, rather than as text, so each one renders 
 
 | **Mark** | **Carries** | **Appears On** | **Colors** |
 |---|---|---|---|
-| `docs/assets/identity/logo.svg` | The monogram alone, its ink centered in the file | *The navigation bar of every page, where it stands for the site's name* | `toronto` `#5069ad` |
+| `docs/assets/identity/logo.svg` | The t+m symbol alone, its ink centered in the file, washed diagonally from Toronto Deep into Toronto, and from Toronto Mid into Toronto Pale under a dark color scheme | *The navigation bar of every page, where it stands for the site's name* | `toronto` `#5069ad`, `toronto-deep` `#37497b`, `toronto-mid` `#7c91c4`, `toronto-pale` `#9babd3` |
 | `docs/assets/start/understand.svg` | The word Understand centered across a filled pane on the waterline every pane of Where to Start shares, above the short dashes its light breaks into | *The README's Where to Start, linking its page* | `ground` `#f2f1ee`, `toronto` `#5069ad`, `toronto-deep` `#37497b`, `toronto-mid` `#7c91c4`, `toronto-night` `#1f2a4b`, `toronto-pale` `#9babd3` |
 | `docs/assets/start/check.svg` | The word Check centered across a filled pane on the waterline every pane of Where to Start shares, above the short dashes its light breaks into | *The README's Where to Start, linking its page* | `ground` `#f2f1ee`, `toronto` `#5069ad`, `toronto-deep` `#37497b`, `toronto-mid` `#7c91c4`, `toronto-night` `#1f2a4b`, `toronto-pale` `#9babd3` |
 | `docs/assets/start/run.svg` | The word Run centered across a filled pane on the waterline every pane of Where to Start shares, above the short dashes its light breaks into | *The README's Where to Start, linking its page* | `ground` `#f2f1ee`, `toronto` `#5069ad`, `toronto-deep` `#37497b`, `toronto-mid` `#7c91c4`, `toronto-night` `#1f2a4b`, `toronto-pale` `#9babd3` |
 | `docs/assets/identity/title.svg` | The name with the monogram as its m, the monogram on a fine horizon along the foot of its letters above the short dashes its light breaks into on the water, with pale glints among them | *The front page, the README, and the base preview card* | `toronto` `#5069ad`, `toronto-haze` `#8792ac`, `toronto-pale` `#9babd3` |
-| `docs/assets/identity/touch.svg` | The monogram alone in Cararra, centered on a square of Toronto that a phone rounds | *The home screen of a phone the site is added to and a browser's favorites, as the apple-touch-icon.png the build draws from it at 180 pixels* | `ground` `#f2f1ee`, `toronto` `#5069ad` |
-| `docs/public/favicon.svg` | The monogram alone, centered in a square, in Toronto Pale under a dark color scheme | *The browser tab* | `toronto` `#5069ad`, `toronto-pale` `#9babd3` |
+| `docs/assets/identity/touch.svg` | The t+m symbol alone in Cararra, centered on a square of Toronto that a phone rounds | *The home screen of a phone the site is added to and a browser's favorites, as the apple-touch-icon.png the build draws from it at 180 pixels* | `ground` `#f2f1ee`, `toronto` `#5069ad` |
+| `docs/public/favicon.svg` | The t+m symbol alone, centered in a square, in Toronto Pale under a dark color scheme | *The browser tab* | `toronto` `#5069ad`, `toronto-pale` `#9babd3` |
 
 <!-- /tidemark-identity-emblems -->
 
-The title draws the water the site's preview cards show, the image a page carries wherever a link to it is shared. A page in a section takes the section card, its monogram lit on a night horizon in the section's color, and every other page takes the base card, the title over a chart of the coast[^statcan2021][^census2024] and its gauges[^gmri2026][^usgs1994][^coops2026], whereas a page the [sandbox](../reproduce/sandbox/index.md) builds for one visual takes that visual's own card. `tidemark.site.identity.marks` declares that water once for the title and the section cards alike, as the short dashes the monogram's light breaks into. The dashes pack close under the horizon and open toward the viewer, each on whole pixels where the front page sets the title 512 pixels wide and a section card sets its monogram 150 pixels wide. The title keeps the rows nearest its horizon, while the section cards keep them all. The logo, the touch icon, and the favicon each set the monogram alone, its own ink centered in its box.
+The title draws the water the site's preview cards show, the image a page carries wherever a link to it is shared. A page in a section takes the section card, its t+m symbol lit on a night horizon in the section's color, and every other page takes the base card, the title over a chart of the coast[^statcan2021][^census2024] and its gauges[^gmri2026][^usgs1994][^coops2026], whereas a page the [sandbox](../reproduce/sandbox/index.md) builds for one visual takes that visual's own card. `tidemark.site.identity.marks` declares that water once for the title and the section cards alike, as the short dashes the mark's light breaks into. The dashes pack close under the horizon and open toward the viewer, each on whole pixels where the front page sets the title 512 pixels wide and a section card sets its symbol 150 pixels wide. The title keeps the rows nearest its horizon, while the section cards keep them all. The logo, the touch icon, and the favicon each set the t+m symbol alone, where a lifted wave-crest crossbar turns the m's first stroke into a lowercase t, centered in its box.
 
-- **The title** splits the monogram at the middle of its stem span, its left half beneath the letters and its right half over them, so the left tail runs under the e, and the right crest crosses the bowl of the a. It stands the monogram on a fine horizon along the letters' foot, with the dashes and their pale glints beneath the monogram alone. The base preview card sets the title in its own tones, whereas the team's disk stamps the name in its own two with the monogram alone as its m.
-- **The logo** draws the monogram 96 units tall in Toronto, centered in a box 144 units tall, which the navigation bar sets at its logo height.
-- **The touch icon** sets it in Cararra on a square of Toronto left unrounded, since a phone rounds the corners itself.
-- **The favicon** sets it in Toronto, and in Toronto Pale under a dark color scheme.
+- **The title** keeps the bare lowercase m monogram and splits it at the middle of its stem span, its left half beneath the letters and its right half over them, so the left tail runs under the e, and the right crest crosses the bowl of the a. It stands the monogram on a fine horizon along the letters' foot, with the dashes and their pale glints beneath the monogram alone. The base preview card sets the title in its own tones, whereas the team's disk stamps the name in its own two with the monogram alone as its m.
+- **The logo** draws the t+m symbol 128 units tall, washed diagonally from Toronto Deep into Toronto and from Toronto Mid into Toronto Pale under a dark color scheme, centered in a box 144 units tall, which the navigation bar sets at its logo height.
+- **The touch icon** sets the t+m symbol in Cararra on a square of Toronto left unrounded, since a phone rounds the corners itself.
+- **The favicon** sets the t+m symbol in solid Toronto, and in Toronto Pale under a dark color scheme.
 
 ### Title Measurements
 

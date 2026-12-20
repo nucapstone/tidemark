@@ -419,10 +419,25 @@ def test_an_emblem_lists_each_color_its_fills_take_once():
     once and in alphabetical order, however many classes take one.
     """
     emblem = Emblem.model_validate(
-        LOGO | {"fills": {"g": "toronto-mid", "h": "toronto-mid", "m": "ground"}}
+        LOGO
+        | {"dark": {}, "fills": {"g": "toronto-mid", "h": "toronto-mid", "m": "ground"}}
     )
 
     assert emblem.colors == ["ground", "toronto-mid"]
+
+
+def test_an_emblem_sheet_colors_gradient_stops_when_gradient_is_set():
+    """
+    Asserts an emblem with `gradient` fills that class from `#g` and writes
+    each light and dark color as a `stop-color` rule.
+    """
+    palette = Palette.shipped()
+
+    assert palette.emblems["docs/assets/identity/logo.svg"].sheet(palette.colors) == (
+        ".m{fill:url(#g)}.s{stop-color:#5069ad}.t{stop-color:#37497b}"
+        "@media (prefers-color-scheme:dark)"
+        "{.s{stop-color:#9babd3}.t{stop-color:#7c91c4}}"
+    )
 
 
 def test_code_inside_a_coverage_mark_takes_the_marks_ink():
@@ -477,6 +492,7 @@ def test_each_description_sits_on_its_own_field():
     assert "draws" in described["Emblem"]["carries"]
     assert "named as `Palette.colors`" in described["Emblem"]["fills"]
     assert "dark color scheme" in described["Emblem"]["dark"]
+    assert "linear gradient" in described["Emblem"]["gradient"]
     assert "appears" in described["Emblem"]["surface"]
     assert "sizes it" in described["Emblem"]["size"]
     assert "smallest" in described["Sizing"]["least"]
@@ -512,15 +528,16 @@ def test_each_emblem_is_sized_along_its_side():
 def test_each_emblem_resolves_its_fills_to_the_palette_hexes():
     """
     Asserts each emblem's fills resolve to the hexes the palette holds for
-    the colors it names under either scheme, the monogram and the title's
-    streaks in Toronto beside the title's letters in Toronto Haze and its
-    glints in Toronto Pale, the touch icon's monogram in Cararra on its
-    square of Toronto, the favicon's monogram in Toronto Pale under a dark
-    scheme, and each pane's word in Toronto Deep on Cararra, turning to
-    Cararra on Toronto Night under a dark scheme.
+    the colors it names under either scheme, the logo's t+m symbol washed
+    from Toronto Deep to Toronto and from Toronto Mid to Toronto Pale under
+    a dark scheme, the title's monogram and streaks in Toronto beside its
+    letters in Toronto Haze and glints in Toronto Pale, the touch icon's t+m
+    symbol in Cararra on its square of Toronto, the favicon's t+m symbol in
+    Toronto Pale under a dark scheme, and each pane's word in Toronto Deep
+    on Cararra, turning to Cararra on Toronto Night under a dark scheme.
     """
     assert Palette.shipped().carried == {
-        "docs/assets/identity/logo.svg"  : {"#5069ad"},
+        "docs/assets/identity/logo.svg"  : {"#37497b", "#5069ad", "#7c91c4", "#9babd3"},
         **dict.fromkeys(
             PANES,
             {"#1f2a4b", "#37497b", "#5069ad", "#7c91c4", "#9babd3", "#f2f1ee"}
@@ -735,7 +752,8 @@ def test_each_color_names_the_ink_that_reads_on_it(color: str, ink: str):
         param(
             "toronto-deep",
             [
-                "deep · light", "link · light", "toronto-shown · light", "tint · light",
+                "deep · light", "link · light", "toronto-shown · light",
+                "tint · light", "logo.svg",
                 *WORDS
             ],
             id = "translucent-over-a-role"
