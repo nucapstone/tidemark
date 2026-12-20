@@ -74,6 +74,7 @@
         "katex"           : "catalog:",
         "knip"            : "6.40.0",
         "lightningcss"    : "catalog:",
+        "oxfmt"           : "0.83.0",
         "oxlint"          : "1.87.0",
         "oxlint-tsgolint" : "7.0.2005",
         "rolldown"        : "1.2.15",

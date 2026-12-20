@@ -5,7 +5,7 @@ back while closed or full, the silent host that holds none back, and the one
 pace each host takes whichever thread asks.
 """
 
-from common.services    import Answered
+from common.services    import refusal, reply
 from concurrent.futures import ThreadPoolExecutor
 from pytest             import MonkeyPatch, approx, mark, param, raises
 from requests           import HTTPError
@@ -55,8 +55,8 @@ def test_a_host_holds_back_a_request_past_the_requests_it_takes_at_once():
 @mark.parametrize(
     "error, places, strikes",
     [
-        param(Answered(status_code=503).refusal, 1, 1, id="refused"),
-        param(Answered(status_code=404).refusal, None, 0, id="refused for good")
+        param(refusal(reply(status_code=503)), 1, 1, id="refused"),
+        param(refusal(reply(status_code=404)), None, 0, id="refused for good")
     ]
 )
 def test_a_request_refused_in_flight_narrows_its_host_where_another_attempt_may_pass(
@@ -91,7 +91,7 @@ def test_a_request_gives_back_its_place_where_reading_its_refusal_raises():
         raise LookupError
 
     with raises(LookupError), pace.sending(unreadable):
-        raise Answered(status_code=429).refusal
+        raise refusal(reply(status_code=429))
 
     assert pace.held == 0
 
@@ -117,7 +117,7 @@ def test_a_refusal_halves_the_requests_a_host_takes_at_once_from_those_in_flight
     places = []
 
     for _ in range(4):
-        pace.narrowed(Answered(status_code=429).refusal)
+        pace.narrowed(refusal(reply(status_code=429)))
         places.append(pace.places)
 
     assert places == halved

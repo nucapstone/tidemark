@@ -41,6 +41,15 @@ def test_a_check_running_uv_fails_a_clone_without_a_venv(
     assert (check.ran(tmp_path).returncode, (tmp_path / ".venv").exists()) == (1, False)
 
 
+def test_hk_installs_only_where_available_and_keeps_both_caches_in_the_checkout():
+    """
+    Keeps Intel Mac installs independent of hk and both of its caches local.
+    """
+    assert MISE["tools"]["aqua:jdx/hk"]["os"] == ["linux", "macos/arm64"]
+    assert MISE["env"]["HK_CACHE_DIR"] == "{{config_root}}/.cache/hk"
+    assert MISE["env"]["HK_PKL_CACHE_DIR"] == "{{config_root}}/.cache/pkl"
+
+
 def test_jq_is_pinned_and_locked_for_each_platform_the_lockfile_records():
     """
     Pins that `.mise/config.toml` pins `jq` and that the lockfile records it

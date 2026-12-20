@@ -8,6 +8,7 @@
 #MISE   "docs/kit/**",
 #MISE   "docs/package.json",
 #MISE   "tests/site/**",
+#MISE   "!**/node_modules/**",
 #MISE   "!docs/.vitepress/.temp/**",
 #MISE   "!docs/.vitepress/dist/**"
 #MISE ]

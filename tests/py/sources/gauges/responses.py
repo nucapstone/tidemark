@@ -6,10 +6,11 @@ and the trims that keep an unchanged answer's bytes the same.
 """
 
 from common.releases import Releasing, tarred
-from common.services import Answered, Answering, taped
+from common.services import Answering, reply, taped
 from json            import loads
 from pathlib         import Path
 from pytest          import mark, param, raises
+from requests        import Response
 
 from tidemark.sources.gauges.responses import Responses
 from tidemark.sources.gauges.schemas   import CoopsFetched, CoopsRecord, ErddapVariables, UsgsLocations
@@ -61,7 +62,7 @@ def test_an_answer_settles_without_the_members_that_move(
     alike, with every other member.
     """
     first, second = (
-        record.settled(Answered(body=kept | each | {"block": kept | each}))
+        record.settled(reply(body=kept | each | {"block": kept | each}))
         for each in moved
     )
 
@@ -78,12 +79,12 @@ def test_an_information_table_settles_without_the_ranges_its_readings_move():
     columns = ["Row Type", "Variable Name", "Attribute Name", "Data Type", "Value"]
     datum   = ["attribute", "navd88_meters", "datum", "String", "NAVD88"]
 
-    def answer(high: str, flags: str = "spike flat") -> Answered:
+    def answer(high: str, flags: str = "spike flat") -> Response:
         """
         Builds the table, its water level reaching as high as `high`, its
         flags listed as `flags`.
         """
-        return Answered(
+        return reply(
             body = {
                 "kept"  : True,
                 "table" : {
@@ -117,8 +118,8 @@ def test_a_recording_writes_what_its_hosts_answered_once_its_block_ends(
     Asserts that a recording writes the manifest, the index, and the body of
     each answer from a host it names, and nothing from any other host.
     """
-    answering(CoopsFetched, Answered(content=b"table"))
-    answering(Fetched, Answered(content=b"page"))
+    answering(CoopsFetched, reply(content=b"table"))
+    answering(Fetched, reply(content=b"page"))
     responses = Responses()
 
     with responses.recording():
@@ -141,7 +142,7 @@ def test_a_recording_that_raises_leaves_the_answers_before_it(answering: Answeri
     rebuild recorded as they stand.
     """
     responses = written()
-    answering(CoopsFetched, Answered(content=b"table"))
+    answering(CoopsFetched, reply(content=b"table"))
 
     with raises(ValueError), responses.recording():
         CoopsFetched.answered(ASKED)
@@ -160,7 +161,7 @@ def test_a_replay_reads_what_a_recording_wrote(answering: Answering):
     Asserts that what a recording wrote answers the same request under
     `replaying` with no session asked.
     """
-    answering(CoopsFetched, Answered(content=b"table"))
+    answering(CoopsFetched, reply(content=b"table"))
     responses = Responses()
 
     with responses.recording():
@@ -182,7 +183,7 @@ def test_a_recording_keeps_an_answer_without_the_members_that_move(
     Asserts that a recording writes what `settled` reads of an answer rather
     than the body the service sent.
     """
-    answering(CoopsRecord, Answered(body={"id": "8418150", "stormsurge": True}))
+    answering(CoopsRecord, reply(body={"id": "8418150", "stormsurge": True}))
     responses = Responses()
 
     with responses.recording():

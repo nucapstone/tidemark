@@ -1,0 +1,9 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE hide        = true
+#MISE quiet       = true
+#MISE description = "Record the commit and whether the build is supplied by CI"
+
+# Git can advance HEAD without changing any of the site's files.
+commit=$(git rev-parse HEAD)
+mkdir -p .cache/site
+printf '%s\n' "$commit" "${SITE_BUILT:-}" > .cache/site/revision

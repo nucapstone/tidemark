@@ -17,7 +17,10 @@ on:
       - .mise/tasks/site/**
       - docs/**
       - src/tidemark/site/identity/fonts/**
+      - src/tidemark/sources/swot/manifests/**
+      - pyproject.toml
       - tests/site/**
+      - uv.lock
 
   workflow_dispatch:
 
@@ -79,10 +82,6 @@ jobs:
 
       matrix:
         include:
-          - caches  : uv
-            command : mise run repo:audit
-            name    : 🦈 Audit
-            tools   : &package-tools python uv
           - command : mise run site:lint
             name    : 🧽 Lint
           - command : mise run site:typecheck
@@ -157,7 +156,7 @@ jobs:
 
       - name : Provision the tools the summary reads
         uses : $/.github/actions/provision
-        with : { tools: *package-tools }
+        with : { tools: python uv }
 
       - name : Summarize and gate
         env  : { NEEDS: "${{ toJSON(needs) }}" }

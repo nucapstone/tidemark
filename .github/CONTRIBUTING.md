@@ -10,7 +10,7 @@
 |---|---|---|
 | Issue | GitHub Issues, labeled, in the one open milestone | The scope, and the labels the release notes sort by |
 | Branch | `N/two-or-three-terms`, cut from `main` | The commits |
-| Pull request | `[N] Title`, mirroring the issue's labels, assignee, and milestone | The review, gated by `🌊 CI` |
+| Pull request | `[N] Title`, mirroring the issue's labels, assignee, and milestone | The review, gated by `⚓ All Clear` |
 | Squash merge | `main` | One commit per pull request |
 | Release | GitHub Releases, drafted when the version bump merges, and published once its work is ready | The notes and the tag |
 
@@ -23,7 +23,7 @@
 | **Convention** | **Rule** |
 |---|---|
 | Diagnostics | `mise doctor project` runs the checks that `.mise/config.toml` declares under `[doctor.checks]`, which the table on the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page lists. A step that later needs something else from the machine, such as the geoid grid the datum transform will read, adds its own check under `[doctor.checks]` in the same pull request as the code that reads it, with a `description` saying what the check confirms and a `hint` naming what fixes a failure, and `mise run docs:render` writes both into that table. No workflow runs these checks, because a runner holds no NASA Earthdata login, and a check that reaches a live service would fail a pull request whenever that service is down |
-| Caches | Every tool writes under `.cache/<tool>/`, which is gitignored, so every cache sits under that one directory, covering `.cache/pytest`, `.cache/coverage`, `.cache/prose`, `.cache/pycache`, `.cache/hamilton`, `.cache/hatch`, and `.cache/node` for the package, and `.cache/bun`, `.cache/vitepress`, and `.cache/vitest` for the site |
+| Caches | Each checkout keeps its build and test caches under `.cache/`. Worktrees can share the package and browser downloads described below. |
 | Environment | Every command runs through its mise task or `mise x --`, and `tidemark`, `prose`, and `pytest` also run bare in a shell `mise activate` set up, each of which applies the `[env]` block, so `uv` builds `.venv` from `uv.lock` on the interpreter mise pins |
 | Data | Nothing under `data/` is committed, and no credential enters the repository, with the site's **[Data](https://tidemark.fyi/data/)** overview naming where each kind of data lands and, under **[The Data Directory](https://tidemark.fyi/data/#the-data-directory)**, what `mise run data:clean` keeps |
 | Tasks | `mise tasks` lists every task a reader runs, `mise test`, `mise cover`, and `mise format` pass further arguments to the tool they wrap (*`mise test tests/py/sources/storage/store.py -k prepare`, `mise format -- --diff`*), and `mise verify` runs every check a pull request runs |
@@ -171,11 +171,14 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 
 ## ⛵ Checks Every Pull Request Runs
 
-`mise verify` runs locally the same checks a pull request runs, one row apiece, split across `🌊 CI` for the package and `🌊 Site` for the frontend, with `🦈 Audit` in both, whereas `🪼 Clone`, which installs everything from nothing, runs in CI alone. Each workflow ends on the `⚓ All Clear` gate the branch ruleset requires, which passes only when every row of that run does. Each also carries the path filter its own rows read, so a pull request touching only the site's pages or its `docs/.vitepress/` folder, the identity page aside, starts no `🌊 CI` workflow run, and one touching nothing the site reads starts no `🌊 Site` workflow run, while every pull request still fires one of the two. A draft pull request runs no row, and marking it ready runs each workflow its paths fire once on its head, so a branch pushed several times before review is tested once. A run started while the pull request was still a draft sits in a concurrency group of its own, so it never cancels the run that marking it ready starts.
+`mise verify` runs the package and site checks locally. On every ready pull request, `🌊 Repository` runs `🖋️ Formatting` and `🦈 Audit` once. Changes to site inputs also start `🌊 Site`. Changes confined to `docs/.vitepress/`, `docs/pages/`, or `tests/site/` skip `🌊 CI`, except for rendered data, figure pages, the identity index, and `tests/site/package.json`. Those exceptions and changes elsewhere run `🌊 CI`, including the Python suite and the `🪼 Clone` check that installs everything on a fresh runner.
+
+Each workflow ends on the `⚓ All Clear` gate, which passes only when every row of that run does. A draft pull request runs no row, and marking it ready runs each applicable workflow once on its head. A draft run has its own concurrency group, so it never cancels the run that marking the pull request ready starts.
 
 | **Row** | **Local Alias** | **What It Checks** |
 |---|---|---|
 | `🪝 Lockfile` | `mise lockfile` | `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies match their manifests, each dependency in `docs/package.json`, `docs/kit/package.json`, and `tests/site/package.json` pins an exact version, and no published advisory names a version `uv.lock`, a task script's lockfile, `docs/bun.lock`, or `.mise/config.toml` pins |
+| `🖋️ Formatting` | `mise run repo:style` | Taplo validates the TOML files and oxfmt checks new and changed TypeScript files |
 | `🦈 Audit` | `mise vet` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the summary templates, the task tree, the flags that hold every install to its lockfile, and every region and file `docs:render` writes from the declaration it mirrors, each check a class under `src/tidemark/tooling/repo/` |
 | `🪻 Prose` | `mise lint` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise cover` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml`, with the HTML report attached to the run as `python-coverage` |
@@ -190,17 +193,23 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | `🪟 Served` | `mise proof` | Every mark a page in the built site carries has a rule in the sheet served beside it, that sheet sets the drawings' colors again under the dark class, no query on the reader's color scheme paints a drawing's mark, no page reaches a drawing through an image, a page carries a drawing inside the prose container the sheet sizes it in, and the built utilities and every style a page sets read each length, time, opacity, curve, and color from a declared value, a length placing or sizing a box and an opacity in a style aside |
 | `☀️ Access: Light`, `🌙 Access: Dark` | `mise axe` | `axe-core` reports no violation on any page of the built site under either color scheme, each row checking every page under the scheme it names, each violation an annotation on the page's Markdown source |
 | `🪨 Ballast` | `mise weigh` | The theme chunk, the CSS, the sheet KaTeX ships, the entry every page loads, and each page's first load each stay within the budget `docs/.vitepress/config/size-limit.ts` sets for it just above what the build weighs, brotlied, and each visual's data within the budget it sets, gzipped |
-| `⚓ All Clear` | | The gate both `🌊 CI` and `🌊 Site` end on, writing that workflow run's summary and failing when any of its rows failed |
+| `⚓ All Clear` | | The gate that writes each workflow run's summary and fails when any of its rows failed |
 
 After editing `pyproject.toml`, `.mise/config.toml`, or `docs/package.json`, run `mise relock` so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the pull request otherwise. A dependency lands in `pyproject.toml` as a bare name in its alphabetical position, since `uv.lock` carries the resolved version, whereas one lands in `docs/package.json` at an exact version, as `bun add --exact` writes it, since the `🪝 Lockfile` row names each one whose version is a range or a tag.
 
 Moving a pin to its newest release starts from `mise lift`, which prints every pin behind one, then `mise lift -- --try` lifts them all in a scratch clone and runs `mise verify` there, and `mise lift -- --write` writes the lift and relocks, as **[The Tasks](https://tidemark.fyi/reproduce/tasks#locks)** sets out.
 
+On Linux and Apple silicon Macs, run `mise x -- hk check` to check formatting or `mise x -- hk install --mise` to enable the pre-commit hook. The installed hook runs through mise so Git uses the pinned hk executable and the checkout’s hk and Pkl caches even without shell activation. On Intel Macs, run `mise run repo:style` to check formatting without hk. TypeScript changes are measured from the merge base with `origin/main`, or from `HEAD` in a checkout without that remote branch.
+
+Bun and uv reuse downloads across checkouts through their default caches. Frozen installs give each checkout its own `node_modules` and `.venv`. Each checkout also keeps its own Vitest module cache and site output. Playwright installs the pinned revision under `.cache/playwright/` by platform. Worktrees can link that directory to a shared store. A standalone clone uses the same path locally.
+
+`mise proof` checks the served pages on each run. The build runs again when a source changes, the commit advances, or a page goes missing. A CI job that downloads a built site sets `SITE_BUILT` to check its commit, file names, and file sizes before using it.
+
 The site's tools install only from `docs/bun.lock`. Every site task runs its tool from `docs/node_modules/.bin`, so a tool the lockfile lacks stops the task with an error, rather than being downloaded at its newest release, and the `🦈 Audit` row fails a task that runs `bunx` instead.
 
 Every row above but `🪼 Clone` begins by installing the pinned tools and then building the environment from `uv.lock`, which takes a few seconds on each row. GitHub Actions can keep those downloads in a cache between workflow runs, but a workflow run restores only a cache that its own branch or `main` saved. A cache saved by one pull request would therefore never be restored by another.
 
-The `🌊 Warm` workflow saves the caches on `main` instead. It runs after a merge that changes the setup action under `.github/actions/`, the workflow itself, the tool pins in `.mise/config.toml`, their checksums in `.mise/mise.lock`, or `docs/bun.lock`. Each workflow run installs the tools and the site's packages, and then saves them, beside one smaller copy of the tools for the package's rows and one for the site's. The Python packages are not cached, because uv downloads pre-built wheels about as fast as a cache restores them. Every later pull request restores only the copies its rows read, without saving anything of its own.
+The `🌊 Warm` workflow saves the caches on `main` instead. It runs after a merge that changes the setup action under `.github/actions/`, the workflow itself, the tool pins in `.mise/config.toml`, their checksums in `.mise/mise.lock`, `docs/bun.lock`, or `uv.lock`. It saves the tool subsets, Bun packages, Chromium and the wheels uv built from source. Every later pull request restores only the copies its rows read, without saving anything of its own.
 
 ---
 
