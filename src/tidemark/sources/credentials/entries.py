@@ -20,6 +20,7 @@ from tempfile         import NamedTemporaryFile
 from typing           import Self
 
 from tidemark.sources.credentials.exceptions import Unsaved
+from tidemark.sources.storage.atomic         import exchange
 
 
 class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -79,8 +80,9 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
 
                     if token.word == "machine":
                         name, start = value.word, token.start
-                case _ if not alone and (name is not None or token.word == "#"):
-                    after = text.find("\n", token.stop) + 1 or len(text)
+                case _ if token.word.startswith("#"):
+                    if not alone and (name is not None or token.word == "#"):
+                        after = text.find("\n", token.stop) + 1 or len(text)
                     if comments is not None:
                         comments.append(slice(token.start, after))
 
@@ -166,7 +168,7 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
             ):
                 raise Unsaved
             return stream.read(), (
-                info.st_dev, info.st_ino, info.st_ctime_ns, info.st_mtime_ns
+                info.st_dev, info.st_ino, info.st_ctime_ns, info.st_mtime_ns, info.st_mode
             )
 
     @staticmethod
@@ -207,6 +209,7 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
                 prefix = f"{self.path.name}."
             ) as stream:
                 staged = type(self)(path=Path(stream.name))
+                discard = True
                 try:
                     fchmod(stream.fileno(), 0o600)
                     # Parse the captured bytes even if an editor changes the source.
@@ -224,7 +227,7 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
                     if host in spans:
                         span = spans[host]
                         kept = "".join(
-                            text[item] for item in comments
+                            text[item].removesuffix("\n") + "\n" for item in comments
                             if span.start < item.start < span.stop
                         )
                         text = text[:span.start] + entry.replace(
@@ -267,9 +270,38 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
                         or not samestat(self.path.parent.lstat(), fstat(parent))
                     ):
                         raise Unsaved
-                    staged.path.replace(self.path)
+                    if before[1] is None:
+                        try:
+                            self.path.hardlink_to(staged.path)
+                        except FileExistsError as error:
+                            raise Unsaved from error
+                    else:
+                        discard = False
+                        try:
+                            exchange(self.path, staged.path)
+                        except OSError:
+                            discard = samestat(staged.path.lstat(), inode)
+                            raise
+                        try:
+                            data, identity = staged.snapshot()
+                            if (
+                                data != before[0]
+                                or identity is None
+                                or identity[:2] != before[1][:2]
+                                or identity[3:] != before[1][3:]
+                            ):
+                                raise Unsaved
+                        except BaseException:
+                            if self.path.exists(follow_symlinks=False) and samestat(
+                                self.path.lstat(), inode
+                            ):
+                                exchange(self.path, staged.path)
+                                discard = samestat(staged.path.lstat(), inode)
+                            raise
+                        discard = True
                 finally:
-                    staged.path.unlink(missing_ok=True)
+                    if discard:
+                        staged.path.unlink(missing_ok=True)
         finally:
             close(parent)
 

@@ -20,7 +20,7 @@ from tidemark.analysis.temperature.fitted import Temperature
 from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.identity.terminal      import Failure, Guide, Sheet, documented, relative
 from tidemark.sources.gauges.catalog      import Catalog
-from tidemark.sources.storage.atomic      import publication
+from tidemark.sources.storage.atomic      import publication, published
 from tidemark.sources.storage.store       import Source, Store
 from tidemark.sources.swot.origins        import Digests, Origins, Share
 from tidemark.tooling.cli.logs            import Verbose
@@ -157,7 +157,9 @@ def compare(
             Digests.staged().write()
         return 0
 
-    digests = Digests.read() if only and not check else None
+    precomputed = only is Share.TABLES and not check
+    before = Origins.inputs("compare", precomputed=precomputed) if not check else {}
+    digests = Digests.read() if precomputed else None
 
     with shown.computing() as progress:
         graph = Graph.over(progress=progress)
@@ -185,12 +187,12 @@ def compare(
         return 1
 
     if kept:
-        with publication():
+        with published(), publication():
             live.write()
             tides.write()
             held.write()
             warmed.write()
-            kept.write()
+            kept.commit("compare", before, precomputed=precomputed)
         shown.closed(
             guide = Guide(read="methods/residuals"),
             sheet = Sheet.counts(
@@ -214,11 +216,13 @@ def compare(
         )
         return 0
 
-    return shown.drifted(
-        [
-            *Comparison.shipped().drift(live),
-            *Tides.shipped().drift(tides),
-            *Accuracy.shipped().drift(held),
-            *Temperature.shipped().drift(warmed)
-        ]
-    )
+    with published():
+        recorded.confirm("compare")
+        return shown.drifted(
+            [
+                *Comparison.shipped().drift(live),
+                *Tides.shipped().drift(tides),
+                *Accuracy.shipped().drift(held),
+                *Temperature.shipped().drift(warmed)
+            ]
+        )

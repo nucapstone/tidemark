@@ -13,7 +13,7 @@ from typing   import Annotated
 
 from tidemark.analysis.pipeline.graph import Graph
 from tidemark.site.identity.terminal  import Failure, Guide, Sheet, documented, relative
-from tidemark.sources.storage.atomic  import publication
+from tidemark.sources.storage.atomic  import publication, published
 from tidemark.sources.storage.store   import Source, Store
 from tidemark.sources.swot.origins    import Origins
 from tidemark.sources.swot.schedule   import Schedule
@@ -74,8 +74,12 @@ def schedule(
     if recorded.stopped("schedule", shown, check=check):
         return 1
 
+    before = Origins.inputs("schedule") if not check else {}
     with shown.computing() as progress:
         graph = Graph.over(progress=progress)
+        kept  = None if check else recorded.kept(
+            "schedule", {(read := Schedule.parts(graph.config)): read.passes}
+        )
         live  = Schedule.computed(graph, recorded if check else None)
 
     if live.looks.is_empty():
@@ -90,9 +94,9 @@ def schedule(
         return 1
 
     if not check:
-        with publication():
+        with published(), publication():
             live.write()
-            recorded.kept("schedule", {(read := Schedule.parts()): read.passes}).write()
+            kept.commit("schedule", before)
         shown.closed(
             guide = Guide(read="methods/schedule"),
             sheet = Sheet.counts(
@@ -103,4 +107,6 @@ def schedule(
         )
         return 0
 
-    return shown.drifted(Schedule.shipped().drift(live))
+    with published():
+        recorded.confirm("schedule")
+        return shown.drifted(Schedule.shipped().drift(live))

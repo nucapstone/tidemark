@@ -47,7 +47,7 @@ from time               import time_ns
 from typing             import ClassVar, Self
 
 from tidemark.site.identity.terminal   import Item, Sheet
-from tidemark.sources.storage.atomic   import locked, publish, refreshing, version as revision
+from tidemark.sources.storage.atomic   import locked, mutation, publish, refreshing, version as revision
 from tidemark.sources.storage.releases import Pack, Seeded
 
 
@@ -1074,6 +1074,11 @@ class Snapshot[R: BaseModel](
     lists beyond the directory's records.
     """
 
+    narrowed: bool = False
+    """
+    Whether the caller deliberately selected only some files.
+    """
+
     fingerprint: Fingerprint
     """
     The fingerprint of the files `record` names, as `record` read it when
@@ -1127,6 +1132,8 @@ class Snapshot[R: BaseModel](
         narrowed snapshot.
         """
         current = self.record.fingerprint
+        if not self.narrowed and current != self.fingerprint:
+            raise RuntimeError("Stored files changed after the snapshot was taken")
         if self.fingerprint.manifest != current.manifest or any(
             current.digests.get(name) != digest
             for name, digest in self.fingerprint.digests.items()
@@ -1332,11 +1339,16 @@ class Store(BaseModel, extra="forbid"):
             ):
                 raise ValueError(f"Data root changed during cleanup: {self.root}")
 
+            from tidemark.sources.gauges.catalog import Catalog
+            from tidemark.sources.gauges.frames import KEY
+
+            catalog = Catalog.shipped().stations
+            stations = frozenset(catalog[KEY]) | frozenset(catalog["coops_id"].drop_nulls())
             owned = {*Source, "packs"} - {Source.PROVIDED}
             for name in owned.intersection(os.listdir(descriptor)):
                 if not os.path.samestat(identity, self.root.lstat()):
                     raise ValueError(f"Data root changed during cleanup: {self.root}")
-                self.remove_owned(name, descriptor)
+                self.remove_owned(name, descriptor, stations)
         finally:
             close(descriptor)
 
@@ -1405,7 +1417,7 @@ class Store(BaseModel, extra="forbid"):
         return recorded == from_json(request.manifest)
 
     @staticmethod
-    def owned(path: Path) -> bool:
+    def owned(path: Path, stations: frozenset[str] = frozenset()) -> bool:
         """
         Match outputs by their source and filename, including cached request
         bodies.
@@ -1439,6 +1451,11 @@ class Store(BaseModel, extra="forbid"):
                 return record or name in {
                     "constants.parquet", "elements.parquet", "nodes.parquet"
                 }
+            if len(folders) == 2 and folders[0] in {"predictions", "gomofs"}:
+                if folders[1] not in stations:
+                    return False
+            elif not folders or folders[0] not in stations:
+                return False
             if len(folders) == 2 and folders[0] == "predictions":
                 return record or bool(fullmatch(r"[0-9]{4}[.]parquet", name))
             if len(folders) == 2 and folders[0] == "gomofs":
@@ -1501,7 +1518,11 @@ class Store(BaseModel, extra="forbid"):
         to readers.
         """
         directory.parent.mkdir(exist_ok=True, parents=True)
-        with locked(directory.parent), Store.building(directory, request) as staged:
+        with (
+            mutation(directory),
+            locked(directory.parent),
+            Store.building(directory, request) as staged
+        ):
             yield staged
 
     @staticmethod
@@ -1533,14 +1554,20 @@ class Store(BaseModel, extra="forbid"):
             yield staged
 
     @classmethod
-    def remove_owned(cls, name: str, parent: int, folder: Path = Path()):
+    def remove_owned(
+        cls,
+        name     : str,
+        parent   : int,
+        stations : frozenset[str],
+        folder   : Path = Path()
+    ):
         """
         Walk by descriptor, leaving unknown files and generation trees
         alone.
         """
         info = os.stat(name, dir_fd=parent, follow_symlinks=False)
         if S_ISLNK(info.st_mode):
-            if not fullmatch(r"[^/]+[.][a-f0-9]{64}", os.readlink(name, dir_fd=parent)):
+            if not folder.parts or cls.owned(folder / name, stations):
                 os.unlink(name, dir_fd=parent)
         elif (
             S_ISDIR(info.st_mode)
@@ -1555,13 +1582,14 @@ class Store(BaseModel, extra="forbid"):
             try:
                 if not os.path.samestat(info, os.fstat(child)):
                     raise ValueError(f"Directory changed during cleanup: {name}")
-                for entry in os.listdir(child):
-                    cls.remove_owned(entry, child, folder / name)
-                if not os.listdir(child):
+                entries = os.listdir(child)
+                for entry in entries:
+                    cls.remove_owned(entry, child, stations, folder / name)
+                if (entries or not folder.parts) and not os.listdir(child):
                     os.rmdir(name, dir_fd=parent)
             finally:
                 close(child)
-        elif S_ISREG(info.st_mode) and folder.parts and cls.owned(folder / name):
+        elif S_ISREG(info.st_mode) and folder.parts and cls.owned(folder / name, stations):
             os.unlink(name, dir_fd=parent)
 
     @staticmethod

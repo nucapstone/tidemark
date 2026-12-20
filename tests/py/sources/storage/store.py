@@ -797,7 +797,10 @@ def test_a_snapshot_lists_the_files_it_fingerprinted_and_no_file_written_since(
     snapshot = Snapshot.of(record)
     (tmp_path / "b.nc").write_bytes(b"b")
 
-    assert snapshot.paths == [tmp_path / "a.nc"]
+    with raises(RuntimeError, match="changed"):
+        snapshot.verify()
+    narrowed = snapshot.model_copy(update={"narrowed": True})
+    assert narrowed.paths == [tmp_path / "a.nc"]
     assert snapshot.fingerprint == Fingerprint.read(
         tmp_path,
         [*Store.records(tmp_path), tmp_path / "a.nc"]

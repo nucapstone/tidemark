@@ -11,22 +11,27 @@ from pytest             import MonkeyPatch, mark, raises
 from subprocess         import PIPE, Popen
 from sys                import executable
 from threading          import Barrier
+from zoneinfo           import ZoneInfo
 
 from tidemark.sources.credentials.entries    import NetrcFile
 from tidemark.sources.credentials.exceptions import Unsaved
 from tidemark.sources.gauges.ranges          import Range
+from tidemark.sources.gauges.series          import ErddapSeries
 from tidemark.sources.services.exceptions    import Unrecorded
 from tidemark.sources.services.schemas       import Fetched
 from tidemark.sources.services.tapes         import Tape
-from tidemark.sources.storage                import store
-from tidemark.sources.storage.atomic         import publication
+from tidemark.sources.storage                import atomic, store
+from tidemark.sources.storage.atomic         import publication, published, refreshing
 from tidemark.sources.storage.exceptions     import Unseeded
 from tidemark.sources.storage.oci            import OciLayout
-from tidemark.sources.storage.releases       import Asset, Release, TarPiece
+from tidemark.sources.storage.releases       import Asset, Pack, Release, TarPiece
 from tidemark.sources.storage.store          import Evidence, Fingerprint, Replacement, Replacements, Request, Source
-from tidemark.sources.storage.store          import Store
+from tidemark.sources.storage.store          import Snapshot, Store
+from tidemark.sources.swot.origins           import Origins
 from tidemark.tooling.cli.clean              import clean
 from tidemark.tooling.repo import replays
+
+pytestmark = mark.reads()
 
 
 @mark.parametrize("entry", ["cli", "store"])
@@ -134,7 +139,22 @@ def test_cleanup_skips_generations_and_unowned_files(data: Store):
     assert (folder / "user.parquet").exists()
     assert (folder / "private.nc").exists()
     assert personal.exists()
-    assert not (folder / "external").is_symlink()
+    assert (folder / "external").is_symlink()
+
+
+def test_personal_gauge_files_survive_cleanup(data: Store):
+    """
+    Familiar filenames alone cannot establish that a folder holds a gauge.
+    """
+    notes = data.directory(Source.GAUGES) / "notes"
+    (notes / "air").mkdir(parents=True)
+    files = [notes / name for name in (
+        "manifest.json", "means.parquet", "air/revisions.json"
+    )]
+    for path in files:
+        path.touch()
+    data.clean(yes=True)
+    assert all(path.is_file() for path in files)
 
 
 def test_concurrent_refresh_preserves_the_first_commit(tmp_path: Path):
@@ -148,6 +168,66 @@ def test_concurrent_refresh_preserves_the_first_commit(tmp_path: Path):
         with Store.refresh(root, Request()) as newer:
             (newer / "value").write_bytes(b"newer")
     assert (root / "value").read_bytes() == b"newer"
+
+
+def test_nested_seed_stops_a_stale_refresh(data: Store):
+    """
+    Replacing a grandchild must invalidate the outer copy.
+    """
+    root = data.directory(Source.SWOT)
+    expert = root / "l2" / "expert"
+    Store.prepare(expert, Request())
+    with raises(RuntimeError, match="changed"), refreshing(root):
+        with Store.refresh(expert, Request()) as staged:
+            (staged / "new.nc").touch()
+    assert (expert / "new.nc").exists()
+
+
+def test_override_changes_the_key_but_stays_private(data: Store):
+    """
+    Include every gauge input in the cache while keeping overrides private.
+    """
+    series = ErddapSeries(station="Hohonu_tide_Bath_ME")
+    file = series.provided.path
+    original = Snapshot.of(series)
+    file.parent.mkdir(parents=True)
+    file.write_bytes(b"first")
+    with raises(RuntimeError, match="changed"):
+        original.verify()
+    changed = Snapshot.of(series)
+    file.write_bytes(b"other")
+    with raises(RuntimeError, match="changed"):
+        changed.verify()
+    assert file not in series.files
+
+
+def test_gauge_fetch_returns_the_committed_directory(
+    data        : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    A ledger link must still resolve after the temporary directory closes.
+    """
+    series = ErddapSeries(station="Hohonu_tide_Bath_ME")
+    monkeypatch.setattr(
+        ErddapSeries, "refreshed_ranges",
+        lambda self, refresh: self.counted(0, new=0, revised=0)
+    )
+    result = series.fetch()
+    assert result.directory == series.directory
+    assert result.directory.is_dir()
+
+
+def test_wrong_pack_cannot_satisfy_an_inventory(tmp_path: Path):
+    """
+    One extracted file counts only for the source and pack that own it.
+    """
+    folder = tmp_path / "swot" / "l2" / "expert"
+    folder.mkdir(parents=True)
+    (folder / "pass.nc").touch()
+    Pack.SWOT_EXPERT.validate_inventory(tmp_path)
+    with raises(Unseeded, match="pass.nc"):
+        Pack.SWOT_UNSMOOTHED.validate_inventory(tmp_path)
 
 
 def test_concurrent_revision_merges(tmp_path: Path):
@@ -259,6 +339,62 @@ def test_interrupted_table_publication_rolls_back(
         stage(table).write_bytes(b"new")
         stage(record).write_bytes(b"new")
     assert table.read_bytes() == record.read_bytes() == b"before"
+
+
+def test_reader_recovers_an_unfinished_publication(
+    data        : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Leave an installed file and an intact journal with no in-process undo.
+    The next reader must restore both destinations before reading either.
+    """
+    table, record = data.root / "table.parquet", data.root / "parts.json"
+    table.write_bytes(b"old")
+    record.write_bytes(b"old")
+    replace = Path.replace
+
+    def stop(path: Path, target: Path) -> Path:
+        if target == record:
+            raise KeyboardInterrupt
+        return replace(path, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "replace", stop)
+        patch.setattr(atomic, "recover", lambda journal: None)
+        with raises(KeyboardInterrupt), publication() as stage:
+            stage(table).write_bytes(b"new")
+            stage(record).write_bytes(b"new")
+    assert table.read_bytes() == b"new"
+    with published() as journal:
+        assert not journal.exists()
+        assert table.read_bytes() == record.read_bytes() == b"old"
+
+
+def test_changed_inputs_and_concurrent_provenance(
+    data        : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Preserve other sections committed since capture and reject a new pass.
+    """
+    monkeypatch.setattr(
+        Origins, "destination", classmethod(lambda cls: data.root / "parts.json")
+    )
+    fingerprint = Fingerprint(digests={}, manifest=None)
+    before = Origins.inputs("schedule")
+    first = Origins(schedule={"l2/expert": fingerprint})
+    Origins(compare={"swot/l2/expert": fingerprint}).write()
+    with published(), publication():
+        first.commit("schedule", before)
+    recorded = Origins.shipped()
+    assert recorded.schedule == first.schedule
+    assert recorded.compare == {"swot/l2/expert": fingerprint}
+    expert = data.root / "swot" / "l2" / "expert"
+    expert.mkdir(parents=True)
+    (expert / "new.nc").touch()
+    with raises(RuntimeError, match="changed"), published(), publication():
+        first.commit("schedule", before)
 
 
 def test_intervening_edit_wins(tmp_path: Path):
@@ -397,7 +533,7 @@ def test_failed_netrc_commit_never_touches_the_original(
     if failure == "sync":
         monkeypatch.setattr(entries, "fsync", failed)
     elif failure == "replace":
-        monkeypatch.setattr(Path, "replace", failed)
+        monkeypatch.setattr(entries, "exchange", failed)
     else:
         monkeypatch.setattr(entries, "NamedTemporaryFile", short)
 
@@ -436,6 +572,31 @@ def test_stopped_tape_and_table_commit_restores_both(
         stage(table).write_bytes(b"next")
     assert original.read_bytes() == b"{}"
     assert table.read_bytes() == b"previous"
+
+
+def test_tape_rejects_a_swap_after_loading_the_index(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    An unchanged address must not silently serve a different generation.
+    """
+    directory = tmp_path / "tape"
+    address = "https://example.test/"
+    tape = Tape(directory=directory, kinds={address: "text"}, bodies={address: b"one"})
+    tape.write()
+    read = Path.read_bytes
+
+    def swap(path: Path) -> bytes:
+        result = read(path)
+        if path == directory / Tape.index:
+            with refreshing(directory) as staged:
+                (staged / tape.body(address).name).write_bytes(b"two")
+        return result
+
+    monkeypatch.setattr(Path, "read_bytes", swap)
+    with raises(Unrecorded):
+        Tape.played(directory)
 
 
 def test_tape_lacking_a_body_cannot_be_replayed(tmp_path: Path):
@@ -490,3 +651,67 @@ def test_utc_interval_round_trip():
     later = Range(start=first.end, end=first.end + timedelta(microseconds=1))
     assert first.name != later.name
     assert Range.from_path(Path(first.name)) == first
+
+
+def test_generated_instants_and_repeated_hours(monkeypatch: MonkeyPatch):
+    """
+    Two revisions in one second and both folds of one hour stay distinct.
+    """
+    from tidemark.sources.gauges import ranges
+
+    ticks = iter([1, 2])
+
+    class Clock(datetime):
+
+        @classmethod
+        def now(cls, tz: object = None) -> datetime:
+            return datetime(2026, 1, 1, microsecond=next(ticks), tzinfo=tz)
+
+    monkeypatch.setattr(ranges, "datetime", Clock)
+    first = Range(start=Range.now(), end=Range.now())
+    local = datetime(2026, 11, 1, 1, 30, tzinfo=ZoneInfo("America/New_York"))
+    fold = Range(start=local, end=local.replace(fold=1))
+    for interval in (first, fold):
+        assert Range.from_path(Path(interval.name)) == interval
+
+
+def test_blank_line_before_netrc_comment(tmp_path: Path):
+    """
+    Keep comment tokens even across blank lines inside the entry.
+    """
+    file = NetrcFile(path=tmp_path / ".netrc")
+    file.path.write_text("machine example\n\n#tag\nlogin old password x\n")
+    file.save("example", "new", "secret")
+    assert "#tag\n" in file.path.read_text()
+    assert file.held("example") == ("new", "secret")
+
+
+@mark.parametrize("exists", [True, False])
+def test_edit_at_netrc_installation(
+    exists      : bool,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Write between the final snapshot and the namespace operation.
+    """
+    file = NetrcFile(path=tmp_path / ".netrc")
+    if exists:
+        file.path.write_bytes(b"# initial\n")
+    snapshot = NetrcFile.snapshot
+    calls = 0
+
+    def racing(self: NetrcFile, *, private: bool = False):
+        nonlocal calls
+
+        result = snapshot(self, private=private)
+        if self == file:
+            calls += 1
+            if calls == 2:
+                file.path.write_bytes(b"# intervening\n")
+        return result
+
+    monkeypatch.setattr(NetrcFile, "snapshot", racing)
+    with raises(Unsaved):
+        file.save("example", "new", "secret")
+    assert file.path.read_bytes() == b"# intervening\n"

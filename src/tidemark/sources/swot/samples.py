@@ -683,6 +683,7 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         stems = {Path(name).stem for name in parts}
 
         return Snapshot(
+            narrowed    = True,
             fingerprint = Fingerprint.read(
                 self.folder(),
                 [

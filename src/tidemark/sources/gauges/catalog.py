@@ -39,7 +39,7 @@ from tidemark.sources.gauges.schemas import (
 )
 from tidemark.sources.gauges.series  import CoopsSeries, ErddapSeries, Series, UsgsSeries
 from tidemark.sources.gauges.vendors import Vendor
-from tidemark.sources.storage.atomic import publication
+from tidemark.sources.storage.atomic import publication, published
 
 type Read = Callable[[], tuple[dict[str, object], list[Notice]]]
 LIVE      = "_live"
@@ -601,6 +601,7 @@ class Catalog(BaseModel, extra="forbid"):
         ]
 
     @classmethod
+    @published()
     def shipped(cls) -> Self:
         """
         Reads the table the package ships, indexed by `station`, which holds

@@ -14,7 +14,7 @@ from typing              import Self, get_args
 from tidemark.analysis.pipeline.graph import Graph
 from tidemark.site.identity.terminal  import Item, Sheet
 from tidemark.sources.gauges.frames   import TableSchema
-from tidemark.sources.storage.atomic  import publication
+from tidemark.sources.storage.atomic  import publication, published
 
 
 class Tables(BaseModel, extra="forbid"):
@@ -112,6 +112,7 @@ class Tables(BaseModel, extra="forbid"):
         }
 
     @classmethod
+    @published()
     def shipped(cls) -> Self:
         """
         Reads every table the package ships.

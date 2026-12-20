@@ -6,14 +6,16 @@ this command.
 """
 
 from functools import partial
+from pathlib   import Path
 from pydantic  import ValidationError
+from tempfile  import TemporaryDirectory
 
 from tidemark.site.identity.terminal      import Guide, Sheet, Unit
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.harmonics    import Harmonics
 from tidemark.sources.gauges.responses    import Responses
 from tidemark.sources.services.exceptions import Unrecorded
-from tidemark.sources.storage.atomic      import publication
+from tidemark.sources.storage.atomic      import publication, published
 from tidemark.sources.swot.origins        import Origins
 from tidemark.tooling.cli.fetch           import seeding
 from tidemark.tooling.cli.screen          import screen
@@ -71,6 +73,7 @@ def catalog(*, check: bool = False) -> int:
     """
     shown = screen()
 
+    before = Origins.inputs("catalog")
     try:
         shipped = Catalog.shipped()
     except ValidationError as refused:
@@ -104,22 +107,29 @@ def catalog(*, check: bool = False) -> int:
             return 1
 
         shown.noted(live.notices)
-        return shown.drifted(
-            [*shipped.drift(live), *Harmonics.shipped().drift(harmonics)]
-        )
+        with published():
+            recorded.confirm("catalog")
+            return shown.drifted(
+                [*shipped.drift(live), *Harmonics.shipped().drift(harmonics)]
+            )
 
-    with publication() as stage:
+    directory = responses.directory
+    directory.parent.mkdir(exist_ok=True, parents=True)
+    with TemporaryDirectory(dir=directory.parent, prefix=".catalog.") as folder:
         candidate = responses.model_copy(
-            update = {"directory": stage(responses.directory)}
+            update = {"directory": Path(folder, directory.name)}
         )
         with candidate.recording():
             live      = Catalog.assembled(shipped, track=track)
             harmonics = Harmonics.assembled(live.coops)
 
         shown.noted(live.notices)
-        live.write()
-        harmonics.write()
-        recorded.kept("catalog", {candidate: candidate.files}).write()
+        kept = recorded.kept("catalog", {candidate: candidate.files})
+        with published(), publication() as stage:
+            candidate.directory.rename(stage(directory))
+            live.write()
+            harmonics.write()
+            kept.commit("catalog", before)
     shown.closed(
         guide = Guide(read="data/stations"),
         sheet = Sheet.tables([*live.ledger.items, *harmonics.ledger.items]),

@@ -647,9 +647,19 @@ class Series(BaseModel, extra="forbid", frozen=True):
     @property
     def fingerprint(self) -> Fingerprint:
         """
-        Reads the fingerprint of `files`, as `Fingerprint.read` reads it.
+        Include stakeholder readings in the analysis key alone. Release
+        archives continue to take their inventory from `files`.
         """
-        return Fingerprint.read(self.directory, self.files)
+        public = Fingerprint.read(self.directory, self.files)
+        path   = self.provided.path
+        if not path.is_file():
+            return public
+        private = Fingerprint.read(path.parent, [path])
+        return public.model_copy(
+            update = {"digests": frozendict(
+                {**public.digests, "provided/" + path.name: private.digests[path.name]}
+            )}
+        )
 
     @property
     def pinnable(self) -> LazyFrame:
@@ -1136,7 +1146,8 @@ class ErddapSeries(Series):
                        information table names do not explain.
         """
         with refreshing(self.directory) as staged:
-            return self.staging(staged).refreshed_ranges(refresh)
+            result = self.staging(staged).refreshed_ranges(refresh)
+        return result.model_copy(update={"directory": self.directory})
 
     def refreshed(
         self,
@@ -1680,7 +1691,8 @@ class CoopsSeries(RequestedSeries):
                        `CoopsLevels.table` sets out.
         """
         with refreshing(self.directory) as staged:
-            return self.staging(staged).save_months(months, track)
+            result = self.staging(staged).save_months(months, track)
+        return result.model_copy(update={"directory": self.directory})
 
     def save_months(
         self,
@@ -1878,7 +1890,8 @@ class UsgsSeries(RequestedSeries):
                           on a datum other than NAVD 88.
         """
         with refreshing(self.directory) as staged:
-            return self.staging(staged).refreshed_ranges(refresh)
+            result = self.staging(staged).refreshed_ranges(refresh)
+        return result.model_copy(update={"directory": self.directory})
 
     def modified(self, last: datetime | None, newest: datetime, now: datetime) -> Fetch:
         """

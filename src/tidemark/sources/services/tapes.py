@@ -20,7 +20,7 @@ from urllib.parse      import urlsplit
 from urllib3           import HTTPResponse
 
 from tidemark.sources.services.exceptions import Unrecorded
-from tidemark.sources.storage.atomic      import refreshing
+from tidemark.sources.storage.atomic      import refreshing, published
 
 
 class Tape(BaseModel, extra="forbid", use_attribute_docstrings=True):
@@ -93,12 +93,14 @@ class Tape(BaseModel, extra="forbid", use_attribute_docstrings=True):
         )
 
     @classmethod
+    @published()
     def played(cls, directory: Path) -> Self:
         """
         Opens the tape `directory` holds for replaying, with no answer at
         all where it holds no index.
         """
-        index = directory / cls.index
+        before = directory.stat() if directory.exists() else None
+        index  = directory / cls.index
 
         tape = cls(
             directory = directory,
@@ -110,6 +112,9 @@ class Tape(BaseModel, extra="forbid", use_attribute_docstrings=True):
                 tape.bodies[address] = tape.body(address).read_bytes()
             except OSError as error:
                 raise Unrecorded(address) from error
+        after = directory.stat() if directory.exists() else None
+        if before != after:
+            raise Unrecorded(str(directory))
         return tape
 
     def record(

@@ -16,7 +16,7 @@ from tidemark.analysis.matchup.findings import Findings
 from tidemark.analysis.pipeline.graph   import Graph
 from tidemark.site.identity.terminal    import Failure, Guide, Sheet, documented, relative
 from tidemark.sources.gauges.catalog    import Catalog
-from tidemark.sources.storage.atomic    import publication
+from tidemark.sources.storage.atomic    import publication, published
 from tidemark.sources.storage.store     import Source, Store
 from tidemark.sources.swot.origins      import Digests, Origins, Share
 from tidemark.tooling.cli.logs          import Verbose
@@ -105,7 +105,9 @@ def measure(
             Digests.staged().write()
         return 0
 
-    digests = Digests.read() if only and not check else None
+    precomputed = only is Share.TABLES and not check
+    before = Origins.inputs("measure", precomputed=precomputed) if not check else {}
+    digests = Digests.read() if precomputed else None
 
     with shown.computing() as progress:
         graph = Graph.over(progress=progress)
@@ -133,9 +135,9 @@ def measure(
         return 1
 
     if kept:
-        with publication():
+        with published(), publication():
             live.write()
-            kept.write()
+            kept.commit("measure", before, precomputed=precomputed)
         shown.closed(
             guide = Guide(read="findings/"),
             sheet = Sheet.counts(
@@ -146,4 +148,6 @@ def measure(
         )
         return 0
 
-    return shown.drifted(Findings.shipped().drift(live))
+    with published():
+        recorded.confirm("measure")
+        return shown.drifted(Findings.shipped().drift(live))

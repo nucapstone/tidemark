@@ -458,7 +458,28 @@ def test_a_second_pack_adds_only_to_a_part_that_needs_it(
 
     assert invoke("pack").code == 0
     assert invoke("pack").code == 0
-    assert added == [[further]]
+    assert [[path.name for path in batch] for batch in added] == [[further.name]]
+    assert added[0][0] != further
+
+
+def test_interrupted_derivation_preserves_the_live_parts(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    A failure after writing a part must leave the active generation intact.
+    """
+    live = AvisoSubset.over().directory / PART
+    original = live.read_bytes()
+
+    def interrupted(self: AvisoSubset, coast: object, cores: object, paths: list[Path]):
+        paths[0].write_bytes(b"incomplete")
+        raise RuntimeError("interrupted derivation")
+
+    monkeypatch.setattr(AvisoSubset, "derive", interrupted)
+    with raises(RuntimeError, match="interrupted derivation"):
+        invoke("pack")
+    assert live.read_bytes() == original
 
 
 def test_a_second_pack_keeps_every_tar_as_it_stands(filled: Store):

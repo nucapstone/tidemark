@@ -30,7 +30,7 @@ from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.gauges.responses import Responses
 from tidemark.sources.gauges.series    import GaugeSeries, Series
 from tidemark.sources.services.tapes   import Tape
-from tidemark.sources.storage.atomic   import publication
+from tidemark.sources.storage.atomic   import inventory, publication, published
 from tidemark.sources.storage.releases import Pack
 from tidemark.sources.storage.store    import Fingerprint, Pinned, Source, Store
 from tidemark.sources.swot.samples     import Samples
@@ -365,6 +365,7 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             ("swot/l2/unsmoothed/", Pack.SWOT_UNSMOOTHED),
             ("swot/l3/unsmoothed/", Pack.SWOT_L3_UNSMOOTHED),
             ("gauges/catalog/", Pack.CATALOG),
+            ("gauges/noaa/", Pack.COOPS),
             ("gauges/predictions/", Pack.COOPS_PREDICTIONS),
             ("coast/", Pack.COAST),
             ("geoid/", Pack.GEOID),
@@ -379,7 +380,10 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             return Pack.USGS
         if path.startswith("gauges/"):
             folder = path.removeprefix("gauges/").split("/", 1)[0]
-            return Pack.COOPS if folder.isdigit() else Pack.ERDDAP
+            if folder.isdigit():
+                return Pack.COOPS
+            if "_tide_" in folder:
+                return Pack.ERDDAP
 
         return None
 
@@ -779,6 +783,7 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         ]
 
     @classmethod
+    @published()
     def shipped(cls) -> Self:
         """
         Reads the record the package ships, or an empty one where it ships
@@ -915,6 +920,66 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 if unstaged else []
             )
         ]
+
+    def confirm(self, command: Command):
+        """
+        Check a multi-table read against the provenance it started with.
+        The caller holds the publication lock through the last table read.
+        """
+        latest = self.shipped()
+        if (
+            getattr(self, command) != getattr(latest, command)
+            or self.velocities.get(command) != latest.velocities.get(command)
+            or self.catalog != latest.catalog
+        ):
+            raise RuntimeError(f"Published inputs changed while checking {command}")
+
+    @staticmethod
+    @published()
+    def inputs(
+        command: Command, *, precomputed: bool = False
+    ) -> dict[Path, tuple[int, ...]]:
+        """
+        Capture the inputs before pinning and computing. Samples are
+        derived during computation and checked against their parts there.
+        """
+        store = Store()
+        roots = [Catalog.destination()]
+        if precomputed:
+            roots.extend((Digests.path(), Samples.folder()))
+        if command != "catalog":
+            roots.append(store.directory(Source.SWOT) / "l2")
+        if command in {"compare", "measure"}:
+            roots.append(store.directory(Source.SWOT) / "l3")
+            roots.extend(
+                store.directory(source) for source in Source if source != Source.SWOT
+            )
+        return {
+            path: stamp for root in roots for path, stamp in inventory(root).items()
+        }
+
+    def commit(
+        self,
+        command     : Command,
+        before      : dict[Path, tuple[int, ...]],
+        *,
+        precomputed : bool = False
+    ):
+        """
+        Reject a changed input and merge just this command into the latest
+        record while the caller holds the publication lock.
+        """
+        if before != self.inputs(command, precomputed=precomputed):
+            raise RuntimeError(f"Inputs changed while computing {command}")
+        latest = self.shipped()
+        velocities = dict(latest.velocities)
+        velocities.pop(command, None)
+        if command in self.velocities:
+            velocities[command] = self.velocities[command]
+        latest.model_copy(update={
+            command: getattr(self, command),
+            "velocities": frozendict(velocities)
+        }).write()
 
     def write(self):
         """

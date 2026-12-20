@@ -222,10 +222,9 @@ class Range(BaseModel, extra="forbid", frozen=True):
     @staticmethod
     def now() -> datetime:
         """
-        Reads the current instant in UTC to the second, the precision a
-        range's name records it to.
+        Reads the current instant in UTC at the clock's full precision.
         """
-        return datetime.now(UTC).replace(microsecond=0)
+        return datetime.now(UTC)
 
     @classmethod
     def over(cls, span: Days) -> Self:

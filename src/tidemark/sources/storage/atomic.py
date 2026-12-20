@@ -8,11 +8,13 @@ from contextlib      import ExitStack, contextmanager
 from contextvars     import ContextVar
 from ctypes          import CDLL, get_errno
 from fcntl           import LOCK_EX, flock
+from json            import dumps, loads
+from os              import fsync
 from os              import O_DIRECTORY, O_NOFOLLOW, O_RDONLY, close, fsencode, open as os_open, stat_result, strerror
 from pathlib         import Path
-from shutil          import copytree
+from shutil          import copytree, rmtree
 from sys             import platform
-from tempfile        import TemporaryDirectory
+from tempfile        import NamedTemporaryFile, TemporaryDirectory, mkdtemp
 from threading       import local
 
 type Stage = Callable[[Path], Path]
@@ -50,6 +52,13 @@ def publish(live: Path, staged: Path):
         return
     if not live.is_dir(follow_symlinks=False):
         raise ValueError(f"Refusing to replace {live}")
+    exchange(live, staged)
+
+
+def exchange(live: Path, staged: Path):
+    """
+    Swap two existing names without discarding the displaced entry.
+    """
     libc = CDLL(None, use_errno=True)
     if platform == "darwin":
         # RENAME_SWAP
@@ -71,6 +80,32 @@ def version(info: stat_result | None) -> tuple[int, ...] | None:
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
+def inventory(directory: Path) -> dict[Path, tuple[int, ...]]:
+    """
+    Capture revisions below a directory, including nested replacements.
+    """
+    if not directory.exists(follow_symlinks=False):
+        return {}
+    return {
+        path: version(path.lstat())
+        for path in (directory, *directory.rglob("*"))
+    }
+
+
+@contextmanager
+def mutation(directory: Path) -> Iterator[None]:
+    """
+    Satellite seeds, samples, and whole-tree refreshes share the stable
+    parent of the satellite tree, even when a level is exchanged.
+    """
+    for root in (directory, *directory.parents):
+        if root.name == "swot" and root.parent.name == "data":
+            with locked(root.parent):
+                yield
+            return
+    yield
+
+
 @contextmanager
 def refreshing(
     directory : Path,
@@ -82,14 +117,14 @@ def refreshing(
     committing.
     """
     directory.parent.mkdir(exist_ok=True, parents=True)
-    with TemporaryDirectory(
+    with mutation(directory), TemporaryDirectory(
         dir    = directory.parent,
         prefix = f".{directory.name}."
     ) as staging:
         staged = Path(staging, directory.name)
         if directory.is_symlink():
             raise ValueError(f"Refusing to refresh linked directory {directory}")
-        before = directory.stat() if directory.exists() else None
+        before = inventory(directory)
         if before and (keep() if callable(keep) else keep):
             copytree(directory, staged, symlinks=True)
             for path in staged.rglob("*"):
@@ -102,10 +137,7 @@ def refreshing(
             staged.mkdir()
         yield staged
         with locked(directory.parent):
-            after = (
-                directory.lstat() if directory.exists(follow_symlinks=False) else None
-            )
-            if version(before) != version(after):
+            if before != inventory(directory):
                 raise RuntimeError(f"{directory} changed during refresh")
             publish(directory, staged)
 
@@ -113,52 +145,113 @@ def refreshing(
 PENDING = ContextVar[Stage | None]("publication", default=None)
 
 
+def recover(journal: Path):
+    """
+    Roll back only installed candidates. A second interruption can resume
+    from the same journal because each restored inode differs from its
+    candidate. Keep the backups until every destination is restored.
+    """
+    if not journal.is_file():
+        return
+    entries = loads(journal.read_bytes())
+    for name, folder, device, inode, existed in reversed(entries):
+        path      = Path(name)
+        candidate = Path(folder, path.name)
+        if candidate.parent.parent != path.parent or not candidate.parent.name.startswith(
+            f".{path.name}."
+        ):
+            raise ValueError(f"Invalid publication backup for {path}")
+        if not path.exists(follow_symlinks=False):
+            continue
+        info = path.lstat()
+        if (info.st_dev, info.st_ino) != (device, inode):
+            continue
+        if not existed:
+            path.rename(candidate)
+        elif path.is_dir(follow_symlinks=False):
+            exchange(path, candidate)
+        else:
+            candidate.with_name("previous").rename(path)
+    journal.unlink()
+
+
+@contextmanager
+def published() -> Iterator[Path]:
+    """
+    Serialize readers with commits across the checkout's tables, manifests,
+    and recordings. Repair an interrupted commit before exposing any file.
+    """
+    from tidemark.sources.storage.store import Store
+
+    journal = Store.cache("publications") / "pending.json"
+    with locked(Store.repository()):
+        recover(journal)
+        yield journal
+
+
 @contextmanager
 def publication() -> Iterator[Stage]:
     """
-    Stage all tables and provenance before installing any. Restore prior
-    files on a failed commit.
+    Record all undo information before the first install. Removing the
+    journal commits the complete set to readers holding the same lock.
     """
     if current := PENDING.get():
         yield current
         return
 
     files: dict[Path, Path] = {}
-    with ExitStack() as stack:
-        def stage(path: Path) -> Path:
-            """
-            Place a private candidate on the same filesystem as its
-            destination.
-            """
-            path.parent.mkdir(exist_ok=True, parents=True)
-            folder = stack.enter_context(
-                TemporaryDirectory(dir=path.parent, prefix=f".{path.name}.")
-            )
-            files[path] = Path(folder, path.name)
-            return files[path]
 
+    def stage(path: Path) -> Path:
+        path = path.absolute()
+        if path not in files:
+            path.parent.mkdir(exist_ok=True, parents=True)
+            folder = mkdtemp(dir=path.parent, prefix=f".{path.name}.")
+            files[path] = Path(folder, path.name)
+        return files[path]
+
+    pending = False
+    try:
         with PENDING.set(stage):
             yield stage
+        if not files:
+            return
 
-        for directory in sorted({path.parent for path in files}):
-            stack.enter_context(locked(directory))
+        with published() as journal, ExitStack() as stack:
+            for directory in sorted({path.parent for path in files}):
+                stack.enter_context(locked(directory))
 
-        with ExitStack() as rollback:
+            entries = []
             for path, candidate in files.items():
-                if candidate.is_dir(follow_symlinks=False):
-                    publish(path, candidate)
-                    if candidate.exists(follow_symlinks=False):
-                        rollback.callback(publish, path, candidate)
-                    else:
-                        rollback.callback(path.replace, candidate)
-                    continue
-                if path.exists(follow_symlinks=False):
+                info = candidate.lstat()
+                exists = path.exists(follow_symlinks=False)
+                if exists and not candidate.is_dir(follow_symlinks=False):
                     if not path.is_file(follow_symlinks=False):
                         raise ValueError(f"Refusing to replace {path}")
-                    backup = candidate.with_name("previous")
-                    backup.hardlink_to(path)
-                    rollback.callback(backup.replace, path)
-                else:
-                    rollback.callback(path.unlink, missing_ok=True)
-                candidate.replace(path)
-            rollback.pop_all()
+                    candidate.with_name("previous").hardlink_to(path)
+                entries.append((
+                    str(path), str(candidate.parent), info.st_dev, info.st_ino, exists
+                ))
+
+            journal.parent.mkdir(exist_ok=True, parents=True)
+            pending = True
+            try:
+                with NamedTemporaryFile(dir=journal.parent, delete=False) as stream:
+                    stream.write(dumps(entries).encode())
+                    stream.flush()
+                    fsync(stream.fileno())
+                    Path(stream.name).replace(journal)
+                for path, candidate in files.items():
+                    if candidate.is_dir(follow_symlinks=False):
+                        publish(path, candidate)
+                    else:
+                        candidate.replace(path)
+                journal.unlink()
+            except BaseException:
+                recover(journal)
+                raise
+            finally:
+                pending = journal.exists()
+    finally:
+        if not pending:
+            for candidate in files.values():
+                rmtree(candidate.parent)
