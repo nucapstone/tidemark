@@ -304,6 +304,14 @@ def test_a_replay_keeps_the_preview_cards_of_its_tag_beside_the_checkout(
     }
 
 
+@mark.usefixtures("data")
+def test_replay_shares_the_bun_downloads_that_1_5_0_keeps_in_the_clone():
+    """
+    The 1.5.0 checkout still overrides Bun's default cache directory.
+    """
+    assert Replay(tag="1.5.0").caches["bun"] == Store.repository() / ".cache" / "bun"
+
+
 @mark.parametrize("tag", ["1.1.0", ""], ids=["tag", "working tree"])
 def test_each_step_reads_the_replay_its_task_set_off_the_environment(
     monkeypatch : MonkeyPatch,

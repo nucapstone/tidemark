@@ -77,7 +77,7 @@ describe('the formulas a page writes between dollar signs', () => {
 
   it.each([
     {
-      scripts: [`<script>\nimport formulas from '${FORMULAS}'\nformulas("test.md")\n</script>`],
+      scripts: [`<script>\nimport formulas from '${FORMULAS}'\nawait formulas("test.md")\n</script>`],
       says: 'registers the sheet on a page setting one',
       words: 'A pass gives $h + d = z$.'
     },

@@ -33,9 +33,9 @@ def downloads(checkout: Path) -> dict[str, Path]:
     )}
 
 
-def test_chromium_repairs_a_missing_binary_and_ignores_other_revisions(tmp_path: Path):
+def test_chromium_reuses_only_the_expected_healthy_binary(tmp_path: Path):
     """
-    Simulates a browser update, a warm cache and a partial installation.
+    Simulates a browser update, a warm cache, and damaged installations.
     """
     executable = tmp_path / "node_modules/.bin/playwright"
     executable.parent.mkdir(parents=True)
@@ -43,16 +43,24 @@ def test_chromium_repairs_a_missing_binary_and_ignores_other_revisions(tmp_path:
         "#!/bin/sh\n"
         'target="$PLAYWRIGHT_BROWSERS_PATH/chromium_headless_shell-$REVISION"\n'
         'case "$*" in\n'
-        '  *--dry-run*) echo "  Install location:   $target"; exit 0;;\n'
+        "  *--dry-run*)\n"
+        '    echo "Chrome Headless Shell 1.2.3.4 (playwright chromium-headless-shell v$REVISION)"\n'
+        '    echo "  Install location:   $target"\n'
+        '    echo "  Download url:    https://example.org/chrome-headless-shell-linux64.zip"\n'
+        "    exit 0;;\n"
         '  *--force*) echo "$REVISION" >> installs;;\n'
         "  *) exit 1;;\n"
         "esac\n"
-        'mkdir -p "$target/bin"\n'
-        'touch "$target/INSTALLATION_COMPLETE" "$target/bin/chrome-headless-shell"\n'
-        'chmod +x "$target/bin/chrome-headless-shell"\n'
+        'folder="$target/chrome-headless-shell-linux64"\n'
+        'mkdir -p "$folder"\n'
+        'touch "$target/INSTALLATION_COMPLETE"\n'
+        "printf '%s\\n' '#!/bin/sh' 'test \"$1\" = --version && echo Chromium 1.2.3.4' "
+        '> "$folder/chrome-headless-shell"\n'
+        'chmod +x "$folder/chrome-headless-shell"\n'
     )
     executable.chmod(0o755)
-    for revision in ("1", "2", "2", "2"):
+
+    def ensure(revision: str):
         run(
             [ROOT / ".mise/tasks/site/chromium"],
             check = True,
@@ -63,9 +71,24 @@ def test_chromium_repairs_a_missing_binary_and_ignores_other_revisions(tmp_path:
                 "PLAYWRIGHT_BROWSERS_PATH" : str(tmp_path)
             }
         )
-        if (tmp_path / "installs").read_text().splitlines() == ["1", "2"]:
-            (tmp_path / "chromium_headless_shell-2/bin/chrome-headless-shell").unlink()
-    assert (tmp_path / "installs").read_text().splitlines() == ["1", "2", "2"]
+
+    ensure("1")
+    ensure("2")
+    ensure("2")
+    installs = tmp_path / "installs"
+    assert installs.read_text().splitlines() == ["1", "2"]
+
+    target = tmp_path / "chromium_headless_shell-2"
+    binary = target / "chrome-headless-shell-linux64/chrome-headless-shell"
+    (target / "other").mkdir()
+    binary.rename(target / "other" / binary.name)
+    ensure("2")
+    binary.chmod(0o644)
+    ensure("2")
+    for stub in ("", "#!/bin/sh\nexit 1\n", "#!/bin/sh\necho Chromium 0.0.0.0\n"):
+        binary.write_text(stub)
+        ensure("2")
+    assert installs.read_text().splitlines() == ["1"] + ["2"] * 6
 
 
 def test_only_browser_downloads_follow_the_shared_link(tmp_path: Path):

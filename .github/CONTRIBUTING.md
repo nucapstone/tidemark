@@ -171,7 +171,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 
 ## ⛵ Checks Every Pull Request Runs
 
-`mise verify` runs the package and site checks locally. Every ready pull request runs `🌊 CI`, including one `🦈 Audit` and the `🪼 Clone` check that installs everything on a fresh runner. Changes to site inputs also start `🌊 Site`. Each workflow ends on the `⚓ All Clear` gate, which passes only when every row of that run does. A draft pull request runs no row, and marking it ready runs each workflow its paths fire once on its head, so a branch pushed several times before review is tested once. A run started while the pull request was still a draft sits in a concurrency group of its own, so it never cancels the run that marking it ready starts.
+`mise verify` runs the package and site checks locally. Changes confined to `docs/.vitepress/`, `docs/pages/`, or `tests/site/` run only `🌊 Site`, except for rendered data, figure pages, the identity index, and `tests/site/package.json`. Those exceptions and changes elsewhere run `🌊 CI`, including `🦈 Audit` and the `🪼 Clone` check that installs everything on a fresh runner. Changes to site inputs also start `🌊 Site`. Each workflow ends on the `⚓ All Clear` gate, which passes only when every row of that run does. A draft pull request runs no row, and marking it ready runs each workflow its paths fire once on its head, so a branch pushed several times before review is tested once. A run started while the pull request was still a draft sits in a concurrency group of its own, so it never cancels the run that marking it ready starts.
 
 | **Row** | **Local Alias** | **What It Checks** |
 |---|---|---|
@@ -197,7 +197,7 @@ After editing `pyproject.toml`, `.mise/config.toml`, or `docs/package.json`, run
 
 Moving a pin to its newest release starts from `mise lift`, which prints every pin behind one, then `mise lift -- --try` lifts them all in a scratch clone and runs `mise verify` there, and `mise lift -- --write` writes the lift and relocks, as **[The Tasks](https://tidemark.fyi/reproduce/tasks#locks)** sets out.
 
-On Linux and Apple silicon Macs, run `mise x -- hk check` to run the formatting checks through the hook, or `mise x -- hk install` to enable the pre-commit hook. On Intel Macs, run `mise run repo:style` to check formatting without hk. TypeScript changes are measured from the merge base with `origin/main`, or from `HEAD` in a checkout without that remote branch.
+On Linux and Apple silicon Macs, run `mise x -- hk check` to check formatting or `mise x -- hk install --mise` to enable the pre-commit hook. The installed hook runs through mise so Git uses the pinned hk executable and the checkout’s hk and Pkl caches even without shell activation. On Intel Macs, run `mise run repo:style` to check formatting without hk. TypeScript changes are measured from the merge base with `origin/main`, or from `HEAD` in a checkout without that remote branch.
 
 Bun and uv reuse downloads across checkouts through their default caches. Frozen installs give each checkout its own `node_modules` and `.venv`. Each checkout also keeps its own Vitest module cache and site output. Playwright installs the pinned revision under `.cache/playwright/` by platform. Worktrees can link that directory to a shared store. A standalone clone uses the same path locally.
 

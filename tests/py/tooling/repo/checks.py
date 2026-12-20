@@ -698,13 +698,17 @@ def test_drift_fails_its_check(altered: Altered, audited: Copy):
     assert altered.message in altered.reported(audited)
 
 
-def test_the_audit_runs_once_for_every_ready_pull_request():
+def test_only_package_ci_audits_and_skips_site_only_changes():
     """
-    CI covers every path, including a site-only edit, and alone audits it.
+    CI alone audits the repository and includes the site inputs the package reads.
     """
     tree = Tree()
     ci   = Path(".github/workflows/ci.yml")
-    assert tree.triggers(ci)["pull_request"]["paths"] == ["**"]
+    assert tree.triggers(ci)["pull_request"]["paths"] == [
+        "**", "!docs/.vitepress/**", "!docs/pages/**", "!tests/site/**",
+        "docs/.vitepress/lib/rendered/**", "docs/pages/figures/**",
+        "docs/pages/identity/index.md", "tests/site/package.json"
+    ]
     assert [
         (workflow, row["tools"])
         for workflow in (ci, ci.with_name("site.yml"))

@@ -43,6 +43,8 @@ export default defineConfig({
     resolveSnapshotPath: (testPath, extension) => testPath + extension,
     restoreMocks: true,
     sequence: { shuffle: true },
+    // Run the client router with the test site's data in place of the build's virtual module.
+    server: { deps: { inline: [/vitepress\/dist\/client\/app\//u] } },
     setupFiles: ['matchers.ts', 'modules.ts'].map(file =>
       fileURLToPath(new URL(`../../../tests/site/common/harness/${file}`, import.meta.url))
     ),

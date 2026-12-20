@@ -30,7 +30,13 @@ export default {
   Layout: Layout,
   extends: DefaultTheme,
   enhanceApp: ({ app, router }) => {
-    router.onAfterPageLoad = pageSheet
+    // Only the before hook can cancel a retry superseded by another page.
+    let navigation = 0
+    router.onBeforePageLoad = async to => {
+      const current = ++navigation
+      await pageSheet(to)
+      return current === navigation
+    }
     app.component(GlossaryTerm.name!, GlossaryTerm)
     app.component(FIGURE, stamp.Figure)
     app.component(STAMP, stamp.StampLine)

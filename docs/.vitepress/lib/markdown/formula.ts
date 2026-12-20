@@ -52,7 +52,7 @@ export function formulaMark(md: MarkdownRenderer): void {
     if (state.tokens.some(token => formula(token.type) || token.children?.some(child => formula(child.type)))) {
       const page = JSON.stringify(state.env.relativePath ?? 'index.md')
       state.tokens.unshift(
-        htmlBlock(state, `<script>\nimport formulas from '${FORMULAS}'\nformulas(${page})\n</script>\n`)
+        htmlBlock(state, `<script>\nimport formulas from '${FORMULAS}'\nawait formulas(${page})\n</script>\n`)
       )
     }
     return true

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { linked } from '../../../../docs/.vitepress/lib/shared/site/sheets.ts'
+import { linked, pageSheet, registerSheet } from '../../../../docs/.vitepress/lib/shared/site/sheets.ts'
 
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
 
@@ -28,6 +28,23 @@ const read = (link = document.head.querySelector('link')!): void => {
 beforeEach(() => {
   // Keep links detached so the test controls when each load succeeds or fails.
   vi.spyOn(document, 'head', 'get').mockReturnValue(document.createElement('head'))
+})
+
+describe('the page that registered a sheet', () => {
+  it.each([
+    ['data/index.md', '/data'],
+    ['data/index.md', '/data/'],
+    ['methods/network.md', '/methods/network'],
+    ['methods/network.md', '/methods/network/']
+  ])('retries the sheet for %s at %s', async (page, path) => {
+    const first = registerSheet(page, HREF)
+    document.head.querySelector('link')!.dispatchEvent(new Event('error'))
+    await first
+    const retry = pageSheet(`/under${path}?view=all#sum`)
+    expect(linking()).toStrictEqual([`/under${HREF}`])
+    read()
+    await retry
+  })
 })
 
 describe('linking a sheet from the page’s head', () => {

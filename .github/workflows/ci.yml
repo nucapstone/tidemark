@@ -8,6 +8,13 @@ on:
     types : [opened, synchronize, reopened, ready_for_review]
     paths:
       - '**'
+      - '!docs/.vitepress/**'
+      - '!docs/pages/**'
+      - '!tests/site/**'
+      - docs/.vitepress/lib/rendered/**
+      - docs/pages/figures/**
+      - docs/pages/identity/index.md
+      - tests/site/package.json
 
   workflow_dispatch:
 
@@ -48,7 +55,7 @@ jobs:
             command : mise run py:cover
             name    : 🤿 Suite
             report  : python-coverage
-            tools   : aqua:jqlang/jq bun python uv
+            tools   : aqua:jqlang/jq bun node python uv
           - command : mise run gha:lint
             name    : 🗝️ Workflows
             tools   : zizmor

@@ -1,22 +1,26 @@
 import { withBase } from 'vitepress'
+import { normalize } from 'vitepress/dist/client/shared.js'
 
 const loading = new WeakMap<HTMLLinkElement, Promise<void>>()
 const sheets = new Map<string, string>()
 
+// VitePress also tries the directory index for a flat path and vice versa.
+const pageKey = (path: string): string => normalize(path).replace(/\/$/u, '')
+
 /**
- * Page modules run once. Record the sheet when the module loads so the router
- * can await it on every visit, including a return after a failed request.
+ * Keep the first wait inside the page import, while VitePress still checks
+ * for a newer destination. Remember the sheet for visits to the cached module.
  */
-export function registerSheet(page: string, href: string): void {
-  sheets.set(withBase(`/${page.replace(/\.md$/u, '')}`), href)
+export function registerSheet(page: string, href: string): Promise<void> {
+  sheets.set(pageKey(withBase(`/${page}`)), href)
+  return linked(href)
 }
 
 /**
- * VitePress calls this after loading the destination module and before paint.
+ * Retry a missing sheet before revisiting a page.
  */
 export function pageSheet(to: string): Promise<void> | undefined {
-  const path = new URL(to, 'https://localhost').pathname.replace(/\.html$/u, '').replace(/\/$/u, '/index')
-  const href = sheets.get(path)
+  const href = sheets.get(pageKey(new URL(to, 'https://localhost').pathname))
   return href === undefined ? undefined : linked(href)
 }
 
