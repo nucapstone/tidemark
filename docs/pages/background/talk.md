@@ -18,4 +18,4 @@ Each numbered block on the three-speaker timeline plays just that slide and stop
 | `PGUP` / `PGDN` | Seek forward or backward by 10 seconds when the playhead is focused |
 | `HOME` / `END` | Jump to the start or end of the recording when the playhead is focused |
 
-On a phone, use the `ZOOM` control beneath the slide, then focus the slide to pan across it. This site serves the WebM audio and both WebVTT tracks for captions and chapters.
+On a phone, select `ZOOM` beneath the slide. The enlarged slide receives focus automatically, so you can pan with `←` and `→`. This site serves the WebM audio and both WebVTT tracks for captions and chapters.

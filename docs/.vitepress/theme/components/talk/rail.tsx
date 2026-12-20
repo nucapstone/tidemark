@@ -98,9 +98,35 @@ function railJoins(): (VNode | null)[] {
   })
 }
 
+/** The marks span the recorded chapter, even when its button needs more room. */
+function marks(each: Chapter, axis: 't' | 'v', current: number | undefined, elapsed: number): VNode {
+  const prefix = `tm-talk-${axis}`
+  const beat   = current === undefined ? undefined : each.beats[current]
+  return (
+    <span aria-hidden='true' class={`${prefix}marks`}>
+      {current !== undefined && <span class={`${prefix}elapsed`} style={{ '--tm-e': ratio(elapsed) }} />}
+      {beat && (
+        <span
+          class={`${prefix}span`}
+          style={{
+            '--tm-s': ratio(beat.at / each.seconds),
+            '--tm-w': ratio(beatSpan(each, beat.index) / each.seconds)
+          }}
+        />
+      )}
+      {each.beats.slice(1).map(one => (
+        <span
+          class={[`${prefix}tick`, one.index === current && `${prefix}tick-on`]}
+          key={one.index}
+          style={{ '--tm-t': ratio(one.at / each.seconds) }}
+        />
+      ))}
+    </span>
+  )
+}
+
 function tapeBlock(each: Chapter, k: number, shown: Stop, time: number, press: ReturnType<typeof useScrub>['pressBlock']): VNode {
   const active           = k === shown.slide
-  const beat             = each.beats[shown.beat]
   const elapsed          = active ? Math.max(0, Math.min(1, (time - each.at) / each.seconds)) : 0
   const playheadLeftHalf = active && elapsed < 0.55
   return (
@@ -115,61 +141,33 @@ function tapeBlock(each: Chapter, k: number, shown: Stop, time: number, press: R
       title={`Play slide ${numbered(each.n)} only · ${each.slideName} (${each.by})`}
       type='button'
     >
-      {active && <span aria-hidden='true' class='tm-talk-telapsed' style={{ '--tm-e': ratio(elapsed) }} />}
-      {active && beat && (
-        <span
-          aria-hidden='true'
-          class='tm-talk-tspan'
-          style={{ '--tm-s': ratio(beat.at / each.seconds), '--tm-w': ratio(beatSpan(each, shown.beat) / each.seconds) }}
-        />
-      )}
-      {each.beats.slice(1).map((one, idx) => (
-        <span
-          aria-hidden='true'
-          class={['tm-talk-ttick', active && idx + 1 === shown.beat && 'tm-talk-ttick-on']}
-          key={idx}
-          style={{ '--tm-t': ratio(one.at / each.seconds) }}
-        />
-      ))}
+      {marks(each, 't', active ? shown.beat : undefined, elapsed)}
       <span class={['tm-talk-tbn', playheadLeftHalf && 'tm-talk-tbn-end']}>{numbered(each.n)}</span>
     </button>
   )
 }
 
 function railBlock(each: Chapter, k: number, shown: Stop, time: number, press: ReturnType<typeof useScrub>['pressBlock']): VNode {
-  const active          = k === shown.slide
-  const beat            = each.beats[shown.beat]
-  const elapsed         = active ? Math.max(0, Math.min(1, (time - each.at) / each.seconds)) : 0
-  const playheadTopHalf = active && elapsed < 0.55
+  const active  = k === shown.slide
+  const elapsed = active ? Math.max(0, Math.min(1, (time - each.at) / each.seconds)) : 0
   return (
     <button
       aria-current={active ? 'true' : undefined}
       aria-label={`Slide ${numbered(each.n)}: ${each.slideName}, ${each.by}, ${clock(each.at)}. Play this slide only`}
       aria-pressed={active}
-      class={['tm-talk-vblock', hueClass(each.speaker), CHAPTERS[k + 1]?.speaker === each.speaker && 'tm-talk-block-pair', playheadTopHalf && 'tm-talk-vblock-end']}
+      class={[
+        'tm-talk-vblock', hueClass(each.speaker), CHAPTERS[k + 1]?.speaker === each.speaker && 'tm-talk-block-pair'
+      ]}
       key={each.n}
       onClick={event => { press(event, k) }}
       style={{ '--tm-a': ratio(each.at / DURATION), '--tm-col': String(speakerLane(each.speaker)), '--tm-d': ratio(each.seconds / DURATION) }}
       title={`Play slide ${numbered(each.n)} only · ${each.slideName} (${each.by})`}
       type='button'
     >
-      {active && <span aria-hidden='true' class='tm-talk-velapsed' style={{ '--tm-e': ratio(elapsed) }} />}
-      {active && beat && (
-        <span
-          aria-hidden='true'
-          class='tm-talk-vspan'
-          style={{ '--tm-s': ratio(beat.at / each.seconds), '--tm-w': ratio(beatSpan(each, shown.beat) / each.seconds) }}
-        />
-      )}
-      {each.beats.slice(1).map((one, idx) => (
-        <span
-          aria-hidden='true'
-          class={['tm-talk-vtick', active && idx + 1 === shown.beat && 'tm-talk-vtick-on']}
-          key={idx}
-          style={{ '--tm-t': ratio(one.at / each.seconds) }}
-        />
-      ))}
-      <span class='tm-talk-vbn'>{numbered(each.n)}</span>
+      {marks(each, 'v', active ? shown.beat : undefined, elapsed)}
+      <span class='tm-talk-vbn' style={active ? { '--tm-now': ratio(time / DURATION) } : undefined}>
+        {numbered(each.n)}
+      </span>
     </button>
   )
 }

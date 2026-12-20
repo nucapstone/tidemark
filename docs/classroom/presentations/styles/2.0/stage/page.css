@@ -305,7 +305,6 @@
 }
 
 .tm-talk-play-dur {
-  opacity     : var(--tm-opacity-80);
   font-weight : var(--tm-weight-500);
 }
 
@@ -648,6 +647,10 @@
   border-color : var(--tm-fk);
 }
 
+.tm-talk-fk-datum.tm-talk-fact-on .tm-talk-fkey {
+  color : light-dark(var(--tm-fk), color-mix(in srgb, var(--tm-fk), var(--tm-ink) var(--tm-share-15)));
+}
+
 .tm-talk-fdot {
   width         : var(--tm-space-6);
   height        : var(--tm-space-6);
@@ -739,6 +742,8 @@
 /* Geometry shared by both timelines. Each mark supplies its own coordinates. */
 .tm-talk-tfield,
 .tm-talk-vfield {
+  container-type : size;
+
   --tm-a   : 0;
   --tm-d   : 0;
   --tm-e   : 0;
@@ -787,15 +792,46 @@
   pointer-events : none;
 }
 
-.tm-talk .tm-talk-tblock,
-.tm-talk .tm-talk-vblock {
-  --tm-block-size  : max(var(--tm-space-24), calc(var(--tm-d) * 100% - var(--tm-space-2)));
-  --tm-block-start : min(calc(100% - var(--tm-block-size)), calc(var(--tm-a) * 100% + var(--tm-space-1)));
+.tm-talk-tblock {
+  --tm-axis : 100cqw;
 }
 
-/* Grow the first of two consecutive chapters back from their shared edge. */
+.tm-talk-vblock {
+  --tm-axis : 100cqh;
+}
+
+.tm-talk .tm-talk-tblock,
+.tm-talk .tm-talk-vblock {
+  --tm-start       : calc(var(--tm-a) * var(--tm-axis));
+  --tm-duration    : calc(var(--tm-d) * var(--tm-axis));
+  --tm-block-size  : max(var(--tm-space-24), var(--tm-duration) - var(--tm-space-2));
+  --tm-block-start : min(var(--tm-axis) - var(--tm-block-size), var(--tm-start) + var(--tm-space-1));
+  --tm-middle      : calc(var(--tm-block-start) + var(--tm-block-size) / 2);
+}
+
+/* Only the pointer target grows back from a shared edge. */
 .tm-talk .tm-talk-block-pair {
-  --tm-block-start : calc((var(--tm-a) + var(--tm-d)) * 100% - var(--tm-space-1) - var(--tm-block-size));
+  --tm-block-start : calc(var(--tm-start) + var(--tm-duration) - var(--tm-space-1) - var(--tm-block-size));
+}
+
+/* Measure from the target's center so changes in border thickness never move the marks. */
+.tm-talk-tmarks,
+.tm-talk-vmarks {
+  --tm-origin    : calc(50% + var(--tm-start) - var(--tm-middle));
+  position       : absolute;
+  pointer-events : none;
+}
+
+.tm-talk-tmarks {
+  inset-block : 0;
+  left        : var(--tm-origin);
+  width       : var(--tm-duration);
+}
+
+.tm-talk-vmarks {
+  inset-inline : 0;
+  top          : var(--tm-origin);
+  height       : var(--tm-duration);
 }
 
 .tm-talk .tm-talk-tblock {
@@ -851,6 +887,7 @@
 .tm-talk-ttick {
   position       : absolute;
   left           : calc(var(--tm-t) * 100%);
+  transform      : translateX(-50%);
   bottom         : 0;
   height         : var(--tm-space-6);
   width          : var(--tm-stroke-1);
@@ -1034,15 +1071,18 @@
 }
 
 .tm-talk .tm-talk-vblock[aria-pressed='true'] {
+  padding    : 0;
   background : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-24), var(--tm-page));
   border     : var(--tm-stroke-1\.5) solid var(--tm-talk-hue-text);
   color      : var(--tm-ink);
   z-index    : var(--tm-stack-2);
 }
 
-.tm-talk .tm-talk-vblock-end {
-  align-items    : end;
-  padding-bottom : var(--tm-space-4);
+/* Keep the number on the side of the button with more room past the playhead. */
+.tm-talk-vblock[aria-current] .tm-talk-vbn {
+  --tm-end    : max(0, sign(var(--tm-middle) - var(--tm-now) * var(--tm-axis)));
+  line-height : var(--tm-space-9);
+  top         : calc((2 * var(--tm-end) - 1) * max(var(--tm-space-6), 50% - var(--tm-space-9)));
 }
 
 .tm-talk-velapsed {
@@ -1067,6 +1107,7 @@
 .tm-talk-vtick {
   position       : absolute;
   top            : calc(var(--tm-t) * 100%);
+  transform      : translateY(-50%);
   right          : 0;
   width          : var(--tm-space-6);
   height         : var(--tm-stroke-1);

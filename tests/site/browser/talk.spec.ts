@@ -8,7 +8,10 @@ import { RECORDING }      from '../../../docs/.vitepress/lib/shared/talk/recorde
 import { heldIn, lineAt }         from '../../../docs/.vitepress/lib/shared/talk/recording.ts'
 import { FOLDER, TRACKS } from '../../../docs/.vitepress/lib/shared/talk/tracks.ts'
 import { opened, test }   from '../common/browser/fixtures.ts'
-import { FILE, chapterTargets, chosen, dragOutside, loaded, nextFocus, panSlide, played, playhead, seekKey, tapeEdges, timelineScope } from '../common/browser/talk.ts'
+import {
+  FILE, chapterTargets, chosen, dragOutside, loaded, nextFocus, panSlide, played, playhead,
+  railBeat, seekKey, tapeEdges, timelineScope
+} from '../common/browser/talk.ts'
 
 const WIDTHS    = [390, 1920] as const
 const PAGE      = '/background/talk'
@@ -47,7 +50,7 @@ test('pans the slide with the keyboard and keeps numbered targets and both edge 
   await tapeEdges(page)
 })
 
-test('leaves sidebar keys alone, ignores held toggles and pauses on a second immediate press', async ({ page }) => {
+test('leaves sidebar keys alone, ignores held toggles, and pauses on a second immediate press', async ({ page }) => {
   await opened(page, PAGE, 1280)
   const link = page.locator('.VPSidebar a').first()
   await link.focus()
@@ -103,6 +106,7 @@ for (const width of [1024, 1280, 1920] as const) {
     expect(rail.y).toBeLessThan(stage.y + stage.height)
     expect(stage.width).toBeGreaterThan(rail.width * 5)
     await chapterTargets(page.locator('.tm-talk-vblock'))
+    await railBeat(page)
   })
 }
 
@@ -245,7 +249,7 @@ for (const width of WIDTHS) {
   })
 
   test.describe(`at ${width} px, transcript`, () => {
-    test('reveals the closing chapter on pointer open, seeks by line and returns focus on close', async ({ page }) => {
+    test('reveals the closing chapter on pointer open, seeks by line, and returns focus on close', async ({ page }) => {
       await opened(page, `${PAGE}#t=${CLOSING}`, width)
       await loaded(page)
       await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(CLOSING, 2)

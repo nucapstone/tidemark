@@ -52,9 +52,32 @@ export async function seekKey(page: Page, key: string, expected: number): Promis
   await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(expected, 2)
 }
 
+/** Each beat stays on the recording's time axis, regardless of the size of its button. */
+async function beatMarkers(blocks: Locator): Promise<void> {
+  const { length, positions } = await blocks.evaluateAll(buttons => {
+    const field    = buttons[0]!.parentElement!
+    const vertical = field.classList.contains('tm-talk-vfield')
+    const axis     = vertical ? 'top' : 'left'
+    const size     = vertical ? 'height' : 'width'
+    const bounds   = field.getBoundingClientRect()
+    const centers  = buttons.flatMap(button =>
+      [...button.querySelectorAll('.tm-talk-ttick, .tm-talk-vtick')].map(tick => {
+        const box = tick.getBoundingClientRect()
+        return box[axis] + box[size] / 2 - bounds[axis]
+      }))
+    return { length: bounds[size], positions: centers }
+  })
+  const beats = RECORDING.slides.flatMap(slide => slide.slice(1))
+  expect(positions).toHaveLength(beats.length)
+  for (const [index, at] of beats.entries()) {
+    expect(Math.abs(positions[index]! - length * at / RECORDING.duration), `Beat at ${at}s`).toBeLessThan(1)
+  }
+}
+
 /** Each slide number stays visible in a separate pointer target on either timeline. */
 export async function chapterTargets(blocks: Locator): Promise<void> {
   await expect(blocks).toHaveCount(RECORDING.slides.length)
+  await beatMarkers(blocks)
   const targets = await blocks.evaluateAll(buttons => buttons.map(button => {
     const { bottom, height, left, right, top, width } = button.getBoundingClientRect()
     const label = button.querySelector('.tm-talk-tbn, .tm-talk-vbn')!
@@ -68,6 +91,30 @@ export async function chapterTargets(blocks: Locator): Promise<void> {
       target.left < other.right && target.right > other.left && target.top < other.bottom && target.bottom > other.top)
     expect(overlaps).toEqual([])
   }
+}
+
+/** The active tick meets the playhead at the second beat of slide 03, clear of its number. */
+export async function railBeat(page: Page): Promise<void> {
+  const at = RECORDING.slides[2]![1]!
+  await page.locator('.tm-talk-play-sq').press(']')
+  await page.keyboard.press(']')
+  await page.keyboard.press('2')
+  const rail = page.locator('.tm-talk-vfield')
+  await expect(rail.getByRole('slider')).toHaveAttribute('aria-valuenow', String(at))
+  await expect(rail.locator('.tm-talk-vblock[aria-current] .tm-talk-vbn')).toHaveText('03')
+  await expect(rail.locator('.tm-talk-vtick-on')).toBeVisible()
+  await expect.poll(() => rail.evaluate((field, fraction) => {
+    const bounds = field.getBoundingClientRect()
+    const head   = field.querySelector('.tm-talk-vnow')!.getBoundingClientRect()
+    const tick   = field.querySelector('.tm-talk-vtick-on')!.getBoundingClientRect()
+    const label  = field.querySelector('.tm-talk-vblock[aria-current] .tm-talk-vbn')!.getBoundingClientRect()
+    const center = head.top + head.height / 2
+    return {
+      aligned : Math.abs(tick.top + tick.height / 2 - center) < 1,
+      clear   : label.bottom <= Math.min(head.top, tick.top) || label.top >= Math.max(head.bottom, tick.bottom),
+      onTime  : Math.abs(center - bounds.top - bounds.height * fraction) < 1
+    }
+  }, at / RECORDING.duration)).toEqual({ aligned: true, clear: true, onTime: true })
 }
 
 /** Zoom hands the arrows to the slide immediately and returns focus when the slide fits. */
