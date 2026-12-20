@@ -10,7 +10,7 @@ from common.cli import invoke
 from os         import EX_TEMPFAIL
 from pathlib    import Path
 from pytest                       import (
-    CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param
+    CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param, raises
 )
 from pytest_subprocess            import FakeProcess
 from pytest_subprocess.fake_popen import FakePopen
@@ -378,3 +378,30 @@ def test_the_replay_only_data_skips_build_compare_and_serve(
         if call[:2] == ["mise", "run"]
     ] == ["seed", "check"]
     assert asked == ["prepare", "install"]
+
+
+def test_the_replay_terminates_slow_seed_and_propagates_unexpected_install_error(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that when `install` raises while `site:replay:seed` is still
+    running, `replay` terminates the seeding subprocess, and re-raises
+    non-`CalledProcessError` exceptions.
+    """
+    from time import sleep
+
+    monkeypatch.setattr(Replay, "prepare", lambda replayed: None)
+
+    def _slow_seed(process: object):
+        sleep(0.2)
+
+    def _boom_runtime(replayed: Replay, *, abort: Event | None = None):
+        sleep(0.06)
+        raise RuntimeError("unexpected boom")
+
+    monkeypatch.setattr(Replay, "install", _boom_runtime)
+    fp.register(["mise", "run", "site:replay:seed"], callback=_slow_seed)
+
+    with raises(RuntimeError, match="unexpected boom"):
+        replay("2.0.0", check=True)

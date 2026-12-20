@@ -39,7 +39,7 @@ from tidemark.sources.storage.oci        import (
     DEFAULT_REGISTRY, LayerDescriptor, OciLayout, PACK_LAYER_MEDIA_TYPE,
     SnapshotManifest, file_lock
 )
-from tidemark.sources.storage.releases import Pack, Packed, Release, Tar, WrittenTar
+from tidemark.sources.storage.releases import Pack, Packed, Packs, Release, Tar, WrittenTar
 from tidemark.sources.storage.store    import Fingerprint, Store
 from tidemark.sources.swot.aviso       import AvisoSubset
 from tidemark.sources.swot.origins     import Origins
@@ -403,18 +403,19 @@ def pack(
                 if path.is_file():
                     path.unlink()
 
-        newly_written: dict[Tar, WrittenTar] = {}
+        newly_written : dict[Tar, WrittenTar] = {}
+        completed     : list[tuple[Pack, Tar, WrittenTar, Packed]] = []
         if dirty:
             def _write_one(
                 item: tuple[Pack, Tar, Packed, list[Path]]
-            ) -> tuple[Tar, WrittenTar, Packed]:
-                _, tar, record, files = item
-                result                = tar.write_measured(
+            ) -> tuple[Pack, Tar, WrittenTar, Packed]:
+                each, tar, record, files = item
+                result = tar.write_measured(
                     files,
                     directory = store.packs,
                     root      = store.root
                 )
-                return tar, result, record.with_written(result)
+                return each, tar, result, record.with_written(result)
 
             with shown.waiting("Packing"):
                 workers = min(len(dirty), max(cpu_count() or 1, 1))
@@ -424,17 +425,23 @@ def pack(
                     with ThreadPoolExecutor(max_workers=workers) as threads:
                         completed = list(threads.map(_write_one, dirty))
 
-                for tar, result, updated in completed:
-                    updated.write(store.packs, tar)
-                    newly_written[tar] = result
+        l3_completed: list[tuple[Tar, WrittenTar, Packed]] = []
+        for each, tar, result, updated in completed:
+            if each is level3.pack:
+                l3_completed.append((tar, result, updated))
+            else:
+                updated.write(store.packs, tar)
+                newly_written[tar] = result
 
-        new_l3_tars = [
-            newly_written[tar].path
-            for each, tar, _, _ in dirty
-            if each is level3.pack
-        ]
+        new_l3_tars = [result.path for _, result, _ in l3_completed]
         if new_l3_tars and not modified(shown, new_l3_tars):
+            for path in new_l3_tars:
+                path.unlink(missing_ok=True)
             return 1
+
+        for tar, result, updated in l3_completed:
+            updated.write(store.packs, tar)
+            newly_written[tar] = result
 
         layout = OciLayout()
         pack_layers  : list[LayerDescriptor] = []
@@ -449,7 +456,7 @@ def pack(
                     result       = newly_written[tar]
                     digest, size = layout.put_file(
                         result.path,
-                        expected_digest = result.digest
+                        verified_digest = result.digest
                     )
                     uncompressed = result.uncompressed_size
                     count        = result.files
@@ -458,7 +465,7 @@ def pack(
                     path, recorded = kept[tar]
                     digest, size   = layout.put_file(
                         path,
-                        expected_digest = recorded.digest
+                        verified_digest = recorded.digest
                     )
                     uncompressed = recorded.uncompressed_size
                     count        = recorded.file_count or len(files)
@@ -522,26 +529,47 @@ def pack(
 def pinned(shown: Screen) -> int:
     """
     Compares the SHA-256 the package's `snapshot.json` records for
-    `parts.json` with the digest of the package's `parts.json`, printing a
-    failure line where they differ or the package ships no `snapshot.json`.
+    `parts.json` with the digest of the package's `parts.json`, falling
+    back to `packs.json` where the package ships no `snapshot.json` yet, and
+    printing a failure line where they differ or neither is shipped.
 
     Returns:
         The exit status, 1 after a failure line and 0 otherwise.
     """
-    snapshot = SnapshotManifest.shipped()
+    parts = Origins.destination()
 
-    if snapshot is not None and snapshot.agrees(Origins.destination()):
-        return 0
+    if (snapshot := SnapshotManifest.shipped()) is not None:
+        if snapshot.agrees(parts):
+            return 0
+        shown.errors.print(
+            Failure(
+                item    = relative(SnapshotManifest.destination()),
+                link    = documented("reproduce/commands#tidemark-pack"),
+                problem = "pins the snapshot packed beside another parts.json",
+                remedy  = "mise run data:pack, then commit snapshot.json"
+            )
+        )
+        return 1
+
+    if (legacy := Packs.shipped()) is not None:
+        if legacy.agrees(parts):
+            return 0
+        shown.errors.print(
+            Failure(
+                item    = relative(Packs.destination()),
+                link    = documented("reproduce/commands#tidemark-pack"),
+                problem = "pins the tars packed beside another parts.json",
+                remedy  = "mise run data:pack, then commit snapshot.json"
+            )
+        )
+        return 1
 
     shown.errors.print(
         Failure(
             item    = relative(SnapshotManifest.destination()),
             link    = documented("reproduce/commands#tidemark-pack"),
-            problem = (
-                "pins no snapshot" if snapshot is None
-                else "pins the snapshot packed beside another parts.json"
-            ),
-            remedy = "mise run data:pack, then commit snapshot.json"
+            problem = "pins no snapshot",
+            remedy  = "mise run data:pack, then commit snapshot.json"
         )
     )
 

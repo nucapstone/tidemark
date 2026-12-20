@@ -82,7 +82,12 @@ def replay(
         tidemark replay --from data/packs --check
         ```
     """
-    replayed = Replay(only=only, source=source, tag=tag)
+    replayed = Replay(
+        checking = check,
+        only     = only,
+        source   = source,
+        tag      = tag
+    )
     replayed.prepare()
     stepping = environ | {
         "REPLAYED"       : str(replayed.directory),

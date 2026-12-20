@@ -2622,3 +2622,315 @@ def test_release_download_anonymous_caches_verifies_seals_and_refuses_mismatch(
     monkeypatch.setattr(Fetched, "answered", staticmethod(_boom))
     with raises(Unseeded, match="could not download"):
         Release.download_anonymous(bad, "1.4.0")
+
+
+@mark.usefixtures("data", "pins")
+def test_pack_seed_with_snapshot_manifest_computes_cutoff_from_origins(
+    monkeypatch : MonkeyPatch,
+    station     : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts that `Pack.seed()` with `SnapshotManifest` computes its cutoff
+    from `Origins.shipped()` (newest gauge reading / newest SWOT pass start)
+    instead of `datetime.now(UTC)`, skipping OCI pulls when local data is
+    already caught up, and pulling and unpacking layers when lagging.
+    """
+    from datetime                      import UTC, datetime, timedelta
+    from tidemark.sources.storage.oci  import (
+        LayerDescriptor, NOTICE_LAYER_MEDIA_TYPE, OciLayout, OciPuller,
+        PACK_LAYER_MEDIA_TYPE, SnapshotManifest
+    )
+    from tidemark.sources.storage.store import Pinned
+
+    monkeypatch.setattr(
+        Origins,
+        "destination",
+        classmethod(lambda cls: tmp_path / "parts.json")
+    )
+
+    (tar_path,) = tarred(
+        Pack.COOPS,
+        station,
+        directory = tmp_path / "built",
+        root      = tmp_path / "data"
+    )
+    layout       = OciLayout(root=tmp_path / "oci")
+    digest, size = layout.put_file(tar_path)
+    blob_path    = layout.blob(digest)
+    swot_layer   = LayerDescriptor(
+        digest            = digest,
+        files             = 1,
+        media_type        = PACK_LAYER_MEDIA_TYPE,
+        pack              = str(Pack.SWOT_EXPERT),
+        role              = "pack",
+        size              = size,
+        title             = Pack.SWOT_EXPERT.asset,
+        uncompressed_size = size
+    )
+    coops_layer = LayerDescriptor(
+        digest            = digest,
+        files             = 2,
+        media_type        = PACK_LAYER_MEDIA_TYPE,
+        pack              = str(Pack.COOPS),
+        role              = "pack",
+        size              = size,
+        title             = Pack.COOPS.asset,
+        uncompressed_size = size
+    )
+    gnss_layer = LayerDescriptor(
+        digest            = digest,
+        files             = 1,
+        media_type        = PACK_LAYER_MEDIA_TYPE,
+        pack              = str(Pack.GNSS),
+        role              = "pack",
+        size              = size,
+        title             = Pack.GNSS.asset,
+        uncompressed_size = size
+    )
+    notice = LayerDescriptor(
+        digest            = "sha256:" + "1" * 64,
+        media_type        = NOTICE_LAYER_MEDIA_TYPE,
+        role              = "notice",
+        size              = 1,
+        title             = Release.notice,
+        uncompressed_size = 1
+    )
+    snapshot = SnapshotManifest(
+        compressed_bytes   = size * 3 + 1,
+        digest             = "sha256:" + "2" * 64,
+        layers             = (coops_layer, gnss_layer, swot_layer, notice),
+        notice             = notice,
+        parts_sha256       = "3" * 64,
+        uncompressed_bytes = size * 3 + 1
+    )
+    snapshot.write()
+
+    gauge_through = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
+    pass_start    = datetime(2026, 5, 10, 8, 30, 0, tzinfo=UTC)
+    swot_name     = (
+        "SWOT_L2_LR_SSH_Expert_012_007_"
+        "20260510T083000_20260510T092000_PGD0_01.nc"
+    )
+    Origins(
+        compare = frozendict(
+            {
+                "gauges/8419317": Fingerprint(
+                    digests  = frozendict(),
+                    manifest = None,
+                    readings = Pinned(
+                        columns = frozendict({"water_level": "a" * 64}),
+                        digest  = "a" * 64,
+                        rows    = 10,
+                        through = gauge_through
+                    )
+                ),
+
+                "swot/l2/expert": Fingerprint(
+                    digests = frozendict(
+                        {
+                            "manifest.json" : "c" * 64,
+                            swot_name       : "b" * 64
+                        }
+                    ),
+                    manifest = None,
+                    readings = None
+                )
+            }
+        )
+    ).write()
+
+    pull_calls: list[list[str]] = []
+
+    def fake_pull_layers(
+        self,
+        layers     : list[LayerDescriptor],
+        *,
+        registry   : str,
+        repository : str,
+        progress   : bool = False
+    ) -> tuple[dict[str, Path], int]:
+        pull_calls.append([layer.title for layer in layers])
+        return {layer.title: blob_path for layer in layers}, 0
+
+    monkeypatch.setattr(OciPuller, "pull_layers", fake_pull_layers)
+
+    # COOPS cutoff equals gauge_through: already caught up skips OCI pull.
+    seen_instant: list[datetime] = []
+    skipped = Pack.COOPS.seed(
+        lagging = lambda instant: seen_instant.append(instant) or (
+            ["station"] if gauge_through < instant else []
+        ),
+        take = lambda chosen, staged: len(chosen)
+    )
+    assert skipped is None
+    assert seen_instant == [gauge_through]
+    assert pull_calls == []
+
+    # COOPS behind gauge_through pulls from OCI and unpacks into staging.
+    seeded = Pack.COOPS.seed(
+        lagging = lambda instant: ["station"]
+        if gauge_through - timedelta(hours=1) < instant
+        else [],
+        take = lambda chosen, staged: len(
+            list((staged / "gauges" / "NWLON_8418150").iterdir())
+        )
+    )
+    assert seeded == Seeded(
+        pack    = Pack.COOPS,
+        release = f"snapshot {snapshot.digest[:19]}",
+        taken   = 2
+    )
+    assert pull_calls == [[Pack.COOPS.asset]]
+
+    # SWOT cutoff is pass_start + 1s: newer pass skips OCI pull.
+    swot_seen: list[datetime] = []
+    assert Pack.SWOT_EXPERT.seed(
+        lagging = lambda instant: swot_seen.append(instant) or (
+            ["newer"] if pass_start + timedelta(minutes=50) < instant else []
+        ),
+        take = lambda chosen, staged: 1
+    ) is None
+    assert swot_seen == [pass_start + timedelta(seconds=1)]
+
+    # Non-timestamped pack falls back to overall max; empty Origins gives datetime.min.
+    gnss_seen: list[datetime] = []
+    Pack.GNSS.seed(
+        lagging = lambda instant: gnss_seen.append(instant) or [],
+        take    = lambda chosen, staged: 0
+    )
+    assert gnss_seen == [gauge_through]
+
+    Origins().write()
+    empty_seen: list[datetime] = []
+    Pack.GNSS.seed(
+        lagging = lambda instant: empty_seen.append(instant) or [],
+        take    = lambda chosen, staged: 0
+    )
+    assert empty_seen == [datetime.min.replace(tzinfo=UTC)]
+
+    # Explicit release uses SnapshotManifest.at(release.tag) and release.published.
+    explicit = Release(
+        assets      = [],
+        publishedAt = datetime(2026, 7, 1, tzinfo=UTC),
+        tagName     = "2.0.0"
+    )
+    monkeypatch.setattr(
+        SnapshotManifest,
+        "at",
+        classmethod(lambda cls, ref: snapshot if ref == "2.0.0" else None)
+    )
+    rel_seen: list[datetime] = []
+    rel_seeded               = Pack.COOPS.seed(
+        lagging = lambda instant: rel_seen.append(instant) or ["station"],
+        release = explicit,
+        take    = lambda chosen, staged: 1
+    )
+    assert rel_seen == [explicit.published]
+    assert rel_seeded == Seeded(pack=Pack.COOPS, release=explicit.named, taken=1)
+
+
+@mark.usefixtures("unshared")
+def test_release_anonymous_rest_metadata_and_public_fallbacks(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `Release.listed_anonymous`, `Release.tagged_anonymous`,
+    `Release.tagged_public`, and `Release.downloaded_public` parse GitHub
+    REST API payloads without `gh` auth, skip drafts/prereleases, fall back
+    when `gh` fails, and preserve `gh`'s error when both fail.
+    """
+    from tidemark.sources.services.schemas import Fetched
+
+    payload      = b"site-index"
+    rest_entries = [
+        {
+            "draft"        : True,
+            "prerelease"   : False,
+            "published_at" : "2026-11-02T00:00:00Z",
+            "tag_name"     : "2.1.0",
+            "assets"       : []
+        },
+        {
+            "assets"       : [
+                {
+                    "digest"         : f"sha256:{sha256(payload).hexdigest()}",
+                    "download_count" : 7,
+                    "name"           : "site-index.json",
+                    "state"          : "uploaded"
+                }
+            ],
+            "draft"        : False,
+            "prerelease"   : False,
+            "published_at" : "2026-11-01T00:00:00Z",
+            "tag_name"     : "2.0.0"
+        }
+    ]
+
+    class _FakeResp:
+
+        def __enter__(self) -> _FakeResp:
+            return self
+
+        def __exit__(self, *args: object) -> bool:
+            return False
+
+        def __init__(self, data: object):
+            self._data = data
+
+        def iter_content(self, chunk_size: int = 1024) -> Iterator[bytes]:
+            yield payload
+
+        def json(self) -> object:
+            return self._data
+
+    def fake_answered(
+        url  : str,
+        *,
+        read : Callable[[_FakeResp], object] | None = None,
+        **kw : object
+    ) -> object:
+
+        if url.endswith("/releases"):
+            return read(_FakeResp(rest_entries))
+        if url.endswith("/releases/tags/2.0.0"):
+            return read(_FakeResp(rest_entries[1]))
+        if url.endswith("/releases/tags/draft"):
+            return read(_FakeResp(rest_entries[0]))
+        if "/releases/download/2.0.0/site-index.json" in url:
+            return read(_FakeResp(payload))
+        raise RuntimeError("404")
+
+    monkeypatch.setattr(Fetched, "answered", staticmethod(fake_answered))
+
+    listed = Release.listed_anonymous()
+    assert [rel.tag for rel in listed] == ["2.0.0"]
+    assert listed[0].carried["site-index.json"].downloads == 7
+
+    # tagged_public falls back to tagged_anonymous when gh fails.
+    fp.register(["gh", fp.any()], returncode=1, stderr="not logged in\n")
+    rel = Release.tagged_public("2.0.0")
+    assert rel.tag == "2.0.0"
+
+    # downloaded_public falls back to download_anonymous when gh fails.
+    fp.register(["gh", fp.any()], returncode=1, stderr="not logged in\n")
+    (downloaded,) = rel.downloaded_public(["site-index.json"])
+    assert downloaded.read_bytes() == payload
+
+    # Draft rejected by tagged_anonymous; both failing preserves gh error.
+    with raises(Unseeded, match="is not published"):
+        Release.tagged_anonymous("draft")
+
+    fp.register(["gh", fp.any()], returncode=1, stderr="gh refused\n")
+    with raises(Unseeded, match="gh refused"):
+        Release.tagged_public("9.9.9")
+
+    # Non-list / transport error in listed_anonymous raises Unseeded.
+    monkeypatch.setattr(
+        Fetched,
+        "answered",
+        staticmethod(lambda url, *, read=None, **kw: read(_FakeResp({"bad": 1})))
+    )
+    with raises(Unseeded, match="non-list"):
+        Release.listed_anonymous()

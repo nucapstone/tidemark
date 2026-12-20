@@ -42,7 +42,7 @@ from tidemark.sources.gauges.responses   import Responses
 from tidemark.sources.storage.oci        import (
     LayerDescriptor, NOTICE_LAYER_MEDIA_TYPE, OciLayout, SnapshotManifest
 )
-from tidemark.sources.storage.releases import Pack, Packed, Release, Tar, WrittenTar
+from tidemark.sources.storage.releases import Pack, Packed, Packs, Release, Tar, WrittenTar
 from tidemark.sources.storage.store    import Fingerprint, Store
 from tidemark.sources.swot.aviso       import AvisoSubset
 from tidemark.sources.swot.origins     import Origins
@@ -397,15 +397,27 @@ def test_a_pack_refuses_a_tar_holding_a_part_as_the_fetch_cut_it(
 ):
     """
     Asserts that a tar reading back with a part lacking what the pipeline
-    adds fails the pack on a line naming the part and how to pack it again.
+    adds fails the pack on a line naming the part and how to pack it again,
+    unlinks the failing Level 3 archive without writing its sidecar, and
+    still catches the unmodified part on a rerun.
     """
     monkeypatch.setattr(AvisoSubset, "derive", lambda *_: None)
 
-    result = invoke("pack")
+    first = invoke("pack")
 
-    assert result.code == 1
-    assert f"swot/l3/unsmoothed/{PART}" in "".join(result.errors.split())
-    assert "as the fetch cut it" in " ".join(result.errors.split())
+    assert first.code == 1
+    assert f"swot/l3/unsmoothed/{PART}" in "".join(first.errors.split())
+    assert "as the fetch cut it" in " ".join(first.errors.split())
+    l3_cycle = Tar(cycle="012", pack=Pack.SWOT_L3_UNSMOOTHED)
+    assert not (filled.packs / l3_cycle.asset).exists()
+    assert not (filled.packs / l3_cycle.packed).exists()
+
+    second = invoke("pack")
+
+    assert second.code == 1
+    assert f"swot/l3/unsmoothed/{PART}" in "".join(second.errors.split())
+    assert not (filled.packs / l3_cycle.asset).exists()
+    assert not (filled.packs / l3_cycle.packed).exists()
 
 
 def test_a_pack_runs_fully_offline_without_gh_or_oras(
@@ -1059,6 +1071,43 @@ def test_a_check_of_the_pins_compares_them_with_parts_json_alone(
         problem and problem in result.refused,
         "mise run data:pack, then commit snapshot.json" in result.refused
     ) == (int(problem is not None), problem and True, problem is not None)
+
+
+@mark.parametrize(
+    "written, expected_code, problem",
+    [
+        param(b"parts", 0, None, id="legacy-packs-agrees"),
+        param(
+            b"other parts",
+            1,
+            "pins the tars packed beside another parts.json",
+            id = "legacy-packs-differs"
+        )
+    ]
+)
+@mark.usefixtures("pins")
+def test_a_check_falls_back_to_packs_json_when_snapshot_json_is_absent(
+    expected_code : int,
+    problem       : str | None,
+    recorded      : Path,
+    written       : bytes
+):
+    """
+    Asserts that `--check` falls back to `packs.json` when no
+    `snapshot.json` is shipped yet, exiting 0 where `packs.json` agrees with
+    `parts.json` and exiting 1 naming the mismatch otherwise.
+    """
+    recorded.write_bytes(b"parts")
+    other = recorded.with_name("other")
+    other.write_bytes(written)
+    Packs(assets=frozendict(), parts=Fingerprint.digest(other)).write()
+
+    result = invoke("pack", "--check")
+
+    assert result.code == expected_code
+    if problem is not None:
+        assert problem in result.refused
+        assert "mise run data:pack, then commit snapshot.json" in result.refused
 
 
 def test_the_tar_of_an_earlier_release_clears_a_piece_an_earlier_run_left(

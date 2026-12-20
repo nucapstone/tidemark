@@ -1,23 +1,23 @@
 """
-Reads a release the project's repository has published through `gh`, as
-`Release`, beside `Asset`, one file it carries, `Milestone`, one milestone
-whose title names the release it ships, and `Pack`, the files one source
-or one SWOT file's fetch keeps, which seeds a store from the release
+Reads a release the project's repository has published through `gh` or
+GitHub's public REST API, as `Release`, beside `Asset`, one file it carries,
+`Milestone`, one milestone whose title names the release it ships, and
+`Pack`, the files one source or one SWOT file's fetch keeps, which seeds
+a store from a GHCR OCI `SnapshotManifest` or a historical 1.x release
 `Release.carrying` reads, printing what it seeded as `Seeded`. Each pack
-travels in one `Tar`, or one for each cycle of a SWOT file, each in `Pieces`
-wherever it is too large for one release file and written again only
-where `Packed` reads otherwise. `Packs` pins each file a release spans in
-`packs.json`, by the `Pin` GitHub lists for it, and the `Credit` of each
-source travels in the release's `NOTICE.md`. `ago` names how many days
-before now an instant sits. `tidemark pack`, which the `data:pack` task
-runs, writes the tars `gha:attach` puts on each draft release, and `tidemark
-fetch` seeds from them.
+travels in one `Tar`, or one per SWOT segment (`calval`, settled 10-cycle
+decades, and active cycles), written again only where `Packed` reads
+otherwise. `Packs` reads legacy 1.x `packs.json` pins by `Pin`, and the
+`Credit` of each source travels in the release's `NOTICE.md`. `ago` names
+how many days before now an instant sits. `tidemark pack`, which the
+`data:pack` task runs, writes the tars and assembles the offline OCI Image
+Layout pinned in `snapshot.json`, and `tidemark fetch` seeds from them.
 """
 
 from collections.abc     import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from compression.zstd    import CompressionParameter, ZstdError, ZstdFile
 from contextlib          import contextmanager, suppress
-from datetime            import UTC, date, datetime, time
+from datetime            import UTC, date, datetime, time, timedelta
 from enum                import StrEnum, auto
 from hashlib             import sha256
 from importlib.metadata  import version
@@ -339,6 +339,56 @@ class Pack(StrEnum):
             Pack.USGS               : ("USGS", Unit.RANGE)
         }[self]
 
+    def _snapshot_cutoff(self) -> datetime:
+        """
+        Computes the snapshot's data cutoff instant from
+        `Origins.shipped()`: one second past the newest SWOT pass start
+        recorded for a SWOT pack, or the newest gauge reading recorded
+        for a gauge pack, falling back to the newest timestamp recorded
+        across `Origins.shipped()`, or the UTC minimum instant when none
+        is recorded.
+        """
+        from tidemark.sources.swot.origins import Origins
+
+        origins = Origins.shipped()
+        data    = Store().root
+        owned   : list[datetime] = []
+        overall : list[datetime] = []
+
+        for command in ("compare", "measure", "schedule"):
+            root = origins.root(command)
+            for folder, kept in getattr(origins, command).items():
+                rel   = (root / folder).relative_to(data).as_posix()
+                owner = Origins._owner(f"{rel}/")
+
+                if kept.readings is not None:
+                    instant = kept.readings.through
+                    overall.append(instant)
+                    if owner is self:
+                        owned.append(instant)
+
+                for name in kept.digests:
+                    if not (name.startswith("SWOT_") and name.endswith(".nc")):
+                        continue
+                    tokens = name.split("_")
+                    if len(tokens) <= 7:
+                        continue
+                    with suppress(ValueError):
+                        started = datetime.strptime(
+                            tokens[7],
+                            "%Y%m%dT%H%M%S"
+                        ).replace(tzinfo=UTC)
+                        overall.append(started)
+                        if owner is self:
+                            owned.append(started)
+
+        if owned:
+            newest = max(owned)
+            return newest + timedelta(seconds=1) if self.cycled else newest
+        if overall:
+            return max(overall)
+        return datetime.min.replace(tzinfo=UTC)
+
     def counted(self, files: int) -> str:
         """
         Counts `files` of the tar in the unit each one holds, such as `1,561
@@ -439,8 +489,9 @@ class Pack(StrEnum):
         Seeds what a store lacks from the tar of this pack the release
         `Release.carrying` reads holds, or the tar `release` carries,
         downloading the tar only where `lagging` names any record given the
-        instant the release was published, and handing `take` those records
-        beside the directory the tar is unpacked in under `data/`.
+        instant the release was published or the snapshot's data cutoff,
+        and handing `take` those records beside the directory the tar is
+        unpacked in under `data/`.
 
         Args:
             lagging: Names the records lacking what a release published at
@@ -462,7 +513,11 @@ class Pack(StrEnum):
                 else SnapshotManifest.at(release.tag)
             )
             if snapshot is not None and (layers := snapshot.pack_layers([self])):
-                instant = datetime.now(UTC) if release is None else release.published
+                instant = (
+                    self._snapshot_cutoff()
+                    if release is None
+                    else release.published
+                )
                 if not (wanted := lagging(instant)):
                     return None
 
@@ -1542,6 +1597,46 @@ class Release(BaseModel, extra="ignore", frozen=True):
         """
         return Version(self.tag)
 
+    @classmethod
+    def _from_rest(cls, entry: Mapping[str, object]) -> Self:
+        """
+        Validates one GitHub REST API release JSON object into a `Release`,
+        rejecting drafts, prereleases, and entries without `published_at`.
+        """
+        if (
+            entry.get("draft")
+            or entry.get("prerelease")
+            or not entry.get("published_at")
+        ):
+            raise Unseeded(
+                f"release {entry.get('tag_name', '?')} is not published"
+            )
+
+        raw_assets = entry.get("assets", ())
+        assets     = [
+            {
+                "digest"        : asset.get("digest"),
+                "downloadCount" : asset.get("download_count", 0),
+                "name"          : asset["name"],
+                "state"         : asset.get("state", "uploaded")
+            }
+            for asset in (raw_assets if isinstance(raw_assets, Sequence) else ())
+            if isinstance(asset, Mapping) and isinstance(asset.get("name"), str)
+        ]
+
+        try:
+            return cls.model_validate(
+                {
+                    "assets"      : assets,
+                    "publishedAt" : entry["published_at"],
+                    "tagName"     : entry["tag_name"]
+                }
+            )
+        except (KeyError, ValidationError) as error:
+            raise Unseeded(
+                f"release {entry.get('tag_name', '?')} is not published"
+            ) from error
+
     @staticmethod
     def answered(*arguments: str) -> str:
         """
@@ -1754,6 +1849,21 @@ class Release(BaseModel, extra="ignore", frozen=True):
         for name in names:
             yield self.download(self.carried[name], self.tag)
 
+    def downloaded_public(self, names: Iterable[str]) -> Iterator[Path]:
+        """
+        Takes each file of `names` the release carries through `downloaded`,
+        falling back to `download_anonymous` when `gh` is unavailable or
+        unauthenticated.
+        """
+        for name in names:
+            try:
+                yield from self.downloaded([name])
+            except Unseeded as gh_error:
+                try:
+                    yield self.download_anonymous(self.carried[name], self.tag)
+                except Unseeded:
+                    raise gh_error from None
+
     @classmethod
     def every(cls) -> list[Self]:
         """
@@ -1847,6 +1957,41 @@ class Release(BaseModel, extra="ignore", frozen=True):
                 "publishedAt,tagName"
             )
         )
+
+    @classmethod
+    def listed_anonymous(cls) -> list[Self]:
+        """
+        Lists published releases anonymously over GitHub's public REST
+        API, including each release's assets, without requiring `gh`
+        authentication.
+
+        Raises:
+            Unseeded: When the public REST API cannot be reached or parsed.
+        """
+        url = f"https://api.github.com/repos/{cls.repository()}/releases"
+        try:
+            entries = Fetched.answered(
+                url,
+                headers  = {"Accept": "application/vnd.github+json"},
+                per_page = "100",
+                read     = lambda response: response.json()
+            )
+            if not isinstance(entries, list):
+                raise Unseeded("GitHub releases API returned a non-list response")
+            return [
+                cls._from_rest(entry)
+                for entry in entries
+                if isinstance(entry, Mapping)
+                and not entry.get("draft")
+                and not entry.get("prerelease")
+                and entry.get("published_at")
+            ]
+        except Unseeded:
+            raise
+        except Exception as error:
+            raise Unseeded(
+                f"could not list releases anonymously ({error})"
+            ) from error
 
     @staticmethod
     def placed(root: Path, staged: Path):
@@ -2026,6 +2171,46 @@ class Release(BaseModel, extra="ignore", frozen=True):
         except ValidationError as error:
             raise Unseeded(f"release {tag} is not published") from error
 
+    @classmethod
+    def tagged_anonymous(cls, tag: str) -> Self:
+        """
+        Reads the published release `tag` names anonymously over GitHub's
+        public REST API without requiring `gh` authentication.
+
+        Raises:
+            Unseeded: When the release cannot be read or is unpublished.
+        """
+        url = f"https://api.github.com/repos/{cls.repository()}/releases/tags/{tag}"
+        try:
+            entry = Fetched.answered(
+                url,
+                headers = {"Accept": "application/vnd.github+json"},
+                read    = lambda response: response.json()
+            )
+            if not isinstance(entry, Mapping):
+                raise Unseeded(f"release {tag} is not published")
+            return cls._from_rest(entry)
+        except Unseeded:
+            raise
+        except Exception as error:
+            raise Unseeded(
+                f"could not read release {tag} anonymously ({error})"
+            ) from error
+
+    @classmethod
+    def tagged_public(cls, tag: str) -> Self:
+        """
+        Reads the release `tag` names through `tagged`, falling back to
+        `tagged_anonymous` when `gh` is unavailable or unauthenticated.
+        """
+        try:
+            return cls.tagged(tag)
+        except Unseeded as gh_error:
+            try:
+                return cls.tagged_anonymous(tag)
+            except Unseeded:
+                raise gh_error from None
+
     @contextmanager
     def unpacked(self, pack: Pack, root: Path) -> Iterator[Path]:
         """
@@ -2131,10 +2316,11 @@ class TarPiece(RawIOBase):
         self.kept   = Release.cache() / (asset.hexdigest or asset.name)
         self.landing : TemporaryDirectory[str] | None = None
         self.process : Popen[bytes] | None            = None
+        self.source  : IO[bytes] | None               = None
         self.written : BinaryIO | None                = None
 
         if (held := Release.kept(self.kept.name)).is_file():
-            self.source: IO[bytes] = held.open("rb")
+            self.source = held.open("rb")
             return
 
         self.kept.parent.mkdir(exist_ok=True, parents=True)
@@ -2149,7 +2335,8 @@ class TarPiece(RawIOBase):
         temporary folder with whatever it holds.
         """
         if not self.closed:
-            self.source.close()
+            if self.source is not None:
+                self.source.close()
 
             if self.process is not None:
                 self.process.kill()

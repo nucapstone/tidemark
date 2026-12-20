@@ -377,7 +377,8 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         if path.startswith("gauges/USGS_"):
             return Pack.USGS
         if path.startswith("gauges/"):
-            return Pack.ERDDAP
+            folder = path.removeprefix("gauges/").split("/", 1)[0]
+            return Pack.COOPS if folder.isdigit() else Pack.ERDDAP
 
         return None
 

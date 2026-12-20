@@ -3,7 +3,7 @@
 # MISE dir         = "{{ get_env(name='REPLAYED', default='.cache/replay') }}"
 # MISE outputs     = ["seeded.json"]
 # MISE quiet       = true
-# MISE sources     = ["repo/pyproject.toml"]
+# MISE sources     = ["options.json", "repo/pyproject.toml"]
 """
 Seeds the clone a replay runs in from its release snapshot (or local staging
 directory), as the `site:replay:seed` step, through `Replay.seed`, which

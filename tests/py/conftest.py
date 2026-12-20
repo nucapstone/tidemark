@@ -69,13 +69,13 @@ from tidemark.sources.gauges.harmonics    import Harmonics
 from tidemark.sources.services            import pacing
 from tidemark.sources.services.pacing     import Pace
 from tidemark.sources.services.schemas    import Fetched
-from tidemark.sources.storage.oci         import SnapshotManifest
+from tidemark.sources.storage.oci         import OciPuller, SnapshotManifest
 from tidemark.sources.storage.releases    import Packs, Release
 from tidemark.sources.storage.shipped     import Worktrees
 from tidemark.sources.storage.store       import Pinned, PinnedFiles, Stamps, Store
 from tidemark.sources.storage.tables      import Tables
 from tidemark.sources.swot                import schemas
-from tidemark.sources.swot.aviso          import AvisoPass
+from tidemark.sources.swot.aviso          import AvisoPass, DerivedStamps
 from tidemark.sources.swot.origins        import Origins
 from tidemark.sources.swot.samples        import Samples
 from tidemark.sources.swot.schedule       import Schedule
@@ -262,13 +262,20 @@ def environment(isolated: Path, monkeypatch: MonkeyPatch):
     its screen.
     """
     withhold(monkeypatch, isolated)
-    stamps = Path(mkdtemp(dir=isolated, prefix="stamps"))
-    pins   = Path(mkdtemp(dir=isolated, prefix="pins"))
-    kept   = Stamps.path
+    stamps       = Path(mkdtemp(dir=isolated, prefix="stamps"))
+    derived      = Path(mkdtemp(dir=isolated, prefix="derived"))
+    pins         = Path(mkdtemp(dir=isolated, prefix="pins"))
+    kept         = Stamps.path
+    kept_derived = DerivedStamps.path
     monkeypatch.setattr(
         Stamps,
         "path",
         staticmethod(lambda directory: stamps / kept(directory).name)
+    )
+    monkeypatch.setattr(
+        DerivedStamps,
+        "path",
+        staticmethod(lambda directory: derived / kept_derived(directory).name)
     )
     monkeypatch.setattr(
         PinnedFiles,
@@ -944,6 +951,7 @@ def waited(monkeypatch: MonkeyPatch) -> list[float]:
     waits: list[float] = []
     started            = monotonic()
     monkeypatch.setattr(Fetched.patience, "sleep", waits.append)
+    monkeypatch.setattr(OciPuller.patience, "sleep", waits.append)
     monkeypatch.setattr(pacing, "monotonic", lambda: started + sum(waits))
 
     return waits

@@ -5,6 +5,7 @@
 # MISE quiet       = true
 # MISE sources     = [
 # MISE     "checks.json",
+# MISE     "options.json",
 # MISE     "repo/docs/.vitepress/dist/index.html"
 # MISE ]
 """

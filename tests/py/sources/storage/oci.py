@@ -6,18 +6,19 @@ serialization and `--hold` splicing, mark-and-sweep `OciLayout.prune()`,
 anonymous `OciPuller` token/blob/Range-resume/401/progress/unpack flows.
 """
 
-from errno           import EIO, EXDEV
-from hashlib         import sha256
-from io              import BytesIO
-from json            import loads
-from os              import chmod, stat
-from pathlib         import Path
-from pydantic        import ValidationError
-from pytest          import MonkeyPatch, mark, raises
-from requests        import Response
-from requests.models import Response as RawResponse
-from stat            import S_IMODE
-from unittest.mock   import MagicMock
+from errno    import EIO, EXDEV
+from hashlib  import sha256
+from io       import BytesIO
+from json     import loads
+from os       import chmod, stat
+from pathlib  import Path
+from pydantic import ValidationError
+from pytest   import MonkeyPatch, mark, raises
+from requests import ConnectionError as Unreachable, Response, Timeout
+from requests.exceptions import ChunkedEncodingError
+from requests.models     import Response as RawResponse
+from stat                import S_IMODE
+from unittest.mock       import MagicMock
 
 from tidemark.sources.storage            import oci
 from tidemark.sources.storage.exceptions import Unseeded
@@ -29,7 +30,7 @@ from tidemark.sources.storage.oci      import (
 from tidemark.sources.storage.releases import Pack, Packed
 from tidemark.sources.storage.store    import Fingerprint
 
-pytestmark = [mark.reads("src/tidemark"), mark.usefixtures("unshared")]
+pytestmark = [mark.reads("src/tidemark"), mark.usefixtures("unshared", "waited")]
 
 
 def _fake_response(
@@ -72,6 +73,49 @@ def test_file_lock_creates_parent_and_acquires_exclusively(tmp_path: Path):
     lock_path = tmp_path / "nested" / ".lock"
     with file_lock(lock_path):
         assert lock_path.is_file()
+
+
+def test_layer_descriptor_and_blob_validate_digests_and_reject_traversal(
+    tmp_path: Path
+):
+    """
+    Asserts that `LayerDescriptor` validates `digest` against
+    `^sha256:[0-9a-f]{64}$` and rejects path separators or `..` in `title`,
+    and that `OciLayout.blob` rejects invalid digests or traversal paths.
+    """
+    valid_digest = "sha256:" + "a" * 64
+
+    for bad_digest in (
+        "sha256:short",
+        "sha256:" + "A" * 64,
+        "md5:" + "a" * 64,
+        "../evil"
+    ):
+        with raises(ValidationError):
+            LayerDescriptor(
+                digest            = bad_digest,
+                media_type        = PACK_LAYER_MEDIA_TYPE,
+                size              = 1,
+                title             = "coops.tar.zst",
+                uncompressed_size = 1
+            )
+
+    for bad_title in (
+        "", "../escape.tar.zst", "sub/file.tar.zst", "a\\b.tar.zst", ".."
+    ):
+        with raises(ValidationError):
+            LayerDescriptor(
+                digest            = valid_digest,
+                media_type        = PACK_LAYER_MEDIA_TYPE,
+                size              = 1,
+                title             = bad_title,
+                uncompressed_size = 1
+            )
+
+    layout = OciLayout(root=tmp_path / "oci")
+    for bad in ("../etc/passwd", "a/b", "a\\b", "not-hex", "A" * 64):
+        with raises(ValueError, match="invalid SHA-256 digest"):
+            layout.blob(bad)
 
 
 def test_layer_descriptor_is_open_on_pack_and_ignores_extra_fields():
@@ -354,6 +398,95 @@ def test_oci_layout_put_file_mismatch_and_corrupt_blob_detection(tmp_path: Path)
     assert not blob.exists()
 
 
+def test_oci_layout_put_file_verified_digest_and_edge_branches(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Covers `put_file(verified_digest=...)`, `assemble` without metadata
+    layers and with `ref_name`, `reachable` edge cases, `prune` on
+    symlinks/missing dirs, `OciPuller._new_session`, `pull_layers([])`,
+    `refused` transport errors, and `token` failure branches.
+    """
+    layout = OciLayout(root=tmp_path / "oci")
+    src    = tmp_path / "pack.tar.zst"
+    src.write_bytes(b"packed-bytes")
+    expected = f"sha256:{sha256(b'packed-bytes').hexdigest()}"
+
+    hashed = 0
+    orig   = Fingerprint.digest
+
+    def counting(path: Path) -> str:
+        nonlocal hashed
+        hashed += 1
+        return orig(path)
+
+    monkeypatch.setattr(Fingerprint, "digest", staticmethod(counting))
+    digest, size = layout.put_file(src, verified_digest=expected)
+    assert (digest, size, hashed) == (expected, len(b"packed-bytes"), 0)
+
+    # Second call with verified_digest skips both source and blob hashing.
+    digest2, size2 = layout.put_file(src, verified_digest=expected)
+    assert (digest2, size2, hashed) == (expected, len(b"packed-bytes"), 0)
+
+    # Assemble with no metadata layers and explicit ref_name.
+    layer = LayerDescriptor(
+        digest            = expected,
+        media_type        = PACK_LAYER_MEDIA_TYPE,
+        pack              = "coops",
+        role              = "pack",
+        size              = size,
+        title             = "coops.tar.zst",
+        uncompressed_size = size
+    )
+    idx_digest, _ = layout.assemble([layer], parts_sha256="a" * 64, ref_name="2.0.0")
+    index_doc     = loads(layout.index_path.read_text(encoding="utf-8"))
+    assert index_doc["manifests"][0]["annotations"] == {
+        "org.opencontainers.image.ref.name": "2.0.0"
+    }
+
+    # reachable() handles missing blobs, non-dict JSON, and invalid digests.
+    non_dict, _ = layout.put_bytes(b"[1, 2, 3]")
+    bad_ref, _  = layout.put_bytes(b'{"layers":[{"digest":"sha256:bad"}]}')
+    missing     = "f" * 64
+    reached     = layout.reachable([idx_digest, non_dict, bad_ref, missing])
+    assert missing in reached
+    assert expected.removeprefix("sha256:") in reached
+
+    # prune() returns 0 when root is missing or a symlink.
+    assert OciLayout(root=tmp_path / "absent").prune() == 0
+    linked = tmp_path / "linked-oci"
+    linked.symlink_to(layout.root, target_is_directory=True)
+    assert OciLayout(root=linked).prune() == 0
+
+    # OciPuller helper branches.
+    default_puller = OciPuller(layout=layout)
+    assert default_puller._session.trust_env is False
+    assert default_puller.pull_layers([], registry="ghcr.io", repository="a/b") == (
+        {},
+        0
+    )
+    assert OciPuller.refused(Timeout("slow")) is True
+    assert OciPuller.refused(ChunkedEncodingError("cut")) is True
+    reset           = Unreachable("dropped")
+    reset.__cause__ = ConnectionResetError("reset")
+    assert OciPuller.refused(reset) is True
+
+    # Token failure branches: empty token and transport error.
+    bad_session     = MagicMock()
+    bad_session.get = lambda *a, **kw: _fake_response(
+        body   = b"{}",
+        status = 200,
+        url    = "https://ghcr.io/token"
+    )
+    with raises(Unseeded, match="returned no anonymous OCI pull token"):
+        OciPuller(layout=layout, session=bad_session).token("ghcr.io", "a/b")
+
+    bad_session.get = lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("net down"))
+    with raises(Unseeded, match="could not obtain anonymous OCI pull token"):
+        OciPuller(layout=layout, session=bad_session).token("ghcr.io", "a/b")
+
+
 def test_oci_puller_anonymous_token_resume_401_cache_and_unpack(tmp_path: Path):
     """
     Asserts that `OciPuller` obtains anonymous pull tokens without an
@@ -387,12 +520,16 @@ def test_oci_puller_anonymous_token_resume_401_cache_and_unpack(tmp_path: Path):
 
     layout = OciLayout(root=tmp_path / "oci")
     layout.ensure()
-    # Seed a partial file to exercise HTTP 206 Range resume + 401 refresh!
-    part = layout.blobs_dir / f".{layer.hexdigest}.part"
-    part.write_bytes(blob_bytes[:half])
 
     calls: list[tuple[str, dict | None]] = []
     token_calls = 0
+    blob_calls  = 0
+
+    class _InterruptedResponse(RawResponse):
+
+        def iter_content(self, chunk_size: int = 1, decode_unicode: bool = False):
+            yield blob_bytes[:half]
+            raise ChunkedEncodingError("mid-stream drop")
 
     def fake_get(
         url     : str,
@@ -402,7 +539,7 @@ def test_oci_puller_anonymous_token_resume_401_cache_and_unpack(tmp_path: Path):
         stream  : bool = False,
         timeout : int  = 60
     ) -> Response:
-        nonlocal token_calls
+        nonlocal blob_calls, token_calls
         calls.append((url, dict(headers) if headers else None))
         if url.endswith("/token"):
             assert headers is None or "Authorization" not in headers
@@ -414,6 +551,12 @@ def test_oci_puller_anonymous_token_resume_401_cache_and_unpack(tmp_path: Path):
             )
         if headers and headers.get("Authorization") == "Bearer tok-1":
             return _fake_response(401, b"expired", url=url)
+        blob_calls += 1
+        if blob_calls == 1:
+            interrupted             = _InterruptedResponse()
+            interrupted.status_code = 200
+            interrupted.url         = url
+            return interrupted
         assert headers and headers.get("Range") == f"bytes={half}-"
         return _fake_response(206, blob_bytes[half:], url=url)
 
@@ -429,7 +572,9 @@ def test_oci_puller_anonymous_token_resume_401_cache_and_unpack(tmp_path: Path):
     )
     assert hits == 0
     assert token_calls == 2
+    assert blob_calls == 2
     assert S_IMODE(stat(paths[layer.title]).st_mode) == 0o444
+    assert list(layout.blobs_dir.glob("*.part")) == []
 
     # Second pull hits cache with zero network requests!
     paths2, hits2 = puller.pull_layers(
@@ -456,8 +601,9 @@ def test_oci_puller_anonymous_token_resume_401_cache_and_unpack(tmp_path: Path):
 
 def test_oci_puller_digest_mismatch_and_416_reset(tmp_path: Path):
     """
-    Asserts that `pull_blob` resets on HTTP 416 Range Not Satisfiable and
-    raises `Unseeded` on SHA-256 mismatch, removing the partial file.
+    Asserts that `pull_blob` resets on HTTP 416 Range Not Satisfiable,
+    reports non-negative progress increments, and raises `Unseeded` on
+    SHA-256 mismatch while cleaning up every temp `.part` file.
     """
     layout = OciLayout(root=tmp_path / "oci")
     layout.ensure()
@@ -471,8 +617,14 @@ def test_oci_puller_digest_mismatch_and_416_reset(tmp_path: Path):
         title             = "coops.tar.zst",
         uncompressed_size = 8
     )
-    part = layout.blobs_dir / f".{layer.hexdigest}.part"
-    part.write_bytes(b"oversized-stale-part")
+    attempts          = 0
+    deltas: list[int] = []
+
+    class _PartialThenDrop(RawResponse):
+
+        def iter_content(self, chunk_size: int = 1, decode_unicode: bool = False):
+            yield b"oversized-part"
+            raise ChunkedEncodingError("drop")
 
     def fake_get(
         url     : str,
@@ -482,12 +634,18 @@ def test_oci_puller_digest_mismatch_and_416_reset(tmp_path: Path):
         stream  : bool = False,
         timeout : int  = 60
     ) -> Response:
-
+        nonlocal attempts
         if url.endswith("/token"):
             return _fake_response(200, b'{"token":"tok"}', url=url)
+        attempts += 1
+        if attempts == 1:
+            resp             = _PartialThenDrop()
+            resp.status_code = 200
+            resp.url         = url
+            return resp
         if headers and "Range" in headers:
             return _fake_response(416, b"range invalid", url=url)
-        return _fake_response(200, b"wrong-bytes", url=url)
+        return _fake_response(200, b"wrong-bytes-longer", url=url)
 
     session     = MagicMock()
     session.get = fake_get
@@ -496,10 +654,134 @@ def test_oci_puller_digest_mismatch_and_416_reset(tmp_path: Path):
     with raises(Unseeded, match="where snapshot pins"):
         puller.pull_blob(
             layer,
+            on_bytes   = deltas.append,
             registry   = "ghcr.io",
             repository = "nucapstone/tidemark-data"
         )
-    assert not part.exists()
+    assert all(delta >= 0 for delta in deltas)
+    assert sum(deltas) == len(b"wrong-bytes-longer")
+    assert list(layout.blobs_dir.glob("*.part")) == []
+
+
+def test_oci_puller_handles_200_fallback_per_attempt_401_and_closes_on_error(
+    tmp_path: Path
+):
+    """
+    Asserts that `pull_blob` reports non-negative exact bytes when a retry
+    receives a 200 full-body fallback, resets `refreshed = False` on each
+    retry attempt so a subsequent 401 refreshes again, and closes responses
+    even when `raise_for_status` raises `HTTPError`.
+    """
+    payload = b"0123456789abcdef"
+    layer   = LayerDescriptor(
+        digest            = "sha256:" + sha256(payload).hexdigest(),
+        files             = 1,
+        media_type        = PACK_LAYER_MEDIA_TYPE,
+        pack              = "coops",
+        role              = "pack",
+        size              = len(payload),
+        title             = "coops.tar.zst",
+        uncompressed_size = len(payload)
+    )
+    layout            = OciLayout(root=tmp_path / "oci")
+    token_calls       = 0
+    blob_calls        = 0
+    closed            = 0
+    deltas: list[int] = []
+
+    class _TrackedResponse(RawResponse):
+
+        def __init__(
+            self,
+            chunks     : list[bytes],
+            status     : int,
+            *,
+            fail_after : bool = False
+        ):
+            super().__init__()
+            self.status_code = status
+            self.url         = "https://ghcr.io/v2/nucapstone/tidemark-data/blobs/x"
+            self._chunks     = chunks
+            self._fail_after = fail_after
+
+        def close(self):
+            nonlocal closed
+            closed += 1
+            super().close()
+
+        def iter_content(self, chunk_size: int = 1, decode_unicode: bool = False):
+
+            for chunk in self._chunks:
+                yield chunk
+            if self._fail_after:
+                raise ChunkedEncodingError("stream cut")
+
+    def fake_get(
+        url     : str,
+        *,
+        headers : dict[str, str] | None = None,
+        params  : dict[str, str] | None = None,
+        stream  : bool = False,
+        timeout : int  = 60
+    ) -> Response:
+        nonlocal blob_calls, token_calls
+        if url.endswith("/token"):
+            token_calls += 1
+            return _fake_response(
+                status = 200,
+                body   = f'{{"token":"tok-{token_calls}","expires_in":300}}'.encode(),
+                url    = url
+            )
+        blob_calls += 1
+        # Attempt 1: 401 -> refresh tok-2 -> 200 partial stream then drop.
+        if blob_calls == 1:
+            return _TrackedResponse([b""], 401)
+        if blob_calls == 2:
+            return _TrackedResponse([payload[:10]], 200, fail_after=True)
+        # Attempt 2: 401 again (must refresh again -> tok-3!) -> 200 full-body fallback.
+        if blob_calls == 3:
+            return _TrackedResponse([b""], 401)
+        return _TrackedResponse([b"", payload[:8], payload[8:]], 200)
+
+    session     = MagicMock()
+    session.get = fake_get
+    puller      = OciPuller(layout=layout, session=session)
+
+    path, hit = puller.pull_blob(
+        layer,
+        on_bytes   = deltas.append,
+        registry   = "ghcr.io",
+        repository = "nucapstone/tidemark-data"
+    )
+    assert hit is False
+    assert path.read_bytes() == payload
+    assert token_calls == 3
+    assert all(delta >= 0 for delta in deltas)
+    assert sum(deltas) == len(payload)
+    assert closed >= 4
+
+    # Error response (404) still closes response and cleans up .part file.
+    closed_before = closed
+    err_layer     = LayerDescriptor(
+        digest            = "sha256:" + "9" * 64,
+        media_type        = PACK_LAYER_MEDIA_TYPE,
+        size              = 4,
+        title             = "err.tar.zst",
+        uncompressed_size = 4
+    )
+    session.get = lambda url, **kw: (
+        _fake_response(200, b'{"token":"tok"}', url=url)
+        if url.endswith("/token")
+        else _TrackedResponse([b"missing"], 404)
+    )
+    with raises(Unseeded, match="failed pulling"):
+        puller.pull_blob(
+            err_layer,
+            registry   = "ghcr.io",
+            repository = "nucapstone/tidemark-data"
+        )
+    assert closed > closed_before
+    assert list(layout.blobs_dir.glob("*.part")) == []
 
 
 def test_oci_puller_verify_public_anonymous_head_401_refresh_and_failures(
@@ -649,3 +931,8 @@ def test_snapshot_manifest_unmatched_checks_notice_and_tars(tmp_path: Path):
     chmod(written.path, 0o644)
     written.path.write_bytes(b"tampered tar")
     assert snap.unmatched(packs_dir, {tar: record}) == ["NOTICE.md", "coops.tar.zst"]
+
+    # Missing sidecar and extra record also handled cleanly.
+    (packs_dir / tar.packed).unlink()
+    assert snap.packed(packs_dir) == {}
+    assert snap.unmatched(packs_dir, {}) == ["NOTICE.md", "coops.tar.zst"]

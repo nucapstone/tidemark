@@ -17,7 +17,8 @@ from importlib.resources import files
 from json                import dumps, loads
 from os       import O_RDONLY, chmod, close, environ, link, open as os_open, replace
 from pathlib  import Path
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
+from re       import fullmatch
 from requests import ConnectionError as Unreachable, HTTPError, Response, Session, Timeout
 from requests.exceptions import ChunkedEncodingError
 from rich.progress      import (
@@ -54,6 +55,8 @@ SNAPSHOT_CONFIG_MEDIA_TYPE = "application/vnd.tidemark.snapshot.config.v1+json"
 SOURCE_URL                 = "https://github.com/nucapstone/tidemark"
 COPY_FALLBACK_ERRNOS       = frozenset({EACCES, ENOTSUP, EPERM, EXDEV})
 RETRY_STATUSES             = frozenset({429, 500, 502, 503, 504})
+SHA256_DIGEST_PATTERN      = r"^sha256:[0-9a-f]{64}$"
+SHA256_HEX_PATTERN         = r"^[0-9a-f]{64}$"
 
 
 class LayerDescriptor(
@@ -68,28 +71,28 @@ class LayerDescriptor(
     without code changes.
     """
 
-    digest: str
+    media_type: str
     """
     SHA-256 digest of the compressed blob, prefixed with `sha256:`.
     """
 
-    media_type: str
+    size: int
     """
     OCI media type for the layer blob.
     """
 
-    size: int
+    title: str
     """
     Compressed size of the layer blob in bytes.
     """
 
-    title: str
+    uncompressed_size: int
     """
     Filename of the layer, such as `coops.tar.zst`, `swot-expert-calval.tar.zst`,
     `NOTICE.md`, or `parts.json`.
     """
 
-    uncompressed_size: int
+    digest: str = Field(pattern=SHA256_DIGEST_PATTERN)
     """
     Uncompressed size in bytes, used for offline disk-space preflight before
     unpacking without downloading or decompressing the archive.
@@ -116,6 +119,20 @@ class LayerDescriptor(
     Bucket-agnostic segment label for multi-layer packs (such as `calval`,
     `012`, or `001-010`), or none for a pack's base manifest archive.
     """
+
+    @field_validator("title")
+    @classmethod
+    def _valid_title(cls, value: str) -> str:
+        """
+        Rejects empty titles, path separators, or parent-directory
+        references.
+        """
+        if not value or "/" in value or "\\" in value or ".." in value:
+            raise ValueError(
+                f"layer title {value!r} must be a filename without path separators "
+                "or '..'"
+            )
+        return value
 
     @property
     def hexdigest(self) -> str:
@@ -383,15 +400,27 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     def blob(self, digest: str) -> Path:
         """
         Locates the blob file for `digest` (with or without `sha256:`
-        prefix).
+        prefix), rejecting path separators, `..`, or non-SHA-256 values.
 
         Args:
             digest: A SHA-256 digest string, with or without `sha256:`.
 
         Returns:
             The path under `blobs/sha256/`.
+
+        Raises:
+            ValueError: When `digest` is not a valid 64-character lowercase
+                        hexadecimal SHA-256 digest.
         """
-        return self.blobs_dir / digest.removeprefix("sha256:")
+        hex_part = digest.removeprefix("sha256:")
+        if (
+            "/"     in hex_part
+            or "\\" in hex_part
+            or ".." in hex_part
+            or not fullmatch(SHA256_HEX_PATTERN, hex_part)
+        ):
+            raise ValueError(f"invalid SHA-256 digest {digest!r}")
+        return self.blobs_dir / hex_part
 
     @staticmethod
     def default_root() -> Path:
@@ -413,7 +442,8 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         self.blobs_dir.mkdir(exist_ok=True, parents=True)
         marker = canonical_json({"imageLayoutVersion": OCI_LAYOUT_VERSION})
         if not self.layout_path.is_file() or self.layout_path.read_bytes() != marker:
-            self.layout_path.write_bytes(marker)
+            with Store.replacing(self.layout_path) as partial:
+                partial.write_bytes(marker)
 
     def has_blob(self, digest: str, *, verify: bool = True) -> bool:
         """
@@ -570,7 +600,8 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         self,
         source          : Path,
         *,
-        expected_digest : str | None = None
+        expected_digest : str | None = None,
+        verified_digest : str | None = None
     ) -> tuple[str, int]:
         """
         Ingests `source` into the layout under its SHA-256 digest using
@@ -579,6 +610,8 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         Args:
             source: Local file to ingest.
             expected_digest: Optional expected SHA-256 digest to assert.
+            verified_digest: Optional already-verified SHA-256 digest of
+                             `source`, avoiding redundant hashing.
 
         Returns:
             A `(digest, size)` tuple with `digest` prefixed by `sha256:`.
@@ -588,8 +621,13 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
                       digest.
         """
         self.ensure()
-        hexdigest = Fingerprint.digest(source)
-        digest    = f"sha256:{hexdigest}"
+        if verified_digest is not None:
+            hexdigest = verified_digest.removeprefix("sha256:")
+            target    = self.blob(hexdigest)
+        else:
+            hexdigest = Fingerprint.digest(source)
+            target    = self.blob(hexdigest)
+        digest = f"sha256:{hexdigest}"
 
         if expected_digest is not None and hexdigest != expected_digest.removeprefix(
             "sha256:"
@@ -598,10 +636,17 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
                 f"{source.name} reads as {digest}, where {expected_digest} was expected"
             )
 
-        if not self.has_blob(hexdigest, verify=True):
-            link_or_copy(source, self.blob(hexdigest), mode=0o444)
+        size = source.stat().st_size
+        if not (
+            target.is_file()
+            and (
+                verified_digest is not None and target.stat().st_size == size
+                or self.has_blob(hexdigest, verify=True)
+            )
+        ):
+            link_or_copy(source, target, mode=0o444)
 
-        return digest, source.stat().st_size
+        return digest, size
 
     def reachable(self, roots: Iterable[str]) -> set[str]:
         """
@@ -619,7 +664,7 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
 
         while queue:
             current = queue.pop()
-            if current in marked:
+            if current in marked or not fullmatch(SHA256_HEX_PATTERN, current):
                 continue
             marked.add(current)
 
@@ -768,75 +813,95 @@ class OciPuller:
                 on_bytes(layer.size)
             return target, True
 
-        url  = f"https://{registry}/v2/{repository}/blobs/{layer.digest}"
-        pace = Pace.of(registry)
-        part = self.layout.blobs_dir / f".{layer.hexdigest}.part"
+        url          = f"https://{registry}/v2/{repository}/blobs/{layer.digest}"
+        pace         = Pace.of(registry)
+        fd, raw_part = mkstemp(
+            dir    = self.layout.blobs_dir,
+            prefix = f".{layer.hexdigest}.",
+            suffix = ".part"
+        )
+        close(fd)
+        part     = Path(raw_part)
+        reported = 0
 
         try:
-            refreshed = False
             for attempt in self.patience.copy(
                 retry = retry_if_exception(self.refused),
                 stop  = stop_any(lambda state: pace.silent, stop_after_attempt(10)),
                 wait  = lambda state: pace.waiting
             ):
-                with attempt, pace.sending(self.refused):
-                    bearer  = self.token(registry, repository, refresh=refreshed)
-                    offset  = part.stat().st_size if part.is_file() else 0
-                    headers = {"Authorization": f"Bearer {bearer}"}
-                    if offset > 0:
-                        headers["Range"] = f"bytes={offset}-"
+                with attempt:
+                    refreshed = False
+                    bearer    = self.token(registry, repository, refresh=False)
 
-                    response: Response = self._session.get(
-                        url,
-                        headers = headers,
-                        stream  = True,
-                        timeout = 60
-                    )
-                    if response.status_code == 401 and not refreshed:
-                        with suppress(AttributeError):
-                            response.close()
-                        refreshed = True
-                        bearer    = self.token(registry, repository, refresh=True)
-                        headers["Authorization"] = f"Bearer {bearer}"
-                        response                 = self._session.get(
-                            url,
-                            headers = headers,
-                            stream  = True,
-                            timeout = 60
-                        )
+                    while True:
+                        need_refresh = False
+                        with pace.sending(self.refused):
+                            offset  = part.stat().st_size if part.is_file() else 0
+                            headers = {"Authorization": f"Bearer {bearer}"}
+                            if offset > 0:
+                                headers["Range"] = f"bytes={offset}-"
 
-                    if response.status_code == 416 and offset > 0:
-                        with suppress(AttributeError):
-                            response.close()
-                        part.unlink(missing_ok=True)
-                        offset = 0
-                        headers.pop("Range", None)
-                        response = self._session.get(
-                            url,
-                            headers = headers,
-                            stream  = True,
-                            timeout = 60
-                        )
+                            response: Response = self._session.get(
+                                url,
+                                headers = headers,
+                                stream  = True,
+                                timeout = 60
+                            )
+                            if response.status_code == 401 and not refreshed:
+                                with suppress(AttributeError):
+                                    response.close()
+                                need_refresh = True
+                            else:
+                                if response.status_code == 416 and offset > 0:
+                                    with suppress(AttributeError):
+                                        response.close()
+                                    part.write_bytes(b"")
+                                    offset = 0
+                                    headers.pop("Range", None)
+                                    response = self._session.get(
+                                        url,
+                                        headers = headers,
+                                        stream  = True,
+                                        timeout = 60
+                                    )
 
-                    response.raise_for_status()
+                                try:
+                                    response.raise_for_status()
 
-                    if offset > 0 and response.status_code == 206:
-                        mode = "ab"
-                    else:
-                        if offset > 0 and on_bytes is not None:
-                            on_bytes(-offset)
-                        mode = "wb"
+                                    if offset > 0 and response.status_code == 206:
+                                        mode    = "ab"
+                                        written = offset
+                                    else:
+                                        mode    = "wb"
+                                        written = 0
 
-                    try:
-                        with part.open(mode) as handle:
-                            for chunk in response.iter_content(chunk_size=CHUNK_SIZE):
-                                if chunk:
-                                    handle.write(chunk)
-                                    if on_bytes is not None:
-                                        on_bytes(len(chunk))
-                    finally:
-                        with suppress(AttributeError):
-                            response.close()
+                                    with part.open(mode) as handle:
+                                        for chunk in response.iter_content(
+                                            chunk_size = CHUNK_SIZE
+                                        ):
+                                            if chunk:
+                                                handle.write(chunk)
+                                                written += len(chunk)
+                                                if (
+                                                    on_bytes    is not None
+                                                    and written      > reported
+                                                ):
+                                                    on_bytes(written - reported)
+                                                    reported = written
+                                finally:
+                                    with suppress(AttributeError):
+                                        response.close()
+
+                        if need_refresh:
+                            refreshed = True
+                            bearer    = self.token(
+                                registry,
+                                repository,
+                                refresh = True
+                            )
+                            continue
+                        break
 
             actual = Fingerprint.digest(part)
             if actual != layer.hexdigest:
@@ -853,6 +918,7 @@ class OciPuller:
             part.unlink(missing_ok=True)
             raise
         except Exception as error:
+            part.unlink(missing_ok=True)
             raise Unseeded(
                 f"failed pulling {layer.title} from {registry}/{repository} ({error})"
             ) from error
@@ -1075,43 +1141,51 @@ class OciPuller:
         pace   = Pace.of(registry)
 
         try:
-            refreshed = False
-            returned  = None
+            returned = None
             for attempt in self.patience.copy(
                 retry = retry_if_exception(self.refused),
                 stop  = stop_any(lambda state: pace.silent, stop_after_attempt(10)),
                 wait  = lambda state: pace.waiting
             ):
-                with attempt, pace.sending(self.refused):
-                    bearer  = self.token(registry, repository, refresh=refreshed)
-                    headers = {"Accept": accept, "Authorization": f"Bearer {bearer}"}
-                    response: Response = self._session.head(
-                        url,
-                        headers = headers,
-                        timeout = 60
-                    )
-                    if response.status_code == 401 and not refreshed:
-                        with suppress(AttributeError):
-                            response.close()
-                        refreshed = True
-                        bearer    = self.token(
-                            registry,
-                            repository,
-                            refresh = True
-                        )
-                        headers["Authorization"] = f"Bearer {bearer}"
-                        response                 = self._session.head(
-                            url,
-                            headers = headers,
-                            timeout = 60
-                        )
+                with attempt:
+                    refreshed = False
+                    bearer    = self.token(registry, repository, refresh=False)
 
-                    try:
-                        response.raise_for_status()
-                        returned = response.headers.get("Docker-Content-Digest")
-                    finally:
-                        with suppress(AttributeError):
-                            response.close()
+                    while True:
+                        need_refresh = False
+                        with pace.sending(self.refused):
+                            headers = {
+                                "Accept"        : accept,
+                                "Authorization" : f"Bearer {bearer}"
+                            }
+                            response: Response = self._session.head(
+                                url,
+                                headers = headers,
+                                timeout = 60
+                            )
+                            if response.status_code == 401 and not refreshed:
+                                with suppress(AttributeError):
+                                    response.close()
+                                need_refresh = True
+                            else:
+                                try:
+                                    response.raise_for_status()
+                                    returned = response.headers.get(
+                                        "Docker-Content-Digest"
+                                    )
+                                finally:
+                                    with suppress(AttributeError):
+                                        response.close()
+
+                        if need_refresh:
+                            refreshed = True
+                            bearer    = self.token(
+                                registry,
+                                repository,
+                                refresh = True
+                            )
+                            continue
+                        break
         except Unseeded:
             raise
         except Exception as error:

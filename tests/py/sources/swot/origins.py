@@ -1291,3 +1291,50 @@ def test_the_shipped_record_files_each_fetch_under_the_manifest_it_writes(
         from_json(shipped[Origins.folder(command, fetch)].manifest)
         for fetch in fetches
     ] == [from_json(fetch.manifest) for fetch in fetches]
+
+
+def test_origins_owner_classifies_all_packs_including_numeric_coops_stations():
+    """
+    Asserts that `Origins._owner` classifies each pack prefix, including
+    all-digit CO-OPS station directories such as `gauges/8419317/`, and
+    returns `None` for unrecognized paths.
+    """
+    assert Origins._owner("swot/l2/expert/pass.nc") is Pack.SWOT_EXPERT
+    assert Origins._owner("swot/l2/unsmoothed/pass.nc") is Pack.SWOT_UNSMOOTHED
+    assert Origins._owner("swot/l3/unsmoothed/pass.nc") is Pack.SWOT_L3_UNSMOOTHED
+    assert Origins._owner("gauges/catalog/answers.json") is Pack.CATALOG
+    assert Origins._owner("gauges/predictions/8423898/2025.parquet") is (
+        Pack.COOPS_PREDICTIONS
+    )
+    assert Origins._owner("coast/coastline.parquet") is Pack.COAST
+    assert Origins._owner("geoid/us_noaa_g2018u0.tif") is Pack.GEOID
+    assert Origins._owner("gnss/midas.IGS.txt") is Pack.GNSS
+    assert Origins._owner("gauges/NWLON_8418150/2025.parquet") is Pack.COOPS
+    assert Origins._owner("gauges/8419317/2022.parquet") is Pack.COOPS
+    assert Origins._owner("gauges/USGS_tide_Gardiner_ME/2025.parquet") is Pack.USGS
+    assert Origins._owner("gauges/Hohonu_tide_Bath_ME/2025.parquet") is Pack.ERDDAP
+    assert Origins._owner("other/file.txt") is None
+    assert Origins().parts("unknown") == {}
+
+
+@mark.usefixtures("data", "recorded")
+def test_origins_stopped_handles_every_share_mode(monkeypatch: MonkeyPatch):
+    """
+    Asserts that `Origins.stopped` dispatches `Share.PARTS`, `Share.TABLES`,
+    and full checks cleanly and prints any failures on `shown`.
+    """
+    from io           import StringIO
+    from rich.console import Console
+    from tidemark.site.identity.terminal import Screen
+    from tidemark.sources.swot.origins   import Share
+
+    monkeypatch.setattr(Samples, "unstaged", lambda table, recorded: [])
+    shown = Screen(console=Console(file=StringIO()), errors=Console(file=StringIO()))
+    empty = Origins()
+
+    assert empty.stopped("measure", shown, check=False, only=Share.PARTS) is False
+    assert empty.stopped("measure", shown, check=True, only=Share.PARTS) is False
+    assert empty.stopped("measure", shown, check=False, only=Share.TABLES) is False
+    assert empty.stopped("measure", shown, check=True, only=Share.TABLES) is True
+    assert empty.stopped("measure", shown, check=False, only=None) is False
+    assert empty.stopped("measure", shown, check=True, only=None) is False
