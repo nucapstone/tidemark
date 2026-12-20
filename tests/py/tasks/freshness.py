@@ -309,9 +309,9 @@ def test_site_build_tracks_pages_inputs_and_commit(
     assert run_task(checkout, "site:build").returncode == 0
     for name in ("index.html", "nested/page.html", "site.css", "files.json"):
         output = checkout / "docs/.vitepress/dist" / name
-        held   = output.rename(checkout / "held")
+        output.rename(checkout / "held")
         assert run_task(checkout, "site:build").returncode != 0
-        held.rename(output)
+        (checkout / "held").rename(output)
     (checkout / "docs/.vitepress/dist/commit").write_text("first")
     assert run_task(checkout, "site:build").returncode != 0
     assert len(calls(checkout)) == 6

@@ -29,8 +29,8 @@ from tidemark.tooling.repo.schemas     import Citation, Finding, Parity
 class LockCheck(Check):
     """
     Every tool `.mise/config.toml` pins has an entry in `.mise/mise.lock`
-    at that version, holding an address and a checksum for each platform
-    the lockfile covers. Only hk excludes Intel Macs from its installation.
+    at that version, holding an address and a checksum for each platform the
+    lockfile covers. Only hk excludes Intel Macs from its installation.
 
     `lock:check` runs `mise lock --check`, which passes a platform entry
     with no address wherever mise can look the address up and verify the
@@ -68,7 +68,7 @@ class LockCheck(Check):
             for platform in platforms:
                 block = entry.get(f"platforms.{platform}", {})
                 if (
-                    tool == "aqua:jdx/hk"
+                    tool         == "aqua:jdx/hk"
                     and platform in {"macos-x64", "macos-x64-baseline"}
                     and not block
                     and platform in entry.get("unsupported_platforms", ())

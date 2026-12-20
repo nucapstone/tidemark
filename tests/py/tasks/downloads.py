@@ -44,9 +44,11 @@ def test_chromium_reuses_only_the_expected_healthy_binary(tmp_path: Path):
         'target="$PLAYWRIGHT_BROWSERS_PATH/chromium_headless_shell-$REVISION"\n'
         'case "$*" in\n'
         "  *--dry-run*)\n"
-        '    echo "Chrome Headless Shell 1.2.3.4 (playwright chromium-headless-shell v$REVISION)"\n'
+        '    echo "Chrome Headless Shell 1.2.3.4 '
+        '(playwright chromium-headless-shell v$REVISION)"\n'
         '    echo "  Install location:   $target"\n'
-        '    echo "  Download url:    https://example.org/chrome-headless-shell-linux64.zip"\n'
+        '    echo "  Download url:    '
+        'https://example.org/chrome-headless-shell-linux64.zip"\n'
         "    exit 0;;\n"
         '  *--force*) echo "$REVISION" >> installs;;\n'
         "  *) exit 1;;\n"

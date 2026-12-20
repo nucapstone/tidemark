@@ -187,8 +187,8 @@ DRIFTS = [
             check   = LockCheck,
             message = ".mise/mise.lock locks no checksum and url for uv on "
             "macos-x64",
-            path        = ".mise/mise.lock",
-            pattern     = r'(\[\[tools\.uv\]\]\n)([\s\S]*?)'
+            path    = ".mise/mise.lock",
+            pattern = r"(\[\[tools\.uv\]\]\n)([\s\S]*?)"
             r'\[tools\.uv\."platforms\.macos-x64"\]\n(?:.+\n)+',
             replacement = r'\1unsupported_platforms = ["macos-x64"]\n\2'
         ),
@@ -700,15 +700,15 @@ def test_drift_fails_its_check(altered: Altered, audited: Copy):
 
 def test_site_changes_run_repository_checks_once_and_skip_package_ci():
     """
-    Every pull request runs formatting and audit once. The package suite
-    and fresh clone run for site inputs only where the package reads them.
+    Every pull request runs formatting and audit once. The package suite and
+    fresh clone run for site inputs only where the package reads them.
     """
     tree = Tree()
     ci   = Path(".github/workflows/ci.yml")
     repo = ci.with_name("repo.yml")
     assert tree.triggers(ci)["pull_request"]["paths"] == [
-        "**", "!docs/.vitepress/**", "!docs/pages/**", "!tests/site/**",
-        "docs/.vitepress/lib/rendered/**", "docs/pages/figures/**",
+        "**", "!docs/.vitepress/**", "!docs/pages/**",
+        "!tests/site/**", "docs/.vitepress/lib/rendered/**", "docs/pages/figures/**",
         "docs/pages/identity/index.md", "tests/site/package.json"
     ]
     request = tree.triggers(repo)["pull_request"]

@@ -616,8 +616,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     def caches(self) -> dict[str, Path]:
         """
         Pairs each folder under the clone's `.cache/` with the checkout's
-        folder it links to for OCI data, previews, and releases. Only
-        1.5.0 sets `BUN_INSTALL_CACHE_DIR` to the clone's `.cache/bun`.
+        folder it links to for OCI data, previews, and releases. Only 1.5.0
+        sets `BUN_INSTALL_CACHE_DIR` to the clone's `.cache/bun`.
         """
         previews = Store.cache("previews")
 
