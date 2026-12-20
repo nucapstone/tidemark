@@ -28,6 +28,7 @@ from tidemark.sources.storage.oci      import (
     file_lock, link_or_copy
 )
 from tidemark.sources.storage.releases import Pack, Packed
+from tidemark.sources.storage.shipped  import Worktrees
 from tidemark.sources.storage.store    import Fingerprint
 
 pytestmark = [mark.reads("src/tidemark"), mark.usefixtures("unshared", "waited")]
@@ -252,6 +253,7 @@ def test_oci_layout_assemble_is_deterministic_with_no_created_timestamp(
     assert all(m["mediaType"] == IMAGE_MANIFEST_MEDIA_TYPE for m in top["manifests"])
 
 
+@mark.usefixtures("data")
 def test_oci_layout_prune_and_hold_splicing(
     monkeypatch : MonkeyPatch,
     pins        : Path,
@@ -261,7 +263,7 @@ def test_oci_layout_prune_and_hold_splicing(
     Asserts that `SnapshotManifest.assembled(..., earlier=..., held=...)`
     preserves held pack layers into a valid spliced OCI index, and
     `OciLayout.prune()` deletes unreferenced blobs while retaining live
-    ones.
+    ones, including the earlier version pinned in another worktree.
     """
     layout = OciLayout(root=tmp_path / "oci")
     notice = tmp_path / "NOTICE.md"
@@ -317,13 +319,17 @@ def test_oci_layout_prune_and_hold_splicing(
     assert spliced.by_title["usgs.tar.zst"].digest == b2_new_digest
     assert spliced.digest != first.digest
 
+    other = tmp_path / "other"
+    first.write(other / "snapshot.json")
+    trees = Worktrees(paths=(tmp_path, other), root=tmp_path)
+    monkeypatch.setattr(Worktrees, "read", classmethod(lambda cls, checkout: trees))
     monkeypatch.setattr(SnapshotManifest, "at", classmethod(lambda cls, ref: None))
-    monkeypatch.setattr(SnapshotManifest, "checked_out", classmethod(lambda cls: []))
     monkeypatch.setattr(SnapshotManifest, "replayed", classmethod(lambda cls: []))
 
     assert layout.prune() >= 1
     assert not layout.blob(orphan_digest).exists()
     assert layout.blob(b1_digest).exists()
+    assert layout.blob(b2_digest).exists()
     assert layout.blob(b2_new_digest).exists()
 
     # Aborts safely when origin/main fails validation.
@@ -585,6 +591,12 @@ def test_oci_puller_anonymous_token_resume_401_cache_and_unpack(tmp_path: Path):
     )
     assert hits2 == 1
     assert paths2[layer.title] == paths[layer.title]
+    assert puller.pull_blob(
+        layer,
+        registry   = "ghcr.io",
+        repository = "nucapstone/tidemark-data"
+    ) == (paths[layer.title], True)
+    assert (token_calls, blob_calls) == (2, 2)
 
     # Unpack layer into a fresh staging dir and verify contents!
     staged = tmp_path / "staged"
@@ -922,14 +934,18 @@ def test_snapshot_manifest_unmatched_checks_notice_and_tars(tmp_path: Path):
     )
 
     assert snap.unmatched(packs_dir, {tar: record}) == []
+    assert record.kept(packs_dir, tar) == [written.path]
 
     # Mutate NOTICE.md -> flagged!
     notice.write_text("tampered notice\n", encoding="utf-8")
+    assert snap.unmatched(packs_dir, {tar: record}) == ["NOTICE.md"]
+    notice.unlink()
     assert snap.unmatched(packs_dir, {tar: record}) == ["NOTICE.md"]
 
     # Mutate tar bytes -> flagged alongside NOTICE.md!
     chmod(written.path, 0o644)
     written.path.write_bytes(b"tampered tar")
+    assert record.kept(packs_dir, tar) == []
     assert snap.unmatched(packs_dir, {tar: record}) == ["NOTICE.md", "coops.tar.zst"]
 
     # Missing sidecar and extra record also handled cleanly.

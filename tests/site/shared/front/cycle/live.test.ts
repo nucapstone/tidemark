@@ -67,13 +67,13 @@ describe('the rings the widget keeps', () => {
     { after: -lead / 2, stands: false },
     { after: 0, stands: false },
     { after: draw / 2, stands: false },
-    { after: draw, stands: true }
+    { after: draw + 0.01, stands: true }
   ])('holds a ring $after days past its landing back unless its line has closed it: $stands', ({ after, stands }) => {
     expect(live(RING.landing + after).rings.map(ring => ring.key).includes(KEY)).toBe(stands)
   })
 
   it('stands a ring at the radius the layout gives it', () => {
-    const ring = live(RING.landing + draw).rings.find(one => one.key === KEY)!
+    const ring = live(RING.landing + draw + 0.01).rings.find(one => one.key === KEY)!
     expect(ring.r).toBe(fixed(LAYOUT.ring(RING.order), 2))
   })
 

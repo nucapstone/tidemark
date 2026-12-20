@@ -26,12 +26,13 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack
 from earthaccess.auth   import netrc_path
 from fcntl              import LOCK_EX, flock
-from functools          import partial
+from functools          import partial, reduce
 from hashlib            import sha256
 from inspect            import getattr_static
 from logging            import lastResort
 from loguru             import logger
 from netrc              import netrc
+from operator           import add
 from pathlib            import Path
 from pickle             import dumps, loads
 from pydantic           import BaseModel
@@ -45,7 +46,6 @@ from syrupy.assertion  import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from tempfile      import mkdtemp
 from threading     import Barrier, BrokenBarrierError
-from time          import monotonic
 from time_machine  import TimeMachineFixture
 from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
@@ -60,7 +60,7 @@ from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.citations.licenses     import Licensing
 from tidemark.site.citations.schemas      import Bibliography
 from tidemark.site.docs.inventory         import Outputs
-from tidemark.site.docs.outputs           import Output, Region
+from tidemark.site.docs.outputs           import Document, Output, Region
 from tidemark.site.docs.talks             import Talk
 from tidemark.sources.credentials         import logins
 from tidemark.sources.credentials.prompts import Entered
@@ -410,17 +410,27 @@ def manifest(monkeypatch: MonkeyPatch, tmp_path: Path) -> ManifestWriter:
 
 
 @fixture(scope="session")
-def outputs() -> tuple[Output, ...]:
+def outputs(tmp_path_factory: TempPathFactory) -> tuple[Output, ...]:
     """
     Lists every file `docs:render` writes, in the order the task writes
     them, once for every case that only reads the listing, over a samples
-    folder holding no file, as a clone holds before its first fetch, so
-    each pass file stands as the repository tracks it whatever the machine's
-    store holds.
+    folder holding no file, as a clone holds before its first fetch, then
+    points `Store.repository` at an empty directory and evaluates each
+    `Document.kept` predicate while patched so lazy checks stay isolated
+    whatever the machine's store holds.
     """
+    empty = tmp_path_factory.mktemp("outputs")
+
     with MonkeyPatch.context() as patch:
         patch.setattr(Samples, "tables", property(lambda _: []))
-        return tuple(Outputs.shipped())
+        shipped = tuple(Outputs.shipped())
+        patch.setattr(Store, "repository", classmethod(lambda cls: empty))
+
+        for output in shipped:
+            if isinstance(output, Document) and output.kept:
+                output.kept()
+
+        return shipped
 
 
 @fixture(autouse=True)
@@ -939,20 +949,23 @@ def typed(request: FixtureRequest) -> Iterator[MagicMock]:
 
 
 @fixture
-def waited(monkeypatch: MonkeyPatch) -> list[float]:
+def waited(monkeypatch: MonkeyPatch, request: FixtureRequest) -> list[float]:
     """
     Records each wait a refused request would sleep through before it is
     sent again in place of sleeping, on a clock every pace reads that moves
-    on by each wait recorded, so a host reopens once its wait is recorded.
+    on by each wait recorded, starting at zero or the instant the case
+    supplies through an indirect parameter.
 
     Returns:
         The waits in the order they were drawn, in seconds.
     """
     waits: list[float] = []
-    started            = monotonic()
+    started            = getattr(request, "param", 0.0)
     monkeypatch.setattr(Fetched.patience, "sleep", waits.append)
     monkeypatch.setattr(OciPuller.patience, "sleep", waits.append)
-    monkeypatch.setattr(pacing, "monotonic", lambda: started + sum(waits))
+    # Add each wait to the previous instant, as Pace does. Summing the waits
+    # first can round down and leave the frozen clock short of the deadline.
+    monkeypatch.setattr(pacing, "monotonic", lambda: reduce(add, waits, started))
 
     return waits
 

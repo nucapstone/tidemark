@@ -1082,9 +1082,11 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     (store.root / "swot" / "l3").mkdir(parents=True)
     (store.root / "swot" / "samples").mkdir(parents=True)
     (store.root / "gauges").mkdir()
+    (store.root / ".scratch").mkdir()
     store.runs.mkdir()
     (replay.clone.path / "data").mkdir(parents=True)
     (replay.clone.path / "data" / "runs").symlink_to(store.runs)
+    (replay.clone.path / "data" / "swot").symlink_to(store.root / "swot")
     monkeypatch.setattr(
         Clone,
         "checkout",
@@ -1111,6 +1113,7 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     assert (clone_swot / "l3").is_symlink()
     assert (clone_swot / "l3").resolve() == (store.root / "swot" / "l3").resolve()
     assert not (clone_swot / "samples").exists()
+    assert not (replay.clone.path / "data" / ".scratch").exists()
     assert (replay.clone.path / "data" / "gauges").is_symlink()
     assert not (replay.clone.path / "data" / "runs").exists()
     assert [call[:3] for call in fp.calls] == [
@@ -1119,6 +1122,13 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
         ["mise", "run", "site:install"]
     ]
     assert (shared, offline) == (["bun", "oci", "previews", "releases"], [{None}] * 3)
+
+    # A second preparation keeps existing links and leaves local samples alone.
+    (clone_swot / "samples").mkdir()
+    replay.prepare()
+    assert (clone_swot / "samples").is_dir()
+    assert (clone_swot / "l2").samefile(store.root / "swot" / "l2")
+    assert (replay.clone.path / "data" / "gauges").samefile(store.root / "gauges")
 
 
 @mark.usefixtures("data")
@@ -1622,6 +1632,12 @@ def test_replay_seed_from_oci_staging_and_incremental_only_then_full(
     )
     snap.write(staging / "snapshot.json")
 
+    # Keep the store even on filesystems where cp cannot clone a file.
+    monkeypatch.setattr(
+        Replay,
+        "lay",
+        lambda self: copytree(self.store, self.clone.path / "data", dirs_exist_ok=True)
+    )
     partial = Replay(only=ReplayScope.CATALOG, source=staging, tag="2.0.0")
     partial.clone.path.mkdir(parents=True)
     assert partial.seed() == 0
@@ -1634,7 +1650,15 @@ def test_replay_seed_from_oci_staging_and_incremental_only_then_full(
     assert SeededRecord.read(partial.seeded_path).packs == ("catalog",)
 
     full = Replay(only=None, source=staging, tag="2.0.0")
+    layout.blob(swot_w.digest).unlink()
+    assert full.seed() == 1
+    assert SeededRecord.read(full.seeded_path).packs == ("catalog",)
+
+    # A full replay needs only the missing pack, even if the first blob is gone.
+    layout.put_file(swot_w.path)
+    layout.blob(cat_w.digest).unlink()
     assert full.seed() == 0
+    assert (full.store / "gauges" / "catalog" / "answers.json").is_file()
     assert (
         full.clone.path / "data" / "swot" / "l2" / "expert" / "manifest.json"
     ).is_file()
@@ -1705,6 +1729,25 @@ def test_replay_capability_gates_catalog_on_historical_tags(
     )
     run(["git", "clone", "--quiet", str(origin2), str(new_clone)], check=True)
     assert Checked.CATALOG in Replay(tag="2.0.0").active_checks()
+
+
+@mark.parametrize(
+    "scope, checks",
+    [
+        ("catalog", {Checked.CATALOG}),
+        ("schedule", {Checked.SCHEDULE}),
+        ("site", {Checked.RENDER, Checked.SNAPSHOTS}),
+        ("data", {Checked.CATALOG, Checked.COMPARE, Checked.MEASURE, Checked.SCHEDULE})
+    ]
+)
+@mark.usefixtures("data")
+def test_a_scoped_replay_runs_only_its_own_checks(scope: str, checks: set[Checked]):
+    """
+    Asserts that each choice of `--only` selects just its own checks.
+    """
+    replay = Replay(only=replays.ReplayScope(scope), tag=None)
+
+    assert set(replay.active_checks()) == checks
 
 
 @mark.usefixtures("data")
@@ -1797,6 +1840,7 @@ def test_replay_build_environment_sets_published_and_hermetic_gh_shim(tmp_path: 
         encoding = "utf-8"
     )
 
+    assert "PUBLISHED" not in Replay(tag=None).build_environment()
     assert "PUBLISHED" not in Replay(tag="1.1.0").build_environment()
     assert "PUBLISHED" not in Replay(tag="2.0.0").build_environment()
 
@@ -1938,6 +1982,7 @@ def test_replay_from_without_tag_isolates_host_data_and_clears_symlinks(
     # Plant pre-existing symlinks in clone/data before prepare().
     stale_data = replayed.clone.path / "data"
     (stale_data / "swot").mkdir(parents=True)
+    (stale_data / "swot" / "local.txt").write_bytes(b"local")
     (stale_data / "gnss").symlink_to(store.root / "gnss", target_is_directory=True)
     (stale_data / "swot" / "l2").symlink_to(store.root, target_is_directory=True)
 
@@ -1945,7 +1990,11 @@ def test_replay_from_without_tag_isolates_host_data_and_clears_symlinks(
 
     assert not (stale_data / "gnss").is_symlink()
     assert not (stale_data / "swot" / "l2").is_symlink()
+    assert (stale_data / "swot" / "local.txt").read_bytes() == b"local"
+    replayed.store.mkdir()
+    (replayed.store / "obsolete.txt").touch()
     assert replayed.seed() == 0
+    assert not (stale_data / "obsolete.txt").exists()
     assert (stale_data / "gnss" / "shipped.txt").read_bytes() == b"staged-data"
     assert not (stale_data / "gnss" / "unshipped.txt").exists()
     assert host_extra.read_bytes() == b"host-secret"
@@ -2036,6 +2085,8 @@ def test_unpack_site_tar_removes_stale_sibling_released_directories(tmp_path: Pa
     assert not stale.exists()
     assert replay.released == dest
     assert (dest / "index.html").read_bytes() == b"fresh"
+    tar.unlink()
+    assert replay._unpack_site_tar(tar, digest="0" * 64, tag="2.0.0") == dest
 
 
 @mark.usefixtures("data")
@@ -2363,9 +2414,10 @@ def test_replay_covers_staging_compare_puller_seed_install_abort_and_scopes(
     cmp_replay.results.write_text("{}", encoding="utf-8")
     fp.register(
         ["git", "-C", str(cmp_replay.clone.path), "rev-parse", "HEAD"],
-        occurrences = 3,
+        occurrences = 4,
         stdout      = "deadbeef\n"
     )
+    assert cmp_replay.compare() is None
     SiteIndex.build(cmp_replay.rebuilt).write(staging_cmp / SiteIndex.filename)
     assert cmp_replay.compare().same == 2
 
