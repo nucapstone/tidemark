@@ -6,9 +6,10 @@ sites it serves once every step passes, with every command answered by
 clones, builds, or serves anything.
 """
 
-from common.cli import invoke
-from os         import EX_TEMPFAIL
-from pathlib    import Path
+from common.cli    import invoke
+from common.clones import ambiguous_checkout
+from os            import EX_TEMPFAIL
+from pathlib       import Path
 from pytest                       import (
     CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param, raises
 )
@@ -18,6 +19,7 @@ from subprocess import CalledProcessError
 from threading  import Event
 
 from tidemark.tooling.cli.replay   import replay
+from tidemark.tooling.repo.clones  import Clone
 from tidemark.tooling.repo.replays import Check, Checked, Replay, ReplayScope
 
 pytestmark = mark.reads("src/tidemark")
@@ -307,6 +309,34 @@ def test_from_oci_rejects_a_site_only_replay(asked: list[str], fp: FakeProcess):
     """
     assert invoke("replay", "1.2.0", "--from-oci", "--only", "site").code == 1
     assert not asked
+    assert not fp.calls
+
+
+@mark.usefixtures("data")
+def test_the_replay_reports_ambiguous_manifests_before_seeding(
+    capsys      : CaptureFixture[str],
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that a staged catalog replay reports both manifests on stderr
+    and exits 1 before starting any replay step.
+    """
+    monkeypatch.setattr(Clone, "checkout", staticmethod(ambiguous_checkout))
+
+    result = invoke(
+        "replay",
+        "--from",
+        str(tmp_path),
+        "--from-oci",
+        "--only",
+        "catalog"
+    )
+    assert result.code == 1
+    captured = capsys.readouterr()
+    assert captured.err.strip() == "both SWOT package layouts contain parts.json"
+    assert not captured.out
     assert not fp.calls
 
 

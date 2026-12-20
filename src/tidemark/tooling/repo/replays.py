@@ -1841,7 +1841,10 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             clone = Clone.checkout(self.clone.path)
             data  = clone.path / "data"
             if self.source is not None:
-                if (parts := self.parts_path) is not None:
+                if (
+                    self.only is not ReplayScope.SITE
+                    and (parts := self.parts_path) is not None
+                ):
                     options["parts"] = Fingerprint.digest(parts)
                 self._clear_data_symlinks(data)
                 data.mkdir(exist_ok=True)

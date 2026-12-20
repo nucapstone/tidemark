@@ -10,7 +10,7 @@ the shipped files, which a replay finds by name.
 
 from asyncio            import run as awaited
 from collections.abc    import Callable, Mapping
-from common.clones      import tagging
+from common.clones      import ambiguous_checkout, tagging
 from common.releases    import Releasing, tarred, viewed
 from common.repo        import ROOT
 from common.snapshots   import snapshotted
@@ -3046,6 +3046,23 @@ def test_a_partial_snapshot_cannot_start_a_catalog_check(
     assert replay.seed() == 1
     assert "lacks required data layers: catalog" in capsys.readouterr().out
     assert not replay.seeded_path.exists()
+
+
+@mark.usefixtures("data")
+def test_site_only_preparation_skips_ambiguous_manifests(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that a staged site replay prepares without choosing a data
+    manifest when both package layouts are present.
+    """
+    monkeypatch.setattr(Clone, "checkout", staticmethod(ambiguous_checkout))
+    monkeypatch.setattr(Clone, "shared", lambda self, caches: None)
+    replay = Replay(only=replays.ReplayScope.SITE, source=tmp_path, tag=None)
+
+    replay.prepare()
+    assert "parts" not in loads(replay.options_path.read_bytes())
 
 
 @mark.usefixtures("data")

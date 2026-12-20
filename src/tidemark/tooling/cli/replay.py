@@ -11,7 +11,8 @@ from subprocess   import CalledProcessError, Popen, run
 from threading    import Event, Thread
 from typing       import Annotated
 
-from tidemark.tooling.repo.replays import Replay, ReplayScope
+from tidemark.sources.storage.exceptions import Unseeded
+from tidemark.tooling.repo.replays       import Replay, ReplayScope
 
 
 def replay(
@@ -115,7 +116,12 @@ def replay(
         source   = source,
         tag      = tag
     )
-    replayed.prepare()
+    try:
+        replayed.prepare()
+    except Unseeded as error:
+        Console(highlight=False, stderr=True).print(str(error))
+        return 1
+
     stepping = environ | {
         "REPLAYED"       : str(replayed.directory),
         "REPLAYED_CHECK" : "1" if check else "",
