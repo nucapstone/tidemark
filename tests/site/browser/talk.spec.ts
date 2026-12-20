@@ -55,6 +55,10 @@ async function chosen(page: Page, slide: number): Promise<void> {
   await audio.evaluate(player => { (player as HTMLAudioElement).muted = true })
   await page.getByRole('button', { name: new RegExp(`^${slide}\\. `, 'u') }).click()
   await audio.evaluate(player => { (player as HTMLAudioElement).pause() })
+  await expect.poll(() => audio.evaluate(player => {
+    const media = player as HTMLAudioElement
+    return media.paused && !media.seeking
+  })).toBe(true)
 }
 
 /**
@@ -233,11 +237,15 @@ for (const width of WIDTHS) {
     test('reaches every control from the keyboard', async ({ browserName, page }) => {
       await opened(page, PAGE, width)
       await loaded(page)
+      await page.locator('audio').evaluate(player => { (player as HTMLAudioElement).muted = true })
       await page.getByRole('button', { name: /^1\. /u }).focus()
       await page.keyboard.press(nextFocus(browserName))
       await expect(page.getByRole('button', { name: /^2\. /u })).toBeFocused()
       await page.keyboard.press('Enter')
-      await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(READERS, 0)
+      await expect(page.getByRole('button', { name: /^2\. /u })).toHaveAttribute('aria-current', 'true')
+      await expect.poll(() => heldIn(new URL(page.url()).hash)).toBeCloseTo(READERS, 0)
+      await expect.poll(async () => (await playhead(page)).time).toBeGreaterThanOrEqual(READERS - 0.5)
+      expect((await playhead(page)).time).toBeLessThan(MEASURE)
     })
   })
 }

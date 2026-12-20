@@ -1,5 +1,5 @@
 import * as svg                                                         from '@tidemark/kit/drawing'
-import { useEventListener, useMediaControls, useTimeoutFn }             from '@vueuse/core'
+import { useEventListener, useTimeoutFn }                               from '@vueuse/core'
 import { type ComputedRef, type Ref, computed, ref, shallowRef, watch } from 'vue'
 
 import { RECORDING }                                    from '../../../lib/shared/talk/recorded.ts'
@@ -108,6 +108,22 @@ function oneSlide(
 }
 
 /**
+ * Tracks the element's playhead and playing state from its own properties on
+ * each native event, avoiding duplicate reactive seeks and out-of-order play
+ * or buffering transitions.
+ */
+function followAudio(audio: Ref<HTMLAudioElement | undefined>) {
+  const currentTime = shallowRef(0)
+  const playing     = shallowRef(false)
+  const readTime    = (): void => { currentTime.value = audio.value!.currentTime }
+  useEventListener(audio, 'timeupdate', readTime, { passive: true })
+  useEventListener(audio, ['play', 'playing', 'pause', 'ended'], () => {
+    playing.value = !audio.value!.paused && !audio.value!.ended
+  })
+  return { currentTime, playing, readTime }
+}
+
+/**
  * Follows the recording in `audio`: the stop it stands at, the line being
  * spoken, and the stop a reader stepped the figure to while it is paused,
  * which the next play or seek gives back to the recording. The moment the
@@ -115,22 +131,22 @@ function oneSlide(
  * and each pause writes its moment into the address.
  */
 export function usePlayback(audio: Ref<HTMLAudioElement | undefined>): Playback {
-  const media   = useMediaControls(audio)
+  const { currentTime, playing, readTime } = followAudio(audio)
   const stepped = ref<Stop>()
-  const at      = computed(() => stopAt(RECORDING.slides, media.currentTime.value))
-  const shown   = computed(() => media.playing.value ? at.value : stepped.value ?? at.value)
-  // Move the actual playhead before play() can start and update the figure
-  // before the browser's next timeupdate, even between identical presses.
+  const at      = computed(() => stopAt(RECORDING.slides, currentTime.value))
+  const shown   = computed(() => playing.value ? at.value : stepped.value ?? at.value)
+  // Move the actual playhead once before play() can start and update the figure
+  // before the browser's next timeupdate, without a second reactive seek.
   const move = (seconds: number): void => {
     stepped.value = undefined
     if (audio.value) audio.value.currentTime = seconds
-    media.currentTime.value = seconds
+    currentTime.value = seconds
   }
   const opened = (): void => {
     const held = heldIn(location.hash)
     if (held !== undefined) move(Math.min(held, RECORDING.duration))
   }
-  const written = (): void => { history.replaceState(history.state, '', addressOf(media.currentTime.value)) }
+  const written = (): void => { history.replaceState(history.state, '', addressOf(currentTime.value)) }
   const seek    = (seconds: number): void => {
     move(seconds)
     written()
@@ -138,19 +154,19 @@ export function usePlayback(audio: Ref<HTMLAudioElement | undefined>): Playback 
   useEventListener('hashchange', opened)
   useEventListener(audio, 'loadedmetadata', opened, { once: true })
   watch(audio, element => { if (element && element.readyState > 0) opened() }, { flush: 'post' })
-  useEventListener(audio, 'seeking', () => { stepped.value = undefined })
-  useEventListener(audio, 'seeked', written)
-  useEventListener(audio, 'pause', () => { if (audio.value?.paused) written() })
-  watch(media.playing, playing => { if (playing) stepped.value = undefined })
+  useEventListener(audio, 'seeking', () => { stepped.value = undefined; readTime() })
+  useEventListener(audio, 'seeked', () => { readTime(); written() })
+  useEventListener(audio, 'pause', () => { if (audio.value!.paused) { readTime(); written() } })
+  watch(playing, active => { if (active) stepped.value = undefined })
   return {
     ...oneSlide(audio, shown, seek),
-    playing : media.playing,
+    playing,
     seek,
     shown,
-    spoken  : computed(() => lineAt(RECORDING.lines, media.currentTime.value, RECORDING.voices)),
+    spoken  : computed(() => lineAt(RECORDING.lines, currentTime.value, RECORDING.voices)),
     step    : by => {
       stepped.value = STOPS[svg.clamp(indexOfStop(shown.value) + by, 0, STOPS.length - 1)]
     },
-    stepped : computed(() => !media.playing.value && !!stepped.value)
+    stepped : computed(() => !playing.value && !!stepped.value)
   }
 }

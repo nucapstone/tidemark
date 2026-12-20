@@ -1,36 +1,41 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount }           from '@vue/test-utils'
-import { describe, expect, vi }           from 'vitest'
-import { type Ref, nextTick, shallowRef } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
+import { describe, expect, vi } from 'vitest'
+import { nextTick }             from 'vue'
 
 import { RECORDING }    from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { localTime }    from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
 import { RecordedTalk } from '../../../../../docs/.vitepress/theme/components/talk/talk.tsx'
 import { frames, test } from '../../../common/harness/mounting.ts'
 
-const media  = vi.hoisted(() => ({
-  currentTime : undefined as unknown as Ref<number>,
-  playing     : undefined as unknown as Ref<boolean>
-}))
 const staged = vi.hoisted(() => vi.fn<(...shown: unknown[]) => void>())
 
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
-vi.mock('@vueuse/core', async importOriginal => ({
-  ...await importOriginal<typeof import('@vueuse/core')>(),
-  useMediaControls: () => media
-}))
 vi.mock('../../../../../docs/.vitepress/theme/components/talk/stage.ts', () => ({ useStage: staged }))
 
+/** Drives the talk's audio element to `seconds` or flips its playing state. */
+async function drive(audio: HTMLAudioElement, seconds?: number, playing?: boolean): Promise<void> {
+  if (seconds !== undefined) { audio.currentTime = seconds; audio.dispatchEvent(new Event('timeupdate')) }
+  if (playing !== undefined) {
+    Object.defineProperty(audio, 'paused', { configurable: true, value: !playing, writable: true })
+    audio.dispatchEvent(new Event(playing ? 'play' : 'pause'))
+  }
+  await nextTick()
+}
+
 /** Mounts the talk with the recording standing at `seconds`, playing or paused. */
-function mounted(seconds = 0, playing = false) {
-  media.currentTime = shallowRef(seconds)
-  media.playing     = shallowRef(playing)
-  return mount(RecordedTalk, { attachTo: document.body })
+async function mounted(seconds = 0, playing = false) {
+  const talk  = mount(RecordedTalk, { attachTo: document.body })
+  const audio = talk.get('audio').element
+  Object.defineProperty(audio, 'currentTime', { configurable: true, value: seconds, writable: true })
+  await nextTick()
+  if (seconds || playing) await drive(audio, seconds || undefined, playing || undefined)
+  return talk
 }
 
 describe('the recorded talk', () => {
-  test('serves the recording and both its tracks from the site, captions on by default', () => {
-    const talk  = mounted()
+  test('serves the recording and both its tracks from the site, captions on by default', async () => {
+    const talk  = await mounted()
     const audio = talk.get('audio')
     expect(audio.get('source').attributes()).toMatchObject({
       src  : `/under/recording/${RECORDING.file}`,
@@ -45,8 +50,8 @@ describe('the recorded talk', () => {
     expect(audio.attributes()).toHaveProperty('controls')
   })
 
-  test('lists a chapter for each slide and marks the one the recording stands in', () => {
-    const talk = mounted(RECORDING.slides[2]![1])
+  test('lists a chapter for each slide and marks the one the recording stands in', async () => {
+    const talk = await mounted(RECORDING.slides[2]![1])
     const rows = talk.findAll('ol')[0]!.findAll('button')
     expect(rows).toHaveLength(13)
     expect(rows.at(-1)!.findAll('span').map(part => part.text())).toStrictEqual(['13. Closing', 'James · 9:19'])
@@ -55,23 +60,23 @@ describe('the recorded talk', () => {
 
   const chapters = RECORDING.slides.map(([at], index) => ({ at, index }))
   test.each(chapters)('plays only slide $index from $at and keeps the chapter in the address', async ({ at, index }) => {
-    const talk = mounted()
-    const play = vi.spyOn(talk.get('audio').element, 'play').mockResolvedValue()
-    await nextTick()
-    const rows = talk.findAll('ol')[0]!.findAll('button')
-    const row  = rows[index]!
+    const talk  = await mounted()
+    const audio = talk.get('audio').element
+    const play  = vi.spyOn(audio, 'play').mockResolvedValue()
+    const rows  = talk.findAll('ol')[0]!.findAll('button')
+    const row   = rows[index]!
     await row.trigger('click')
     expect(play).toHaveBeenCalledOnce()
-    expect([media.currentTime.value, talk.find('[role="status"]').text()]).toStrictEqual([at, 'Playing this slide only'])
+    expect([audio.currentTime, talk.find('[role="status"]').text()]).toStrictEqual([at, 'Playing this slide only'])
     expect(row.attributes('aria-current')).toBe('true')
-    talk.get('audio').element.dispatchEvent(new Event('seeked'))
+    audio.dispatchEvent(new Event('seeked'))
     expect(window.location.hash).toBe(`#t=${at}`)
   })
 })
 
 describe('the transcript', () => {
   test('marks the line being spoken and seeks to a line on a press', async () => {
-    const talk   = mounted(RECORDING.lines[2]!.at + 0.01)
+    const talk   = await mounted(RECORDING.lines[2]!.at + 0.01)
     const toggle = talk.get('button[aria-controls]')
     expect(toggle.attributes('aria-expanded')).toBe('false')
     await toggle.trigger('click')
@@ -81,7 +86,7 @@ describe('the transcript', () => {
     expect(lines.map(line => line.text())).toStrictEqual(RECORDING.lines.map(line => line.words))
     expect(lines.map(line => line.attributes('aria-current') === 'true').indexOf(true)).toBe(2)
     await lines[5]!.trigger('click')
-    expect(media.currentTime.value).toBe(RECORDING.lines[5]!.at)
+    expect(talk.get('audio').element.currentTime).toBe(RECORDING.lines[5]!.at)
     await toggle.trigger('click')
     frames(1 / 60)
     await nextTick()
@@ -89,44 +94,42 @@ describe('the transcript', () => {
   })
 
   test('sets the spoken line above the next and clears the words between speakers', async () => {
-    const talk = mounted(RECORDING.lines[2]!.at)
+    const talk = await mounted(RECORDING.lines[2]!.at)
     expect(talk.findAll('p').map(line => line.text())).toStrictEqual([
       RECORDING.lines[2]!.words, `Next · ${RECORDING.lines[3]!.words}`
     ])
-    media.currentTime.value = RECORDING.voices![0]![1]!
-    await nextTick()
+    await drive(talk.get('audio').element, RECORDING.voices![0]![1]!)
     expect(talk.findAll('p')).toHaveLength(0)
   })
 
   test('keeps the focused line in view while another line is spoken', async () => {
-    const talk = mounted(RECORDING.lines[2]!.at, true)
+    const talk = await mounted(RECORDING.lines[2]!.at, true)
     await talk.get('button[aria-controls]').trigger('click')
     const list = talk.get('ol[aria-label="Transcript"]')
     const far  = list.findAll('button').at(-1)!.element
     far.focus()
     list.element.scrollTop = 4000
-    media.currentTime.value = RECORDING.lines[3]!.at
-    await nextTick()
+    await drive(talk.get('audio').element, RECORDING.lines[3]!.at)
     expect([document.activeElement === far, list.element.scrollTop]).toStrictEqual([true, 4000])
   })
 })
 
 describe('listening from the keyboard', () => {
   test('enters the selected chapter at its first line, then the current line during speech', async () => {
-    const talk   = mounted(RECORDING.slides.at(-1)![0])
+    const talk   = await mounted(RECORDING.slides.at(-1)![0])
     const toggle = talk.get('button[aria-controls]')
     await toggle.trigger('click', { detail: 0 })
     const first = RECORDING.lines.find(line => line.at >= RECORDING.slides.at(-1)![0]!)!
     expect(document.activeElement?.textContent).toBe(first.words)
     await toggle.trigger('click', { detail: 0 })
-    media.currentTime.value = RECORDING.lines.at(-1)!.at
+    await drive(talk.get('audio').element, RECORDING.lines.at(-1)!.at)
     await toggle.trigger('click', { detail: 0 })
     expect(document.activeElement?.textContent).toBe(RECORDING.lines.at(-1)!.words)
     expect(talk.get('div[aria-live="polite"]').text()).toBe(RECORDING.lines.at(-1)!.words)
   })
 
   test('announces the current line alone and leaves focus alone on a pointer press', async () => {
-    const talk   = mounted(RECORDING.lines[2]!.at)
+    const talk   = await mounted(RECORDING.lines[2]!.at)
     const toggle = talk.get<HTMLButtonElement>('button[aria-controls]')
     toggle.element.focus()
     await toggle.trigger('click', { detail: 1 })
@@ -135,15 +138,14 @@ describe('listening from the keyboard', () => {
   })
 
   test('silences caption live announcements while playing and restores them on pause', async () => {
-    const talk = mounted(RECORDING.lines[2]!.at, true)
+    const talk = await mounted(RECORDING.lines[2]!.at, true)
     expect(talk.get('div[aria-live]').attributes('aria-live')).toBe('off')
-    media.playing.value = false
-    await nextTick()
+    await drive(talk.get('audio').element, undefined, false)
     expect(talk.get('div[aria-live]').attributes('aria-live')).toBe('polite')
   })
 
   test('pans a narrow slide viewport with ArrowRight and ArrowLeft', async () => {
-    const region = mounted().get<HTMLDivElement>('div[role="region"]')
+    const region = (await mounted()).get<HTMLDivElement>('div[role="region"]')
     Object.defineProperties(region.element, { clientWidth: { configurable: true, value: 360 }, scrollWidth: { configurable: true, value: 736 } })
     await region.trigger('keydown', { key: 'ArrowRight' })
     const right = region.element.scrollLeft
@@ -156,8 +158,7 @@ describe('listening from the keyboard', () => {
 
 describe('sharing a moment', () => {
   test('refreshes the shown share address on seek and pause rather than every timeupdate', async () => {
-    const talk  = mounted(0, true)
-    await nextTick()
+    const talk  = await mounted(0, true)
     let at = 0
     const audio = talk.get('audio').element
     Object.defineProperty(audio, 'currentTime', { configurable: true, get: () => at, set: (v: number) => { at = v } })
@@ -178,7 +179,7 @@ describe('sharing a moment', () => {
     history.replaceState(null, '', '/under/background/talk?from=site#t=1')
     const pending = Promise.withResolvers<void>()
     const write   = vi.spyOn(navigator.clipboard, 'writeText').mockReturnValue(pending.promise)
-    const talk    = mounted()
+    const talk    = await mounted()
     Object.defineProperty(talk.get('audio').element, 'currentTime', { configurable: true, get: () => 79.4567, set: () => {} })
     await talk.findAll('button').find(button => button.text() === 'Copy link')!.trigger('click')
     expect(write).toHaveBeenCalledWith(`${location.origin}/under/background/talk?from=site#t=79.457`)
@@ -190,7 +191,7 @@ describe('sharing a moment', () => {
 
   test('offers a stable link for manual copying if the clipboard refuses the write', async () => {
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'))
-    const talk  = mounted()
+    const talk  = await mounted()
     const audio = talk.get('audio').element
     Object.defineProperty(audio, 'currentTime', { configurable: true, value: 9 })
     await talk.findAll('button').find(button => button.text() === 'Copy link')!.trigger('click')
@@ -206,12 +207,12 @@ describe('sharing a moment', () => {
 
 describe('one slide at a time', () => {
   test('plays only the selected slide on request and releases the limit on pause', async () => {
-    const talk  = mounted(RECORDING.slides[2]![1])
+    const talk  = await mounted(RECORDING.slides[2]![1])
     const audio = talk.get('audio').element
     const play  = vi.spyOn(audio, 'play').mockResolvedValue()
     await talk.findAll('button').find(button => button.text() === 'Play this slide')!.trigger('click')
     expect(play).toHaveBeenCalledOnce()
-    expect(media.currentTime.value).toBe(RECORDING.slides[2]![0])
+    expect(audio.currentTime).toBe(RECORDING.slides[2]![0])
     expect(talk.get('[role="status"]').text()).toBe('Playing this slide only')
     audio.dispatchEvent(new Event('pause'))
     await nextTick()
@@ -222,13 +223,13 @@ describe('one slide at a time', () => {
 describe('the recorded talk\'s figure and address', () => {
   test('opens at the moment a shared address carries', async () => {
     window.history.replaceState(null, '', '/background/talk#t=12.5')
-    const talk = mounted()
-    await nextTick()
+    const talk = await mounted()
     const audio = talk.find('audio').element
     let held    = 0
     Object.defineProperty(audio, 'currentTime', {
-      get : () => held,
-      set : (seconds: number) => { held = seconds }
+      configurable : true,
+      get          : () => held,
+      set          : (seconds: number) => { held = seconds }
     })
     audio.dispatchEvent(new Event('loadedmetadata'))
     await nextTick()
@@ -236,32 +237,29 @@ describe('the recorded talk\'s figure and address', () => {
   })
 
   test('steps a paused figure and follows the recording again on play', async () => {
-    const talk   = mounted(RECORDING.slides[1]![0])
+    const talk   = await mounted(RECORDING.slides[1]![0])
     const status = (): string => talk.find('[aria-live]').text()
     expect(status()).toBe('Who reads Maine\'s tide, beat 1')
     const [back, next] = talk.findAll('figcaption button')
     expect(back!.attributes()).not.toHaveProperty('disabled')
     await next!.trigger('click')
     expect(status()).toBe('Who reads Maine\'s tide, beat 2')
-    media.playing.value = true
-    await nextTick()
+    await drive(talk.get('audio').element, undefined, true)
     expect(next!.attributes()).toHaveProperty('disabled')
     expect(status()).toBe('Who reads Maine\'s tide, beat 1')
-    media.playing.value = false
-    await nextTick()
+    await drive(talk.get('audio').element, undefined, false)
     await back!.trigger('click')
     expect(status()).toBe('Opening, beat 3')
   })
 
-  test('hands the figure to the page\'s stage at the stop the recording stands at', () => {
-    mounted(RECORDING.slides[4]![2])
+  test('hands the figure to the page\'s stage at the stop the recording stands at', async () => {
+    await mounted(RECORDING.slides[4]![2])
     const stop = staged.mock.calls.at(-1)![1] as () => unknown
     expect(stop()).toStrictEqual({ beat: 2, slide: 4 })
   })
 
   test('stops holding a beat once the reader seeks the recording', async () => {
-    const talk = mounted(RECORDING.slides[1]![0])
-    await nextTick()
+    const talk = await mounted(RECORDING.slides[1]![0])
     await talk.findAll('figcaption button')[1]!.trigger('click')
     talk.find('audio').element.dispatchEvent(new Event('seeking'))
     await nextTick()

@@ -7,12 +7,11 @@ import { usePlayback } from '../../../../../docs/.vitepress/theme/components/tal
 
 /**
  * An audio element with a clock the test advances between media events.
- * VueUse reads those events as it does on the talk page.
  */
 async function player(hash = '') {
   history.replaceState(null, '', '/background/talk' + hash)
   const audio = document.createElement('audio')
-  Object.defineProperty(audio, 'currentTime', { value: 0, writable: true })
+  Object.defineProperty(audio, 'currentTime', { configurable: true, value: 0, writable: true })
   const play  = vi.spyOn(audio, 'play').mockResolvedValue()
   const pause = vi.spyOn(audio, 'pause').mockImplementation(() => {})
   const scope = effectScope()
@@ -151,5 +150,48 @@ describe('playback between native events', () => {
     vi.advanceTimersByTime(12)
     expect(pause).toHaveBeenCalledOnce()
     expect(audio.currentTime).toBe(108.54)
+  })
+})
+
+describe('native media synchronization', () => {
+  it('writes currentTime once on seek without queuing a second reactive seek', async () => {
+    const { audio, playback } = await player()
+    let time = 0
+    const writes: number[] = []
+    Object.defineProperty(audio, 'currentTime', {
+      configurable : true,
+      get          : () => time,
+      set          : (seconds: number) => {
+        time = seconds
+        writes.push(seconds)
+      }
+    })
+    playback.playSlide(1)
+    await nextTick()
+    expect(writes).toStrictEqual([30.8])
+  })
+
+  it('reads playing state from the element across late play events, buffering, and end', async () => {
+    const { audio, playback } = await player()
+    let paused = true
+    let ended  = false
+    Object.defineProperties(audio, {
+      ended  : { configurable: true, get: () => ended },
+      paused : { configurable: true, get: () => paused }
+    })
+    playback.step(1)
+    audio.dispatchEvent(new Event('play'))
+    expect([playback.playing.value, playback.stepped.value]).toStrictEqual([false, true])
+    paused = false
+    audio.dispatchEvent(new Event('play'))
+    await nextTick()
+    expect([playback.playing.value, playback.stepped.value]).toStrictEqual([true, false])
+    audio.dispatchEvent(new Event('waiting'))
+    expect(playback.playing.value).toBe(true)
+    audio.dispatchEvent(new Event('pause'))
+    expect(playback.playing.value).toBe(true)
+    ended = true
+    audio.dispatchEvent(new Event('ended'))
+    expect(playback.playing.value).toBe(false)
   })
 })
