@@ -47,6 +47,7 @@ test('pans the slide with the keyboard and keeps numbered targets and both edge 
   await opened(page, PAGE, 390)
   await panSlide(page, browserName)
   await chapterTargets(page.locator('.tm-talk-tblock'))
+  await railBeat(page)
   await tapeEdges(page)
 })
 

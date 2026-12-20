@@ -126,9 +126,8 @@ function marks(each: Chapter, axis: 't' | 'v', current: number | undefined, elap
 }
 
 function tapeBlock(each: Chapter, k: number, shown: Stop, time: number, press: ReturnType<typeof useScrub>['pressBlock']): VNode {
-  const active           = k === shown.slide
-  const elapsed          = active ? Math.max(0, Math.min(1, (time - each.at) / each.seconds)) : 0
-  const playheadLeftHalf = active && elapsed < 0.55
+  const active  = k === shown.slide
+  const elapsed = active ? Math.max(0, Math.min(1, (time - each.at) / each.seconds)) : 0
   return (
     <button
       aria-current={active ? 'true' : undefined}
@@ -142,7 +141,9 @@ function tapeBlock(each: Chapter, k: number, shown: Stop, time: number, press: R
       type='button'
     >
       {marks(each, 't', active ? shown.beat : undefined, elapsed)}
-      <span class={['tm-talk-tbn', playheadLeftHalf && 'tm-talk-tbn-end']}>{numbered(each.n)}</span>
+      <span class='tm-talk-tbn' style={active ? { '--tm-now': ratio(time / DURATION) } : undefined}>
+        {numbered(each.n)}
+      </span>
     </button>
   )
 }

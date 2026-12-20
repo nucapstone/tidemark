@@ -806,7 +806,7 @@
   --tm-duration    : calc(var(--tm-d) * var(--tm-axis));
   --tm-block-size  : max(var(--tm-space-24), var(--tm-duration) - var(--tm-space-2));
   --tm-block-start : min(var(--tm-axis) - var(--tm-block-size), var(--tm-start) + var(--tm-space-1));
-  --tm-middle      : calc(var(--tm-block-start) + var(--tm-block-size) / 2);
+  --tm-block-mid   : calc(var(--tm-block-start) + var(--tm-block-size) / 2);
 }
 
 /* Only the pointer target grows back from a shared edge. */
@@ -817,7 +817,7 @@
 /* Measure from the target's center so changes in border thickness never move the marks. */
 .tm-talk-tmarks,
 .tm-talk-vmarks {
-  --tm-origin    : calc(50% + var(--tm-start) - var(--tm-middle));
+  --tm-origin    : calc(50% + var(--tm-start) - var(--tm-block-mid));
   position       : absolute;
   pointer-events : none;
 }
@@ -859,6 +859,7 @@
 }
 
 .tm-talk .tm-talk-tblock[aria-pressed='true'] {
+  padding    : 0 clamp(0%, (var(--tm-block-size) - var(--tm-space-32)) / 2, var(--tm-space-3));
   background : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-24), var(--tm-page));
   border     : var(--tm-stroke-1\.5) solid var(--tm-talk-hue-text);
   color      : var(--tm-ink);
@@ -914,8 +915,20 @@
   pointer-events       : none;
 }
 
-.tm-talk-tbn-end {
-  margin-left: auto;
+/* Put the number on the roomier side of the actual button, including any extra target area. */
+.tm-talk-tblock[aria-current] .tm-talk-tbn,
+.tm-talk-vblock[aria-current] .tm-talk-vbn {
+  --tm-end : max(0, sign(var(--tm-block-mid) - var(--tm-now) * var(--tm-axis)));
+}
+
+/* Fit two digits, the border, and half the playhead in either half without resizing during playback. */
+.tm-talk-tblock[aria-current] .tm-talk-tbn {
+  --tm-tight       : max(0, sign(2ch + var(--tm-space-4) - var(--tm-block-size) / 2));
+  font-size        : var(--tm-text-10);
+  letter-spacing   : normal;
+  left             : calc(100% * var(--tm-end));
+  transform-origin : calc(100% * var(--tm-end)) center;
+  transform        : translateX(calc(-100% * var(--tm-end))) scaleX(calc(1 - 0.25 * var(--tm-tight)));
 }
 
 /* Horizontal Playhead & Hover Ghost */
@@ -1078,9 +1091,7 @@
   z-index    : var(--tm-stack-2);
 }
 
-/* Keep the number on the side of the button with more room past the playhead. */
 .tm-talk-vblock[aria-current] .tm-talk-vbn {
-  --tm-end    : max(0, sign(var(--tm-middle) - var(--tm-now) * var(--tm-axis)));
   line-height : var(--tm-space-9);
   top         : calc((2 * var(--tm-end) - 1) * max(var(--tm-space-6), 50% - var(--tm-space-9)));
 }

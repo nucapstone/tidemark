@@ -95,26 +95,35 @@ export async function chapterTargets(blocks: Locator): Promise<void> {
 
 /** The active tick meets the playhead at the second beat of slide 03, clear of its number. */
 export async function railBeat(page: Page): Promise<void> {
-  const at = RECORDING.slides[2]![1]!
-  await page.locator('.tm-talk-play-sq').press(']')
-  await page.keyboard.press(']')
-  await page.keyboard.press('2')
-  const rail = page.locator('.tm-talk-vfield')
-  await expect(rail.getByRole('slider')).toHaveAttribute('aria-valuenow', String(at))
-  await expect(rail.locator('.tm-talk-vblock[aria-current] .tm-talk-vbn')).toHaveText('03')
-  await expect(rail.locator('.tm-talk-vtick-on')).toBeVisible()
+  const at     = RECORDING.slides[2]![1]!
+  const rail   = page.locator('.tm-talk-tfield:visible, .tm-talk-vfield:visible')
+  const slider = rail.getByRole('slider')
+  await slider.focus()
+  await seekKey(page, ']', RECORDING.slides[1]![0]!)
+  await seekKey(page, ']', RECORDING.slides[2]![0]!)
+  await seekKey(page, '2', at)
+  await expect(slider).toHaveAttribute('aria-valuenow', String(at))
+  await expect(rail.locator('[aria-current] :is(.tm-talk-tbn, .tm-talk-vbn)')).toHaveText('03')
+  await expect(rail.locator('.tm-talk-ttick-on, .tm-talk-vtick-on')).toBeVisible()
   await expect.poll(() => rail.evaluate((field, fraction) => {
-    const bounds = field.getBoundingClientRect()
-    const head   = field.querySelector('.tm-talk-vnow')!.getBoundingClientRect()
-    const tick   = field.querySelector('.tm-talk-vtick-on')!.getBoundingClientRect()
-    const label  = field.querySelector('.tm-talk-vblock[aria-current] .tm-talk-vbn')!.getBoundingClientRect()
-    const center = head.top + head.height / 2
+    const vertical = field.classList.contains('tm-talk-vfield')
+    const start    = vertical ? 'top' : 'left'
+    const end      = vertical ? 'bottom' : 'right'
+    const size     = vertical ? 'height' : 'width'
+    const bounds   = field.getBoundingClientRect()
+    const head     = field.querySelector('[role="slider"]')!.getBoundingClientRect()
+    const tick     = field.querySelector('.tm-talk-ttick-on, .tm-talk-vtick-on')!.getBoundingClientRect()
+    const button   = field.querySelector('[aria-current]')!
+    const target   = button.getBoundingClientRect()
+    const label    = button.querySelector('.tm-talk-tbn, .tm-talk-vbn')!.getBoundingClientRect()
+    const center   = head[start] + head[size] / 2
     return {
-      aligned : Math.abs(tick.top + tick.height / 2 - center) < 1,
-      clear   : label.bottom <= Math.min(head.top, tick.top) || label.top >= Math.max(head.bottom, tick.bottom),
-      onTime  : Math.abs(center - bounds.top - bounds.height * fraction) < 1
+      aligned : Math.abs(tick[start] + tick[size] / 2 - center) < 1,
+      clear   : label[end] <= Math.min(head[start], tick[start]) || label[start] >= Math.max(head[end], tick[end]),
+      inside  : label[size] > 0 && label[start] >= target[start] && label[end] <= target[end],
+      onTime  : Math.abs(center - bounds[start] - bounds[size] * fraction) < 1
     }
-  }, at / RECORDING.duration)).toEqual({ aligned: true, clear: true, onTime: true })
+  }, at / RECORDING.duration)).toEqual({ aligned: true, clear: true, inside: true, onTime: true })
 }
 
 /** Zoom hands the arrows to the slide immediately and returns focus when the slide fits. */
