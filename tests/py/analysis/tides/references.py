@@ -7,10 +7,12 @@ synthetic record, and the stretches as long as a low-cost gauge's record.
 from common.tides   import tidal
 from polars         import DataFrame
 from polars.testing import assert_frame_equal
-from pytest         import MonkeyPatch, approx, fixture
+from pytest         import MonkeyPatch, approx, fixture, mark
 
 from tidemark.analysis.tides            import references
 from tidemark.analysis.tides.references import ReferenceCheck
+
+pytestmark = mark.reads("src/tidemark")
 
 
 @fixture
