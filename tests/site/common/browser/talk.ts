@@ -52,13 +52,55 @@ export async function seekKey(page: Page, key: string, expected: number): Promis
   await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(expected, 2)
 }
 
-export async function edgeTip(page: Page, tape: Locator, x: number): Promise<void> {
+/** Each slide number stays visible in a separate pointer target on either timeline. */
+export async function chapterTargets(blocks: Locator): Promise<void> {
+  await expect(blocks).toHaveCount(RECORDING.slides.length)
+  const targets = await blocks.evaluateAll(buttons => buttons.map(button => {
+    const { bottom, height, left, right, top, width } = button.getBoundingClientRect()
+    const label = button.querySelector('.tm-talk-tbn, .tm-talk-vbn')!
+    return { bottom, height, left, number: label.textContent, right, top, visible: label.getBoundingClientRect().width > 0, width }
+  }))
+  for (const [index, target] of targets.entries()) {
+    expect(target.visible).toBe(true)
+    expect(target.number).toBe(String(index + 1).padStart(2, '0'))
+    expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(24)
+    const overlaps = targets.slice(index + 1).filter(other =>
+      target.left < other.right && target.right > other.left && target.top < other.bottom && target.bottom > other.top)
+    expect(overlaps).toEqual([])
+  }
+}
+
+/** Zoom hands the arrows to the slide immediately and returns focus when the slide fits. */
+export async function panSlide(page: Page, browser: string): Promise<void> {
+  const slide = page.getByRole('region', { exact: true, name: 'Slide' })
+  const zoom  = page.getByRole('button', { name: 'Zoom slide' })
+  expect(await slide.evaluate(frame => frame.scrollWidth)).toBeLessThanOrEqual(390)
+  await zoom.press('Enter')
+  await expect(slide).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => slide.evaluate(frame => frame.scrollLeft)).toBeGreaterThan(0)
+  await page.keyboard.press(nextFocus(browser))
+  await expect(zoom).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(slide).not.toHaveAttribute('tabindex')
+  await expect(zoom).toBeFocused()
+}
+
+async function edgeTip(page: Page, tape: Locator, x: number): Promise<void> {
   await tape.hover({ position: { x, y: 8 } })
   const tip = page.locator('.tm-talk-ttip')
   await expect(tip).toBeVisible()
   const bounds = (await tip.boundingBox())!
   expect(bounds.x).toBeGreaterThanOrEqual(0)
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(390)
+}
+
+export async function tapeEdges(page: Page): Promise<void> {
+  const tape = page.locator('.tm-talk-tfield')
+  const box  = (await tape.boundingBox())!
+  await edgeTip(page, tape, 1)
+  await edgeTip(page, tape, box.width - 1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 }
 
 /** Drag past the lane but halfway along the original time axis. */

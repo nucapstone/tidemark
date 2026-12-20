@@ -54,6 +54,15 @@ function pan(event: KeyboardEvent): void {
   box.scrollLeft += event.key === 'ArrowRight' ? 48 : -48
 }
 
+function useZoom(root: Ref<HTMLElement | undefined>): Ref<boolean> {
+  const zoomed = ref(false)
+  watch(zoomed, enlarged => {
+    const target = enlarged ? '.tm-talk-viewport' : '.tm-talk-zoom'
+    root.value?.querySelector<HTMLElement>(target)?.focus({ preventScroll: true })
+  }, { flush: 'post' })
+  return zoomed
+}
+
 function useTranscriptFocus(
   root     : Ref<HTMLElement | undefined>,
   sheetRef : Ref<HTMLElement | undefined>,
@@ -101,7 +110,7 @@ export const RecordedTalk = defineComponent({
     const frame     = ref<HTMLElement>()
     const sheetRef  = ref<HTMLElement>()
     const scrubbing = ref(false)
-    const zoomed    = ref(false)
+    const zoomed    = useZoom(root)
     const open      = ref(false)
     const fold      = new Collapsible(open)
     const playback  = usePlayback(audio)

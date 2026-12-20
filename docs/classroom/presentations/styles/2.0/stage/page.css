@@ -98,7 +98,7 @@
 .tm-talk {
   --tm-talk-metric   : light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale));
   --tm-talk-datum    : light-dark(color-mix(in srgb, var(--tm-seacaller) 66%, var(--tm-dark)), var(--tm-seacaller-lift));
-  --tm-talk-place    : light-dark(color-mix(in srgb, var(--tm-dark-sink) 52%, var(--tm-eureka)), var(--tm-eureka));
+  --tm-talk-place    : light-dark(color-mix(in srgb, var(--tm-dark-sink) 58%, var(--tm-eureka)), var(--tm-eureka));
   --tm-talk-emma     : light-dark(color-mix(in srgb, var(--tm-celadon-deep) 85%, var(--tm-dark)), color-mix(in srgb, var(--tm-celadon) 85%, var(--tm-ground)));
   --tm-talk-kaylee   : light-dark(color-mix(in srgb, var(--tm-ube-ink) 80%, var(--tm-dark)), color-mix(in srgb, var(--tm-ube-lift) 74%, var(--tm-ground)));
   --tm-talk-james    : light-dark(color-mix(in srgb, var(--tm-apricot-deep) 78%, var(--tm-dark)), color-mix(in srgb, var(--tm-apricot) 74%, var(--tm-ground)));
@@ -541,11 +541,9 @@
   box-shadow: 0 var(--tm-stroke-1) var(--tm-talk-hue-text);
 }
 
-.tm-talk-nowrap {
-  white-space: nowrap;
-}
-
+/* Mix against the player surface so the current line's tint cannot lower contrast. */
 .tm-talk .tm-talk-tok {
+  background                   : color-mix(in srgb, currentColor var(--tm-share-12), var(--tm-raised));
   font-weight                  : var(--tm-weight-700);
   border-radius                : var(--tm-radius-4);
   padding                      : 0 var(--tm-space-2);
@@ -553,53 +551,42 @@
   box-decoration-break         : clone;
   transition                   :
     background-color var(--tm-time-hover) var(--tm-glide),
-    box-shadow var(--tm-time-hover) var(--tm-glide),
-    opacity var(--tm-time-hover) var(--tm-glide);
+    box-shadow var(--tm-time-hover) var(--tm-glide);
 }
 
 .tm-talk .tm-talk-tok-tight {
   padding-inline-end: var(--tm-space-0\.5);
 }
 
-.tm-talk-caption-linked .tm-talk-tok:not(.tm-talk-highlight) {
-  opacity: var(--tm-opacity-60);
-}
-
 .tm-talk .tm-talk-tok-metric {
   color                : var(--tm-talk-metric);
-  background           : color-mix(in srgb, var(--tm-talk-metric) var(--tm-share-12), transparent);
   font-variant-numeric : tabular-nums;
 }
 
 .tm-talk .tm-talk-tok-datum {
-  color      : var(--tm-talk-datum);
-  background : color-mix(in srgb, var(--tm-talk-datum) var(--tm-share-12), transparent);
+  color : var(--tm-talk-datum);
 }
 
 .tm-talk .tm-talk-tok-place {
   color      : var(--tm-talk-place);
-  background : color-mix(in srgb, var(--tm-talk-place) var(--tm-share-14), transparent);
+  background : color-mix(in srgb, currentColor var(--tm-share-14), var(--tm-raised));
 }
 
 .tm-talk .tm-talk-tok-emma {
-  color      : var(--tm-talk-emma);
-  background : color-mix(in srgb, var(--tm-talk-emma) var(--tm-share-12), transparent);
+  color : var(--tm-talk-emma);
 }
 
 .tm-talk .tm-talk-tok-kaylee {
-  color      : var(--tm-talk-kaylee);
-  background : color-mix(in srgb, var(--tm-talk-kaylee) var(--tm-share-12), transparent);
+  color : var(--tm-talk-kaylee);
 }
 
 .tm-talk .tm-talk-tok-james {
-  color      : var(--tm-talk-james);
-  background : color-mix(in srgb, var(--tm-talk-james) var(--tm-share-12), transparent);
+  color : var(--tm-talk-james);
 }
 
-.tm-talk .tm-talk-tok-team,
-.tm-talk .tm-talk-tok-key {
+.tm-talk :is(.tm-talk-tok-team, .tm-talk-tok-key):not(.tm-talk-highlight) {
   color                     : var(--tm-ink);
-  padding                   : 0 var(--tm-space-2);
+  background                : transparent;
   text-decoration           : underline;
   text-decoration-color     : color-mix(in srgb, var(--tm-ink) var(--tm-share-55), transparent);
   text-decoration-thickness : var(--tm-stroke-1\.5);
@@ -608,10 +595,9 @@
 
 .tm-talk .tm-talk-highlight {
   box-shadow                : var(--tm-rim);
-  background                : color-mix(in srgb, currentColor var(--tm-share-22), transparent);
   text-decoration           : underline;
   text-decoration-color     : currentColor;
-  text-decoration-thickness : var(--tm-stroke-1\.5);
+  text-decoration-thickness : var(--tm-stroke-2);
   text-underline-offset     : var(--tm-space-3);
 }
 
@@ -715,7 +701,7 @@
   display               : grid;
   grid-template-columns : auto minmax(0, 1fr);
   align-items           : center;
-  gap                   : var(--tm-space-6);
+  gap                   : var(--tm-space-10);
   min-width             : 0;
 }
 
@@ -801,11 +787,21 @@
   pointer-events : none;
 }
 
+.tm-talk .tm-talk-tblock,
+.tm-talk .tm-talk-vblock {
+  --tm-block-size  : max(var(--tm-space-24), calc(var(--tm-d) * 100% - var(--tm-space-2)));
+  --tm-block-start : min(calc(100% - var(--tm-block-size)), calc(var(--tm-a) * 100% + var(--tm-space-1)));
+}
+
+/* Grow the first of two consecutive chapters back from their shared edge. */
+.tm-talk .tm-talk-block-pair {
+  --tm-block-start : calc((var(--tm-a) + var(--tm-d)) * 100% - var(--tm-space-1) - var(--tm-block-size));
+}
+
 .tm-talk .tm-talk-tblock {
   position         : absolute;
-  --tm-block-width : max(var(--tm-space-24), calc(var(--tm-d) * 100% - var(--tm-space-2)));
-  left             : min(calc(100% - var(--tm-block-width)), calc(var(--tm-a) * 100% + var(--tm-space-1)));
-  width            : var(--tm-block-width);
+  left             : var(--tm-block-start);
+  width            : var(--tm-block-size);
   top              : calc(var(--tm-row) * (var(--tm-lane) + var(--tm-gap)));
   height           : var(--tm-lane);
   padding          : 0 var(--tm-space-3);
@@ -819,11 +815,6 @@
   align-items      : center;
   justify-content  : flex-start;
   transition       : background-color var(--tm-time-hover) var(--tm-glide), border-color var(--tm-time-hover) var(--tm-glide);
-}
-
-/* Grow the first of two consecutive chapters back from their shared edge. */
-.tm-talk .tm-talk-tblock-pair {
-  left: calc((var(--tm-a) + var(--tm-d)) * 100% - var(--tm-space-1) - var(--tm-block-width));
 }
 
 .tm-talk .tm-talk-tblock:hover {
@@ -1021,8 +1012,8 @@
 
 .tm-talk .tm-talk-vblock {
   position      : absolute;
-  top           : calc(var(--tm-a) * 100% + var(--tm-space-1));
-  height        : max(var(--tm-space-18), calc(var(--tm-d) * 100% - var(--tm-space-2)));
+  top           : var(--tm-block-start);
+  height        : var(--tm-block-size);
   left          : calc(var(--tm-col) * (var(--tm-vcol) + var(--tm-vgap)));
   width         : var(--tm-vcol);
   padding       : var(--tm-space-3) 0;
@@ -1239,7 +1230,7 @@
 }
 
 @media (width >= 48rem) {
-  .tm-talk-stage-bar {
+  .tm-talk .tm-talk-zoom {
     display: none;
   }
 }
@@ -1347,14 +1338,15 @@
  * Desktop Layout (>= 1024px): Stage Header + Flush Rail + Unified Baseline Bar
  * ============================================================================ */
 @media (width >= 64rem) {
-  .tm-talk-mbar {
+  .tm-talk-mbar,
+  .tm-talk-stage-bar {
     display: none;
   }
 
   .tm-talk-deck {
     grid-template-columns : var(--tm-space-96) minmax(0, 1fr);
     column-gap            : var(--tm-space-14);
-    row-gap               : var(--tm-space-6);
+    row-gap               : var(--tm-space-12);
     align-items           : stretch;
     padding               : var(--tm-space-8) var(--tm-space-14) var(--tm-space-10);
   }

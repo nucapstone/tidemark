@@ -51,14 +51,15 @@ export function mobileBar(
 ): VNode {
   const playing = playback.playing.value
   const muted   = playback.muted.value
-  const seconds = playback.time.value
+  const elapsed = clock(playback.time.value)
+  const total   = `/ ${clock(DURATION)}`
   return (
     <div class='tm-talk-mbar'>
       <div class='tm-talk-mbar-top'>
-        <button aria-label={`${playing ? 'Pause' : 'Play'} ${clock(seconds)}`} aria-pressed={playing} class='tm-talk-play' onClick={playback.togglePlay} title={playing ? 'Pause (Space)' : 'Play (Space)'} type='button'>
+        <button aria-label={`${playing ? 'Pause' : 'Play'} ${elapsed} ${total}`} aria-pressed={playing} class='tm-talk-play' onClick={playback.togglePlay} title={playing ? 'Pause (Space)' : 'Play (Space)'} type='button'>
           {playing ? <icons.IconPause /> : <icons.IconPlay />}
-          <span>{clock(seconds)}</span>
-          <span class='tm-talk-play-dur'>{`/ ${clock(DURATION)}`}</span>
+          <span>{elapsed}</span>
+          <span class='tm-talk-play-dur'>{total}</span>
         </button>
         <div class='tm-talk-mbar-actions'>
           <button aria-label={muted ? 'Unmute audio' : 'Mute audio'} aria-pressed={muted} class={['tm-talk-ibtn', muted && 'tm-talk-ibtn-on']} onClick={playback.toggleMute} title={muted ? 'Unmute (M)' : 'Mute (M)'} type='button'>
@@ -95,7 +96,7 @@ export function desktopDeckHead(playback: Playback): VNode[] {
   ]
 }
 
-/** Phone-only stage utility edge docking the chapter pill and labeled Zoom control beneath the slide. */
+/** Compact chapter readout beneath the slide, with Zoom on phones. */
 export function stageBar(playback: Playback, zoomed: Ref<boolean>): VNode {
   const now = CHAPTERS[playback.shown.value.slide]!
   return (

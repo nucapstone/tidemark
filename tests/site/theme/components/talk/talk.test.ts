@@ -77,33 +77,41 @@ describe('the recording and its tracks', () => {
 })
 
 describe('the recorded talk', () => {
-  test('renders 13 proportional slide blocks in both vertical rail and horizontal tape', async () => {
+  test.each(['.tm-talk-vblock', '.tm-talk-tblock'])('marks the current chapter and adjacent pairs in %s', async selector => {
     const talk   = await mounted(RECORDING.slides[2]![1])
-    const vrails = talk.findAll('button.tm-talk-vblock')
-    const tapes  = talk.findAll('button.tm-talk-tblock')
-    expect(vrails).toHaveLength(13)
-    expect(tapes).toHaveLength(13)
-    expect(vrails.map(btn => btn.attributes('aria-current') === 'true').indexOf(true)).toBe(2)
-    expect(tapes.map(btn => btn.attributes('aria-current') === 'true').indexOf(true)).toBe(2)
+    const blocks = talk.findAll(`button${selector}`)
+    expect(blocks).toHaveLength(13)
+    expect(blocks.findIndex(block => block.attributes('aria-current') === 'true')).toBe(2)
+    expect(blocks.filter(block => block.classes().includes('tm-talk-block-pair')).map(block => block.text())).toEqual(['03', '06'])
   })
 
   test('links desktop stage metadata, active beat ticks, tri-dot TEAM highlights, and attached punctuation', async () => {
     const talk = await mounted(0)
+    expect(talk.get('[aria-label="Speakers"]').attributes('role')).toBe('group')
+    expect(talk.get('.tm-talk-stage-id-sm .tm-talk-counter').text()).toBe('01 / 13')
     expect(talk.get('.tm-talk-stage-head .tm-talk-counter').text()).toBe('01 / 13')
     expect(talk.get('.tm-talk-stage-head .tm-talk-mono').text()).toBe('BEAT 1 / 3')
     expect(talk.find('.tm-talk-fdot-tri').exists()).toBe(true)
     await talk.get('button.tm-talk-fk-team').trigger('click')
-    expect(talk.get('.tm-talk-caption').classes()).toContain('tm-talk-caption-linked')
     expect(talk.findAll('.tm-talk-highlight').map(node => node.classes().find(name => name.startsWith('tm-talk-tok-')))).toStrictEqual([
       'tm-talk-tok-emma',
       'tm-talk-tok-kaylee',
       'tm-talk-tok-james'
     ])
-    expect(talk.findAll('.tm-talk-nowrap').map(node => node.text())).toEqual(expect.arrayContaining(['Emma Morse,', 'James Parkington.']))
+    expect(talk.get('.tm-talk-caption').text()).toContain('Emma Morse,')
+    expect(talk.get('.tm-talk-caption').text()).toContain('James Parkington.')
     await talk.get('button[aria-label="Next beat"]').trigger('click')
     expect(talk.get('.tm-talk-stage-head .tm-talk-mono').text()).toBe('BEAT 2 / 3')
     expect(talk.findAll('.tm-talk-vtick-on')).toHaveLength(1)
     expect(talk.findAll('.tm-talk-ttick-on')).toHaveLength(1)
+  })
+
+  test('leaves the closing phrase inline with its comma so the words can wrap', async () => {
+    const talk   = await mounted(RECORDING.slides[12]![0])
+    const phrase = talk.get('.tm-talk-tok-key.tm-talk-tok-tight')
+    expect(phrase.text()).toBe("a satellite can already do the survey crew's job")
+    expect(phrase.element.parentElement).toBe(phrase.element.closest('.tm-talk-line'))
+    expect(phrase.element.nextSibling?.textContent).toMatch(/^,/u)
   })
 
   const chapters = RECORDING.slides.map(([at], index) => ({ at, index }))

@@ -108,7 +108,7 @@ function tapeBlock(each: Chapter, k: number, shown: Stop, time: number, press: R
       aria-current={active ? 'true' : undefined}
       aria-label={`Slide ${numbered(each.n)}: ${each.slideName}, ${each.by}, ${clock(each.at)}. Play this slide only`}
       aria-pressed={active}
-      class={['tm-talk-tblock', hueClass(each.speaker), CHAPTERS[k + 1]?.speaker === each.speaker && 'tm-talk-tblock-pair']}
+      class={['tm-talk-tblock', hueClass(each.speaker), CHAPTERS[k + 1]?.speaker === each.speaker && 'tm-talk-block-pair']}
       key={each.n}
       onClick={event => { press(event, k) }}
       style={{ '--tm-a': ratio(each.at / DURATION), '--tm-d': ratio(each.seconds / DURATION), '--tm-row': String(speakerLane(each.speaker)) }}
@@ -146,7 +146,7 @@ function railBlock(each: Chapter, k: number, shown: Stop, time: number, press: R
       aria-current={active ? 'true' : undefined}
       aria-label={`Slide ${numbered(each.n)}: ${each.slideName}, ${each.by}, ${clock(each.at)}. Play this slide only`}
       aria-pressed={active}
-      class={['tm-talk-vblock', hueClass(each.speaker), playheadTopHalf && 'tm-talk-vblock-end']}
+      class={['tm-talk-vblock', hueClass(each.speaker), CHAPTERS[k + 1]?.speaker === each.speaker && 'tm-talk-block-pair', playheadTopHalf && 'tm-talk-vblock-end']}
       key={each.n}
       onClick={event => { press(event, k) }}
       style={{ '--tm-a': ratio(each.at / DURATION), '--tm-col': String(speakerLane(each.speaker)), '--tm-d': ratio(each.seconds / DURATION) }}
@@ -189,7 +189,7 @@ function hoverTip(seconds: number | null, ghostClass: string, tipClass: string):
 
 /** Ringed speaker portraits aligned over the three desktop timeline lanes. */
 export const SpeakerHeads = ({ speaker }: { speaker: Speaker }): VNode => (
-  <div aria-label='Speakers' class='tm-talk-vheads'>
+  <div aria-label='Speakers' class='tm-talk-vheads' role='group'>
     {SPEAKERS.map(sp => (
       <span class={['tm-talk-vhead', hueClass(sp), sp === speaker && 'tm-talk-vhead-on']} key={sp}>
         <SpeakerDot size='md' speaker={sp} />

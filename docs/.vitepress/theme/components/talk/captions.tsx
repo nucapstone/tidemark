@@ -38,7 +38,7 @@ interface Span {
   start : number
 }
 
-const TRAILING_PUNCT = /^[,.;:?!]+/u
+const TRAILING_PUNCT = /^[,.;:?!]/u
 
 /** Resolves a phrase's natural semantic hue when a rule matches it verbatim. */
 function kindFor(phrase: string, fallback: SemanticKind): SemanticKind {
@@ -77,22 +77,17 @@ function annotateText(text: string, fact?: FactChip): (string | VNode)[] {
   let cursor = 0
   for (const span of found) {
     if (span.start > cursor) nodes.push(text.slice(cursor, span.start))
-    const punct = TRAILING_PUNCT.exec(text.slice(span.end))?.[0] ?? ''
-    const token = (
+    // Inline text keeps closing punctuation with the last word across the strong boundary.
+    const tight = TRAILING_PUNCT.test(text.slice(span.end))
+    nodes.push(
       <strong
-        class={['tm-talk-tok', `tm-talk-tok-${span.kind}`, span.active && 'tm-talk-highlight', punct && 'tm-talk-tok-tight']}
+        class={['tm-talk-tok', `tm-talk-tok-${span.kind}`, span.active && 'tm-talk-highlight', tight && 'tm-talk-tok-tight']}
         key={`${span.start}-${span.end}`}
       >
         {text.slice(span.start, span.end)}
       </strong>
     )
-    if (punct) {
-      nodes.push(<span class='tm-talk-nowrap' key={`p-${span.start}-${span.end}`}>{token}{punct}</span>)
-      cursor = span.end + punct.length
-    } else {
-      nodes.push(token)
-      cursor = span.end
-    }
+    cursor = span.end
   }
   if (cursor < text.length) nodes.push(text.slice(cursor))
   return nodes
@@ -144,7 +139,7 @@ export const BeatCaption = defineComponent({
     return (): VNode => (
       <>
         <div aria-live={props.playing ? 'off' : 'polite'}>
-          <p class={['tm-talk-caption', selected.value && 'tm-talk-caption-linked']}>
+          <p class='tm-talk-caption'>
             {props.beat.lines.map(line => (
               <span key={line.index}>
                 <span

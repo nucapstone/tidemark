@@ -8,7 +8,7 @@ import { RECORDING }      from '../../../docs/.vitepress/lib/shared/talk/recorde
 import { heldIn, lineAt }         from '../../../docs/.vitepress/lib/shared/talk/recording.ts'
 import { FOLDER, TRACKS } from '../../../docs/.vitepress/lib/shared/talk/tracks.ts'
 import { opened, test }   from '../common/browser/fixtures.ts'
-import { FILE, chosen, dragOutside, edgeTip, loaded, nextFocus, played, playhead, seekKey, timelineScope } from '../common/browser/talk.ts'
+import { FILE, chapterTargets, chosen, dragOutside, loaded, nextFocus, panSlide, played, playhead, seekKey, tapeEdges, timelineScope } from '../common/browser/talk.ts'
 
 const WIDTHS    = [390, 1920] as const
 const PAGE      = '/background/talk'
@@ -31,6 +31,7 @@ test.beforeAll(() => {
 test('shows the compact horizontal tape above a full-width stage on a 390 px phone with no overflow', async ({ page }) => {
   await opened(page, PAGE, 390)
   await expect(page.locator('.tm-talk-mbar')).toBeVisible()
+  await expect(page.locator('.tm-talk-play')).toHaveAccessibleName('Play 0:00 / 9:59')
   await expect(page.locator('.tm-talk-rail')).toBeHidden()
   const bar   = (await page.locator('.tm-talk-mbar').boundingBox())!
   const stage = (await page.locator('.tm-talk-stage').boundingBox())!
@@ -39,30 +40,11 @@ test('shows the compact horizontal tape above a full-width stage on a 390 px pho
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
 
-test('pans the slide with the keyboard and keeps numbered targets and both edge tips on the phone', async ({ page }) => {
+test('pans the slide with the keyboard and keeps numbered targets and both edge tips on the phone', async ({ browserName, page }) => {
   await opened(page, PAGE, 390)
-  const slide = page.getByRole('region', { exact: true, name: 'Slide' })
-  expect(await slide.evaluate(frame => frame.scrollWidth)).toBeLessThanOrEqual(390)
-  await page.getByRole('button', { name: 'Zoom slide' }).press('Enter')
-  await slide.press('ArrowRight')
-  await expect.poll(() => slide.evaluate(frame => frame.scrollLeft)).toBeGreaterThan(0)
-  const tape = page.locator('.tm-talk-tfield')
-  const blocks = tape.locator('.tm-talk-tblock')
-  await expect(blocks).toHaveCount(13)
-  const targets = await blocks.evaluateAll(buttons => buttons.map(button => {
-    const { height, width } = button.getBoundingClientRect()
-    const label = button.querySelector('.tm-talk-tbn')!
-    return { height, number: label.textContent, visible: label.getBoundingClientRect().width > 0, width }
-  }))
-  for (const [index, target] of targets.entries()) {
-    expect(target.visible).toBe(true)
-    expect(target.number).toBe(String(index + 1).padStart(2, '0'))
-    expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(24)
-  }
-  const box = (await tape.boundingBox())!
-  await edgeTip(page, tape, 1)
-  await edgeTip(page, tape, box.width - 1)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await panSlide(page, browserName)
+  await chapterTargets(page.locator('.tm-talk-tblock'))
+  await tapeEdges(page)
 })
 
 test('leaves sidebar keys alone, ignores held toggles and pauses on a second immediate press', async ({ page }) => {
@@ -102,7 +84,15 @@ test('reports a failed recording and releases the pause button', async ({ page }
   await expect.poll(async () => (await playhead(page)).paused).toBe(true)
 })
 
-for (const width of [1280, 1920] as const) {
+for (const width of [768, 960, 1023, 1024]) {
+  test(`shows one chapter readout at ${width} px`, async ({ page }) => {
+    await opened(page, PAGE, width)
+    await expect(page.locator('.tm-talk-counter:visible')).toHaveText(['01 / 13'])
+    await expect(page.locator('.tm-talk-zoom')).toBeHidden()
+  })
+}
+
+for (const width of [1024, 1280, 1920] as const) {
   test(`sets the vertical three-lane rail left of the wide stage at ${width} px with no On This Page column`, async ({ page }) => {
     await opened(page, PAGE, width)
     await expect(page.locator('.VPDoc .aside')).toHaveCount(0)
@@ -112,6 +102,7 @@ for (const width of [1280, 1920] as const) {
     expect(rail.x + rail.width).toBeLessThanOrEqual(stage.x)
     expect(rail.y).toBeLessThan(stage.y + stage.height)
     expect(stage.width).toBeGreaterThan(rail.width * 5)
+    await chapterTargets(page.locator('.tm-talk-vblock'))
   })
 }
 
@@ -139,6 +130,8 @@ for (const width of WIDTHS) {
 
     test('keeps the page within the window and passes its accessibility checks', async ({ page }) => {
       await opened(page, PAGE, width)
+      await page.locator('.tm-talk-fk-team').click()
+      await expect(page.locator('.tm-talk-highlight')).toHaveCount(3)
       await page.getByRole('button', { name: 'Open transcript' }).click()
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
       const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze()
@@ -256,6 +249,8 @@ for (const width of WIDTHS) {
       await opened(page, `${PAGE}#t=${CLOSING}`, width)
       await loaded(page)
       await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(CLOSING, 2)
+      await expect(page.locator('.tm-talk-caption')).toContainText("crew's job,")
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
       await expect(page.locator(SPEAKER)).toHaveText('James')
       const trigger = page.getByRole('button', { name: 'Open transcript' })
       await trigger.click()
