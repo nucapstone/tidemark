@@ -134,6 +134,18 @@ class Solved(NamedTuple):
     max_delta  : float
     parameters : ndarray
 
+    def checked(self, *, draw: bool = False) -> ndarray:
+        """
+        Stop publication when the solver hit its iteration limit.
+        """
+        if not self.converged:
+            kind = "bootstrap draw" if draw else "network fit"
+            raise RuntimeError(
+                f"{kind} did not converge after {self.iterations} iterations "
+                f"(maximum step {self.max_delta:g})"
+            )
+        return self.parameters
+
 
 class System(NamedTuple):
     """
@@ -487,7 +499,7 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         low, high = quantile(draws[:, latest], TAILS, axis=0)
 
         return self.shown(
-            elevation = solved(prepared).parameters[latest],
+            elevation = solved(prepared).checked()[latest],
             high      = high,
             low       = low
         )
@@ -622,11 +634,10 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         for (station, used, held, _), draws in zip(jobs, all_draws, strict=True):
             low, high = quantile(draws[isfinite(draws)], TAILS)
-            elevation = held_elevation(held, solved(held.prepared).parameters)
             rows.append(
                 {
                     "covered"   : bool(low <= known[station] <= high),
-                    "elevation" : elevation,
+                    "elevation" : held_elevation(held, solved(held.prepared).checked()),
                     "high"      : float(high),
                     "low"       : float(low),
                     "passes"    : int(used.sum()),
@@ -817,7 +828,7 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             counts,
             prior_shift = prior_shift,
             skip        = skip
-        ).parameters
+        ).checked(draw=counts is not None)
 
     def solved(
         self,
@@ -905,7 +916,9 @@ def fit_draws(
     """
     return array(
         [
-            solved(prepared, counts, prior_shift=prior_shift).parameters[:prepared.size]
+            solved(prepared, counts, prior_shift=prior_shift).checked(
+                draw = True
+            )[:prepared.size]
             for counts, prior_shift in batches
         ]
     )
@@ -1182,7 +1195,7 @@ def held_draws(task: tuple[Held, list[tuple[ndarray, ndarray | None]]]) -> ndarr
             out[index] = nan
             continue
 
-        theta      = solved(prepared, counts, prior_shift=prior_shift).parameters
+        theta = solved(prepared, counts, prior_shift=prior_shift).checked(draw=True)
         out[index] = held_elevation(held, theta, counts)
 
     return out

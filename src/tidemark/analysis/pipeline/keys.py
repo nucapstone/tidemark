@@ -11,15 +11,49 @@ from contextlib               import contextmanager
 from functools                import cached_property
 from hamilton.caching         import fingerprinting
 from hamilton.caching.adapter import HamiltonCacheAdapter
+from hamilton.caching.stores.base   import ResultRetrievalError
 from hamilton.caching.stores.file   import FileResultStore
 from hamilton.caching.stores.memory import InMemoryMetadataStore
+from hamilton.caching.stores.sqlite import SQLiteMetadataStore
 from hashlib  import sha256
 from pathlib  import Path
 from polars   import DataFrame
+from sqlite3  import Connection
 from tempfile import TemporaryDirectory
 from typing   import Any, Self
+from weakref  import finalize
 
-from tidemark.sources.storage.store import Fingerprint
+from tidemark.sources.storage.store import Fingerprint, Snapshot
+
+
+class Metadata(SQLiteMetadataStore):
+    """
+    Hamilton creates one connection per thread with check_same_thread=False.
+    """
+
+    def _get_connection(self) -> Connection:
+
+        if not hasattr(self._thread_local, "connection"):
+            connection = super()._get_connection()
+            try:
+                connection.execute("PRAGMA busy_timeout=5000")
+                if connection.execute("PRAGMA journal_mode=WAL").fetchone() != ("wal",):
+                    raise RuntimeError("Hamilton metadata requires SQLite WAL mode")
+                self._thread_local.owner = OwnedConnection(connection)
+            except BaseException:
+                self._close_connection()
+                raise
+        return self._thread_local.connection
+
+
+class OwnedConnection:
+    """
+    Close a thread-local connection on thread exit, even when the driver
+    survives.
+    """
+
+    def __init__(self, connection: Connection):
+        finalize(self, connection.close)
 
 
 class StepCache(HamiltonCacheAdapter):
@@ -48,6 +82,9 @@ class StepCache(HamiltonCacheAdapter):
             settings: The keyword arguments Hamilton's adapter takes, such
                       as the cache's `path` and each behavior.
         """
+        if "path" in settings:
+            settings["metadata_store"] = Metadata(settings["path"])
+            settings["result_store"]   = VerifiedResults(settings["path"])
         super().__init__(**settings)
         self.modules = tuple(modules)
 
@@ -59,6 +96,26 @@ class StepCache(HamiltonCacheAdapter):
         adapter.
         """
         return Fingerprint.code(self.modules)
+
+    def _execute_node(self, *, node_kwargs: dict[str, Any], **settings: Any) -> Any:
+        """
+        Reject a changed input after the step reads it, before Hamilton
+        caches its result.
+        """
+        with self.reading(node_kwargs):
+            return super()._execute_node(node_kwargs=node_kwargs, **settings)
+
+    @staticmethod
+    @contextmanager
+    def reading(node_kwargs: dict[str, Any]) -> Iterator[None]:
+        """
+        Check snapshots after a successful read, preserving any step error.
+        """
+        yield
+        for value in node_kwargs.values():
+            for item in value if isinstance(value, (list, tuple)) else (value,):
+                if isinstance(item, Snapshot):
+                    item.verify()
 
     @classmethod
     @contextmanager
@@ -90,6 +147,18 @@ class StepCache(HamiltonCacheAdapter):
         own = super().version_code(node_name, run_id)
 
         return sha256(f"{own}{self.basis}".encode()).hexdigest()
+
+
+class VerifiedResults(FileResultStore):
+    """
+    Treat a mismatched result as a cache miss so Hamilton recomputes it.
+    """
+
+    def get(self, data_version: str) -> Any:
+        result = super().get(data_version)
+        if fingerprinting.hash_value(result) != data_version:
+            raise ResultRetrievalError(f"Cached result differs from {data_version}")
+        return result
 
 
 @fingerprinting.hash_value.register(DataFrame)

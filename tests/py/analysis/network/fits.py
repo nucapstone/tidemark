@@ -10,7 +10,7 @@ from numpy        import array, isin, isnan, mean, ones, sqrt, zeros
 from numpy.linalg import solve
 from numpy.random import default_rng
 from polars       import DataFrame, col, concat
-from pytest       import MonkeyPatch, approx, fixture, mark
+from pytest       import MonkeyPatch, approx, fixture, mark, raises
 from scipy.sparse import diags_array
 
 from tidemark.analysis.matchup.changes import Change, Changes, Kind
@@ -145,22 +145,19 @@ def test_a_draw_leaving_no_used_pass_reads_no_elevation(network: Network):
     )
 
 
-def test_a_fit_that_never_settles_returns_its_last_estimate(
+def test_a_fit_that_never_settles_cannot_publish(
     monkeypatch : MonkeyPatch,
     network     : Network
 ):
     """
-    Asserts a fit whose tolerance no step meets stops at its cap on
-    reweightings and returns the elevations it reached, which match the
-    settled fit's.
+    Check both the central solve and bootstrap before accepting an estimate.
     """
-    size = len(network.system.stations)
-
-    with monkeypatch.context() as patched:
-        patched.setattr(fits, "TOLERANCE", 0.0)
-        capped = network.solve()[:size]
-
-    assert capped == approx(network.solve()[:size], abs=TOLERANCE)
+    monkeypatch.setattr(fits, "TOLERANCE", 0.0)
+    assert not network.solved().converged
+    with raises(RuntimeError, match="network fit did not converge"):
+        network.solve()
+    with raises(RuntimeError, match="bootstrap draw did not converge"):
+        network.fit(2, 1)
 
 
 def test_a_gauge_held_out_reads_only_the_passes_reaching_an_anchor():

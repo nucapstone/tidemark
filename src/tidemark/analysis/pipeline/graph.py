@@ -207,11 +207,15 @@ class Graph(BaseModel, extra="forbid"):
                 ),
                 *self.adapters
             )
-            .with_materializers(*self.saved.values())
+            .with_materializers(
+                *self.savers(
+                    self.recorder.run_directory if self.recorded else Path()
+                ).values()
+            )
             .build()
         )
-        finalize(driver, driver.cache.metadata_store.connection.close)
 
+        finalize(driver, driver.cache.metadata_store._close_connection)
         return driver
 
     @property
@@ -336,17 +340,7 @@ class Graph(BaseModel, extra="forbid"):
         Hamilton builds `to.parquet` from, given `Legible` as its one
         writer.
         """
-        steps = {step.name: step for step in self.shape}
-
-        return {
-            name: partial_materializer([Legible])(
-                dependencies = [name],
-                file         = f"{name}.parquet",
-                id           = f"{name}_saved"
-            )
-            for name, step in steps.items()
-            if self.recorded and step.kind == "table" and self.derived(step, steps)
-        }
+        return self.savers(Path())
 
     @property
     def shape(self) -> list[DeclaredStep]:
@@ -563,6 +557,23 @@ class Graph(BaseModel, extra="forbid"):
         a saver.
         """
         return {self.owners[node] for node in nodes if node in self.owners}
+
+    def savers(self, directory: Path) -> dict[str, MaterializerFactory]:
+        """
+        Bind output paths only when building a run, keeping graph inspection
+        read-only.
+        """
+        steps = {step.name: step for step in self.shape}
+
+        return {
+            name: partial_materializer([Legible])(
+                dependencies = [name],
+                file         = str(directory / f"{name}.parquet"),
+                id           = f"{name}_saved"
+            )
+            for name, step in steps.items()
+            if self.recorded and step.kind == "table" and self.derived(step, steps)
+        }
 
     def unknown(self, *wanted: str) -> list[str]:
         """

@@ -14,8 +14,10 @@ saves in a form that viewer reads.
 from functools        import partial
 from hamilton.io      import utils
 from hamilton.plugins import h_experiments
+from hamilton.plugins.h_experiments.hook           import NodeMaterializer
 from hamilton.plugins.polars_post_1_0_0_extensions import PolarsParquetWriter
 from hashlib          import sha256
+from pathlib          import Path
 from polars           import Array, Binary, DataFrame, DataType, Expr, Int128, List, Map, String, Struct, UInt128, col
 from polars           import element, selectors, when
 from polars.datatypes import TemporalType
@@ -210,19 +212,39 @@ class Recorder(h_experiments.ExperimentTracker):
     def run_after_node_execution(
         self,
         *,
-        node_tags : dict[str, Any],
-        result    : Any,
-        **rest    : Any
+        node_kwargs : dict[str, Any],
+        node_tags   : dict[str, Any],
+        result      : Any,
+        error       : Exception | None = None,
+        success     : bool             = True,
+        **_
     ):
         """
-        Records each table a saver writes, as Hamilton's tracker does, then
-        leaves out of the record each table Hamilton reports holding no
-        row, whose file stays in the run's directory beside the others. The
-        viewer builds a table's columns from its first row, so its tab for a
-        table holding none answers a 500.
+        Record successful, nonempty saves without calling Hamilton's
+        directory-changing hooks.
         """
-        super().run_after_node_execution(node_tags=node_tags, result=result, **rest)
+        if (
+            not success
+            or error is not None
+            or not node_tags.get("hamilton.data_saver")
+            or not isinstance(result, dict)
+        ):
+            return
+        if result.get(utils.DATAFRAME_METADATA, {}).get("rows") == 0:
+            return
+        path = result.get("path") or result.get("file_metadata", {}).get("path")
+        if path:
+            self.materializers.append(
+                NodeMaterializer(
+                    source_nodes = list(node_kwargs),
+                    path         = str(Path(path).resolve()),
+                    data_saver   = node_tags["hamilton.data_saver.classname"],
+                    sink         = node_tags["hamilton.data_saver.sink"]
+                )
+            )
 
-        match node_tags, result:
-            case {"hamilton.data_saver": True}, {utils.DATAFRAME_METADATA: {"rows": 0}}:
-                self.materializers.pop()
+    def run_before_node_execution(self, **_):
+        """
+        Savers use absolute paths, so the process stays in its working
+        directory.
+        """

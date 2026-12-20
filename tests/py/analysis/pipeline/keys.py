@@ -4,20 +4,23 @@ version `StepCache` writes covers beside a step's own source, and the
 fingerprint a polars frame takes.
 """
 
-from collections.abc          import Callable, Mapping
-from common.steps             import MODULE
-from hamilton.caching         import fingerprinting
-from hamilton.caching.adapter import HamiltonCacheAdapter
+from collections.abc              import Callable, Mapping
+from common.steps                 import MODULE
+from concurrent.futures           import ThreadPoolExecutor
+from hamilton.caching             import fingerprinting
+from hamilton.caching.adapter     import HamiltonCacheAdapter
+from hamilton.caching.stores.base import ResultRetrievalError
 from hamilton.caching.stores.memory import InMemoryMetadataStore, InMemoryResultStore
 from pathlib import Path
 from polars  import DataFrame, Expr, Int32, col
-from pytest  import MonkeyPatch, mark, param
+from pytest  import MonkeyPatch, mark, param, raises
 from re      import fullmatch
+from sqlite3 import Connection, ProgrammingError
 from types   import SimpleNamespace
 
 from tidemark.analysis.pipeline.config import PipelineConfig
 from tidemark.analysis.pipeline.graph  import Graph
-from tidemark.analysis.pipeline.keys   import StepCache, hash_frame
+from tidemark.analysis.pipeline.keys   import Metadata, StepCache, VerifiedResults, hash_frame
 from tidemark.sources.storage          import store
 from tidemark.sources.storage.store    import Fingerprint
 
@@ -121,6 +124,44 @@ def test_the_basis_moves_with_the_distributions_and_the_interpreter(
     assert based(MODULE) != moved
 
 
+def test_every_metadata_connection_has_wal_and_bounded_busy_wait(tmp_path: Path):
+    """
+    A worker gets its own configured connection and closes it before
+    exiting.
+    """
+    store = Metadata(tmp_path)
+    def checked() -> Connection:
+        connection = store.connection
+        assert connection.execute("PRAGMA journal_mode").fetchone() == ("wal",)
+        assert connection.execute("PRAGMA busy_timeout").fetchone() == (5000,)
+        return connection
+
+    main = checked()
+    with ThreadPoolExecutor(1) as pool:
+        worker = pool.submit(checked).result()
+    assert worker is not main
+    with raises(ProgrammingError, match="closed"):
+        worker.execute("select 1")
+    assert main.execute("select 1").fetchone() == (1,)
+
+
+@mark.usefixtures("data")
+def test_a_step_s_code_version_joins_hamilton_s_to_the_basis():
+    """
+    Asserts that the code version a run files a step's result under is
+    the SHA-256 of Hamilton's own version of the step beside the basis, in
+    hexadecimal, so the key it joins with hyphens stays readable.
+    """
+    graph = Graph.over(PipelineConfig(), MODULE)
+    graph.compute("samples")
+    adapter = graph.driver.cache
+    code    = adapter.code_versions[adapter.last_run_id]["samples_raw"]
+
+    assert fullmatch(r"[0-9a-f]{64}", code)
+    assert code == adapter.version_code("samples_raw")
+    assert code != HamiltonCacheAdapter.version_code(adapter, "samples_raw")
+
+
 def test_the_basis_covers_every_file_of_the_package_and_no_file_beside_it(
     modules: Callable[[Mapping[str, str]], Path]
 ):
@@ -141,18 +182,12 @@ def test_the_basis_covers_every_file_of_the_package_and_no_file_beside_it(
     assert based("posed.steps") != before
 
 
-@mark.usefixtures("data")
-def test_a_step_s_code_version_joins_hamilton_s_to_the_basis():
+def test_wrong_cached_value_is_refused(tmp_path: Path):
     """
-    Asserts that the code version a run files a step's result under is
-    the SHA-256 of Hamilton's own version of the step beside the basis, in
-    hexadecimal, so the key it joins with hyphens stays readable.
+    A readable result under another result's version cannot be reused.
     """
-    graph = Graph.over(PipelineConfig(), MODULE)
-    graph.compute("samples")
-    adapter = graph.driver.cache
-    code    = adapter.code_versions[adapter.last_run_id]["samples_raw"]
-
-    assert fullmatch(r"[0-9a-f]{64}", code)
-    assert code == adapter.version_code("samples_raw")
-    assert code != HamiltonCacheAdapter.version_code(adapter, "samples_raw")
+    results = VerifiedResults(tmp_path)
+    key     = fingerprinting.hash_value("original")
+    results.set(key, "substitute")
+    with raises(ResultRetrievalError):
+        results.get(key)
