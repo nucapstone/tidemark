@@ -73,29 +73,29 @@ class LayerDescriptor(
 
     media_type: str
     """
-    SHA-256 digest of the compressed blob, prefixed with `sha256:`.
+    OCI media type for the layer blob.
     """
 
     size: int
     """
-    OCI media type for the layer blob.
-    """
-
-    title: str
-    """
     Compressed size of the layer blob in bytes.
     """
 
-    uncompressed_size: int
+    title: str
     """
     Filename of the layer, such as `coops.tar.zst`, `swot-expert-calval.tar.zst`,
     `NOTICE.md`, or `parts.json`.
     """
 
-    digest: str = Field(pattern=SHA256_DIGEST_PATTERN)
+    uncompressed_size: int
     """
     Uncompressed size in bytes, used for offline disk-space preflight before
     unpacking without downloading or decompressing the archive.
+    """
+
+    digest: str = Field(pattern=SHA256_DIGEST_PATTERN)
+    """
+    SHA-256 digest of the compressed blob, prefixed with `sha256:`.
     """
 
     files: int = 1
@@ -822,6 +822,7 @@ class OciPuller:
         )
         close(fd)
         part     = Path(raw_part)
+        replaced = False
         reported = 0
 
         try:
@@ -905,7 +906,6 @@ class OciPuller:
 
             actual = Fingerprint.digest(part)
             if actual != layer.hexdigest:
-                part.unlink(missing_ok=True)
                 raise Unseeded(
                     f"{layer.title} reads as sha256:{actual}, where snapshot pins "
                     f"{layer.digest}"
@@ -913,15 +913,17 @@ class OciPuller:
 
             chmod(part, 0o444)
             replace(part, target)
+            replaced = True
             return target, False
         except Unseeded:
-            part.unlink(missing_ok=True)
             raise
         except Exception as error:
-            part.unlink(missing_ok=True)
             raise Unseeded(
                 f"failed pulling {layer.title} from {registry}/{repository} ({error})"
             ) from error
+        finally:
+            if not replaced:
+                part.unlink(missing_ok=True)
 
     def pull_layers(
         self,

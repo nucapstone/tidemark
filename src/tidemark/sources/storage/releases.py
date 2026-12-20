@@ -349,6 +349,7 @@ class Pack(StrEnum):
         is recorded.
         """
         from tidemark.sources.swot.origins import Origins
+        from tidemark.sources.swot.schemas import Parts
 
         origins = Origins.shipped()
         data    = Store().root
@@ -370,14 +371,8 @@ class Pack(StrEnum):
                 for name in kept.digests:
                     if not (name.startswith("SWOT_") and name.endswith(".nc")):
                         continue
-                    tokens = name.split("_")
-                    if len(tokens) <= 7:
-                        continue
-                    with suppress(ValueError):
-                        started = datetime.strptime(
-                            tokens[7],
-                            "%Y%m%dT%H%M%S"
-                        ).replace(tzinfo=UTC)
+                    with suppress(IndexError, ValueError):
+                        started = Parts.started(Path(name))
                         overall.append(started)
                         if owner is self:
                             owned.append(started)

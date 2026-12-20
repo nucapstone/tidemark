@@ -1632,7 +1632,15 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
                 if (staged_data := self.source / "data").is_dir():
                     self.directory.mkdir(exist_ok=True, parents=True)
-                    copytree(staged_data, self.store, dirs_exist_ok=True)
+                    with TemporaryDirectory(
+                        dir    = self.directory,
+                        prefix = ".store-"
+                    ) as landing:
+                        unpacked = Path(landing, "store")
+                        copytree(staged_data, unpacked)
+                        if self.store.is_dir():
+                            rmtree(self.store)
+                        unpacked.replace(self.store)
                     SeededRecord(
                         digest = f"staging:{self.source}",
                         packs  = tuple(str(p) for p in self.selected_packs)
