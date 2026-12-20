@@ -227,17 +227,17 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
             return cls()
 
     fake_graph = MagicMock()
-    fake_graph.compute.return_value = {
-        "departures" : None,
-        "jumps"      : None,
-        "spreads"    : None
+    fake_graph.compute.side_effect = lambda *fields, overrides=None: {
+        field: None for field in fields
     }
 
+    fake_recorded = MagicMock(compare={"a": 1}, measure={"a": 1}, schedule={"a": 1})
+    fake_recorded.stopped.return_value = False
     monkeypatch.setattr(graph_mod.Graph, "over", classmethod(lambda cls: fake_graph))
     monkeypatch.setattr(
         origins_mod.Origins,
         "shipped",
-        classmethod(lambda cls: MagicMock(compare={"a": 1}, measure={"a": 1}))
+        classmethod(lambda cls: fake_recorded)
     )
     monkeypatch.setattr(
         comparison.ComparedTables,
@@ -248,17 +248,48 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
         (comparison, "Comparison"),
         (tide_fitted, "Tides"),
         (net_fitted, "Accuracy"),
-        (temp_fitted, "Temperature"),
-        (sched_mod, "Schedule")
+        (temp_fitted, "Temperature")
     ):
         monkeypatch.setattr(mod, cls_name, FakeTable)
 
+    findings_computed_calls = 0
+
     class FakeFindings(FakeTable):
+
+        model_fields = {"departures": None, "jumps": None, "spreads": None}
 
         def __init__(self, **kwargs):
             pass
 
+        @classmethod
+        def computed(
+            cls,
+            graph    : Any,
+            recorded : Any  = None,
+            *,
+            update   : bool = True
+        ) -> "FakeFindings":
+            nonlocal findings_computed_calls
+            findings_computed_calls += 1
+            return cls()
+
+    schedule_computed_calls = 0
+
+    class FakeSchedule(FakeTable):
+
+        model_fields = {"counts": None}
+
+        def __init__(self, **kwargs):
+            pass
+
+        @classmethod
+        def computed(cls, graph: Any, recorded: Any = None) -> "FakeSchedule":
+            nonlocal schedule_computed_calls
+            schedule_computed_calls += 1
+            return cls()
+
     monkeypatch.setattr(findings, "Findings", FakeFindings)
+    monkeypatch.setattr(sched_mod, "Schedule", FakeSchedule)
 
     part = samples_mod.Restaged(name="part.nc", sampling="sig", stamp={"p": "1"})
     fake_samples = MagicMock()
@@ -278,10 +309,81 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
     )
 
     assert overridden_calls == 1
+    assert findings_computed_calls == 0
+    assert schedule_computed_calls == 0
+    assert fake_graph.compute.call_count == 2
     assert all(check.passed for check in checks)
     assert restaged_failed == []
     assert len(drawn) == 1
     assert run_staged_replay(tmp_path, shell, tmp_path).passed is True
+
+    # Differing measure/schedule origins fall back to computed(graph, recorded) once.
+    diff_recorded = MagicMock(
+        compare  = {"a": 1},
+        measure  = {"b": 2},
+        schedule = {"c": 3}
+    )
+    diff_recorded.stopped.return_value = False
+    diff_recorded.parts.side_effect    = lambda cmd: (
+        {"l2/expert": "diff"} if cmd == "schedule" else {"l2/expert": "orig"}
+    )
+    monkeypatch.setattr(
+        origins_mod.Origins,
+        "shipped",
+        classmethod(lambda cls: diff_recorded)
+    )
+    prove_in_process(
+        tmp_path,
+        cores_factory = lambda: nullcontext("cores")
+    )
+    assert findings_computed_calls == 1
+    assert schedule_computed_calls == 1
+
+    # Empty measure overrides & empty recorded.measure hit single fallback cleanly.
+    empty_rec = MagicMock(compare={"a": 1}, measure={"a": 1}, schedule={})
+    empty_rec.stopped.return_value = False
+    monkeypatch.setattr(
+        origins_mod.Origins,
+        "shipped",
+        classmethod(lambda cls: empty_rec)
+    )
+    monkeypatch.setattr(
+        comparison.ComparedTables,
+        "overridden",
+        staticmethod(lambda g, r, *, update=True: {"other": 1})
+    )
+    prove_in_process(tmp_path, cores_factory=lambda: nullcontext("cores"))
+    assert findings_computed_calls == 2
+
+    none_measure = MagicMock(compare={}, measure={}, schedule={})
+    none_measure.stopped.return_value = False
+    monkeypatch.setattr(
+        origins_mod.Origins,
+        "shipped",
+        classmethod(lambda cls: none_measure)
+    )
+    prove_in_process(tmp_path, cores_factory=lambda: nullcontext("cores"))
+    assert findings_computed_calls == 3
+
+    # Origins.stopped reporting failures short-circuits compute and fails checks.
+    def failing_stopped(command: str, shown: Any, *, check: bool) -> bool:
+        shown.errors.print(f"{command} input drifted")
+        return True
+
+    stopped_rec = MagicMock()
+    stopped_rec.stopped.side_effect = failing_stopped
+    monkeypatch.setattr(
+        origins_mod.Origins,
+        "shipped",
+        classmethod(lambda cls: stopped_rec)
+    )
+    stopped_checks, _, _ = prove_in_process(
+        tmp_path,
+        cores_factory = lambda: nullcontext("cores")
+    )
+    assert len(stopped_checks) == 3
+    assert all(not c.passed for c in stopped_checks)
+    assert any("compare input drifted" in line for line in stopped_checks[0].lines)
 
 
 def test_verify_additional_branches_size_mismatch_missing_role_and_failed_prove(
@@ -361,6 +463,34 @@ def test_verify_staging_manifest_catches_tampering_missing_and_unlicensed(
         snapshot  = snapshot,
         staging   = staging
     ) == []
+
+    # Tamper NOTICE.md and update manifest entry to wrong notice digest -> rejected!
+    tampered_notice = b"OTHER NOTICE"
+    (staging / "NOTICE.md").write_bytes(tampered_notice)
+    wrong_notice_manifest = manifest.model_copy(
+        update = {
+            "assets": tuple(
+                AssetEntry(
+                    name   = "NOTICE.md",
+                    role   = "notice",
+                    sha256 = Fingerprint.digest(staging / "NOTICE.md"),
+                    size   = len(tampered_notice)
+                )
+                if a.role == "notice"
+                else a
+                for a in manifest.assets
+            )
+        }
+    )
+    notice_errs = verify_staging_manifest(
+        layout    = layout,
+        licensing = Licensing.shipped(),
+        manifest  = wrong_notice_manifest,
+        snapshot  = snapshot,
+        staging   = staging
+    )
+    assert any("does not match snapshot.json notice" in err for err in notice_errs)
+    (staging / "NOTICE.md").write_bytes(b"NOTICE text")
 
     # Tamper site.tar content (same size, wrong digest) and remove talk-2.0.webm
     (staging / "site.tar").write_bytes(b"SITE-ARCHIVE")

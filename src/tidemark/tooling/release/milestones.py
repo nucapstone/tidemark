@@ -6,7 +6,7 @@ closing the released milestone, recording `pages_run_id`, and bumping `main`
 to the next PEP 440 `.dev0` version without double-dispatching on retry.
 """
 
-from collections.abc   import Sequence
+from collections.abc   import Callable, Sequence
 from itertools         import takewhile
 from json              import dumps, loads
 from markdown_it       import MarkdownIt
@@ -14,7 +14,9 @@ from packaging.version import Version
 from pathlib           import Path
 from pydantic          import BaseModel
 from re                import Pattern, compile
+from subprocess        import CalledProcessError
 from textwrap          import indent
+from tomllib           import TOMLDecodeError, loads as parse_toml
 from typing            import ClassVar, Self
 from yaml              import safe_load
 
@@ -259,6 +261,46 @@ class Tidings(
         ) + "\n"
 
 
+def _bump_pr_body(released_version: str, target_dev: str) -> str:
+    """
+    Formats the pull request body for a post-publish `.dev0` and
+    `releases.json` rollover bump.
+    """
+    return (
+        "### 🌊 Quick Summary\n\n"
+        f"Records `{released_version}` in `{RELEASES_JSON}` and moves "
+        f"`pyproject.toml` and `uv.lock` to `{target_dev}` after publishing.\n\n"
+        "---\n\n"
+        "### 🗺️ Key Changes\n\n"
+        f"- Updates `{RELEASES_JSON}` with published release `{released_version}`\n\n"
+        f"- Moves `[project].version` in `pyproject.toml` and `uv.lock` to "
+        f"`{target_dev}`\n"
+    )
+
+
+def _remote_main_version(checkout: Path, shell: ReleaseShell) -> str | None:
+    """
+    Reads `[project].version` from `origin/main:pyproject.toml`, returning
+    `None` when unavailable or unparseable.
+    """
+    try:
+        raw = shell.git("show", "origin/main:pyproject.toml", cwd=checkout)
+    except CalledProcessError:
+        return None
+    if not raw.strip():
+        return None
+    try:
+        table = parse_toml(raw)
+    except TOMLDecodeError:
+        return None
+    project = table.get("project")
+    return (
+        str(project["version"])
+        if isinstance(project, dict) and "version" in project
+        else None
+    )
+
+
 def next_dev_version(milestone_title: str) -> str:
     """
     Computes the PEP 440 `.dev0` version corresponding to `milestone_title`
@@ -308,19 +350,30 @@ def rollover_milestones(
     rollover     : RolloverState,
     shell        : ReleaseShell,
     successor    : str,
-    total_bytes  : int
+    total_bytes  : int,
+    on_step      : Callable[[RolloverState], None] | None = None
 ) -> RolloverState:
     """
-    Executes post-publish milestone rollover idempotently:
+    Executes post-publish milestone rollover idempotently, persisting each
+    step through `on_step`:
     1. Records `pages_run_id` without double-dispatching `🌊 Pages`.
     2. Opens or reuses the successor milestone (`next_milestone`).
     3. Batches open issue & PR moves via GraphQL, skipping already-moved items.
     4. Closes the released milestone with `closing_text`.
-    5. Updates `releases.json` and bumps `main` to the next `.dev0` version.
+    5. Updates `releases.json` and bumps the repository to the next `.dev0`
+       version on a branch (`release/bump-<next_dev>`) with a pull request
+       against protected `main`, reusing remote `origin/main` or an open
+       bump PR on retries.
     """
+    def _save(progress: RolloverState) -> RolloverState:
+
+        if on_step is not None:
+            on_step(progress)
+        return progress
+
     updated = rollover
     if pages_run_id is not None and updated.pages_run_id is None:
-        updated = updated.model_copy(update={"pages_run_id": pages_run_id})
+        updated = _save(updated.model_copy(update={"pages_run_id": pages_run_id}))
 
     # Open or reuse successor milestone.
     next_number = updated.next_milestone_number
@@ -335,11 +388,13 @@ def rollover_milestones(
                 successor,
                 description = opening_text
             ).number
-        updated = updated.model_copy(
-            update = {
-                "next_milestone"        : successor,
-                "next_milestone_number" : next_number
-            }
+        updated = _save(
+            updated.model_copy(
+                update = {
+                    "next_milestone"        : successor,
+                    "next_milestone_number" : next_number
+                }
+            )
         )
 
     # Batch open issue & PR moves via GraphQL.
@@ -352,57 +407,133 @@ def rollover_milestones(
     if to_move:
         node_id = hub.milestone_node_id(next_number)
         moved   = hub.move_items_to_milestone(to_move, node_id, next_number)
-        updated = updated.model_copy(
-            update = {"moved_items": tuple(sorted(already_moved.union(moved)))}
+        updated = _save(
+            updated.model_copy(
+                update = {"moved_items": tuple(sorted(already_moved.union(moved)))}
+            )
         )
 
     # Close released milestone.
     if not updated.milestone_closed:
         hub.close_milestone(released.number, description=closing_text)
-        updated = updated.model_copy(update={"milestone_closed": True})
+        updated = _save(updated.model_copy(update={"milestone_closed": True}))
 
-    # Update releases.json & bump main to next .dev0 without double-dispatch.
+    # Update releases.json & open a branch-based bump PR for the next .dev0.
     target_dev = next_dev_version(successor)
+    branch     = f"release/bump-{target_dev}"
     if updated.bumped_version != target_dev:
-        update_releases_manifest(
-            checkout    = checkout,
-            published   = published_at,
-            tag         = released.version,
-            total_bytes = total_bytes
-        )
-        if read_pyproject_version(checkout) != target_dev:
-            shell.run(
-                ["uv", "version", target_dev, "--no-locked", "--no-sync"],
-                check = True,
-                cwd   = checkout
+        shell.git("fetch", "--quiet", "origin", "main", cwd=checkout)
+        if _remote_main_version(checkout, shell) == target_dev:
+            commit_sha = shell.git("rev-parse", "origin/main", cwd=checkout)
+            updated    = _save(
+                updated.model_copy(
+                    update = {
+                        "bumped_branch"  : None,
+                        "bumped_commit"  : commit_sha or updated.bumped_commit,
+                        "bumped_pr_url"  : None,
+                        "bumped_version" : target_dev
+                    }
+                )
             )
-
-        commit_sha = updated.bumped_commit
-        if shell.git("status", "--porcelain", cwd=checkout):
-            shell.git(
-                "add",
-                "--",
-                "pyproject.toml",
-                "uv.lock",
-                str(RELEASES_JSON),
+        elif (existing_pr := hub.find_open_pull_request(head=branch)) is not None:
+            remote_ref = shell.git(
+                "ls-remote",
+                "--heads",
+                "origin",
+                branch,
                 cwd = checkout
             )
-            shell.git(
-                "commit",
-                "--quiet",
-                "--message",
-                f"chore: bump version to {target_dev} after {released.version}",
+            commit_sha = (
+                remote_ref.split()[0]
+                if remote_ref.strip()
+                else updated.bumped_commit
+            )
+            updated = _save(
+                updated.model_copy(
+                    update = {
+                        "bumped_branch"  : branch,
+                        "bumped_commit"  : commit_sha,
+                        "bumped_pr_url"  : existing_pr,
+                        "bumped_version" : target_dev
+                    }
+                )
+            )
+        else:
+            remote_ref = shell.git(
+                "ls-remote",
+                "--heads",
+                "origin",
+                branch,
                 cwd = checkout
             )
-            commit_sha = shell.git("rev-parse", "HEAD", cwd=checkout)
-            shell.git("push", "--quiet", "origin", "HEAD:main", cwd=checkout)
+            if remote_ref.strip():
+                commit_sha = remote_ref.split()[0]
+            else:
+                already_committed = (
+                    shell.git("branch", "--show-current", cwd=checkout) == branch
+                    and read_pyproject_version(checkout)                == target_dev
+                    and not shell.git("status", "--porcelain", cwd=checkout)
+                )
+                if not already_committed:
+                    shell.git("checkout", "-B", branch, "origin/main", cwd=checkout)
+                    update_releases_manifest(
+                        checkout    = checkout,
+                        published   = published_at,
+                        tag         = released.version,
+                        total_bytes = total_bytes
+                    )
+                    if read_pyproject_version(checkout) != target_dev:
+                        shell.run(
+                            ["uv", "version", target_dev, "--no-locked", "--no-sync"],
+                            check = True,
+                            cwd   = checkout
+                        )
+                    if shell.git("status", "--porcelain", cwd=checkout):
+                        shell.git(
+                            "add",
+                            "--",
+                            "pyproject.toml",
+                            "uv.lock",
+                            str(RELEASES_JSON),
+                            cwd = checkout
+                        )
+                        shell.git(
+                            "commit",
+                            "--quiet",
+                            "--message",
+                            f"chore(build): bump version to {target_dev} after "
+                            f"{released.version}",
+                            cwd = checkout
+                        )
+                commit_sha = shell.git("rev-parse", "HEAD", cwd=checkout)
+                shell.git(
+                    "push",
+                    "--quiet",
+                    "origin",
+                    f"HEAD:refs/heads/{branch}",
+                    cwd = checkout
+                )
 
-        updated = updated.model_copy(
-            update = {
-                "bumped_commit"  : commit_sha,
-                "bumped_version" : target_dev
-            }
-        )
+            pr_url = hub.create_pull_request(
+                base   = "main",
+                body   = _bump_pr_body(released.version, target_dev),
+                head   = branch,
+                labels = ("⛵ tooling",),
+                title  = (
+                    f"chore(build): bump version to {target_dev} after "
+                    f"{released.version}"
+                )
+            )
+            updated = _save(
+                updated.model_copy(
+                    update = {
+                        "bumped_branch"  : branch,
+                        "bumped_commit"  : commit_sha,
+                        "bumped_pr_url"  : pr_url,
+                        "bumped_version" : target_dev
+                    }
+                )
+            )
 
     return updated
 

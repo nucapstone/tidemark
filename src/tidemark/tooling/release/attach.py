@@ -19,7 +19,8 @@ from tidemark.sources.storage.releases import Release
 from tidemark.sources.storage.store    import Fingerprint
 from tidemark.tooling.release.hub      import DraftRelease, ReleaseHub, ReleaseShell
 from tidemark.tooling.release.preflight import (
-    BUILD_JOB_KEY, PAGES_ARTIFACT, PAGES_WORKFLOW, classify_draft_assets, is_media_asset
+    BUILD_JOB_KEY, CI_WORKFLOW, DRAFT_WORKFLOW, PAGES_ARTIFACT, PAGES_WORKFLOW,
+    classify_draft_assets, is_media_asset, select_run
 )
 from tidemark.tooling.release.state    import AssetEntry, ReleaseManifest
 
@@ -86,6 +87,7 @@ def attach_release_assets(
             f"{', '.join(unrecognized)} (adopt in licenses.toml or pass --drop-asset)"
         )
 
+    adopted_set          = set(adopted_assets)
     carried              = draft.by_name
     allowed_names        = manifest.asset_names
     drop_set             = set(drop_assets)
@@ -94,7 +96,9 @@ def attach_release_assets(
 
     for name in sorted(carried):
         if name in drop_set or (
-            name not in allowed_names and not is_media_asset(name)
+            name     not in allowed_names
+            and name not in adopted_set
+            and not is_media_asset(name)
         ):
             hub.delete_asset(draft.tag_name, name=name)
             deleted.append(name)
@@ -149,15 +153,19 @@ def stage_release(
     stage_dir   : Path,
     tree        : str,
     version     : str,
-    media_files : Collection[Path] = (),
-    now         : datetime | None  = None
+    draft       : DraftRelease | None = None,
+    draft_media : Collection[str]     = (),
+    hub         : ReleaseHub | None   = None,
+    media_files : Collection[Path]    = (),
+    now         : datetime | None     = None
 ) -> tuple[ReleaseManifest, Path]:
     """
-    Populates `stage_dir / 'staging'` with verified `site.tar`, `NOTICE.md`,
-    `snapshot.json`, pack archives (linked/copied from `layout` for offline
-    `tidemark replay --from <staging>`), and first-class non-pack media
-    (`talk-*.webm`), then seals an immutable `0o444` `manifest.json` at
-    `stage_dir / 'manifest.json'`.
+    Populates `stage_dir / 'staging'` with verified `site.tar`,
+    `NOTICE.md`, `snapshot.json`, pack archives (linked/copied from
+    `layout` for offline `tidemark replay --from <staging>`), and local or
+    draft-carried first-class non-pack media (`talk-*.webm`) and adopted
+    assets, then seals an immutable `0o444` `manifest.json` at `stage_dir
+    / 'manifest.json'`.
 
     Returns:
         `(manifest, manifest_path)`.
@@ -170,13 +178,18 @@ def stage_release(
     if site_tar.resolve() != staged_site.resolve():
         copyfile(site_tar, staged_site)
 
-    # Place NOTICE.md from packs_dir or OCI layout
+    # Place NOTICE.md verified against snapshot.notice.hexdigest
     staged_notice = staging / Release.notice
     notice_source = packs_dir / Release.notice
-    if notice_source.is_file():
-        copyfile(notice_source, staged_notice)
-    elif layout.has_blob(snapshot.notice.hexdigest, verify=True):
+    if layout.has_blob(snapshot.notice.hexdigest, verify=True):
         copyfile(layout.blob(snapshot.notice.hexdigest), staged_notice)
+    elif notice_source.is_file():
+        if Fingerprint.digest(notice_source) != snapshot.notice.hexdigest:
+            raise AttachmentError(
+                f"{Release.notice} at {notice_source} does not match "
+                f"{snapshot.notice.digest}"
+            )
+        copyfile(notice_source, staged_notice)
     else:
         raise AttachmentError(
             f"cannot stage {Release.notice}: missing from {packs_dir} and {layout.root}"
@@ -196,13 +209,53 @@ def stage_release(
         if not target.exists():
             link_or_copy(layout.blob(layer.hexdigest), target, mode=0o444)
 
-    # Stage first-class non-pack media (`talk-*.webm`)
-    staged_anchors: list[Path] = [staged_site, staged_notice, staged_snapshot]
+    # Stage local and draft-carried media (`talk-*.webm`) and adopted assets.
+    staged_by_name: dict[str, Path] = {
+        staged_notice.name   : staged_notice,
+        staged_site.name     : staged_site,
+        staged_snapshot.name : staged_snapshot
+    }
     for media in sorted(media_files, key=lambda path: path.name):
         target = staging / media.name
         if media.resolve() != target.resolve():
             copyfile(media, target)
-        staged_anchors.append(target)
+        staged_by_name[media.name] = target
+
+    for name in sorted(draft_media):
+        if name in staged_by_name:
+            continue
+        target   = staging / name
+        expected = (
+            draft.by_name[name].hexdigest
+            if draft is not None and name in draft.by_name
+            else None
+        )
+        if target.is_file() and (
+            expected is None or Fingerprint.digest(target) == expected
+        ):
+            staged_by_name[name] = target
+            continue
+        if hub is None or draft is None:
+            raise AttachmentError(
+                f"cannot stage draft asset {name} without hub and draft"
+            )
+        downloaded_dir = staging / ".draft-download"
+        downloaded     = hub.download_release_asset(
+            draft.tag_name,
+            into = downloaded_dir,
+            name = name
+        )
+        if not downloaded.is_file():
+            raise AttachmentError(
+                f"downloaded draft asset {name} is missing from {downloaded_dir}"
+            )
+        if expected is not None and Fingerprint.digest(downloaded) != expected:
+            raise AttachmentError(
+                f"downloaded draft asset {name} digest differs from "
+                f"sha256:{expected}"
+            )
+        downloaded.replace(target)
+        staged_by_name[name] = target
 
     entries = tuple(
         AssetEntry(
@@ -211,7 +264,7 @@ def stage_release(
             sha256 = Fingerprint.digest(path),
             size   = path.stat().st_size
         )
-        for path in sorted(staged_anchors, key=lambda item: item.name)
+        for path in sorted(staged_by_name.values(), key=lambda item: item.name)
     )
 
     manifest = ReleaseManifest(
@@ -304,3 +357,58 @@ def wait_for_pages_site(
             sleeper(poll_interval)
 
     raise WaitingError(f"timed out waiting for 🌊 Pages build job on {head}")
+
+
+def wait_for_workflows(
+    *,
+    head          : str,
+    hub           : ReleaseHub,
+    tree          : str,
+    max_polls     : int   = 180,
+    no_wait       : bool  = False,
+    poll_interval : float = 5.0,
+    sleeper       : Callable[[float], None] = sleep
+):
+    """
+    Polls in-progress `🌊 CI` (tree-matched on `tree`) and `🌊 Draft` (on
+    `head`) workflow runs until both pass, failing immediately when either
+    is missing or finishes with a non-passing conclusion.
+
+    Raises:
+        AttachmentError: When `🌊 CI` or `🌊 Draft` is absent or finishes
+                         non-passing (`failure`, `cancelled`, `skipped`,
+                         `neutral`).
+        WaitingError: When either run is still in progress and `no_wait` is
+                      set, or polling exceeds `max_polls`.
+    """
+    for attempt in range(max_polls):
+        ci_run = select_run(hub.workflow_runs_for_tree(CI_WORKFLOW, tree=tree))
+        if ci_run is None:
+            raise AttachmentError(f"no 🌊 CI run found for tree {tree[:12]}")
+        if ci_run.finished and not ci_run.passed:
+            raise AttachmentError(
+                f"🌊 CI run {ci_run.id} did not pass ({ci_run.shown})"
+            )
+
+        commit_runs = hub.workflow_runs_for_commit(head)
+        draft_run   = select_run(
+            [run for run in commit_runs if Path(run.path).name == DRAFT_WORKFLOW]
+        )
+        if draft_run is None:
+            raise AttachmentError(f"no 🌊 Draft run found for {head}")
+        if draft_run.finished and not draft_run.passed:
+            raise AttachmentError(
+                f"🌊 Draft run {draft_run.id} did not pass ({draft_run.shown})"
+            )
+
+        if ci_run.passed and draft_run.passed:
+            return
+
+        if no_wait:
+            raise WaitingError(
+                f"🌊 CI or 🌊 Draft is still in progress for {head}"
+            )
+        if attempt + 1 < max_polls:
+            sleeper(poll_interval)
+
+    raise WaitingError(f"timed out waiting for 🌊 CI and 🌊 Draft on {head}")

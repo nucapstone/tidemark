@@ -329,7 +329,7 @@ def updating(
         fp.register(["git", "rev-parse", "--show-toplevel"], stdout=f"{toplevel}\n")
         fp.register(["git", "rev-parse", "HEAD"], occurrences=2, stdout=f"{at}\n")
         fp.register(["git", "rev-parse", "origin/main"], stdout=f"{HEAD}\n")
-        fp.register([*ROLL, "--dry-run"], stdout="publish 1.3.0\n")
+        fp.register([*ROLL, "--dry-run"], returncode=75, stdout="publish 1.3.0\n")
         fp.register(
             ["git", "diff", "--cached", "--no-color", "--", fp.any()],
             occurrences = 2,
@@ -1255,6 +1255,7 @@ def test_yes_asks_nothing_and_offers_no_roll(
     [
         param((False, False), Report(), 0, False, id="declined"),
         param((False, True), Report(), 0, True, id="rolled"),
+        param((False, True), Report(), 11, True, id="checkpoint"),
         param(
             (False, True),
             Report(

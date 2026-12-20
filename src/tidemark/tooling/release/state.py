@@ -198,14 +198,26 @@ class RolloverState(
     retry.
     """
 
+    bumped_branch: str | None = None
+    """
+    Remote branch name carrying the post-publish `.dev0` and `releases.json`
+    bump commit.
+    """
+
     bumped_commit: str | None = None
     """
-    Commit SHA that bumped `main` to the next `.dev0` version, once pushed.
+    Commit SHA that bumped the repository to the next `.dev0` version.
+    """
+
+    bumped_pr_url: str | None = None
+    """
+    Pull request URL proposing the post-publish `.dev0` and `releases.json`
+    bump against `main`, once opened.
     """
 
     bumped_version: str | None = None
     """
-    Next PEP 440 `.dev0` version applied to `main` after publishing.
+    Next PEP 440 `.dev0` version applied after publishing.
     """
 
     milestone_closed: bool = False

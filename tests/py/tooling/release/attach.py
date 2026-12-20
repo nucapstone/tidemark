@@ -16,7 +16,7 @@ from tidemark.sources.storage.oci     import OciLayout
 from tidemark.sources.storage.store   import Fingerprint
 from tidemark.tooling.release.attach   import (
     AttachmentError, WaitingError, attach_release_assets, push_snapshot,
-    stage_release, wait_for_pages_site
+    stage_release, wait_for_pages_site, wait_for_workflows
 )
 from tidemark.tooling.release.hub      import (
     DraftAsset, DraftRelease, JobInfo, WorkflowRunInfo
@@ -313,6 +313,340 @@ def test_push_stage_and_attach_release_assets(tmp_path: Path):
     )
     assert deleted == ["rogue.bin"]
     assert sorted(uploaded) == ["site.tar", "snapshot.json", "talk-2.0.webm"]
+
+
+def test_stage_draft_media_notice_verification_adopted_preservation_and_workflows(
+    tmp_path: Path
+):
+    """
+    Covers tampered `packs_dir / NOTICE.md` rejection, draft-carried
+    media and adopted asset staging/verification/preservation, and
+    `wait_for_workflows` polling, failure, `--no-wait`, and timeout paths.
+    """
+    layout, snap = make_snapshot(tmp_path, notice_bytes=b"notice-data")
+    site_src     = tmp_path / "site.tar"
+    site_src.write_bytes(b"site-bytes")
+
+    # Tampered packs_dir/NOTICE.md fails closed when OCI layout lacks notice blob.
+    bad_packs = tmp_path / "bad-packs"
+    bad_packs.mkdir()
+    (bad_packs / "NOTICE.md").write_bytes(b"tampered-notice")
+    with raises(AttachmentError, match="does not match"):
+        stage_release(
+            checkout  = tmp_path,
+            head      = HEAD,
+            layout    = OciLayout(root=tmp_path / "empty-oci-notice"),
+            packs_dir = bad_packs,
+            site_tar  = site_src,
+            snapshot  = snap,
+            stage_dir = tmp_path / "bad-notice-stage",
+            tree      = TREE,
+            version   = "2.0.0"
+        )
+
+    # Draft-carried media & adopted assets are downloaded, verified, and staged.
+    talk_bytes = b"draft-webm-bytes"
+    talk_sha   = Fingerprint.digest(
+        (tmp_path / "talk-ref").write_bytes(talk_bytes) and tmp_path / "talk-ref"
+        or tmp_path / "talk-ref"
+    )
+    gnss_bytes = b"adopted-gnss-bytes"
+    gnss_file  = tmp_path / "gnss-ref"
+    gnss_file.write_bytes(gnss_bytes)
+
+    class MediaHub(AttachHub):
+
+        def __init__(self, payload_by_name: dict[str, bytes | None]):
+            super().__init__()
+            self._payload             = payload_by_name
+            self.downloads: list[str] = []
+
+        def download_release_asset(self, tag: str, *, into: Path, name: str) -> Path:
+            self.downloads.append(name)
+            into.mkdir(exist_ok=True, parents=True)
+            target = into / name
+            data   = self._payload.get(name)
+            if data is not None:
+                target.write_bytes(data)
+            return target
+
+    draft = DraftRelease(
+        assets = (
+            DraftAsset(
+                digest = f"sha256:{talk_sha}",
+                name   = "talk-2.0.webm",
+                size   = len(talk_bytes)
+            ),
+            DraftAsset(
+                digest = f"sha256:{Fingerprint.digest(gnss_file)}",
+                name   = "gnss.tar.zst",
+                size   = len(gnss_bytes)
+            )
+        ),
+        draft    = True,
+        html_url = "https://ex/2.0.0",
+        tag_name = "2.0.0"
+    )
+    media_hub   = MediaHub({"gnss.tar.zst": gnss_bytes, "talk-2.0.webm": talk_bytes})
+    stage_dir   = tmp_path / "media-stage"
+    manifest, _ = stage_release(
+        checkout    = tmp_path,
+        draft       = draft,
+        draft_media = ("gnss.tar.zst", "talk-2.0.webm"),
+        head        = HEAD,
+        hub         = media_hub,
+        layout      = layout,
+        now         = NOW,
+        packs_dir   = tmp_path / "no-packs",
+        site_tar    = site_src,
+        snapshot    = snap,
+        stage_dir   = stage_dir,
+        tree        = TREE,
+        version     = "2.0.0"
+    )
+    assert {"gnss.tar.zst", "talk-2.0.webm"} <= manifest.asset_names
+    assert sorted(media_hub.downloads) == ["gnss.tar.zst", "talk-2.0.webm"]
+
+    # Re-staging reuses verified files in staging/ without re-downloading, and
+    # local media_files take precedence over draft_media with the same name.
+    stage_release(
+        checkout    = tmp_path,
+        draft       = draft,
+        draft_media = ("gnss.tar.zst", "talk-2.0.webm"),
+        head        = HEAD,
+        hub         = media_hub,
+        layout      = layout,
+        media_files = (stage_dir / "staging" / "talk-2.0.webm",),
+        now         = NOW,
+        packs_dir   = tmp_path / "no-packs",
+        site_tar    = stage_dir / "staging" / "site.tar",
+        snapshot    = snap,
+        stage_dir   = stage_dir,
+        tree        = TREE,
+        version     = "2.0.0"
+    )
+    assert len(media_hub.downloads) == 2
+
+    # Missing hub/draft, missing downloaded file, and digest mismatch fail closed.
+    with raises(AttachmentError, match="without hub and draft"):
+        stage_release(
+            checkout    = tmp_path,
+            draft_media = ("talk-2.0.webm",),
+            head        = HEAD,
+            layout      = layout,
+            packs_dir   = tmp_path / "no-packs",
+            site_tar    = site_src,
+            snapshot    = snap,
+            stage_dir   = tmp_path / "no-hub-stage",
+            tree        = TREE,
+            version     = "2.0.0"
+        )
+    with raises(AttachmentError, match="missing from"):
+        stage_release(
+            checkout    = tmp_path,
+            draft       = draft,
+            draft_media = ("talk-2.0.webm",),
+            head        = HEAD,
+            hub         = MediaHub({"talk-2.0.webm": None}),
+            layout      = layout,
+            packs_dir   = tmp_path / "no-packs",
+            site_tar    = site_src,
+            snapshot    = snap,
+            stage_dir   = tmp_path / "missing-dl-stage",
+            tree        = TREE,
+            version     = "2.0.0"
+        )
+    with raises(AttachmentError, match="digest differs"):
+        stage_release(
+            checkout    = tmp_path,
+            draft       = draft,
+            draft_media = ("talk-2.0.webm",),
+            head        = HEAD,
+            hub         = MediaHub({"talk-2.0.webm": b"wrong-bytes"}),
+            layout      = layout,
+            packs_dir   = tmp_path / "no-packs",
+            site_tar    = site_src,
+            snapshot    = snap,
+            stage_dir   = tmp_path / "bad-dl-stage",
+            tree        = TREE,
+            version     = "2.0.0"
+        )
+
+    # attach_release_assets never deletes an adopted asset even if not in manifest.
+    stripped = manifest.model_copy(
+        update = {
+            "assets": tuple(a for a in manifest.assets if a.name != "gnss.tar.zst")
+        }
+    )
+    deleted, _ = attach_release_assets(
+        adopted_assets = ("gnss.tar.zst",),
+        draft          = draft,
+        hub            = AttachHub(),
+        licensing      = Licensing.shipped(),
+        manifest       = stripped,
+        staging        = stage_dir / "staging"
+    )
+    assert "gnss.tar.zst" not in deleted
+
+    # wait_for_workflows polls in-progress CI & Draft to completion.
+    class PollWorkflowsHub(StubHub):
+
+        def __init__(
+            self,
+            ci_seq    : list[list[WorkflowRunInfo]],
+            draft_seq : list[list[WorkflowRunInfo]]
+        ):
+            self._ci    = list(ci_seq)
+            self._draft = list(draft_seq)
+
+        def workflow_runs_for_commit(self, head: str) -> list[WorkflowRunInfo]:
+            return self._draft.pop(0) if len(self._draft) > 1 else self._draft[0]
+
+        def workflow_runs_for_tree(
+            self,
+            workflow_file : str,
+            *,
+            tree          : str
+        ) -> list[WorkflowRunInfo]:
+            return self._ci.pop(0) if len(self._ci) > 1 else self._ci[0]
+
+    slept: list[float] = []
+    poll_hub           = PollWorkflowsHub(
+        ci_seq = [
+            [WorkflowRunInfo(
+                id       = 1,
+                path     = ".github/workflows/ci.yml",
+                status   = "in_progress",
+                tree_id  = TREE,
+                workflow = "🌊 CI"
+            )],
+            [WorkflowRunInfo(
+                conclusion = "success",
+                id         = 1,
+                path       = ".github/workflows/ci.yml",
+                status     = "completed",
+                tree_id    = TREE,
+                workflow   = "🌊 CI"
+            )]
+        ],
+        draft_seq = [
+            [WorkflowRunInfo(
+                head_sha = HEAD,
+                id       = 2,
+                path     = ".github/workflows/draft.yml",
+                status   = "in_progress",
+                workflow = "🌊 Draft"
+            )],
+            [WorkflowRunInfo(
+                conclusion = "success",
+                head_sha   = HEAD,
+                id         = 2,
+                path       = ".github/workflows/draft.yml",
+                status     = "completed",
+                workflow   = "🌊 Draft"
+            )]
+        ]
+    )
+    wait_for_workflows(
+        head          = HEAD,
+        hub           = poll_hub,
+        poll_interval = 0.2,
+        sleeper       = slept.append,
+        tree          = TREE
+    )
+    assert slept == [0.2]
+
+    # --no-wait and timeout raise WaitingError; non-passing raises AttachmentError.
+    in_prog_hub = PollWorkflowsHub(
+        ci_seq = [[WorkflowRunInfo(
+            id       = 1,
+            path     = ".github/workflows/ci.yml",
+            status   = "in_progress",
+            tree_id  = TREE,
+            workflow = "🌊 CI"
+        )]],
+        draft_seq = [[WorkflowRunInfo(
+            conclusion = "success",
+            head_sha   = HEAD,
+            id         = 2,
+            path       = ".github/workflows/draft.yml",
+            status     = "completed",
+            workflow   = "🌊 Draft"
+        )]]
+    )
+    with raises(WaitingError):
+        wait_for_workflows(
+            head    = HEAD,
+            hub     = in_prog_hub,
+            no_wait = True,
+            tree    = TREE
+        )
+    with raises(WaitingError, match="timed out"):
+        wait_for_workflows(
+            head      = HEAD,
+            hub       = in_prog_hub,
+            max_polls = 1,
+            sleeper   = lambda _: None,
+            tree      = TREE
+        )
+
+    with raises(AttachmentError, match="no 🌊 CI run"):
+        wait_for_workflows(head=HEAD, hub=PollWorkflowsHub([[]], [[]]), tree=TREE)
+    with raises(AttachmentError, match="🌊 CI run 5 did not pass"):
+        wait_for_workflows(
+            head = HEAD,
+            hub  = PollWorkflowsHub(
+                [[WorkflowRunInfo(
+                    conclusion = "skipped",
+                    id         = 5,
+                    path       = ".github/workflows/ci.yml",
+                    status     = "completed",
+                    tree_id    = TREE,
+                    workflow   = "🌊 CI"
+                )]],
+                [[]]
+            ),
+            tree = TREE
+        )
+    with raises(AttachmentError, match="no 🌊 Draft run"):
+        wait_for_workflows(
+            head = HEAD,
+            hub  = PollWorkflowsHub(
+                [[WorkflowRunInfo(
+                    conclusion = "success",
+                    id         = 5,
+                    path       = ".github/workflows/ci.yml",
+                    status     = "completed",
+                    tree_id    = TREE,
+                    workflow   = "🌊 CI"
+                )]],
+                [[]]
+            ),
+            tree = TREE
+        )
+    with raises(AttachmentError, match="🌊 Draft run 6 did not pass"):
+        wait_for_workflows(
+            head = HEAD,
+            hub  = PollWorkflowsHub(
+                [[WorkflowRunInfo(
+                    conclusion = "success",
+                    id         = 5,
+                    path       = ".github/workflows/ci.yml",
+                    status     = "completed",
+                    tree_id    = TREE,
+                    workflow   = "🌊 CI"
+                )]],
+                [[WorkflowRunInfo(
+                    conclusion = "failure",
+                    head_sha   = HEAD,
+                    id         = 6,
+                    path       = ".github/workflows/draft.yml",
+                    status     = "completed",
+                    workflow   = "🌊 Draft"
+                )]]
+            ),
+            tree = TREE
+        )
 
 
 def test_wait_for_pages_site_retrieves_site_as_soon_as_build_job_completes(

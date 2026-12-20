@@ -9,7 +9,7 @@ carry-forward `journal.json` plus open milestone item dispositions
 (`--defer-open`, `--waive <id> --reason <text>`).
 """
 
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from enum            import StrEnum, auto
 from pathlib         import Path, PurePosixPath
 from pydantic        import BaseModel
@@ -24,6 +24,9 @@ from tidemark.tooling.release.hub       import (
     DraftRelease, MilestoneItem, ReleaseHub, ReleaseShell, WorkflowRunInfo
 )
 from tidemark.tooling.release.state     import Disposition, Journal, Waiver
+
+type PackedRecords = Mapping[Tar, Packed] | Callable[[], Mapping[Tar, Packed]]
+
 
 BUILD_JOB_KEY  = "Build"
 CI_WORKFLOW    = "ci.yml"
@@ -373,6 +376,17 @@ def read_pyproject_version(checkout: Path) -> str:
     return str(table["project"]["version"])
 
 
+def select_run(runs: Collection[WorkflowRunInfo]) -> WorkflowRunInfo | None:
+    """
+    Prefers the newest passing workflow run in `runs`, falling back to the
+    newest non-passing or in-progress run when none has passed.
+    """
+    passing = [run for run in runs if run.passed]
+    if passing:
+        return max(passing, key=lambda run: run.id)
+    return max(runs, default=None, key=lambda run: run.id)
+
+
 def verify_pre_publish(
     *,
     checkout        : Path,
@@ -380,12 +394,14 @@ def verify_pre_publish(
     hub             : ReleaseHub,
     manifest_assets : Mapping[str, str],
     milestone       : Milestone,
-    shell           : ReleaseShell
+    shell           : ReleaseShell,
+    tree            : str
 ) -> list[str]:
     """
-    Re-verifies `pyproject.toml`, earliest open milestone, single
-    draft carrying every manifest asset under its SHA-256 digest, and
-    `origin/main` equal to pinned `head` immediately before publishing.
+    Re-verifies `pyproject.toml`, earliest open milestone, single draft
+    carrying every manifest asset under its SHA-256 digest, passing `🌊 CI`
+    for `tree`, passing `🌊 Draft` for `head`, and `origin/main` equal to
+    pinned `head` immediately before publishing.
 
     Returns:
         List of blocking error messages (empty when safe to publish).
@@ -424,6 +440,22 @@ def verify_pre_publish(
                 f"draft {version} lacks verified assets: {', '.join(sorted(missing))}"
             )
 
+    ci_run = select_run(hub.workflow_runs_for_tree(CI_WORKFLOW, tree=tree))
+    if ci_run is None or not ci_run.passed:
+        status = ci_run.shown if ci_run is not None else "missing"
+        errors.append(f"🌊 CI has not passed for tree {tree[:12]} ({status})")
+
+    draft_run = select_run(
+        runs = [
+            run
+            for run in hub.workflow_runs_for_commit(head)
+            if Path(run.path).name == DRAFT_WORKFLOW
+        ]
+    )
+    if draft_run is None or not draft_run.passed:
+        status = draft_run.shown if draft_run is not None else "missing"
+        errors.append(f"🌊 Draft has not passed on {head} ({status})")
+
     shell.git("fetch", "--quiet", "origin", "main", cwd=checkout)
     current_main = shell.git("rev-parse", "origin/main", cwd=checkout)
     if current_main != head:
@@ -442,15 +474,15 @@ def run_preflight(
     open_items     : Collection[MilestoneItem],
     shell          : ReleaseShell,
     tree           : str,
-    adopted_assets : Collection[str]  = (),
-    defer_open     : bool             = False,
-    drop_assets    : Collection[str]  = (),
-    layout         : OciLayout | None = None,
-    licensing      : Licensing | None = None,
-    packed_records : Mapping[Tar, Packed] | None = None,
-    packs_dir      : Path | None                 = None,
-    snapshot       : SnapshotManifest | None     = None,
-    waivers        : Mapping[str, Waiver]        = ()
+    adopted_assets : Collection[str]      = (),
+    defer_open     : bool                 = False,
+    drop_assets    : Collection[str]      = (),
+    layout         : OciLayout | None     = None,
+    licensing      : Licensing | None     = None,
+    packed_records : PackedRecords | None = None,
+    packs_dir      : Path | None          = None,
+    snapshot       : SnapshotManifest | None = None,
+    waivers        : Mapping[str, Waiver]    = ()
 ) -> PreflightReport:
     """
     Executes all preflight checks against `head` and `milestone`, returning
@@ -600,7 +632,8 @@ def run_preflight(
         )
 
         if packed_records is not None:
-            unmatched = snapshot.unmatched(packs_dir or Store().packs, packed_records)
+            resolved  = packed_records() if callable(packed_records) else packed_records
+            unmatched = snapshot.unmatched(packs_dir or Store().packs, resolved)
             conditions.append(
                 Condition(
                     code  = "data",
@@ -655,17 +688,16 @@ def run_preflight(
         )
 
     # Check tree-matched CI, Draft, and Pages workflow runs.
-    ci_runs = hub.workflow_runs_for_tree(CI_WORKFLOW, tree=tree)
-    ci_run  = max(ci_runs, default=None, key=lambda run: run.id)
+    ci_run = select_run(hub.workflow_runs_for_tree(CI_WORKFLOW, tree=tree))
     if ci_run is None:
         ci_standing = Standing.REFUSED
         ci_found    = f"no 🌊 CI run matches tree {tree[:12]}"
     elif ci_run.passed:
         ci_standing = Standing.READY
         ci_found    = f"🌊 CI run {ci_run.id} passed for tree {tree[:12]}"
-    elif ci_run.failed:
+    elif ci_run.finished:
         ci_standing = Standing.REFUSED
-        ci_found    = f"🌊 CI run {ci_run.id} failed for tree {tree[:12]}"
+        ci_found    = f"🌊 CI run {ci_run.id} {ci_run.shown} for tree {tree[:12]}"
     else:
         ci_standing = Standing.WAITING
         ci_found    = f"🌊 CI run {ci_run.id} is in progress for tree {tree[:12]}"
@@ -679,8 +711,10 @@ def run_preflight(
     )
 
     commit_runs = hub.workflow_runs_for_commit(head)
-    draft_run   = _newest_run(DRAFT_WORKFLOW, commit_runs)
-    pages_run   = _newest_run(PAGES_WORKFLOW, commit_runs)
+    draft_run   = select_run(
+        runs = [run for run in commit_runs if Path(run.path).name == DRAFT_WORKFLOW]
+    )
+    pages_run = _newest_run(PAGES_WORKFLOW, commit_runs)
 
     if draft_run is None:
         conditions.append(
@@ -698,8 +732,8 @@ def run_preflight(
                 found    = f"🌊 Draft {draft_run.shown} on {head}",
                 remedy   = f"Rerun gh run rerun {draft_run.id} or fix on main.",
                 standing = (
-                    Standing.REFUSED if draft_run.failed
-                    else Standing.READY if draft_run.finished
+                    Standing.READY if draft_run.passed
+                    else Standing.REFUSED if draft_run.finished
                     else Standing.WAITING
                 )
             )

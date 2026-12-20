@@ -377,6 +377,20 @@ class ReleaseHub(Protocol):
         Opens a new milestone titled `title` with `description`.
         """
 
+    def create_pull_request(
+        self,
+        *,
+        base   : str,
+        body   : str,
+        head   : str,
+        title  : str,
+        labels : Sequence[str] = ()
+    ) -> str:
+        """
+        Opens a pull request from `head` into `base` and returns its web
+        URL.
+        """
+
     def delete_asset(self, tag: str, *, name: str):
         """
         Deletes asset `name` from the release tagged `tag`.
@@ -385,6 +399,17 @@ class ReleaseHub(Protocol):
     def download_artifact(self, run_id: int, *, into: Path, name: str) -> Path:
         """
         Downloads Actions artifact `name` from `run_id` into `into`.
+        """
+
+    def download_release_asset(self, tag: str, *, into: Path, name: str) -> Path:
+        """
+        Downloads release asset `name` from release `tag` into `into`.
+        """
+
+    def find_open_pull_request(self, *, head: str) -> str | None:
+        """
+        Returns the web URL of an open pull request for branch `head`
+        against `main`, or `None` when none is open.
         """
 
     def merged_milestone_items(self, milestone_number: int) -> list[MilestoneItem]:
@@ -459,8 +484,7 @@ class ReleaseHub(Protocol):
         self,
         workflow_file : str,
         *,
-        tree          : str,
-        branch        : str = "main"
+        tree          : str
     ) -> list[WorkflowRunInfo]:
         """
         Lists recent runs of `workflow_file` matching Git tree SHA `tree`.
@@ -598,6 +622,27 @@ class GitHubHub(BaseModel, extra="forbid", frozen=True):
         )
         return Milestone.model_validate(payload)
 
+    def create_pull_request(
+        self,
+        *,
+        base   : str,
+        body   : str,
+        head   : str,
+        title  : str,
+        labels : Sequence[str] = ()
+    ) -> str:
+        """
+        Opens a pull request from `head` into `base` via `gh pr create` and
+        returns its web URL.
+        """
+        args = [
+            "pr", "create", "--repo", self.repository, "--base", base,
+            "--head", head, "--title", title, "--body", body
+        ]
+        for label in labels:
+            args.extend(["--label", label])
+        return self._gh(*args)
+
     def delete_asset(self, tag: str, *, name: str):
         """
         Deletes asset `name` from release `tag`.
@@ -629,6 +674,34 @@ class GitHubHub(BaseModel, extra="forbid", frozen=True):
             name
         )
         return into
+
+    def download_release_asset(self, tag: str, *, into: Path, name: str) -> Path:
+        """
+        Downloads asset `name` from release `tag` into `into`.
+        """
+        into.mkdir(exist_ok=True, parents=True)
+        self._gh(
+            "release",
+            "download",
+            tag,
+            "--repo",
+            self.repository,
+            "--dir",
+            str(into),
+            "--pattern",
+            name,
+            "--clobber"
+        )
+        return into / name
+
+    def find_open_pull_request(self, *, head: str) -> str | None:
+        """
+        Returns the web URL of an open pull request for `head` against
+        `main`, or `None` when none exists.
+        """
+        owner   = self.repository.split("/", 1)[0]
+        payload = self._api(f"pulls?state=open&head={owner}:{head}&base=main")
+        return str(payload[0]["html_url"]) if payload else None
 
     def merged_milestone_items(self, milestone_number: int) -> list[MilestoneItem]:
         """
@@ -773,8 +846,7 @@ class GitHubHub(BaseModel, extra="forbid", frozen=True):
         self,
         workflow_file : str,
         *,
-        tree          : str,
-        branch        : str = "main"
+        tree          : str
     ) -> list[WorkflowRunInfo]:
         """
         Lists recent runs of `workflow_file` whose `head_commit.tree_id`

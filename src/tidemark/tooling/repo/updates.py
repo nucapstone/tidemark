@@ -30,7 +30,7 @@ from tidemark.sources.storage.oci            import SnapshotManifest
 from tidemark.sources.storage.releases       import Milestone, Pack, Rebuild, Release
 from tidemark.sources.storage.store          import Store
 from tidemark.sources.swot.origins           import Origins
-from tidemark.tooling.release.state          import Journal
+from tidemark.tooling.release.state          import ExitCode, Journal
 from tidemark.tooling.repo.exceptions        import Stopped
 from tidemark.tooling.repo.lifts             import concurrently
 
@@ -858,8 +858,16 @@ class Update(BaseModel, extra="forbid", frozen=True):
         plan = self.shell.run(join([*self.roll, "--dry-run"]), read=True)
         self.screen.console.print(plan.output.rstrip())
 
-        if plan.passed and self.ask("Roll the release with this plan?", default=False):
-            self.ran(join(self.roll), step="roll")
+        if plan.status in {
+            int(ExitCode.CHECKPOINT),
+            int(ExitCode.WAITING)
+        } and self.ask("Roll the release with this plan?", default=False):
+            if self.shell.run(join(self.roll)).status not in {
+                int(ExitCode.CHECKPOINT),
+                int(ExitCode.OK),
+                int(ExitCode.WAITING)
+            }:
+                raise Stopped(Stop(command=join(self.roll), step="roll"))
 
     def packed(self, progress: Progress) -> Progress:
         """

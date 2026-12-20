@@ -11,7 +11,7 @@ from json                 import loads
 from packaging.version    import Version
 from pathlib              import Path
 from pytest               import raises
-from subprocess           import CompletedProcess
+from subprocess           import CalledProcessError, CompletedProcess
 
 from tidemark.sources.storage.releases import Milestone
 from tidemark.tooling.release.hub      import MilestoneItem
@@ -24,19 +24,45 @@ from tidemark.tooling.release.state      import RolloverState
 
 class BumpShell(StubShell):
     """
-    Injected shell simulating `uv version` and git commit/push for rollover.
+    Injected shell simulating `uv version` and branch-based git commit/push
+    for rollover.
     """
 
-    def __init__(self, checkout: Path):
-        self.checkout = checkout
+    def __init__(
+        self,
+        checkout       : Path,
+        *,
+        current_branch : str        = "main",
+        remote_branch  : str        = "",
+        remote_main    : str        = "0" * 40,
+        remote_toml    : str | None = None
+    ):
+        self.checkout       = checkout
+        self.current_branch = current_branch
+        self.remote_branch  = remote_branch
+        self.remote_main    = remote_main
+        self.remote_toml    = remote_toml
         self.git_calls : list[tuple[str, ...]] = []
         self.run_calls : list[tuple[str, ...]] = []
         self.dirty = True
 
     def git(self, *arguments: str, cwd: Path | None = None) -> str:
         self.git_calls.append(arguments)
+        if arguments[:2] == ("show", "origin/main:pyproject.toml"):
+            if self.remote_toml is None:
+                raise CalledProcessError(128, ["git", *arguments])
+            return self.remote_toml
+        if arguments[:2] == ("ls-remote", "--heads"):
+            return self.remote_branch
+        if arguments[:2] == ("branch", "--show-current"):
+            return self.current_branch
+        if arguments[:2] == ("checkout", "-B"):
+            self.current_branch = arguments[2]
+            return ""
         if arguments[:2] == ("status", "--porcelain"):
             return " M pyproject.toml\n" if self.dirty else ""
+        if arguments[:2] == ("rev-parse", "origin/main"):
+            return self.remote_main
         if arguments[:2] == ("rev-parse", "HEAD"):
             return "c" * 40
         if arguments[0] == "commit":
@@ -62,20 +88,24 @@ class BumpShell(StubShell):
 
 class RolloverHub(StubHub):
     """
-    Injected hub tracking milestone creation, GraphQL moves, and closes.
+    Injected hub tracking milestone creation, GraphQL moves, closes, and
+    bump pull requests.
     """
 
     def __init__(
         self,
         *,
         milestones : list[Milestone] | None     = None,
-        open_items : list[MilestoneItem] | None = None
+        open_items : list[MilestoneItem] | None = None,
+        open_prs   : dict[str, str] | None      = None
     ):
         self._milestones = list(milestones or [])
         self._open_items = list(open_items or [])
+        self._open_prs   = dict(open_prs or {})
         self.created : list[tuple[str, str]]       = []
         self.moved   : list[tuple[list[int], int]] = []
         self.closed  : list[tuple[int, str]]       = []
+        self.prs     : list[tuple[str, str, str]]  = []
 
     def close_milestone(self, number: int, *, description: str):
         self.closed.append((number, description))
@@ -85,6 +115,23 @@ class RolloverHub(StubHub):
         created = Milestone(description=description, number=21, title=title)
         self._milestones.append(created)
         return created
+
+    def create_pull_request(
+        self,
+        *,
+        base   : str,
+        body   : str,
+        head   : str,
+        title  : str,
+        labels : Sequence[str] = ()
+    ) -> str:
+        url = f"https://example.invalid/pull/{head}"
+        self.prs.append((base, head, title))
+        self._open_prs[head] = url
+        return url
+
+    def find_open_pull_request(self, *, head: str) -> str | None:
+        return self._open_prs.get(head)
 
     def move_items_to_milestone(
         self,
@@ -161,6 +208,127 @@ def test_description_edge_cases_and_reusing_existing_successor_milestone(
     assert state.bumped_version == "2.1.0.dev0"
 
 
+def test_rollover_bump_pr_idempotency_across_remote_and_local_retry_states(
+    tmp_path: Path
+):
+    """
+    Asserts branch-based bump rollover handles already-bumped `origin/main`,
+    an existing open bump PR, an already-pushed remote bump branch, an
+    already-committed local bump branch, and empty/corrupt remote TOML.
+    """
+    checkout = tmp_path / "repo"
+    checkout.mkdir()
+    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.1.0.dev0"\n')
+    released      = Milestone(description=None, number=10, title="2.0")
+    base_rollover = RolloverState(
+        milestone_closed      = True,
+        moved_items           = (50,),
+        next_milestone        = "2.1",
+        next_milestone_number = 21,
+        pages_run_id          = 10
+    )
+
+    # origin/main already has target_dev -> skip branch & PR completely.
+    main_shell = BumpShell(
+        checkout,
+        remote_main = "e" * 40,
+        remote_toml = '[project]\nversion = "2.1.0.dev0"\n'
+    )
+    main_hub   = RolloverHub()
+    main_state = rollover_milestones(
+        checkout     = checkout,
+        closing_text = "c",
+        hub          = main_hub,
+        opening_text = "o",
+        pages_run_id = 10,
+        published_at = "2026-12-20T06:00:00Z",
+        released     = released,
+        rollover     = base_rollover,
+        shell        = main_shell,
+        successor    = "2.1",
+        total_bytes  = 100
+    )
+    assert main_state.bumped_version == "2.1.0.dev0"
+    assert main_state.bumped_commit == "e" * 40
+    assert main_state.bumped_pr_url is None and main_hub.prs == []
+
+    # Existing open bump PR -> record URL without pushing or creating a second PR.
+    pr_hub = RolloverHub(
+        open_prs = {"release/bump-2.1.0.dev0": "https://ex/pull/709"}
+    )
+    pr_shell = BumpShell(
+        checkout,
+        remote_branch = f"{'f' * 40}\trefs/heads/release/bump-2.1.0.dev0",
+        remote_toml   = "not valid toml [[["
+    )
+    pr_state = rollover_milestones(
+        checkout     = checkout,
+        closing_text = "c",
+        hub          = pr_hub,
+        opening_text = "o",
+        pages_run_id = 10,
+        published_at = "2026-12-20T06:00:00Z",
+        released     = released,
+        rollover     = base_rollover,
+        shell        = pr_shell,
+        successor    = "2.1",
+        total_bytes  = 100
+    )
+    assert pr_state.bumped_pr_url == "https://ex/pull/709"
+    assert pr_state.bumped_commit == "f" * 40
+    assert pr_hub.prs == []
+
+    # Remote branch already pushed (no PR yet) -> open PR without committing/pushing.
+    pushed_hub   = RolloverHub()
+    pushed_shell = BumpShell(
+        checkout,
+        remote_branch = f"{'d' * 40}\trefs/heads/release/bump-2.1.0.dev0",
+        remote_toml   = ""
+    )
+    pushed_state = rollover_milestones(
+        checkout     = checkout,
+        closing_text = "c",
+        hub          = pushed_hub,
+        opening_text = "o",
+        pages_run_id = 10,
+        published_at = "2026-12-20T06:00:00Z",
+        released     = released,
+        rollover     = base_rollover,
+        shell        = pushed_shell,
+        successor    = "2.1",
+        total_bytes  = 100
+    )
+    assert pushed_state.bumped_commit == "d" * 40
+    assert len(pushed_hub.prs) == 1
+    assert not any(args[0] == "push" for args in pushed_shell.git_calls)
+
+    # Prior run committed locally on bump branch before push failed -> reuse commit.
+    local_hub   = RolloverHub()
+    local_shell = BumpShell(
+        checkout,
+        current_branch = "release/bump-2.1.0.dev0",
+        remote_toml    = '[project]\nversion = "2.0.0"\n'
+    )
+    local_shell.dirty = False
+    local_state       = rollover_milestones(
+        checkout     = checkout,
+        closing_text = "c",
+        hub          = local_hub,
+        opening_text = "o",
+        pages_run_id = 10,
+        published_at = "2026-12-20T06:00:00Z",
+        released     = released,
+        rollover     = base_rollover,
+        shell        = local_shell,
+        successor    = "2.1",
+        total_bytes  = 100
+    )
+    assert local_state.bumped_commit == "c" * 40
+    assert not any(args[0] == "commit" for args in local_shell.git_calls)
+    assert any(args[0] == "push" for args in local_shell.git_calls)
+    assert len(local_hub.prs) == 1
+
+
 def test_rollover_milestones_is_idempotent_across_retries(tmp_path: Path):
     """
     Asserts `rollover_milestones` opens the next milestone, moves open
@@ -185,10 +353,12 @@ def test_rollover_milestones_is_idempotent_across_retries(tmp_path: Path):
     hub   = RolloverHub(open_items=items)
     shell = BumpShell(checkout)
 
+    snapshots: list[RolloverState] = []
     first = rollover_milestones(
         checkout     = checkout,
         closing_text = "Closing 2.0",
         hub          = hub,
+        on_step      = snapshots.append,
         opening_text = "Opening 2.1",
         pages_run_id = 321,
         published_at = "2026-12-20T06:00:00Z",
@@ -204,8 +374,16 @@ def test_rollover_milestones_is_idempotent_across_retries(tmp_path: Path):
     assert first.moved_items == (50, 51)
     assert first.milestone_closed is True
     assert first.bumped_version == "2.1.0.dev0"
+    assert first.bumped_branch == "release/bump-2.1.0.dev0"
     assert first.bumped_commit == "c" * 40
+    assert first.bumped_pr_url == "https://example.invalid/pull/release/bump-2.1.0.dev0"
+    assert len(snapshots) == 5
     assert (checkout / RELEASES_JSON).is_file()
+    assert not any("HEAD:main" in args for args in shell.git_calls)
+    assert any(
+        "HEAD:refs/heads/release/bump-2.1.0.dev0" in args for args in shell.git_calls
+    )
+    assert len(hub.prs) == 1
 
     # Retrying with recorded RolloverState executes zero duplicate writes.
     second = rollover_milestones(
@@ -225,6 +403,7 @@ def test_rollover_milestones_is_idempotent_across_retries(tmp_path: Path):
     assert len(hub.created) == 1
     assert len(hub.moved) == 1
     assert len(hub.closed) == 1
+    assert len(hub.prs) == 1
     assert len(shell.run_calls) == 1
 
 

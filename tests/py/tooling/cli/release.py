@@ -7,6 +7,7 @@ routing, and terminal prompt handling.
 
 from common.repo import ROOT
 from importlib   import import_module
+from pathlib     import Path
 from pytest      import MonkeyPatch
 
 from tidemark.tooling.cli.release      import _terminal_prompt, release
@@ -28,22 +29,30 @@ def test_mise_release_task_has_alias_and_no_confirm_header():
 
 
 def test_release_cli_forwards_options_and_returns_workflow_exit_code(
-    monkeypatch: MonkeyPatch
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
 ):
     """
-    Asserts `tidemark release` forwards parsed flags into `ReleaseWorkflow`
-    and returns its deterministic exit code.
+    Asserts `tidemark release` forwards parsed flags and discovered local
+    `talk-*.webm` media files into `ReleaseWorkflow` and returns its
+    deterministic exit code.
     """
-    captured = {}
+    from tidemark.sources.storage.store import Store
+
+    captured   = {}
+    local_talk = tmp_path / "talk-2.0.webm"
+    local_talk.write_bytes(b"video")
 
     def fake_run(self: ReleaseWorkflow) -> ReleaseResult:
-        captured["options"] = self.options
+        captured["media_files"] = self.media_files
+        captured["options"]     = self.options
         return ReleaseResult(
             exit_code = ExitCode.CHECKPOINT,
             messages  = ("checkpoint pending",),
             stage     = Stage.PUBLISH
         )
 
+    monkeypatch.setattr(Store, "repository", staticmethod(lambda: tmp_path))
     monkeypatch.setattr(ReleaseWorkflow, "run", fake_run)
 
     status = release(
@@ -61,6 +70,7 @@ def test_release_cli_forwards_options_and_returns_workflow_exit_code(
     )
 
     assert status == int(ExitCode.CHECKPOINT)
+    assert captured["media_files"] == (local_talk,)
     opts = captured["options"]
     assert opts.adopted_assets == ("talk-2.0.webm",)
     assert opts.approve_notes is True

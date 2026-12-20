@@ -196,6 +196,7 @@ def release(
     """
     from packaging.version import InvalidVersion, Version
 
+    from tidemark.sources.storage.releases import Release
     from tidemark.sources.storage.store    import Store
     from tidemark.tooling.release.state    import ExitCode
     from tidemark.tooling.release.workflow import ReleaseOptions, ReleaseWorkflow
@@ -235,10 +236,15 @@ def release(
         yes            = yes
     )
 
+    checkout    = Store.repository()
+    media_files = tuple(
+        sorted(path for path in checkout.glob(Release.media) if path.is_file())
+    )
     workflow = ReleaseWorkflow(
-        checkout = Store.repository(),
-        options  = options,
-        prompt   = _terminal_prompt if stdin.isatty() else None
+        checkout    = checkout,
+        media_files = media_files,
+        options     = options,
+        prompt      = _terminal_prompt if stdin.isatty() else None
     )
     result = workflow.run()
     for line in result.messages:

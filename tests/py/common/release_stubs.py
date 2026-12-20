@@ -34,6 +34,20 @@ class StubHub:
         """
         return Milestone(description=description, number=99, title=title)
 
+    def create_pull_request(
+        self,
+        *,
+        base   : str,
+        body   : str,
+        head   : str,
+        title  : str,
+        labels : Sequence[str] = ()
+    ) -> str:
+        """
+        Returns a placeholder pull request URL for `head`.
+        """
+        return f"https://example.invalid/pull/{head}"
+
     def delete_asset(self, tag: str, *, name: str):
         """
         Records or ignores a draft asset deletion.
@@ -44,6 +58,22 @@ class StubHub:
         Returns `into` unchanged.
         """
         return into
+
+    def download_release_asset(self, tag: str, *, into: Path, name: str) -> Path:
+        """
+        Writes a placeholder asset file into `into` if missing.
+        """
+        into.mkdir(exist_ok=True, parents=True)
+        target = into / name
+        if not target.is_file():
+            target.write_bytes(b"")
+        return target
+
+    def find_open_pull_request(self, *, head: str) -> str | None:
+        """
+        Returns `None` (no open pull request) by default.
+        """
+        return None
 
     def merged_milestone_items(self, milestone_number: int) -> list[MilestoneItem]:
         """
@@ -125,8 +155,7 @@ class StubHub:
         self,
         workflow_file : str,
         *,
-        tree          : str,
-        branch        : str = "main"
+        tree          : str
     ) -> list[WorkflowRunInfo]:
         """
         Returns no tree-matched workflow runs by default.

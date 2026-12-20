@@ -11,14 +11,17 @@ by `head^{tree}`.
 from collections.abc import Callable, Collection
 from contextlib      import contextmanager
 from datetime        import UTC, datetime
+from io              import StringIO
 from os              import environ
 from pathlib         import Path
 from pydantic        import AwareDatetime, BaseModel, ValidationError
 from random          import Random
+from rich.console    import Console
 from tempfile        import TemporaryDirectory
-from typing          import Any, ClassVar, Self
+from typing          import Any, ClassVar, Literal, Self
 
 from tidemark.site.citations.licenses import Licensing
+from tidemark.site.identity.terminal  import Screen
 from tidemark.sources.storage.oci     import OciLayout, SnapshotManifest
 from tidemark.sources.storage.store   import Fingerprint, Store
 from tidemark.tooling.release.hub     import ReleaseShell
@@ -271,6 +274,22 @@ def _empty_hamilton_cache():
                 environ["HAMILTON_CACHE_DIR"] = previous
 
 
+def _origin_failures(
+    command  : Literal["compare", "measure", "schedule"],
+    recorded : Any
+) -> list[str]:
+    """
+    Runs `recorded.stopped(command, ..., check=True)` into an in-memory
+    `Screen` and returns any failure lines reported before computing.
+    """
+    buffer  = StringIO()
+    console = Console(file=buffer, no_color=True, width=200)
+    shown   = Screen(console=console, errors=console)
+    if not recorded.stopped(command, shown, check=True):
+        return []
+    return [line for line in buffer.getvalue().splitlines() if line.strip()]
+
+
 def prove_in_process(
     checkout      : Path,
     *,
@@ -281,12 +300,13 @@ def prove_in_process(
     shell         : ReleaseShell | None = None
 ) -> tuple[list[Check], list[str], list[str]]:
     """
-    Runs a single empty-Hamilton verification pass evaluating
-    `ComparedTables.overridden` exactly once across `Comparison`, `Tides`,
-    `Accuracy`, and `Temperature`, computing `Findings` on the same shared
-    empty-Hamilton graph, checking `Schedule` and `Catalog`, running
-    `docs:render -- --check` and site snapshot tests, and batching all 24
-    `Samples.restaged` comparisons in memory.
+    Runs a single empty-Hamilton verification pass validating recorded
+    inputs through `Origins.stopped`, evaluating `ComparedTables.overridden`
+    exactly once across `Comparison`, `Tides`, `Accuracy`, and
+    `Temperature`, computing `Findings` and `Schedule` on the same shared
+    empty-Hamilton graph, running `data:catalog -- --check` and `docs:render
+    -- --check`, and batching all 24 `Samples.restaged` comparisons in
+    memory.
 
     Returns:
         `(checks, restaged_failed, drawn_keys)`.
@@ -306,69 +326,141 @@ def prove_in_process(
     recorded            = Origins.shipped()
 
     with _empty_hamilton_cache():
-        graph     = Graph.over()
-        overrides = ComparedTables.overridden(graph, recorded, update=True)
+        graph = Graph.over()
+        overrides: dict[str, object] = {}
 
-        compare_drift = [
-            *Comparison.shipped().drift(
-                Comparison.computed(graph, recorded, overrides=overrides, update=False)
-            ),
-            *Tides.shipped().drift(
-                Tides.computed(graph, recorded, overrides=overrides, update=False)
-            ),
-            *Accuracy.shipped().drift(
-                Accuracy.computed(graph, recorded, overrides=overrides, update=False)
-            ),
-            *Temperature.shipped().drift(
-                Temperature.computed(graph, recorded, overrides=overrides, update=False)
+        compare_stopped = _origin_failures("compare", recorded)
+        if compare_stopped:
+            checks.append(
+                Check(
+                    command = "tidemark compare --check (unified)",
+                    lines   = compare_stopped,
+                    passed  = False
+                )
             )
-        ]
-        checks.append(
-            Check(
-                command = "tidemark compare --check (unified)",
-                lines   = compare_drift,
-                passed  = not compare_drift
-            )
-        )
-
-        measure_overrides: dict[str, object] = {}
-        if recorded and recorded.measure:
-            if recorded.measure == recorded.compare and overrides:
-                measure_overrides = {
-                    key: overrides[key]
-                    for key in ("gnss", "samples", "series")
-                    if key in overrides
-                }
-                live_findings = Findings.computed(graph, None, update=False)
-                if measure_overrides:
-                    live_findings = Findings(
-                        **graph.compute(
-                            *Findings.model_fields,
-                            overrides = measure_overrides
-                        )
-                    )
-            else:
-                live_findings = Findings.computed(graph, recorded, update=False)
         else:
-            live_findings = Findings.computed(graph, None, update=False)
-
-        measure_drift = Findings.shipped().drift(live_findings)
-        checks.append(
-            Check(
-                command = "tidemark measure --check (unified)",
-                lines   = measure_drift,
-                passed  = not measure_drift
+            overrides     = ComparedTables.overridden(graph, recorded, update=True)
+            compare_drift = [
+                *Comparison.shipped().drift(
+                    Comparison.computed(
+                        graph,
+                        recorded,
+                        overrides = overrides,
+                        update    = False
+                    )
+                ),
+                *Tides.shipped().drift(
+                    Tides.computed(graph, recorded, overrides=overrides, update=False)
+                ),
+                *Accuracy.shipped().drift(
+                    Accuracy.computed(
+                        graph,
+                        recorded,
+                        overrides = overrides,
+                        update    = False
+                    )
+                ),
+                *Temperature.shipped().drift(
+                    Temperature.computed(
+                        graph,
+                        recorded,
+                        overrides = overrides,
+                        update    = False
+                    )
+                )
+            ]
+            checks.append(
+                Check(
+                    command = "tidemark compare --check (unified)",
+                    lines   = compare_drift,
+                    passed  = not compare_drift
+                )
             )
-        )
 
-        schedule_drift = Schedule.shipped().drift(Schedule.computed(graph))
-        checks.append(
-            Check(
-                command = "tidemark schedule --check (unified)",
-                lines   = schedule_drift,
-                passed  = not schedule_drift
+        measure_stopped = _origin_failures("measure", recorded)
+        if measure_stopped:
+            checks.append(
+                Check(
+                    command = "tidemark measure --check (unified)",
+                    lines   = measure_stopped,
+                    passed  = False
+                )
             )
-        )
+        else:
+            measure_overrides: dict[str, object] = {}
+            if recorded and recorded.measure:
+                if recorded.measure == recorded.compare and overrides:
+                    measure_overrides = {
+                        key: overrides[key]
+                        for key in ("gnss", "samples", "series")
+                        if key in overrides
+                    }
+                    if measure_overrides:
+                        live_findings = Findings(
+                            **graph.compute(
+                                *Findings.model_fields,
+                                overrides = measure_overrides
+                            )
+                        )
+                    else:
+                        live_findings = Findings.computed(graph, None, update=False)
+                else:
+                    live_findings = Findings.computed(graph, recorded, update=False)
+            else:
+                live_findings = Findings.computed(graph, None, update=False)
+
+            measure_drift = Findings.shipped().drift(live_findings)
+            checks.append(
+                Check(
+                    command = "tidemark measure --check (unified)",
+                    lines   = measure_drift,
+                    passed  = not measure_drift
+                )
+            )
+
+        schedule_stopped = _origin_failures("schedule", recorded)
+        if schedule_stopped:
+            checks.append(
+                Check(
+                    command = "tidemark schedule --check (unified)",
+                    lines   = schedule_stopped,
+                    passed  = False
+                )
+            )
+        else:
+            reuse_tracks = bool(
+                recorded
+                and overrides
+                and "tracks" in overrides
+                and (
+                    recorded.schedule == recorded.compare
+                    or (
+                        bool(recorded.schedule)
+                        and recorded.parts("schedule") == {
+                            folder: recorded.parts("compare").get(folder)
+                            for folder in recorded.parts("schedule")
+                        }
+                    )
+                )
+            )
+            if reuse_tracks:
+                live_schedule = Schedule(
+                    **graph.compute(
+                        *Schedule.model_fields,
+                        overrides = {"tracks": overrides["tracks"]}
+                    )
+                )
+            else:
+                live_schedule = Schedule.computed(graph, recorded)
+
+            schedule_drift = Schedule.shipped().drift(live_schedule)
+            checks.append(
+                Check(
+                    command = "tidemark schedule --check (unified)",
+                    lines   = schedule_drift,
+                    passed  = not schedule_drift
+                )
+            )
 
     if shell is not None:
         for command in (
@@ -477,6 +569,11 @@ def verify_staging_manifest(
             errors.append(
                 f"{asset.name} sha256:{actual_sha} differs from manifest "
                 f"sha256:{asset.sha256}"
+            )
+        if asset.role == "notice" and asset.sha256 != snapshot.notice.hexdigest:
+            errors.append(
+                f"{asset.name} sha256:{asset.sha256} does not match "
+                f"snapshot.json notice {snapshot.notice.digest}"
             )
 
     for layer in snapshot.pack_layers():

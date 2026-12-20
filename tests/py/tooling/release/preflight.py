@@ -113,8 +113,7 @@ class FakeHub(StubHub):
         self,
         workflow_file : str,
         *,
-        tree          : str,
-        branch        : str = "main"
+        tree          : str
     ) -> list[WorkflowRunInfo]:
         return self._ci_runs
 
@@ -254,7 +253,8 @@ def test_preflight_additional_branches_and_pre_publish_states(tmp_path: Path):
             ),
             manifest_assets = {},
             milestone       = milestone,
-            shell           = FakeShell()
+            shell           = FakeShell(),
+            tree            = TREE
         )
     )
     assert any(
@@ -265,7 +265,8 @@ def test_preflight_additional_branches_and_pre_publish_states(tmp_path: Path):
             hub             = FakeHub(releases=[]),
             manifest_assets = {},
             milestone       = milestone,
-            shell           = FakeShell()
+            shell           = FakeShell(),
+            tree            = TREE
         )
     )
 
@@ -379,6 +380,110 @@ def test_preflight_passes_when_pages_build_done_even_while_deploy_runs(tmp_path:
     assert report.media_assets == ("talk-2.0.webm",)
     assert report.unrecognized_assets == ()
     assert all("ready:" in c.shown for c in report.conditions)
+
+
+def test_preflight_prefers_passing_ci_and_refuses_completed_non_passing_runs(
+    tmp_path: Path
+):
+    """
+    Asserts `run_preflight` prefers an earlier passing `🌊 CI` run
+    for `tree` over a newer failing/in-progress run, refuses completed
+    non-passing (`skipped`, `neutral`, `cancelled`) `🌊 CI` and `🌊 Draft`
+    runs instead of treating them as in progress, and accepts callable
+    `packed_records`.
+    """
+    checkout = tmp_path / "repo"
+    checkout.mkdir()
+    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
+    layout, snap = make_snapshot(tmp_path)
+    milestone    = Milestone(description=None, number=10, title="2.0")
+
+    # Passing CI run #10 preferred over newer failing/in-progress run #20.
+    prefer_hub = FakeHub(
+        ci_runs = [
+            WorkflowRunInfo(
+                conclusion = "success",
+                id         = 10,
+                path       = ".github/workflows/ci.yml",
+                status     = "completed",
+                tree_id    = TREE,
+                workflow   = "🌊 CI"
+            ),
+            WorkflowRunInfo(
+                conclusion = None,
+                id         = 20,
+                path       = ".github/workflows/ci.yml",
+                status     = "in_progress",
+                tree_id    = TREE,
+                workflow   = "🌊 CI"
+            )
+        ]
+    )
+    rep_ok = run_preflight(
+        checkout       = checkout,
+        head           = HEAD,
+        hub            = prefer_hub,
+        journal        = Journal(),
+        layout         = layout,
+        milestone      = milestone,
+        open_items     = (),
+        packed_records = lambda: {Tar(pack=Pack.GNSS): Packed(fingerprints={})},
+        packs_dir      = tmp_path / "empty-packs",
+        shell          = FakeShell(),
+        snapshot       = snap,
+        tree           = TREE
+    )
+    by_code = {c.code: c for c in rep_ok.conditions}
+    assert not by_code["ci"].refused and not by_code["ci"].waiting
+    assert rep_ok.ci_run is not None and rep_ok.ci_run.id == 10
+    assert by_code["data"].refused
+
+    # Completed non-passing runs (skipped/neutral/cancelled) are REFUSED, not WAITING.
+    for conclusion in ("skipped", "neutral", "cancelled"):
+        non_pass_hub = FakeHub(
+            ci_runs = [
+                WorkflowRunInfo(
+                    conclusion = conclusion,
+                    id         = 30,
+                    path       = ".github/workflows/ci.yml",
+                    status     = "completed",
+                    tree_id    = TREE,
+                    workflow   = "🌊 CI"
+                )
+            ],
+            commit_runs = [
+                WorkflowRunInfo(
+                    conclusion = conclusion,
+                    head_sha   = HEAD,
+                    id         = 31,
+                    path       = ".github/workflows/draft.yml",
+                    status     = "completed",
+                    workflow   = "🌊 Draft"
+                ),
+                WorkflowRunInfo(
+                    head_sha = HEAD,
+                    id       = 100,
+                    path     = ".github/workflows/pages.yml",
+                    status   = "in_progress",
+                    workflow = "🌊 Pages"
+                )
+            ]
+        )
+        rep = run_preflight(
+            checkout   = checkout,
+            head       = HEAD,
+            hub        = non_pass_hub,
+            journal    = Journal(),
+            layout     = layout,
+            milestone  = milestone,
+            open_items = (),
+            shell      = FakeShell(),
+            snapshot   = snap,
+            tree       = TREE
+        )
+        conds = {c.code: c for c in rep.conditions}
+        assert conds["ci"].refused and not conds["ci"].waiting
+        assert conds["draft-workflow"].refused and not conds["draft-workflow"].waiting
 
 
 def test_preflight_short_circuits_on_published_and_handles_waiting_and_failed_runs(
@@ -500,14 +605,17 @@ def test_verify_pre_publish_checks_version_milestone_draft_assets_and_head(
         hub             = ok_hub,
         manifest_assets = {"site.tar": digest},
         milestone       = milestone,
-        shell           = FakeShell()
+        shell           = FakeShell(),
+        tree            = TREE
     ) == []
 
-    # Catch drift + missing asset + version mismatch + milestone shift
+    # Catch drift + missing asset + version mismatch + milestone shift + CI/Draft
     (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.0.dev0"\n')
     bad_hub = FakeHub(
-        milestones = [Milestone(description=None, number=11, title="2.1")],
-        releases   = [
+        ci_runs     = [],
+        commit_runs = [],
+        milestones  = [Milestone(description=None, number=11, title="2.1")],
+        releases    = [
             DraftRelease(
                 assets   = (),
                 draft    = True,
@@ -522,7 +630,10 @@ def test_verify_pre_publish_checks_version_milestone_draft_assets_and_head(
         hub             = bad_hub,
         manifest_assets = {"site.tar": digest},
         milestone       = milestone,
-        shell           = FakeShell(main="9" * 40)
+        shell           = FakeShell(main="9" * 40),
+        tree            = TREE
     )
-    assert len(errors) == 4
+    assert len(errors) == 6
     assert any("drifted" in err for err in errors)
+    assert any("🌊 CI has not passed" in err for err in errors)
+    assert any("🌊 Draft has not passed" in err for err in errors)

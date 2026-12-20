@@ -209,6 +209,45 @@ def test_github_hub_api_methods_and_graphql_batching(
     )
     fp.register(
         [
+            "gh", "release", "download", "2.0.0",
+            "--repo", "nucapstone/tidemark", "--dir",
+            str(tmp_path / "assets"),
+            "--pattern", "talk-2.0.webm", "--clobber"
+        ],
+        stdout = ""
+    )
+    fp.register(
+        [
+            "gh",
+            "api",
+            (
+                "repos/nucapstone/tidemark/pulls?state=open&"
+                "head=nucapstone:release/bump-2.1.0.dev0&base=main"
+            )
+        ],
+        stdout = dumps([{"html_url": "https://ex/pull/710"}])
+    )
+    fp.register(
+        [
+            "gh",
+            "api",
+            (
+                "repos/nucapstone/tidemark/pulls?state=open&"
+                "head=nucapstone:release/bump-2.2.0.dev0&base=main"
+            )
+        ],
+        stdout = dumps([])
+    )
+    fp.register(
+        [
+            "gh", "pr", "create", "--repo", "nucapstone/tidemark",
+            "--base", "main", "--head", "release/bump-2.1.0.dev0", "--title",
+            "chore(build): bump", "--body", "body", "--label", "⛵ tooling"
+        ],
+        stdout = "https://ex/pull/711\n"
+    )
+    fp.register(
+        [
             "gh", "release", "upload", "2.0.0",
             str(tmp_path / "site.tar"),
             "--repo", "nucapstone/tidemark", "--clobber"
@@ -272,6 +311,29 @@ def test_github_hub_api_methods_and_graphql_batching(
     assert (
         hub.download_artifact(50, into=tmp_path / "dl", name="github-pages")
         == tmp_path / "dl"
+    )
+    assert (
+        hub.download_release_asset(
+            "2.0.0",
+            into = tmp_path / "assets",
+            name = "talk-2.0.webm"
+        )
+        == tmp_path / "assets" / "talk-2.0.webm"
+    )
+    assert (
+        hub.find_open_pull_request(head="release/bump-2.1.0.dev0")
+        == "https://ex/pull/710"
+    )
+    assert hub.find_open_pull_request(head="release/bump-2.2.0.dev0") is None
+    assert (
+        hub.create_pull_request(
+            base   = "main",
+            body   = "body",
+            head   = "release/bump-2.1.0.dev0",
+            labels = ("⛵ tooling",),
+            title  = "chore(build): bump"
+        )
+        == "https://ex/pull/711"
     )
     hub.upload_asset("2.0.0", path=tmp_path / "site.tar")
     hub.delete_asset("2.0.0", name="stale.bin")

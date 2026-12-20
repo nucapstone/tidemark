@@ -12,44 +12,33 @@ from datetime           import UTC, datetime
 from packaging.version  import Version
 from pathlib            import Path
 from pydantic           import BaseModel, InstanceOf
+from subprocess         import CalledProcessError
 from typing             import Any, Protocol, runtime_checkable
 
-from tidemark.site.citations.licenses  import Licensing
-from tidemark.sources.storage.oci      import OciLayout, SnapshotManifest
-from tidemark.sources.storage.releases import Milestone, Packed, Tar
-from tidemark.sources.storage.store    import Store
-from tidemark.tooling.release.attach    import (
+from tidemark.site.citations.licenses    import Licensing
+from tidemark.sources.storage.exceptions import Unseeded
+from tidemark.sources.storage.oci        import OciLayout, SnapshotManifest
+from tidemark.sources.storage.releases   import Milestone, Packed, Tar
+from tidemark.sources.storage.store      import Store
+from tidemark.tooling.release.attach     import (
     AttachmentError, WaitingError, attach_release_assets, push_snapshot,
-    stage_release, wait_for_pages_site
+    stage_release, wait_for_pages_site, wait_for_workflows
 )
-from tidemark.tooling.release.hub       import (
+from tidemark.tooling.release.hub        import (
     DefaultShell, GitHubHub, ReleaseHub, ReleaseShell
 )
 from tidemark.tooling.release.milestones import (
     Description, Tidings, next_milestone_title, rollover_milestones
 )
-from tidemark.tooling.release.preflight import (
+from tidemark.tooling.release.preflight  import (
     PreflightReport, run_preflight, verify_pre_publish
 )
-from tidemark.tooling.release.state     import (
-    ExitCode, Journal, ReleaseState, Stage
+from tidemark.tooling.release.state      import (
+    ExitCode, Journal, ReleaseState, RolloverState, Stage
 )
-from tidemark.tooling.release.verify    import (
+from tidemark.tooling.release.verify     import (
     CoveredTree, ProofRecord, ProveResult, StagedParts, prove, prove_in_process
 )
-
-
-@runtime_checkable
-class Prompt(Protocol):
-    """
-    Interactive confirmation callback replaced by a scripted callable in
-    tests.
-    """
-
-    def __call__(self, question: str, *, default: bool) -> bool:
-        """
-        Asks `question` offering `default`.
-        """
 
 
 class ReleaseOptions(
@@ -126,6 +115,19 @@ class ReleaseOptions(
     Accepts non-publish prompts automatically, while never crossing `PUBLISH`
     without `--publish` or interactive confirmation.
     """
+
+
+@runtime_checkable
+class Prompt(Protocol):
+    """
+    Interactive confirmation callback replaced by a scripted callable in
+    tests.
+    """
+
+    def __call__(self, question: str, *, default: bool) -> bool:
+        """
+        Asks `question` offering `default`.
+        """
 
 
 class ReleaseResult(
@@ -320,11 +322,25 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             )
         )
 
+        def _persist_rollover(progress: RolloverState):
+            nonlocal state
+            state = state.advance(
+                Stage.ROLLOVER,
+                now      = self._now(),
+                rollover = progress
+            )
+            state.write(state_path)
+
         # PREFLIGHT
-        layout    = self.layout or OciLayout()
-        licensing = self.licensing or Licensing.shipped()
-        snapshot  = self.snapshot or SnapshotManifest.at(state.head)
-        packs_dir = self.packs_dir or Store().packs
+        layout         = self.layout or OciLayout()
+        licensing      = self.licensing or Licensing.shipped()
+        snapshot       = self.snapshot or SnapshotManifest.at(state.head)
+        packs_dir      = self.packs_dir or Store().packs
+        packed_records = (
+            self.packed_records
+            if self.packed_records is not None
+            else _live_packed_records
+        )
 
         report: PreflightReport = run_preflight(
             adopted_assets = state.adopted_assets,
@@ -338,7 +354,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             licensing      = licensing,
             milestone      = released,
             open_items     = open_items,
-            packed_records = self.packed_records,
+            packed_records = packed_records,
             packs_dir      = packs_dir,
             shell          = self.shell,
             snapshot       = snapshot,
@@ -347,7 +363,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         )
         messages.extend(cond.shown for cond in report.conditions)
 
-        # If release is already published, jump straight into idempotent ROLLOVER
+        # If release is already published, verify attestation and resume ROLLOVER
         if report.published_release is not None or state.published:
             published_rel = report.published_release
             published_at  = (
@@ -363,24 +379,55 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 sum(asset.size for asset in published_rel.assets)
                 if published_rel
                 else 0
-            )
-            state = state.advance(
-                Stage.ROLLOVER,
-                now       = self._now(),
-                published = True
-            )
+            ) + (snapshot.compressed_bytes if snapshot is not None else 0)
             if self.options.dry_run:
+                state = state.advance(
+                    Stage.ROLLOVER,
+                    now       = self._now(),
+                    published = True
+                )
                 return ReleaseResult(
                     exit_code = ExitCode.WAITING,
                     messages  = (*messages, f"{version} dry-run: rollover pending"),
                     stage     = Stage.ROLLOVER,
                     state     = state
                 )
+            if not state.verified_attestation:
+                if not self.hub.verify_release_attestation(version):
+                    state = state.advance(
+                        Stage.PUBLISH,
+                        now       = self._now(),
+                        published = True,
+                        verified_attestation = False
+                    )
+                    state.write(state_path)
+                    messages.append(
+                        f"Sigstore attestation verification failed for {version}"
+                    )
+                    return ReleaseResult(
+                        exit_code = ExitCode.ERROR,
+                        messages  = tuple(messages),
+                        stage     = Stage.PUBLISH,
+                        state     = state
+                    )
+                state = state.advance(
+                    Stage.PUBLISH,
+                    now       = self._now(),
+                    published = True,
+                    verified_attestation = True
+                )
+                state.write(state_path)
+            state = state.advance(
+                Stage.ROLLOVER,
+                now       = self._now(),
+                published = True
+            )
             state.write(state_path)
             rollover = rollover_milestones(
                 checkout     = self.checkout,
                 closing_text = closing_desc.text,
                 hub          = self.hub,
+                on_step      = _persist_rollover,
                 opening_text = opening_desc.text,
                 pages_run_id = state.site_run_id,
                 published_at = published_at,
@@ -443,7 +490,14 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         staged_parts = StagedParts.read(staged_path) if needs_prove else StagedParts()
 
         try:
-            with ThreadPoolExecutor(max_workers=3) as pool:
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                workflows_future = pool.submit(
+                    wait_for_workflows,
+                    head    = state.head,
+                    hub     = self.hub,
+                    no_wait = self.options.no_wait,
+                    tree    = state.tree
+                )
                 site_future = pool.submit(
                     wait_for_pages_site,
                     head    = state.head,
@@ -473,12 +527,29 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                     if needs_prove
                     else None
                 )
+                workflows_future.result()
                 pages_run_id, site_tar = site_future.result()
                 if push_future is not None:
                     push_future.result()
                 in_process_result = (
                     prove_future.result() if prove_future is not None else None
                 )
+            manifest, _ = stage_release(
+                checkout    = self.checkout,
+                draft       = report.draft,
+                draft_media = report.media_assets,
+                head        = state.head,
+                hub         = self.hub,
+                layout      = layout,
+                media_files = self.media_files,
+                now         = self._now(),
+                packs_dir   = packs_dir,
+                site_tar    = site_tar,
+                snapshot    = snapshot,
+                stage_dir   = stage_dir,
+                tree        = state.tree,
+                version     = version
+            )
         except WaitingError as waiting:
             messages.append(str(waiting))
             return ReleaseResult(
@@ -487,7 +558,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 stage     = Stage.STAGE,
                 state     = state
             )
-        except (AttachmentError, RuntimeError) as error:
+        except (AttachmentError, CalledProcessError, RuntimeError, Unseeded) as error:
             messages.append(str(error))
             return ReleaseResult(
                 exit_code = ExitCode.BLOCKED,
@@ -495,20 +566,6 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 stage     = Stage.STAGE,
                 state     = state
             )
-
-        manifest, _ = stage_release(
-            checkout    = self.checkout,
-            head        = state.head,
-            layout      = layout,
-            media_files = self.media_files,
-            now         = self._now(),
-            packs_dir   = packs_dir,
-            site_tar    = site_tar,
-            snapshot    = snapshot,
-            stage_dir   = stage_dir,
-            tree        = state.tree,
-            version     = version
-        )
         state = state.advance(
             Stage.STAGE,
             now             = self._now(),
@@ -636,7 +693,8 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             hub             = self.hub,
             manifest_assets = {asset.name: asset.sha256 for asset in manifest.assets},
             milestone       = released,
-            shell           = self.shell
+            shell           = self.shell,
+            tree            = state.tree
         )
         if pre_publish_errors:
             drifted = any("drifted" in err for err in pre_publish_errors)
@@ -663,6 +721,14 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             )
 
         published_url = self.hub.publish_release(version, state.head)
+        state         = state.advance(
+            Stage.PUBLISH,
+            now       = self._now(),
+            published = True,
+            verified_attestation = False
+        )
+        state.write(state_path)
+
         if not self.hub.verify_release_attestation(version):
             messages.append(
                 f"Sigstore attestation verification failed for {version}"
@@ -693,6 +759,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             checkout     = self.checkout,
             closing_text = closing_desc.text,
             hub          = self.hub,
+            on_step      = _persist_rollover,
             opening_text = opening_desc.text,
             pages_run_id = state.site_run_id,
             published_at = published_at,
@@ -700,7 +767,9 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             rollover     = state.rollover,
             shell        = self.shell,
             successor    = successor,
-            total_bytes  = sum(asset.size for asset in manifest.assets)
+            total_bytes  =
+                sum(asset.size for asset in manifest.assets)
+                + snapshot.compressed_bytes
         )
         state = state.advance(
             Stage.DONE,
@@ -708,9 +777,14 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             rollover = rollover
         )
         state.write(state_path)
+        bump_detail = (
+            f"PR {rollover.bumped_pr_url}"
+            if rollover.bumped_pr_url
+            else rollover.bumped_version
+        )
         messages.append(
             f"rolled over milestone {released.title} -> {successor} "
-            f"(bumped to {rollover.bumped_version})"
+            f"(bumped to {rollover.bumped_version}; {bump_detail})"
         )
 
         return ReleaseResult(
@@ -719,3 +793,14 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             stage     = Stage.DONE,
             state     = state
         )
+
+
+def _live_packed_records() -> Mapping[Tar, Packed]:
+    """
+    Computes live `Tar -> Packed` fingerprints from `data/` against the
+    shipped station catalog for `snapshot.unmatched()` during preflight.
+    """
+    from tidemark.sources.gauges.catalog import Catalog
+    from tidemark.tooling.cli.pack       import records
+
+    return records(Catalog.shipped())
