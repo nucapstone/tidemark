@@ -308,6 +308,28 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     as `l2/expert`.
     """
 
+    collections: ClassVar[frozendict[str, Pack]] = frozendict(
+        {
+            "swot/SWOT_L2_LR_SSH_D/Expert"     : Pack.SWOT_EXPERT,
+            "swot/SWOT_L2_LR_SSH_D/Unsmoothed" : Pack.SWOT_UNSMOOTHED,
+            "swot/SWOT_L3_LR_SSH/Unsmoothed"   : Pack.SWOT_L3_UNSMOOTHED
+        }
+    )
+    """
+    The directories release 1.0.0 read under each collection's name.
+    """
+
+    levels: ClassVar[frozendict[str, Pack]] = frozendict(
+        {
+            "swot/l2/expert"     : Pack.SWOT_EXPERT,
+            "swot/l2/unsmoothed" : Pack.SWOT_UNSMOOTHED,
+            "swot/l3/unsmoothed" : Pack.SWOT_L3_UNSMOOTHED
+        }
+    )
+    """
+    The directories each release since 1.1.0 reads under the product level.
+    """
+
     sources: ClassVar[frozendict[str, tuple[Source, ...]]] = frozendict(
         catalog  = (Source.GAUGES,),
         compare  = (Source.SWOT, Source.GAUGES, Source.GNSS),
@@ -360,13 +382,14 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Maps a `data/`-relative POSIX path to the `Pack` owning it so
         `differing` skips missing keys only for explicitly held packs.
         """
+        if path.startswith("swot/"):
+            parts = path.split("/", 3)
+            if len(parts) < 4:
+                return None
+            folder = "/".join(parts[:3])
+            return Origins.levels.get(folder) or Origins.collections.get(folder)
+
         for prefix, pack in (
-            ("swot/l2/expert/", Pack.SWOT_EXPERT),
-            ("swot/SWOT_L2_LR_SSH_D/Expert/", Pack.SWOT_EXPERT),
-            ("swot/l2/unsmoothed/", Pack.SWOT_UNSMOOTHED),
-            ("swot/SWOT_L2_LR_SSH_D/Unsmoothed/", Pack.SWOT_UNSMOOTHED),
-            ("swot/l3/unsmoothed/", Pack.SWOT_L3_UNSMOOTHED),
-            ("swot/SWOT_L3_LR_SSH/Unsmoothed/", Pack.SWOT_L3_UNSMOOTHED),
             ("gauges/catalog/", Pack.CATALOG),
             ("gauges/noaa/", Pack.COOPS),
             ("gauges/predictions/", Pack.COOPS_PREDICTIONS),

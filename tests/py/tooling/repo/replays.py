@@ -1677,6 +1677,105 @@ def test_replay_check_disk_space_fails_when_insufficient(
         Replay.check_disk_space(1024, tmp_path)
 
 
+@mark.parametrize(
+    "pack, filename, modern, original, alias",
+    [
+        (
+            Pack.SWOT_EXPERT, EXPERT, "swot/l2/expert",
+            "swot/SWOT_L2_LR_SSH_D/Expert", "swot/lr-expert"
+        ),
+        (
+            Pack.SWOT_UNSMOOTHED,
+            EXPERT.replace("Expert", "Unsmoothed"),
+            "swot/l2/unsmoothed", "swot/SWOT_L2_LR_SSH_D/Unsmoothed",
+            "swot/lr-unsmoothed"
+        ),
+        (
+            Pack.SWOT_L3_UNSMOOTHED, LEVEL3, "swot/l3/unsmoothed",
+            "swot/SWOT_L3_LR_SSH/Unsmoothed", "swot/hr-pixc"
+        )
+    ]
+)
+@mark.parametrize("collection", [True, False])
+@mark.usefixtures("data", "unshared")
+def test_swot_snapshot_and_receipt_must_match_the_replayed_layout(
+    pack        : Pack,
+    filename    : str,
+    modern      : str,
+    original    : str,
+    alias       : str,
+    collection  : bool,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    A manifest and pass together in the wrong directory cannot seed a
+    current replay, even with an intact receipt for the same snapshot.
+    """
+    from tidemark.sources.storage.oci import (
+        LayerDescriptor, OciLayout, PACK_LAYER_MEDIA_TYPE, SnapshotManifest
+    )
+    from tidemark.tooling.repo.replays import SeededRecord
+
+    source = tmp_path / "source"
+    stored = source / (original if collection else alias)
+    stored.mkdir(parents=True)
+    Store.manifest(stored).write_text("{}")
+    (stored / filename).write_bytes(b"part")
+    tar = pack.tar.write_measured(
+        sorted(stored.iterdir()),
+        directory = tmp_path / "built",
+        root      = source
+    )
+    layout = OciLayout(root=tmp_path / "staging")
+    layout.put_file(tar.path)
+    layer = LayerDescriptor(
+        digest            = tar.digest,
+        files             = tar.files,
+        media_type        = PACK_LAYER_MEDIA_TYPE,
+        pack              = str(pack),
+        role              = "pack",
+        size              = tar.size,
+        title             = pack.asset,
+        uncompressed_size = tar.uncompressed_size
+    )
+    notice = tmp_path / "NOTICE.md"
+    parts  = tmp_path / "parts.json"
+    notice.write_text("notice")
+    parts.write_text("{}")
+    snapshot = SnapshotManifest.assembled(
+        [layer],
+        layout      = layout,
+        notice_path = notice,
+        parts_path  = parts
+    )
+    monkeypatch.setattr(Replay, "lay", lambda self: None)
+    monkeypatch.setattr(Replay, "trim", lambda self: None)
+    if collection:
+        historical = Replay(source=layout.root, tag="1.0.0")
+        assert historical._seed_snapshot([pack], snapshot) == 0
+        assert (historical.store / original / filename).read_bytes() == b"part"
+
+    failure = "Missing data" if collection else "Incorrect extracted inventory"
+    for tag in (None, "1.1.0"):
+        replay = Replay(source=layout.root, tag=tag)
+        with raises(replays.Unseeded, match=failure):
+            replay._seed_snapshot([pack], snapshot)
+        assert not replay.seeded_path.exists()
+
+        copytree(source, replay.store)
+        receipt = SeededRecord(
+            digest    = snapshot.digest,
+            inventory = SeededRecord.inspect(replay.store),
+            packs     = (str(pack),)
+        )
+        receipt.write(replay.seeded_path)
+        assert receipt.intact(replay.store)
+        assert not list((replay.store / modern).glob("*.nc"))
+        with raises(replays.Unseeded, match=failure):
+            replay._seed_snapshot([pack], snapshot)
+
+
 @mark.parametrize("mixed", [False, True])
 @mark.usefixtures("data", "unshared")
 def test_replay_seed_from_oci_staging_and_incremental_only_then_full(
@@ -1799,7 +1898,7 @@ def test_replay_seed_from_oci_staging_and_incremental_only_then_full(
 
     full = Replay(only=None, source=staging, tag="2.0.0")
     if mixed:
-        with raises(replays.Unseeded, match="Missing data for swot-expert"):
+        with raises(replays.Unseeded, match="Incorrect extracted inventory"):
             full._seed_snapshot([Pack.SWOT_EXPERT], snap)
         assert SeededRecord.read(full.seeded_path).packs == ("catalog",)
         assert not (full.store / "swot").exists()

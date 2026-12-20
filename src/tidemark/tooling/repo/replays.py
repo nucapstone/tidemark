@@ -1030,7 +1030,11 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             if (
                 set(owners)          == set(prior.packs)
                 and owners           == expected
-                and set(prior.packs) == Pack.payloads(prior.inventory, self.store)
+                and set(prior.packs) == Pack.payloads(
+                    prior.inventory,
+                    self.store,
+                    tag = self.tag
+                )
             ):
                 already.update(prior.packs)
 
@@ -1061,13 +1065,18 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     blob = blobs[layer.title]
                     if blob.stat().st_size != layer.size:
                         raise Unseeded(f"Incorrect size for {layer.title}")
-                    paths = OciPuller.unpack_layer(blob, unpacked)
-                    Pack(layer.pack).validate_layer(layer, paths, unpacked)
+                    Pack(layer.pack).validate_layer(
+                        layer,
+                        OciPuller.unpack_layer(blob, unpacked),
+                        unpacked,
+                        tag = self.tag
+                    )
                 inventory = SeededRecord.inspect(unpacked)
                 if already and not prior.inventory.items() <= inventory.items():
                     raise Unseeded("Previously seeded files changed during extraction")
                 combined = tuple(sorted(already | pack_names))
-                if missing := set(combined) - Pack.payloads(inventory, unpacked):
+                present  = Pack.payloads(inventory, unpacked, tag=self.tag)
+                if missing := set(combined) - present:
                     raise Unseeded(f"Missing data for {', '.join(sorted(missing))}")
                 if len(inventory) != sum(
                     layer.files for layer in snapshot.pack_layers(combined)
@@ -1711,7 +1720,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                         unpacked = landing / "store"
                         copytree(staged_data, unpacked, symlinks=True)
                         inventory = SeededRecord.inspect(unpacked)
-                        present   = Pack.payloads(inventory, unpacked)
+                        present   = Pack.payloads(inventory, unpacked, tag=self.tag)
                         if missing := set(self.selected_packs) - present:
                             raise Unseeded(
                                 f"Missing requested packs: {', '.join(sorted(missing))}"
@@ -1756,7 +1765,11 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 prior is not None
                 and prior.covers(f"legacy:{self.tag}", pack_names)
                 and prior.intact(self.store)
-                and set(packs) <= Pack.payloads(prior.inventory, self.store)
+                and set(packs) <= Pack.payloads(
+                    prior.inventory,
+                    self.store,
+                    tag = self.tag
+                )
             ):
                 def _restore_pack(pack: Pack, target: Path):
 
@@ -1781,7 +1794,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     with Fetched.pool(len(packs)) as threads:
                         list(threads.map(_restore_pack, packs, repeat(unpacked)))
                     inventory = SeededRecord.inspect(unpacked)
-                    if missing := set(packs) - Pack.payloads(inventory, unpacked):
+                    present   = Pack.payloads(inventory, unpacked, tag=self.tag)
+                    if missing := set(packs) - present:
                         raise Unseeded(
                             f"Missing extracted packs: {', '.join(sorted(missing))}"
                         )

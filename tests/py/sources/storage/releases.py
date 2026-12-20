@@ -906,7 +906,8 @@ def test_a_release_from_1_0_0_restores_the_original_swot_directory(
     Release.tagged("1.0.0").restored(pack, clone)
     assert (clone / path).read_bytes() == b"pass"
     assert Store.manifest(clone / path.parent).is_file()
-    assert Pack.payloads([path.as_posix()], clone) == {pack}
+    assert not Pack.payloads([path.as_posix()], clone)
+    assert Pack.payloads([path.as_posix()], clone, tag="1.0.0") == {pack}
 
 
 def test_a_release_moves_every_file_of_its_tar_beneath_a_root_whatever_it_records(

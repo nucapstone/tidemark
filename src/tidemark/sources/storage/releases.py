@@ -484,12 +484,17 @@ class Pack(StrEnum):
         return Origins._owner(path.relative_to(root).as_posix()) == self
 
     @staticmethod
-    def payloads(names: Iterable[str], root: Path) -> set[Pack]:
+    def payloads(
+        names : Iterable[str],
+        root  : Path,
+        *,
+        tag   : str | None = None
+    ) -> set[Pack]:
         """
-        Count data files across all layers of each pack. A SWOT base
-        archive can carry just records. Its manifest and passes must share
-        a directory across layers. One empty pass or gauge file invalidates
-        the entire pack, even after another file established coverage.
+        Count data files across all layers of each pack. A SWOT base archive
+        can carry just records. Its manifest and passes must sit in the
+        directory the target release or working tree reads. One empty pass
+        or gauge file invalidates the entire pack.
         """
         from tidemark.sources.gauges.ranges  import Range
         from tidemark.sources.services.tapes import Tape
@@ -500,7 +505,7 @@ class Pack(StrEnum):
             Pack.SWOT_L3_UNSMOOTHED : "SWOT_L3_LR_SSH_Unsmoothed",
             Pack.SWOT_UNSMOOTHED    : "SWOT_L2_LR_SSH_Unsmoothed"
         }
-        folders = {}
+        folders = Origins.collections if tag == "1.0.0" else Origins.levels
         present = set()
         invalid = set()
         for name in names:
@@ -518,10 +523,12 @@ class Pack(StrEnum):
                 continue
             path = Path(name)
             if pack.cycled:
-                if path.suffix == ".nc" or path.name == "manifest.json":
-                    if folders.setdefault(pack, path.parent) != path.parent:
-                        invalid.add(pack)
-                        continue
+                if (
+                    (path.suffix == ".nc" or path.name == "manifest.json")
+                    and folders.get(path.parent.as_posix()) != pack
+                ):
+                    invalid.add(pack)
+                    continue
                 if path.suffix != ".nc":
                     continue
                 revision = (
@@ -535,11 +542,7 @@ class Pack(StrEnum):
                     + stamp + "_" + stamp + "_" + revision + r"[.]nc",
                     path.name
                 )
-                if (
-                    len(path.parts) != 4
-                    or not match
-                    or not (root / path).stat().st_size
-                ):
+                if not match or not (root / path).stat().st_size:
                     invalid.add(pack)
                     continue
                 try:
@@ -717,7 +720,7 @@ class Pack(StrEnum):
             if tar.pieces(names)
         ]
 
-    def validate_inventory(self, root: Path):
+    def validate_inventory(self, root: Path, *, tag: str | None = None):
         """
         Require a data payload and reject files belonging to other packs.
         """
@@ -731,10 +734,17 @@ class Pack(StrEnum):
             if not path.is_file(follow_symlinks=False) or not self.owns(path, root):
                 raise Unseeded(f"Unexpected file for {self}: {path.relative_to(root)}")
         names = (path.relative_to(root).as_posix() for path in files)
-        if self not in self.payloads(names, root):
+        if self not in self.payloads(names, root, tag=tag):
             raise Unseeded(f"No data extracted for {self}")
 
-    def validate_layer(self, layer: LayerDescriptor, paths: list[Path], root: Path):
+    def validate_layer(
+        self,
+        layer : LayerDescriptor,
+        paths : list[Path],
+        root  : Path,
+        *,
+        tag   : str | None = None
+    ):
         """
         Check each segment separately. Only the base layer can contain
         metadata alone, and the combined pack must still contain data.
@@ -745,7 +755,8 @@ class Pack(StrEnum):
             or any(not self.owns(path, root) for path in paths)
             or (layer.segment is not None and self not in self.payloads(
                 (path.relative_to(root).as_posix() for path in paths),
-                root
+                root,
+                tag = tag
             ))
         ):
             raise Unseeded(f"Incorrect extracted inventory for {layer.title}")
@@ -2194,7 +2205,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
             Unseeded: When the tar cannot be read, as `unpacked` sets out.
         """
         with self.unpacked(pack, root) as staged:
-            pack.validate_inventory(staged)
+            pack.validate_inventory(staged, tag=self.tag)
             self.placed(root, staged)
 
     def served(self, pack: Pack) -> int:

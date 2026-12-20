@@ -1155,18 +1155,15 @@ class Parts(Request):
     @property
     def revisions(self) -> frozenset[PassRevision]:
         """
-        Hash passes before listing. Preparation clears files belonging to a
-        different request.
+        Record pass digests before listing. Preparation clears files
+        belonging to a different request.
         """
         if not self.directory.exists():
             return frozenset()
         with mutation(self.directory):
             if not Store.matches(self.directory, self):
                 return frozenset()
-            return frozenset(
-                (path, Fingerprint.digest(path)) for path in self.passes
-                if path.is_file(follow_symlinks=False)
-            )
+            return self._revisions(self.passes)
 
     @property
     def rows(self) -> Expr:
@@ -1202,6 +1199,18 @@ class Parts(Request):
             self.level,
             *(Held.EXPERT,) if self.variant is Variant.EXPERT else ()
         )
+
+    @staticmethod
+    def _revisions(paths: Iterable[Path]) -> frozenset[PassRevision]:
+        """
+        Read the digests of regular passes in one live directory, reusing
+        each digest whose stamp still matches the file.
+        """
+        files = [path for path in paths if path.is_file(follow_symlinks=False)]
+        if not files:
+            return frozenset()
+        digests = Fingerprint.read(files[0].parent, files).digests
+        return frozenset((path, digests[path.name]) for path in files)
 
     def absent[T: Filed](
         self,
@@ -1442,22 +1451,19 @@ class Parts(Request):
             }
             # Seeding and staging can both copy passes. Compare the live
             # bytes with the pre-listing digest under the mutation lock.
-            originals = {path.name: (path, digest) for path, digest in before}
+            originals = {path.name: path for path, _ in before}
+            unlisted  = []
             stale     = []
             for path in self.passes:
                 preferred = named.get(self.numbered(path))
                 if preferred is None:
-                    if path.name not in originals:
-                        continue
-                    live, digest = originals[path.name]
-                    if (
-                        not live.is_file(follow_symlinks=False)
-                        or Fingerprint.digest(live) != digest
-                    ):
-                        continue
-                if preferred != path.name:
+                    if path.name in originals:
+                        unlisted.append(originals[path.name])
+                elif preferred != path.name:
                     stale.append(path)
 
+            unchanged = before & self._revisions(unlisted)
+            stale.extend(self.directory / live.name for live, _ in unchanged)
             for path in stale:
                 path.unlink()
 

@@ -37,7 +37,7 @@ from tidemark.analysis.pipeline.config import Level, PipelineConfig, Quality, Va
 from tidemark.site.identity.terminal   import Item
 from tidemark.sources.services.schemas import Fetched
 from tidemark.sources.storage.releases import Pack, Release, Seeded
-from tidemark.sources.storage.store    import Evidence, Replacement, Replacements, Store
+from tidemark.sources.storage.store    import Evidence, Fingerprint, Replacement, Replacements, Store
 from tidemark.sources.swot             import schemas
 from tidemark.sources.swot.aviso       import AvisoSubset
 from tidemark.sources.swot.exceptions  import Unattributed, Unserved
@@ -1331,6 +1331,40 @@ def test_a_tally_lists_what_a_fetch_did_as_its_ledger(
             rest  = ("sample",)
         )
     ]
+
+
+def test_a_same_size_replacement_invalidates_only_its_own_stamp(
+    granules    : list[Granule],
+    monkeypatch : MonkeyPatch,
+    subset      : Subset
+):
+    """
+    Listing reads no stamped pass. A replacement with the same name, size,
+    and modification time survives retirement and alone needs hashing.
+    """
+    from os import utime
+
+    for granule in granules:
+        path = subset.directory / granule.name
+        path.write_bytes(b"first")
+        utime(path, (1, 1))
+
+    assert len(subset.revisions) == len(granules)
+    digest = Mock(wraps=Fingerprint.digest)
+    monkeypatch.setattr(Fingerprint, "digest", staticmethod(digest))
+    before = subset.revisions
+    assert len(before) == len(granules)
+    digest.assert_not_called()
+
+    live = subset.directory / granules[0].name
+    copy = live.with_suffix(".partial")
+    copy.write_bytes(b"later")
+    utime(copy, (1, 1))
+    copy.replace(live)
+    assert subset.prune(granules[2:], before=before) == 1
+    digest.assert_called_once_with(live)
+    assert live.read_bytes() == b"later"
+    assert subset.passes == [live, subset.directory / granules[2].name]
 
 
 def test_a_scan_of_a_pass_far_from_every_gauge_reads_its_middle_pixels_alone(
