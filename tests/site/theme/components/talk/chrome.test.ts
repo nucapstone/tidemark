@@ -12,6 +12,14 @@ import { frames, test }              from '../../../common/harness/mounting.ts'
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
 vi.mock('../../../../../docs/.vitepress/theme/components/talk/stage.ts', () => ({ useStage: vi.fn<() => void>() }))
 
+/** Let a control handle the key before the talk's document shortcuts see it. */
+async function pressed(target: Element, key: string, options: KeyboardEventInit = {}): Promise<boolean> {
+  const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, ...options })
+  target.dispatchEvent(event)
+  await nextTick()
+  return event.defaultPrevented
+}
+
 async function drive(audio: HTMLAudioElement, seconds?: number, playing?: boolean): Promise<void> {
   if (seconds !== undefined) { audio.currentTime = seconds; audio.dispatchEvent(new Event('timeupdate')) }
   if (playing !== undefined) {
@@ -29,6 +37,41 @@ async function mounted(seconds = 0, playing = false) {
   if (seconds || playing) await drive(audio, seconds || undefined, playing || undefined)
   return talk
 }
+
+describe('keyboard seeking', () => {
+  test('seeks in seconds and tenths without also stepping beats, keeping both sliders in sync', async () => {
+    const talk  = await mounted(12, true)
+    const audio = talk.get('audio').element
+    const pause = vi.spyOn(audio, 'pause').mockImplementation(() => {})
+    const rail  = talk.get('[role="slider"][aria-orientation="vertical"]')
+    const tape  = talk.get('[role="slider"][aria-orientation="horizontal"]')
+    expect(await pressed(rail.element, 'ArrowRight')).toBe(true)
+    expect(pause).toHaveBeenCalledOnce()
+    expect(tape.attributes('aria-valuenow')).toBe('13')
+    await pressed(tape.element, 'ArrowLeft', { shiftKey: true })
+    expect(rail.attributes('aria-valuenow')).toBe('12.9')
+    expect(location.hash).toBe('#t=12.9')
+    expect(await pressed(tape.element, 'ArrowLeft', { altKey: true })).toBe(false)
+    expect(await pressed(rail.element, 'Tab')).toBe(false)
+    expect(audio.currentTime).toBe(12.9)
+  })
+
+  test('respects the ends of the recording for both slider and chapter shortcuts', async () => {
+    const talk   = await mounted()
+    const slider = talk.get('[role="slider"]').element
+    const audio  = talk.get('audio').element
+    await pressed(document.body, 'ArrowLeft')
+    await pressed(document.body, '[')
+    expect(location.hash).toBe('')
+    await pressed(slider, 'End')
+    await pressed(document.body, 'ArrowRight')
+    await pressed(document.body, ']')
+    expect(audio.currentTime).toBe(RECORDING.duration)
+    expect(talk.get('[aria-label="Next beat"]').attributes()).toHaveProperty('disabled')
+    await pressed(slider, 'Home')
+    expect(audio.currentTime).toBe(0)
+  })
+})
 
 describe('rail and tape transport', () => {
   test('scrubs along the vertical rail and horizontal tape via pointer events', async () => {
@@ -92,6 +135,21 @@ describe('pointer and audio controls', () => {
 })
 
 describe('annotated captions and transcript', () => {
+  test.each(['Enter', ' '])('seeks a caption once on %j without starting playback', async key => {
+    const talk  = await mounted()
+    const audio = talk.get('audio').element
+    const play  = vi.spyOn(audio, 'play').mockResolvedValue()
+    const line  = talk.get('.tm-talk-line').element
+    expect(await pressed(line, 'Tab')).toBe(false)
+    expect(audio.currentTime).toBe(0)
+    expect(await pressed(line, key)).toBe(true)
+    expect(audio.currentTime).toBe(RECORDING.lines[0]!.at)
+    await drive(audio, audio.currentTime + 1)
+    expect(await pressed(line, key, { repeat: true })).toBe(true)
+    expect(audio.currentTime).toBe(RECORDING.lines[0]!.at + 1)
+    expect(play).not.toHaveBeenCalled()
+  })
+
   const cases = CHAPTERS.flatMap(chapter => chapter.beats.flatMap(beat => {
     const facts = cueOf(chapter, beat.index).facts
     return facts.map((fact, index) => ({ beat, fact, facts, index }))
@@ -144,6 +202,49 @@ describe('transcript and announcements', () => {
     expect(talk.get('article div[aria-live]').attributes('aria-live')).toBe('off')
     await drive(talk.get('audio').element, undefined, false)
     expect(talk.get('article div[aria-live]').attributes('aria-live')).toBe('polite')
+  })
+})
+
+describe('keyboard navigation across the talk', () => {
+  test('steps between the last beat of a slide and the first of the next', async () => {
+    const talk  = await mounted(RECORDING.slides[1]![0])
+    const audio = talk.get('audio').element
+    await pressed(document.body, 'ArrowLeft')
+    expect(audio.currentTime).toBe(RECORDING.slides[0]!.at(-1))
+    await pressed(document.body, 'ArrowRight')
+    expect(audio.currentTime).toBe(RECORDING.slides[1]![0])
+  })
+
+  test('pans an enlarged slide with the arrows and returns them to beat navigation when it fits', async () => {
+    const talk  = await mounted()
+    const slide = talk.get<HTMLElement>('[aria-label="Slide"]').element
+    const zoom  = talk.get('[aria-label="Zoom slide"]')
+    await zoom.trigger('click')
+    expect(slide.tabIndex).toBe(0)
+    expect(zoom.attributes('title')).toBe('Fit slide')
+    Object.defineProperty(slide, 'scrollWidth', { value: 800, writable: true })
+    expect(await pressed(slide, 'Tab')).toBe(false)
+    await pressed(slide, 'ArrowRight')
+    expect(slide.scrollLeft).toBe(48)
+    await pressed(slide, 'ArrowLeft')
+    expect(slide.scrollLeft).toBe(0)
+    expect(location.hash).toBe('')
+    await zoom.trigger('click')
+    Object.defineProperty(slide, 'scrollWidth', { value: slide.clientWidth })
+    await pressed(slide, 'ArrowRight')
+    expect(talk.get('audio').element.currentTime).toBe(RECORDING.slides[0]![1])
+  })
+
+  test('leaves modified keys and outside controls alone and suppresses held toggles', async () => {
+    const talk = await mounted()
+    const link = document.createElement('a')
+    document.body.append(link)
+    expect(await pressed(link, 'm')).toBe(false)
+    expect(await pressed(document.body, 'm', { ctrlKey: true })).toBe(false)
+    expect(await pressed(document.body, 'M', { repeat: true })).toBe(true)
+    expect(talk.get('audio').element.muted).toBe(false)
+    expect(await pressed(document.body, '9')).toBe(false)
+    expect(location.hash).toBe('')
   })
 })
 

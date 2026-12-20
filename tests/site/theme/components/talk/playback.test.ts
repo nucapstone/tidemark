@@ -19,9 +19,10 @@ async function player(hash = '') {
     scope.stop()
     history.replaceState(null, '', '/')
   })
-  const playback = scope.run(() => usePlayback(shallowRef(audio)))!
+  const element  = shallowRef<HTMLAudioElement | undefined>(audio)
+  const playback = scope.run(() => usePlayback(element))!
   await nextTick()
-  return { audio, pause, play, playback }
+  return { audio, element, pause, play, playback }
 }
 
 describe('the recording’s playhead', () => {
@@ -125,6 +126,38 @@ describe('returning to the full recording', () => {
   })
 })
 
+describe('starting full playback', () => {
+  it('plays from a stepped beat and restarts from zero at the end of the recording', async () => {
+    const { audio, play, playback } = await player()
+    playback.step(1)
+    playback.togglePlay()
+    expect(audio.currentTime).toBe(RECORDING.slides[0]![1])
+    expect(playback.stepped.value).toBe(false)
+    playback.seek(RECORDING.duration)
+    playback.togglePlay()
+    expect(audio.currentTime).toBe(0)
+    expect(play).toHaveBeenCalledTimes(2)
+  })
+
+  it('waits for an audio element and opens the shared time if its metadata is already loaded', async () => {
+    const { audio, element, play, playback } = await player()
+    element.value = undefined
+    await nextTick()
+    playback.seek(12)
+    playback.playSlide()
+    playback.togglePlay()
+    playback.toggleMute()
+    expect(play).not.toHaveBeenCalled()
+    expect(playback.single.value).toBe(false)
+    expect(playback.muted.value).toBe(false)
+    expect(audio.currentTime).toBe(0)
+    Object.defineProperty(audio, 'readyState', { value: 1 })
+    element.value = audio
+    await nextTick()
+    expect(audio.currentTime).toBe(12)
+  })
+})
+
 describe('playback between native events', () => {
   it('plays the shared slide immediately after metadata and before a clock update', async () => {
     const { audio, playback } = await player('#t=584.89')
@@ -169,6 +202,45 @@ describe('playback between native events', () => {
     vi.advanceTimersByTime(12)
     expect(pause).toHaveBeenCalledOnce()
     expect(audio.currentTime).toBe(108.54)
+  })
+})
+
+describe('changes to the audio element during playback', () => {
+  it('ignores an interrupted play request and a late failure from a replaced player', async () => {
+    const { element, pause, play, playback } = await player()
+    play.mockRejectedValueOnce(new DOMException('Playback interrupted', 'AbortError'))
+    playback.togglePlay()
+    await nextTick()
+    expect(playback.error.value).toBe('')
+
+    const pending = Promise.withResolvers<void>()
+    play.mockReturnValueOnce(pending.promise)
+    playback.togglePlay()
+    const replacement = document.createElement('audio')
+    const stop = vi.spyOn(replacement, 'pause')
+    element.value = replacement
+    pending.reject(new Error('Previous recording failed'))
+    await nextTick()
+    expect(playback.error.value).toBe('')
+    expect(pause).not.toHaveBeenCalled()
+    expect(stop).not.toHaveBeenCalled()
+  })
+
+  it('reads the native clock between events and stops scheduling frames when the element leaves', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => { vi.useRealTimers() })
+    const { audio, element, playback } = await player()
+    const frames = vi.spyOn(window, 'requestAnimationFrame')
+    Object.defineProperty(audio, 'paused', { value: false })
+    audio.dispatchEvent(new Event('playing'))
+    audio.currentTime = 15
+    vi.advanceTimersToNextFrame()
+    expect(playback.time.value).toBe(15)
+    element.value = undefined
+    audio.currentTime = 16
+    vi.advanceTimersToNextFrame()
+    expect(playback.time.value).toBe(15)
+    expect(frames).toHaveBeenCalledTimes(2)
   })
 })
 

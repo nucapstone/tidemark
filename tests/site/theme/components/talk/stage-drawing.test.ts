@@ -27,7 +27,22 @@ function player() {
   }
 }
 
-describe('the recorded figures', () => {
+describe('seeking across beats', () => {
+  test('clears the Maine ground track on rewind and redraws it on the next pass', () => {
+    const { seek } = player()
+    const beats    = RECORDING.slides[3]!
+    const maine    = beats[4]! + 5
+    const globe    = seek(maine)
+    const trail    = globe.querySelector('.tk-track')!
+    const path     = trail.getAttribute('d')
+    expect(path).toContain('L')
+    seek(beats[1]! - 0.1)
+    expect(trail.getAttribute('d')).toBe('M0 0')
+    expect(globe.querySelector('.tk-orbit-front')!.getAttribute('d')).toContain('L')
+    seek(maine)
+    expect(trail.getAttribute('d')).toBe(path)
+  })
+
   test('opens each beat at the corresponding moment of the original take, in either direction', () => {
     const times = RECORDING.slides.flat()
     for (const seconds of [...times, ...times.toReversed()]) {
@@ -38,7 +53,9 @@ describe('the recorded figures', () => {
       expect(localTime(stop)).toBeCloseTo(ends[stop.beat]!, 5)
     }
   })
+})
 
+describe('the recorded figures', () => {
   test('keeps slide 11’s moving point finite when a seek rewinds past its entrance', () => {
     const { seek } = player()
     const start    = RECORDING.slides[10]![0]!

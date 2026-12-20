@@ -33,7 +33,33 @@ async function mounted(seconds = 0, playing = false) {
   return talk
 }
 
-describe('the recorded talk', () => {
+describe('the recording and its tracks', () => {
+  test('keeps playing through a failed caption track but reports a failed recording until retry', async () => {
+    const talk   = await mounted(12, true)
+    const audio  = talk.get('audio').element
+    const pause  = vi.spyOn(audio, 'pause').mockImplementation(() => {})
+    const play   = vi.spyOn(audio, 'play').mockResolvedValue()
+    const load   = vi.spyOn(audio, 'load').mockImplementation(() => { audio.currentTime = 0 })
+    const button = talk.get('.tm-talk-play-sq')
+    await talk.get('track').trigger('error')
+    expect(pause).not.toHaveBeenCalled()
+    expect(button.attributes('aria-pressed')).toBe('true')
+    await talk.get('source').trigger('error')
+    expect(pause).toHaveBeenCalledOnce()
+    expect(talk.get('[role="alert"]').text()).toContain('could not play')
+    expect(button.attributes('aria-pressed')).toBe('false')
+    Object.defineProperties(audio, {
+      NETWORK_NO_SOURCE : { value: 3 },
+      networkState      : { value: 3 },
+      paused            : { value: true }
+    })
+    await button.trigger('click')
+    expect(load).toHaveBeenCalledOnce()
+    expect(audio.currentTime).toBe(12)
+    expect(play).toHaveBeenCalledOnce()
+    expect(talk.find('[role="alert"]').exists()).toBe(false)
+  })
+
   test('serves the recording and both its tracks from the site, captions on by default', async () => {
     const talk  = await mounted()
     const audio = talk.get('audio')
@@ -48,7 +74,9 @@ describe('the recorded talk', () => {
       ['chapters', '/under/recording/chapters.vtt']
     ])
   })
+})
 
+describe('the recorded talk', () => {
   test('renders 13 proportional slide blocks in both vertical rail and horizontal tape', async () => {
     const talk   = await mounted(RECORDING.slides[2]![1])
     const vrails = talk.findAll('button.tm-talk-vblock')
@@ -71,6 +99,77 @@ describe('the recorded talk', () => {
   })
 })
 
+describe('chapter gestures', () => {
+  test('lets a tap with slight movement play the selected chapter from its start', async () => {
+    const talk  = await mounted()
+    const audio = talk.get('audio').element
+    const play  = vi.spyOn(audio, 'play').mockResolvedValue()
+    const tape  = talk.get('.tm-talk-tfield')
+    const block = tape.findAll('button')[1]!
+    vi.spyOn(tape.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 50))
+    await block.trigger('pointerdown', { button: 0, clientX: 40, clientY: 10, pointerId: 1 })
+    await block.trigger('pointermove', { clientX: 42, clientY: 11, pointerId: 1 })
+    await block.trigger('pointerup', { clientX: 42, clientY: 11, pointerId: 1 })
+    expect(audio.currentTime).toBe(0)
+    expect(location.hash).toBe('')
+    await block.trigger('click', { detail: 1 })
+    expect(audio.currentTime).toBe(RECORDING.slides[1]![0])
+    expect(play).toHaveBeenCalledOnce()
+  })
+
+  test('suppresses the click after a chapter drag but still accepts keyboard activation', async () => {
+    const talk  = await mounted()
+    const audio = talk.get('audio').element
+    const play  = vi.spyOn(audio, 'play').mockResolvedValue()
+    const rail  = talk.get('.tm-talk-vfield')
+    const block = rail.get('button')
+    vi.spyOn(rail.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 80, 500))
+    await block.trigger('pointerdown', { button: 0, clientX: 10, clientY: 12, pointerId: 1 })
+    await block.trigger('pointermove', { clientX: 10, clientY: 200, pointerId: 1 })
+    expect(audio.currentTime).toBeCloseTo(RECORDING.duration * 0.4)
+    expect(location.hash).toBe('')
+    await block.trigger('pointerup', { clientY: 250, pointerId: 1 })
+    await block.trigger('click', { detail: 1 })
+    expect(play).not.toHaveBeenCalled()
+    expect(location.hash).toBe(`#t=${RECORDING.duration / 2}`)
+    await block.trigger('click', { detail: 0 })
+    expect(play).toHaveBeenCalledOnce()
+    expect(audio.currentTime).toBe(0)
+  })
+})
+
+describe('pointer capture on the timelines', () => {
+  test('keeps a scrub with its first pointer across both timelines, even outside the rail', async () => {
+    const talk = await mounted()
+    const rail = talk.get('.tm-talk-vfield')
+    const tape = talk.get('.tm-talk-tfield')
+    vi.spyOn(rail.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 80, 500))
+    vi.spyOn(tape.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 50))
+    await rail.trigger('pointerdown', { button: 0, clientY: 250, pointerId: 1 })
+    await rail.trigger('pointerleave')
+    await rail.trigger('pointermove', { clientY: 400, pointerId: 2 })
+    await tape.trigger('pointerdown', { button: 0, clientX: 50, pointerId: 2 })
+    await tape.trigger('pointermove', { clientX: 60, pointerId: 2 })
+    expect(talk.get('audio').element.currentTime).toBe(RECORDING.duration / 2)
+    expect(talk.find('.tm-talk-vtip').exists()).toBe(true)
+    expect(talk.find('.tm-talk-ttip').exists()).toBe(false)
+    await rail.trigger('pointerup', { clientY: 550, pointerId: 1 })
+    expect(talk.get('audio').element.currentTime).toBe(RECORDING.duration)
+  })
+
+  test('ignores presses on a hidden timeline and secondary clicks on a visible one', async () => {
+    const talk   = await mounted(12)
+    const tape   = talk.get('.tm-talk-tfield')
+    const bounds = vi.spyOn(tape.element, 'getBoundingClientRect')
+    bounds.mockReturnValue(new DOMRect(0, 0, 0, 0))
+    await tape.trigger('pointerdown', { button: 0, clientX: 20, pointerId: 1 })
+    bounds.mockReturnValue(new DOMRect(0, 0, 400, 50))
+    await tape.trigger('pointerdown', { button: 2, clientX: 20, pointerId: 2 })
+    expect(talk.get('audio').element.currentTime).toBe(12)
+    expect(talk.find('.tm-talk-ttip').exists()).toBe(false)
+  })
+})
+
 describe('sharing a moment', () => {
   test('copies the native playhead under the page base, confirming only after the write', async () => {
     history.replaceState(null, '', '/under/background/talk?from=site#t=1')
@@ -79,6 +178,8 @@ describe('sharing a moment', () => {
     const talk    = await mounted()
     Object.defineProperty(talk.get('audio').element, 'currentTime', { configurable: true, get: () => 79.4567, set: () => {} })
     await talk.get('button[aria-label="Copy link"]').trigger('click')
+    await talk.get('button[aria-label="Copy link"]').trigger('click')
+    expect(write).toHaveBeenCalledOnce()
     expect(write).toHaveBeenCalledWith(`${location.origin}/under/background/talk?from=site#t=79.457`)
     expect(talk.text()).not.toContain('Copied')
     pending.resolve()
@@ -94,12 +195,22 @@ describe('sharing a moment', () => {
     await talk.get('button[aria-label="Copy link"]').trigger('click')
     await flushPromises()
     const field = talk.get<HTMLInputElement>('input[aria-label="Link to this moment"]')
+    await field.trigger('keydown', { key: 'ArrowRight' })
+    expect(audio.currentTime).toBe(9)
     expect([field.element.value, field.element.readOnly]).toStrictEqual([new URL('#t=9', location.href).href, true])
     expect(talk.text()).not.toContain('Copied')
   })
 })
 
 describe('shared address and stage', () => {
+  test('focuses the first line of the slide when the transcript opens during a transition', async () => {
+    const talk = await mounted(RECORDING.slides[1]![0])
+    await talk.get('.tm-talk-mbar [aria-label="Open transcript"]').trigger('click')
+    const sheet = talk.get('[aria-label="Transcript"]')
+    expect(sheet.find('[aria-current]').exists()).toBe(false)
+    expect(document.activeElement).toBe(sheet.get('.tm-talk-tslide-on button').element)
+  })
+
   test('opens at the moment a shared address carries and hands the stop to the stage', async () => {
     window.history.replaceState(null, '', '/background/talk#t=12.5')
     const talk  = await mounted()

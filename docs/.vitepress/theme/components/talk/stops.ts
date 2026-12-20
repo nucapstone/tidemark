@@ -40,9 +40,9 @@ export const FILE = RECORDING.file
 /**
  * Transcript lines grouped by slide, keeping their place in the recording.
  */
-export const LINES = captions(RECORDING).map(({ at, end, text }, index) => ({ at, end, index, words: text }))
+const LINES = captions(RECORDING).map(({ at, end, text }, index) => ({ at, end, index, words: text }))
 
-export type SpokenLine = (typeof LINES)[number]
+type SpokenLine = (typeof LINES)[number]
 
 /**
  * One beat of a chapter, with its offset inside the slide, its start second in
