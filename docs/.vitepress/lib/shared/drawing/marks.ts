@@ -4,7 +4,7 @@ import * as paint            from './paint.ts'
 import * as schemas          from './schemas.ts'
 import { STRIP, type Strip } from '../front/strip/schemas.ts'
 
-export type Swatch = paint.Length | 'band' | 'bench' | 'gauge' | 'pass' | 'place'
+export type Swatch = paint.Length | 'band' | 'gauge' | 'pass' | 'place'
 
 export const CROWN    = 16
 /**
@@ -171,11 +171,6 @@ export function key(mark: Swatch): string {
     band: [
       svg.el('rect', { class: paint.of('band'), height: 8, width: 18, x: 6, y: 1 }),
       svg.el('g', { class: paint.tone('z') }, dimension({ from: 31, to: 5, x: 15 }))
-    ],
-
-    bench: [
-      svg.el('path', { class: paint.of('bench-line'), d: svg.level(20, 1, 29) }),
-      svg.el('path', { class: paint.of('bench'), d: svg.polygon([[15, 11], [7.8, 23.8], [22.2, 23.8]]) })
     ],
 
     gauge: [

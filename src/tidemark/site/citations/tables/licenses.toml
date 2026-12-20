@@ -246,6 +246,7 @@ packages   = ["@iconify-json/simple-icons"]
 assets         = ["catalog.tar.zst", "coops-predictions.tar.zst", "coops.tar.zst", "site.tar"]
 files          = [
     "docs/.vitepress/lib/rendered/stations.json",
+    "docs/.vitepress/lib/shared/front/pier/water.json",
     "docs/assets/reel.gif",
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg",

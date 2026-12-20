@@ -52,7 +52,7 @@ export const LENGTHS = { d: 'stand', h: 'accent', z: 'solve' } as const satisfie
  * `theme/tailwind/paint.css`, from which the drawings' sheet is built.
  */
 export const MARKS = [
-  'anchor', 'arrow', 'arrow-unknown', 'band', 'bead', 'beam-stop', 'bench', 'bench-line', 'built',
+  'anchor', 'arrow', 'arrow-unknown', 'band', 'bead', 'beam-stop', 'built',
   'clone-band', 'clone-fold', 'clone-paper', 'clone-rule', 'clone-sheet', 'coast', 'coast-land', 'coast-sea',
   'cone', 'cone-stop', 'craft', 'cycle-arrow', 'cycle-axis', 'cycle-burst', 'cycle-cell', 'cycle-craft',
   'cycle-day', 'cycle-edge', 'cycle-flare', 'cycle-flare-core', 'cycle-flare-spike', 'cycle-flare-thread', 'cycle-fresh', 'cycle-glow', 'cycle-held', 'cycle-key-line',
