@@ -1728,6 +1728,19 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Require an OCI snapshot for data. Exit 1 if the snapshot or its layers are unavailable. Supply a tag or --from and omit --only site.",
+                    "left"       : "Off",
+                    "name"       : "--from-oci",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "One of `catalog`, `data`, `schedule`, `site`",
                     "default"    : null,
                     "flag"       : false,

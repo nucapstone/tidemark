@@ -843,6 +843,7 @@ tidemark replay [OPTIONS] [ARGS]
 |---|---|---|---|
 | `TAG` | Text | Optional | *The release to replay, by its tag* |
 | `--check` | No value | Off | *Print the verdict and serve nothing, comparing against `site-index.json` when available and checking only that no other process holds a port the replay serves on* |
+| `--from-oci` | No value | Off | *Require an OCI snapshot for data. Exit 1 if the snapshot or its layers are unavailable. Supply a tag or --from and omit --only site* |
 | `--only` | One of `catalog`, `data`, `schedule`, `site` | Optional | *Restrict the replay to one subset: `schedule`, `catalog`, `site`, or `data`, skipping `site:install` and site build for data-only subsets* |
 | `--from` | A path | Optional | *Replay offline from a local staging directory holding an OCI layout, packed archives, or site artifacts* |
 
@@ -868,6 +869,12 @@ Replay offline from a local staging directory:
 
 ```bash
 tidemark replay --from data/packs --check
+```
+
+Require the release's OCI snapshot for data:
+
+```bash
+tidemark replay 1.2.0 --from-oci --check
 ```
 
 ### `tidemark run`

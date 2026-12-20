@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from enum               import StrEnum, auto
 from errno              import EADDRINUSE
 from filecmp            import cmpfiles
+from functools          import cached_property
 from itertools          import repeat
 from json               import dumps, loads
 from os                 import chmod, environ, pathsep, replace
@@ -21,7 +22,7 @@ from polars             import read_parquet
 from pydantic           import BaseModel, ValidationError
 from re                 import MULTILINE, findall
 from shlex              import join
-from shutil             import copytree, disk_usage, rmtree, which
+from shutil             import copyfile, copytree, disk_usage, rmtree, which
 from socket             import create_server
 from subprocess         import CalledProcessError, PIPE, Popen, STDOUT, run
 from sys                import executable, platform
@@ -33,11 +34,13 @@ from typing             import ClassVar, Literal, Self
 from tidemark.sources.services.schemas   import Fetched
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci        import (
-    LayerDescriptor, OciLayout, OciPuller, SnapshotManifest
+    ArchivedSnapshot, LayerDescriptor, OciLayout, OciPuller, Provenance, SnapshotCatalog,
+    SnapshotManifest
 )
 from tidemark.sources.storage.releases import Pack, Release
 from tidemark.sources.storage.shipped  import Shipped
 from tidemark.sources.storage.store    import Fingerprint, Store
+from tidemark.sources.swot.origins     import Origins
 from tidemark.sources.swot.schemas     import Parts
 from tidemark.tooling.repo.clones      import Clone
 
@@ -185,15 +188,16 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     @classmethod
     def every(
         cls,
-        clone    : Clone,
-        commands : Mapping[Checked, Sequence[str]],
+        clone       : Clone,
+        commands    : Mapping[Checked, Sequence[str]],
         *,
-        caches   : Path
+        caches      : Path,
+        environment : Mapping[str, str]
     ) -> dict[Checked, Self]:
         """
-        Runs every one of `commands` inside `clone` at once, as `ran` runs
-        each, each computing into a cache of its own at `caches/<check>/`,
-        and waits until each has ended.
+        Runs every one of `commands` inside `clone` at once under
+        `environment`, as `ran` runs each, each computing into a cache of
+        its own at `caches/<check>/`, and waits until each has ended.
 
         Returns:
             What each check found under its name, in the order `commands`
@@ -208,7 +212,7 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             """
             return await gather(
                 *(
-                    cls.ran(caches / name, clone, argv)
+                    cls.ran(caches / name, clone, argv, environment)
                     for name, argv in commands.items()
                 )
             )
@@ -216,9 +220,15 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         return dict(zip(commands, awaited(checking()), strict=True))
 
     @classmethod
-    async def ran(cls, cache: Path, clone: Clone, command: Sequence[str]) -> Self:
+    async def ran(
+        cls,
+        cache       : Path,
+        clone       : Clone,
+        command     : Sequence[str],
+        environment : Mapping[str, str]
+    ) -> Self:
         """
-        Runs `command` inside `clone` under its environment, with
+        Runs `command` inside `clone` under `environment`, with
         `HAMILTON_CACHE_DIR` naming `cache` as the directory the analysis
         graph keeps its results in and `MISE_QUIET` keeping out the line
         mise prints naming each task it starts, and reads what it printed to
@@ -227,7 +237,7 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         ran = await create_subprocess_exec(
             *command,
             cwd = clone.path,
-            env = clone.environment | {
+            env = dict(environment) | {
                 "HAMILTON_CACHE_DIR" : str(cache),
                 "MISE_QUIET"         : "1"
             },
@@ -600,6 +610,13 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     and serving nothing).
     """
 
+    oci: bool = False
+    """
+    Whether this replay seeds its data from an OCI snapshot alone
+    (`--from-oci`), failing where none resolves rather than restoring the
+    tars its GitHub release carries.
+    """
+
     only: ReplayScope | None = None
     """
     Optional selective subset (`schedule`, `catalog`, `site`, or `data`)
@@ -611,6 +628,27 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     Optional local staging directory (`--from <staging>`) holding an OCI
     layout, packed archives, or site artifacts for offline replay.
     """
+
+    @property
+    def archive_path(self) -> Path:
+        """
+        Locates `archive.json` beside the clone, which records the staged
+        site archive identity (`site.tar`, `site-index.json`, and `site/`)
+        so `mise` invalidates cached site builds and comparisons whenever
+        staged site inputs change at the same path.
+        """
+        return self.directory / "archive.json"
+
+    @cached_property
+    def archived(self) -> ArchivedSnapshot | None:
+        """
+        Reads the entry the catalog of archived snapshots holds for the tag
+        replayed, or `None` for the working tree or a tag it lacks.
+        """
+        return (
+            None if self.tag is None
+            else SnapshotCatalog.shipped().releases.get(self.tag)
+        )
 
     @property
     def caches(self) -> dict[str, Path]:
@@ -687,6 +725,33 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         )
 
     @property
+    def environment(self) -> dict[str, str]:
+        """
+        Copies the clone's environment for a step inside it, matching the
+        one each historical release's own checks and build ran under:
+
+        - `HAMILTON_AUTOLOAD_EXTENSIONS=1` before `0.2.0`, whose analysis
+          graph registers its Pandera Polars validator through Hamilton's
+          autoload, which `tidemark.tooling.startup.imports` turns off
+        - `TERM=xterm-256color` without `NO_COLOR` from `1.0.0` through
+          `1.2.0`, whose `session.json` holds the colored lines its render
+          printed
+        """
+        environment = self.clone.environment
+
+        if (version := self.version) is None:
+            return environment
+
+        if version == Version("0.1.0"):
+            environment["HAMILTON_AUTOLOAD_EXTENSIONS"] = "1"
+
+        if version in (Version("1.0.0"), Version("1.1.0"), Version("1.2.0")):
+            environment.pop("NO_COLOR", None)
+            environment["TERM"] = "xterm-256color"
+
+        return environment
+
+    @property
     def failed(self) -> list[Checked]:
         """
         Reads the update and each check `checks.json` records as failing, in
@@ -731,11 +796,29 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     @property
     def options_path(self) -> Path:
         """
-        Locates `options.json` beside the clone, which records `only`,
-        `source`, and `check` so `mise` invalidates cached steps whenever
-        replay flags change.
+        Locates the replay flags and manifest digests that determine when
+        the seed and subsequent steps must run again.
         """
         return self.directory / "options.json"
+
+    @property
+    def parts_path(self) -> Path | None:
+        """
+        Locates the manifest `Origins.shipped()` reads in the clone, before
+        or after the move to `sources/swot`.
+
+        Raises:
+            Unseeded: When both package layouts contain a manifest.
+        """
+        package = self.clone.path / "src/tidemark"
+        current = package / "sources/swot/manifests/parts.json"
+        legacy  = package / "swot/parts.json"
+        if not legacy.is_file():
+            return current if current.is_file() else None
+        if current.is_file():
+            raise Unseeded("both SWOT package layouts contain parts.json")
+
+        return legacy
 
     @property
     def rebuilt(self) -> Path:
@@ -799,6 +882,48 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         }
 
     @property
+    def snapshot(self) -> SnapshotManifest | None:
+        """
+        Resolves the snapshot a seed reads: the `snapshot.json` staged
+        under `source` (validated against the tag's resolved pin whenever
+        a tag is replayed), then for a tag its own `snapshot.json` or its
+        catalog entry, as `SnapshotManifest.resolved` reads them, then for
+        an untagged `--from` replay the one the package ships.
+
+        Returns:
+            The snapshot, or `None` where none resolves.
+        """
+        pinned = SnapshotManifest.resolved(self.tag) if self.tag is not None else None
+
+        if (
+            self.source is not None
+            and (staged_path := self.source / "snapshot.json").is_file()
+        ):
+            staged = SnapshotManifest.model_validate_json(staged_path.read_bytes())
+            if pinned is not None and staged != pinned:
+                raise Unseeded(
+                    f"staged snapshot {staged_path} disagrees with "
+                    f"{self.tag}'s pinned snapshot ({pinned.digest})"
+                )
+            if self.oci and self.tag is not None and pinned is None:
+                raise Unseeded(f"{self.tag} has no pinned OCI snapshot")
+            return staged
+
+        if (
+            self.source is not None
+            and not self.oci
+            and (self.source / "data").is_dir()
+            and not (self.source / "oci-layout").exists()
+            and not any(self.source.glob("*.tar.zst"))
+        ):
+            return None
+
+        if self.tag is not None:
+            return pinned
+
+        return SnapshotManifest.shipped() if self.source is not None else None
+
+    @property
     def store(self) -> Path:
         """
         Locates the `data/` every pack of the tag unpacks into, which a
@@ -818,6 +943,17 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         compared = loads(self.found.read_text(encoding="utf-8"))["compared"]
 
         return 0 if compared is None else Compared.model_validate(compared).unfed
+
+    @property
+    def version(self) -> Version | None:
+        """
+        Parses the tag replayed as a version, or `None` for the working tree
+        or a tag that is not one.
+        """
+        try:
+            return None if self.tag is None else Version(self.tag)
+        except InvalidVersion:
+            return None
 
     @property
     def vite(self) -> Path:
@@ -840,6 +976,25 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             ),
             path / "docs" / "node_modules" / ".bin" / "vite"
         )
+
+    def _archive_identity(self) -> dict[str, object]:
+        """
+        Records the staged files used to restore coverage and compare
+        the site, including the tar when an index takes precedence for
+        comparison.
+        """
+        if self.source is None or not self.needs_site:
+            return {}
+
+        inputs: dict[str, object] = {
+            name: Fingerprint.digest(path)
+            for name in (Release.site, SiteIndex.filename, "releases.json")
+            if (path := self.source / name).is_file()
+        }
+        if (site := self.source / "site").is_dir():
+            inputs["site"] = SiteIndex.build(site).model_dump(mode="json")["files"]
+
+        return inputs
 
     @staticmethod
     def _clear_data_symlinks(data: Path):
@@ -864,12 +1019,11 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Checks whether the clone's shipped `parts.json` contains a non-empty
         `catalog` section so historical 1.0.0–1.1.0 clones skip `catalog`.
         """
-        raw = Shipped(checkout=self.clone.path).read("parts.json")
-        if not raw:
+        if (parts := self.parts_path) is None:
             return False
 
         try:
-            parsed = loads(raw.decode("utf-8"))
+            parsed = loads(parts.read_bytes())
         except ValueError:
             return False
 
@@ -906,7 +1060,65 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             Store.repository() / "docs" / ".vitepress" / "lib" / "rendered"
             / "releases.json"
         ]
-        return next((path for path in candidates if path.is_file()), None)
+        manifest = next((path for path in candidates if path.is_file()), None)
+        if manifest is None or self.archived is None or self.archived.published:
+            return manifest
+
+        # The site was built before its own release appeared in the listing.
+        raw     = loads(manifest.read_bytes())
+        entries = raw["releases"] if isinstance(raw, dict) else raw
+        earlier = [entry for entry in entries if entry.get("tag") != self.tag]
+        path    = self.directory / "earlier.json"
+        path.parent.mkdir(exist_ok=True, parents=True)
+        with Store.replacing(path) as partial:
+            partial.write_text(dumps(earlier), encoding="utf-8")
+        return path
+
+    def _replace_store(self, unpacked: Path):
+        """
+        Invalidates the previous seed before replacing any files it covers,
+        so an interrupted replacement forces a fresh seed.
+        """
+        self.seeded_path.unlink(missing_ok=True)
+        if self.store.is_dir():
+            rmtree(self.store)
+        unpacked.replace(self.store)
+
+    def _required_packs(self) -> set[Pack]:
+        """
+        Names the packs whose absence would let a check restore data from a
+        release. Earlier tags omit checks and their corresponding packs.
+        """
+        if self.only in (ReplayScope.CATALOG, ReplayScope.SCHEDULE):
+            return set(self.selected_packs)
+        if not (self.clone.path / ".git").exists():
+            return set()
+
+        checks = self.active_checks()
+        return {
+            pack for check, pack in (
+                (Checked.CATALOG, Pack.CATALOG),
+                (Checked.SCHEDULE, Pack.SWOT_EXPERT)
+            )
+            if check in checks
+        }
+
+    def _reset_data(self):
+        """
+        Moves the previous seed aside without following symlinks, keeping
+        the clone's tracked `data/.gitkeep`.
+        """
+        data = self.clone.path / "data"
+        if not data.is_symlink() and not data.exists():
+            return
+
+        with TemporaryDirectory(dir=self.directory, prefix=".data-") as landing:
+            previous = data.replace(Path(landing, "data"))
+            if not previous.is_symlink() and previous.is_dir():
+                kept = previous / ".gitkeep"
+                if not kept.is_symlink() and kept.is_file():
+                    data.mkdir()
+                    kept.replace(data / kept.name)
 
     def _resolve_staging_blob(self, layer: LayerDescriptor) -> Path:
         """
@@ -943,24 +1155,35 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         self,
         packs    : Sequence[Pack],
         snapshot : SnapshotManifest
-    ) -> int:
+    ) -> int | None:
         """
         Seeds `packs` from `snapshot` (either offline via `self.source` or
-        anonymously from GHCR via `OciPuller`), enforcing disk preflight and
-        incremental `seeded.json` tracking.
+        anonymously from GHCR via `OciPuller`), enforcing disk preflight
+        and incremental `seeded.json` tracking. Returns `None` only when the
+        registry pull failed and the original release can supply the data.
         """
-        pack_names = [str(pack) for pack in packs]
+        available = {
+            layer.pack for layer in snapshot.pack_layers() if layer.pack is not None
+        }
+        pack_names = [str(pack) for pack in packs if pack in available]
+        metadata   = (
+            not available
+            and self.archived            is not None
+            and self.archived.provenance     is Provenance.METADATA
+            and snapshot                     == self.archived.snapshot
+        )
+        if not pack_names and (not metadata or self.only is not None):
+            raise Unseeded(f"{snapshot.reference} has no matching data layers")
+        if missing := sorted(self._required_packs() - available):
+            raise Unseeded(
+                f"{snapshot.reference} lacks required data layers: "
+                f"{', '.join(missing)}"
+            )
+        if (parts := self.parts_path) is not None and not snapshot.agrees(parts):
+            raise Unseeded(
+                f"{snapshot.reference} disagrees with the checkout's parts.json"
+            )
         prior      = SeededRecord.read(self.seeded_path)
-
-        if (
-            prior is not None
-            and prior.covers(snapshot.digest, pack_names)
-            and self.store.is_dir()
-        ):
-            self.lay()
-            self.trim()
-            return 0
-
         same_store = (
             prior            is not None
             and prior.digest     == snapshot.digest
@@ -968,7 +1191,12 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         )
         already      = set(prior.packs) if same_store else set()
         needed_packs = [name for name in pack_names if name not in already]
-        layers       = snapshot.pack_layers(needed_packs)
+        if same_store and prior.covers(snapshot.digest, pack_names):
+            layers = []
+        elif metadata:
+            layers = list(snapshot.layers)
+        else:
+            layers = snapshot.pack_layers(needed_packs)
 
         if layers:
             self.directory.mkdir(exist_ok=True, parents=True)
@@ -983,14 +1211,28 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     for layer in layers
                 }
             else:
-                blobs, _ = OciPuller().pull_layers(
-                    layers,
-                    progress   = True,
-                    registry   = snapshot.registry,
-                    repository = snapshot.repository
-                )
+                try:
+                    blobs, _ = OciPuller().pull_layers(
+                        layers,
+                        progress   = True,
+                        registry   = snapshot.registry,
+                        repository = snapshot.repository
+                    )
+                except Unseeded as why:
+                    if (
+                        self.oci
+                        or self.tag is None
+                        or SnapshotManifest.at(self.tag) is not None
+                    ):
+                        raise
+                    print(
+                        f"{self.tag} will use release assets because {why}",
+                        flush = True
+                    )
+                    return None
 
             if already and self.store.is_dir():
+                self.seeded_path.unlink(missing_ok=True)
                 for layer in layers:
                     OciPuller.unpack_layer(blobs[layer.title], self.store)
             else:
@@ -1001,13 +1243,20 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     unpacked = Path(landing, "store")
                     unpacked.mkdir()
                     for layer in layers:
-                        OciPuller.unpack_layer(blobs[layer.title], unpacked)
-                    if self.store.is_dir():
-                        rmtree(self.store)
-                    unpacked.replace(self.store)
+                        if layer.role == "pack":
+                            OciPuller.unpack_layer(blobs[layer.title], unpacked)
+                    self._replace_store(unpacked)
+
+        if self.tag is None and parts is not None and Pack.CATALOG in pack_names:
+            self._verify_catalog(parts)
 
         combined = tuple(sorted(already | set(pack_names)))
-        SeededRecord(digest=snapshot.digest, packs=combined).write(self.seeded_path)
+        if not same_store:
+            self._reset_data()
+        self.lay()
+        self.trim()
+        if layers or not self.store.is_dir():
+            SeededRecord(digest=snapshot.digest, packs=combined).write(self.seeded_path)
 
         if needed_packs:
             source_label = (
@@ -1021,8 +1270,6 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 flush = True
             )
 
-        self.lay()
-        self.trim()
         return 0
 
     def _snapshot_test_paths(self) -> tuple[str, ...]:
@@ -1068,6 +1315,19 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 rmtree(sibling, ignore_errors=True)
 
         return dest
+
+    def _verify_catalog(self, parts: Path):
+        """
+        Checks an unpinned catalog against the clone's recorded answers.
+        Even a staged snapshot naming the right parts.json can contain a
+        stale pack that would trigger a release download during the check.
+        """
+        recorded = Origins.model_validate_json(parts.read_bytes())
+        for folder, kept in recorded.catalog.items():
+            for name, digest in kept.digests.items():
+                answer = self.store / "gauges" / folder / name
+                if not answer.is_file() or Fingerprint.digest(answer) != digest:
+                    raise Unseeded(f"catalog answer {name} disagrees with parts.json")
 
     def _write_gh_shim(self, manifest: Path, real_gh: str | None) -> Path:
         """
@@ -1137,6 +1397,17 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             chmod(partial, 0o755)
         return shim_dir
 
+    @staticmethod
+    def _write_inputs(inputs: Mapping[str, object], path: Path):
+        """
+        Updates a task's inputs only when their contents change, preserving
+        the timestamp used to skip an unchanged step.
+        """
+        payload = dumps(inputs, sort_keys=True) + "\n"
+        if not path.is_file() or path.read_text(encoding="utf-8") != payload:
+            with Store.replacing(path) as partial:
+                partial.write_text(payload, encoding="utf-8")
+
     def active_checks(self) -> dict[Checked, tuple[str, ...]]:
         """
         Computes the capability-gated checks to run inside the clone,
@@ -1194,11 +1465,88 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
         return selected
 
+    def archived_site(
+        self,
+        *,
+        index_only: bool | None = None
+    ) -> tuple[str, Path | SiteIndex] | None:
+        """
+        Locates the site the rebuild is compared with, beside the release
+        naming it: under a `--from` replay the `site-index.json`, `site/`,
+        or `site.tar` staged under `source`, and otherwise the release
+        `compared_with` names, through its `site-index.json` or its
+        `site.tar`, which is unpacked into `released-<tag>-<digest[:12]>`
+        once.
+
+        Args:
+            index_only: Prefer `site-index.json` over `site.tar` (defaults
+                        to `checking` or `REPLAYED_CHECK`).
+
+        Returns:
+            The release's tag (`staging` for an untagged `--from` replay)
+            beside the unpacked site or its index, or `None` where no
+            release's site is available.
+        """
+        prefer_index = (
+            self.checking or bool(environ.get("REPLAYED_CHECK"))
+            if index_only is None
+            else index_only
+        )
+
+        if self.source is not None:
+            release_tag = self.tag or "staging"
+            staged_site = self.source / "site"
+            staged_tar  = self.source / Release.site
+
+            if (index_path := self.source / SiteIndex.filename).is_file() and (
+                prefer_index or not (staged_site.is_dir() or staged_tar.is_file())
+            ):
+                return release_tag, SiteIndex.read(index_path)
+            if staged_site.is_dir():
+                return release_tag, staged_site
+            if staged_tar.is_file():
+                return release_tag, self._unpack_site_tar(
+                    staged_tar,
+                    digest = Fingerprint.digest(staged_tar),
+                    tag    = release_tag
+                )
+            return None
+
+        if (release := self.compared_with) is None:
+            return None
+
+        if SiteIndex.filename in release.carried and (
+            prefer_index or Release.site not in release.carried
+        ):
+            (index_file,) = release.downloaded_public([SiteIndex.filename])
+            return release.tag, SiteIndex.read(index_file)
+
+        asset = release.carried[Release.site]
+        dest  = self.released_for(
+            digest = asset.hexdigest or release.tag,
+            tag    = release.tag
+        )
+        if not dest.is_dir():
+            (site_tar,) = release.downloaded_public([Release.site])
+            dest        = self._unpack_site_tar(
+                site_tar,
+                digest = asset.hexdigest or Fingerprint.digest(site_tar),
+                tag    = release.tag
+            )
+
+        return release.tag, dest
+
     def build(self) -> int:
         """
         Builds the site inside the clone through `mise run --skip-deps
-        site:build` under `build_environment()`, returning the exit status.
+        site:build` under `build_environment()`, once `restore_coverage` has
+        laid in the coverage totals the release's own site holds.
+
+        Returns:
+            The build's exit status.
         """
+        self.restore_coverage()
+
         return run(
             ["mise", "run", "--skip-deps", "site:build"],
             cwd = self.clone.path,
@@ -1207,24 +1555,22 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     def build_environment(self) -> dict[str, str]:
         """
-        Constructs the environment for `site:replay:build`, passing
-        `PUBLISHED=<tag>` for historical `1.2.0`–`1.5.0` tags and injecting
-        a hermetic `gh` shim on `PATH` backed by `releases.json` when
-        building `1.4.0`–`1.5.0` tags offline.
+        Constructs the environment for `site:replay:build` from
+        `environment`, setting `PUBLISHED=<tag>` for a tag the catalog of
+        archived snapshots records as built published and dropping it for
+        every other tag, and injecting a hermetic `gh` shim on `PATH` backed
+        by `releases.json` when building `1.4.0`–`1.5.0` tags offline.
         """
-        env    = dict(self.clone.environment)
-        parsed = None
-        if self.tag is not None:
-            try:
-                parsed = Version(self.tag)
-            except InvalidVersion:
-                parsed = None
+        env     = self.environment
+        version = self.version
 
-        if parsed is not None and Version("1.2.0") <= parsed < Version("2.0.0"):
-            env["PUBLISHED"] = self.tag
+        if self.tag is not None:
+            env.pop("PUBLISHED", None)
+            if self.archived is not None and self.archived.published:
+                env["PUBLISHED"] = self.tag
 
         needs_shim = (
-            parsed is not None and Version("1.4.0") <= parsed < Version("2.0.0")
+            version is not None and Version("1.4.0") <= version < Version("2.0.0")
         ) or self.source is not None and (self.source / "releases.json").is_file()
 
         if needs_shim and (manifest := self._releases_manifest()) is not None:
@@ -1256,17 +1602,20 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             "measure"
         )
         run_samples = reads and (self.only is None or self.only.needs_samples)
+        environment = self.environment
         checked     = Check.every(
             self.clone,
             self.updates if run_samples else {},
-            caches = caches
+            caches      = caches,
+            environment = environment
         )
 
         if all(each.passed for each in checked.values()):
             checked |= Check.every(
                 self.clone,
                 self.active_checks(),
-                caches = caches
+                caches      = caches,
+                environment = environment
             )
 
         self.results.write_text(
@@ -1307,75 +1656,28 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     def compare(self, *, index_only: bool | None = None) -> Compared | None:
         """
-        Compares the rebuild against either a local `--from <staging>`
-        site artifact or the release `compared_with` names, using
-        `SiteIndex` (`site-index.json`) for instant byte-level
-        parity verification without downloading `site.tar` whenever
-        available under `index_only`, and unpacking `site.tar` into
-        `released-<tag>-<digest[:12]>` otherwise.
+        Compares the rebuild against the site `archived_site` locates, byte
+        for byte through its `SiteIndex` without unpacking `site.tar`, or
+        file by file against the unpacked site, writing `replay.json` beside
+        the rebuild.
 
         Args:
-            index_only: Prefer `site-index.json` over downloading `site.tar`
-                        (defaults to `bool(environ.get("REPLAYED_CHECK"))`).
+            index_only: Prefer `site-index.json` over downloading
+                        `site.tar`, as `archived_site` reads it.
 
         Returns:
             The comparison, or `None` where no release site is available.
         """
-        prefer_index = (
-            self.checking or bool(environ.get("REPLAYED_CHECK"))
-            if index_only is None
-            else index_only
-        )
-        compared    = None
-        release_tag = None
         self.found.unlink(missing_ok=True)
 
-        if self.source is not None:
-            release_tag = self.tag or "staging"
-            if (index_path := self.source / SiteIndex.filename).is_file() and (
-                prefer_index
-                or not (
-                    (self.source / "site").is_dir()
-                    or (self.source / Release.site).is_file()
-                )
-            ):
-                compared = Compared.compare_index(
-                    index   = SiteIndex.read(index_path),
-                    rebuilt = self.rebuilt
-                )
-            elif (site_dir := self.source / "site").is_dir():
-                compared = Compared.read(rebuilt=self.rebuilt, released=site_dir)
-            elif (site_tar := self.source / Release.site).is_file():
-                dest = self._unpack_site_tar(
-                    site_tar,
-                    digest = Fingerprint.digest(site_tar),
-                    tag    = release_tag
-                )
-                compared = Compared.read(rebuilt=self.rebuilt, released=dest)
-        else:
-            release = self.compared_with
-            if release is not None:
-                release_tag = release.tag
-                if prefer_index and SiteIndex.filename in release.carried:
-                    (idx_file,) = release.downloaded_public([SiteIndex.filename])
-                    compared    = Compared.compare_index(
-                        index   = SiteIndex.read(idx_file),
-                        rebuilt = self.rebuilt
-                    )
-                elif Release.site in release.carried:
-                    asset = release.carried[Release.site]
-                    dest  = self.released_for(
-                        digest = asset.hexdigest or release.tag,
-                        tag    = release.tag
-                    )
-                    if not dest.is_dir():
-                        (site_tar,) = release.downloaded_public([Release.site])
-                        dest        = self._unpack_site_tar(
-                            site_tar,
-                            digest = asset.hexdigest or Fingerprint.digest(site_tar),
-                            tag    = release.tag
-                        )
-                    compared = Compared.read(rebuilt=self.rebuilt, released=dest)
+        match self.archived_site(index_only=index_only):
+            case (release_tag, SiteIndex() as index):
+                compared = Compared.compare_index(index=index, rebuilt=self.rebuilt)
+            case (release_tag, Path() as released):
+                compared = Compared.read(rebuilt=self.rebuilt, released=released)
+            case _:
+                compared    = None
+                release_tag = self.tag or "staging" if self.source is not None else None
 
         self.found.write_text(
             dumps(
@@ -1395,14 +1697,15 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     def from_environment(cls) -> Self:
         """
         Reads the replay a step of `site:replay` runs for, off the
-        `REPLAYED_TAG`, `REPLAYED_ONLY`, and `REPLAYED_FROM` environment
-        variables.
+        `REPLAYED_TAG`, `REPLAYED_ONLY`, `REPLAYED_FROM`, `REPLAYED_OCI`,
+        and `REPLAYED_CHECK` environment variables.
         """
         raw_only = environ.get("REPLAYED_ONLY") or None
         raw_from = environ.get("REPLAYED_FROM") or None
 
         return cls(
             checking = bool(environ.get("REPLAYED_CHECK")),
+            oci      = bool(environ.get("REPLAYED_OCI")),
             only     = ReplayScope(raw_only) if raw_only else None,
             source   = Path(raw_from) if raw_from else None,
             tag      = environ.get("REPLAYED_TAG") or None
@@ -1470,7 +1773,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         for step in steps:
             if abort.is_set():
                 return
-            with Popen(step, cwd=self.clone.path, env=self.clone.environment) as proc:
+            with Popen(step, cwd=self.clone.path, env=self.environment) as proc:
                 while proc.poll() is None:
                     if abort.wait(timeout=0.05):
                         proc.terminate()
@@ -1498,6 +1801,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
         if run([*cloning, f"{self.store}/.", data], capture_output=True).returncode:
             with TemporaryDirectory(dir=self.directory, prefix=".store-") as landing:
+                self.seeded_path.unlink(missing_ok=True)
                 moving = self.store.replace(Path(landing, "store"))
                 copytree(moving, data, copy_function=replace, dirs_exist_ok=True)
 
@@ -1505,37 +1809,32 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         Clones the tag into `directory`, or the working tree with its
         changes laid over it, and writes `options.json` recording `only`,
-        `source`, and `check`. For a working-tree replay without `--from`,
-        links each entry of the checkout's `data/` except `data/runs/`
-        and `data/swot/`, creating a real `data/swot/` inside the clone
-        that symlinks ONLY immutable `data/swot/l2` and `data/swot/l3` so
-        `tidemark run samples` never mutates host `data/swot/samples`. For
-        any `--from` replay, never symlinks host `data/` and removes any
-        pre-existing symlinks beneath the clone's `data/`.
+        `source`, `oci`, and `check`. For a working-tree replay without
+        `--from`, links each entry of the checkout's `data/` except
+        `data/runs/` and `data/swot/`, creating a real `data/swot/`
+        inside the clone that symlinks ONLY immutable `data/swot/l2`
+        and `data/swot/l3` so `tidemark run samples` never mutates host
+        `data/swot/samples`. For any `--from` replay, never symlinks host
+        `data/` and removes any pre-existing symlinks beneath the clone's
+        `data/`.
 
         Returns:
             The clone.
         """
         self.directory.mkdir(exist_ok=True, parents=True)
 
-        options_payload = dumps(
-            {
-                "check"  : self.checking,
-                "only"   : str(self.only) if self.only is not None else None,
-                "source" : (
-                    str(self.source.resolve())
-                    if self.source is not None
-                    else None
-                )
-            },
-            sort_keys = True
-        ) + "\n"
+        options: dict[str, object] = {
+            "check"  : self.checking,
+            "oci"    : self.oci,
+            "only"   : self.only,
+            "source" : str(self.source.resolve()) if self.source is not None else None
+        }
         if (
-            not self.options_path.is_file()
-            or self.options_path.read_text(encoding="utf-8") != options_payload
+            self.source is not None
+            and (manifest := self.source / "snapshot.json").is_file()
         ):
-            with Store.replacing(self.options_path) as partial:
-                partial.write_text(options_payload, encoding="utf-8")
+            options["snapshot"] = Fingerprint.digest(manifest)
+        self._write_inputs(self._archive_identity(), self.archive_path)
 
         if self.tag is not None:
             clone = Clone.tagged(self.clone.path, self.tag)
@@ -1545,6 +1844,11 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             clone = Clone.checkout(self.clone.path)
             data  = clone.path / "data"
             if self.source is not None:
+                if (
+                    self.only is not ReplayScope.SITE
+                    and (parts := self.parts_path) is not None
+                ):
+                    options["parts"] = Fingerprint.digest(parts)
                 self._clear_data_symlinks(data)
                 data.mkdir(exist_ok=True)
             else:
@@ -1574,6 +1878,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     if not (linked := data / kept.name).exists():
                         linked.symlink_to(kept, target_is_directory=kept.is_dir())
 
+        self._write_inputs(options, self.options_path)
         clone.shared(self.caches)
 
         return clone
@@ -1593,18 +1898,55 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         return self.directory / f"released-{tag}-{digest.removeprefix('sha256:')[:12]}"
 
+    def restore_coverage(self):
+        """
+        Restores the coverage totals, coverage history, and test results the
+        archived site read from `docs/public/`. Clears any of these files
+        missing from the archive so an index-only replay cannot reuse a
+        previous build's results.
+        """
+        public = self.clone.path / "docs" / "public"
+        if self.tag is None or not public.is_dir():
+            return
+        if self.source is None and self.archived is None:
+            return
+
+        archive = self.archived_site(index_only=False)
+        for name in ("coverage.json", "coverage-history.json", "suite.json"):
+            target = public / name
+            if archive is not None and isinstance(archive[1], Path):
+                held = archive[1] / name
+                if held.is_file():
+                    with Store.replacing(target) as partial:
+                        copyfile(held, partial)
+                    continue
+            if target.is_file():
+                with TemporaryDirectory(dir=public) as stale:
+                    target.replace(Path(stale, name))
+
     def seed(self) -> int:
         """
-        Seeds the clone's `data/` with the packs required by `self.only`,
-        preferring `--from <staging>`, then `snapshot.json` via anonymous
-        GHCR OCI pull, and falling back read-only to historical `1.x` GitHub
-        Releases. Records seeded digest and packs in `seeded.json` so a
-        partial `--only` replay followed by a full replay unpacks missing
-        packs cleanly.
+        Seeds the clone's `data/` with the packs required by `self.only`
+        from the snapshot `snapshot` resolves, its layers read from `--from
+        <staging>` or pulled anonymously from GHCR, then from a staged
+        `data/`, and then read-only from the tars a historical GitHub
+        release carries. A snapshot only the catalog of archived snapshots
+        pins falls back to those tars where its pull fails, since they
+        hold the same bytes, while `--from-oci` fails wherever no snapshot
+        resolves or its pull fails. Records seeded digest and packs in
+        `seeded.json` so a partial `--only` replay followed by a full replay
+        unpacks missing packs cleanly.
 
         Returns:
             The exit status, 1 on failure after printing why, and 0 otherwise.
         """
+        if (
+            self.oci
+            and (self.only is ReplayScope.SITE or not (self.tag or self.source))
+        ):
+            print("--from-oci requires a tag or --from and a scope that seeds data")
+            return 1
+
         if self.only is ReplayScope.SITE:
             SeededRecord(digest=self.tag or "working", packs=()).write(self.seeded_path)
             return 0
@@ -1619,20 +1961,19 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             return 0
 
         try:
-            if self.source is not None:
-                if (staged_manifest := self.source / "snapshot.json").is_file():
-                    snapshot = SnapshotManifest.model_validate_json(
-                        staged_manifest.read_bytes()
-                    )
-                else:
-                    snapshot = (
-                        SnapshotManifest.at(self.tag)
-                        if self.tag is not None
-                        else SnapshotManifest.shipped()
-                    )
-                if snapshot is not None:
-                    return self._seed_snapshot(self.selected_packs, snapshot)
+            if (snapshot := self.snapshot) is not None:
+                if (status := self._seed_snapshot(
+                    self.selected_packs,
+                    snapshot
+                )) is not None:
+                    return status
+            elif self.oci:
+                raise Unseeded(
+                    "no OCI snapshot resolves for --from-oci. Supply a verified "
+                    "snapshot.json and its layers with --from"
+                )
 
+            if self.source is not None:
                 if (staged_data := self.source / "data").is_dir():
                     self.directory.mkdir(exist_ok=True, parents=True)
                     with TemporaryDirectory(
@@ -1641,15 +1982,14 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     ) as landing:
                         unpacked = Path(landing, "store")
                         copytree(staged_data, unpacked)
-                        if self.store.is_dir():
-                            rmtree(self.store)
-                        unpacked.replace(self.store)
+                        self._replace_store(unpacked)
+                    self._reset_data()
+                    self.lay()
+                    self.trim()
                     SeededRecord(
                         digest = f"staging:{self.source}",
                         packs  = tuple(str(p) for p in self.selected_packs)
                     ).write(self.seeded_path)
-                    self.lay()
-                    self.trim()
                     return 0
 
                 raise Unseeded(
@@ -1657,20 +1997,24 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 )
 
             assert self.tag is not None
-            if (snapshot := SnapshotManifest.at(self.tag)) is not None:
-                return self._seed_snapshot(self.selected_packs, snapshot)
-
-            # Historical 1.x read-only fallback via GitHub Releases.
-            release    = Release.tagged_public(self.tag)
-            packs      = [pack for pack in self.selected_packs if release.carries(pack)]
+            schedule = (
+                self.archived                is not None
+                and self.archived.provenance     is Provenance.SCHEDULE
+            )
+            release = Release.tagged_public("1.0.0" if schedule else self.tag)
+            wanted  = (Pack.SWOT_EXPERT,) if schedule else self.selected_packs
+            packs   = [pack for pack in wanted if release.carries(pack)]
+            if schedule and not packs:
+                raise Unseeded("the 1.0.0 release lacks the SWOT Expert archive")
             pack_names = [str(pack) for pack in packs]
             prior      = SeededRecord.read(self.seeded_path)
+            digest     = f"legacy:{self.tag}"
+            same_store = (
+                prior is not None and prior.digest == digest and self.store.is_dir()
+            )
+            already = set(prior.packs) if same_store else set()
 
-            if not (
-                prior is not None
-                and prior.covers(f"legacy:{self.tag}", pack_names)
-                and self.store.is_dir()
-            ):
+            if not same_store or not already.issuperset(pack_names):
                 def _restore_pack(pack: Pack, target: Path):
 
                     try:
@@ -1698,7 +2042,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     with Fetched.pool(len(packs)) as threads:
                         list(threads.map(_restore_pack, packs, repeat(unpacked)))
 
-                    if self.store.is_dir():
+                    if same_store:
+                        self.seeded_path.unlink(missing_ok=True)
                         copytree(
                             unpacked,
                             self.store,
@@ -1706,18 +2051,17 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                             dirs_exist_ok = True
                         )
                     else:
-                        unpacked.replace(self.store)
+                        self._replace_store(unpacked)
 
-                prior_packs = (
-                    set(prior.packs)
-                    if prior is not None and prior.digest == f"legacy:{self.tag}"
-                    else set()
-                )
-                SeededRecord(
-                    digest = f"legacy:{self.tag}",
-                    packs  = tuple(sorted(prior_packs | set(pack_names)))
-                ).write(self.seeded_path)
-        except Unseeded as why:
+                if not same_store and (prior is not None or packs):
+                    self._reset_data()
+            self.lay()
+            self.trim()
+            SeededRecord(
+                digest = digest,
+                packs  = tuple(sorted(already | set(pack_names)))
+            ).write(self.seeded_path)
+        except (Unseeded, ValidationError) as why:
             print(f"{self.tag or self.source} seeded no store, since {why}", flush=True)
             return 1
 
@@ -1727,9 +2071,6 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 f"{release.named}",
                 flush = True
             )
-
-        self.lay()
-        self.trim()
 
         return 0
 
@@ -1762,7 +2103,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     "--strictPort"
                 ],
                 cwd = self.clone.path / "docs",
-                env = self.clone.environment
+                env = self.environment
             )
             for port, site in sites.items()
         ]
@@ -1788,18 +2129,21 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     def trim(self):
         """
         Drops from the clone each Level 2 part of a pass beginning after
-        the last look the tag's shipped schedule saw, where the tag holds no
-        `parts.json` naming the parts its tables read, so its schedule reads
-        the store those tables were built from rather than the later one
-        its release packed. Each file is found wherever the tag keeps it,
-        through `Shipped`. A tag shipping no schedule keeps every part.
+        the catalog cutoff or the last observed look where the tag holds
+        no `parts.json`. A pass that crosses no gauge can still set the
+        cycle timing. Each file is found wherever the tag keeps it, through
+        `Shipped`. A tag shipping no schedule keeps every part.
         """
         shipped = Shipped(checkout=self.clone.path).paths
 
         if "parts.json" in shipped or (looks := shipped.get("looks.parquet")) is None:
             return
 
-        last = read_parquet(self.clone.path / looks).filter("seen")["time"].max()
+        last = self.archived.through if self.archived else None
+        if last is None:
+            last = read_parquet(self.clone.path / looks).filter("seen")["time"].max()
+        if last is None:
+            return
 
         for part in (self.clone.path / "data" / "swot").rglob("SWOT_L2_*.nc"):
             if Parts.started(part) > last:

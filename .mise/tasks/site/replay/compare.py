@@ -4,6 +4,7 @@
 # MISE outputs     = ["repo/docs/.vitepress/dist/replay.json"]
 # MISE quiet       = true
 # MISE sources     = [
+# MISE     "archive.json",
 # MISE     "checks.json",
 # MISE     "options.json",
 # MISE     "repo/docs/.vitepress/dist/index.html"
