@@ -30,6 +30,7 @@ from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.gauges.responses import Responses
 from tidemark.sources.gauges.series    import GaugeSeries, Series
 from tidemark.sources.services.tapes   import Tape
+from tidemark.sources.storage.atomic   import inventory, publication, published
 from tidemark.sources.storage.releases import Pack
 from tidemark.sources.storage.store    import Fingerprint, Pinned, Source, Store
 from tidemark.sources.swot.samples     import Samples
@@ -307,6 +308,28 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     as `l2/expert`.
     """
 
+    collections: ClassVar[frozendict[str, Pack]] = frozendict(
+        {
+            "swot/SWOT_L2_LR_SSH_D/Expert"     : Pack.SWOT_EXPERT,
+            "swot/SWOT_L2_LR_SSH_D/Unsmoothed" : Pack.SWOT_UNSMOOTHED,
+            "swot/SWOT_L3_LR_SSH/Unsmoothed"   : Pack.SWOT_L3_UNSMOOTHED
+        }
+    )
+    """
+    The directories release 1.0.0 read under each collection's name.
+    """
+
+    levels: ClassVar[frozendict[str, Pack]] = frozendict(
+        {
+            "swot/l2/expert"     : Pack.SWOT_EXPERT,
+            "swot/l2/unsmoothed" : Pack.SWOT_UNSMOOTHED,
+            "swot/l3/unsmoothed" : Pack.SWOT_L3_UNSMOOTHED
+        }
+    )
+    """
+    The directories each release since 1.1.0 reads under the product level.
+    """
+
     sources: ClassVar[frozendict[str, tuple[Source, ...]]] = frozendict(
         catalog  = (Source.GAUGES,),
         compare  = (Source.SWOT, Source.GAUGES, Source.GNSS),
@@ -359,11 +382,16 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Maps a `data/`-relative POSIX path to the `Pack` owning it so
         `differing` skips missing keys only for explicitly held packs.
         """
+        if path.startswith("swot/"):
+            parts = path.split("/", 3)
+            if len(parts) < 4:
+                return None
+            folder = "/".join(parts[:3])
+            return Origins.levels.get(folder) or Origins.collections.get(folder)
+
         for prefix, pack in (
-            ("swot/l2/expert/", Pack.SWOT_EXPERT),
-            ("swot/l2/unsmoothed/", Pack.SWOT_UNSMOOTHED),
-            ("swot/l3/unsmoothed/", Pack.SWOT_L3_UNSMOOTHED),
             ("gauges/catalog/", Pack.CATALOG),
+            ("gauges/noaa/", Pack.COOPS),
             ("gauges/predictions/", Pack.COOPS_PREDICTIONS),
             ("coast/", Pack.COAST),
             ("geoid/", Pack.GEOID),
@@ -378,7 +406,10 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             return Pack.USGS
         if path.startswith("gauges/"):
             folder = path.removeprefix("gauges/").split("/", 1)[0]
-            return Pack.COOPS if folder.isdigit() else Pack.ERDDAP
+            if folder.isdigit():
+                return Pack.COOPS
+            if "_tide_" in folder:
+                return Pack.ERDDAP
 
         return None
 
@@ -438,6 +469,43 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             {self.destination(): f"records no GNSS station for {', '.join(missing)}"}
             if missing else {}
         )
+
+    def commit(
+        self,
+        command     : Command,
+        snapshot    : dict[Path, tuple[int, ...]],
+        *,
+        precomputed : bool = False
+    ):
+        """
+        Reject a changed input and merge just this command into the latest
+        record while the caller holds the publication lock.
+        """
+        self.verify(command, snapshot, precomputed=precomputed)
+        latest     = self.shipped()
+        velocities = dict(latest.velocities)
+        velocities.pop(command, None)
+        if command in self.velocities:
+            velocities[command] = self.velocities[command]
+        latest.model_copy(
+            update = {
+                command      : getattr(self, command),
+                "velocities" : frozendict(velocities)
+            }
+        ).write()
+
+    def confirm(self, command: Command):
+        """
+        Check a multi-table read against the provenance it started with. The
+        caller holds the publication lock through the last table read.
+        """
+        latest = self.shipped()
+        if (
+            getattr(self, command)          != getattr(latest, command)
+            or self.velocities.get(command) != latest.velocities.get(command)
+            or self.catalog                 != latest.catalog
+        ):
+            raise RuntimeError(f"Published inputs changed while checking {command}")
 
     @classmethod
     def destination(cls) -> Path:
@@ -513,6 +581,9 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         `root` of `command`, such as `l2/expert`, which the record files
         what that directory holds under.
         """
+        if isinstance(parts, Responses):
+            # The catalog tape can still be in its private staging directory.
+            return parts.directory.name
         return parts.directory.relative_to(cls.root(command)).as_posix()
 
     def gnss(self, command: Command) -> MidasTable:
@@ -562,6 +633,30 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             ).digests
             for folder in folders
             for directory in [self.root(command) / folder]
+        }
+
+    @staticmethod
+    @published()
+    def inputs(
+        command: Command, *, precomputed: bool = False
+    ) -> dict[Path, tuple[int, ...]]:
+        """
+        Capture the inputs before pinning and computing. Samples are derived
+        during computation and checked against their parts there.
+        """
+        store = Store()
+        roots = [Catalog.destination()]
+        if precomputed:
+            roots.extend((Digests.path(), Samples.folder()))
+        if command != "catalog":
+            roots.append(store.directory(Source.SWOT) / "l2")
+        if command in {"compare", "measure"}:
+            roots.append(store.directory(Source.SWOT) / "l3")
+            roots.extend(
+                store.directory(source) for source in Source if source != Source.SWOT
+            )
+        return {
+            path: stamp for root in roots for path, stamp in inventory(root).items()
         }
 
     def kept(
@@ -775,6 +870,7 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         ]
 
     @classmethod
+    @published()
     def shipped(cls) -> Self:
         """
         Reads the record the package ships, or an empty one where it ships
@@ -912,12 +1008,23 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             )
         ]
 
+    @classmethod
+    def verify(
+        cls, command: Command, snapshot: dict[Path, tuple[int, ...]], *, precomputed: bool
+    ):
+        """
+        Keep validation, computation, and publication on the same inputs.
+        """
+        if snapshot != cls.inputs(command, precomputed=precomputed):
+            raise RuntimeError(f"Inputs changed while computing {command}")
+
     def write(self):
         """
         Writes the record to the `parts.json` the package ships, laid out as
         `docs:render` lays out every JSON file git tracks.
         """
-        self.destination().write_text(
-            Document.laid(f"{dumps(self.model_dump(mode='json'))}\n"),
-            encoding = "utf-8"
-        )
+        with publication() as stage:
+            stage(self.destination()).write_text(
+                Document.laid(f"{dumps(self.model_dump(mode='json'))}\n"),
+                encoding = "utf-8"
+            )

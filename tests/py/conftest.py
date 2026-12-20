@@ -46,7 +46,8 @@ from syrupy.assertion  import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from tempfile      import mkdtemp
 from threading     import Barrier, BrokenBarrierError
-from time_machine  import TimeMachineFixture
+from time          import time_ns
+from time_machine  import TimeMachineFixture, escape_hatch
 from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
@@ -69,6 +70,7 @@ from tidemark.sources.gauges.harmonics    import Harmonics
 from tidemark.sources.services            import pacing
 from tidemark.sources.services.pacing     import Pace
 from tidemark.sources.services.schemas    import Fetched
+from tidemark.sources.storage             import store
 from tidemark.sources.storage.oci         import (
     ArchivedSnapshot, OciPuller, SnapshotCatalog, SnapshotManifest
 )
@@ -641,6 +643,20 @@ def service(monkeypatch: MonkeyPatch) -> Service:
     monkeypatch.setattr(OpendapPass, "connection", staticmethod(lambda: stand_in))
 
     return stand_in
+
+
+@fixture
+def settled_files(monkeypatch: MonkeyPatch):
+    """
+    Advance the stamp clock past the settling interval for newly written
+    files, whose inode change times follow the real clock even when a fetch
+    runs at a fixed date.
+    """
+    def settled() -> int:
+        now = escape_hatch.time.time_ns() if escape_hatch.is_travelling() else time_ns()
+        return now + 2 * Stamps.settling
+
+    monkeypatch.setattr(store, "time_ns", settled)
 
 
 @fixture

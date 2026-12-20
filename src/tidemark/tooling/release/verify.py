@@ -22,6 +22,7 @@ from typing          import Any, ClassVar, Literal, Self
 
 from tidemark.site.citations.licenses import Licensing
 from tidemark.site.identity.terminal  import Screen
+from tidemark.sources.storage.atomic  import locked, published, version
 from tidemark.sources.storage.oci     import OciLayout, SnapshotManifest
 from tidemark.sources.storage.store   import Fingerprint, Store
 from tidemark.tooling.release.hub     import ReleaseShell
@@ -323,10 +324,13 @@ def prove_in_process(
     from tidemark.sources.swot.schedule       import Schedule
 
     checks: list[Check] = []
-    recorded            = Origins.shipped()
-
-    with _empty_hamilton_cache():
-        graph = Graph.over()
+    root                = Store().root
+    root.mkdir(exist_ok=True, parents=True)
+    with locked(root), published() as journal, _empty_hamilton_cache():
+        recorded = Origins.shipped()
+        journal.parent.mkdir(exist_ok=True, parents=True)
+        generation = version(journal.parent.stat())
+        graph      = Graph.over()
         overrides: dict[str, object] = {}
 
         compare_stopped = _origin_failures("compare", recorded)
@@ -495,6 +499,10 @@ def prove_in_process(
             sampled,
             drawing or Random()
         )
+
+    with published():
+        if version(journal.parent.stat()) != generation:
+            raise RuntimeError("Tables changed during release verification")
 
     return (
         checks,

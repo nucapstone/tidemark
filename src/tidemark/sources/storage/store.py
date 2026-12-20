@@ -7,14 +7,15 @@ there, hashing only the files whose `Stamps` no longer match them, which
 an analysis step reads the directory through as a `Snapshot`, beside the
 `Pinned` readings of a series a table records it read, which a check keeps
 as `PinnedFiles` beside the files it read them from and the code pinning
-them. A fetch whose request differs from the recorded one, the two compared
-as parsed JSON, empties the directory first. `tidemark clean`, which
-the `data:clean` task runs, removes everything under `data/` except the
-stakeholder's files and the record of each run.
+them. Fetches build a new directory before replacing what readers see.
+Cleanup removes only recognized outputs, keeping provided files, run records
+and active generations.
 """
 
+import os
+
 from abc                import abstractmethod
-from collections.abc    import Buffer, Iterable, Iterator, Mapping
+from collections.abc    import Buffer, Callable, Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import contextmanager
 from datetime           import date
@@ -35,16 +36,19 @@ from polars             import String, UInt32, UInt64, arg_sort_by, col, concat_
 from polars             import zeros
 from pydantic           import AwareDatetime, BaseModel, Field, RootModel, ValidationError
 from pydantic_core      import from_json
+from re                 import fullmatch
 from shutil             import rmtree
+from stat               import S_ISDIR, S_ISLNK, S_ISREG
 from subprocess         import run
-from sys                import platform, version
-from tempfile           import mkstemp
+from sys                import platform, stdin, version
+from tempfile           import TemporaryDirectory, mkstemp
 from threading          import Lock
 from time               import time_ns
 from typing             import ClassVar, Self
 
 from tidemark.site.identity.terminal   import Item, Sheet
-from tidemark.sources.storage.releases import Seeded
+from tidemark.sources.storage.atomic   import locked, mutation, publish, refreshing, version as revision
+from tidemark.sources.storage.releases import Pack, Seeded
 
 
 class Evidence(StrEnum):
@@ -240,8 +244,8 @@ class Download(Request):
         ):
             return 0
 
-        Store.prepare(self.directory, type(self).recorded(unpacked))
-        carried.replace(self.path)
+        with Store.refresh(self.directory, type(self).recorded(unpacked)) as staged:
+            carried.replace(staged / self.path.name)
 
         return 1
 
@@ -272,10 +276,11 @@ class Download(Request):
 
     def write(self, content: bytes):
         """
-        Writes `content` as the file, as `Store.replacing` sets out.
+        Publish the file and its request together.
         """
-        with Store.replacing(self.path) as partial:
-            partial.write_bytes(content)
+        with Store.refresh(self.directory, self) as staged:
+            if (staged / self.path.name).write_bytes(content) != len(content):
+                raise OSError(f"Short write to {self.path}")
 
 
 class Replacement(
@@ -389,6 +394,23 @@ class Replacements(RootModel[list[Replacement]]):
         return iter(self.root)
 
     @classmethod
+    def merge(cls, directory: Path, replaced: Iterable[Replacement]):
+        """
+        Merge the latest revision history while the directory is locked.
+        """
+        held   = cls.read(directory).root
+        merged = sorted(
+            dict.fromkeys([*held, *replaced]),
+            key = attrgetter("fetched", "revised")
+        )
+
+        if merged == held:
+            return
+
+        with Store.replacing(Store.revisions(directory)) as partial:
+            partial.write_text(cls(merged).model_dump_json(indent=2), encoding="utf-8")
+
+    @classmethod
     def read(cls, directory: Path) -> Self:
         """
         Reads the replacements the file `Store.revisions` names in
@@ -407,17 +429,8 @@ class Replacements(RootModel[list[Replacement]]):
         fetched and then by what it names, as `Store.replacing` writes a
         file, and leaving it as it stands where nothing is added.
         """
-        held   = cls.read(directory).root
-        merged = sorted(
-            dict.fromkeys([*held, *replaced]),
-            key = attrgetter("fetched", "revised")
-        )
-
-        if merged == held:
-            return
-
-        with Store.replacing(Store.revisions(directory)) as partial:
-            partial.write_text(cls(merged).model_dump_json(indent=2), encoding="utf-8")
+        with locked(directory):
+            cls.merge(directory, replaced)
 
 
 class Fingerprint(
@@ -520,13 +533,25 @@ class Fingerprint(
             The fingerprint, holding no digest where `files` names only the
             manifest or nothing at all.
         """
-        written = Store.manifest(directory)
-        stamps  = Stamps.read(directory)
-        stats   = {path: path.stat() for path in files if path != written}
-        hashed  = [path for path, stat in stats.items() if not stamps.holds(path, stat)]
+        written  = Store.manifest(directory)
+        manifest = written.read_bytes() if written.is_file() else None
+        stamps   = Stamps.read(directory)
+        stats    = {path: path.stat() for path in files if path != written}
+        names    = {path: path.relative_to(directory).as_posix() for path in stats}
+        hashed   = [path for path, stat in stats.items() if not stamps.holds(
+            names[path],
+            stat
+        )]
 
         with ThreadPoolExecutor() as threads:
             digests = dict(zip(hashed, threads.map(cls.digest, hashed), strict=True))
+
+        for path, before in stats.items():
+            if revision(before) != revision(path.stat()):
+                raise RuntimeError(f"{path} changed while fingerprinting")
+
+        if manifest != (written.read_bytes() if written.is_file() else None):
+            raise RuntimeError(f"{written} changed while fingerprinting")
 
         stamps.stamped(
             directory,
@@ -536,13 +561,11 @@ class Fingerprint(
         return cls(
             digests = frozendict(
                 {
-                    path.name: digests.get(path) or stamps.root[path.name].digest
-                    for path in stats
+                    name: digests.get(path) or stamps.root[name].digest
+                    for path, name in names.items()
                 }
             ),
-            manifest = written.read_text(
-                encoding = "utf-8"
-            ) if written.is_file() else None
+            manifest = manifest.decode() if manifest is not None else None
         )
 
 
@@ -556,7 +579,7 @@ class Stamp(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     changed: int
     """
     The instant the file's inode last changed, in nanoseconds since the
-    epoch, which every write moves whatever modification time it restores.
+    epoch. Writes within one filesystem clock tick can share this value.
     """
 
     digest: str
@@ -599,12 +622,12 @@ class Stamps(RootModel[frozendict[str, Stamp]]):
     # A filesystem keeps a file's modification time to within 2 seconds at worst.
     settling: ClassVar[int] = 2 * 10**9
 
-    def holds(self, path: Path, stat: stat_result) -> bool:
+    def holds(self, path: str, stat: stat_result) -> bool:
         """
         Reads whether the stamp of the file at `path` matches `stat`, what
         `os.stat` reads of it now.
         """
-        return (stamp := self.root.get(path.name)) is not None and stamp.holds(stat)
+        return (stamp := self.root.get(path)) is not None and stamp.holds(stat)
 
     @staticmethod
     def path(directory: Path) -> Path:
@@ -629,17 +652,16 @@ class Stamps(RootModel[frozendict[str, Stamp]]):
 
     def stamped(self, directory: Path, hashed: Mapping[Path, tuple[str, stat_result]]):
         """
-        Writes the stamps of `directory` again, adding each file of
-        `hashed` beside its digest and what `os.stat` read of it before it
-        was hashed, as `Store.replacing` writes a file, and dropping the
-        stamp of each file no longer in `directory`. A file modified within
-        `settling` of the write is left unstamped, since a change to it
-        within the same tick of the filesystem's clock would stat the same,
-        and nothing is written where no file is stamped.
+        Writes the stamps of `directory` again, adding each file of `hashed`
+        beside its digest and what `os.stat` read of it before it was
+        hashed, as `Store.replacing` writes a file, and dropping the stamp
+        of each file no longer in `directory`. Both the modification and
+        inode change times must have settled, since a writer can restore an
+        old modification time within the same filesystem clock tick.
         """
         settled = time_ns() - self.settling
         added   = {
-            path.name: Stamp(
+            path.relative_to(directory).as_posix(): Stamp(
                 changed  = stat.st_ctime_ns,
                 digest   = digest,
                 inode    = stat.st_ino,
@@ -647,7 +669,7 @@ class Stamps(RootModel[frozendict[str, Stamp]]):
                 size     = stat.st_size
             )
             for path, (digest, stat) in hashed.items()
-            if stat.st_mtime_ns < settled
+            if max(stat.st_mtime_ns, stat.st_ctime_ns) < settled
         }
 
         if not added:
@@ -976,7 +998,13 @@ class PinnedFiles(
     """
 
     @classmethod
-    def checked(cls, files: Fingerprint, name: str, readings: LazyFrame) -> Pinned | None:
+    def checked(
+        cls,
+        files    : Fingerprint,
+        name     : str,
+        readings : LazyFrame,
+        current  : Callable[[], Fingerprint] | None = None
+    ) -> Pinned | None:
         """
         Pins `readings` without the digest of each column, reading the pin
         kept under `name` wherever it was taken from files fingerprinted as
@@ -997,10 +1025,12 @@ class PinnedFiles(
         except FileNotFoundError, ValidationError:
             kept = None
 
-        if kept is not None and (kept.basis, kept.files) == (basis, files):
-            return kept.pinned
-
-        pinned = Pinned.read(readings, columns=False)
+        cached = kept is not None and (kept.basis, kept.files) == (basis, files)
+        pinned = kept.pinned if cached else Pinned.read(readings, columns=False)
+        if current is not None and current() != files:
+            raise RuntimeError(f"Files changed while pinning {name}")
+        if cached:
+            return pinned
         path.parent.mkdir(exist_ok=True, parents=True)
 
         with Store.replacing(path) as partial:
@@ -1055,21 +1085,25 @@ class Snapshot[R: BaseModel](
     filled it.
     """
 
+    narrowed: bool = False
+    """
+    Whether the caller deliberately selected only some files.
+    """
+
     @property
     def paths(self) -> list[Path]:
         """
-        Locates each file `record` names that the fingerprint holds a digest
-        of, in the order `record` names them, so a file added since the
-        snapshot was taken is left out, as is each file `Store.records`
-        names, which records what filled the directory rather than holding
-        what a step reads.
+        Lists the verified files in record order, excluding the metadata
+        files named by `Store.records`. A narrowed snapshot ignores files
+        added later. A full snapshot rejects such additions.
         """
-        digests = self.fingerprint.digests
-
+        self.verify()
+        directory = getattr(self.record, "directory", None)
         return [
             path
             for path in self.record.files
-            if path.name in digests and path not in Store.records(path.parent)
+            if (path.relative_to(directory).as_posix() if directory else path.name)
+            in self.fingerprint.digests and path not in Store.records(path.parent)
         ]
 
     @classmethod
@@ -1079,6 +1113,29 @@ class Snapshot[R: BaseModel](
         fingerprint through its `fingerprint` property.
         """
         return cls(fingerprint=record.fingerprint, record=record)
+
+    @contextmanager
+    def reading(self) -> Iterator[None]:
+        """
+        Require the complete file set to stay unchanged while reading.
+        """
+        yield
+        if self.record.fingerprint != self.fingerprint:
+            raise RuntimeError("Stored files changed while reading the snapshot")
+
+    def verify(self):
+        """
+        Check every captured file, allowing additional files outside a
+        narrowed snapshot.
+        """
+        current = self.record.fingerprint
+        if not self.narrowed and current != self.fingerprint:
+            raise RuntimeError("Stored files changed after the snapshot was taken")
+        if self.fingerprint.manifest != current.manifest or any(
+            current.digests.get(name) != digest
+            for name, digest in self.fingerprint.digests.items()
+        ):
+            raise RuntimeError("Stored files changed after the snapshot was taken")
 
 
 @cache
@@ -1110,8 +1167,7 @@ class Store(BaseModel, extra="forbid"):
         into, beside the record of what each was packed from.
 
         Returns:
-            `data/packs/`, which `clean` removes with every other packed or
-            fetched directory.
+            `data/packs/`, where `clean` removes recognized packs.
         """
         return self.root / "packs"
 
@@ -1122,8 +1178,7 @@ class Store(BaseModel, extra="forbid"):
         hand.
 
         Returns:
-            `data/provided/`, which `clean` leaves in place while it
-            removes everything beside it.
+            `data/provided/`, which `clean` leaves in place.
         """
         return self.directory(Source.PROVIDED)
 
@@ -1173,6 +1228,73 @@ class Store(BaseModel, extra="forbid"):
 
         return None
 
+    @staticmethod
+    @contextmanager
+    def building(directory: Path, request: Request) -> Iterator[Path]:
+        """
+        Resume an inactive generation or privately rebuild the active
+        one. Recover legacy migrations only when their link names a local
+        generation.
+        """
+        built = Store.generation(directory, request.manifest)
+        link  = directory.with_name(directory.name + Store.incomplete)
+
+        if link.is_symlink():
+            target = link.readlink()
+            if (
+                not directory.exists(follow_symlinks=False)
+                and target.parent == Path(".")
+                and target.stem   == directory.name
+                and fullmatch("[a-f0-9]{64}", target.suffix[1:])
+                and (directory.parent / target).is_dir(follow_symlinks=False)
+            ):
+                link.replace(directory)
+            else:
+                link.unlink()
+
+        if directory.is_dir(follow_symlinks=False):
+            written = Store.manifest(directory)
+            moved   = Store.generation(
+                directory,
+                written.read_text(encoding="utf-8") if written.is_file() else ""
+            )
+            # The link resolves to the old folder as soon as the exchange commits.
+            if not (moved.is_symlink() and moved.readlink() == Path(moved.name)):
+                moved.symlink_to(moved.name)
+            publish(directory, moved)
+
+        if built.is_symlink():
+            raise ValueError(f"Refusing linked generation {built}")
+
+        if directory.is_symlink() and directory.readlink() == Path(built.name):
+            with Store.refresh(built, request) as staged:
+                yield staged
+            return
+
+        Store.prepare(built, request)
+        yield built
+
+        previous = directory.readlink() if directory.is_symlink() else None
+        with TemporaryDirectory(
+            dir    = directory.parent,
+            prefix = f".{directory.name}."
+        ) as scratch:
+            link = Path(scratch, directory.name)
+            link.symlink_to(built.name)
+            link.replace(directory)
+        if (
+            previous
+            and previous.parent == Path(".")
+            and previous.stem   == directory.name
+            and fullmatch("[a-f0-9]{64}", previous.suffix[1:])
+        ):
+            folder = directory.parent / previous
+            if (
+                folder.is_dir(follow_symlinks=False)
+                and Store.manifest(folder).is_file()
+            ):
+                rmtree(folder)
+
     @classmethod
     def cache(cls, tool: str) -> Path:
         """
@@ -1183,27 +1305,51 @@ class Store(BaseModel, extra="forbid"):
         """
         return cls.repository() / ".cache" / tool
 
-    def clean(self):
+    def clean(self, *, yes: bool = False):
         """
-        Removes every entry under `data/` except `data/provided/`, which
-        holds the stakeholder's files, and `data/runs/`, which holds the
-        record of each run. Does nothing where `data/` does not exist yet.
-
-        A symlinked entry is removed as a link, leaving what it points to
-        in place.
+        Require consent for this checkout's data root and delete relative to
+        its open descriptor.
         """
-        if not self.root.is_dir():
+        if self.root != self.repository() / "data":
+            raise ValueError(f"Refusing substituted data root {self.root}")
+        try:
+            identity = self.root.lstat()
+        except FileNotFoundError:
             return
+        if not S_ISDIR(identity.st_mode):
+            raise ValueError(f"Refusing linked or invalid data root {self.root}")
 
-        keep = {self.provided, self.runs}
+        descriptor = os.open(self.root, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
+        try:
+            if (
+                not yes
+                and not (stdin.isatty() and (
+                    input(f"Remove fetched files in {self.root}? [y/N] ")
+                    .strip()
+                    .lower()
+                ) in {"y", "yes"})
+            ):
+                raise PermissionError("Cleanup requires confirmation or --yes")
+            if (
+                not os.path.samestat(identity, os.fstat(descriptor))
+                or not os.path.samestat(identity, self.root.lstat())
+            ):
+                raise ValueError(f"Data root changed during cleanup: {self.root}")
 
-        for path in self.root.iterdir():
-            if path in keep:
-                continue
-            if path.is_dir(follow_symlinks=False):
-                rmtree(path)
-            else:
-                path.unlink()
+            from tidemark.sources.gauges.catalog import Catalog
+            from tidemark.sources.gauges.frames  import KEY
+
+            catalog  = Catalog.shipped().stations
+            stations = frozenset(catalog[KEY]) | frozenset(
+                catalog["coops_id"].drop_nulls()
+            )
+            owned = {*Source, "packs"} - {Source.PROVIDED}
+            for name in owned.intersection(os.listdir(descriptor)):
+                if not os.path.samestat(identity, self.root.lstat()):
+                    raise ValueError(f"Data root changed during cleanup: {self.root}")
+                self.remove_owned(name, descriptor, stations)
+        finally:
+            close(descriptor)
 
     def directory(self, source: Source) -> Path:
         """
@@ -1270,6 +1416,70 @@ class Store(BaseModel, extra="forbid"):
         return recorded == from_json(request.manifest)
 
     @staticmethod
+    def owned(path: Path, stations: frozenset[str] = frozenset()) -> bool:
+        """
+        Match outputs by their source and filename, including cached request
+        bodies.
+        """
+        source, *folders, name = path.parts
+        if source == "packs":
+            if folders:
+                return False
+            archive = f"{path.stem}.tar.zst" if path.suffix == ".json" else name
+            return (
+                name == "NOTICE.md"
+                or any(fullmatch(pack.pattern, archive) for pack in Pack)
+            )
+        record = name in {"manifest.json", "revisions.json"}
+        if source == Source.SWOT:
+            if folders not in (
+                ["l2", "expert"],
+                ["l2", "unsmoothed"],
+                ["l3", "unsmoothed"]
+            ):
+                return False
+            return record or bool(fullmatch(r"SWOT_L[23]_.+[.](?:nc|parquet)", name))
+        if source == Source.GAUGES:
+            if folders == ["catalog"]:
+                return (
+                    record
+                    or name == "answers.json"
+                    or bool(fullmatch("[a-f0-9]{64}", name))
+                )
+            if folders == ["ec2015"]:
+                return record or name in {
+                    "constants.parquet", "elements.parquet", "nodes.parquet"
+                }
+            if len(folders) == 2 and folders[0] in {"gomofs", "predictions"}:
+                if folders[1] not in stations:
+                    return False
+            elif not folders or folders[0] not in stations:
+                return False
+            if len(folders) == 2 and folders[0] == "predictions":
+                return record or bool(fullmatch(r"[0-9]{4}[.]parquet", name))
+            if len(folders) == 2 and folders[0] == "gomofs":
+                return (
+                    record
+                    or name == "cells.parquet"
+                    or bool(fullmatch(r"[0-9]{8}T[0-9]{2}[.]parquet", name))
+                )
+            if len(folders) != 1 and not (len(folders) == 2 and folders[1] == "air"):
+                return False
+            instant = r"[0-9]{8}T[0-9]{6}(?:[.][0-9]{6})?Z"
+            return record or name == "means.parquet" or bool(
+                fullmatch(rf"{instant}--{instant}[.]parquet", name)
+            )
+        if folders:
+            return False
+        if record:
+            return True
+        return name == {
+            Source.COAST : "coastline.parquet",
+            Source.GEOID : "us_noaa_g2018u0.tif",
+            Source.GNSS  : "midas.IGS.txt"
+        }.get(source)
+
+    @staticmethod
     def prepare(directory: Path, request: Request):
         """
         Readies `directory` for the fetch `request` describes, removing the
@@ -1293,76 +1503,26 @@ class Store(BaseModel, extra="forbid"):
                        `directory` is removed.
         """
         if not Store.matches(directory, request):
-            if directory.exists():
-                rmtree(directory)
-            directory.mkdir(parents=True)
-
-        Store.manifest(directory).write_text(request.manifest, encoding="utf-8")
+            with Store.refresh(directory, request):
+                pass
+        else:
+            Store.write_manifest(directory, request)
 
     @staticmethod
     @contextmanager
     def rebuilding(directory: Path, request: Request) -> Iterator[Path]:
         """
-        Opens a block filling the folder `generation` places beside
-        `directory` for `request`, and points `directory`, a symlink, at
-        that folder once the block ends without an error.
-
-        The folder is readied through `prepare` before the block opens, and
-        every other folder `generation` placed for `directory` is removed
-        once the link points at the new one. The link is written under
-        its name with a `.part` suffix and renamed over `directory`, which
-        replaces it in one step, so a read through `directory` finds either
-        the old folder or the new one whole. A block stopped partway leaves
-        `directory` pointing at the folder an earlier block filled, beside
-        the files this one wrote, which the next block for the same request
-        finds. A `directory` that is a folder rather than a link first moves
-        to the name `generation` gives what its `manifest.json` records,
-        with a link written in its place, which is written under its `.part`
-        name before the move. A missing `directory` beside a `.part` link to
-        a folder, which a move or a swap stopped before its rename leaves,
-        is first replaced by that link, whereas a folder no link points at,
-        as a first block stopped partway leaves, is never linked.
-
-        Yields:
-            The folder to fill.
-
-        Raises:
-            TypeError: When `request` holds a value `Request.manifest`
-                       refuses, before anything in `directory` is moved.
+        Serialize builds of one samples tree, including first-time
+        migration. A stopped build leaves the active generation available
+        to readers.
         """
-        built = Store.generation(directory, request.manifest)
-        link  = directory.with_suffix(Store.incomplete)
-
-        if (
-            not directory.exists(follow_symlinks=False)
-            and link.is_symlink()
-            and link.is_dir()
+        directory.parent.mkdir(exist_ok=True, parents=True)
+        with (
+            mutation(directory),
+            locked(directory.parent),
+            Store.building(directory, request) as staged
         ):
-            link.replace(directory)
-
-        if directory.is_dir(follow_symlinks=False):
-            written = Store.manifest(directory)
-            moved   = Store.generation(
-                directory,
-                written.read_text(encoding="utf-8") if written.is_file() else ""
-            )
-            link.unlink(missing_ok=True)
-            link.symlink_to(moved.name)
-            directory.rename(moved)
-            link.replace(directory)
-
-        Store.prepare(built, request)
-
-        yield built
-
-        if directory.resolve() != built.resolve():
-            link.unlink(missing_ok=True)
-            link.symlink_to(built.name)
-            link.replace(directory)
-
-        for folder in directory.parent.glob(f"{directory.name}.*"):
-            if folder != built and folder.is_dir(follow_symlinks=False):
-                rmtree(folder)
+            yield staged
 
     @staticmethod
     def records(directory: Path) -> list[Path]:
@@ -1378,6 +1538,62 @@ class Store(BaseModel, extra="forbid"):
                 [Store.manifest(directory), Store.revisions(directory)]
             )
         )
+
+    @staticmethod
+    @contextmanager
+    def refresh(directory: Path, request: Request) -> Iterator[Path]:
+        """
+        Commit the validated files and their request together.
+        """
+        with refreshing(
+            directory,
+            keep = lambda: Store.matches(directory, request)
+        ) as staged:
+            Store.write_manifest(staged, request)
+            yield staged
+
+    @classmethod
+    def remove_owned(
+        cls,
+        name     : str,
+        parent   : int,
+        stations : frozenset[str],
+        folder   : Path = Path()
+    ):
+        """
+        Walk by descriptor, leaving unknown files and generation trees
+        alone.
+        """
+        info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+        if S_ISLNK(info.st_mode):
+            if not folder.parts or cls.owned(folder / name, stations):
+                os.unlink(name, dir_fd=parent)
+        elif (
+            S_ISDIR(info.st_mode)
+            and not fullmatch(r".+[.][a-f0-9]{64}", name)
+            and not name.startswith(".")
+        ):
+            child = os.open(
+                name,
+                os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY,
+                dir_fd = parent
+            )
+            try:
+                if not os.path.samestat(info, os.fstat(child)):
+                    raise ValueError(f"Directory changed during cleanup: {name}")
+                entries = os.listdir(child)
+                for entry in entries:
+                    cls.remove_owned(entry, child, stations, folder / name)
+                if (entries or not folder.parts) and not os.listdir(child):
+                    os.rmdir(name, dir_fd=parent)
+            finally:
+                close(child)
+        elif (
+            S_ISREG(info.st_mode)
+            and folder.parts
+            and cls.owned(folder / name, stations)
+        ):
+            os.unlink(name, dir_fd=parent)
 
     @staticmethod
     @contextmanager
@@ -1437,6 +1653,16 @@ class Store(BaseModel, extra="forbid"):
         release's tar unpacked there holds the same directory.
         """
         return staging / directory.relative_to(self.root)
+
+    @staticmethod
+    def write_manifest(directory: Path, request: Request):
+        """
+        Replace the complete manifest, never truncate the current one.
+        """
+        with Store.replacing(Store.manifest(directory)) as partial:
+            manifest = request.manifest
+            if partial.write_text(manifest, encoding="utf-8") != len(manifest):
+                raise OSError(f"Short write to {Store.manifest(directory)}")
 
 
 def to_text(value: object) -> str:

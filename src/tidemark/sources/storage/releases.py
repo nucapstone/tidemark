@@ -39,15 +39,17 @@ from shutil            import copytree, ignore_patterns
 from subprocess        import PIPE, Popen, run
 from tarfile           import ReadError, TarInfo, data_filter, open as opened
 from tempfile          import TemporaryDirectory
+from threading         import Event, Thread, Timer
 from typing            import BinaryIO, ClassVar, IO, Self
 from urllib.parse      import urlparse
 
 from tidemark.site.docs.outputs          import Document
 from tidemark.site.identity.terminal     import Status, Unit, indented
+from tidemark.sources.services.pacing    import Deadline
 from tidemark.sources.services.schemas   import Fetched
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci        import (
-    OciPuller, SnapshotManifest, link_or_copy
+    LayerDescriptor, OciPuller, SnapshotManifest, link_or_copy
 )
 from tidemark.sources.storage.shipped import Shipped, Worktrees
 from tidemark.sources.storage.store   import Fingerprint, Store
@@ -473,6 +475,112 @@ class Pack(StrEnum):
         """
         return f"{self.unit[0]} {self.unit[1].counted(files)}"
 
+    def owns(self, path: Path, root: Path) -> bool:
+        """
+        Check the archive member's owner using the same paths as replay.
+        """
+        from tidemark.sources.swot.origins import Origins
+
+        return Origins._owner(path.relative_to(root).as_posix()) == self
+
+    @staticmethod
+    def payloads(
+        names : Iterable[str],
+        root  : Path,
+        *,
+        tag   : str | None = None
+    ) -> set[Pack]:
+        """
+        Count data files across all layers of each pack. A SWOT base archive
+        can carry just records. Its manifest and passes must sit in the
+        directory the target release or working tree reads. One empty pass
+        or gauge file invalidates the entire pack.
+        """
+        from tidemark.sources.gauges.ranges  import Range
+        from tidemark.sources.services.tapes import Tape
+        from tidemark.sources.swot.origins   import Origins
+
+        products = {
+            Pack.SWOT_EXPERT        : "SWOT_L2_LR_SSH_Expert",
+            Pack.SWOT_L3_UNSMOOTHED : "SWOT_L3_LR_SSH_Unsmoothed",
+            Pack.SWOT_UNSMOOTHED    : "SWOT_L2_LR_SSH_Unsmoothed"
+        }
+        folders = Origins.collections if tag == "1.0.0" else Origins.levels
+        present = set()
+        invalid = set()
+        for name in names:
+            pack = Origins._owner(name)
+            if pack is None or pack in invalid:
+                continue
+            if (
+                name.startswith("gauges/")
+                and name.endswith(".parquet")
+                and not (root / name).stat().st_size
+            ):
+                invalid.add(pack)
+                continue
+            if pack in present and not pack.cycled:
+                continue
+            path = Path(name)
+            if pack.cycled:
+                if (
+                    (path.suffix == ".nc" or path.name == "manifest.json")
+                    and folders.get(path.parent.as_posix()) != pack
+                ):
+                    invalid.add(pack)
+                    continue
+                if path.suffix != ".nc":
+                    continue
+                revision = (
+                    r"v[0-9]+(?:[.][0-9]+)+"
+                    if pack is Pack.SWOT_L3_UNSMOOTHED
+                    else r"[A-Z0-9]{4}_[0-9]{2}"
+                )
+                stamp = r"([0-9]{8}T[0-9]{6})"
+                match = fullmatch(
+                    products[pack] + r"_[0-9]{3}_[0-9]{3}_"
+                    + stamp + "_" + stamp + "_" + revision + r"[.]nc",
+                    path.name
+                )
+                if not match or not (root / path).stat().st_size:
+                    invalid.add(pack)
+                    continue
+                try:
+                    for instant in match.groups():
+                        datetime.strptime(instant, "%Y%m%dT%H%M%S")
+                except ValueError:
+                    invalid.add(pack)
+                    continue
+                present.add(pack)
+                continue
+            if pack is Pack.CATALOG:
+                if path != Path("gauges", "catalog", Tape.index):
+                    continue
+                tape = Tape(directory=(root / path).parent)
+                try:
+                    bodies = tape.files()[1:]
+                except (TypeError, ValueError):
+                    continue
+                usable = bool(bodies) and all(
+                    body.is_file(follow_symlinks=False) and body.stat().st_size
+                    for body in bodies
+                )
+            elif pack in {Pack.COOPS, Pack.ERDDAP, Pack.USGS}:
+                usable = (
+                    len(path.parts) == 3
+                    and path.suffix == ".parquet"
+                    and Store.owned(path, frozenset({path.parent.name}))
+                    and Range.from_path(path) is not None
+                )
+            else:
+                usable = path.suffix != ".json" and Store.owned(
+                    path,
+                    frozenset({path.parent.name})
+                )
+            if usable and (root / path).stat().st_size:
+                present.add(pack)
+        return present - invalid
+
     def seed[T](
         self,
         *,
@@ -526,8 +634,11 @@ class Pack(StrEnum):
                 root.mkdir(exist_ok=True, parents=True)
                 with TemporaryDirectory(dir=root, prefix=".seed-") as staging:
                     staged = Path(staging)
+                    tag    = release.tag if release is not None else None
                     for layer in layers:
-                        puller.unpack_layer(blobs[layer.title], staged)
+                        paths = puller.unpack_layer(blobs[layer.title], staged)
+                        self.validate_layer(layer, paths, staged, tag=tag)
+                    self.validate_inventory(staged, tag=tag)
                     taken = take(wanted, staged)
 
                 named = (
@@ -546,6 +657,7 @@ class Pack(StrEnum):
                 return None
 
             with release.unpacked(self, Store().root) as staged:
+                self.validate_inventory(staged, tag=release.tag)
                 taken = take(wanted, staged)
         except Unseeded as why:
             return Seeded(pack=self, why=str(why))
@@ -608,6 +720,47 @@ class Pack(StrEnum):
             for tar in [self.tar, *(Tar(cycle=cycle, pack=self) for cycle in cycles)]
             if tar.pieces(names)
         ]
+
+    def validate_inventory(self, root: Path, *, tag: str | None = None):
+        """
+        Require a data payload and reject files belonging to other packs.
+        """
+        files = [
+            path for path in root.rglob("*")
+            if not path.is_dir(follow_symlinks=False) and path.name != Credit.path
+        ]
+        if not files:
+            raise Unseeded(f"No files extracted for {self}")
+        for path in files:
+            if not path.is_file(follow_symlinks=False) or not self.owns(path, root):
+                raise Unseeded(f"Unexpected file for {self}: {path.relative_to(root)}")
+        names = (path.relative_to(root).as_posix() for path in files)
+        if self not in self.payloads(names, root, tag=tag):
+            raise Unseeded(f"No data extracted for {self}")
+
+    def validate_layer(
+        self,
+        layer : LayerDescriptor,
+        paths : list[Path],
+        root  : Path,
+        *,
+        tag   : str | None = None
+    ):
+        """
+        Check each segment separately. Only the base layer can contain
+        metadata alone, and the combined pack must still contain data.
+        """
+        if (
+            not paths
+            or len(paths) != layer.files
+            or any(not self.owns(path, root) for path in paths)
+            or (layer.segment is not None and self not in self.payloads(
+                (path.relative_to(root).as_posix() for path in paths),
+                root,
+                tag = tag
+            ))
+        ):
+            raise Unseeded(f"Incorrect extracted inventory for {layer.title}")
 
 
 class WrittenTar(
@@ -1827,14 +1980,17 @@ class Release(BaseModel, extra="ignore", frozen=True):
             with TemporaryDirectory(dir=cache, prefix=".download-") as landing:
                 downloaded = Path(landing, asset.name)
 
+                deadline = Deadline(TarPiece.deadline)
+
                 def save(response: Response):
 
                     with response, downloaded.open("wb") as sink:
-                        for chunk in response.iter_content(chunk_size=1024 * 1024):
+                        for chunk in deadline.chunks(response, 1024 * 1024):
                             if chunk:
                                 sink.write(chunk)
 
-                Fetched.answered(url, read=save, stream=True)
+                Fetched.answered(url, deadline=deadline, read=save, stream=True)
+                deadline.limit()
                 asset.check(Fingerprint.digest(downloaded))
                 chmod(downloaded, 0o444)
                 downloaded.replace(kept)
@@ -2058,6 +2214,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
             Unseeded: When the tar cannot be read, as `unpacked` sets out.
         """
         with self.unpacked(pack, root) as staged:
+            pack.validate_inventory(staged, tag=self.tag)
             self.placed(root, staged)
 
     def served(self, pack: Pack) -> int:
@@ -2338,10 +2495,19 @@ class TarPiece(RawIOBase):
             return
 
         self.kept.parent.mkdir(exist_ok=True, parents=True)
-        self.process = Release.streamed(asset, tag)
+        self.diagnostics  = bytearray()
+        self.expired      = Event()
+        self.process      = Release.streamed(asset, tag)
+        self.reader       = Thread(daemon=True, target=self.drain)
+        self.timer        = Timer(self.deadline, self.timeout)
+        self.timer.daemon = True
+        self.timer.start()
+        self.reader.start()
         self.source  = self.process.stdout
         self.landing = TemporaryDirectory(dir=self.kept.parent, prefix=".download-")
         self.written = Path(self.landing.name, asset.name).open("wb")
+
+    deadline: ClassVar[float] = 900
 
     def close(self):
         """
@@ -2353,14 +2519,24 @@ class TarPiece(RawIOBase):
                 self.source.close()
 
             if self.process is not None:
+                self.timer.cancel()
                 self.process.kill()
                 self.process.wait()
+                self.reader.join()
                 self.process.stderr.close()
             if self.written is not None:
                 self.written.close()
                 self.landing.cleanup()
 
         super().close()
+
+    def drain(self):
+        """
+        Consume stderr concurrently, retaining a bounded diagnostic tail.
+        """
+        while chunk := self.process.stderr.read(65536):
+            self.diagnostics.extend(chunk)
+            del self.diagnostics[:-65536]
 
     def end(self):
         """
@@ -2376,9 +2552,18 @@ class TarPiece(RawIOBase):
                       seed downloads it, and one a worktree's own cache
                       keeps named by its path and left in place.
         """
-        if self.process is not None and (status := self.process.wait()):
-            refused = Release.refusal(self.process.stderr.read().decode(), status)
-            raise Unseeded(f"{refused} downloading {self.asset.name}")
+        if self.process is not None:
+            status = self.process.wait()
+            self.timer.cancel()
+            self.reader.join()
+            if self.expired.is_set():
+                raise Unseeded(f"Timed out downloading {self.asset.name}")
+            if status:
+                refused = Release.refusal(
+                    self.diagnostics.decode(errors="replace"),
+                    status
+                )
+                raise Unseeded(f"{refused} downloading {self.asset.name}")
 
         try:
             self.asset.check(self.hashed.hexdigest())
@@ -2420,6 +2605,13 @@ class TarPiece(RawIOBase):
             self.end()
 
         return read
+
+    def timeout(self):
+        """
+        Interrupt a stalled stdout read as well as a stalled wait.
+        """
+        self.expired.set()
+        self.process.kill()
 
 
 class Seeded(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

@@ -562,10 +562,8 @@ class Coastline(Dated):
         Readies `data/coast/` for this request and writes `lines` as its
         cut, as `Store.replacing` sets out.
         """
-        Store().prepare(self.directory, self)
-
-        with Store.replacing(self.path) as partial:
-            lines.write_parquet(partial)
+        with Store.refresh(self.directory, self) as staged:
+            lines.write_parquet(staged / self.path.name)
 
 
 def angle(chords: ndarray) -> ndarray:

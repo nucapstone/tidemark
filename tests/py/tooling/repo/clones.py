@@ -19,13 +19,24 @@ SCRIPTS = get_path("scripts")
 
 
 def test_a_clone_of_a_checkout_carries_its_changes_and_untracked_files(
-    fp   : FakeProcess,
-    tree : TreeWriter
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    tree        : TreeWriter
 ):
     """
     Asserts that cloning a checkout lays its uncommitted changes over the
     clone through `git apply` and copies each untracked file into place.
     """
+    from tidemark.sources.storage       import atomic
+    from tidemark.sources.storage.store import Store
+
+    recovered = []
+    def recover(journal: Path):
+        assert Store.repository() in atomic.HELD.directories
+        assert not fp.calls
+        recovered.append(journal)
+
+    monkeypatch.setattr(atomic, "recover", recover)
     tree("notes/kept.txt", "untracked\n")
     fp.register(CLONE)
     fp.register(["git", "diff", "--binary", "HEAD"], stdout=b"diff --git a/x b/x\n")
@@ -36,6 +47,7 @@ def test_a_clone_of_a_checkout_carries_its_changes_and_untracked_files(
     )
 
     clone = Clone.checkout(Path("clone"))
+    assert recovered == [Store.cache("publications") / "pending.json"]
 
     assert (clone.path / "notes/kept.txt").read_text(encoding="utf-8") == "untracked\n"
     assert [call[1:3] for call in fp.calls] == [

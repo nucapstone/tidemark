@@ -13,7 +13,6 @@ from common.midas    import line
 from common.series   import pinned_through, saved, utc
 from common.services import erddap_readings, taped
 from hashlib         import sha256
-from os              import utime
 from pathlib         import Path
 from polars          import DataFrame, lit
 from pydantic_core   import from_json
@@ -248,7 +247,7 @@ def test_a_record_names_each_part_the_store_lacks_or_holds_in_other_bytes(
 
 
 @mark.parametrize("command", SWOT)
-@mark.usefixtures("data", "recorded")
+@mark.usefixtures("data", "recorded", "settled_files")
 def test_a_check_of_a_folder_settled_since_its_record_hashes_no_part(
     command     : Command,
     monkeypatch : MonkeyPatch
@@ -259,9 +258,6 @@ def test_a_check_of_a_folder_settled_since_its_record_hashes_no_part(
     hashing no part again.
     """
     subset, paths = parts(("a.nc", "b.nc"))
-
-    for path in paths:
-        utime(path, ns=(0, 10**18))
 
     kept   = Origins().kept(command, {subset: paths})
     hashed = []

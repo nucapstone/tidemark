@@ -4,20 +4,64 @@ beside the passes it lacks and what fetching them takes, which the command
 reads to ask before a large fetch and to fetch every file at once.
 """
 
-from collections.abc    import Callable, Collection, Iterator, Mapping, Sequence, Sized
+from collections.abc    import Callable, Collection, Iterator, Mapping, Sequence
 from concurrent.futures import Executor, FIRST_COMPLETED, wait
-from contextlib         import ExitStack
-from dataclasses        import dataclass
+from contextlib         import ExitStack, contextmanager
+from dataclasses        import dataclass, replace
 from datetime           import timedelta
 from more_itertools     import map_reduce
 from operator           import itemgetter
+from pathlib            import Path
 
 from tidemark.analysis.pipeline.config import Level
 from tidemark.site.identity.terminal   import Failure, Notice, Screen, Unit, documented
-from tidemark.sources.storage.store    import Replacement, Replacements
-from tidemark.sources.swot.aviso       import AvisoPass
-from tidemark.sources.swot.samples     import Samples
-from tidemark.sources.swot.schemas     import Granule, Named, Parts, Tally
+from tidemark.sources.storage.atomic   import inventory, mutation, refreshing
+from tidemark.sources.storage.store    import Replacement, Replacements, Source, Stamps, Store
+from tidemark.sources.swot.aviso       import AvisoPass, AvisoSubset, DerivedStamps
+from tidemark.sources.swot.samples     import Footer, Samples
+from tidemark.sources.swot.schemas     import Granule, Listing, Named, Parts, PassRevision, Tally
+
+
+class Incomplete(Exception):
+    """
+    Discard a partial refresh when there is an existing snapshot.
+    """
+
+
+@contextmanager
+def staging(table: Samples) -> Iterator[Path]:
+    """
+    Carry verified digests into the private copy. The directory exchange
+    preserves the copied files' inodes, so their stamps can move with them
+    after publication. A failed fetch leaves the live stamps alone.
+    """
+    live = Store().directory(Source.SWOT)
+    live.parent.mkdir(exist_ok=True, parents=True)
+    with mutation(live):
+        held = {
+            fetch.directory: Stamps.read(fetch.directory) for fetch in table.fetches
+        }
+        caches = {}
+        try:
+            with refreshing(live) as staged:
+                for directory, stamps in held.items():
+                    copy = staged / directory.relative_to(live)
+                    for cache in (Stamps, DerivedStamps):
+                        caches[cache.path(copy)] = cache.path(directory)
+                    verified = {
+                        path: (stamps.root[path.name].digest, path.stat())
+                        for path in copy.glob("*.nc")
+                        if path.is_file(follow_symlinks=False)
+                        and stamps.holds(path.name, (directory / path.name).lstat())
+                    }
+                    Stamps(frozendict()).stamped(copy, verified)
+                yield staged
+            for source, target in caches.items():
+                if source.is_file():
+                    source.replace(target)
+        finally:
+            for source in caches:
+                source.unlink(missing_ok=True)
 
 
 @dataclass(eq=False, frozen=True, kw_only=True)
@@ -33,7 +77,7 @@ class Planned:
     The listed passes the file's directory holds no part of yet.
     """
 
-    listing: Sized
+    listing: Listing | Sequence[Named]
     """
     Every pass the search or the catalog listed.
     """
@@ -52,6 +96,16 @@ class Planned:
     threads: int | None
     """
     The most requests in flight at once, or `None` for one for each pass.
+    """
+
+    before: frozenset[PassRevision] = frozenset()
+    """
+    Revisions present before listing began, which the source may have retired.
+    """
+
+    refresh: bool = False
+    """
+    Whether the caller requested fresh copies of matching passes.
     """
 
     @property
@@ -107,22 +161,16 @@ class Planned:
         return min(self.threads or len(self.absent), len(self.absent)) or 1
 
     @classmethod
-    def fetched(
+    def build(
         cls,
         cores   : Executor,
         planned : Sequence[Planned],
         shown   : Screen,
         table   : Samples
-    ) -> list[Failure]:
+    ) -> list[Tally | None]:
         """
-        Fetches every pass each of `planned` lacks at once, as `landed`
-        fetches them, under one bar on `shown`, once each plan is `readied`,
-        then records what each file replaced and brings the samples `table`
-        up to date for each file in turn, as `tallied` sets out.
-
-        Returns:
-            The failure of each file naming how many of its passes failed to
-            fetch.
+        Collect parts, revisions and derived tables within a single staged
+        tree.
         """
         held = {plan: plan.readied() for plan in planned}
 
@@ -142,18 +190,163 @@ class Planned:
         )
 
         return [
-            failure
-            for plan in planned
-            if (
-                failure := plan.tallied(
-                    cores,
-                    failed.get(plan, []),
-                    *held[plan],
-                    shown = shown,
-                    table = table
-                )
+            plan.tallied(
+                cores,
+                failed.get(plan, []),
+                *held[plan],
+                shown = shown,
+                table = table
             )
+            for plan in planned
         ]
+
+    @staticmethod
+    def current(planned: Sequence[Planned], table: Samples) -> list[Tally] | None:
+        """
+        Report an unchanged fetch without copying the pass tree. Check the
+        complete listing and all sample footers under the publication lock.
+        """
+        live = Store().directory(Source.SWOT)
+        if not live.is_dir(follow_symlinks=False) or any(
+            plan.absent or plan.refresh for plan in planned
+        ):
+            return None
+        with mutation(live):
+            folder = table.folder()
+            if not folder.is_symlink():
+                return None
+            before     = inventory(live)
+            sampling   = table.sampling
+            generation = Store.generation(folder, sampling.manifest)
+            if (
+                folder.readlink() != Path(generation.name)
+                or any(path != folder and path.is_symlink() for path in before)
+                or not Store.matches(folder, sampling)
+            ):
+                return None
+            for plan in planned:
+                subset = plan.subset
+                listed = {found.name for found in plan.listing}
+                if (
+                    not listed
+                    or {path.name for path in subset.passes} != listed
+                    or subset.absent(plan.listing)
+                    or (
+                        isinstance(subset, AvisoSubset)
+                        and subset.underived(table.coastline)
+                    )
+                ):
+                    return None
+
+            remaining = set(table.tables)
+            rows      = {}
+            for fetch in table.fetches:
+                for path, stamp in fetch.stamps.items():
+                    file = table.table(path)
+                    if file not in remaining:
+                        return None
+                    footer = Footer.read(file)
+                    if not footer or not footer.records(stamp):
+                        return None
+                    remaining.remove(file)
+                    rows[path] = footer.rows
+            if remaining:
+                return None
+            tallies = [
+                Tally.counted(
+                    absent   = (),
+                    failed   = (),
+                    fetched  = (),
+                    folder   = folder,
+                    listing  = plan.listing,
+                    replaced = (),
+                    rows     = rows,
+                    subset   = plan.subset
+                )
+                for plan in planned
+            ]
+            return tallies if before == inventory(live) else None
+
+    @classmethod
+    def fetched(
+        cls,
+        cores   : Executor,
+        planned : Sequence[Planned],
+        shown   : Screen,
+        table   : Samples
+    ) -> list[Failure]:
+        """
+        Fetches every pass each of `planned` lacks at once, as `landed`
+        fetches them, under one bar on `shown`, once each plan is `readied`,
+        then records what each file replaced and brings the samples `table`
+        up to date for each file in turn, as `tallied` sets out.
+
+        Returns:
+            The failure of each file naming how many of its passes failed to
+            fetch.
+        """
+        if not planned:
+            return []
+        if tallies := cls.current(planned, table):
+            cls.finish(planned, shown, tallies)
+            return []
+        try:
+            with staging(table) as staged:
+                def candidate(parts: Parts) -> Parts:
+                    """
+                    Route worker reads and writes to this invocation's
+                    private tree.
+                    """
+                    copy       = parts.model_copy()
+                    copy._root = staged
+                    return copy
+
+                plans = []
+                for plan in planned:
+                    subset   = candidate(plan.subset)
+                    absent   = subset.absent(plan.listing, refresh=plan.refresh)
+                    approved = {found.name for found in plan.absent}
+                    if any(found.name not in approved for found in absent):
+                        failures = [plan.unfetched()]
+                        raise Incomplete
+                    plans.append(replace(plan, absent=absent, subset=subset))
+                working = table.model_copy(
+                    update = {
+                        name: candidate(getattr(table, name)) for name in (
+                            "expert", "unsmoothed", "level3"
+                        )
+                    }
+                )
+                tallies  = cls.build(cores, plans, shown, working)
+                failures = [
+                    plan.unfetched(tally.failed if tally else len(plan.absent))
+                    for plan, tally in zip(planned, tallies, strict=True)
+                    if tally is None or tally.failed
+                ]
+                if failures and any(plan.subset.directory.exists() for plan in planned):
+                    raise Incomplete
+        except Incomplete:
+            return failures
+
+        cls.finish(planned, shown, tallies)
+        return failures
+
+    @staticmethod
+    def finish(
+        planned : Sequence[Planned],
+        shown   : Screen,
+        tallies : Sequence[Tally | None]
+    ):
+        """
+        Show the counts of every file available after the fetch.
+        """
+        for plan, tally in zip(planned, tallies, strict=True):
+            if tally:
+                shown.closed(
+                    sheet = tally.ledger,
+                    where = plan.subset.directory,
+                    word  = "Fetched"
+                )
 
     @staticmethod
     def landed(
@@ -241,33 +434,36 @@ class Planned:
         *,
         shown   : Screen,
         table   : Samples
-    ) -> Failure | None:
+    ) -> Tally | None:
         """
         Records each pass that landed in place of a part its source revised,
-        as `revised` names them, among the directory's `Replacements`, and
-        removes each part the listing no longer names. It then brings the
-        samples `table` up to date with the parts every fetch's directory
-        holds on the worker processes `cores` holds, as `Samples.update`
-        sets out, under a bar on `shown`, and closes on the file's ledger,
-        counting the passes that `failed` to fetch, and as new each that
-        landed where `holding` held no part of its pass.
+        as `revised` names them, among the directory's `Replacements`,
+        and removes superseded and retired parts. It then updates the
+        samples `table` from the remaining parts on `cores` through
+        `Samples.update`.
 
         Returns:
-            The failure naming how many passes failed to fetch, or `None`
-            where every pass fetched.
+            Counts to report after publication, or `None` for no passes.
         """
         subset   = self.subset
         landed   = [found for found in self.absent if found not in failed]
         replaced = [revised[found.name] for found in landed if found.name in revised]
 
         Replacements.record(subset.directory, replaced)
-        subset.prune(self.listing)
+        subset.prune(self.listing, before=self.before)
 
         if not subset.passes:
-            return self.unfetched(len(self.absent))
+            return None
+
+        if (
+            isinstance(subset, AvisoSubset)
+            and (parts := subset.underived(table.coastline))
+        ):
+            with shown.waiting("Deriving"):
+                subset.derive(table.coastline, cores, parts)
 
         with shown.waiting("Staging"):
-            tally = Tally.counted(
+            return Tally.counted(
                 absent  = self.absent,
                 failed  = failed,
                 fetched = [
@@ -282,19 +478,18 @@ class Planned:
                 subset   = subset
             )
 
-        shown.closed(sheet=tally.ledger, where=subset.directory, word="Fetched")
-
-        return self.unfetched(tally.failed) if tally.failed else None
-
-    def unfetched(self, passes: int) -> Failure:
+    def unfetched(self, passes: int | None = None) -> Failure:
         """
-        Writes the failure the fetch closes on where `passes` of the file's
-        passes failed to fetch, which a fetch of the file's level requests
-        again.
+        Report the failed downloads or a change that invalidated the plan
+        before downloading began.
         """
         return Failure(
             item    = self.subset.kind,
             link    = documented("reproduce/commands#tidemark-fetch-swot"),
-            problem = f"{Unit.PASS.amount(passes)} failed to fetch",
-            remedy  = f"mise run data:fetch:swot {self.level}"
+            problem = (
+                "stored passes changed after listing"
+                if passes is None
+                else f"{Unit.PASS.amount(passes)} failed to fetch"
+            ),
+            remedy = f"mise run data:fetch:swot {self.level}"
         )

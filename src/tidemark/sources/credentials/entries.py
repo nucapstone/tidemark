@@ -7,13 +7,20 @@ the file as it was.
 from collections.abc  import Iterator
 from contextlib       import contextmanager
 from earthaccess.auth import netrc_path
+from fcntl            import LOCK_EX, flock
 from netrc            import NetrcParseError, netrc
+from os               import O_DIRECTORY, O_NOFOLLOW, O_NONBLOCK, O_RDONLY, close, fchmod, fdopen, fstat, fsync, getuid
+from os               import open as os_open
+from os.path          import samestat
 from pathlib          import Path
 from pydantic         import BaseModel, Field
 from re               import DOTALL, compile, sub
+from stat             import S_IMODE, S_ISREG
+from tempfile         import NamedTemporaryFile
 from typing           import Self
 
 from tidemark.sources.credentials.exceptions import Unsaved
+from tidemark.sources.storage.atomic         import exchange
 
 
 class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -36,7 +43,7 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     """
 
     @staticmethod
-    def entries(text: str) -> Iterator[tuple[str, slice]]:
+    def entries(text: str, comments: list[slice] | None = None) -> Iterator[tuple[str, slice]]:
         """
         Reads `text`, which `netrc` reads without an error, the way `netrc`
         reads it, yielding the machine each entry names beside the span from
@@ -47,12 +54,13 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         it, and a macro runs to the first empty line after its name. A token
         opening on `#` where a keyword belongs is passed over, along with
         the rest of its line where it sits on the line `netrc` last read
-        from, inside an entry or as a bare `#` outside one.
+        from, inside an entry or as a bare `#` outside one. Keep a comment
+        only when the rest of its line holds no fields for `netrc` to read.
         """
         name, start, end, after = None, 0, 0, 0
 
         while token := NetrcToken.read(text, after):
-            alone, after = "\n" in text[after : token.start], token.after
+            crossed, after = "\n" in text[after : token.after], token.after
 
             if token.word in {"default", "macdef", "machine"} and name is not None:
                 yield name, slice(start, end)
@@ -73,8 +81,14 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
 
                     if token.word == "machine":
                         name, start = value.word, token.start
-                case _ if not alone and (name is not None or token.word == "#"):
-                    after = text.find("\n", token.stop) + 1 or len(text)
+                case _ if token.word.startswith("#"):
+                    line_end = text.find("\n", token.stop) + 1 or len(text)
+                    if not crossed and (name is not None or token.word == "#"):
+                        after = line_end
+                    if comments is not None and not text[after:line_end].strip():
+                        line  = text.rfind("\n", 0, token.start) + 1
+                        first = token.start if text[line:token.start].strip() else line
+                        comments.append(slice(first, line_end))
 
         if name is not None:
             yield name, slice(start, end)
@@ -98,24 +112,6 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
             return None
 
         return login, password
-
-    @contextmanager
-    def kept(self) -> Iterator[None]:
-        """
-        Puts the file back as it was before the block wherever the block
-        raises `Unsaved`, removing it where it was not there before.
-        """
-        before = self.path.read_bytes() if self.path.exists() else None
-
-        try:
-            yield
-        except Unsaved:
-            if before is None:
-                self.path.unlink(missing_ok=True)
-            else:
-                self.path.write_bytes(before)
-
-            raise
 
     def remembered(self, host: str) -> str:
         """
@@ -145,36 +141,40 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
             Unsaved: When the file as written no longer parses, or reads any
                      other entry or macro differently, as a comment whose
                      words `netrc` reads as keywords after the saved entry
-                     can, which puts the file back as it was.
+                     can. The original stays in place on failure.
         """
-        with self.kept():
-            self.path.touch(mode=0o600)
-            self.path.chmod(0o600)  # `touch` sets the mode on creation alone.
+        with self.updating(host, login, password):
+            pass
 
-            held  = netrc(self.path)
-            text  = self.path.read_text(encoding="utf-8", newline="")
-            entry = f"machine {host}\n\tlogin {login}\n\tpassword {password}"
-            spans = dict(self.entries(text))
+    def snapshot(
+        self,
+        *,
+        private: bool = False
+    ) -> tuple[bytes, tuple[int, ...] | None]:
+        """
+        Read a private regular file without following a link or opening a
+        FIFO for blocking I/O.
+        """
+        try:
+            descriptor = os_open(self.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+        except FileNotFoundError:
+            return b"", None
+        except OSError as error:
+            raise Unsaved from error
 
-            if host in spans:
-                text = text[: spans[host].start] + entry + text[spans[host].stop :]
-            else:
-                at        = spans["default"].start if "default" in spans else len(text)
-                separator = "\n" if at and text[at - 1] != "\n" else ""
-                text      = f"{text[:at]}{separator}{entry}\n{text[at:]}"
-
-            self.path.write_text(text, encoding="utf-8", newline="")
-
-            try:
-                saved = netrc(self.path)
-            except NetrcParseError as error:
-                raise Unsaved from error
-
+        with fdopen(descriptor, "rb") as stream:
+            info = fstat(descriptor)
             if (
-                saved.macros != held.macros
-                or saved.hosts | {host: None} != held.hosts | {host: None}
+                not S_ISREG(info.st_mode)
+                or info.st_nlink != 1
+                or info.st_uid   != getuid()
+                or (private and S_IMODE(info.st_mode) != 0o600)
             ):
                 raise Unsaved
+            return stream.read(), (
+                info.st_dev, info.st_ino, info.st_ctime_ns,
+                info.st_mtime_ns, info.st_mode
+            )
 
     @staticmethod
     def unparsed(error: NetrcParseError) -> str:
@@ -186,6 +186,144 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
             f"{error.filename} does not parse at line {error.lineno}, so correct or "
             "remove that file"
         )
+
+    @contextmanager
+    def updating(self, host: str, login: str, password: str) -> Iterator[Path]:
+        """
+        Verify the candidate while the parent directory stays locked across
+        replacement.
+        """
+        for field in (host, login, password):
+            if (
+                not field
+                or not field.isprintable()
+                or any(c.isspace() or c in '\\"' for c in field)
+            ):
+                raise Unsaved
+        if host == "default":
+            raise Unsaved
+
+        parent = os_open(self.path.parent, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+        try:
+            flock(parent, LOCK_EX)
+            before = self.snapshot()
+            text   = before[0].decode("utf-8")
+            with NamedTemporaryFile(
+                delete = False,
+                dir    = self.path.parent,
+                prefix = f"{self.path.name}."
+            ) as stream:
+                staged  = type(self)(path=Path(stream.name))
+                discard = True
+                try:
+                    fchmod(stream.fileno(), 0o600)
+                    # Parse the captured bytes even if an editor changes the source.
+                    if stream.write(before[0]) != len(before[0]):
+                        raise Unsaved
+                    stream.flush()
+                    try:
+                        held = netrc(staged.path)
+                    except NetrcParseError as error:
+                        error.filename = self.path
+                        raise
+                    entry = f"machine {host}\n\tlogin {login}\n\tpassword {password}"
+                    comments: list[slice] = []
+                    spans                 = dict(self.entries(text, comments))
+                    if host in spans:
+                        span = spans[host]
+                        kept = "".join(
+                            text[item].removesuffix("\n") + "\n" for item in comments
+                            if span.start < item.start < span.stop
+                        )
+                        text = text[:span.start] + entry.replace(
+                            "\n",
+                            "\n" + kept,
+                            1
+                        ) + text[span.stop:]
+                    else:
+                        at = spans["default"].start if "default" in spans else len(text)
+                        separator = "\n" if at and text[at-1] != "\n" else ""
+                        text      = f"{text[:at]}{separator}{entry}\n{text[at:]}"
+
+                    data = text.encode()
+                    stream.seek(0)
+                    stream.truncate()
+                    if stream.write(data) != len(data):
+                        raise Unsaved
+                    stream.flush()
+                    fsync(stream.fileno())
+                    inode = fstat(stream.fileno())
+                    stream.close()
+                    candidate = staged.snapshot(private=True)
+                    try:
+                        saved = netrc(staged.path)
+                    except NetrcParseError as error:
+                        raise Unsaved from error
+                    if (
+                        candidate[0]        != data
+                        or candidate[1][:2] != (inode.st_dev, inode.st_ino)
+                        or saved.macros     != held.macros
+                        or saved.hosts != held.hosts | {host: (login, "", password)}
+                    ):
+                        raise Unsaved
+
+                    yield staged.path
+
+                    if (
+                        staged.snapshot(private=True) != candidate
+                        or self.snapshot()            != before
+                        or not samestat(self.path.parent.lstat(), fstat(parent))
+                    ):
+                        raise Unsaved
+                    if before[1] is None:
+                        try:
+                            self.path.hardlink_to(staged.path)
+                        except FileExistsError as error:
+                            raise Unsaved from error
+                    else:
+                        def unchanged() -> bool:
+                            """
+                            Exchange changes ctime even when the bytes,
+                            mode, modification time, and inode remain
+                            intact.
+                            """
+                            content, stamp = staged.snapshot(private=True)
+                            return (
+                                content           == candidate[0]
+                                and stamp     is not None
+                                and stamp[:2]     == candidate[1][:2]
+                                and stamp[3:]     == candidate[1][3:]
+                            )
+
+                        discard = False
+                        try:
+                            exchange(self.path, staged.path)
+                        except OSError:
+                            discard = unchanged()
+                            raise
+                        try:
+                            data, identity = staged.snapshot()
+                            if (
+                                data            != before[0]
+                                or identity     is None
+                                or identity[:2] != before[1][:2]
+                                or identity[3:] != before[1][3:]
+                            ):
+                                raise Unsaved
+                        except BaseException:
+                            if self.path.exists(follow_symlinks=False) and samestat(
+                                self.path.lstat(),
+                                inode
+                            ):
+                                exchange(self.path, staged.path)
+                                discard = unchanged()
+                            raise
+                        discard = True
+                finally:
+                    if discard:
+                        staged.path.unlink(missing_ok=True)
+        finally:
+            close(parent)
 
 
 class NetrcToken(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

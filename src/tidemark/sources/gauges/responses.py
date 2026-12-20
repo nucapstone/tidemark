@@ -104,8 +104,8 @@ class Responses(Request):
         ) as tape:
             yield tape
 
-        Store.prepare(self.directory, self)
-        tape.write()
+        with Store.refresh(self.directory, self) as staged:
+            tape.model_copy(update={"directory": staged}).store()
 
     @contextmanager
     def replaying(self) -> Iterator[Tape]:
@@ -146,14 +146,8 @@ class Responses(Request):
         if not Store.matches(unpacked, self):
             return 0
 
-        Store.prepare(self.directory, self)
-
-        for stale in Tape.played(self.directory).files():
-            stale.unlink()
-
         carried = Tape.played(unpacked)
-
-        for path in carried.files():
-            path.replace(self.directory / path.name)
-
+        if (unpacked / Tape.index).is_file():
+            with Store.refresh(self.directory, self) as staged:
+                carried.model_copy(update={"directory": staged}).store()
         return len(carried.kinds)

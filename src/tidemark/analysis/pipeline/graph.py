@@ -188,9 +188,8 @@ class Graph(BaseModel, extra="forbid"):
         through Hamilton's own configuration, so a step reads the whole
         `PipelineConfig` under one name. Building the driver opens the
         metadata store, so it is built once and reused. Hamilton's store
-        closes only the connection of the thread that frees it, so the
-        connection the store opened here is closed once the driver is
-        released, whichever thread releases it.
+        closes the releasing thread's connection. Each other thread retains
+        its own connection until it opens another store or exits.
         """
         logger.debug(
             "Building the graph over {} against the cache at {}",
@@ -207,11 +206,15 @@ class Graph(BaseModel, extra="forbid"):
                 ),
                 *self.adapters
             )
-            .with_materializers(*self.saved.values())
+            .with_materializers(
+                *self.savers(
+                    self.recorder.run_directory if self.recorded else Path()
+                ).values()
+            )
             .build()
         )
-        finalize(driver, driver.cache.metadata_store.connection.close)
 
+        finalize(self, driver.cache.metadata_store._close_connection)
         return driver
 
     @property
@@ -336,17 +339,7 @@ class Graph(BaseModel, extra="forbid"):
         Hamilton builds `to.parquet` from, given `Legible` as its one
         writer.
         """
-        steps = {step.name: step for step in self.shape}
-
-        return {
-            name: partial_materializer([Legible])(
-                dependencies = [name],
-                file         = f"{name}.parquet",
-                id           = f"{name}_saved"
-            )
-            for name, step in steps.items()
-            if self.recorded and step.kind == "table" and self.derived(step, steps)
-        }
+        return self.savers(Path())
 
     @property
     def shape(self) -> list[DeclaredStep]:
@@ -563,6 +556,23 @@ class Graph(BaseModel, extra="forbid"):
         a saver.
         """
         return {self.owners[node] for node in nodes if node in self.owners}
+
+    def savers(self, directory: Path) -> dict[str, MaterializerFactory]:
+        """
+        Bind output paths only when building a run, keeping graph inspection
+        read-only.
+        """
+        steps = {step.name: step for step in self.shape}
+
+        return {
+            name: partial_materializer([Legible])(
+                dependencies = [name],
+                file         = str(directory / f"{name}.parquet"),
+                id           = f"{name}_saved"
+            )
+            for name, step in steps.items()
+            if self.recorded and step.kind == "table" and self.derived(step, steps)
+        }
 
     def unknown(self, *wanted: str) -> list[str]:
         """

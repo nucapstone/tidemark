@@ -353,7 +353,13 @@ class GomofsNowcasts(Request):
             Truncated: When an answer still ends short of its data once
                        `Fetched.patience` stops sending it again.
         """
-        Store.prepare(self.directory, self)
+        with Store.refresh(self.directory, self) as staged:
+            return self.model_copy(update={"directory": staged}).fill(looks)
+
+    def fill(self, looks: LookFrame) -> int:
+        """
+        Fill the staged grid and hours.
+        """
         seen    = looks.filter(col("seen"))
         times   = seen.filter(col(KEY) == self.station)["time"]
         lacking = [hour for hour in self.wanted(times) if not self.path(hour).is_file()]

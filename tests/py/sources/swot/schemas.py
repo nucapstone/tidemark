@@ -37,7 +37,7 @@ from tidemark.analysis.pipeline.config import Level, PipelineConfig, Quality, Va
 from tidemark.site.identity.terminal   import Item
 from tidemark.sources.services.schemas import Fetched
 from tidemark.sources.storage.releases import Pack, Release, Seeded
-from tidemark.sources.storage.store    import Evidence, Replacement, Replacements, Store
+from tidemark.sources.storage.store    import Evidence, Fingerprint, Replacement, Replacements, Store
 from tidemark.sources.swot             import schemas
 from tidemark.sources.swot.aviso       import AvisoSubset
 from tidemark.sources.swot.exceptions  import Unattributed, Unserved
@@ -823,6 +823,11 @@ def test_the_listing_keeps_the_file_to_read_for_each_pass(
     (granule,)   = Listing.searched(subset)
 
     assert (granule.crid, granule.counter) == kept
+    for entry in search.found:
+        (subset.directory / Granule.model_validate(entry).name).touch()
+    assert subset.holding == {
+        (granule.cycle_number, granule.pass_number): subset.directory / granule.name
+    }
 
 
 def test_a_grouped_pass_slices_each_group_ahead_of_its_variables(
@@ -976,6 +981,26 @@ def test_a_pass_with_no_sample_within_reach_is_kept_empty(granules: list[Granule
     assert subset.read(part).height == 0
 
 
+def test_a_named_release_restores_the_exact_revision_beside_a_newer_one(
+    subset   : Subset,
+    tmp_path : Path
+):
+    """
+    The schedule needs revision 01 even when a refresh has installed 02.
+    """
+    (pinned,) = listed(7, cycle_number=13)
+    newer     = pinned.name.replace("_01.nc", "_02.nc")
+    subset.prepare()
+    (subset.directory / newer).write_bytes(b"newer")
+    staged = tmp_path / "staged"
+    Store.prepare(staged, subset)
+    (staged / pinned.name).write_bytes(b"pinned")
+
+    assert subset.taken(staged) == 1
+    assert (subset.directory / newer).read_bytes() == b"newer"
+    assert (subset.directory / pinned.name).read_bytes() == b"pinned"
+
+
 def test_a_part_kept_before_it_carried_an_attribute_names_its_age_and_the_fetch(
     archive  : Archive,
     granules : list[Granule],
@@ -1125,6 +1150,14 @@ def test_a_pass_whose_newer_file_revises_its_part_is_recorded_before_the_fetch(
             revised  = newer.name
         )
     }
+
+
+    for tick in (1, 2):
+        time_machine.move_to(datetime(2025, 6, 10, 13, 45, 0, tick, UTC), tick=False)
+        Replacements.record(subset.directory, subset.revised([newer]).values())
+    assert [item.fetched.microsecond for item in Replacements.read(
+        subset.directory
+    )] == [1, 2]
 
 
 def test_a_pass_with_no_address_downloads_whole_beside_the_served_ones(
@@ -1300,6 +1333,41 @@ def test_a_tally_lists_what_a_fetch_did_as_its_ledger(
     ]
 
 
+@mark.usefixtures("settled_files")
+def test_a_same_size_replacement_invalidates_only_its_own_stamp(
+    granules    : list[Granule],
+    monkeypatch : MonkeyPatch,
+    subset      : Subset
+):
+    """
+    Listing reads no stamped pass. A replacement with the same name, size,
+    and modification time survives retirement and alone needs hashing.
+    """
+    from os import utime
+
+    for granule in granules:
+        path = subset.directory / granule.name
+        path.write_bytes(b"first")
+        utime(path, (1, 1))
+
+    assert len(subset.revisions) == len(granules)
+    digest = Mock(wraps=Fingerprint.digest)
+    monkeypatch.setattr(Fingerprint, "digest", staticmethod(digest))
+    before = subset.revisions
+    assert len(before) == len(granules)
+    digest.assert_not_called()
+
+    live = subset.directory / granules[0].name
+    copy = live.with_suffix(".partial")
+    copy.write_bytes(b"later")
+    utime(copy, (1, 1))
+    copy.replace(live)
+    assert subset.prune(granules[2:], before=before) == 1
+    digest.assert_called_once_with(live)
+    assert live.read_bytes() == b"later"
+    assert subset.passes == [live, subset.directory / granules[2].name]
+
+
 def test_a_scan_of_a_pass_far_from_every_gauge_reads_its_middle_pixels_alone(
     subset: Subset
 ):
@@ -1392,6 +1460,87 @@ def test_a_seed_from_a_tar_holding_no_manifest_moves_nothing(
     assert subset.absent(granules) == granules
 
 
+def test_a_seed_still_allows_retirement_of_an_unchanged_pass(
+    granules : list[Granule],
+    subset   : Subset,
+    tmp_path : Path
+):
+    """
+    Seeding copies the unlisted pass into a new file with the same bytes.
+    """
+    retired = subset.directory / granules[0].name
+    retired.write_bytes(b"retired")
+    before  = subset.revisions
+    listing = granules[1:2]
+    staged  = tmp_path / "staged" / "swot" / "l2" / "expert"
+    staged.mkdir(parents=True)
+    Store.manifest(staged).write_text(subset.manifest)
+    (staged / granules[1].name).write_bytes(b"release")
+
+    assert len(before) == 1
+    assert subset.seed(listing, tmp_path / "staged") == 1
+    assert retired.read_bytes() == b"retired"
+    assert subset.prune(listing, before=before) == 1
+    assert subset.passes == [subset.directory / granules[1].name]
+
+
+@mark.parametrize("changed", [True, False])
+def test_a_delayed_seed_rechecks_the_live_request_and_parts(
+    changed  : bool,
+    granules : list[Granule],
+    subset   : Subset,
+    tmp_path : Path
+):
+    """
+    A refresh after listing can change the request or fill the missing pass.
+    """
+    absent = subset.absent(granules[:1])
+    staged = tmp_path / "staged" / "swot" / "l2" / "expert"
+    staged.mkdir(parents=True)
+    Store.manifest(staged).write_text(subset.manifest)
+    (staged / absent[0].name).write_bytes(b"release")
+    Store.prepare(subset.directory, subset)
+    live = subset.directory / absent[0].name
+    live.write_bytes(b"newer")
+    if changed:
+        Store.manifest(subset.directory).write_text("{}")
+    assert subset.seed(absent, tmp_path / "staged") == 0
+    assert live.read_bytes() == b"newer"
+    assert Store.matches(subset.directory, subset) != changed
+
+
+@mark.parametrize("changed", [False, True])
+def test_a_named_release_restores_only_an_unchanged_directory(
+    changed     : bool,
+    granules    : list[Granule],
+    monkeypatch : MonkeyPatch,
+    subset      : Subset,
+    tmp_path    : Path
+):
+    """
+    A chosen release can replace an older request but never a later refresh.
+    """
+    staged = tmp_path / "staged" / "swot" / "l2" / "expert"
+    staged.mkdir(parents=True)
+    Store.manifest(staged).write_text(subset.manifest)
+    (staged / granules[0].name).write_bytes(b"release")
+    subset.directory.mkdir(exist_ok=True, parents=True)
+    Store.manifest(subset.directory).write_text("{}")
+    live = subset.directory / granules[0].name
+
+    def download(self: Pack, *, take: Callable, **kwargs: object) -> Seeded:
+
+        if changed:
+            Store.manifest(subset.directory).write_text(subset.manifest)
+            live.write_bytes(b"newer")
+        return Seeded(pack=self, taken=take([subset], tmp_path / "staged"))
+
+    monkeypatch.setattr(Pack, "seed", download)
+    release = Release(tagName="1.4.0", publishedAt=datetime(2026, 1, 1, tzinfo=UTC))
+    assert subset.restored(release).taken == int(not changed)
+    assert live.read_bytes() == (b"newer" if changed else b"release")
+
+
 def test_a_seed_takes_no_part_the_listing_revises_and_records_the_releases_replacements(
     data        : Store,
     granules    : list[Granule],
@@ -1425,6 +1574,25 @@ def test_a_seed_takes_no_part_the_listing_revises_and_records_the_releases_repla
 
     assert subset.absent(granules) == [granules[1]]
     assert Replacements.read(subset.directory).root == [replaced]
+
+
+def test_a_stale_manifest_leaves_no_legacy_files_to_prune(
+    granules : list[Granule],
+    subset   : Subset
+):
+    """
+    An earlier request left a file whose name carries no cycle or pass.
+    """
+    Store.manifest(subset.directory).write_text("{}")
+    (subset.directory / "stale.nc").write_bytes(b"obsolete")
+    before = subset.revisions
+    subset.prepare()
+    fresh = subset.directory / granules[0].name
+    fresh.write_bytes(b"fresh")
+
+    assert not before
+    assert subset.prune(granules[:1], before=before) == 0
+    assert subset.passes == [fresh]
 
 
 def test_a_subset_packs_its_records_and_its_parts_alone(subset: Subset):

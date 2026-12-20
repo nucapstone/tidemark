@@ -17,6 +17,7 @@ from math           import cos, radians
 from more_itertools import consume
 from numpy          import arange, atleast_1d, column_stack, deg2rad, exp, flatnonzero, full, int64, loadtxt, ndarray
 from numpy          import repeat, tile, zeros
+from numpy.linalg   import norm
 from pathlib        import Path
 from polars         import DataFrame, Float64, Int64, String, col, read_parquet
 from pydantic       import BaseModel, InstanceOf
@@ -105,12 +106,22 @@ class Mesh(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         """
         return KDTree(self.points)
 
+    @cached_property
+    def radius(self) -> float:
+        """
+        Bound the distance from any point of an element to its center.
+        """
+        return norm(
+            self.points[self.corners] - self.centers.data[:, None],
+            axis = 2
+        ).max() * (1 + 4 * TOLERANCE)
+
     def at(self, latitude: ndarray, longitude: ndarray) -> ndarray:
         """
         Interpolates the complex constants linearly in the element holding
         each point, among the `CANDIDATES` elements whose centers lie
-        nearest it, or takes the nearest node's constants where none of them
-        holds it, as for a point on land or past the mesh's edge.
+        nearest it first, then all possible elements. Take the nearest node
+        where none holds it, as for a point on land or past the mesh's edge.
 
         Args:
             latitude: Degrees north of each point, or of the one point.
@@ -123,15 +134,17 @@ class Mesh(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         wanted = column_stack(
             [atleast_1d(longitude) * self.scale, atleast_1d(latitude)]
         )
-        weights  = zeros((len(wanted), 3))
-        nodes    = zeros((len(wanted), 3), dtype=int64)
-        found    = zeros(len(wanted), dtype=bool)
-        _, ranks = self.centers.query(wanted, k=min(CANDIDATES, len(self.corners)))
-
-        for rank in ranks.reshape(len(wanted), -1).T:
-            left                 = flatnonzero(~found)
-            corner               = self.corners[rank[left]]
-            first, second, third = (self.points[corner[:, each]] for each in range(3))
+        weights = zeros((len(wanted), 3))
+        nodes   = zeros((len(wanted), 3), dtype=int64)
+        found   = zeros(len(wanted), dtype=bool)
+        def consider(left: ndarray, rank: ndarray):
+            """
+            Ignore collapsed elements before dividing by signed area.
+            """
+            corner               = self.corners[rank]
+            first, second, third = self.points[corner].transpose(1, 0, 2)
+            area                 = turned(second - first, third - first)
+            valid                = area != 0
             point                = wanted[left]
             shares               = column_stack(
                 [
@@ -139,11 +152,28 @@ class Mesh(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
                     turned(third - point, first - point),
                     turned(first - point, second - point)
                 ]
-            ) / turned(second - first, third - first)[:, None]
+            )[valid] / area[valid, None]
             holds = (shares >= -TOLERANCE).all(axis=1)
-            rows  = left[holds]
+            rows  = left[valid][holds]
+            nodes[rows], weights[rows] = corner[valid][holds], shares[holds]
+            found[rows]                = True
 
-            nodes[rows], weights[rows], found[rows] = corner[holds], shares[holds], True
+        if len(self.corners) and len(wanted):
+            count    = min(CANDIDATES, len(self.corners))
+            _, ranks = self.centers.query(wanted, k=count)
+            for rank in ranks.reshape(len(wanted), count).T:
+                left = flatnonzero(~found)
+                if not len(left):
+                    break
+                consider(left, rank[left])
+
+            # A ball reaching the farthest vertex covers the entire triangle.
+            if count < len(self.corners):
+                left       = flatnonzero(~found)
+                candidates = self.centers.query_ball_point(wanted[left], self.radius)
+                for row, indices in zip(left, candidates, strict=True):
+                    if indices:
+                        consider(full(len(indices), row), indices)
 
         _, closest       = self.nearest.query(wanted[~found])
         nodes[~found, 0] = closest
@@ -412,15 +442,13 @@ class TidalDatabase(Download):
                 )
                 nodes, elements, values = self.cut(constants, mesh)
 
-        Store().prepare(self.directory, self)
-
-        for frame, path in (
-            (values, self.constants),
-            (elements, self.elements),
-            (nodes, self.path)
-        ):
-            with Store.replacing(path) as partial:
-                frame.write_parquet(partial)
+        with Store.refresh(self.directory, self) as staged:
+            for frame, path in (
+                (values, self.constants),
+                (elements, self.elements),
+                (nodes, self.path)
+            ):
+                frame.write_parquet(staged / path.name)
 
         return True
 

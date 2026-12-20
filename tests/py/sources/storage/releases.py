@@ -41,6 +41,8 @@ from tidemark.sources.swot.origins    import Origins
 
 pytestmark = mark.reads("pyproject.toml")
 
+MONTH = "20250101T000000Z--20250201T000000Z.parquet"
+
 
 @fixture
 def coops(tmp_path: Path) -> Path:
@@ -64,7 +66,7 @@ def station(tmp_path: Path) -> Path:
     station = tmp_path / "data" / "gauges" / "NWLON_8418150"
     station.mkdir(parents=True)
     (station / "manifest.json").write_text('{"station": "8418150"}\n', encoding="utf-8")
-    (station / "means.parquet").write_bytes(b"means")
+    (station / MONTH).write_bytes(b"levels")
 
     return station
 
@@ -243,6 +245,7 @@ def test_a_cache_keeps_each_pinned_file_under_its_digest_once(
     short.write_bytes(b"coo")
     assert pinned.missing(names) == names
 
+    (tmp_path / "packs" / "coops.tar.zst").chmod(0o444)
     pinned.cache(tmp_path / "packs")
 
     assert pinned.missing(names) == []
@@ -486,7 +489,7 @@ def test_unpacking_a_release_stages_its_tar_under_the_root_and_removes_it_after(
 
     assert (min(len(written), 2), unpacked, within, list(root.iterdir())) == (
         files,
-        ["gauges/NWLON_8418150/manifest.json", "gauges/NWLON_8418150/means.parquet"],
+        [f"gauges/NWLON_8418150/{MONTH}", "gauges/NWLON_8418150/manifest.json"],
         True,
         []
     )
@@ -860,6 +863,53 @@ def test_a_release_downloads_each_file_only_as_the_reader_takes_it(
     ]
 
 
+@mark.parametrize(
+    "pack, directory, filename",
+    [
+        (
+            Pack.SWOT_EXPERT, "swot/SWOT_L2_LR_SSH_D/Expert",
+            "SWOT_L2_LR_SSH_Expert_012_007_20250601T000000_20250601T005112_PIC2_01.nc"
+        ),
+        (
+            Pack.SWOT_UNSMOOTHED,
+            "swot/SWOT_L2_LR_SSH_D/Unsmoothed",
+            "SWOT_L2_LR_SSH_Unsmoothed_012_007_"
+            "20250601T000000_20250601T005112_PIC2_01.nc"
+        ),
+        (
+            Pack.SWOT_L3_UNSMOOTHED, "swot/SWOT_L3_LR_SSH/Unsmoothed",
+            "SWOT_L3_LR_SSH_Unsmoothed_012_007_20250601T000000_20250601T005112_v3.0.nc"
+        )
+    ]
+)
+def test_a_release_from_1_0_0_restores_the_original_swot_directory(
+    pack      : Pack,
+    directory : str,
+    filename  : str,
+    released  : Releasing,
+    tmp_path  : Path
+):
+    """
+    The original release stored each product under its collection name.
+    """
+    root = tmp_path / "root"
+    path = Path(directory, filename)
+    (root / path.parent).mkdir(parents=True)
+    (root / path).write_bytes(b"pass")
+    Store.manifest(root / path.parent).write_text("{}")
+    released(
+        others  = {pack: tarred(pack, root, directory=tmp_path / "tars", root=root)},
+        skipped = ("1.0.0",)
+    )
+    clone = tmp_path / "clone"
+    clone.mkdir()
+    Release.tagged("1.0.0").restored(pack, clone)
+    assert (clone / path).read_bytes() == b"pass"
+    assert Store.manifest(clone / path.parent).is_file()
+    assert not Pack.payloads([path.as_posix()], clone)
+    assert Pack.payloads([path.as_posix()], clone, tag="1.0.0") == {pack}
+
+
 def test_a_release_moves_every_file_of_its_tar_beneath_a_root_whatever_it_records(
     released : Releasing,
     tmp_path : Path
@@ -873,14 +923,14 @@ def test_a_release_moves_every_file_of_its_tar_beneath_a_root_whatever_it_record
     held = root / "gauges" / "noaa"
     held.mkdir(parents=True)
     Store.manifest(held).write_text('{"recorded": "by no code running"}')
-    (held / "month.parquet").write_bytes(b"month")
+    (held / MONTH).write_bytes(b"month")
     pack = Pack.COOPS
     released(
         carried = {pack: tarred(pack, root, directory=tmp_path / "tars", root=root)}
     )
     clone = tmp_path / "clone"
     (clone / "gauges" / "noaa").mkdir(parents=True)
-    (clone / "gauges" / "noaa" / "month.parquet").write_bytes(b"older")
+    (clone / "gauges" / "noaa" / MONTH).write_bytes(b"older")
 
     Release.tagged("0.4.0").restored(pack, clone)
 
@@ -888,8 +938,8 @@ def test_a_release_moves_every_file_of_its_tar_beneath_a_root_whatever_it_record
         path.relative_to(clone).as_posix() for path in clone.rglob(
             "*"
         ) if path.is_file()
-    ) == ["gauges/noaa/manifest.json", "gauges/noaa/month.parquet"]
-    assert (clone / "gauges" / "noaa" / "month.parquet").read_bytes() == b"month"
+    ) == [f"gauges/noaa/{MONTH}", "gauges/noaa/manifest.json"]
+    assert (clone / "gauges" / "noaa" / MONTH).read_bytes() == b"month"
     assert not [*clone.glob(".seed-*")]
 
 
@@ -1513,7 +1563,7 @@ def test_a_tar_holds_each_file_under_its_path_below_data_in_the_same_bytes_each_
     group of its own and with mode `0o644` whatever mode the file holds, so
     packing the same files again writes the same bytes.
     """
-    (station / "means.parquet").chmod(0o755)
+    (station / MONTH).chmod(0o755)
     (first,) = tarred(
         Pack.COOPS,
         station,
@@ -1538,8 +1588,8 @@ def test_a_tar_holds_each_file_under_its_path_below_data_in_the_same_bytes_each_
         ]
 
     assert entries == [
-        ("gauges/NWLON_8418150/manifest.json", 0, 0, "", 0o644),
-        ("gauges/NWLON_8418150/means.parquet", 0, 0, "", 0o644)
+        (f"gauges/NWLON_8418150/{MONTH}", 0, 0, "", 0o644),
+        ("gauges/NWLON_8418150/manifest.json", 0, 0, "", 0o644)
     ]
     assert first.read_bytes() == again.read_bytes()
 
@@ -1728,8 +1778,8 @@ def test_caching_a_pinned_file_leaves_a_worktree_copy_of_another_size(
 ):
     """
     Asserts that caching a pinned file a worktree's own cache keeps at
-    another size links the file into the shared cache and leaves the
-    worktree's copy as it was.
+    another size copies the writable file into the shared cache and leaves
+    the worktree's copy as it was.
     """
     (directory := tmp_path / "packs").mkdir()
     (directory / Pack.COOPS.asset).write_bytes(b"tar")
@@ -1742,10 +1792,11 @@ def test_caching_a_pinned_file_leaves_a_worktree_copy_of_another_size(
         parts = "0" * 64
     ).cache(directory)
 
-    assert (
-        (worktrees["shared"] / ("1" * 64)).stat().st_ino,
-        stale.read_bytes()
-    ) == ((directory / Pack.COOPS.asset).stat().st_ino, b"other")
+    cached = worktrees["shared"] / ("1" * 64)
+    assert not cached.samefile(directory / Pack.COOPS.asset)
+    assert cached.stat().st_mode & 0o777 == 0o444
+    assert cached.read_bytes() == b"tar"
+    assert stale.read_bytes() == b"other"
 
 
 @fixture
@@ -2392,7 +2443,7 @@ def test_unpacking_a_tar_closing_on_another_checksum_moves_nothing(
     station = tmp_path / "data" / "gauges" / "NWLON_8418150"
     station.mkdir(parents=True)
     # The tar ends within the first 128 KiB ZstdFile reads, short of its checksum.
-    (station / "means.parquet").write_bytes(default_rng(1).bytes(125_000))
+    (station / MONTH).write_bytes(default_rng(1).bytes(125_000))
     (tar,) = tarred(
         Pack.COOPS,
         station,
@@ -2482,7 +2533,7 @@ def test_unpacking_pieces_of_two_tars_moves_nothing(
     for seed in (1, 2):
         station = tmp_path / str(seed) / "data" / "gauges" / "NWLON_8418150"
         station.mkdir(parents=True)
-        (station / "means.parquet").write_bytes(default_rng(seed).bytes(40_000))
+        (station / MONTH).write_bytes(default_rng(seed).bytes(40_000))
         tars.append(
             _split_legacy(
                 tar = tarred(
@@ -2583,10 +2634,11 @@ def test_release_download_anonymous_caches_verifies_seals_and_refuses_mismatch(
             yield payload
 
     def fake_answered(
-        url    : str,
+        url      : str,
         *,
-        read   : Callable[[_Stream], object] | None = None,
-        stream : bool = False
+        deadline : object = None,
+        read     : Callable[[_Stream], object] | None = None,
+        stream   : bool = False
     ) -> object:
         nonlocal calls
         calls += 1
@@ -2612,10 +2664,11 @@ def test_release_download_anonymous_caches_verifies_seals_and_refuses_mismatch(
 
     # Transport error raises Unseeded.
     def _boom(
-        url    : str,
+        url      : str,
         *,
-        read   : Callable[[_Stream], object] | None = None,
-        stream : bool = False
+        deadline : object = None,
+        read     : Callable[[_Stream], object] | None = None,
+        stream   : bool = False
     ):
         raise RuntimeError("connection reset")
 

@@ -11,15 +11,61 @@ from contextlib               import contextmanager
 from functools                import cached_property
 from hamilton.caching         import fingerprinting
 from hamilton.caching.adapter import HamiltonCacheAdapter
+from hamilton.caching.stores.base   import ResultRetrievalError
 from hamilton.caching.stores.file   import FileResultStore
 from hamilton.caching.stores.memory import InMemoryMetadataStore
-from hashlib  import sha256
-from pathlib  import Path
-from polars   import DataFrame
-from tempfile import TemporaryDirectory
-from typing   import Any, Self
+from hamilton.caching.stores.sqlite import SQLiteMetadataStore
+from hashlib   import sha256
+from pathlib   import Path
+from polars    import DataFrame
+from sqlite3   import Connection
+from tempfile  import TemporaryDirectory
+from threading import local
+from typing    import Any, Self
+from weakref   import ref
 
-from tidemark.sources.storage.store import Fingerprint
+from tidemark.sources.storage.store import Fingerprint, Snapshot
+
+CONNECTIONS = local()
+
+
+class Metadata(SQLiteMetadataStore):
+    """
+    Hamilton creates one connection per thread with check_same_thread=False.
+    """
+
+    def _close_connection(self):
+        """
+        Release only the connection owned by the calling thread. A store may
+        be collected elsewhere while this thread still has work.
+        """
+        if hasattr(self._thread_local, "connection"):
+            connection = self._thread_local.connection
+            owners     = getattr(CONNECTIONS, "owners", [])
+            for owner in owners:
+                if owner.connection is connection:
+                    owner.close()
+                    owners.remove(owner)
+                    del self._thread_local.connection
+                    return
+            super()._close_connection()
+
+    def _get_connection(self) -> Connection:
+
+        if not hasattr(self._thread_local, "connection"):
+            connection = super()._get_connection()
+            try:
+                connection.execute("PRAGMA busy_timeout=5000")
+                if connection.execute("PRAGMA journal_mode=WAL").fetchone() != ("wal",):
+                    raise RuntimeError("Hamilton metadata requires SQLite WAL mode")
+                owners             = getattr(CONNECTIONS, "owners", [])
+                CONNECTIONS.owners = [
+                    owner for owner in owners if owner.store() is not None
+                ] + [OwnedConnection(connection, self)]
+            except BaseException:
+                self._close_connection()
+                raise
+        return self._thread_local.connection
 
 
 class StepCache(HamiltonCacheAdapter):
@@ -48,6 +94,9 @@ class StepCache(HamiltonCacheAdapter):
             settings: The keyword arguments Hamilton's adapter takes, such
                       as the cache's `path` and each behavior.
         """
+        if "path" in settings:
+            settings["metadata_store"] = Metadata(settings["path"])
+            settings["result_store"]   = VerifiedResults(settings["path"])
         super().__init__(**settings)
         self.modules = tuple(modules)
 
@@ -59,6 +108,26 @@ class StepCache(HamiltonCacheAdapter):
         adapter.
         """
         return Fingerprint.code(self.modules)
+
+    def _execute_node(self, *, node_kwargs: dict[str, Any], **settings: Any) -> Any:
+        """
+        Reject a changed input after the step reads it, before Hamilton
+        caches its result.
+        """
+        with self.reading(node_kwargs):
+            return super()._execute_node(node_kwargs=node_kwargs, **settings)
+
+    @staticmethod
+    @contextmanager
+    def reading(node_kwargs: dict[str, Any]) -> Iterator[None]:
+        """
+        Check snapshots after a successful read, preserving any step error.
+        """
+        yield
+        for value in node_kwargs.values():
+            for item in value if isinstance(value, (list, tuple)) else (value,):
+                if isinstance(item, Snapshot):
+                    item.verify()
 
     @classmethod
     @contextmanager
@@ -90,6 +159,38 @@ class StepCache(HamiltonCacheAdapter):
         own = super().version_code(node_name, run_id)
 
         return sha256(f"{own}{self.basis}".encode()).hexdigest()
+
+
+class VerifiedResults(FileResultStore):
+    """
+    Treat a mismatched result as a cache miss so Hamilton recomputes it.
+    """
+
+    def get(self, data_version: str) -> Any:
+        result = super().get(data_version)
+        if fingerprinting.hash_value(result) != data_version:
+            raise ResultRetrievalError(f"Cached result differs from {data_version}")
+        return result
+
+
+class OwnedConnection:
+    """
+    Close a thread-local connection on thread exit, even when the driver
+    survives.
+    """
+
+    def __del__(self):
+        self.close()
+
+    def __init__(self, connection: Connection, store: Metadata):
+        self.store      = ref(store)
+        self.connection = connection
+
+    def close(self):
+
+        if self.connection is not None:
+            self.connection.close()
+            self.connection = None
 
 
 @fingerprinting.hash_value.register(DataFrame)

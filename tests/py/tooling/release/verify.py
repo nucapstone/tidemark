@@ -180,12 +180,14 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
     `Accuracy`, and `Temperature`, computes `Findings` and `Schedule`, runs
     catalog/render checks, and batches `Samples.restaged`.
     """
-    from tidemark.analysis.matchup     import comparison, findings
-    from tidemark.analysis.network     import fitted as net_fitted
-    from tidemark.analysis.pipeline    import graph as graph_mod
-    from tidemark.analysis.temperature import fitted as temp_fitted
-    from tidemark.analysis.tides       import fitted as tide_fitted
-    from tidemark.sources.swot         import origins as origins_mod, samples as samples_mod, schedule as sched_mod
+    from tidemark.analysis.matchup      import comparison, findings
+    from tidemark.analysis.network      import fitted as net_fitted
+    from tidemark.analysis.pipeline     import graph as graph_mod
+    from tidemark.analysis.temperature  import fitted as temp_fitted
+    from tidemark.analysis.tides        import fitted as tide_fitted
+    from tidemark.sources.storage       import atomic
+    from tidemark.sources.storage.store import Store
+    from tidemark.sources.swot          import origins as origins_mod, samples as samples_mod, schedule as sched_mod
 
     overridden_calls = 0
 
@@ -224,6 +226,7 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
 
         @classmethod
         def shipped(cls) -> "FakeTable":
+            assert Store.repository() in atomic.HELD.directories
             return cls()
 
     fake_graph = MagicMock()
@@ -384,6 +387,19 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
     assert len(stopped_checks) == 3
     assert all(not c.passed for c in stopped_checks)
     assert any("compare input drifted" in line for line in stopped_checks[0].lines)
+
+    from pytest import raises
+
+    def publish(*args: object) -> dict:
+
+        with atomic.publication() as stage:
+            stage(tmp_path / "table.parquet").write_bytes(b"changed")
+        return {}
+
+    monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
+    fake_samples.restaged.side_effect = publish
+    with raises(RuntimeError, match="Tables changed"):
+        prove_in_process(tmp_path, cores_factory=lambda: nullcontext("cores"))
 
 
 def test_verify_additional_branches_size_mismatch_missing_role_and_failed_prove(
