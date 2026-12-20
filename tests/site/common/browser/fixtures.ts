@@ -1,6 +1,7 @@
 import { globSync } from 'node:fs'
 import path from 'node:path'
 
+import axe from 'axe-core'
 import { APPEARANCE_KEY } from 'vitepress/dist/client/shared.js'
 import { expect, inject, test as base, vi } from 'vitest'
 
@@ -70,4 +71,10 @@ export async function switchScheme(page: Page, dark: boolean) {
   if ((await toggle.attribute('aria-checked')) !== String(dark)) await toggle.click()
   await expect.poll(() => toggle.attribute('aria-checked')).toBe(String(dark))
   await expect.poll(page.locator('html.dark').count).toBe(Number(dark))
+}
+
+export async function audit(page: Page) {
+  expect(await page.evaluate(() => window.frames.length), 'axe runs without frame testing').toBe(0)
+  await page.script(axe.source)
+  return page.script<axe.Result[]>('axe.run(document, { iframes: false }).then(r => r.violations)')
 }

@@ -1,0 +1,241 @@
+/* Slide 3 of the 2.0 talk, one number read two ways: a blueprint cutaway of a pier in the page's
+   ink, each length in its hue (h apricot, d celadon, z ube), and a window from above. */
+
+@utility tk-measurement {
+  --tk-line : light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale));
+
+  & .tk-blue {
+    fill         : none;
+    stroke       : var(--tk-line);
+    stroke-width : 1;
+  }
+
+  & .tk-blue-minor { stroke-opacity: 0.07; }
+
+  & .tk-blue-major { stroke-opacity: 0.17; }
+
+  & .tk-line {
+    fill            : none;
+    stroke          : var(--tk-line);
+    stroke-linecap  : round;
+    stroke-linejoin : round;
+    stroke-width    : 2.4;
+  }
+
+  & .tk-line-thin { stroke-width: 1.4; stroke-opacity: 0.6; }
+
+  & .tk-line-datum { stroke-dasharray: 22 7 4 7; stroke-width: 2; }
+
+  & .tk-line-wood { stroke: light-dark(var(--tm-cashmere-deep), var(--tm-cashmere)); }
+
+  & .tk-line-surface { stroke-width: 2.6; }
+
+  & .tk-line-ext { stroke-width: 1.2; stroke-opacity: 0.7; }
+
+  & .tk-line-lead {
+    stroke-dasharray : 4 4;
+    stroke-width     : 1.6;
+  }
+
+  & .tk-label-wide { font-size: 26px; }
+
+  & .tk-ink-fill { fill: var(--tk-line); }
+
+  & .tk-wood { fill: light-dark(color-mix(in srgb, var(--tm-cashmere) 74%, var(--tm-ground-lift)), color-mix(in srgb, var(--tm-cashmere-ink) 62%, var(--tm-dark))); }
+
+  & .tk-wet { fill: light-dark(color-mix(in srgb, var(--tm-cashmere-ink) 72%, var(--tm-cashmere)), color-mix(in srgb, var(--tm-cashmere-deep) 82%, var(--tm-dark))); }
+
+  & .tk-growth { fill: light-dark(color-mix(in srgb, var(--tm-celadon-ink) 50%, var(--tm-cashmere-ink)), color-mix(in srgb, var(--tm-celadon-deep) 62%, var(--tm-cashmere-deep))); }
+
+  & .tk-water {
+    fill         : light-dark(color-mix(in srgb, var(--tm-toronto) 46%, var(--tm-ground-lift)), color-mix(in srgb, var(--tm-toronto) 34%, var(--tm-dark)));
+    fill-opacity : 0.62;
+  }
+
+  & .tk-gauge {
+    fill            : var(--tm-apricot);
+    stroke          : var(--tk-line);
+    stroke-linejoin : round;
+    stroke-width    : 1.8;
+  }
+
+  & .tk-light {
+    fill         : var(--tm-celadon);
+    stroke       : var(--tm-page);
+    stroke-width : 1;
+  }
+
+  & .tk-cone {
+    fill              : none;
+    stroke            : var(--tm-celadon);
+    stroke-dasharray  : 3 6;
+    stroke-linecap    : round;
+    stroke-opacity    : 0.45;
+    stroke-width      : 1.6;
+  }
+
+  & .tk-ping {
+    fill           : none;
+    stroke         : var(--tm-celadon);
+    stroke-linecap : round;
+    stroke-width   : 2.8;
+  }
+
+  & .tk-ripple {
+    fill         : none;
+    stroke       : var(--tm-celadon);
+    stroke-width : 2;
+  }
+
+  & .tk-dim {
+    fill           : none;
+    stroke-linecap : round;
+    stroke-width   : 2.6;
+  }
+
+  & .tk-dim-tick { stroke-width: 2; }
+
+  & .tk-stroke-h { stroke: var(--tm-apricot); }
+
+  & .tk-stroke-d { stroke: var(--tm-celadon); }
+
+  & .tk-stroke-z { stroke: var(--tm-ube); }
+
+  & .tk-fill-h { fill: var(--tm-apricot); }
+
+  & .tk-fill-d { fill: var(--tm-celadon); }
+
+  & .tk-fill-z { fill: var(--tm-ube); }
+
+  & .tk-letter-h { fill: var(--tm-apricot-text); }
+
+  & .tk-letter-d { fill: var(--tm-celadon-text); }
+
+  & .tk-letter-z { fill: var(--tm-ube-text); }
+
+  & .tk-letter-\+,
+  & .tk-letter-\= { fill: var(--tm-quiet); }
+
+  & .tk-dim-letter { font-size: 52px; }
+
+  & .tk-eq-letter { font-size: 112px; }
+
+  & .tk-win-letter { font-size: 40px; }
+
+  & .tk-beam {
+    fill         : var(--tk-line);
+    fill-opacity : 0.14;
+  }
+
+  & .tk-survey {
+    fill         : color-mix(in srgb, var(--tm-ube) 18%, var(--tm-page));
+    stroke       : var(--tm-ube);
+    stroke-width : 2.6;
+  }
+
+  & .tk-pip {
+    fill         : var(--tm-page);
+    stroke       : var(--tk-line);
+    stroke-width : 2.4;
+  }
+
+  & .tk-pip-met {
+    fill   : var(--tm-ube);
+    stroke : var(--tm-ube);
+  }
+
+  & .tk-band-z {
+    fill         : var(--tm-ube);
+    fill-opacity : 0.28;
+    stroke       : var(--tm-ube);
+    stroke-width : 2;
+  }
+
+  & .tk-win-shadow {
+    fill         : var(--tk-line);
+    fill-opacity : 0.13;
+  }
+
+  & .tk-win-page { fill: var(--tm-page); }
+
+  & .tk-win-sea {
+    fill         : light-dark(color-mix(in srgb, var(--tm-toronto) 46%, var(--tm-ground-lift)), color-mix(in srgb, var(--tm-toronto) 34%, var(--tm-dark)));
+    fill-opacity : 0.62;
+  }
+
+  & .tk-crest {
+    fill            : none;
+    stroke          : light-dark(color-mix(in srgb, var(--tm-ground-lift) 80%, var(--tm-toronto)), var(--tm-toronto-pale));
+    stroke-linecap  : round;
+    stroke-width    : 1.1;
+    vector-effect   : non-scaling-stroke;
+  }
+
+  & .tk-crest-thick { stroke-width: 2; }
+
+  & .tk-fleck {
+    fill            : none;
+    stroke          : color-mix(in srgb, var(--tm-ground-lift) 70%, transparent);
+    stroke-linecap  : round;
+    stroke-width    : 1.6;
+    vector-effect   : non-scaling-stroke;
+  }
+
+  & .tk-land {
+    fill          : light-dark(color-mix(in srgb, var(--tm-cashmere) 42%, var(--tm-ground-lift)), color-mix(in srgb, var(--tm-quiet) 34%, var(--tm-dark)));
+    stroke        : light-dark(var(--tm-cashmere-deep), var(--tm-cashmere));
+    stroke-width  : 1.5;
+    vector-effect : non-scaling-stroke;
+  }
+
+  & .tk-swath { fill: color-mix(in srgb, var(--tm-toronto-pale) 22%, transparent); }
+
+  & .tk-cells {
+    fill          : none;
+    stroke        : color-mix(in srgb, var(--tm-toronto-pale) 55%, transparent);
+    stroke-width  : 1;
+    vector-effect : non-scaling-stroke;
+  }
+
+  & .tk-pixel {
+    fill          : color-mix(in srgb, var(--tm-apricot) 22%, transparent);
+    stroke        : var(--tm-apricot);
+    stroke-width  : 3.5;
+    vector-effect : non-scaling-stroke;
+  }
+
+  & .tk-planks {
+    fill   : var(--tm-cashmere);
+    stroke : light-dark(var(--tm-cashmere-deep), var(--tm-cashmere-ink));
+  }
+
+  & .tk-win-ping {
+    fill          : none;
+    stroke        : var(--tm-celadon);
+    stroke-width  : 2.4;
+    vector-effect : non-scaling-stroke;
+  }
+
+  & .tk-win-mark {
+    fill             : none;
+    stroke           : var(--tm-ube);
+    stroke-dasharray : 4 4;
+    stroke-width     : 3;
+    vector-effect    : non-scaling-stroke;
+  }
+
+  & .tk-win-frame {
+    fill         : var(--tm-raised);
+    fill-opacity : 0;
+  }
+
+  & .tk-win-band { fill: var(--tm-raised); }
+
+  & .tk-win-edge {
+    fill         : none;
+    stroke       : var(--tk-line);
+    stroke-width : 2;
+  }
+
+  & .tk-win-fig { fill: var(--tm-ink); }
+}
