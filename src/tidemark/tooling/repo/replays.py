@@ -40,6 +40,7 @@ from tidemark.sources.storage.oci        import (
 from tidemark.sources.storage.releases import Pack, Release
 from tidemark.sources.storage.shipped  import Shipped
 from tidemark.sources.storage.store    import Fingerprint, Store
+from tidemark.sources.swot.origins     import Origins
 from tidemark.sources.swot.schemas     import Parts
 from tidemark.tooling.repo.clones      import Clone
 
@@ -792,10 +793,18 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     @property
     def options_path(self) -> Path:
         """
-        Locates the replay flags and staged manifest digest that determine
-        when the seed and subsequent steps must run again.
+        Locates the replay flags and manifest digests that determine when
+        the seed and subsequent steps must run again.
         """
         return self.directory / "options.json"
+
+    @property
+    def parts_path(self) -> Path | None:
+        """
+        Locates the clone's recorded inputs, including working tree edits,
+        wherever the replayed version keeps them.
+        """
+        return next((self.clone.path / "src/tidemark").rglob("parts.json"), None)
 
     @property
     def rebuilt(self) -> Path:
@@ -996,12 +1005,11 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Checks whether the clone's shipped `parts.json` contains a non-empty
         `catalog` section so historical 1.0.0–1.1.0 clones skip `catalog`.
         """
-        raw = Shipped(checkout=self.clone.path).read("parts.json")
-        if not raw:
+        if (parts := self.parts_path) is None:
             return False
 
         try:
-            parsed = loads(raw.decode("utf-8"))
+            parsed = loads(parts.read_bytes())
         except ValueError:
             return False
 
@@ -1051,6 +1059,16 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         with Store.replacing(path) as partial:
             partial.write_text(dumps(earlier), encoding="utf-8")
         return path
+
+    def _replace_store(self, unpacked: Path):
+        """
+        Invalidates the previous seed before replacing any files it covers,
+        so an interrupted replacement forces a fresh seed.
+        """
+        self.seeded_path.unlink(missing_ok=True)
+        if self.store.is_dir():
+            rmtree(self.store)
+        unpacked.replace(self.store)
 
     def _required_packs(self) -> set[Pack]:
         """
@@ -1147,17 +1165,11 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 f"{snapshot.reference} lacks required data layers: "
                 f"{', '.join(missing)}"
             )
-        prior = SeededRecord.read(self.seeded_path)
-
-        if (
-            prior is not None
-            and prior.covers(snapshot.digest, pack_names)
-            and self.store.is_dir()
-        ):
-            self.lay()
-            self.trim()
-            return 0
-
+        if (parts := self.parts_path) is not None and not snapshot.agrees(parts):
+            raise Unseeded(
+                f"{snapshot.reference} disagrees with the checkout's parts.json"
+            )
+        prior      = SeededRecord.read(self.seeded_path)
         same_store = (
             prior            is not None
             and prior.digest     == snapshot.digest
@@ -1165,9 +1177,12 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         )
         already      = set(prior.packs) if same_store else set()
         needed_packs = [name for name in pack_names if name not in already]
-        layers       = (
-            list(snapshot.layers) if metadata else snapshot.pack_layers(needed_packs)
-        )
+        if same_store and prior.covers(snapshot.digest, pack_names):
+            layers = []
+        elif metadata:
+            layers = list(snapshot.layers)
+        else:
+            layers = snapshot.pack_layers(needed_packs)
 
         if layers:
             self.directory.mkdir(exist_ok=True, parents=True)
@@ -1203,6 +1218,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     return None
 
             if already and self.store.is_dir():
+                self.seeded_path.unlink(missing_ok=True)
                 for layer in layers:
                     OciPuller.unpack_layer(blobs[layer.title], self.store)
             else:
@@ -1215,16 +1231,18 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     for layer in layers:
                         if layer.role == "pack":
                             OciPuller.unpack_layer(blobs[layer.title], unpacked)
-                    if self.store.is_dir():
-                        rmtree(self.store)
-                    unpacked.replace(self.store)
+                    self._replace_store(unpacked)
+
+        if self.tag is None and parts is not None and Pack.CATALOG in pack_names:
+            self._verify_catalog(parts)
 
         combined = tuple(sorted(already | set(pack_names)))
         if not same_store:
             self._reset_data()
         self.lay()
         self.trim()
-        SeededRecord(digest=snapshot.digest, packs=combined).write(self.seeded_path)
+        if layers or not self.store.is_dir():
+            SeededRecord(digest=snapshot.digest, packs=combined).write(self.seeded_path)
 
         if needed_packs:
             source_label = (
@@ -1283,6 +1301,19 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 rmtree(sibling, ignore_errors=True)
 
         return dest
+
+    def _verify_catalog(self, parts: Path):
+        """
+        Checks an unpinned catalog against the clone's recorded answers.
+        Even a staged snapshot naming the right parts.json can contain a
+        stale pack that would trigger a release download during the check.
+        """
+        recorded = Origins.model_validate_json(parts.read_bytes())
+        for folder, kept in recorded.catalog.items():
+            for name, digest in kept.digests.items():
+                answer = self.store / "gauges" / folder / name
+                if not answer.is_file() or Fingerprint.digest(answer) != digest:
+                    raise Unseeded(f"catalog answer {name} disagrees with parts.json")
 
     def _write_gh_shim(self, manifest: Path, real_gh: str | None) -> Path:
         """
@@ -1756,6 +1787,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
         if run([*cloning, f"{self.store}/.", data], capture_output=True).returncode:
             with TemporaryDirectory(dir=self.directory, prefix=".store-") as landing:
+                self.seeded_path.unlink(missing_ok=True)
                 moving = self.store.replace(Path(landing, "store"))
                 copytree(moving, data, copy_function=replace, dirs_exist_ok=True)
 
@@ -1788,7 +1820,6 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             and (manifest := self.source / "snapshot.json").is_file()
         ):
             options["snapshot"] = Fingerprint.digest(manifest)
-        self._write_inputs(options, self.options_path)
         self._write_inputs(self._archive_identity(), self.archive_path)
 
         if self.tag is not None:
@@ -1799,6 +1830,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             clone = Clone.checkout(self.clone.path)
             data  = clone.path / "data"
             if self.source is not None:
+                if (parts := self.parts_path) is not None:
+                    options["parts"] = Fingerprint.digest(parts)
                 self._clear_data_symlinks(data)
                 data.mkdir(exist_ok=True)
             else:
@@ -1828,6 +1861,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     if not (linked := data / kept.name).exists():
                         linked.symlink_to(kept, target_is_directory=kept.is_dir())
 
+        self._write_inputs(options, self.options_path)
         clone.shared(self.caches)
 
         return clone
@@ -1931,9 +1965,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     ) as landing:
                         unpacked = Path(landing, "store")
                         copytree(staged_data, unpacked)
-                        if self.store.is_dir():
-                            rmtree(self.store)
-                        unpacked.replace(self.store)
+                        self._replace_store(unpacked)
                     self._reset_data()
                     self.lay()
                     self.trim()
@@ -1994,6 +2026,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                         list(threads.map(_restore_pack, packs, repeat(unpacked)))
 
                     if same_store:
+                        self.seeded_path.unlink(missing_ok=True)
                         copytree(
                             unpacked,
                             self.store,
@@ -2001,9 +2034,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                             dirs_exist_ok = True
                         )
                     else:
-                        if self.store.is_dir():
-                            rmtree(self.store)
-                        unpacked.replace(self.store)
+                        self._replace_store(unpacked)
 
                 if not same_store and (prior is not None or packs):
                     self._reset_data()

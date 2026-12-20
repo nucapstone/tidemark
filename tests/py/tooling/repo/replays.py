@@ -2671,7 +2671,9 @@ def test_replay_covers_staging_compare_puller_seed_install_abort_and_scopes(
     assert not top_link.is_symlink()
 
     # _clone_has_catalog_parts returns False for invalid JSON in parts.json.
-    monkeypatch.setattr(replays.Shipped, "read", lambda self, name: b"{not-json")
+    invalid = inst_replay.clone.path / "src/tidemark/parts.json"
+    invalid.parent.mkdir(exist_ok=True, parents=True)
+    invalid.write_bytes(b"{not-json")
     assert inst_replay._clone_has_catalog_parts() is False
 
 
@@ -3044,6 +3046,132 @@ def test_a_partial_snapshot_cannot_start_a_catalog_check(
     assert replay.seed() == 1
     assert "lacks required data layers: catalog" in capsys.readouterr().out
     assert not replay.seeded_path.exists()
+
+
+@mark.usefixtures("data", "archiving")
+def test_an_untagged_snapshot_must_match_the_clone_even_on_a_second_seed(
+    capsys      : CaptureFixture[str],
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that changing the checkout's recorded answers invalidates a
+    staged catalog before a check can restore answers from a release.
+    """
+    staging  = tmp_path / "staging"
+    layout   = OciLayout(root=staging)
+    archive  = tmp_path / "archive"
+    snapshot = snapshotted(
+        layout,
+        {Pack.CATALOG: {"gauges/catalog/answer": b"old"}},
+        root = archive
+    )
+    replay = Replay(
+        oci    = True,
+        only   = replays.ReplayScope.CATALOG,
+        source = staging,
+        tag    = None
+    )
+    parts = replay.clone.path / "src/tidemark/sources/swot/manifests/parts.json"
+    parts.parent.mkdir(parents=True)
+    monkeypatch.setattr(
+        Clone,
+        "checkout",
+        classmethod(lambda cls, path: Clone(path=path))
+    )
+    monkeypatch.setattr(Clone, "shared", lambda self, caches: None)
+    def record(answer: bytes):
+        """
+        Records the catalog answer the checkout expects.
+        """
+        expected = tmp_path / "answer"
+        expected.write_bytes(answer)
+        kept = Fingerprint(
+            digests  = {"answer": Fingerprint.digest(expected)},
+            manifest = None
+        )
+        parts.write_text(
+            Origins(catalog={"catalog": kept}).model_dump_json(),
+            encoding = "utf-8"
+        )
+
+    def stage():
+        """
+        Pins the recorded inputs alongside the original catalog pack.
+        """
+        replays.SnapshotManifest.assembled(
+            snapshot.pack_layers(),
+            layout      = layout,
+            notice_path = archive / "packs/NOTICE.md",
+            parts_path  = parts
+        ).write(staging / "snapshot.json")
+
+    record(b"old")
+    stage()
+    replay.prepare()
+    assert replay.seed() == 0
+    assert loads(replay.options_path.read_bytes())["parts"] == Fingerprint.digest(parts)
+
+    record(b"new")
+    replay.prepare()
+    assert replay.seed() == 1
+    assert "checkout's parts.json" in capsys.readouterr().out
+    assert loads(replay.options_path.read_bytes())["parts"] == Fingerprint.digest(parts)
+
+    stage()
+    replay.prepare()
+    assert replay.seed() == 1
+    assert "catalog answer" in capsys.readouterr().out
+    assert not replay.seeded_path.exists()
+
+
+@mark.parametrize("replacement", ["data", "oci"])
+@mark.usefixtures("data")
+def test_an_interrupted_store_replacement_forces_a_fresh_oci_seed(
+    archiving   : Callable[[str], None],
+    monkeypatch : MonkeyPatch,
+    replacement : str,
+    tmp_path    : Path
+):
+    """
+    Stops a seed immediately after replacing the store. The next strict seed
+    must pull the pinned layer again before copying it to the clone.
+    """
+    archiving("1.2.0")
+    replay = Replay(oci=True, tag="1.2.0")
+    assert replay.seed() == 0
+    relative = "gauges/noaa/a.csv"
+    staging  = tmp_path / "staging"
+    with monkeypatch.context() as patch:
+        if replacement == "data":
+            staged = staging / "data" / relative
+            staged.parent.mkdir(parents=True)
+            staged.write_bytes(b"replacement")
+            other = Replay(source=staging, tag=replay.tag)
+        else:
+            snapshot = snapshotted(
+                OciLayout(),
+                {Pack.COOPS: {relative: b"replacement"}},
+                root = staging
+            )
+            patch.setattr(
+                replays.SnapshotManifest,
+                "at",
+                classmethod(lambda cls, ref: snapshot)
+            )
+            other = replay
+
+        patch.setattr(Replay, "_reset_data", Mock(side_effect=InterruptedError))
+        with raises(InterruptedError):
+            other.seed()
+
+    assert (replay.store / relative).read_bytes() == b"replacement"
+    assert not replay.seeded_path.exists()
+    pull = Mock(wraps=OciPuller().pull_layers)
+    monkeypatch.setattr(OciPuller, "pull_layers", pull)
+    assert replay.seed() == 0
+    pull.assert_called_once()
+    assert (replay.clone.path / "data" / relative).read_bytes() == b"archived"
 
 
 @mark.usefixtures("data", "unshared")
