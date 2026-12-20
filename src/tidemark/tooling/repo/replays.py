@@ -917,6 +917,41 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             for path in parent.glob(f"{stem}*")
         )
 
+    @staticmethod
+    def _legacy_inputs(tag: str) -> set[Pack]:
+        """
+        Read the input folders recorded before pack pins existed. Catalog
+        paths were relative to gauges, and schedule and excerpt paths to
+        SWOT.
+        """
+        raw = Shipped(checkout=Store.repository(), ref=tag).read("parts.json")
+        if not raw:
+            return set()
+        try:
+            recorded = loads(raw)
+        except ValueError as error:
+            raise Unseeded(f"Invalid parts.json at {tag}") from error
+        if not isinstance(recorded, dict):
+            raise Unseeded(f"Invalid parts.json at {tag}")
+
+        required = set()
+        for command, prefix in (
+            ("catalog", "gauges/"),
+            ("schedule", "swot/"),
+            ("excerpt", "swot/"),
+            ("compare", ""),
+            ("measure", "")
+        ):
+            folders = recorded.get(command, {})
+            if not isinstance(folders, dict):
+                raise Unseeded(f"Invalid {command} inputs at {tag}")
+            for folder in folders:
+                owner = Origins._owner(f"{prefix}{folder}/")
+                if owner is None:
+                    raise Unseeded(f"Unknown {command} input at {tag}: {folder}")
+                required.add(owner)
+        return required
+
     def _releases_manifest(self) -> Path | None:
         """
         Locates a static `releases.json` file for the hermetic `gh` shim
@@ -1703,6 +1738,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 assets = set(release.carried)
                 if pins is not None:
                     assets.update(pins.assets)
+                else:
+                    assets.update(pack.asset for pack in self._legacy_inputs(self.tag))
                 required = tuple(pack for pack in required if pack.matching(assets))
             packs = [pack for pack in required if release.carries(pack)]
             if missing := set(required) - set(packs):

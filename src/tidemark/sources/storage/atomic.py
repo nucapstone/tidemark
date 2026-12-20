@@ -84,9 +84,12 @@ def recover(journal: Path):
     """
     Roll back only installed candidates. A second interruption can resume
     from the same journal because each restored inode differs from its
-    candidate. Keep the backups until every destination is restored.
+    candidate. After commit, only backup cleanup remains.
     """
-    if not journal.is_file():
+    committed = journal.with_name("committed.json")
+    if committed.is_file():
+        journal = committed
+    elif not journal.is_file():
         return
     entries = loads(journal.read_bytes())
     for name, folder, device, inode, existed in reversed(entries):
@@ -99,7 +102,7 @@ def recover(journal: Path):
             or backup.is_symlink()
         ):
             raise ValueError(f"Invalid publication backup for {path}")
-        if not path.exists(follow_symlinks=False):
+        if journal == committed or not path.exists(follow_symlinks=False):
             continue
         info = path.lstat()
         if (info.st_dev, info.st_ino) != (device, inode):
@@ -195,8 +198,8 @@ def published() -> Iterator[Path]:
 @contextmanager
 def publication() -> Iterator[Stage]:
     """
-    Record all undo information before the first install. Removing the
-    journal commits the complete set to readers holding the same lock.
+    Record all undo information before the first install. Rename the journal
+    to commit the complete set before discarding backups.
     """
     if current := PENDING.get():
         yield current
@@ -240,7 +243,8 @@ def publication() -> Iterator[Stage]:
                 )
 
             journal.parent.mkdir(exist_ok=True, parents=True)
-            pending = True
+            committed = journal.with_name("committed.json")
+            pending   = True
             try:
                 with NamedTemporaryFile(delete=False, dir=journal.parent) as stream:
                     stream.write(dumps(entries).encode())
@@ -252,12 +256,10 @@ def publication() -> Iterator[Stage]:
                         publish(path, candidate)
                     else:
                         candidate.replace(path)
-                journal.unlink()
-            except BaseException:
-                recover(journal)
-                raise
+                journal.rename(committed)
             finally:
-                pending = journal.exists()
+                recover(journal)
+                pending = journal.exists() or committed.exists()
     finally:
         if not pending:
             for candidate in files.values():

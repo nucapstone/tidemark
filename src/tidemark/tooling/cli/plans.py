@@ -185,9 +185,16 @@ class Planned:
                     copy._root = staged
                     return copy
 
-                plans = [
-                    replace(plan, subset=candidate(plan.subset)) for plan in planned
-                ]
+                plans = []
+                for plan in planned:
+                    subset = candidate(plan.subset)
+                    plans.append(
+                        replace(
+                            plan,
+                            absent = subset.absent(plan.absent, refresh=True),
+                            subset = subset
+                        )
+                    )
                 working = table.model_copy(
                     update = {
                         name: candidate(getattr(table, name)) for name in (

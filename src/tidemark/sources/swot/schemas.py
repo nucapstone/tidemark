@@ -34,18 +34,19 @@ from typing             import ClassVar, NamedTuple, Protocol, Self
 from xarray             import DataTree, Dataset, concat as combined, decode_cf, open_datatree
 from xml.etree.ElementTree import Element, fromstring
 
-from tidemark.analysis.geodesy.coast   import Coastline
-from tidemark.analysis.geodesy.sphere  import Position
-from tidemark.analysis.pipeline.config import Box, Identifier, Latitude, Level, Longitude, Meters, PipelineConfig
-from tidemark.analysis.pipeline.config import Quality, Variant
-from tidemark.site.identity.terminal   import Item, Sheet
-from tidemark.sources.gauges.catalog   import Catalog
-from tidemark.sources.services.schemas import Fetched, Retrieved
-from tidemark.sources.storage.atomic   import inventory, mutation, refreshing
-from tidemark.sources.storage.releases import Credit, Pack, Release, Seeded, ago
-from tidemark.sources.storage.store    import Evidence, Fingerprint, Replacement, Replacements, Request, Source, Store
-from tidemark.sources.swot.exceptions  import Unattributed, Unserved
-from tidemark.sources.swot.frames      import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
+from tidemark.analysis.geodesy.coast     import Coastline
+from tidemark.analysis.geodesy.sphere    import Position
+from tidemark.analysis.pipeline.config   import Box, Identifier, Latitude, Level, Longitude, Meters, PipelineConfig
+from tidemark.analysis.pipeline.config   import Quality, Variant
+from tidemark.site.identity.terminal     import Item, Sheet
+from tidemark.sources.gauges.catalog     import Catalog
+from tidemark.sources.services.schemas   import Fetched, Retrieved
+from tidemark.sources.storage.atomic     import inventory, mutation, refreshing
+from tidemark.sources.storage.exceptions import Unseeded
+from tidemark.sources.storage.releases   import Credit, Pack, Release, Seeded, ago
+from tidemark.sources.storage.store      import Evidence, Fingerprint, Replacement, Replacements, Request, Source, Store
+from tidemark.sources.swot.exceptions    import Unattributed, Unserved
+from tidemark.sources.swot.frames        import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
 
 # Only this import registers xarray's `netcdf4` engine, which a lazy import never runs.
 import_module("xarray.backends.netCDF4_")
@@ -277,7 +278,14 @@ class Granule(Retrieved):
         a Version C one, so the order reads the major version, then
         reprocessing, then the minor version, and then the counter.
         """
-        return (self.crid[2], self.crid[1] == "G", self.crid[3], self.counter)
+        return self.priority(self.counter, self.crid)
+
+    @staticmethod
+    def priority(counter: int, crid: str) -> tuple[str, bool, str, int]:
+        """
+        Order a listed or stored product by the same revision fields.
+        """
+        return crid[2], crid[1] == "G", crid[3], counter
 
     def revises(self, part: Path) -> Evidence | None:
         """
@@ -1099,7 +1107,13 @@ class Parts(Request):
         if not Store.matches(self.directory, self):
             return {}
 
-        return {tuple(map(int, self.numbered(path))): path for path in self.passes}
+        held = {}
+        for path in self.passes:
+            cycle, number = self.numbered(path)
+            key           = int(cycle), int(number)
+            if key not in held or self.newer(path, held[key]):
+                held[key] = path
+        return held
 
     @property
     @abstractmethod
@@ -1178,21 +1192,23 @@ class Parts(Request):
         refresh : bool = False
     ) -> list[T]:
         """
-        Separates out the passes of `listing` the fetch's directory does
-        not hold a part of yet, or holds one of that the pass's file revises
-        under the same name, as `Filed.revises` reads it, which is every
-        one of them where its `manifest.json` records another fetch, since
-        `prepare` then empties the directory, which this leaves as it
-        stands, and under `refresh`.
+        Select missing or revised passes. A refresh requests even a matching
+        file, but never replaces a newer revision with an older listing. A
+        different request needs every pass since `prepare` clears it.
 
         Returns:
             Each listed pass whose part is missing or revised, which is what
             the fetch still requests.
         """
-        if refresh or not Store.matches(self.directory, self):
+        if not Store.matches(self.directory, self):
             return list(listing)
 
-        return [found for found in listing if not self.keeps(self.directory, found)]
+        holding = self.holding
+        return [
+            found for found in listing
+            if self.preferred(found, holding) == found.name
+            and (refresh or not self.keeps(self.directory, found))
+        ]
 
     def carried(self, path: Path, samples: DataFrame) -> DataFrame:
         """
@@ -1282,6 +1298,22 @@ class Parts(Request):
         return (part := directory / found.name).is_file() and not found.revises(part)
 
     @staticmethod
+    def newer(first: Path, second: Path) -> bool:
+        """
+        Compare revisions of one pass using the Level 3 version or the Level
+        2 processing priority and product counter.
+        """
+        left, right = first.stem.split("_"), second.stem.split("_")
+        if left[1] == "L3":
+            return tuple(map(int, left[-1].removeprefix("v").split("."))) > tuple(
+                map(int, right[-1].removeprefix("v").split("."))
+            )
+        return Granule.priority(int(left[-1]), left[-2]) > Granule.priority(
+            int(right[-1]),
+            right[-2]
+        )
+
+    @staticmethod
     def numbered(path: Path) -> tuple[str, str]:
         """
         Reads the cycle and the pass the name of a file of either level
@@ -1327,6 +1359,20 @@ class Parts(Request):
         with TemporaryDirectory(dir=self.directory, prefix=".partial-") as scratch:
             yield Path(scratch)
 
+    @classmethod
+    def preferred(cls, found: Filed, holding: Mapping[tuple[int, int], Path]) -> str:
+        """
+        Keep a later revision of the same cycle and pass if a refresh
+        overtook the listing while its download was in flight.
+        """
+        listed        = Path(found.name)
+        cycle, number = cls.numbered(listed)
+        held          = holding.get((int(cycle), int(number)))
+        if held is None or held.name == found.name:
+            return found.name
+
+        return held.name if cls.newer(held, listed) else found.name
+
     def prepare(self):
         """
         Readies the fetch's directory for this manifest, emptying it first
@@ -1336,18 +1382,21 @@ class Parts(Request):
 
     def prune(self, listing: Iterable[Named]) -> int:
         """
-        Removes each part whose file `listing` no longer names, which is the
-        part of a pass the archive has since made a newer file of or one the
-        listing no longer reaches, so no pass is read twice.
+        Remove unlisted passes and superseded files, keeping a newer
+        revision already held for a listed cycle and pass.
 
         Returns:
             How many parts it removed.
         """
-        named = {found.name for found in listing}
-        stale = [path for path in self.passes if path.name not in named]
+        with mutation(self.directory):
+            if not Store.matches(self.directory, self):
+                return 0
+            holding = self.holding
+            named   = {self.preferred(found, holding) for found in listing}
+            stale   = [path for path in self.passes if path.name not in named]
 
-        for path in stale:
-            path.unlink()
+            for path in stale:
+                path.unlink()
 
         return len(stale)
 
@@ -1451,6 +1500,8 @@ class Parts(Request):
 
             with mutation(self.directory):
                 if before != inventory(self.directory):
+                    if not Store.matches(self.directory, self):
+                        raise Unseeded(f"{self.kind} changed during restoration")
                     return 0
                 return self.taken(staged)
 

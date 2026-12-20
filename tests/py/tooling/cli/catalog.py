@@ -219,11 +219,12 @@ def test_a_check_fails_on_an_answer_the_store_holds_in_other_bytes(
 
 
 def test_a_check_seeds_the_answers_it_lacks_and_reads_them_back(
-    assembling : Assembling,
-    release    : Releasing,
-    shipped    : Path,
-    stations   : DataFrame,
-    tmp_path   : Path
+    assembling  : Assembling,
+    monkeypatch : MonkeyPatch,
+    release     : Releasing,
+    shipped     : Path,
+    stations    : DataFrame,
+    tmp_path    : Path
 ):
     """
     Asserts that a check missing the answers the record names seeds them
@@ -232,7 +233,21 @@ def test_a_check_seeds_the_answers_it_lacks_and_reads_them_back(
     """
     assembling(Catalog(stations=stations))
     responses = Responses()
-    invoke("catalog")
+    address   = "https://service.test/stations"
+    body      = b'{"stations":[]}'
+
+    def assembled(cls: type, shipped: Catalog, *, track: Callable) -> Catalog:
+        tape = Fetched.tape.get()
+        assert tape is not None
+        if tape.replaying:
+            assert tape.replay({}, address).content == body
+        else:
+            tape.bodies[address] = body
+            tape.kinds[address]  = "application/json"
+        return shipped
+
+    monkeypatch.setattr(Catalog, "assembled", classmethod(assembled))
+    assert invoke("catalog").code == 0
     tar = Pack.CATALOG.tar.write(
         responses.files,
         directory = tmp_path / "tars",

@@ -22,7 +22,7 @@ from typing          import Any, ClassVar, Literal, Self
 
 from tidemark.site.citations.licenses import Licensing
 from tidemark.site.identity.terminal  import Screen
-from tidemark.sources.storage.atomic  import published, version
+from tidemark.sources.storage.atomic  import locked, published, version
 from tidemark.sources.storage.oci     import OciLayout, SnapshotManifest
 from tidemark.sources.storage.store   import Fingerprint, Store
 from tidemark.tooling.release.hub     import ReleaseShell
@@ -324,7 +324,9 @@ def prove_in_process(
     from tidemark.sources.swot.schedule       import Schedule
 
     checks: list[Check] = []
-    with published() as journal, _empty_hamilton_cache():
+    root                = Store().root
+    root.mkdir(exist_ok=True, parents=True)
+    with locked(root), published() as journal, _empty_hamilton_cache():
         recorded = Origins.shipped()
         journal.parent.mkdir(exist_ok=True, parents=True)
         generation = version(journal.parent.stat())

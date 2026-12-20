@@ -823,6 +823,11 @@ def test_the_listing_keeps_the_file_to_read_for_each_pass(
     (granule,)   = Listing.searched(subset)
 
     assert (granule.crid, granule.counter) == kept
+    for entry in search.found:
+        (subset.directory / Granule.model_validate(entry).name).touch()
+    assert subset.holding == {
+        (granule.cycle_number, granule.pass_number): subset.directory / granule.name
+    }
 
 
 def test_a_grouped_pass_slices_each_group_ahead_of_its_variables(
@@ -1447,6 +1452,7 @@ def test_a_named_release_restores_only_an_unchanged_directory(
     def download(self: Pack, *, take: Callable, **kwargs: object) -> Seeded:
 
         if changed:
+            Store.manifest(subset.directory).write_text(subset.manifest)
             live.write_bytes(b"newer")
         return Seeded(pack=self, taken=take([subset], tmp_path / "staged"))
 

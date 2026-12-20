@@ -11,6 +11,7 @@ the shipped files, which a replay finds by name.
 from asyncio            import run as awaited
 from collections.abc    import Callable, Mapping
 from common.clones      import tagging
+from common.granules    import aviso_path
 from common.releases    import Releasing, tarred, viewed
 from common.repo        import ROOT
 from concurrent.futures import ThreadPoolExecutor
@@ -43,6 +44,9 @@ from tidemark.tooling.repo.clones      import Clone
 from tidemark.tooling.repo.replays     import Checked, Compared, Replay
 
 pytestmark = mark.reads()
+
+EXPERT = "SWOT_L2_LR_SSH_Expert_001_009_20250601T000000_20250601T005112_PIC2_01.nc"
+LEVEL3 = Path(aviso_path(1, 9)).name
 
 
 @fixture
@@ -546,7 +550,7 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
     Store.manifest(folder).write_text('{"recorded": "by the tag"}')
     (folder / "20250101T000000Z--20250201T000000Z.parquet").write_bytes(b"levels")
     (root / "swot" / "l3" / "unsmoothed").mkdir(parents=True)
-    (root / "swot" / "l3" / "unsmoothed" / "pass.nc").write_bytes(b"part")
+    (root / "swot" / "l3" / "unsmoothed" / LEVEL3).write_bytes(b"part")
 
     released(
         carried = {
@@ -580,7 +584,7 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
     assert Store.manifest(data / "gauges" / "NWLON_8418150").read_text() == (
         '{"recorded": "by the tag"}'
     )
-    assert (data / "swot" / "l3" / "unsmoothed" / "pass.nc").read_bytes() == b"part"
+    assert (data / "swot" / "l3" / "unsmoothed" / LEVEL3).read_bytes() == b"part"
 
     for command in released.calls:
         with subtests.test(command=command):
@@ -615,7 +619,7 @@ def test_a_second_seed_of_a_tag_lays_in_the_store_the_first_kept(
     """
     root = tmp_path / "root"
     (root / "swot" / "l3" / "unsmoothed").mkdir(parents=True)
-    (root / "swot" / "l3" / "unsmoothed" / "pass.nc").write_bytes(b"part")
+    (root / "swot" / "l3" / "unsmoothed" / LEVEL3).write_bytes(b"part")
     written = tarred(
         Pack.SWOT_L3_UNSMOOTHED,
         root / "swot",
@@ -644,7 +648,7 @@ def test_a_second_seed_of_a_tag_lays_in_the_store_the_first_kept(
     assert replay.seed() == 0
 
     downloads = sum(call[2] == "download" for call in released.calls)
-    part      = replay.clone.path / "data" / "swot" / "l3" / "unsmoothed" / "pass.nc"
+    part      = replay.clone.path / "data" / "swot" / "l3" / "unsmoothed" / LEVEL3
     part.unlink()
 
     assert replay.seed() == 0
@@ -822,9 +826,12 @@ def test_a_historical_seed_uses_every_pinned_pack_before_predictions(
         Pack.ERDDAP             : f"gauges/Hohonu_tide_Bath_ME/{month}",
         Pack.GEOID              : "geoid/us_noaa_g2018u0.tif",
         Pack.GNSS               : "gnss/midas.IGS.txt",
-        Pack.SWOT_EXPERT        : "swot/l2/expert/pass.nc",
-        Pack.SWOT_L3_UNSMOOTHED : "swot/l3/unsmoothed/pass.nc",
-        Pack.SWOT_UNSMOOTHED    : "swot/l2/unsmoothed/pass.nc",
+        Pack.SWOT_EXPERT        : f"swot/l2/expert/{EXPERT}",
+        Pack.SWOT_L3_UNSMOOTHED : f"swot/l3/unsmoothed/{LEVEL3}",
+        Pack.SWOT_UNSMOOTHED    : "swot/l2/unsmoothed/" + EXPERT.replace(
+            "Expert",
+            "Unsmoothed"
+        ),
         Pack.USGS               : f"gauges/USGS_tide_Augusta_ME/{month}"
     }
 
@@ -872,6 +879,44 @@ def test_a_historical_seed_uses_every_pinned_pack_before_predictions(
     assert replay.seed() == 0
     assert set(replays.SeededRecord.read(replay.seeded_path).packs) == set(files)
     assert replay.model_copy(update={"only": replays.ReplayScope.DATA}).seed() == 1
+
+
+@mark.usefixtures("data")
+def test_unpinned_replay_requires_the_tags_declared_inputs(
+    capsys      : CaptureFixture[str],
+    monkeypatch : MonkeyPatch
+):
+    """
+    A CO-OPS archive alone cannot cover the catalog, schedule, and excerpt.
+    """
+    from tidemark.sources.storage.releases import Asset
+
+    parts = {
+        "catalog"  : {"catalog": {}},
+        "excerpt"  : {"l2/expert": {}, "l2/unsmoothed": {}},
+        "schedule" : {"l2/expert": {}}
+    }
+    release = Release(
+        assets      = [Asset(digest=None, name=Pack.COOPS.asset, state="uploaded")],
+        publishedAt = datetime(2026, 1, 1, tzinfo=UTC),
+        tagName     = "1.2.0"
+    )
+    monkeypatch.setattr(
+        replays.Shipped,
+        "read",
+        lambda self, name: dumps(parts).encode() if name == "parts.json" else b""
+    )
+    monkeypatch.setattr(Release, "tagged_public", classmethod(lambda cls, tag: release))
+    replay = Replay(tag=release.tag)
+    assert replay.seed() == 1
+    message = capsys.readouterr().out
+    assert "Missing requested packs" in message
+    assert all(
+        pack in message for pack in (
+            Pack.CATALOG, Pack.SWOT_EXPERT, Pack.SWOT_UNSMOOTHED
+        )
+    )
+    assert not replay.seeded_path.exists()
 
 
 @mark.usefixtures("data")
@@ -1672,7 +1717,7 @@ def test_replay_seed_from_oci_staging_and_incremental_only_then_full(
         directory = built,
         root      = src
     )
-    part = src / "swot" / "l2" / "expert" / "pass.nc"
+    part = src / "swot" / "l2" / "expert" / EXPERT
     part.write_bytes(b"part")
     segment = replays.Pack.SWOT_EXPERT.tar.model_copy(
         update = {"cycle": "001"}
@@ -2038,15 +2083,15 @@ def test_replay_from_without_tag_isolates_host_data_and_clears_symlinks(
     (expert / "manifest.json").write_bytes(b"{}")
     replayed = replayed.model_copy(update={"only": replays.ReplayScope.SCHEDULE})
     assert replayed.seed() == 1
-    (expert / "pass.nc").touch()
+    (expert / EXPERT).touch()
     assert replayed.seed() == 1
-    (expert / "pass.nc").write_bytes(b"part")
+    (expert / EXPERT).write_bytes(b"part")
     assert replayed.seed() == 0
     assert not (stale_data / "swot" / "local.txt").exists()
     assert not (stale_data / "obsolete.txt").exists()
-    (expert / "pass.nc").rename(expert / "next.nc")
+    (expert / EXPERT).rename(expert / EXPERT.replace("_01.nc", "_02.nc"))
     assert replayed.seed() == 0
-    assert not (stale_data / "swot" / "l2" / "expert" / "pass.nc").exists()
+    assert not (stale_data / "swot" / "l2" / "expert" / EXPERT).exists()
     assert (stale_data / "gnss" / "shipped.txt").read_bytes() == b"staged-data"
     assert not (stale_data / "gnss" / "unshipped.txt").exists()
     assert host_extra.read_bytes() == b"host-secret"
@@ -2275,6 +2320,7 @@ def test_replay_compare_and_historical_seed_work_anonymously_without_gh(
     from tidemark.sources.storage.releases import Packs
 
     monkeypatch.setattr(Packs, "at", classmethod(lambda cls, ref: None))
+    monkeypatch.setattr(replays.Shipped, "read", lambda self, name: b"")
     monkeypatch.setattr(Replay, "trim", lambda self: None)
     monkeypatch.setattr(
         replays.Release,

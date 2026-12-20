@@ -489,8 +489,10 @@ class Pack(StrEnum):
         Count nonempty data files across all layers of each pack. A SWOT
         base archive can carry just records while its segments carry passes.
         """
+        from tidemark.sources.gauges.ranges  import Range
         from tidemark.sources.services.tapes import Tape
         from tidemark.sources.swot.origins   import Origins
+        from tidemark.sources.swot.schemas   import Parts
 
         present = set()
         for name in names:
@@ -499,7 +501,16 @@ class Pack(StrEnum):
                 continue
             path = Path(name)
             if pack.cycled:
-                usable = len(path.parts) == 4 and path.suffix == ".nc"
+                if path.suffix != ".nc" or not Store.owned(path):
+                    continue
+                try:
+                    cycle, number = Parts.numbered(path)
+                except ValueError:
+                    continue
+                usable = all(
+                    len(field) == 3 and field.isascii() and field.isdigit()
+                    for field in (cycle, number)
+                )
             elif pack is Pack.CATALOG:
                 if path != Path("gauges", "catalog", Tape.index):
                     continue
@@ -517,6 +528,7 @@ class Pack(StrEnum):
                     len(path.parts) == 3
                     and path.suffix == ".parquet"
                     and Store.owned(path, frozenset({path.parent.name}))
+                    and Range.from_path(path) is not None
                 )
             else:
                 usable = path.suffix != ".json" and Store.owned(

@@ -230,25 +230,15 @@ def test_confirmation_cannot_authorize_a_different_root(
     assert (data.root / "swot" / "pass.nc").exists()
 
 
-def test_failed_manifest_write_keeps_the_previous_bytes(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
+def test_expert_coverage_requires_a_numbered_pass(tmp_path: Path):
     """
-    Never truncate a live manifest on a same-request refresh.
+    A NetCDF suffix alone supplies no cycle or pass.
     """
-    request  = Request()
-    manifest = Store.manifest(tmp_path)
-    manifest.write_bytes(b"{}\n")
-    def interrupted(path: Path, *args: object, **kwargs: object):
-        path.write_bytes(b"{")
-        raise OSError("disk full")
-
-    monkeypatch.setattr(Path, "write_text", interrupted)
-    with raises(OSError, match="disk full"):
-        Store.prepare(tmp_path, request)
-    assert manifest.read_bytes() == b"{}\n"
-    assert list(tmp_path.iterdir()) == [manifest]
+    folder = tmp_path / "swot" / "l2" / "expert"
+    folder.mkdir(parents=True)
+    (folder / "notes.nc").write_bytes(b"notes")
+    with raises(Unseeded, match="No data"):
+        Pack.SWOT_EXPERT.validate_inventory(tmp_path)
 
 
 @mark.parametrize("name", ["manifest.json", "notes.txt"])
@@ -268,6 +258,46 @@ def test_records_do_not_establish_pack_coverage(name: str, tmp_path: Path):
     names = [f"{folder}/{name}" for folder in folders]
     assert set(map(Origins._owner, names)) == set(Pack)
     assert not Pack.payloads(names, tmp_path)
+
+
+@mark.parametrize("station", ["NWLON_8418150", "Hohonu_tide_Bath_ME", "USGS_123"])
+@mark.parametrize(
+    "name",
+    ["means.parquet", "20250201T000000Z--20250101T000000Z.parquet"]
+)
+def test_gauge_coverage_requires_a_readable_interval(
+    name     : str,
+    station  : str,
+    tmp_path : Path
+):
+    """
+    Neither a derived mean nor a reversed range can supply gauge readings.
+    """
+    path = Path("gauges", station, name)
+    (tmp_path / path.parent).mkdir(parents=True)
+    (tmp_path / path).write_bytes(b"data")
+    assert not Pack.payloads([path.as_posix()], tmp_path)
+
+
+def test_failed_manifest_write_keeps_the_previous_bytes(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Never truncate a live manifest on a same-request refresh.
+    """
+    request  = Request()
+    manifest = Store.manifest(tmp_path)
+    manifest.write_bytes(b"{}\n")
+    def interrupted(path: Path, *args: object, **kwargs: object):
+        path.write_bytes(b"{")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "write_text", interrupted)
+    with raises(OSError, match="disk full"):
+        Store.prepare(tmp_path, request)
+    assert manifest.read_bytes() == b"{}\n"
+    assert list(tmp_path.iterdir()) == [manifest]
 
 
 def test_gauge_fetch_returns_the_committed_directory(
@@ -505,6 +535,36 @@ def test_provided_readings_change_the_pin_and_stay_private(data: Store):
         assert series.checked.digest == series.pinned.digest
     assert len(digests) == 3
     assert series.provided.path not in series.files
+
+
+def test_reader_finishes_interrupted_backup_cleanup(
+    data        : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    A second reader finishes cleanup without rolling back committed files.
+    """
+    paths = [data.root / name for name in ("first", "second")]
+    for path in paths:
+        path.write_bytes(b"old")
+    remove = atomic.rmtree
+
+    def interrupt(folder: Path):
+
+        if Path(folder).name.startswith(".second."):
+            raise KeyboardInterrupt
+        remove(folder)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(atomic, "rmtree", interrupt)
+        with raises(KeyboardInterrupt), publication() as stage:
+            for path in paths:
+                stage(path).write_bytes(b"new")
+    assert list(data.root.glob(".second.*"))
+    with published() as journal:
+        assert not journal.with_name("committed.json").exists()
+        assert set(data.root.iterdir()) == set(paths)
+        assert all(path.read_bytes() == b"new" for path in paths)
 
 
 def test_reader_recovers_an_unfinished_publication(
@@ -793,9 +853,10 @@ def test_wrong_pack_cannot_satisfy_an_inventory(tmp_path: Path):
     """
     folder = tmp_path / "swot" / "l2" / "expert"
     folder.mkdir(parents=True)
-    (folder / "pass.nc").write_bytes(b"pass")
+    name = "SWOT_L2_LR_SSH_Expert_012_007_20250601T000000_20250601T005112_PIC2_01.nc"
+    (folder / name).write_bytes(b"pass")
     Pack.SWOT_EXPERT.validate_inventory(tmp_path)
-    with raises(Unseeded, match="pass.nc"):
+    with raises(Unseeded, match=name):
         Pack.SWOT_UNSMOOTHED.validate_inventory(tmp_path)
 
 

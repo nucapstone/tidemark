@@ -1428,6 +1428,32 @@ def test_a_pass_the_archive_made_a_newer_file_of_is_replaced_and_recorded(
     ] == [(Evidence.COUNTER, newer.name, older.name)]
 
 
+@mark.usefixtures("data")
+def test_delayed_seed_and_prune_preserve_a_newer_counter(tmp_path: Path):
+    """
+    Install revision 02 after listing revision 01 but before the seed lands.
+    """
+    subset = Subset.over(variant=Variant.EXPERT)
+    older  = Granule.model_validate(result(counter=1))
+    newer  = Granule.model_validate(result(counter=2))
+    assert newer.name == older.name.replace("_01.nc", "_02.nc")
+    absent = subset.absent([older])
+    assert absent == [older]
+    staged = tmp_path / "staged" / "swot" / "l2" / "expert"
+    Store.prepare(staged, subset)
+    (staged / older.name).write_bytes(b"release")
+    subset.prepare()
+    live = subset.directory / newer.name
+    live.write_bytes(b"refresh")
+
+    assert subset.seed(absent, tmp_path / "staged") == 0
+    assert subset.absent([older]) == []
+    assert subset.absent(absent, refresh=True) == []
+    assert subset.prune([older]) == 0
+    assert subset.passes == [live]
+    assert live.read_bytes() == b"refresh"
+
+
 @mark.usefixtures("release", "shore", "threaded")
 def test_a_newer_file_that_fails_to_download_records_no_replacement(
     archive : Archive,
@@ -2093,6 +2119,30 @@ def test_fetching_under_release_seeds_from_that_release_alone(
     )
 
 
+@mark.usefixtures("archive", "listing", "recorded", "shore", "threaded")
+def test_a_named_restoration_refuses_a_concurrent_manifest_change(
+    data        : Store,
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    tmp_path    : Path
+):
+    """
+    Change the request during extraction with no missing provenance entries.
+    """
+    expert   = packing(data=data, released=released, tmp_path=tmp_path)[0]
+    validate = Pack.validate_inventory
+
+    def change(pack: Pack, root: Path):
+        validate(pack, root)
+        Store.manifest(expert.directory).write_text("{}")
+
+    monkeypatch.setattr(Pack, "validate_inventory", change)
+    fetched = invoke("fetch", "swot", "--release", "0.4.0", "--variant", "expert")
+    assert fetched.code == 1
+    assert "changed during restoration" in fetched.unwrapped
+    assert not Store.matches(expert.directory, expert)
+
+
 @mark.usefixtures("listing", "recorded", "shore", "threaded")
 def test_fetching_under_a_release_whose_tar_fails_exits_1_over_another_manifest(
     data     : Store,
@@ -2147,7 +2197,8 @@ def test_fetching_under_a_release_whose_tar_holds_no_manifest_moves_nothing(
     older  = tmp_path / "older"
     folder = older / expert.directory.relative_to(data.root)
     folder.mkdir(parents=True)
-    (folder / "older.nc").write_bytes(b"part")
+    older_name = granules[0].name.replace("_01.nc", "_02.nc")
+    (folder / older_name).write_bytes(b"part")
     released(
         carried = {
             expert.pack: tarred(
@@ -2172,7 +2223,7 @@ def test_fetching_under_a_release_whose_tar_holds_no_manifest_moves_nothing(
     result = invoke("fetch", "swot", "--release", "0.4.0", "--variant", "expert")
 
     assert result.code == 1
-    assert not (expert.directory / "older.nc").exists()
+    assert not (expert.directory / older_name).exists()
 
 
 @mark.usefixtures("listing", "recorded", "shore", "threaded")
@@ -2193,7 +2244,8 @@ def test_fetching_under_an_earlier_release_takes_its_tar_under_its_own_manifest(
     folder = older / expert.directory.relative_to(data.root)
     folder.mkdir(parents=True)
     Store.manifest(folder).write_text(expert.manifest.replace("50000", "20000"))
-    (folder / "older.nc").write_bytes(b"part")
+    older_name = granules[0].name
+    (folder / older_name).write_bytes(b"part")
     released(
         carried = {
             expert.pack: tarred(
@@ -2223,7 +2275,7 @@ def test_fetching_under_an_earlier_release_takes_its_tar_under_its_own_manifest(
     assert result.code == 0
     assert "Seeded 1 Level 2 Expert pass" in result.unwrapped
     assert sorted(path.name for path in expert.directory.iterdir()) == [
-        "manifest.json", "older.nc"
+        older_name, "manifest.json"
     ]
     assert not Store.matches(expert.directory, expert)
 
