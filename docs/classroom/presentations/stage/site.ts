@@ -5,22 +5,22 @@
  */
 import { type Box, type Point, distance, inserted, node, polygon } from '@tidemark/kit/drawing'
 
-import { craft as swot }           from '../../../.vitepress/lib/shared/drawing/marks.ts'
-import { ringAt }                  from '../../../.vitepress/lib/shared/front/cycle/marks.ts'
-import { Plate }                   from '../../../.vitepress/lib/shared/front/cycle/plate.ts'
-import { type Fitting, SETTLING }  from '../../../.vitepress/lib/shared/front/cycle/schemas.ts'
-import { FILTER }                  from '../../../.vitepress/lib/shared/schedule/network.ts'
-import * as schedule               from '../../../.vitepress/lib/shared/schedule/schedule.ts'
-import { GAUGES, type Located }    from './gauges.ts'
+import { craft as swot } from '../../../.vitepress/lib/shared/drawing/marks.ts'
+import { ringAt } from '../../../.vitepress/lib/shared/front/cycle/marks.ts'
+import { Plate } from '../../../.vitepress/lib/shared/front/cycle/plate.ts'
+import { type Fitting, SETTLING } from '../../../.vitepress/lib/shared/front/cycle/schemas.ts'
+import { FILTER } from '../../../.vitepress/lib/shared/schedule/network.ts'
+import * as schedule from '../../../.vitepress/lib/shared/schedule/schedule.ts'
+import { GAUGES, type Located } from './gauges.ts'
 import { bearing, pointed, share } from './svg.ts'
 
 /**
  * What the stage reads of a scene: its own ids and its groups.
  */
 interface Drawn {
-  g   : (attributes?: Record<string, string>, parent?: Element) => SVGGElement
-  id  : (name: string) => string
-  svg : SVGSVGElement
+  g: (attributes?: Record<string, string>, parent?: Element) => SVGGElement
+  id: (name: string) => string
+  svg: SVGSVGElement
 }
 
 /**
@@ -30,19 +30,19 @@ interface Drawn {
  * land.
  */
 export interface Plated {
-  P       : (place: Located) => Point
-  box     : Box
-  defs    : SVGDefsElement
-  degrees : (place: Point) => Point
-  fit     : Plate
-  group   : SVGGElement
-  inner   : SVGGElement
-  local   : (place: Located) => Point
-  names   : Record<'clip' | 'edge' | 'fade' | 'shore', string>
-  steps   : () => SVGGElement
-  top     : SVGGElement
-  under   : SVGGElement
-  world   : SVGGElement
+  P: (place: Located) => Point
+  box: Box
+  defs: SVGDefsElement
+  degrees: (place: Point) => Point
+  fit: Plate
+  group: SVGGElement
+  inner: SVGGElement
+  local: (place: Located) => Point
+  names: Record<'clip' | 'edge' | 'fade' | 'shore', string>
+  steps: () => SVGGElement
+  top: SVGGElement
+  under: SVGGElement
+  world: SVGGElement
 }
 
 const MARKS = SETTLING.marks
@@ -55,9 +55,12 @@ export const SWATH_KM = { inner: schedule.SWATH.inner / 1000, outer: schedule.SW
  * Each pass's two half swaths as the schedule ships them, which run two to a
  * pass in its passes' order.
  */
-export const SWATH_OF: ReadonlyMap<number, readonly (readonly Point[])[]> =
-  new Map([...schedule.PASSES.keys()].map((number, index) =>
-    [number, [schedule.SWATHS[2 * index]!, schedule.SWATHS[2 * index + 1]!]]))
+export const SWATH_OF: ReadonlyMap<number, readonly (readonly Point[])[]> = new Map(
+  [...schedule.PASSES.keys()].map((number, index) => [
+    number,
+    [schedule.SWATHS[2 * index]!, schedule.SWATHS[2 * index + 1]!]
+  ])
+)
 
 /**
  * Where a gauge falls along a pass, from zero where the satellite comes in to
@@ -98,10 +101,15 @@ export const fitOf = (box: Box, view: readonly Located[] = GAUGES, pad = 26): Pl
  */
 export function halves(sc: Drawn, ch: Plated, number: number): SVGGElement {
   const group = sc.g({ class: 'pass' }, ch.steps())
-  for (const outline of SWATH_OF.get(number)!) node('path', {
-    class : 'tr-half',
-    d     : polygon(outline.map(ch.degrees))
-  }, group)
+  for (const outline of SWATH_OF.get(number)!)
+    node(
+      'path',
+      {
+        class: 'tr-half',
+        d: polygon(outline.map(ch.degrees))
+      },
+      group
+    )
   return group
 }
 
@@ -114,42 +122,45 @@ export function kilometer(fit: Plate, place: Located): number {
 }
 
 /**
- * The coast on the site's plate fitted to every gauge, `pad` inside `box` on
- * the stage: the sea, the land laid over whatever is drawn under it so swaths
+ * The coast on the site's plate fitted to every gauge, or to the places `view`
+ * frames, `pad` inside `box` on the stage: the sea, the land laid over whatever is drawn under it so swaths
  * show on water alone, the land's wash and the shore's pen line, and a top for
  * marks in the stage's own units.
  */
-export function plate(sc: Drawn, box: Box, pad: number): Plated {
+export function plate(sc: Drawn, box: Box, pad: number, view: readonly Located[] = GAUGES): Plated {
   const [bx, by, bw, bh] = box
-  const fit     = fitOf(box, GAUGES, pad)
-  const id      = sc.id('p')
-  const names   = { clip: `${id}k`, edge: `${id}e`, fade: `${id}f`, shore: `${id}s` }
-  const group   = sc.g({ class: 'plate' })
-  const clip    = `<clipPath id="${id}c"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}"/></clipPath>`
+  const fit = fitOf(box, view, pad)
+  const id = sc.id('p')
+  const names = { clip: `${id}k`, edge: `${id}e`, fade: `${id}f`, shore: `${id}s` }
+  const group = sc.g({ class: 'plate' })
+  const clip = `<clipPath id="${id}c"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}"/></clipPath>`
   const defined = fit.defined(names, { height: bh, top: 0 })
-  const defs    = inserted(`<defs>${clip}${defined}</defs>`, group) as SVGDefsElement
-  const inner   = sc.g({ 'clip-path': `url(#${id}c)` }, group)
+  const defs = inserted(`<defs>${clip}${defined}</defs>`, group) as SVGDefsElement
+  const inner = sc.g({ 'clip-path': `url(#${id}c)` }, group)
   node('rect', { class: 'tk-sea', height: bh, width: bw, x: bx, y: by }, inner)
   const world = sc.g({ transform: `translate(${bx} ${by})` }, inner)
   const under = sc.g({}, world)
-  node('use', { 'class': 'tk-land', 'fill-rule': 'evenodd', 'href': `#${names.shore}` }, world)
+  node('use', { class: 'tk-land', 'fill-rule': 'evenodd', href: `#${names.shore}` }, world)
   inserted(fit.coast(names), world)
   const top = sc.g({}, inner)
   let swaths: SVGGElement | undefined
   return {
-    P       : place => { const [x, y] = fit.at(place); return [bx + x, by + y] },
-    box     : box,
-    defs    : defs,
-    degrees : ([longitude, latitude]) => fit.at({ latitude, longitude }),
-    fit     : fit,
-    group   : group,
-    inner   : inner,
-    local   : place => fit.at(place),
-    names   : names,
-    steps   : () => swaths ??= sc.g({ filter: `url(#${FILTER})` }, under),
-    top     : top,
-    under   : under,
-    world   : world
+    P: place => {
+      const [x, y] = fit.at(place)
+      return [bx + x, by + y]
+    },
+    box: box,
+    defs: defs,
+    degrees: ([longitude, latitude]) => fit.at({ latitude, longitude }),
+    fit: fit,
+    group: group,
+    inner: inner,
+    local: place => fit.at(place),
+    names: names,
+    steps: () => (swaths ??= sc.g({ filter: `url(#${FILTER})` }, under)),
+    top: top,
+    under: under,
+    world: world
   }
 }
 
@@ -158,7 +169,7 @@ export function plate(sc: Drawn, box: Box, pad: number): Plated {
  * spaced as the cycle spaces them.
  */
 export const ringOf = (at: Point, r: number, order: number, parent: Element): SVGElement =>
-  inserted(ringAt(at, r * (MARKS.ring + MARKS.step * order) / MARKS.dot), parent)
+  inserted(ringAt(at, (r * (MARKS.ring + MARKS.step * order)) / MARKS.dot), parent)
 
 /**
  * Reveals a pass's swath along its track as the satellite flies it, a share
@@ -167,25 +178,25 @@ export const ringOf = (at: Point, r: number, order: number, parent: Element): SV
  * flight writes no new string.
  */
 export function sweep(
-  sc     : Drawn,
-  ch     : Plated,
-  number : number,
-  group  : SVGGElement,
-  scale  : number = 0.42
+  sc: Drawn,
+  ch: Plated,
+  number: number,
+  group: SVGGElement,
+  scale: number = 0.42
 ): (progress: number) => void {
-  const id   = sc.id('w')
+  const id = sc.id('w')
   const clip = node('polygon', {}, node('clipPath', { id }, sc.svg))
   group.setAttribute('clip-path', `url(#${id})`)
   const [[ax, ay], [bx, by]] = endsOf(ch, number)
-  const length        = distance([ax, ay], [bx, by])
-  const [ux, uy]      = [(bx - ax) / length, (by - ay) / length]
-  const [nx, ny]      = [-uy, ux]
-  const wide          = 2000
-  const [sx, sy]      = [ax - ux * 40, ay - uy * 40]
-  const corners       = pointed(clip, 4)
-  const sat           = craft(ch.top, scale)
-  const [ox, oy]      = ch.box
-  const pose          = sat.transform.baseVal
+  const length = distance([ax, ay], [bx, by])
+  const [ux, uy] = [(bx - ax) / length, (by - ay) / length]
+  const [nx, ny] = [-uy, ux]
+  const wide = 2000
+  const [sx, sy] = [ax - ux * 40, ay - uy * 40]
+  const corners = pointed(clip, 4)
+  const sat = craft(ch.top, scale)
+  const [ox, oy] = ch.box
+  const pose = sat.transform.baseVal
   const [place, turn] = [sc.svg.createSVGTransform(), sc.svg.createSVGTransform()]
   turn.setRotate(bearing(ux, uy), 0, 0)
   pose.appendItem(place)
@@ -195,8 +206,8 @@ export function sweep(
   corners[1]!.x = sx - nx * wide
   corners[1]!.y = sy - ny * wide
   return progress => {
-    const fx      = ax + (bx - ax) * progress
-    const fy      = ay + (by - ay) * progress
+    const fx = ax + (bx - ax) * progress
+    const fy = ay + (by - ay) * progress
     corners[2]!.x = fx - nx * wide
     corners[2]!.y = fy - ny * wide
     corners[3]!.x = fx + nx * wide

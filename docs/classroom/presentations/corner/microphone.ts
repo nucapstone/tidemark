@@ -4,7 +4,7 @@
  * bright it sounds, each from zero to one and read from one analyser into
  * arrays made once, so reading a frame allocates nothing.
  */
-import { clamp }        from '@tidemark/kit/drawing'
+import { clamp } from '@tidemark/kit/drawing'
 import { useUserMedia } from '@vueuse/core'
 
 /**
@@ -29,18 +29,20 @@ export class Microphone {
   /**
    * How loud the voice is, from zero for silence to one for a loud voice.
    */
-  level  = 0
+  level = 0
   /**
    * How high the voice sits, from its strongest harmonic in a speaking voice's
    * range, from zero to one.
    */
-  pitch  = 0.5
+  pitch = 0.5
 
-  #analyser : AnalyserNode | null = null
+  #analyser: AnalyserNode | null = null
   readonly #media = useUserMedia({ constraints: { audio: true, video: false } })
-  #samples  = new Float32Array(0)
-  #source   : MediaStreamAudioSourceNode | null = null
+  #opening: Promise<void> | null = null
+  #samples = new Float32Array(0)
+  #source: MediaStreamAudioSourceNode | null = null
   #spectrum = new Float32Array(0)
+  #stopped = false
 
   /**
    * Whether the viewer has allowed the microphone and it is read.
@@ -61,54 +63,71 @@ export class Microphone {
     let power = 0
     for (let index = 0; index < samples.length; index++) power += samples[index]! ** 2
     const decibels = 10 * Math.log10(power / samples.length + 1e-12)
-    const target   = clamp((decibels - HEARING.floor) / (HEARING.ceiling - HEARING.floor))
-    this.level    += (target - this.level) * (target > this.level ? HEARING.rise : HEARING.fall)
+    const target = clamp((decibels - HEARING.floor) / (HEARING.ceiling - HEARING.floor))
+    this.level += (target - this.level) * (target > this.level ? HEARING.rise : HEARING.fall)
     if (this.level < 0.05) return
     const spectrum = this.#spectrum
     analyser.getFloatFrequencyData(spectrum)
-    const hertz      = analyser.context.sampleRate / analyser.fftSize
-    let weighted     = 0
-    let total        = 0
+    const hertz = analyser.context.sampleRate / analyser.fftSize
+    let weighted = 0
+    let total = 0
     let peak: number = HEARING.voiced[0]
-    let strongest    = -Infinity
+    let strongest = -Infinity
     for (let bin = 0; bin < spectrum.length; bin++) {
       const decibel = spectrum[bin]!
-      const energy  = 10 ** (decibel / 10)
-      weighted     += energy * bin
-      total        += energy
+      const energy = 10 ** (decibel / 10)
+      weighted += energy * bin
+      total += energy
       const at = bin * hertz
       if (at >= HEARING.voiced[0] && at <= HEARING.voiced[1] && decibel > strongest) {
         strongest = decibel
-        peak      = at
+        peak = at
       }
     }
-    this.bright = clamp(weighted / (total || 1) * hertz / HEARING.bright)
-    this.pitch  = clamp((peak - HEARING.voiced[0]) / (HEARING.voiced[1] - HEARING.voiced[0]))
+    this.bright = clamp(((weighted / (total || 1)) * hertz) / HEARING.bright)
+    this.pitch = clamp((peak - HEARING.voiced[0]) / (HEARING.voiced[1] - HEARING.voiced[0]))
   }
 
   /**
    * Asks the viewer for the microphone, inside a press, and reads it through
    * `ctx` once allowed, holding the level at zero where the viewer refuses.
    */
-  async start(ctx: AudioContext): Promise<void> {
-    if (this.#analyser) return
-    const stream = await this.#media.start().catch(() => null)
-    if (!stream) return
-    this.#source   = ctx.createMediaStreamSource(stream)
-    this.#analyser = new AnalyserNode(ctx, { fftSize: 2048, smoothingTimeConstant: 0 })
-    this.#samples  = new Float32Array(this.#analyser.fftSize)
-    this.#spectrum = new Float32Array(this.#analyser.frequencyBinCount)
-    this.#source.connect(this.#analyser)
+  start(ctx: AudioContext): Promise<void> {
+    if (this.#analyser) return Promise.resolve()
+    this.#opening ??= this.#open(ctx).finally(() => {
+      this.#opening = null
+    })
+    return this.#opening
   }
 
   /**
    * Closes the microphone, stopping every track of its stream.
    */
   stop(): void {
+    this.#stopped = true
     this.#source?.disconnect()
-    this.#source   = null
+    this.#source = null
     this.#analyser = null
     this.#media.stop()
     this.level = 0
+  }
+
+  /**
+   * Shares one request across presses and closes the stream if the talk
+   * ended while the viewer was answering.
+   */
+  async #open(ctx: AudioContext): Promise<void> {
+    this.#stopped = false
+    const stream = await this.#media.start().catch(() => null)
+    if (!stream) return
+    if (this.#stopped) {
+      this.#media.stop()
+      return
+    }
+    this.#source = ctx.createMediaStreamSource(stream)
+    this.#analyser = new AnalyserNode(ctx, { fftSize: 2048, smoothingTimeConstant: 0 })
+    this.#samples = new Float32Array(this.#analyser.fftSize)
+    this.#spectrum = new Float32Array(this.#analyser.frequencyBinCount)
+    this.#source.connect(this.#analyser)
   }
 }
