@@ -33,6 +33,7 @@ from requests.adapters import HTTPAdapter
 from requests.utils    import get_netrc_auth
 from rich.console      import Console
 from sys               import stdin
+from threading         import RLock
 from typing            import ClassVar
 from unittest.mock     import patch
 
@@ -93,6 +94,9 @@ class Source(StrEnum):
     NETRC       = auto()
 
 
+LOGIN_LOCK = RLock()
+
+
 class Login(BaseModel, ABC, extra="forbid", frozen=True):
     """
     The login to one service a fetch reads from, saved as that service's own
@@ -143,30 +147,11 @@ class Login(BaseModel, ABC, extra="forbid", frozen=True):
 
     def accepted(self, credential: Credential) -> object:
         """
-        Checks `credential` against the service, writes its entry, and reads
-        that entry back the way the service's own client reads it.
-
-        Returns:
-            What `recalled` read back out of the entry.
-
-        Raises:
-            Refused: When the service rejects the credential, before
-                     anything is written.
-            Unsaved: When the entry just written does not read back, which
-                     puts the file back as it was before the write.
+        Serialize the environment overrides that the external login clients
+        require.
         """
-        try:
-            self.check(credential)
-        except Rejected as rejection:
-            raise self.refused(
-                f"{self.name} rejected the login typed at the prompt ({rejection}), "
-                "so nothing was written."
-            ) from rejection
-
-        with NetrcFile().kept():
-            self.write(credential)
-
-            return self.recalled(credential)
+        with LOGIN_LOCK:
+            return self.verified(credential)
 
     @abstractmethod
     def check(self, credential: Credential):
@@ -176,6 +161,12 @@ class Login(BaseModel, ABC, extra="forbid", frozen=True):
 
         Raises:
             Rejected: When the service turns the credential down.
+        """
+
+    def configured(self):
+        """
+        Set up any additional client files after the credential is
+        committed.
         """
 
     def entered(self) -> Credential:
@@ -414,12 +405,33 @@ class Login(BaseModel, ABC, extra="forbid", frozen=True):
             case Source.ENVIRONMENT : return cls.variables
             case Source.NETRC       : return cls.entry()
 
-    def write(self, credential: Credential):
+    def verified(self, credential: Credential) -> object:
         """
-        Writes the service's entry for `credential` at the path
-        `earthaccess.auth.netrc_path` returns, readable by its owner alone.
+        Checks `credential` against the service, writes its entry, and reads
+        that entry back the way the service's own client reads it.
+
+        Returns:
+            What `recalled` read back out of the entry.
+
+        Raises:
+            Refused: When the service rejects the credential, before
+                     anything is written.
+            Unsaved: When the staged entry cannot be read back.
         """
-        NetrcFile().save(self.host, *credential.pair)
+        try:
+            self.check(credential)
+        except Rejected as rejection:
+            raise self.refused(
+                f"{self.name} rejected the login typed at the prompt ({rejection}), "
+                "so nothing was written."
+            ) from rejection
+
+        with NetrcFile().updating(self.host, *credential.pair) as staged:
+            with patch.dict(environ, NETRC=str(staged)):
+                saved = self.recalled(credential)
+
+        self.configured()
+        return saved
 
 
 class AvisoLogin(Login):
@@ -647,6 +659,22 @@ class EarthdataLogin(Login):
         except LoginAttemptFailure as error:
             raise Rejected(reason(error)) from error
 
+    def configured(self):
+        """
+        Point the Earthdata client at the committed credentials.
+        """
+        cookies = Path.home() / ".urs_cookies"
+
+        cookies.touch()
+
+        settings = Path.home() / ".dodsrc"
+
+        if not settings.is_file():
+            settings.write_text(
+                f"HTTP.COOKIEJAR={cookies}\nHTTP.NETRC={netrc_path()}\n",
+                encoding = "utf-8"
+            )
+
     def logged(self, source: Source, supplied: EarthdataAuth) -> str:
         """
         Names the account `supplied` logged in as, or the variable its token
@@ -779,26 +807,6 @@ class EarthdataLogin(Login):
             raise Rejected(reason(error)) from error
         except LoginStrategyUnavailable:
             return None
-
-    def write(self, credential: Credential):
-        """
-        Writes the `urs.earthdata.nasa.gov` entry, and creates the
-        `~/.urs_cookies` and `~/.dodsrc` files a netCDF reader needs
-        wherever either one is missing.
-        """
-        super().write(credential)
-
-        cookies = Path.home() / ".urs_cookies"
-
-        cookies.touch()
-
-        settings = Path.home() / ".dodsrc"
-
-        if not settings.is_file():
-            settings.write_text(
-                f"HTTP.COOKIEJAR={cookies}\nHTTP.NETRC={netrc_path()}\n",
-                encoding = "utf-8"
-            )
 
 
 class UsgsLogin(Login):
