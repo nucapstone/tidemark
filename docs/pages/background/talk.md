@@ -1,15 +1,21 @@
 # The Talk as of `2.0.0`
 
-This recording presents the team’s findings as of ***Tidemark*** `2.0.0`. Each of the 13 chapters pairs the original audio with the same interactive slide that [`tidemark present`](../reproduce/commands.md) draws from a clone of the repository.
+This recording presents the team’s findings as of ***Tidemark*** 2.0.0, pairing the original audio across 13 chapters with the live slides [`tidemark present`](../reproduce/commands.md) draws from a clone of the repository.
 
 ## Watching the Talk
 
-Press Play or `Space` to hear the full talk. Press `M` to mute or unmute it. Each numbered block on the three-speaker timeline plays just that slide and stops at its end. On smaller screens the timeline runs across the top of the slide.
+Each numbered block on the three-speaker timeline plays just that slide and stops at its end, while the play button runs the full recording. Select any line in the caption or transcript to jump to its start, select a fact to highlight its words in the caption, or use the copy-link button to share the current moment as a `#t=` timestamp in seconds.
 
-Drag the playhead to seek, or focus it with `Tab`. The arrow keys move by one second, or a tenth of a second with `Shift`. `Page Up` and `Page Down` move by ten seconds. `Home` and `End` reach the ends of the recording. On a phone, choose Zoom slide, then focus the slide and use `←` and `→` to pan across it.
+| Control | Action |
+|---|---|
+| `SPACE` | Play or pause the full talk |
+| `M` | Mute or unmute audio |
+| `T` | Open or close the full transcript |
+| `←` / `→` | Step to the previous or next beat, or pan a zoomed slide on phones |
+| `[` / `]` | Jump to the previous or next slide |
+| `1`–`9` | Jump directly to a beat within the current slide |
+| `TAB` → `←` / `→` / `↑` / `↓` | Focus the playhead and seek by 1 second (hold `SHIFT` for 0.1 seconds) |
+| `PGUP` / `PGDN` | Seek forward or backward by 10 seconds when the playhead is focused |
+| `HOME` / `END` | Jump to the start or end of the recording when the playhead is focused |
 
-Use the beat dots or `←` and `→` to step through the talk. Press `[` and `]` to change slides or `1`–`9` to pick a beat. Select a fact to highlight its words in the caption.
-
-Press `T` to open or close the transcript. Select any line in the caption or transcript to jump to its start. Use the copy-link button to share the current moment as a `#t=` timestamp in seconds.
-
-This site serves the WebM audio and both WebVTT tracks for captions and chapters.
+On a phone, use the `ZOOM` control beneath the slide, then focus the slide to pan across it. This site serves the WebM audio and both WebVTT tracks for captions and chapters.

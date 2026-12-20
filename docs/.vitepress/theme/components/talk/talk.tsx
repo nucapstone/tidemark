@@ -8,8 +8,10 @@ import {
   TranscriptSheet,
   audioElement,
   captionFoot,
+  desktopDeckHead,
   desktopRail,
   mobileBar,
+  stageBar,
   stepBeat,
   stepSlide
 } from './chrome.tsx'
@@ -72,6 +74,17 @@ function useTranscriptFocus(
   }, { flush: 'post' })
 }
 
+function stageFigure(frame: Ref<HTMLElement | undefined>, playback: Playback, zoomed: Ref<boolean>): VNode {
+  return (
+    <figure class='tm-talk-stage'>
+      <div aria-label='Slide' class={['tm-talk-viewport', zoomed.value && 'tm-talk-zoomed']} onKeydown={pan} role='region' tabindex={zoomed.value ? 0 : undefined}>
+        <div class='tm-talk-frame' ref={frame} />
+      </div>
+      {stageBar(playback, zoomed)}
+    </figure>
+  )
+}
+
 /**
  * Interactive recorded talk arranged around Take 140B: a left vertical
  * three-lane speaker timeline rail on desktop (`>= 1024px`) and a compact
@@ -106,17 +119,14 @@ export const RecordedTalk = defineComponent({
           {audioElement(audio)}
           <div {...fold.root} class='tm-talk-root'>
             {playback.error.value && <p role='alert'>{playback.error.value}</p>}
-            {mobileBar(playback, scrubbing, open.value, controls, toggle, zoomed)}
-            <div class='tm-talk-layout'>
-              {desktopRail(playback, scrubbing, fold, open.value)}
-              <div class='tm-talk-main'>
-                <figure class='tm-talk-stage'>
-                  <div aria-label='Slide' class={['tm-talk-viewport', zoomed.value && 'tm-talk-zoomed']} onKeydown={pan} role='region' tabindex={zoomed.value ? 0 : undefined}>
-                    <div class='tm-talk-frame' ref={frame} />
-                  </div>
-                </figure>
-                {captionFoot(playback, audio)}
+            <div class='tm-talk-instrument'>
+              {mobileBar(playback, scrubbing, open.value, controls, toggle)}
+              <div class='tm-talk-deck'>
+                {desktopDeckHead(playback)}
+                {desktopRail(playback, scrubbing)}
+                {stageFigure(frame, playback, zoomed)}
               </div>
+              {captionFoot(playback, audio, fold, open.value)}
             </div>
             <TranscriptSheet
               contentProps={fold.content(true)}

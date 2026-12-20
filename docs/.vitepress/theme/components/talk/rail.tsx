@@ -8,7 +8,6 @@ import {
   CHAPTERS,
   type Chapter,
   DURATION,
-  PEOPLE,
   SPEAKERS,
   type Speaker,
   beatSpan,
@@ -102,7 +101,8 @@ function railJoins(): (VNode | null)[] {
 function tapeBlock(each: Chapter, k: number, shown: Stop, time: number, press: ReturnType<typeof useScrub>['pressBlock']): VNode {
   const active           = k === shown.slide
   const beat             = each.beats[shown.beat]
-  const playheadLeftHalf = active && (time - each.at) / each.seconds < 0.55
+  const elapsed          = active ? Math.max(0, Math.min(1, (time - each.at) / each.seconds)) : 0
+  const playheadLeftHalf = active && elapsed < 0.55
   return (
     <button
       aria-current={active ? 'true' : undefined}
@@ -115,6 +115,7 @@ function tapeBlock(each: Chapter, k: number, shown: Stop, time: number, press: R
       title={`Play slide ${numbered(each.n)} only · ${each.slideName} (${each.by})`}
       type='button'
     >
+      {active && <span aria-hidden='true' class='tm-talk-telapsed' style={{ '--tm-e': ratio(elapsed) }} />}
       {active && beat && (
         <span
           aria-hidden='true'
@@ -123,7 +124,12 @@ function tapeBlock(each: Chapter, k: number, shown: Stop, time: number, press: R
         />
       )}
       {each.beats.slice(1).map((one, idx) => (
-        <span aria-hidden='true' class='tm-talk-ttick' key={idx} style={{ '--tm-t': ratio(one.at / each.seconds) }} />
+        <span
+          aria-hidden='true'
+          class={['tm-talk-ttick', active && idx + 1 === shown.beat && 'tm-talk-ttick-on']}
+          key={idx}
+          style={{ '--tm-t': ratio(one.at / each.seconds) }}
+        />
       ))}
       <span class={['tm-talk-tbn', playheadLeftHalf && 'tm-talk-tbn-end']}>{numbered(each.n)}</span>
     </button>
@@ -133,7 +139,8 @@ function tapeBlock(each: Chapter, k: number, shown: Stop, time: number, press: R
 function railBlock(each: Chapter, k: number, shown: Stop, time: number, press: ReturnType<typeof useScrub>['pressBlock']): VNode {
   const active          = k === shown.slide
   const beat            = each.beats[shown.beat]
-  const playheadTopHalf = active && (time - each.at) / each.seconds < 0.55
+  const elapsed         = active ? Math.max(0, Math.min(1, (time - each.at) / each.seconds)) : 0
+  const playheadTopHalf = active && elapsed < 0.55
   return (
     <button
       aria-current={active ? 'true' : undefined}
@@ -146,6 +153,7 @@ function railBlock(each: Chapter, k: number, shown: Stop, time: number, press: R
       title={`Play slide ${numbered(each.n)} only · ${each.slideName} (${each.by})`}
       type='button'
     >
+      {active && <span aria-hidden='true' class='tm-talk-velapsed' style={{ '--tm-e': ratio(elapsed) }} />}
       {active && beat && (
         <span
           aria-hidden='true'
@@ -154,7 +162,12 @@ function railBlock(each: Chapter, k: number, shown: Stop, time: number, press: R
         />
       )}
       {each.beats.slice(1).map((one, idx) => (
-        <span aria-hidden='true' class='tm-talk-vtick' key={idx} style={{ '--tm-t': ratio(one.at / each.seconds) }} />
+        <span
+          aria-hidden='true'
+          class={['tm-talk-vtick', active && idx + 1 === shown.beat && 'tm-talk-vtick-on']}
+          key={idx}
+          style={{ '--tm-t': ratio(one.at / each.seconds) }}
+        />
       ))}
       <span class='tm-talk-vbn'>{numbered(each.n)}</span>
     </button>
@@ -174,6 +187,17 @@ function hoverTip(seconds: number | null, ghostClass: string, tipClass: string):
   )
 }
 
+/** Ringed speaker portraits aligned over the three desktop timeline lanes. */
+export const SpeakerHeads = ({ speaker }: { speaker: Speaker }): VNode => (
+  <div aria-label='Speakers' class='tm-talk-vheads'>
+    {SPEAKERS.map(sp => (
+      <span class={['tm-talk-vhead', hueClass(sp), sp === speaker && 'tm-talk-vhead-on']} key={sp}>
+        <SpeakerDot size='md' speaker={sp} />
+      </span>
+    ))}
+  </div>
+)
+
 /** Horizontal 3-lane speaker time tape for phone and tablet (`< 1024px`). */
 export const SlimTape = defineComponent({
   name  : 'TalkSlimTape',
@@ -188,9 +212,11 @@ export const SlimTape = defineComponent({
       const instant = scrubbing.value || playback.playing.value
       return (
         <div class={['tm-talk-tape', instant && 'tm-talk-tape-instant']}>
-          <div aria-hidden='true' class='tm-talk-tdots'>
+          <div aria-hidden='true' class='tm-talk-tavatars'>
             {SPEAKERS.map(sp => (
-              <span class={['tm-talk-tdot', hueClass(sp), sp === now.speaker && 'tm-talk-tdot-on']} key={sp} title={PEOPLE[sp].name} />
+              <span class={['tm-talk-tavatar', hueClass(sp), sp === now.speaker && 'tm-talk-tavatar-on']} key={sp}>
+                <SpeakerDot size='sm' speaker={sp} />
+              </span>
             ))}
           </div>
           <div class='tm-talk-tscroll'>
@@ -215,7 +241,7 @@ export const SlimTape = defineComponent({
   }
 })
 
-/** Vertical 3-lane speaker timeline rail for desktop (`>= 1024px`). */
+/** Vertical 3-lane speaker timeline rail for desktop (`>= 1024px`), flush with the 16:9 stage. */
 export const VerticalRail = defineComponent({
   name  : 'TalkVerticalRail',
   props : RAIL_PROPS,
@@ -229,13 +255,6 @@ export const VerticalRail = defineComponent({
       const instant = scrubbing.value || playback.playing.value
       return (
         <div class={['tm-talk-vrail', instant && 'tm-talk-tape-instant']}>
-          <div aria-label='Speakers' class='tm-talk-vheads'>
-            {SPEAKERS.map(sp => (
-              <span class={['tm-talk-vhead', hueClass(sp), sp === now.speaker && 'tm-talk-vhead-on']} key={sp}>
-                <SpeakerDot size='md' speaker={sp} />
-              </span>
-            ))}
-          </div>
           <div
             aria-label='Vertical three-speaker timeline'
             class='tm-talk-vfield'

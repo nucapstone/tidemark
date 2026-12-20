@@ -87,6 +87,25 @@ describe('the recorded talk', () => {
     expect(tapes.map(btn => btn.attributes('aria-current') === 'true').indexOf(true)).toBe(2)
   })
 
+  test('links desktop stage metadata, active beat ticks, tri-dot TEAM highlights, and attached punctuation', async () => {
+    const talk = await mounted(0)
+    expect(talk.get('.tm-talk-stage-head .tm-talk-counter').text()).toBe('01 / 13')
+    expect(talk.get('.tm-talk-stage-head .tm-talk-mono').text()).toBe('BEAT 1 / 3')
+    expect(talk.find('.tm-talk-fdot-tri').exists()).toBe(true)
+    await talk.get('button.tm-talk-fk-team').trigger('click')
+    expect(talk.get('.tm-talk-caption').classes()).toContain('tm-talk-caption-linked')
+    expect(talk.findAll('.tm-talk-highlight').map(node => node.classes().find(name => name.startsWith('tm-talk-tok-')))).toStrictEqual([
+      'tm-talk-tok-emma',
+      'tm-talk-tok-kaylee',
+      'tm-talk-tok-james'
+    ])
+    expect(talk.findAll('.tm-talk-nowrap').map(node => node.text())).toEqual(expect.arrayContaining(['Emma Morse,', 'James Parkington.']))
+    await talk.get('button[aria-label="Next beat"]').trigger('click')
+    expect(talk.get('.tm-talk-stage-head .tm-talk-mono').text()).toBe('BEAT 2 / 3')
+    expect(talk.findAll('.tm-talk-vtick-on')).toHaveLength(1)
+    expect(talk.findAll('.tm-talk-ttick-on')).toHaveLength(1)
+  })
+
   const chapters = RECORDING.slides.map(([at], index) => ({ at, index }))
   test.each(chapters)('jumps to slide $index at $at from the vertical rail and sets the address', async ({ at, index }) => {
     const talk  = await mounted()

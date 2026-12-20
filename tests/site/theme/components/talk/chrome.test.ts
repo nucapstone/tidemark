@@ -181,7 +181,7 @@ describe('annotated captions and transcript', () => {
 describe('transcript and announcements', () => {
   test('opens the transcript sheet, seeks on line click, and closes cleanly', async () => {
     const talk   = await mounted(RECORDING.lines[23]!.at)
-    const toggle = talk.get('.tm-talk-rail button[aria-controls]')
+    const toggle = talk.get('.tm-talk-bar button[aria-controls]')
     await toggle.trigger('click')
     const sheet = talk.get('section[aria-label="Transcript"]')
     const lines = sheet.findAll('button.tm-talk-tbeat')

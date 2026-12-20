@@ -139,7 +139,7 @@ for (const width of WIDTHS) {
 
     test('keeps the page within the window and passes its accessibility checks', async ({ page }) => {
       await opened(page, PAGE, width)
-      await page.locator(timelineScope(width)).getByRole('button', { name: 'Open transcript' }).click()
+      await page.getByRole('button', { name: 'Open transcript' }).click()
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
       const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze()
       expect(violations.map(rule => rule.id)).toEqual([])
@@ -257,7 +257,7 @@ for (const width of WIDTHS) {
       await loaded(page)
       await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(CLOSING, 2)
       await expect(page.locator(SPEAKER)).toHaveText('James')
-      const trigger = page.locator(timelineScope(width)).getByRole('button', { name: 'Open transcript' })
+      const trigger = page.getByRole('button', { name: 'Open transcript' })
       await trigger.click()
       const sheet = page.getByRole('region', { name: 'Transcript' })
       const lines = sheet.locator('button.tm-talk-tbeat')

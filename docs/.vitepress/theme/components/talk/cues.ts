@@ -3,7 +3,7 @@ import type { Chapter } from './stops.ts'
 /**
  * Semantic highlight category for live talk-track captions and key-fact tokens.
  */
-export type SemanticKind = 'datum' | 'emma' | 'james' | 'kaylee' | 'key' | 'metric' | 'place'
+export type SemanticKind = 'datum' | 'emma' | 'james' | 'kaylee' | 'key' | 'metric' | 'place' | 'team'
 
 /**
  * One key-fact token shown beneath a beat's spoken caption.
@@ -29,7 +29,7 @@ const f = (kind: SemanticKind, label: string, value: string, ...phrases: string[
  * 0-indexed beat). Each fact names the exact words it highlights in the caption.
  */
 const BEAT_CUES: Readonly<Record<string, readonly FactChip[]>> = {
-  '1:0'  : [f('emma', 'TEAM', 'Emma · Kaylee · James', 'Emma Morse', 'Kaylee Faherty', 'James Parkington'), f('place', 'PROJECT', 'Tidemark', 'Tidemark')],
+  '1:0'  : [f('team', 'TEAM', 'Emma · Kaylee · James', 'Emma Morse', 'Kaylee Faherty', 'James Parkington'), f('place', 'PROJECT', 'Tidemark', 'Tidemark')],
   '1:1'  : [f('place', 'PARTNER', 'GMRI · Dr. Baranes', 'Dr. Hannah Baranes', 'Gulf of Maine Research Institute'), f('place', 'NETWORK', 'Maine low-cost gauges', 'Maine\'s low-cost tide gauges')],
   '1:2'  : [f('datum', 'SATELLITE', 'SWOT passes', 'SWOT'), f('key', 'GOAL', 'Stand in for survey?', 'stand in for the survey')],
   '2:0'  : [f('metric', '2022', '16 forecast points', '16 forecast points'), f('place', 'AGENCY', 'National Weather Service', 'National Weather Service')],

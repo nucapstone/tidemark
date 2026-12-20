@@ -38,16 +38,28 @@ interface Span {
   start : number
 }
 
+const TRAILING_PUNCT = /^[,.;:?!]+/u
+
+/** Resolves a phrase's natural semantic hue when a rule matches it verbatim. */
+function kindFor(phrase: string, fallback: SemanticKind): SemanticKind {
+  for (const rule of RULES) {
+    rule.re.lastIndex = 0
+    const hit = rule.re.exec(phrase)
+    if (hit && hit.index === 0 && hit[0].length === phrase.length) return rule.kind
+  }
+  return fallback
+}
+
 /**
  * Splits a spoken talk-track string into plain text and bold, color-coded
- * semantic segments without overlapping spans.
+ * semantic segments without overlapping spans or orphaned punctuation.
  */
 function annotateText(text: string, fact?: FactChip): (string | VNode)[] {
   const found: Span[] = []
   if (fact) {
     for (const phrase of fact.phrases) {
       const start = text.indexOf(phrase)
-      if (start >= 0) found.push({ active: true, end: start + phrase.length, kind: fact.kind, start })
+      if (start >= 0) found.push({ active: true, end: start + phrase.length, kind: kindFor(phrase, fact.kind), start })
     }
   }
   for (const rule of RULES) {
@@ -65,15 +77,53 @@ function annotateText(text: string, fact?: FactChip): (string | VNode)[] {
   let cursor = 0
   for (const span of found) {
     if (span.start > cursor) nodes.push(text.slice(cursor, span.start))
-    nodes.push(
-      <strong class={['tm-talk-tok', `tm-talk-tok-${span.kind}`, span.active && 'tm-talk-highlight']} key={`${span.start}-${span.end}`}>
+    const punct = TRAILING_PUNCT.exec(text.slice(span.end))?.[0] ?? ''
+    const token = (
+      <strong
+        class={['tm-talk-tok', `tm-talk-tok-${span.kind}`, span.active && 'tm-talk-highlight', punct && 'tm-talk-tok-tight']}
+        key={`${span.start}-${span.end}`}
+      >
         {text.slice(span.start, span.end)}
       </strong>
     )
-    cursor = span.end
+    if (punct) {
+      nodes.push(<span class='tm-talk-nowrap' key={`p-${span.start}-${span.end}`}>{token}{punct}</span>)
+      cursor = span.end + punct.length
+    } else {
+      nodes.push(token)
+      cursor = span.end
+    }
   }
   if (cursor < text.length) nodes.push(text.slice(cursor))
   return nodes
+}
+
+function factDot(kind: SemanticKind): VNode {
+  if (kind !== 'team') return <span aria-hidden='true' class='tm-talk-fdot' />
+  return (
+    <span aria-hidden='true' class='tm-talk-fdot-tri'>
+      <span class='tm-talk-fdot-s tm-talk-hue-celadon' />
+      <span class='tm-talk-fdot-s tm-talk-hue-ube' />
+      <span class='tm-talk-fdot-s tm-talk-hue-apricot' />
+    </span>
+  )
+}
+
+function factChip(fact: FactChip, active: boolean, onToggle: () => void): VNode {
+  return (
+    <button
+      aria-pressed={active}
+      class={['tm-talk-fact', `tm-talk-fk-${fact.kind}`, active && 'tm-talk-fact-on']}
+      key={fact.label}
+      onClick={onToggle}
+      title={`${fact.label}: ${fact.value}`}
+      type='button'
+    >
+      {factDot(fact.kind)}
+      <span class='tm-talk-fkey'>{fact.label}</span>
+      <span class='tm-talk-fval'>{fact.value}</span>
+    </button>
+  )
 }
 
 /**
@@ -94,7 +144,7 @@ export const BeatCaption = defineComponent({
     return (): VNode => (
       <>
         <div aria-live={props.playing ? 'off' : 'polite'}>
-          <p class='tm-talk-caption'>
+          <p class={['tm-talk-caption', selected.value && 'tm-talk-caption-linked']}>
             {props.beat.lines.map(line => (
               <span key={line.index}>
                 <span
@@ -117,23 +167,9 @@ export const BeatCaption = defineComponent({
           </p>
         </div>
         <div aria-label='Beat key facts' class='tm-talk-facts' role='group'>
-          {props.facts.map(fact => {
-            const active = selected.value === fact
-            return (
-              <button
-                aria-pressed={active}
-                class={['tm-talk-fact', `tm-talk-fk-${fact.kind}`, active && 'tm-talk-fact-on']}
-                key={fact.label}
-                onClick={() => { selected.value = active ? undefined : fact }}
-                title={`${fact.label}: ${fact.value}`}
-                type='button'
-              >
-                <span aria-hidden='true' class='tm-talk-fdot' />
-                <span class='tm-talk-fkey'>{fact.label}</span>
-                <span class='tm-talk-fval'>{fact.value}</span>
-              </button>
-            )
-          })}
+          {props.facts.map(fact => factChip(fact, selected.value === fact, () => {
+            selected.value = selected.value === fact ? undefined : fact
+          }))}
         </div>
       </>
     )

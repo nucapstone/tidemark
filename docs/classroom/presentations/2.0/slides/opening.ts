@@ -135,7 +135,7 @@ function banner(sc: Scene): void {
   const mark     = sc.g({ class: 'tk-band-mark' }, arriving)
   const base     = (BANNER.top + BANNER.foot) / 2 + 40
   titleMark(TITLE.left, base, TITLE.wide, mark)
-  const kicker = sc.text(TITLE.left, BANNER.top + 14, 'OPENING', 'tk-label tk-band-label', {}, group)
+  const kicker = sc.text(TITLE.left, BANNER.top + 42, 'OPENING', 'tk-label tk-band-label', {}, group)
   const cap    = sc.g({}, sc.at(0, sc.g({}, group), 'fade'))
   const top    = (BANNER.top + BANNER.foot) / 2 - (17 + 16 + 3 * TEAM.portrait + 2 * (TEAM.pitch - TEAM.portrait)) / 2
   sc.el('path', { class: 'tk-band-rule-up', d: `M${TEAM.left - 44} ${top}V${top + 33 + 2 * TEAM.pitch + TEAM.portrait}` }, cap)

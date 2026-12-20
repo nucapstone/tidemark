@@ -2,13 +2,13 @@ import type { Collapsible }           from '@tidemark/kit/controls'
 import { withBase }                     from 'vitepress'
 import { type Ref, type VNode, mergeProps } from 'vue'
 
-import { FOLDER, TRACKS }                           from '../../../lib/shared/talk/tracks.ts'
-import { BeatCaption, cueOf } from './captions.tsx'
-import * as icons                                   from './icons.tsx'
-import type { Playback }                            from './playback.ts'
-import { SlimTape, VerticalRail }                   from './rail.tsx'
-import { ShareMoment }                              from './share.tsx'
-import { CHAPTERS, FILE, clock, hueClass, numbered } from './stops.ts'
+import { FOLDER, TRACKS }                                         from '../../../lib/shared/talk/tracks.ts'
+import { BeatCaption, cueOf }                                     from './captions.tsx'
+import * as icons                                                 from './icons.tsx'
+import type { Playback }                                          from './playback.ts'
+import { SlimTape, SpeakerHeads, VerticalRail }                   from './rail.tsx'
+import { ShareMoment }                                            from './share.tsx'
+import { CHAPTERS, DURATION, FILE, PEOPLE, clock, hueClass, numbered } from './stops.ts'
 
 export { TranscriptSheet } from './transcript.tsx'
 
@@ -47,11 +47,8 @@ export function mobileBar(
   scrubbing : Ref<boolean>,
   open      : boolean,
   controls  : string | undefined,
-  onToggle  : () => void,
-  zoomed    : Ref<boolean>
+  onToggle  : () => void
 ): VNode {
-  const shown   = playback.shown.value
-  const now     = CHAPTERS[shown.slide]!
   const playing = playback.playing.value
   const muted   = playback.muted.value
   const seconds = playback.time.value
@@ -61,24 +58,15 @@ export function mobileBar(
         <button aria-label={`${playing ? 'Pause' : 'Play'} ${clock(seconds)}`} aria-pressed={playing} class='tm-talk-play' onClick={playback.togglePlay} title={playing ? 'Pause (Space)' : 'Play (Space)'} type='button'>
           {playing ? <icons.IconPause /> : <icons.IconPlay />}
           <span>{clock(seconds)}</span>
+          <span class='tm-talk-play-dur'>{`/ ${clock(DURATION)}`}</span>
         </button>
-        <span class='tm-talk-mono-num'>{`${numbered(now.n)}/${CHAPTERS.length}`}</span>
         <div class='tm-talk-mbar-actions'>
-          <button
-            aria-label='Zoom slide'
-            aria-pressed={zoomed.value}
-            class={['tm-talk-ibtn tm-talk-zoom', zoomed.value && 'tm-talk-ibtn-on']}
-            onClick={() => { zoomed.value = !zoomed.value }}
-            title={zoomed.value ? 'Fit slide' : 'Zoom slide'}
-            type='button'
-          >
-            <icons.IconZoom zoomed={zoomed.value} />
-          </button>
           <button aria-label={muted ? 'Unmute audio' : 'Mute audio'} aria-pressed={muted} class={['tm-talk-ibtn', muted && 'tm-talk-ibtn-on']} onClick={playback.toggleMute} title={muted ? 'Unmute (M)' : 'Mute (M)'} type='button'>
             {muted ? <icons.IconMuted /> : <icons.IconVolume />}
           </button>
-          <button aria-controls={controls} aria-expanded={open} aria-label={open ? 'Close transcript' : 'Open transcript'} class={['tm-talk-ibtn', open && 'tm-talk-ibtn-on']} onClick={onToggle} title='Transcript (T)' type='button'>
+          <button aria-controls={controls} aria-expanded={open} aria-label={open ? 'Close transcript' : 'Open transcript'} class={['tm-talk-tbtn', open && 'tm-talk-ibtn-on']} onClick={onToggle} title='Transcript (T)' type='button'>
             <icons.IconTranscript />
+            <span>TRANSCRIPT</span>
           </button>
         </div>
       </div>
@@ -87,54 +75,128 @@ export function mobileBar(
   )
 }
 
-/** Desktop left vertical 3-lane speaker rail and play/mute/transcript foot. */
+/** Desktop instrument header row: speaker avatars over the rail and chapter readout over the stage. */
+export function desktopDeckHead(playback: Playback): VNode[] {
+  const shown = playback.shown.value
+  const now   = CHAPTERS[shown.slide]!
+  return [
+    <SpeakerHeads key='heads' speaker={now.speaker} />,
+    <div class='tm-talk-stage-head' key='stage-head'>
+      <div class='tm-talk-stage-id'>
+        <span class='tm-talk-counter'>{`${numbered(now.n)} / ${CHAPTERS.length}`}</span>
+        <span class='tm-talk-sname'>{now.slideName}</span>
+        <span class='tm-talk-sby'>
+          <span aria-hidden='true' class='tm-talk-ndot' />
+          <span>{PEOPLE[now.speaker].name}</span>
+        </span>
+      </div>
+      <span class='tm-talk-mono'>{`BEAT ${shown.beat + 1} / ${now.beats.length}`}</span>
+    </div>
+  ]
+}
+
+/** Phone-only stage utility edge docking the chapter pill and labeled Zoom control beneath the slide. */
+export function stageBar(playback: Playback, zoomed: Ref<boolean>): VNode {
+  const now = CHAPTERS[playback.shown.value.slide]!
+  return (
+    <div class='tm-talk-stage-bar'>
+      <span class='tm-talk-stage-id-sm'>
+        <span class='tm-talk-counter'>{`${numbered(now.n)} / ${CHAPTERS.length}`}</span>
+        <span class='tm-talk-stage-label'>{now.slideName}</span>
+      </span>
+      <button
+        aria-label='Zoom slide'
+        aria-pressed={zoomed.value}
+        class={['tm-talk-zbtn tm-talk-zoom', zoomed.value && 'tm-talk-ibtn-on']}
+        onClick={() => { zoomed.value = !zoomed.value }}
+        title={zoomed.value ? 'Fit slide' : 'Zoom slide'}
+        type='button'
+      >
+        <icons.IconZoom zoomed={zoomed.value} />
+        <span>ZOOM</span>
+      </button>
+    </div>
+  )
+}
+
+/** Desktop left vertical 3-lane speaker rail, flush with the 16:9 stage. */
 export function desktopRail(
   playback  : Playback,
-  scrubbing : Ref<boolean>,
-  fold      : Collapsible,
-  open      : boolean
+  scrubbing : Ref<boolean>
 ): VNode {
-  const playing = playback.playing.value
-  const muted   = playback.muted.value
-  const seconds = playback.time.value
   return (
     <aside aria-label='Vertical three-speaker timeline' class='tm-talk-rail'>
       <VerticalRail playback={playback} scrubbing={scrubbing} />
-      <div class='tm-talk-rail-foot'>
-        <button aria-label={playing ? 'Pause (Space)' : 'Play (Space)'} aria-pressed={playing} class='tm-talk-play-sq' onClick={playback.togglePlay} title={playing ? 'Pause (Space)' : 'Play (Space)'} type='button'>
-          {playing ? <icons.IconPause /> : <icons.IconPlay />}
-        </button>
-        <span class='tm-talk-mono'>{clock(seconds)}</span>
-        <div class='tm-talk-rail-icons'>
-          <button aria-label={muted ? 'Unmute audio' : 'Mute audio'} aria-pressed={muted} class={['tm-talk-ibtn tm-talk-ibtn-sm', muted && 'tm-talk-ibtn-on']} onClick={playback.toggleMute} title={muted ? 'Unmute (M)' : 'Mute (M)'} type='button'>
-            {muted ? <icons.IconMuted /> : <icons.IconVolume />}
-          </button>
-          <button {...mergeProps(fold.trigger, { 'aria-label': open ? 'Close transcript' : 'Open transcript', class: ['tm-talk-ibtn tm-talk-ibtn-sm', open && 'tm-talk-ibtn-on'], title: 'Transcript (T)', type: 'button' })}>
-            <icons.IconTranscript />
-          </button>
-        </div>
-      </div>
     </aside>
   )
 }
 
-/** Caption strip beneath the wide stage: beat navigation, annotated line, and fact tokens. */
+function footTransport(playback: Playback): VNode {
+  const playing = playback.playing.value
+  const muted   = playback.muted.value
+  return (
+    <div class='tm-talk-bar-transport'>
+      <button aria-label={playing ? 'Pause (Space)' : 'Play (Space)'} aria-pressed={playing} class='tm-talk-play-sq' onClick={playback.togglePlay} title={playing ? 'Pause (Space)' : 'Play (Space)'} type='button'>
+        {playing ? <icons.IconPause /> : <icons.IconPlay />}
+      </button>
+      <span class='tm-talk-time'>
+        <span class='tm-talk-time-cur'>{clock(playback.time.value)}</span>
+        <span class='tm-talk-time-sep'>/</span>
+        <span class='tm-talk-time-tot'>{clock(DURATION)}</span>
+      </span>
+      <button aria-label={muted ? 'Unmute audio' : 'Mute audio'} aria-pressed={muted} class={['tm-talk-ibtn tm-talk-ibtn-sm', muted && 'tm-talk-ibtn-on']} onClick={playback.toggleMute} title={muted ? 'Unmute (M)' : 'Mute (M)'} type='button'>
+        {muted ? <icons.IconMuted /> : <icons.IconVolume />}
+      </button>
+    </div>
+  )
+}
+
+function footActions(
+  playback : Playback,
+  audio    : Ref<HTMLAudioElement | undefined>,
+  fold     : Collapsible,
+  open     : boolean
+): VNode {
+  const slide = playback.shown.value.slide
+  const next  = CHAPTERS[slide + 1]
+  return (
+    <div class='tm-talk-foot-actions'>
+      {next && (
+        <button aria-label={`Next slide ${numbered(next.n)}: ${next.slideName}`} class={['tm-talk-next-chip', hueClass(next.speaker)]} onClick={() => { playback.go({ beat: 0, slide: slide + 1 }) }} title={`${numbered(next.n)} · ${next.slideName}`} type='button'>
+          <span aria-hidden='true' class='tm-talk-ndot' />
+          <span class='tm-talk-mono-num'>{numbered(next.n)}</span>
+          <span aria-hidden='true' class='tm-talk-narr tm-talk-narr-v'>↓</span>
+          <span aria-hidden='true' class='tm-talk-narr tm-talk-narr-h'>→</span>
+        </button>
+      )}
+      <button {...mergeProps(fold.trigger, { 'aria-label': open ? 'Close transcript' : 'Open transcript', class: ['tm-talk-tbtn tm-talk-bar-transcript', open && 'tm-talk-ibtn-on'], title: 'Transcript (T)', type: 'button' })}>
+        <icons.IconTranscript />
+        <span>TRANSCRIPT</span>
+      </button>
+      <ShareMoment audio={audio} />
+    </div>
+  )
+}
+
+/** Unified transport bar, beat navigation, annotated caption, and fact tokens. */
 export function captionFoot(
-  playback    : Playback,
-  audio       : Ref<HTMLAudioElement | undefined>
+  playback : Playback,
+  audio    : Ref<HTMLAudioElement | undefined>,
+  fold     : Collapsible,
+  open     : boolean
 ): VNode {
   const shown = playback.shown.value
   const now   = CHAPTERS[shown.slide]!
   const beat  = now.beats[shown.beat]!
-  const next  = CHAPTERS[shown.slide + 1]
   return (
     <article class='tm-talk-foot'>
-      <div class='tm-talk-foot-top'>
+      <div class='tm-talk-bar'>
+        {footTransport(playback)}
         <div class='tm-talk-foot-id'>
           <icons.SpeakerDot size='md' speaker={now.speaker} />
           <span class='tm-talk-bname'>{beat.name}</span>
         </div>
-        <div class='tm-talk-foot-nav'>
+        <div class='tm-talk-foot-beats'>
           <button aria-label='Previous beat' class='tm-talk-ibtn tm-talk-ibtn-sm' disabled={shown.slide === 0 && shown.beat === 0} onClick={() => { stepBeat(playback, -1) }} title='Previous beat (←)' type='button'>
             <icons.IconPrev />
           </button>
@@ -142,15 +204,8 @@ export function captionFoot(
           <button aria-label='Next beat' class='tm-talk-ibtn tm-talk-ibtn-sm' disabled={shown.slide === CHAPTERS.length - 1 && shown.beat === now.beats.length - 1} onClick={() => { stepBeat(playback, 1) }} title='Next beat (→)' type='button'>
             <icons.IconNext />
           </button>
-          {next && (
-            <button aria-label={`Next slide ${numbered(next.n)}: ${next.slideName}`} class={['tm-talk-next-chip', hueClass(next.speaker)]} onClick={() => { playback.go({ beat: 0, slide: shown.slide + 1 }) }} title={`${numbered(next.n)} · ${next.slideName}`} type='button'>
-              <span aria-hidden='true' class='tm-talk-ndot' />
-              <span class='tm-talk-mono-num'>{numbered(next.n)}</span>
-              <span aria-hidden='true' class='tm-talk-narr'>→</span>
-            </button>
-          )}
-          <ShareMoment audio={audio} />
         </div>
+        {footActions(playback, audio, fold, open)}
       </div>
       <BeatCaption
         beat={beat}
