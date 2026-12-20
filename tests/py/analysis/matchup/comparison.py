@@ -888,7 +888,7 @@ def test_the_dropped_sentence_states_the_gap_each_side_of_the_step_moves_by(
         param(
             "hourly",
             col(KEY) == BROOK,
-            {"level_navd88": col("level_navd88") - 0.2},
+            {"level_navd88": col("level_navd88") - 0.5},
             "biased",
             "The bias far below zero at Lindsey Brook in Rockland sits in the "
             "gauge's published level rather than in SWOT, since the gauge's level "

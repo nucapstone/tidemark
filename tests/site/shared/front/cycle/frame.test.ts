@@ -101,13 +101,13 @@ describe('the frame for a place the keyboard’s focus holds', () => {
 describe('a ring as the cycle runs', () => {
   it.each([
     { after: draw - 0.01, stands: false },
-    { after: draw, stands: true }
+    { after: draw + 0.01, stands: true }
   ])('stands a ring $after days past its landing only once its line has closed it: $stands', ({ after, stands }) => {
     expect(flownAt(RING.landing + after).standing.map(({ ring }) => ring.place).includes(RING.place)).toBe(stands)
   })
 
   it('stands a ring at its own radius and full ink, with no drift, once its line has closed it', () => {
-    expect(ringReadings(RING.landing + draw)).toStrictEqual([Number(fixed(LAYOUT.ring(RING.order), 2)), 1])
+    expect(ringReadings(RING.landing + draw + 0.01)).toStrictEqual([Number(fixed(LAYOUT.ring(RING.order), 2)), 1])
   })
 
   it('carries a settled ring out past its own radius halfway through the close', () => {

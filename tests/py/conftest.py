@@ -60,7 +60,7 @@ from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.citations.licenses     import Licensing
 from tidemark.site.citations.schemas      import Bibliography
 from tidemark.site.docs.inventory         import Outputs
-from tidemark.site.docs.outputs           import Output, Region
+from tidemark.site.docs.outputs           import Document, Output, Region
 from tidemark.site.docs.talks             import Talk
 from tidemark.sources.credentials         import logins
 from tidemark.sources.credentials.prompts import Entered
@@ -410,17 +410,27 @@ def manifest(monkeypatch: MonkeyPatch, tmp_path: Path) -> ManifestWriter:
 
 
 @fixture(scope="session")
-def outputs() -> tuple[Output, ...]:
+def outputs(tmp_path_factory: TempPathFactory) -> tuple[Output, ...]:
     """
     Lists every file `docs:render` writes, in the order the task writes
     them, once for every case that only reads the listing, over a samples
-    folder holding no file, as a clone holds before its first fetch, so
-    each pass file stands as the repository tracks it whatever the machine's
-    store holds.
+    folder holding no file, as a clone holds before its first fetch, then
+    points `Store.repository` at an empty directory and evaluates each
+    `Document.kept` predicate while patched so lazy checks stay isolated
+    whatever the machine's store holds.
     """
+    empty = tmp_path_factory.mktemp("outputs")
+
     with MonkeyPatch.context() as patch:
         patch.setattr(Samples, "tables", property(lambda _: []))
-        return tuple(Outputs.shipped())
+        shipped = tuple(Outputs.shipped())
+        patch.setattr(Store, "repository", classmethod(lambda cls: empty))
+
+        for output in shipped:
+            if isinstance(output, Document) and output.kept:
+                output.kept()
+
+        return shipped
 
 
 @fixture(autouse=True)
