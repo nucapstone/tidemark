@@ -43,6 +43,25 @@ const parsed = (relativePath: string, ...titles: string[]): Piece[] =>
 const section = (title: string): string => `## ${title}\n\nwhat ${title} is about\n\n`
 
 describe('placing a drawing inside the section it belongs to', () => {
+  it('places a table on a page with no other drawing and keeps the pier on the front page', async () => {
+    const page  = 'data/observations.md'
+    const table = { anchor: 'levels', code: false, page, title: 'Hourly levels' }
+    vi.doMock('../../../docs/.vitepress/lib/shared/data/holdings.ts', async original => ({
+      ...await original<object>(),
+      TABLES   : [table],
+      tablesOn : (named: string) => [table].filter(row => row.page === named)
+    }))
+    vi.resetModules()
+    try {
+      const { PLACED: placed } = await import('../../../docs/.vitepress/lib/config/placements.ts')
+      expect(placed[page]).toStrictEqual([{ after: table.title, draw: 'plate', of: table.anchor, opens: true }])
+      expect(placed[FRONT_PAGE]).toContainEqual({ after: 'The Data', draw: 'pier', wraps: true })
+    } finally {
+      vi.doUnmock('../../../docs/.vitepress/lib/shared/data/holdings.ts')
+      vi.resetModules()
+    }
+  })
+
   it.each(Object.keys(PLACED))('%s is a page the site builds', named => {
     expect(PAGES).toContain(named)
   })
@@ -121,7 +140,7 @@ describe('two drawings in one section, and a drawing around one', () => {
 
   it('wraps the front page’s own sections, so a section a drawing lays out stays bare Markdown', () => {
     const wrapped = PLACED[FRONT_PAGE]!.filter(one => one.wraps).map(one => one.draw)
-    expect(wrapped).toStrictEqual(['inputs', 'team'])
+    expect(wrapped).toStrictEqual(['pier', 'team'])
   })
 
 })
