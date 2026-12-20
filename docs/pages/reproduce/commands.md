@@ -699,7 +699,7 @@ mise run data:measure -- --check --only tables
 
 ### `tidemark pack`
 
-Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release spans, one for each source and, for each SWOT file, one beside one for each cycle, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:
+Packs the files each source's fetch keeps under `data/` into the Zstandard tars a snapshot carries, one for each source and, for each SWOT file, one manifest tar beside one tar per settled 10-cycle science decade (`001-010`, `011-020`, ...), one tar per active science cycle, and one `calval` tar bundling frozen CalVal cycles (`cycle >= 400`), in `data/packs/`, each file under its path below `data/`, in sorted order with no time, owner, or group of its own:
 
 - `catalog.tar.zst`, the answers the NERACOOS ERDDAP, NOAA, and the USGS gave the last rebuild of the station catalog, beside their manifest and their index, from which `tidemark catalog --check` rebuilds it
 - `coast.tar.zst`, the cut of the OpenStreetMap coastline beside its manifest
@@ -709,21 +709,17 @@ Packs the files each source's fetch keeps under `data/` into the Zstandard tars 
 - `usgs.tar.zst`, every USGS gauge's manifest and ranges
 - `geoid.tar.zst`, the GEOID18 grid beside its manifest
 - `gnss.tar.zst`, NGL's table of MIDAS velocities beside its manifest
-- `swot-expert.tar.zst` and `swot-unsmoothed.tar.zst`, one for each file of PO.DAAC's Level 2 product the SWOT fetch keeps, and `swot-l3-unsmoothed.tar.zst` for AVISO's Level 3 Unsmoothed file, each holding that file's manifest, beside one tar for each cycle, such as `swot-unsmoothed-012.tar.zst`, holding every part of that cycle's passes, from which a fetch reads their samples again, so a cycle's tar changes only where a pass of that cycle arrives or its source revises it
+- `swot-expert.tar.zst` and `swot-unsmoothed.tar.zst`, one for each file of PO.DAAC's Level 2 product the SWOT fetch keeps, and `swot-l3-unsmoothed.tar.zst` for AVISO's Level 3 Unsmoothed file, each holding that file's manifest, beside one tar per settled 10-cycle science decade, one tar per active science cycle, and `swot-expert-calval.tar.zst` / `swot-unsmoothed-calval.tar.zst` bundling frozen CalVal cycles at or above cycle 400
 
 The directory of each gauge and of each SWOT file travels with the `revisions.json` its fetches wrote, wherever they replaced a range or a pass once its source revised it.
 
 Ahead of packing, it adds `coastline_distance`, the distance to the OpenStreetMap coastline of each sample within reach of a gauge, to each Level 3 part lacking it, as `tidemark fetch swot l3` adds it to each part it keeps, leaving every variable the fetch kept as it stood. It removes `correction`, `height`, and `gauge_distance` from a part an earlier pack gave them, since each is worked out again from the variables a part keeps.
 
-`NOTICE.md` beside the tars holds the notice of every source whose terms are established and of every license, then how the fetch cut the files of each tar, under the tar's name. A tar reaching the 2 GiB GitHub allows a release file is written across numbered pieces, `swot-unsmoothed.tar.zst.1` and on, each under that size.
+`NOTICE.md` beside the tars holds the notice of every source whose terms are established and of every license, then how the fetch cut the files of each tar, under the tar's name.
 
-Beside each tar it writes the record of what the tar was packed from, such as `coops.json`, the fingerprint of the files it holds of each record. A tar whose record reads the same on the next pack and whose files are whole is kept as it stands, and every other tar is written again.
+Beside each tar it writes the record of what the tar was packed from, such as `coops.json`, recording the fingerprint of its files beside its compressed and uncompressed byte sizes and SHA-256 digest. A tar whose record matches on the next pack and whose SHA-256 verifies is kept as it stands without decompressing, and dirty tars are written in parallel across CPU cores.
 
-Where `gh` cannot read the published releases, it prints a failure line naming `packs.json` and exits 1 writing no tar.
-
-Once every tar is written, it pins each tar or piece and `NOTICE.md` in the package's `packs.json`, by the SHA-256 and the size of each, beside the SHA-256 of the package's `parts.json`, and links each into `.cache/releases/` under its SHA-256, where `gha:attach` uploads it from and a seed finds it, so committing `packs.json` beside `parts.json` names what the next release spans. Each tar or piece a published release already carries under the same name and digest, as `gh` lists every release, is pinned to the first release published carrying it, which a seed downloads it from, and `gha:attach` uploads only the rest, beside `NOTICE.md`, which every release carries itself.
-
-Where the catalog's answers, any gauge, the grid, the table, or a SWOT file holds no file under `data/` beyond its `manifest.json` and `revisions.json`, it prints a failure line for each, naming its directory and the fetch that fills it, and exits 1 writing no tar. A tar falling under no source in `src/tidemark/site/citations/tables/licenses.toml`, or holding a source whose terms it does not list, prints a failure line and exits 1 the same way. Otherwise it keeps each tar whose record reads the same beside that record, removes every other file in `data/packs/`, such as a piece past a count that shrank, then draws a bar with no count while each other tar is written, and closes on the folder it packed into beside the time the command took, over a ledger naming each source's tar, how many files its tars hold, and their size in bytes, beside how many tars they take where they take more than one, or how many pieces where the one tar takes more than one, and `kept` where it kept every tar, or how many it kept. Should the Level 3 tar, read back, hold a part lacking what the pipeline adds, it prints a failure line for each and exits 1.
+Once every tar is written, it ingests each blob sealed read-only at `0o444` into `.cache/oci/` (or `ORAS_CACHE`), assembles the deterministic pre-commit OCI Image Index offline in canonical JSON (without invoking `gh` or `oras`), and writes `snapshot.json` beside `parts.json`. Under `--hold`, held packs are skipped and their layer descriptors from the prior `snapshot.json` are carried forward into the recomputed canonical index.
 
 Under `--release`, it packs nothing under `data/packs/`, and instead writes the Level 3 tar that release carries into `.cache/repacked/<tag>/` as a tar of parts holding those additions, measured from the coastline `data/coast/` holds, keeping that tar's manifest and every variable, so the tag's own code reads the new tar's parts as it read the old tar's.
 
@@ -733,10 +729,11 @@ tidemark pack [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Packs nothing, and compares the SHA-256 `packs.json` records for `parts.json` with the digest of the `parts.json` the package ships, printing a failure line and exiting 1 where they differ or the package ships no `packs.json`, and printing nothing otherwise. It reads no data and no release* |
+| `--check` | No value | Off | *Packs nothing, and compares the SHA-256 `snapshot.json` records for `parts.json` with the digest of the `parts.json` the package ships, printing a failure line and exiting 1 where they differ or the package ships no `snapshot.json`, and printing nothing otherwise. It reads no data and no release* |
+| `--hold` | One of `catalog`, `coast`, `coops`, `coops-predictions`, `erddap`, `geoid`, `gnss`, `swot-expert`, `swot-l3-unsmoothed`, `swot-unsmoothed`, `usgs` | Default `()` | *Pack to carry forward unchanged from the prior `snapshot.json`, repeatable when a partial update holds packs whose fetches failed* |
 | `--release` | Text | Optional | *The release whose Level 3 tar to write again, by its tag or by a day written as `2026-10-29`* |
 
-Pack every source's files into `data/packs/`:
+Pack every source's files into `data/packs/` and assemble `.cache/oci/`:
 
 ```bash
 mise run data:pack
@@ -748,7 +745,7 @@ Write the Level 3 tar release 1.1.0 carries as a modified product:
 mise run data:pack -- --release 1.1.0
 ```
 
-Check that `packs.json` pins the tars packed beside `parts.json`:
+Check that `snapshot.json` pins the snapshot packed beside `parts.json`:
 
 ```bash
 mise run data:pack -- --check
@@ -790,7 +787,7 @@ tidemark present 1.0 --slide 7.2
 
 ### `tidemark replay`
 
-Replays the release `tag` names, or the working tree's changes where it names none, in a clone of the tag kept under `.cache/replay/`, or in a clone over the local store where no tag is given. Prepares the clone, runs the step `site:replay:seed` while the clone installs its toolchain and packages, then the steps `site:replay:check`, `site:replay:build`, and `site:replay:compare`, each skipped where its outputs are current, prints whether every check passed, naming each that failed, beside how many differing files feed no visual, and then serves the rebuild beside the release's site, where a release carries one.
+Replays the release `tag` names, or the working tree's changes where it names none, in a clone of the tag kept under `.cache/replay/`, or in a clone over the local store where no tag is given. Prepares the clone, runs `site:replay:seed` concurrently with clone installation (failing fast in either direction), then runs `site:replay:check` and, unless `--only` names a data-only subset, `site:replay:build` and `site:replay:compare`. Prints whether every check passed, prints each failing check's output lines directly, beside how many differing files feed no visual, and serves the rebuild beside the release's site unless `--check` or a data-only `--only` subset is given.
 
 Exits 1 where a step fails or a check failed, and 75, the `EX_TEMPFAIL` of `sysexits.h`, where another process holds a port the replay serves on.
 
@@ -801,7 +798,9 @@ tidemark replay [OPTIONS] [ARGS]
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
 | `TAG` | Text | Optional | *The release to replay, by its tag* |
-| `--check` | No value | Off | *Print the verdict and serve nothing, checking only that no other process holds a port the replay serves on* |
+| `--check` | No value | Off | *Print the verdict and serve nothing, comparing against `site-index.json` when available and checking only that no other process holds a port the replay serves on* |
+| `--only` | One of `catalog`, `data`, `schedule`, `site` | Optional | *Restrict the replay to one subset: `schedule`, `catalog`, `site`, or `data`, skipping `site:install` and site build for data-only subsets* |
+| `--from` | A path | Optional | *Replay offline from a local staging directory holding an OCI layout, packed archives, or site artifacts* |
 
 Replay a release, then serve its rebuild beside its site:
 
@@ -813,6 +812,18 @@ Replay the working tree's changes and print the verdict, serving nothing:
 
 ```bash
 tidemark replay --check
+```
+
+Replay only the station catalog check without installing the site:
+
+```bash
+tidemark replay 2.0.0 --only catalog --check
+```
+
+Replay offline from a local staging directory:
+
+```bash
+tidemark replay --from data/packs --check
 ```
 
 ### `tidemark run`
@@ -978,7 +989,7 @@ Updates the data and the tables the package ships for the open issue `--issue` n
 1. Confirms that the issue is open and that the run starts in its worktree, a folder named for its branch with the slash as a hyphen, such as `worktrees/455-update-issue-worktree` for the branch `455/update-issue-worktree` that `gh issue develop` links to it or the open pull request closing it comes from, then the Earthdata, AVISO+, and USGS logins, the last two optional, and that the checkout holds nothing uncommitted
 2. Runs every fetch, every one at once but the two SWOT fetches, which run after them one at a time, leaving the rest to finish where one fails
 3. Checks each record of shipped tables against the store in turn, the station catalog first, as `mise run data:catalog -- --check` and the same check of `data:schedule`, `data:compare`, and `data:measure` check them, and rebuilds each record whose check fails, leaving as shipped each record reading a tar a failed fetch fills
-4. Packs again each tar whose files changed and pins every file a release spans in `packs.json` through `mise run data:pack`, keeping the pin the checkout held for each tar a failed fetch fills, pointed at the published release carrying it, and stops where any other tar it pins packed a part under a SHA-256 other than the one `parts.json` records, naming each such part and the rebuild recording it again
+4. Packs again each tar whose files changed and pins every layer a snapshot spans in `snapshot.json` through `mise run data:pack`, passing `--hold` for each tar a failed fetch fills so its prior layer descriptors carry forward into a valid spliced OCI index, and stops where any other tar it pins packed a part under a SHA-256 other than the one `parts.json` records, naming each such part and the rebuild recording it again
 5. Where a record was rebuilt, renders the page regions through `mise run docs:render` and runs the tests the changed tables reach through `mise run py:affected` and `mise run site:affected`, recording again the values the tests marked `data` pin where any test fails
 6. Commits the files that changed on the issue's branch and pushes it, commenting on the open pull request closing the issue, or opening a draft one titled `[<issue>] <title>` that closes it, with its labels and its milestone, where no CI runs until it is marked ready
 

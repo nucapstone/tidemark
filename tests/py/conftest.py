@@ -26,12 +26,13 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack
 from earthaccess.auth   import netrc_path
 from fcntl              import LOCK_EX, flock
-from functools          import partial
+from functools          import partial, reduce
 from hashlib            import sha256
 from inspect            import getattr_static
 from logging            import lastResort
 from loguru             import logger
 from netrc              import netrc
+from operator           import add
 from pathlib            import Path
 from pickle             import dumps, loads
 from pydantic           import BaseModel
@@ -45,7 +46,6 @@ from syrupy.assertion  import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from tempfile      import mkdtemp
 from threading     import Barrier, BrokenBarrierError
-from time          import monotonic
 from time_machine  import TimeMachineFixture
 from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
@@ -69,12 +69,13 @@ from tidemark.sources.gauges.harmonics    import Harmonics
 from tidemark.sources.services            import pacing
 from tidemark.sources.services.pacing     import Pace
 from tidemark.sources.services.schemas    import Fetched
+from tidemark.sources.storage.oci         import OciPuller, SnapshotManifest
 from tidemark.sources.storage.releases    import Packs, Release
 from tidemark.sources.storage.shipped     import Worktrees
 from tidemark.sources.storage.store       import Pinned, PinnedFiles, Stamps, Store
 from tidemark.sources.storage.tables      import Tables
 from tidemark.sources.swot                import schemas
-from tidemark.sources.swot.aviso          import AvisoPass
+from tidemark.sources.swot.aviso          import AvisoPass, DerivedStamps
 from tidemark.sources.swot.origins        import Origins
 from tidemark.sources.swot.samples        import Samples
 from tidemark.sources.swot.schedule       import Schedule
@@ -232,10 +233,7 @@ def talk(data: Store, fp: FakeProcess) -> Talk:
     fp.allow_unregistered(True)
     talk = Talk(name="1.0")
 
-    for path in (
-        talk.folder / "index.html",
-        talk.configuration, talk.vite
-    ):
+    for path in (talk.folder / "index.html", talk.configuration, talk.vite):
         path.parent.mkdir(exist_ok=True, parents=True)
         path.write_text(f"{path.name}\n", encoding="utf-8")
 
@@ -264,13 +262,20 @@ def environment(isolated: Path, monkeypatch: MonkeyPatch):
     its screen.
     """
     withhold(monkeypatch, isolated)
-    stamps = Path(mkdtemp(dir=isolated, prefix="stamps"))
-    pins   = Path(mkdtemp(dir=isolated, prefix="pins"))
-    kept   = Stamps.path
+    stamps       = Path(mkdtemp(dir=isolated, prefix="stamps"))
+    derived      = Path(mkdtemp(dir=isolated, prefix="derived"))
+    pins         = Path(mkdtemp(dir=isolated, prefix="pins"))
+    kept         = Stamps.path
+    kept_derived = DerivedStamps.path
     monkeypatch.setattr(
         Stamps,
         "path",
         staticmethod(lambda directory: stamps / kept(directory).name)
+    )
+    monkeypatch.setattr(
+        DerivedStamps,
+        "path",
+        staticmethod(lambda directory: derived / kept_derived(directory).name)
     )
     monkeypatch.setattr(
         PinnedFiles,
@@ -577,6 +582,7 @@ def released(
     """
     fp.allow_unregistered(True)
     monkeypatch.setattr(Packs, "at", classmethod(lambda cls, ref: None))
+    monkeypatch.setattr(SnapshotManifest, "at", classmethod(lambda cls, ref: None))
 
     with ExitStack() as stack:
         yield Releasing(fp=fp, stack=stack)
@@ -836,6 +842,11 @@ def pins(monkeypatch: MonkeyPatch, tmp_path: Path, unshared: None) -> Path:
     """
     path = tmp_path / "packs.json"
     monkeypatch.setattr(Packs, "destination", classmethod(lambda cls: path))
+    monkeypatch.setattr(
+        SnapshotManifest,
+        "destination",
+        classmethod(lambda cls: tmp_path / "snapshot.json")
+    )
 
     return path
 
@@ -938,19 +949,23 @@ def typed(request: FixtureRequest) -> Iterator[MagicMock]:
 
 
 @fixture
-def waited(monkeypatch: MonkeyPatch) -> list[float]:
+def waited(monkeypatch: MonkeyPatch, request: FixtureRequest) -> list[float]:
     """
     Records each wait a refused request would sleep through before it is
     sent again in place of sleeping, on a clock every pace reads that moves
-    on by each wait recorded, so a host reopens once its wait is recorded.
+    on by each wait recorded, starting at zero or the instant the case
+    supplies through an indirect parameter.
 
     Returns:
         The waits in the order they were drawn, in seconds.
     """
     waits: list[float] = []
-    started            = monotonic()
+    started            = getattr(request, "param", 0.0)
     monkeypatch.setattr(Fetched.patience, "sleep", waits.append)
-    monkeypatch.setattr(pacing, "monotonic", lambda: started + sum(waits))
+    monkeypatch.setattr(OciPuller.patience, "sleep", waits.append)
+    # Add each wait to the previous instant, as Pace does. Summing the waits
+    # first can round down and leave the frozen clock short of the deadline.
+    monkeypatch.setattr(pacing, "monotonic", lambda: reduce(add, waits, started))
 
     return waits
 
@@ -978,6 +993,7 @@ def unshared(monkeypatch: MonkeyPatch, tmp_path: Path):
     `tmp_path`, reading no worktree's cache, so no case reads or writes the
     cache every worktree of the repository shares.
     """
+    monkeypatch.delenv("ORAS_CACHE", raising=False)
     monkeypatch.setattr(Release, "cache", staticmethod(lambda: tmp_path / "downloads"))
     monkeypatch.setattr(
         Worktrees,

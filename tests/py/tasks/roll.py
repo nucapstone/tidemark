@@ -2471,7 +2471,7 @@ def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
     assert (
         {path.name: found for path, found in printed.items()},
         [check.passed for check in matching.checks],
-        matching.checks[0].lines[1:],
+        matching.checks[list(Replay.checks).index(Checked.COMPARE)].lines[1:],
         matching.restaged, matching.drawn,
         staged.restaged.call_args.args[:3],
         any(path.parent.exists() for path in printed),

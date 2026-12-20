@@ -8,15 +8,17 @@ clones, builds, or serves anything.
 
 from common.cli import invoke
 from os         import EX_TEMPFAIL
+from pathlib    import Path
 from pytest                       import (
-    CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param
+    CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param, raises
 )
 from pytest_subprocess            import FakeProcess
 from pytest_subprocess.fake_popen import FakePopen
-from threading import Event
+from subprocess import CalledProcessError
+from threading  import Event
 
 from tidemark.tooling.cli.replay   import replay
-from tidemark.tooling.repo.replays import Replay
+from tidemark.tooling.repo.replays import Check, Checked, Replay, ReplayScope
 
 pytestmark = mark.reads("src/tidemark")
 
@@ -44,7 +46,11 @@ def asked(
         What the stand-ins were asked to do, in order.
     """
     asked = []
-    monkeypatch.setattr(Replay, "install", lambda replayed: asked.append("install"))
+    monkeypatch.setattr(
+        Replay,
+        "install",
+        lambda replayed, *, abort=None: asked.append("install")
+    )
     monkeypatch.setattr(Replay, "prepare", lambda replayed: asked.append("prepare"))
     monkeypatch.setattr(
         Replay,
@@ -52,6 +58,20 @@ def asked(
         lambda replayed: asked.append("serve") or getattr(request, "param", SERVED)
     )
     monkeypatch.setattr(Replay, "failed", property(lambda replayed: failed))
+    monkeypatch.setattr(
+        Replay,
+        "failed_checks",
+        property(
+            lambda replayed: {
+                name: Check(
+                    command = f"mise run {name}",
+                    lines   = [f"{name} boom"],
+                    passed  = False
+                )
+                for name in failed
+            }
+        )
+    )
     monkeypatch.setattr(Replay, "unfed", property(lambda replayed: unfed))
     monkeypatch.setattr(
         Replay,
@@ -161,7 +181,7 @@ def test_the_replay_installs_while_the_seed_runs(
     )
     stepping(fp)
 
-    def install(replayed: Replay):
+    def install(replayed: Replay, *, abort: Event | None = None):
         """
         Stands in for the install, marking it done only once the seed has
         started.
@@ -279,3 +299,109 @@ def test_the_replay_stops_at_its_verdict_under_check(
 
     assert invoke("replay", "1.1.0", "--check").code == status
     assert asked == ["prepare", "install", "vacant"]
+
+
+def test_the_replay_fails_fast_when_install_raises(
+    capsys      : CaptureFixture[str],
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that an install failure terminates the concurrent seed process
+    and exits 1 cleanly.
+    """
+    monkeypatch.setattr(Replay, "prepare", lambda replayed: None)
+
+    def _boom(replayed: Replay, *, abort: Event | None = None):
+        raise CalledProcessError(1, ["mise", "install"])
+
+    monkeypatch.setattr(Replay, "install", _boom)
+    stepping(fp)
+
+    assert replay("2.0.0", check=True) == 1
+    assert "Replay install failed" in capsys.readouterr().err
+
+
+@mark.parametrize("failed", [[Checked.CATALOG]], indirect=True)
+def test_the_replay_prints_failing_check_lines_directly(
+    asked  : list[str],
+    capsys : CaptureFixture[str],
+    fp     : FakeProcess
+):
+    """
+    Asserts that when any check fails, `tidemark replay` prints its command
+    and `Check.lines` directly to stderr.
+    """
+    stepping(fp)
+
+    assert replay("2.0.0", check=True, only=ReplayScope.CATALOG) == 1
+    captured = capsys.readouterr()
+    assert "Replay of 2.0.0 failed: catalog" in captured.out
+    assert "catalog boom" in captured.err
+
+
+def test_the_replay_forwards_from_staging_in_environment(
+    asked    : list[str],
+    fp       : FakeProcess,
+    tmp_path : Path
+):
+    """
+    Asserts that `--from <staging>` passes `REPLAYED_FROM` to replay steps.
+    """
+    seen: list[str] = []
+    for step in STEPS:
+        fp.register(
+            ["mise", "run", f"site:replay:{step}"],
+            callback = lambda process: seen.append(
+                process.kwargs["env"]["REPLAYED_FROM"]
+            )
+        )
+
+    assert replay(check=True, source=tmp_path) == 0
+    assert set(seen) == {str(tmp_path)}
+
+
+def test_the_replay_only_data_skips_build_compare_and_serve(
+    asked : list[str],
+    fp    : FakeProcess
+):
+    """
+    Asserts that `--only catalog`, `--only schedule`, and `--only data` run
+    `seed` and `check` alone, skipping `build`, `compare`, and `serve`.
+    """
+    stepping(fp)
+
+    assert replay("2.0.0", only=ReplayScope.CATALOG) == 0
+    assert [
+        call[2].removeprefix("site:replay:")
+        for call in fp.calls
+        if call[:2] == ["mise", "run"]
+    ] == ["seed", "check"]
+    assert asked == ["prepare", "install"]
+
+
+def test_the_replay_terminates_slow_seed_and_propagates_unexpected_install_error(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that when `install` raises while `site:replay:seed` is still
+    running, `replay` terminates the seeding subprocess, and re-raises
+    non-`CalledProcessError` exceptions.
+    """
+    from time import sleep
+
+    monkeypatch.setattr(Replay, "prepare", lambda replayed: None)
+
+    def _slow_seed(process: object):
+        sleep(0.2)
+
+    def _boom_runtime(replayed: Replay, *, abort: Event | None = None):
+        sleep(0.06)
+        raise RuntimeError("unexpected boom")
+
+    monkeypatch.setattr(Replay, "install", _boom_runtime)
+    fp.register(["mise", "run", "site:replay:seed"], callback=_slow_seed)
+
+    with raises(RuntimeError, match="unexpected boom"):
+        replay("2.0.0", check=True)

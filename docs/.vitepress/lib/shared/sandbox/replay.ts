@@ -42,7 +42,7 @@ export const REPLAY = 'replay.json'
  * both none where it has no release's site to compare with.
  */
 export interface Replayed {
-  checks   : Readonly<Record<CheckName, Check>> | Readonly<Record<'samples', Check>>
+  checks   : Readonly<Partial<Record<CheckName, Check>> & { catalog?: Check, samples?: Check }>
   commit   : string
   compared : { differ: readonly Differing[], same: number } | null
   release  : string | null
@@ -82,15 +82,18 @@ export function dataFound(visual: Stamped, replayed: Replayed | null): Found {
     }
   }
   if (replayed === null) return none(fed)
-  if (!('compare' in replayed.checks)) {
+  const check = replayed.checks[command as CheckName]
+  if (check === undefined) {
     return {
       mark : 'none',
-      says : `This replay checked no table behind \`${fed}\`, since \`${replayed.checks.samples.command}\` `
-           + 'failed before any check started.',
+      says : 'samples' in replayed.checks && replayed.checks.samples !== undefined && !replayed.checks.samples.passed
+        ? `This replay checked no table behind \`${fed}\`, since \`${replayed.checks.samples.command}\` `
+          + 'failed before any check started.'
+        : `This replay checked no table behind \`${fed}\`.`,
       word : 'Not checked'
     }
   }
-  const { lines, passed } = replayed.checks[command as CheckName]
+  const { lines, passed } = check
   return passed
     ? {
       mark : 'matched',

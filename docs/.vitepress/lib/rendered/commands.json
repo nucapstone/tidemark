@@ -1445,13 +1445,36 @@
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
-                        "Packs nothing, and compares the SHA-256 `packs.json` records for `parts.json` with the digest of the `parts.json` the package ships, printing a failure line and exiting 1 where they differ or the package ships no `packs.json`, and printing nothing otherwise. It reads no data and no release.",
+                        "Packs nothing, and compares the SHA-256 `snapshot.json` records for `parts.json` with the digest of the `parts.json` the package ships, printing a failure line and exiting 1 where they differ or the package ships no `snapshot.json`, and printing nothing otherwise. It reads no data and no release.",
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
                     "readings"   : {}
+                },
+                {
+                    "accepts":
+                        "One of `catalog`, `coast`, `coops`, `coops-predictions`, `erddap`, `geoid`, `gnss`, `swot-expert`, `swot-l3-unsmoothed`, `swot-unsmoothed`, `usgs`",
+
+                    "default" : "()",
+                    "flag"    : false,
+
+                    "help":
+                        "Pack to carry forward unchanged from the prior `snapshot.json`, repeatable when a partial update holds packs whose fetches failed.",
+
+                    "left"       : "Default `()`",
+                    "name"       : "--hold",
+                    "positional" : false,
+                    "required"   : false,
+
+                    "choices": [
+                        "catalog", "coast", "coops", "coops-predictions",
+                        "erddap", "geoid", "gnss", "swot-expert",
+                        "swot-l3-unsmoothed", "swot-unsmoothed", "usgs"
+                    ],
+
+                    "readings": {}
                 },
                 {
                     "accepts"    : "Text",
@@ -1525,9 +1548,35 @@
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
-                        "Print the verdict and serve nothing, checking only that no other process holds a port the replay serves on.",
+                        "Print the verdict and serve nothing, comparing against `site-index.json` when available and checking only that no other process holds a port the replay serves on.",
                     "left"       : "Off",
                     "name"       : "--check",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "One of `catalog`, `data`, `schedule`, `site`",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "Restrict the replay to one subset: `schedule`, `catalog`, `site`, or `data`, skipping `site:install` and site build for data-only subsets.",
+                    "left"       : "Optional",
+                    "name"       : "--only",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["catalog", "data", "schedule", "site"],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A path",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "Replay offline from a local staging directory holding an OCI layout, packed archives, or site artifacts.",
+                    "left"       : "Optional",
+                    "name"       : "--from",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
@@ -2754,9 +2803,9 @@
             "Logs in to NASA Earthdata, or names the source that already supplies a login.",
             "Logs in to USGS with a Water Data API key, which raises the API's hourly limit on requests, or names the source that already supplies one.",
             "Rebuilds how far SWOT departs from each gauge, the tables the package ships, from the samples and the series the fetches kept, meaning each product's departure at each gauge for each correction and quality band, and that departure across the gauges under each condition.",
-            "Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release spans, one for each source and, for each SWOT file, one beside one for each cycle, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:",
+            "Packs the files each source's fetch keeps under `data/` into the Zstandard tars a snapshot carries, one for each source and, for each SWOT file, one manifest tar beside one tar per settled 10-cycle science decade (`001-010`, `011-020`, ...), one tar per active science cycle, and one `calval` tar bundling frozen CalVal cycles (`cycle >= 400`), in `data/packs/`, each file under its path below `data/`, in sorted order with no time, owner, or group of its own:",
             "Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, D turns the dark scheme off and on, and `--slide 7.2` opens the talk at the second beat of its seventh slide, as `#7.2` after the address does.",
-            "Replays the release `tag` names, or the working tree's changes where it names none, in a clone of the tag kept under `.cache/replay/`, or in a clone over the local store where no tag is given. Prepares the clone, runs the step `site:replay:seed` while the clone installs its toolchain and packages, then the steps `site:replay:check`, `site:replay:build`, and `site:replay:compare`, each skipped where its outputs are current, prints whether every check passed, naming each that failed, beside how many differing files feed no visual, and then serves the rebuild beside the release's site, where a release carries one.",
+            "Replays the release `tag` names, or the working tree's changes where it names none, in a clone of the tag kept under `.cache/replay/`, or in a clone over the local store where no tag is given. Prepares the clone, runs `site:replay:seed` concurrently with clone installation (failing fast in either direction), then runs `site:replay:check` and, unless `--only` names a data-only subset, `site:replay:build` and `site:replay:compare`. Prints whether every check passed, prints each failing check's output lines directly, beside how many differing files feed no visual, and serves the rebuild beside the release's site unless `--check` or a data-only `--only` subset is given.",
             "Computes every analysis step but the sweep of the height's settings and the tables reading it, which a run computes only where it names them, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.",
             "Rebuilds the pass schedule the package ships from the passes `tidemark fetch swot` kept, meaning how many passes cover each gauge, when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, and every look due at each gauge.",
             "Writes the sweep's tables the package ships, the setting the sweep picks, one row per choice of its grid, and the best setting under each transfer at each radius, which the site's tuning figure draws.",

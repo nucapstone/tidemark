@@ -159,7 +159,7 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 | `mise run site:replay:build` | `site:replay:build` | *Build a replay's site inside its clone* |
 | `mise run site:replay:check` | `site:replay:check` | *Run a replay's checks inside its clone* |
 | `mise run site:replay:compare` | `site:replay:compare` | *Compare a replay's rebuild with its release's site file by file* |
-| `mise run site:replay:seed` | `site:replay:seed` | *Seed a replay's clone from its release's tars alone* |
+| `mise run site:replay:seed` | `site:replay:seed` | *Seed a replay's clone from its release's snapshot alone* |
 | `mise scour` | `site:scour` | *Scour the site for unused files, exports, and dependencies and for import cycles* |
 | `mise serve` | `site:serve` | *Serve docs/ with hot reloading for local editing* |
 | `mise run site:test` | `site:test` | *Run the site suite with `vitest`, forwarding any further arguments* |

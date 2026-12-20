@@ -27,11 +27,14 @@ from tidemark.site.identity.terminal         import Screen
 from tidemark.sources.credentials.exceptions import Refused
 from tidemark.sources.credentials.logins     import UsgsLogin
 from tidemark.sources.storage.exceptions     import Unseeded
-from tidemark.sources.storage.releases       import Pack, Packed, Packs, Pin, Rebuild, Release, Tar
-from tidemark.sources.storage.store          import Fingerprint, Store
-from tidemark.sources.swot.origins           import Origins
-from tidemark.tooling.repo         import updates
-from tidemark.tooling.repo.updates import Hub, Issue, Outcome, Progress, Pull, Report, Shell, Stop, Update
+from tidemark.sources.storage.oci        import (
+    LayerDescriptor, NOTICE_LAYER_MEDIA_TYPE, PACK_LAYER_MEDIA_TYPE, SnapshotManifest
+)
+from tidemark.sources.storage.releases import Pack, Packed, Rebuild, Release, Tar
+from tidemark.sources.storage.store    import Fingerprint, Store
+from tidemark.sources.swot.origins     import Origins
+from tidemark.tooling.repo             import updates
+from tidemark.tooling.repo.updates     import Hub, Issue, Outcome, Progress, Pull, Report, Shell, Stop, Update
 
 type Updating = Callable[..., tuple[Update, list[tuple[str, bool]]]]
 COAST         = next(
@@ -84,6 +87,9 @@ OUTSIDE = (
 """
 The close of the stop an update makes outside the worktree of the issue.
 """
+
+
+PACKED = ["mise run data:pack", "mise run docs:render", *Update.tests]
 
 
 class Held(UsgsLogin):
@@ -276,7 +282,7 @@ def updating(
         "concurrently",
         lambda items, work: [*map(work, items)]
     )
-    monkeypatch.setattr(Packs, "at", lambda _: None)
+    monkeypatch.setattr(SnapshotManifest, "shipped", classmethod(lambda cls: None))
     monkeypatch.setattr(Origins, "shipped", Origins)
 
     def build(
@@ -309,6 +315,13 @@ def updating(
         ]:
             for returncode in (command in {*failing, *stuck}, command in stuck):
                 fp.register(split(command), returncode=int(returncode), stdout="")
+
+        fp.register(
+            ["mise", "run", "data:pack", "--", fp.any()],
+            occurrences = 2,
+            returncode  = int("mise run data:pack" in {*failing, *stuck}),
+            stdout      = ""
+        )
 
         fp.register(["git", "status", "--porcelain"], stdout=status)
         fp.register(["git", "status", "--porcelain"], occurrences=2, stdout=after)
@@ -356,6 +369,41 @@ def updating(
     return build
 
 
+def _snapshot_for(tar: Tar) -> SnapshotManifest:
+    """
+    Builds a minimal `SnapshotManifest` carrying `tar`.
+    """
+    notice = LayerDescriptor(
+        digest            = "sha256:" + "0" * 64,
+        files             = 1,
+        media_type        = NOTICE_LAYER_MEDIA_TYPE,
+        pack              = None,
+        role              = "notice",
+        size              = 1,
+        title             = Release.notice,
+        uncompressed_size = 1
+    )
+    layer = LayerDescriptor(
+        digest            = "sha256:" + "a" * 64,
+        files             = 1,
+        media_type        = PACK_LAYER_MEDIA_TYPE,
+        pack              = str(tar.pack),
+        role              = "pack",
+        segment           = tar.segment,
+        size              = 1,
+        title             = tar.asset,
+        uncompressed_size = 1
+    )
+    return SnapshotManifest(
+        compressed_bytes   = 2,
+        digest             = "sha256:" + "b" * 64,
+        layers             = (layer, notice),
+        notice             = notice,
+        parts_sha256       = "a" * 64,
+        uncompressed_bytes = 2
+    )
+
+
 def checked(*rebuilt: Rebuild) -> list[str]:
     """
     Lists the command checking each record, in the order of the records,
@@ -375,25 +423,6 @@ def eof(*_: object, **__: object) -> bool:
     raise EOFError
 
 
-def ran(fp: FakeProcess) -> list[str]:
-    """
-    Names each command `fp` answered other than a read of `git`, in the
-    order the update ran them, a `git` call by its verb alone.
-    """
-    return [
-        " ".join(command[:2] if command[0] == "git" else command)
-        for command in fp.calls
-        if command[:2]
-        not in (
-            ["git", "branch"],
-            ["git", "status"],
-            ["git", "rev-parse"],
-            ["git", "diff"]
-        )
-    ]
-
-
-PACKED  = ["mise run data:pack", "mise run docs:render", *Update.tests]
 REBUILT = [*checked(Rebuild.COMPARE), *PACKED]
 
 
@@ -552,7 +581,7 @@ REBUILT = [*checked(Rebuild.COMPARE), *PACKED]
         ),
         param(
             {"failing": {FETCH[0]}},
-            [*FETCH, *checked(), "mise run data:pack"],
+            [*FETCH, *checked(), "mise run data:pack -- --hold coast"],
             [False],
             Report(failures=(Stop(command=FETCH[0], step="fetch"),)),
             id = "a fetch no record reads failed"
@@ -561,7 +590,8 @@ REBUILT = [*checked(Rebuild.COMPARE), *PACKED]
             {"failing": {FETCH[1]}},
             [
                 *FETCH,
-                Rebuild.CATALOG.check, Rebuild.SCHEDULE.check, "mise run data:pack"
+                Rebuild.CATALOG.check, Rebuild.SCHEDULE.check,
+                "mise run data:pack -- --hold coops --hold erddap --hold usgs"
             ],
             [False],
             Report(
@@ -572,7 +602,11 @@ REBUILT = [*checked(Rebuild.COMPARE), *PACKED]
         ),
         param(
             {"failing": {FETCH[5]}},
-            [*FETCH, Rebuild.CATALOG.check, "mise run data:pack"],
+            [
+                *FETCH,
+                Rebuild.CATALOG.check,
+                "mise run data:pack -- --hold swot-expert --hold swot-unsmoothed"
+            ],
             [False],
             Report(
                 failures = (Stop(command=FETCH[5], step="fetch"),),
@@ -822,6 +856,24 @@ def test_the_files_reach_the_one_pull_request_closing_the_issue(
     )
 
 
+def ran(fp: FakeProcess) -> list[str]:
+    """
+    Names each command `fp` answered other than a read of `git`, in the
+    order the update ran them, a `git` call by its verb alone.
+    """
+    return [
+        " ".join(command[:2] if command[0] == "git" else command)
+        for command in fp.calls
+        if command[:2]
+        not in (
+            ["git", "branch"],
+            ["git", "status"],
+            ["git", "rev-parse"],
+            ["git", "diff"]
+        )
+    ]
+
+
 def test_a_draft_for_an_issue_with_no_labels_or_milestone_takes_neither(
     fp: FakeProcess
 ):
@@ -843,56 +895,19 @@ def test_a_draft_for_an_issue_with_no_labels_or_milestone_takes_neither(
     )
 
 
-def test_a_failed_fetch_keeps_its_tars_pins(
-    monkeypatch : MonkeyPatch,
-    updating    : Updating
+def test_a_failed_fetch_holds_its_packs_on_data_pack(
+    fp       : FakeProcess,
+    updating : Updating
 ):
     """
-    Asserts that once a fetch fails, the pack pins each tar it fills as the
-    starting commit pins it, and every other tar as the pack pinned it.
+    Asserts that once a fetch fails, `tidemark update` passes `--hold
+    <pack>` for each pack the failed fetch fills so `tidemark pack` splices
+    prior layer descriptors offline without contacting GitHub Releases.
     """
-    pin     = Pin(digest="sha256:0a", size=1)
-    earlier = Packs(
-        assets = frozendict({"coast.tar.zst": pin, Release.notice: pin}),
-        parts  = "a"
-    )
-    packed = Packs(
-        assets = frozendict(
-            {
-                "coast.tar.zst" : pin.model_copy(update={"digest": "sha256:1b"}),
-                Release.notice  : pin.model_copy(update={"digest": "sha256:2c"})
-            }
-        ),
-        parts = "b"
-    )
-    written = []
-    monkeypatch.setattr(Packs, "at", lambda ref: ref == "0b1d2e3f" and earlier)
-    monkeypatch.setattr(Packs, "shipped", lambda: packed)
-    monkeypatch.setattr(Packs, "write", lambda self: written.append(self))
-    released = Release.model_validate(
-        {
-            "publishedAt" : "2026-10-10T00:00:00Z",
-            "tagName"     : "0.4.0",
-            "assets"      : [
-                {"digest": pin.digest, "name": "coast.tar.zst", "state": "uploaded"}
-            ]
-        }
-    )
-    monkeypatch.setattr(Release, "every", lambda: [released])
     update, _ = updating(failing={COAST})
     update.report()
 
-    assert written == [
-        Packs(
-            assets = frozendict(
-                {
-                    "coast.tar.zst" : pin.model_copy(update={"release": "0.4.0"}),
-                    Release.notice  : packed.assets[Release.notice]
-                }
-            ),
-            parts = "b"
-        )
-    ]
+    assert "mise run data:pack -- --hold coast" in ran(fp)
 
 
 @mark.parametrize(
@@ -910,7 +925,7 @@ def test_a_failed_fetch_keeps_its_tars_pins(
             False,
             [*FETCH, *checked(), "mise run data:pack", "git fetch"],
             Report(),
-            id = "no packs.json"
+            id = "no snapshot.json"
         ),
         param(
             "59ed",
@@ -940,11 +955,11 @@ def test_a_part_packed_other_than_recorded_stops_the_update_at_the_pack(
     updating    : Updating
 ):
     """
-    Asserts that where a tar the pack pins holds a part under a SHA-256
+    Asserts that where a tar the snapshot pins holds a part under a SHA-256
     other than the one `parts.json` records for it, the update stops at
     the pack before it renders or commits anything, naming the part once
     and each rebuild recording it again ahead of the update, and carries on
-    where the two agree or the checkout holds no `packs.json`.
+    where the two agree or the checkout holds no `snapshot.json`.
     """
     level3 = Tar(cycle="058", pack=Pack.SWOT_L3_UNSMOOTHED)
     part   = {"058_035.nc": "912f"}
@@ -962,55 +977,27 @@ def test_a_part_packed_other_than_recorded_stops_the_update_at_the_pack(
         )
     )
     monkeypatch.setattr(
-        Packs,
+        SnapshotManifest,
         "shipped",
-        lambda: Packs(
-            assets = frozendict({level3.asset: Pin(digest="sha256:0a", size=1)}),
-            parts  = "a"
-        ) if pinned else None
+        classmethod(lambda cls: _snapshot_for(level3) if pinned else None)
     )
     update, _ = updating()
 
     assert (update.report(), ran(fp)) == (report, commands)
 
 
-def test_a_part_a_failed_fetch_holds_passes_the_check_at_the_pack(
-    data        : Store,
-    monkeypatch : MonkeyPatch,
-    updating    : Updating
-):
+def test_a_failed_pack_stops_the_update_at_the_pack(updating: Updating):
     """
-    Asserts that a part of a tar a failed fetch fills, which the pack left
-    other than `parts.json` records, stops nothing, since the update keeps
-    that tar's pin and each record reading it as shipped.
+    Asserts that when `mise run data:pack -- --hold ...` exits nonzero, the
+    update stops at the pack step naming the command.
     """
-    level3 = Tar(cycle="058", pack=Pack.SWOT_L3_UNSMOOTHED)
-    data.packs.mkdir(parents=True)
-    Packed(
-        fingerprints = {
-            "swot/l3/unsmoothed": Fingerprint(
-                digests  = {"058_035.nc": "912f"},
-                manifest = None
-            )
-        }
-    ).write(data.packs, level3)
-    kept = Fingerprint(digests={"058_035.nc": "59ed"}, manifest=None)
-    monkeypatch.setattr(
-        Origins,
-        "shipped",
-        lambda: Origins(compare={"swot/l3/unsmoothed": kept})
-    )
-    monkeypatch.setattr(
-        Packs,
-        "shipped",
-        lambda: Packs(
-            assets = frozendict({level3.asset: Pin(digest="sha256:0a", size=1)}),
-            parts  = "a"
-        )
-    )
-    update, _ = updating(failing={LEVEL3})
+    update, _ = updating(failing={"mise run data:pack", COAST})
 
-    assert update.report().stop is None
+    assert update.report().stop == Stop(
+        command = "mise run data:pack -- --hold coast",
+        problem = "exited nonzero",
+        step    = "pack"
+    )
 
 
 @mark.parametrize(
@@ -1080,6 +1067,42 @@ def test_progress_reads_only_what_a_run_from_the_same_commit_wrote(
     assert Progress.read(commit, path) == read
 
 
+def test_a_part_a_failed_fetch_holds_passes_the_check_at_the_pack(
+    data        : Store,
+    monkeypatch : MonkeyPatch,
+    updating    : Updating
+):
+    """
+    Asserts that a part of a tar a failed fetch fills, which the pack left
+    other than `parts.json` records, stops nothing, since the update holds
+    that pack and leaves each record reading it as shipped.
+    """
+    level3 = Tar(cycle="058", pack=Pack.SWOT_L3_UNSMOOTHED)
+    data.packs.mkdir(parents=True)
+    Packed(
+        fingerprints = {
+            "swot/l3/unsmoothed": Fingerprint(
+                digests  = {"058_035.nc": "912f"},
+                manifest = None
+            )
+        }
+    ).write(data.packs, level3)
+    kept = Fingerprint(digests={"058_035.nc": "59ed"}, manifest=None)
+    monkeypatch.setattr(
+        Origins,
+        "shipped",
+        lambda: Origins(compare={"swot/l3/unsmoothed": kept})
+    )
+    monkeypatch.setattr(
+        SnapshotManifest,
+        "shipped",
+        classmethod(lambda cls: _snapshot_for(level3))
+    )
+    update, _ = updating(failing={LEVEL3})
+
+    assert update.report().stop is None
+
+
 def test_a_rerun_after_a_failed_fetch_fetches_again(
     fp       : FakeProcess,
     updating : Updating
@@ -1106,44 +1129,6 @@ def test_a_rerun_after_a_failed_fetch_fetches_again(
         ),
         Report(),
         [*FETCH, *checked()[:3], *FETCH, *checked(), "mise run data:pack", "git fetch"]
-    )
-
-
-def test_an_unlisted_release_stops_the_update_at_the_pack(
-    monkeypatch : MonkeyPatch,
-    updating    : Updating
-):
-    """
-    Asserts that once a fetch fails and `gh` cannot list the published
-    releases, the update stops at the pack, naming the refusal, and writes
-    no pins.
-    """
-    pin     = Pin(digest="sha256:0a", size=1)
-    earlier = Packs(assets=frozendict({"coast.tar.zst": pin}), parts="a")
-    written = []
-
-    def unlisted() -> list[Release]:
-        """
-        Raises the refusal `gh` meets.
-
-        Raises:
-            Unseeded: Always.
-        """
-        raise Unseeded("gh could not reach api.github.com")
-
-    monkeypatch.setattr(Packs, "at", lambda ref: earlier)
-    monkeypatch.setattr(Packs, "shipped", lambda: earlier)
-    monkeypatch.setattr(Packs, "write", lambda self: written.append(self))
-    monkeypatch.setattr(Release, "every", unlisted)
-    update, _ = updating(failing={COAST})
-
-    assert (update.report().stop, written) == (
-        Stop(
-            command = RERUN,
-            problem = "gh could not reach api.github.com",
-            step    = "pack"
-        ),
-        []
     )
 
 

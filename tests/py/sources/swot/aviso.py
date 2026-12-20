@@ -41,7 +41,7 @@ from xarray        import Dataset, open_dataset
 from tidemark.analysis.geodesy.coast     import Coastline
 from tidemark.analysis.pipeline.config   import Level, Variant
 from tidemark.sources.credentials.logins import AvisoLogin
-from tidemark.sources.storage.releases   import Credit, Pack, Release
+from tidemark.sources.storage.releases   import Credit, Pack
 from tidemark.sources.storage.store      import Evidence, Fingerprint, Replacement, Replacements, Store
 from tidemark.sources.swot               import schemas
 from tidemark.sources.swot.aviso         import AvisoPass, AvisoSubset, tracks
@@ -524,9 +524,7 @@ def test_a_part_reads_back_as_samples_within_reach(
         .unique()
         .sort()
         .to_list()
-    ) == [
-        -30_000.0, -29_750.0, -29_500.0
-    ]
+    ) == [-30_000.0, -29_750.0, -29_500.0]
     assert samples["longitude"].max() < 0
     assert samples["ssha_unfiltered"].unique().to_list() == [approx(0.1234)]
     assert samples["time"].dtype.time_zone == "UTC"
@@ -1465,6 +1463,26 @@ def test_a_part_stays_as_it_stood_where_the_additions_fail_to_write(
     assert not list(derivable.parent.glob(".deriving-*"))
 
 
+def test_a_tar_is_read_for_any_part_a_fetch_cut(shore: Coastline, tmp_path: Path):
+    """
+    Asserts that `unmodified` names only the part lacking what `added` names
+    when reading a single `.tar.zst` archive.
+    """
+    root   = tmp_path / "root"
+    folder = root / "swot"
+    folder.mkdir(parents=True)
+    plain, added = level3(folder / "a.nc"), level3(folder / "b.nc")
+    AvisoSubset(reach=Reach(gauges=(GAUGE,), meters=5000)).derived(shore, added)
+
+    (tar,) = Pack.SWOT_L3_UNSMOOTHED.tar.write(
+        [plain, added],
+        directory = tmp_path / "packs",
+        root      = root
+    )
+
+    assert AvisoSubset.unmodified(tar) == ["swot/a.nc"]
+
+
 def test_a_tar_names_every_part_a_fetch_cut(tmp_path: Path):
     """
     Asserts that `unmodified` names each part lacking what `added` names,
@@ -1473,13 +1491,40 @@ def test_a_tar_names_every_part_a_fetch_cut(tmp_path: Path):
     folder = tmp_path / "root" / "swot"
     folder.mkdir(parents=True)
 
-    assert AvisoSubset.unmodified(
-        Pack.SWOT_L3_UNSMOOTHED.tar.write(
-            [level3(folder / "a.nc"), level3(folder / "b.nc")],
-            directory = tmp_path / "packs",
-            root      = tmp_path / "root"
-        )
-    ) == ["swot/a.nc", "swot/b.nc"]
+    (tar,) = Pack.SWOT_L3_UNSMOOTHED.tar.write(
+        [level3(folder / "a.nc"), level3(folder / "b.nc")],
+        directory = tmp_path / "packs",
+        root      = tmp_path / "root"
+    )
+    assert AvisoSubset.unmodified(tar) == ["swot/a.nc", "swot/b.nc"]
+
+
+@mark.parametrize(
+    ("name", "stated"),
+    [param(name, stated, id=name) for name, stated in AvisoSubset.added.items()]
+)
+def test_each_addition_is_a_compressed_32_bit_float_stating_what_it_holds(
+    derivable : Path,
+    name      : str,
+    reach     : Reach,
+    shore     : Coastline,
+    stated    : str
+):
+    """
+    Asserts that the variable `name` that `added` declares is written as a
+    32-bit float under deflate and the byte shuffle, in meters, beside the
+    `long_name` it declares.
+    """
+    AvisoSubset(reach=reach).derived(shore, derivable)
+
+    with File(derivable) as part:
+        variable = part[name]
+
+        assert (
+            variable.dtype, variable.long_name, variable.units
+        ) == ("f4", stated, "m")
+        assert variable.filters() | {"complevel": 4} == variable.filters()
+        assert variable.filters()["zlib"] and variable.filters()["shuffle"]
 
 
 def test_adding_to_a_part_leaves_every_value_and_sample_it_held(
@@ -1511,34 +1556,6 @@ def test_adding_to_a_part_leaves_every_value_and_sample_it_held(
 
     assert_frame_equal(subset.read(derivable), subset.read(cut))
     assert not list(derivable.parent.glob(".deriving-*"))
-
-
-@mark.parametrize(
-    ("name", "stated"),
-    [param(name, stated, id=name) for name, stated in AvisoSubset.added.items()]
-)
-def test_each_addition_is_a_compressed_32_bit_float_stating_what_it_holds(
-    derivable : Path,
-    name      : str,
-    reach     : Reach,
-    shore     : Coastline,
-    stated    : str
-):
-    """
-    Asserts that the variable `name` that `added` declares is written as a
-    32-bit float under deflate and the byte shuffle, in meters, beside the
-    `long_name` it declares.
-    """
-    AvisoSubset(reach=reach).derived(shore, derivable)
-
-    with File(derivable) as part:
-        variable = part[name]
-
-        assert (
-            variable.dtype, variable.long_name, variable.units
-        ) == ("f4", stated, "m")
-        assert variable.filters() | {"complevel": 4} == variable.filters()
-        assert variable.filters()["zlib"] and variable.filters()["shuffle"]
 
 
 def test_the_box_reads_the_middle_pixel_and_then_the_lines_it_finds_alone(
@@ -1583,39 +1600,6 @@ def test_the_box_reads_the_middle_pixel_and_then_the_lines_it_finds_alone(
     assert first == [[("0", "8", "696"), ("12", "1", "12")]] * 2
     assert second[0][1] == ("0", "8", "16")
     assert len(range(*map(int, second[0][0][::2]))) < 700 / 5
-
-
-@mark.parametrize(
-    "pieces",
-    [param(False, id="whole"), param(True, id="in-pieces")]
-)
-def test_a_tar_is_read_for_any_part_a_fetch_cut(
-    monkeypatch : MonkeyPatch,
-    pieces      : bool,
-    shore       : Coastline,
-    tmp_path    : Path
-):
-    """
-    Asserts that `unmodified` names only the part lacking what `added`
-    names, reading a tar whole or across the pieces `Tar.write` numbers.
-    """
-    root   = tmp_path / "root"
-    folder = root / "swot"
-    folder.mkdir(parents=True)
-    plain, added = level3(folder / "a.nc"), level3(folder / "b.nc")
-    AvisoSubset(reach=Reach(gauges=(GAUGE,), meters=5000)).derived(shore, added)
-
-    if pieces:
-        monkeypatch.setattr(Release, "largest", 64)
-
-    paths = Pack.SWOT_L3_UNSMOOTHED.tar.write(
-        [plain, added],
-        directory = tmp_path / "packs",
-        root      = root
-    )
-
-    assert bool(paths[1:]) is pieces
-    assert AvisoSubset.unmodified(paths) == ["swot/a.nc"]
 
 
 def test_the_listing_keeps_covered_tracks_on_the_nominal_orbit(
@@ -1724,3 +1708,34 @@ def test_the_tracks_are_the_ones_the_schedule_covers():
     in the pass schedule the package ships.
     """
     assert tracks() == sorted(Schedule.shipped().covering.to_list())
+
+
+def test_underived_stamp_caches_settled_parts(
+    derivable   : Path,
+    monkeypatch : MonkeyPatch,
+    reach       : Reach,
+    shore       : Coastline
+):
+    """
+    Asserts that `underived` caches verified settled parts in
+    `DerivedStamps` and skips reopening unchanged NetCDF files on a second
+    call.
+    """
+    from os import utime
+
+    subset = AvisoSubset(reach=reach)
+    subset.directory.mkdir(exist_ok=True, parents=True)
+    part = derivable.copy(subset.directory / derivable.name)
+    subset.derived(shore, part)
+    utime(part, (1_000_000_000, 1_000_000_000))
+
+    assert subset.underived(shore) == []
+
+    opened = []
+    monkeypatch.setattr(
+        AvisoSubset,
+        "opened",
+        classmethod(lambda cls, path: opened.append(path))
+    )
+    assert subset.underived(shore) == []
+    assert opened == []
