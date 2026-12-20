@@ -30,21 +30,10 @@ export default {
   Layout: Layout,
   extends: DefaultTheme,
   enhanceApp: ({ app, router }) => {
-    let navigation = 0
-    router.onBeforePageLoad = async to => {
-      const current = ++navigation
-      const sheet = pageSheet(to)
-      if (!sheet || typeof window === 'undefined') return true
-
-      // VitePress changes history before this hook but records the pending
-      // path afterward. An older import can still replace this entry with
-      // its canonical URL while the stylesheet loads.
-      const { href, pathname } = location
-      const state: unknown = history.state
-      await sheet
-      if (current !== navigation) return false
-      if (location.pathname !== pathname) history.replaceState(state, '', href)
-      return true
+    router.onBeforePageLoad = to => {
+      // VitePress discards older imports only after this hook returns.
+      // The first import waits for its sheet. Cached pages retry in parallel.
+      void pageSheet(to)
     }
     app.component(GlossaryTerm.name!, GlossaryTerm)
     app.component(FIGURE, stamp.Figure)

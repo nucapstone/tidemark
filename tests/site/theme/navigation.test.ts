@@ -26,6 +26,7 @@ afterAll(() => {
 })
 
 const network = '/under/methods/network'
+const destination = `${network}?view=all#sum`
 const kit = '/under/identity/kit'
 
 let pendingKit: Promise<void> | undefined
@@ -50,14 +51,25 @@ async function failedVisit() {
   const head = document.createElement('head')
   vi.spyOn(document, 'head', 'get').mockReturnValue(head)
   await router.go('/under/plain')
-  const first = router.go(network)
+  const first = router.go(destination)
   await flushPromises()
   const failed = head.querySelector('link')!
   failed.dispatchEvent(new Event('error'))
   await first
   expect(router.route.path).toBe(network)
   expect(head.querySelector('link')).toBeNull()
-  await router.go('/under/plain')
+}
+
+/**
+ * Start a page import that will remove the trailing slash if it commits.
+ */
+async function delayedKit() {
+  const imported = Promise.withResolvers<void>()
+  pendingKit = imported.promise
+  const older = router.go(`${kit}/`)
+  await flushPromises()
+  expect(location.pathname).toBe(`${kit}/`)
+  return { imported, older }
 }
 
 /**
@@ -68,6 +80,10 @@ function traverse(to: string) {
   window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }))
 }
 
+function loadSheet(link: HTMLLinkElement): void {
+  link.dispatchEvent(new Event('load'))
+}
+
 const visits = [
   { go: (to: string) => router.go(to), state: {}, via: 'link' },
   { go: traverse, state: { scrollPosition: 42 }, via: 'history' }
@@ -75,14 +91,15 @@ const visits = [
 
 it.each(visits)('keeps the newer page when a $via stylesheet retry finishes late', async ({ go }) => {
   await failedVisit()
-  const retry = go(`${network}?view=all#sum`)
+  await router.go('/under/plain')
+  const retry = go(destination)
   await flushPromises()
   const link = document.head.querySelector('link')!
   expect(link.getAttribute('href')).toBe('/under/katex.css')
-  expect(router.route.path).toBe('/under/plain')
+  expect(router.route.path).toBe(network)
   await router.go(kit)
   expect(router.route.path).toBe(kit)
-  link.dispatchEvent(new Event('load'))
+  loadSheet(link)
   await retry
   await flushPromises()
   expect([location.pathname, router.route.path, router.route.data.relativePath]).toStrictEqual([
@@ -92,22 +109,26 @@ it.each(visits)('keeps the newer page when a $via stylesheet retry finishes late
   ])
 })
 
-it.each(visits)('keeps the newer $via URL when a delayed import removes its trailing slash', async ({ go, state }) => {
+const completions = visits.flatMap(visit => [
+  {
+    ...visit,
+    load: (link: HTMLLinkElement, older: Promise<void>) => older.then(() => loadSheet(link)),
+    timing: 'before the stylesheet'
+  },
+  { ...visit, load: loadSheet, timing: 'alongside the stylesheet' }
+])
+
+it.each(completions)('keeps the $via URL when the older import finishes $timing', async ({ go, load, state }) => {
   await failedVisit()
-  const imported = Promise.withResolvers<void>()
-  pendingKit = imported.promise
-  const older = router.go(`${kit}/`)
-  await flushPromises()
-  expect(location.pathname).toBe(`${kit}/`)
-  const retry = go(`${network}?view=all#sum`)
+  await router.go('/under/plain')
+  const { imported, older } = await delayedKit()
+  const retry = go(destination)
   await flushPromises()
   expect(location.pathname).toBe(network)
   const link = document.head.querySelector('link')!
   expect(link.getAttribute('href')).toBe('/under/katex.css')
   imported.resolve()
-  await older
-  link.dispatchEvent(new Event('load'))
-  await retry
+  await Promise.all([load(link, older), older, retry])
   await flushPromises()
   expect(history.state).toStrictEqual(state)
   expect([location.pathname, location.search, location.hash]).toStrictEqual([network, '?view=all', '#sum'])
@@ -117,4 +138,24 @@ it.each(visits)('keeps the newer $via URL when a delayed import removes its trai
     '#sum',
     'methods/network.md'
   ])
+})
+
+it('returns to the network page after a link interrupts a stylesheet retry on Back', async () => {
+  await failedVisit()
+  const { imported, older } = await delayedKit()
+  history.back()
+  await flushPromises()
+  expect(location.pathname).toBe(network)
+  const link = document.head.querySelector('link')!
+  expect(link.getAttribute('href')).toBe('/under/katex.css')
+  imported.resolve()
+  await older
+  await router.go('/under/plain')
+  loadSheet(link)
+  await flushPromises()
+  expect(router.route.path).toBe('/under/plain')
+  history.back()
+  await flushPromises()
+  expect([location.pathname, location.search, location.hash]).toStrictEqual([network, '?view=all', '#sum'])
+  expect(router.route.data.relativePath).toBe('methods/network.md')
 })
