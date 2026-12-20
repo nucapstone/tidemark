@@ -1991,7 +1991,7 @@ def test_replay_build_environment_injects_a_hermetic_gh_shim(tmp_path: Path):
     )
 
     replay_14 = Replay(source=staging, tag="1.4.0")
-    shim = replay_14.directory / ".shim-bin" / "gh"
+    shim      = replay_14.directory / ".shim-bin" / "gh"
     assert replay_14.build_environment()["PATH"].startswith(str(shim.parent))
     assert shim.is_file()
 
@@ -2189,7 +2189,14 @@ def test_replay_prepare_writes_deterministic_options_stamp_listed_by_tasks(
     first.prepare()
     assert stamp.stat().st_mtime_ns == before_mtime
 
-    # Changing flags updates options.json immediately.
+    manifest = tmp_path / "snapshot.json"
+    manifest.write_bytes(b"{}")
+    first.prepare()
+    assert loads(stamp.read_bytes())["snapshot"] == Fingerprint.digest(manifest)
+    manifest.write_bytes(b'{"layers":[]}')
+    first.prepare()
+    assert loads(stamp.read_bytes())["snapshot"] == Fingerprint.digest(manifest)
+
     Replay(
         checking = False,
         oci      = True,
@@ -2825,7 +2832,8 @@ def test_only_a_default_replay_can_fall_back_when_a_catalog_pull_fails(
 @mark.parametrize(
     "tag, copied",
     [
-        param("1.2.0", True, id="tag"),
+        param("1.2.0", True, id="coverage"),
+        param("1.5.0", True, id="coverage and suite"),
         param(None, False, id="working tree")
     ]
 )
@@ -2836,16 +2844,16 @@ def test_a_tagged_build_lays_in_the_coverage_its_archived_site_holds(
     tmp_path : Path
 ):
     """
-    Asserts that a tagged replay copies `coverage.json` and
-    `coverage-history.json` from its release's own site into the clone's
-    `docs/public/` ahead of building, and the working tree's copies none.
+    Asserts that a tagged replay copies the coverage and test results its
+    archive holds before building and clears them on a subsequent index-only
+    replay. The working tree uses its own files.
     """
-    staging = site(
-        files = {"coverage-history.json": b"[]\n", "coverage.json": b"97\n"},
-        root  = tmp_path / "staging" / "site"
-    ).parent
-    replay = Replay(source=staging, tag=tag)
-    public = replay.clone.path / "docs" / "public"
+    files = {"coverage-history.json": b"[]\n", "coverage.json": b"97\n"}
+    if tag != "1.2.0":
+        files["suite.json"] = b'{"passed":42}\n'
+    staging = site(tmp_path / "staging" / "site", files=files).parent
+    replay  = Replay(source=staging, tag=tag)
+    public  = replay.clone.path / "docs" / "public"
     public.mkdir(parents=True)
 
     (
@@ -2856,7 +2864,7 @@ def test_a_tagged_build_lays_in_the_coverage_its_archived_site_holds(
     replay.restore_coverage()
 
     assert {path.name: path.read_bytes() for path in public.iterdir()} == (
-        {"coverage-history.json": b"[]\n", "coverage.json": b"97\n"} if copied else {}
+        files if copied else {}
     )
     (staging / "site").rename(staging / "absent")
     replay.restore_coverage()
@@ -2931,10 +2939,9 @@ def test_unpublished_builds_omit_their_own_release(
     """
     archiving(tag)
     original = tmp_path / "releases.json"
-    entries = [{"tag": tag}, {"tag": "1.2.0"}]
+    entries  = [{"tag": tag}, {"tag": "1.2.0"}]
     original.write_text(dumps(entries), encoding="utf-8")
-    replay = Replay(source=tmp_path, tag=tag)
-    manifest = replay._releases_manifest()
+    manifest = Replay(source=tmp_path, tag=tag)._releases_manifest()
 
     assert manifest is not None
     assert loads(manifest.read_bytes()) == [{"tag": "1.2.0"}]
@@ -2951,8 +2958,8 @@ def test_a_schedule_without_assets_needs_the_first_expert_pack(
     tmp_path    : Path
 ):
     """
-    Asserts that fallback reads only the Expert pack of 1.0.0, and that
-    an absent pack cannot produce a successful empty schedule seed.
+    Asserts that fallback reads only the Expert pack of 1.0.0, and that an
+    absent pack cannot produce a successful empty schedule seed.
     """
     archiving("0.3.0")
     cataloged["0.3.0"] = ArchivedSnapshot(
@@ -2966,7 +2973,9 @@ def test_a_schedule_without_assets_needs_the_first_expert_pack(
         )
     )
     monkeypatch.setattr(
-        OciPuller, "pull_layers", Mock(side_effect=replays.Unseeded("offline"))
+        OciPuller,
+        "pull_layers",
+        Mock(side_effect=replays.Unseeded("offline"))
     )
     release = Mock(spec=Release)
     release.carries.return_value = present
@@ -2977,3 +2986,191 @@ def test_a_schedule_without_assets_needs_the_first_expert_pack(
     tagged.assert_called_once_with("1.0.0")
     release.carries.assert_called_once_with(Pack.SWOT_EXPERT)
     assert release.restored.call_count == int(present)
+
+
+@mark.usefixtures("data")
+def test_staged_descriptors_must_match_the_tag_even_with_the_pinned_digest(
+    archiving : Callable[[str], None],
+    capsys    : CaptureFixture[str],
+    cataloged : dict[str, ArchivedSnapshot],
+    fp        : FakeProcess,
+    tmp_path  : Path
+):
+    """
+    Asserts that a staged manifest cannot substitute another layer under the
+    pinned digest, even when the clone already holds a successful seed.
+    """
+    archiving("1.2.0")
+    pinned = cataloged["1.2.0"].snapshot
+    staged = tmp_path / "snapshot.json"
+    staged.write_text(pinned.model_dump_json(), encoding="utf-8")
+    for layer in pinned.pack_layers():
+        blob = OciLayout().blob(layer.digest)
+        (tmp_path / layer.title).write_bytes(blob.read_bytes())
+
+    replay = Replay(oci=True, source=tmp_path, tag="1.2.0")
+    assert replay.seed() == 0
+    assert (replay.clone.path / "data/gauges/noaa/a.csv").read_bytes() == b"archived"
+
+    first, *rest = pinned.layers
+    changed      = first.model_copy(update={"pack": "catalog"})
+    forged       = pinned.model_copy(update={"layers": (changed, *rest)})
+    staged.write_text(forged.model_dump_json(), encoding="utf-8")
+    assert replay.seed() == 1
+    assert "disagrees with 1.2.0's pinned snapshot" in capsys.readouterr().out
+    assert Replay(oci=True, source=tmp_path, tag="1.9.0").seed() == 1
+    assert "1.9.0 has no pinned OCI snapshot" in capsys.readouterr().out
+    assert not fp.calls
+
+
+@mark.usefixtures("data")
+def test_a_partial_snapshot_cannot_start_a_catalog_check(
+    archiving : Callable[[str], None],
+    capsys    : CaptureFixture[str],
+    tagged    : Callable[[Mapping[str, bytes]], Replay]
+):
+    """
+    Asserts that a snapshot holding only the NOAA pack fails before the
+    tag's catalog check can restore missing answers from a release.
+    """
+    replay = tagged(
+        {
+            ".mise/tasks/data/catalog": b"",
+            "src/tidemark/sources/swot/manifests/parts.json": b'{"catalog":{"a":{}}}'
+        }
+    ).model_copy(update={"oci": True})
+    archiving(replay.tag)
+
+    assert replay.seed() == 1
+    assert "lacks required data layers: catalog" in capsys.readouterr().out
+    assert not replay.seeded_path.exists()
+
+
+@mark.usefixtures("data", "unshared")
+def test_switching_from_staged_data_to_strict_oci_replaces_clone_data(
+    cataloged   : dict[str, ArchivedSnapshot],
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that switching a clone from staged `data/` to a strict
+    `--from-oci` replay cleans previously seeded clone inputs so an extra
+    Expert pass preceding the cutoff cannot survive into the OCI replay,
+    while preserving tracked `data/.gitkeep`.
+    """
+    monkeypatch.setattr(
+        replays.SnapshotManifest,
+        "at",
+        classmethod(lambda cls, ref: None)
+    )
+    monkeypatch.setattr(
+        replays.Shipped,
+        "paths",
+        property(lambda self: {"looks.parquet": "looks.parquet"})
+    )
+
+    pinned_name = "SWOT_L2_LR_SSH_Expert_056_341_20260921T222519_end.nc"
+    extra_name  = "SWOT_L2_LR_SSH_Expert_056_340_20260920T120000_end.nc"
+    rel_pinned  = f"swot/SWOT_L2_LR_SSH_D/Expert/{pinned_name}"
+    rel_extra   = f"swot/SWOT_L2_LR_SSH_D/Expert/{extra_name}"
+
+    oci_snap = snapshotted(
+        OciLayout(),
+        {Pack.SWOT_EXPERT: {rel_pinned: b"oci-pass"}},
+        root = tmp_path / "oci-src"
+    )
+    cataloged["0.2.0"] = ArchivedSnapshot(
+        provenance = Provenance.SCHEDULE,
+        published  = False,
+        snapshot   = oci_snap,
+        through    = datetime(2026, 9, 22, 22, 26, 4, tzinfo=UTC)
+    )
+
+    staged = tmp_path / "staged"
+    for rel, content in ((rel_pinned, b"staged-pass"), (rel_extra, b"extra-pass")):
+        target = staged / "data" / rel
+        target.parent.mkdir(exist_ok=True, parents=True)
+        target.write_bytes(content)
+
+    staged_replay = Replay(source=staged, tag="0.2.0")
+    gitkeep       = staged_replay.clone.path / "data" / ".gitkeep"
+    gitkeep.parent.mkdir(exist_ok=True, parents=True)
+    gitkeep.write_bytes(b"")
+
+    assert staged_replay.seed() == 0
+    assert started(staged_replay) == ["20260920T120000", "20260921T222519"]
+
+    oci_replay = Replay(oci=True, tag="0.2.0")
+    assert oci_replay.seed() == 0
+    assert started(oci_replay) == ["20260921T222519"]
+    assert not (oci_replay.clone.path / "data" / rel_extra).exists()
+    assert (oci_replay.clone.path / "data" / rel_pinned).read_bytes() == b"oci-pass"
+    assert gitkeep.is_file()
+
+
+@mark.usefixtures("data")
+def test_staging_a_site_tar_after_an_index_invalidates_the_build_and_comparison(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that adding a tar to an index-only replay makes the coverage
+    files available before rebuilding, even when the flags stay the same.
+    """
+    monkeypatch.setattr(
+        Clone,
+        "tagged",
+        classmethod(
+            lambda cls, path, tag: (
+                path.mkdir(exist_ok=True, parents=True),
+                Clone(path=path)
+            )[1]
+        )
+    )
+    monkeypatch.setattr(Clone, "shared", lambda self, caches: None)
+
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    built = site(
+        files = {"coverage.json": b"97\n", "index.html": b"front"},
+        root  = tmp_path / "built"
+    )
+    index = staging / replays.SiteIndex.filename
+    replays.SiteIndex.build(built).write(index)
+
+    replay = Replay(checking=True, source=staging, tag="1.2.0")
+    replay.prepare()
+    public = replay.clone.path / "docs" / "public"
+    public.mkdir(parents=True)
+    replay.restore_coverage()
+    assert not (public / "coverage.json").exists()
+    stamp = replay.archive_path
+    assert loads(stamp.read_bytes()) == {index.name: Fingerprint.digest(index)}
+    options = replay.options_path.read_bytes()
+    before  = stamp.stat().st_mtime_ns
+    assert before > 0
+    replay.prepare()
+    assert stamp.stat().st_mtime_ns == before
+    assert replay.options_path.read_bytes() == options
+
+    archive = staging / Release.site
+    with opened(archive, "w") as packed:
+        packed.add(built, arcname=".")
+    replay.prepare()
+    assert replay.options_path.read_bytes() == options
+    assert loads(stamp.read_bytes())[archive.name] == Fingerprint.digest(archive)
+    replay.restore_coverage()
+    assert (public / "coverage.json").read_bytes() == b"97\n"
+
+    for coverage in (b"98\n", b"99\n"):
+        site(staging / "site", files={"coverage.json": coverage})
+        replay.prepare()
+        assert loads(stamp.read_bytes())["site"]["coverage.json"]["sha256"] == (
+            Fingerprint.digest(staging / "site" / "coverage.json")
+        )
+
+    for task in ("build.py", "compare.py"):
+        text = (ROOT / ".mise" / "tasks" / "site" / "replay" / task).read_text(
+            encoding = "utf-8"
+        )
+        assert '"archive.json"' in text
