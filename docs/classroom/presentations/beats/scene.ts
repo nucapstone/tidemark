@@ -5,8 +5,8 @@
 import { type Live, clamp, cubicOut, node } from '@tidemark/kit/drawing'
 
 import * as schemas from '../stage/schemas.ts'
-import { uid }      from '../stage/svg.ts'
-import * as loop    from './loop.ts'
+import { uid } from '../stage/svg.ts'
+import * as loop from './loop.ts'
 
 /**
  * How a part comes in on its beat: fading, rising, growing, drawing along its
@@ -15,11 +15,13 @@ import * as loop    from './loop.ts'
 export type Arrival = keyof typeof ARRIVALS
 
 /**
- * What a slide's frame is drawn with beside its slide, meaning the number at
- * its top right, where a slide carries one.
+ * A slide may carry a page number and follow a recording. Its playhead
+ * gives both the time on the recording and the seconds into a given beat
+ * on the slide, which may have been cut shorter in the edit.
  */
 interface Framing {
-  folio? : number | null
+  elapsed?: (seconds: number, beat: number) => number
+  folio?: number | null
 }
 
 /**
@@ -28,10 +30,10 @@ interface Framing {
  * and the drawing itself.
  */
 export interface Slide {
-  beats : readonly string[]
-  cls   : string
-  draw  : (sc: Scene) => void
-  name  : string
+  beats: readonly string[]
+  cls: string
+  draw: (sc: Scene) => void
+  name: string
 }
 
 /**
@@ -39,8 +41,8 @@ export interface Slide {
  * ran.
  */
 interface Tick {
-  settled : boolean
-  step    : (sc: Scene) => void
+  settled: boolean
+  step: (sc: Scene) => void
 }
 
 /**
@@ -48,11 +50,11 @@ interface Tick {
  * sheet builds each one.
  */
 const ARRIVALS = {
-  draw    : 'tk-bt-draw',
-  fade    : 'tk-bt-fade',
-  grow    : 'tk-bt-grow',
-  rise    : 'tk-bt-rise',
-  unstack : 'tk-bt-unstack'
+  draw: 'tk-bt-draw',
+  fade: 'tk-bt-fade',
+  grow: 'tk-bt-grow',
+  rise: 'tk-bt-rise',
+  unstack: 'tk-bt-unstack'
 } as const
 
 /**
@@ -66,26 +68,32 @@ export class Scene implements loop.Framed {
   /**
    * The time of the frame the scene last drew.
    */
-  now  = performance.now()
-  readonly slide : Slide
-  readonly svg   : SVGSVGElement
+  now = performance.now()
+  readonly slide: Slide
+  readonly svg: SVGSVGElement
 
-  readonly #born    = this.now
-  #defs             : SVGDefsElement | null = null
-  readonly #hooks   : ((beat: number, instant: boolean) => void)[] = []
-  #moving           = false
-  readonly #started : (number | null)[]
-  readonly #ticks   : Tick[] = []
-  readonly #timed   : SVGElement[]
+  readonly #born = this.now
+  #defs: SVGDefsElement | null = null
+  readonly #elapsed: Framing['elapsed']
+  readonly #hooks: ((beat: number, instant: boolean) => void)[] = []
+  #moving = false
+  readonly #started: (number | null)[]
+  readonly #ticks: Tick[] = []
+  readonly #timed: SVGElement[]
 
-  constructor(host: Element, slide: Slide, { folio = null }: Framing = {}) {
+  constructor(host: Element, slide: Slide, { elapsed, folio = null }: Framing = {}) {
+    this.#elapsed = elapsed
     this.slide = slide
-    this.svg   = node('svg', {
-      'aria-label' : slide.name,
-      'class'      : `tr tk-slide ${slide.cls}`,
-      'role'       : 'img',
-      'viewBox'    : schemas.VIEW_BOX
-    }, host)
+    this.svg = node(
+      'svg',
+      {
+        'aria-label': slide.name,
+        class: `tr tk-slide ${slide.cls}`,
+        role: 'img',
+        viewBox: schemas.VIEW_BOX
+      },
+      host
+    )
     this.#started = slide.beats.map(() => null)
     slide.draw(this)
     if (folio) {
@@ -94,14 +102,14 @@ export class Scene implements loop.Framed {
     }
     this.#timed = [...this.svg.querySelectorAll<SVGElement>('[data-at],[data-until],[data-dim]')]
     this.frame(this.now)
-    loop.add(this)
+    if (!elapsed) loop.add(this)
   }
 
   /**
    * The slide's own definitions, made the first time a part needs them.
    */
   get defs(): SVGDefsElement {
-    return this.#defs ??= node('defs', {}, this.svg)
+    return (this.#defs ??= node('defs', {}, this.svg))
   }
 
   /**
@@ -157,7 +165,7 @@ export class Scene implements loop.Framed {
     this.now = now
     for (let index = 0; index < this.#ticks.length; index++) {
       const tick = this.#ticks[index]!
-      if (tick.settled) continue
+      if (tick.settled && !this.#elapsed) continue
       this.#moving = false
       tick.step(this)
       tick.settled = !this.#moving
@@ -170,11 +178,12 @@ export class Scene implements loop.Framed {
 
   /**
    * Steps to `beat`, every beat before it long begun and every beat after it
-   * not yet, and `instant` skips the parts' own easing into place.
+   * not yet, and `instant` skips the parts' own easing into place. A recorded
+   * scene gets `now` and its later frames from the player, in milliseconds.
    */
-  go(beat: number, instant = false): void {
+  go(beat: number, instant = false, now = performance.now()): void {
     const to = Math.round(clamp(beat, 0, this.last))
-    this.now = performance.now()
+    this.now = now
     this.#started.forEach((started, b) => {
       if (b > to) this.#started[b] = null
       else if (started === null) this.#started[b] = instant || b < to ? this.now - 1e6 : this.now
@@ -185,9 +194,8 @@ export class Scene implements loop.Framed {
     }
     for (const part of this.#timed) {
       const { at, dim, until } = part.dataset
-      const shown              = dim === undefined
-        ? (at === undefined || to >= +at) && (until === undefined || to < +until)
-        : to >= +dim
+      const shown =
+        dim === undefined ? (at === undefined || to >= +at) && (until === undefined || to < +until) : to >= +dim
       part.classList.toggle('on', shown)
     }
     for (const hook of this.#hooks) hook(to, instant)
@@ -208,12 +216,12 @@ export class Scene implements loop.Framed {
    * `step` apart.
    */
   lines(
-    x      : number,
-    y      : number,
-    rows   : readonly string[],
-    cls    : string,
-    step   : number,
-    parent : Element = this.svg
+    x: number,
+    y: number,
+    rows: readonly string[],
+    cls: string,
+    step: number,
+    parent: Element = this.svg
   ): SVGTextElement {
     const text = node('text', { class: cls, x, y }, parent)
     rows.forEach((row, index) => node('tspan', { dy: index ? step : 0, text: row, x }, text))
@@ -236,7 +244,8 @@ export class Scene implements loop.Framed {
     const started = this.#started[beat] ?? null
     if (started === null) return 0
     if (loop.paused()) return 1
-    const share = ((this.now - started) / 1000 - delay) / duration
+    const elapsed = this.#elapsed?.(this.now / 1000, beat) ?? (this.now - started) / 1000
+    const share = (elapsed - delay) / duration
     if (share < 1) this.#moving = true
     return curve(share)
   }
@@ -248,16 +257,17 @@ export class Scene implements loop.Framed {
    */
   seconds(): number {
     this.#moving = true
+    if (this.#elapsed) return loop.paused() ? 0 : this.now / 1000
     return loop.seconds(this.now)
   }
 
   text(
-    x          : number,
-    y          : number,
-    value      : string,
+    x: number,
+    y: number,
+    value: string,
     cls = '',
-    attributes : Live = {},
-    parent     : Element = this.svg
+    attributes: Live = {},
+    parent: Element = this.svg
   ): SVGTextElement {
     return node('text', { class: cls, x, y, ...attributes, text: value }, parent)
   }

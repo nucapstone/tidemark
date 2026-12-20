@@ -8,7 +8,7 @@ sphere, and the wrap of an angle to the half turn either side of zero.
 from math   import pi
 from numpy  import array
 from polars import Float64, LazyFrame, col, lit, select
-from pytest import approx, mark, param
+from pytest import MonkeyPatch, approx, mark, param
 
 from tidemark.analysis.geodesy.sphere import Position, wrapped
 
@@ -116,15 +116,22 @@ def test_a_position_across_a_heading_lies_on_the_side_its_sign_names(
     assert (along, across) == approx((0.0, side * 0.01), abs=1e-9)
 
 
-def test_the_angle_between_two_columns_stays_within_polars():
+def test_roundoff_beyond_both_inverse_sine_limits(monkeypatch: MonkeyPatch):
     """
-    Asserts that the angle between two columns reads through polars' own
-    functions, so the samples beside every gauge never cross into Python.
+    A one-ulp overshoot at either pole or cross-track extreme stays finite.
     """
-    columns = Position(col("latitude"), col("longitude"))
-    frame   = LazyFrame(schema=dict.fromkeys(columns._fields, Float64))
+    from numpy import inf, nextafter, sin
+    from tidemark.analysis.geodesy import sphere
 
-    assert "python_udf" not in frame.select(columns.separation(columns)).explain()
+    monkeypatch.setattr(sphere, "sin", lambda value: sin(value) * nextafter(1.0, inf))
+    poles = Position(array([90.0, -90.0]), array([0.0, 0.0]))
+    assert poles.toward(0.0, array([0.0, 0.0])).latitude == approx([90.0, -90.0])
+    start     = Position(array([0.0, 0.0]), array([0.0, 0.0]))
+    _, across = start.track_offsets(
+        array([0.0, 0.0]),
+        Position(start.latitude, poles.latitude)
+    )
+    assert across == approx([pi / 2, -pi / 2])
 
 
 @mark.parametrize(
@@ -160,3 +167,14 @@ def test_an_angle_wraps_to_a_half_turn(difference: float, wrapped_to: float):
     Asserts that an angle wraps to the half turn either side of zero.
     """
     assert select(wrapped(lit(difference))).item() == approx(wrapped_to)
+
+
+def test_the_angle_between_two_columns_stays_within_polars():
+    """
+    Asserts that the angle between two columns reads through polars' own
+    functions, so the samples beside every gauge never cross into Python.
+    """
+    columns = Position(col("latitude"), col("longitude"))
+    frame   = LazyFrame(schema=dict.fromkeys(columns._fields, Float64))
+
+    assert "python_udf" not in frame.select(columns.separation(columns)).explain()

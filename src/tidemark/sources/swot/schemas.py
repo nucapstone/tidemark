@@ -17,6 +17,7 @@ from datetime           import UTC, datetime
 from earthaccess        import __auth__, download, search_data
 from functools          import cache, cached_property
 from importlib          import import_module
+from json               import loads
 from more_itertools     import map_reduce
 from netCDF4            import Dataset as File
 from numpy              import arcsin, array, cos, cumsum, degrees, flatnonzero, full, nan, ndarray, radians, split
@@ -24,31 +25,35 @@ from numpy              import zeros
 from operator           import attrgetter
 from pathlib            import Path
 from polars             import DataFrame, Expr, Series, String, col, concat, lit
-from pydantic           import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
+from pydantic           import AliasPath, BaseModel, Field, PrivateAttr, RootModel, computed_field, field_validator
 from requests           import HTTPError, Response, Session
 from scipy.spatial      import KDTree
-from shutil             import rmtree
+from tempfile           import TemporaryDirectory
 from threading          import RLock
 from typing             import ClassVar, NamedTuple, Protocol, Self
 from xarray             import DataTree, Dataset, concat as combined, decode_cf, open_datatree
 from xml.etree.ElementTree import Element, fromstring
 
-from tidemark.analysis.geodesy.coast   import Coastline
-from tidemark.analysis.geodesy.sphere  import Position
-from tidemark.analysis.pipeline.config import Box, Identifier, Latitude, Level, Longitude, Meters, PipelineConfig
-from tidemark.analysis.pipeline.config import Quality, Variant
-from tidemark.site.identity.terminal   import Item, Sheet
-from tidemark.sources.gauges.catalog   import Catalog
-from tidemark.sources.services.schemas import Fetched, Retrieved
-from tidemark.sources.storage.releases import Credit, Pack, Release, Seeded, ago
-from tidemark.sources.storage.store    import Evidence, Fingerprint, Replacement, Replacements, Request, Source, Store
-from tidemark.sources.swot.exceptions  import Unattributed, Unserved
-from tidemark.sources.swot.frames      import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
+from tidemark.analysis.geodesy.coast     import Coastline
+from tidemark.analysis.geodesy.sphere    import Position
+from tidemark.analysis.pipeline.config   import Box, Identifier, Latitude, Level, Longitude, Meters, PipelineConfig
+from tidemark.analysis.pipeline.config   import Quality, Variant
+from tidemark.site.identity.terminal     import Item, Sheet
+from tidemark.sources.gauges.catalog     import Catalog
+from tidemark.sources.services.schemas   import Fetched, Retrieved
+from tidemark.sources.storage.atomic     import inventory, mutation, refreshing
+from tidemark.sources.storage.exceptions import Unseeded
+from tidemark.sources.storage.releases   import Credit, Pack, Release, Seeded, ago
+from tidemark.sources.storage.store      import Evidence, Fingerprint, Replacement, Replacements, Request, Source, Store
+from tidemark.sources.swot.exceptions    import Unattributed, Unserved
+from tidemark.sources.swot.frames        import Held, Orbit, PartSchema, SampleSchema, Temporality, TrackFrame
+from tidemark.sources.swot.frames        import TrackSchema
 
 # Only this import registers xarray's `netcdf4` engine, which a lazy import never runs.
 import_module("xarray.backends.netCDF4_")
 
-type Track = tuple[Orbit, int]
+type PassRevision = tuple[Path, str]
+type Track        = tuple[Orbit, int]
 
 
 class Filed(Protocol):
@@ -275,7 +280,14 @@ class Granule(Retrieved):
         a Version C one, so the order reads the major version, then
         reprocessing, then the minor version, and then the counter.
         """
-        return (self.crid[2], self.crid[1] == "G", self.crid[3], self.counter)
+        return self.priority(self.counter, self.crid)
+
+    @staticmethod
+    def priority(counter: int, crid: str) -> tuple[str, bool, str, int]:
+        """
+        Order a listed or stored product by the same revision fields.
+        """
+        return crid[2], crid[1] == "G", crid[3], counter
 
     def revises(self, part: Path) -> Evidence | None:
         """
@@ -815,7 +827,7 @@ class Reach(Request):
         chord, _ = self.tree.query(
             Position(latitude[inside], self.centered(longitude)[inside]).vectors
         )
-        measured = self.RADIUS * 2 * arcsin(chord / 2)
+        measured = self.RADIUS * 2 * arcsin((chord / 2).clip(-1, 1))
         within   = measured <= self.meters
         edge     = abs(measured - self.meters) <= self.TOLERANCE * self.meters
 
@@ -1044,6 +1056,8 @@ class Parts(Request):
     The gauges each pass is kept around and the distance it is kept within.
     """
 
+    _root: Path | None = PrivateAttr(default=None)
+
     @property
     def directory(self) -> Path:
         """
@@ -1054,7 +1068,9 @@ class Parts(Request):
         Returns:
             That directory, whether or not a fetch has created it yet.
         """
-        return Store().directory(Source.SWOT) / self.level / self.variant.lower()
+        return (self._root or Store().directory(
+            Source.SWOT
+        )) / self.level / self.variant.lower()
 
     @property
     def files(self) -> list[Path]:
@@ -1093,7 +1109,13 @@ class Parts(Request):
         if not Store.matches(self.directory, self):
             return {}
 
-        return {tuple(map(int, self.numbered(path))): path for path in self.passes}
+        held = {}
+        for path in self.passes:
+            cycle, number = self.numbered(path)
+            key           = int(cycle), int(number)
+            if key not in held or self.newer(path, held[key]):
+                held[key] = path
+        return held
 
     @property
     @abstractmethod
@@ -1131,6 +1153,19 @@ class Parts(Request):
         return sorted(self.directory.glob("*.nc"))
 
     @property
+    def revisions(self) -> frozenset[PassRevision]:
+        """
+        Record pass digests before listing. Preparation clears files
+        belonging to a different request.
+        """
+        if not self.directory.exists():
+            return frozenset()
+        with mutation(self.directory):
+            if not Store.matches(self.directory, self):
+                return frozenset()
+            return self._revisions(self.passes)
+
+    @property
     def rows(self) -> Expr:
         """
         Matches the rows of the samples table read from the fetch's parts,
@@ -1165,6 +1200,18 @@ class Parts(Request):
             *(Held.EXPERT,) if self.variant is Variant.EXPERT else ()
         )
 
+    @staticmethod
+    def _revisions(paths: Iterable[Path]) -> frozenset[PassRevision]:
+        """
+        Read the digests of regular passes in one live directory, reusing
+        each digest whose stamp still matches the file.
+        """
+        files = [path for path in paths if path.is_file(follow_symlinks=False)]
+        if not files:
+            return frozenset()
+        digests = Fingerprint.read(files[0].parent, files).digests
+        return frozenset((path, digests[path.name]) for path in files)
+
     def absent[T: Filed](
         self,
         listing : Iterable[T],
@@ -1172,21 +1219,23 @@ class Parts(Request):
         refresh : bool = False
     ) -> list[T]:
         """
-        Separates out the passes of `listing` the fetch's directory does
-        not hold a part of yet, or holds one of that the pass's file revises
-        under the same name, as `Filed.revises` reads it, which is every
-        one of them where its `manifest.json` records another fetch, since
-        `prepare` then empties the directory, which this leaves as it
-        stands, and under `refresh`.
+        Select missing or revised passes. A refresh requests matching files
+        unless the stored product is newer. A different request needs every
+        pass since `prepare` clears it.
 
         Returns:
             Each listed pass whose part is missing or revised, which is what
             the fetch still requests.
         """
-        if refresh or not Store.matches(self.directory, self):
+        if not Store.matches(self.directory, self):
             return list(listing)
 
-        return [found for found in listing if not self.keeps(self.directory, found)]
+        holding = self.holding
+        return [
+            found for found in listing
+            if self.preferred(found, holding) == found.name
+            and not self.keeps(self.directory, found, refresh=refresh)
+        ]
 
     def carried(self, path: Path, samples: DataFrame) -> DataFrame:
         """
@@ -1268,12 +1317,49 @@ class Parts(Request):
         return part.move(self.directory / found.name)
 
     @staticmethod
-    def keeps(directory: Path, found: Filed) -> bool:
+    def keeps(directory: Path, found: Filed, *, refresh: bool = False) -> bool:
         """
-        Reads whether `directory` holds a part of the pass `found` that the
-        pass's file does not revise, as `Filed.revises` reads it.
+        Keep matching parts unless revised or explicitly refreshed. Even a
+        refresh must preserve a reprocessed part under a shared filename.
         """
-        return (part := directory / found.name).is_file() and not found.revises(part)
+        from tidemark.sources.swot.aviso import AvisoPass
+
+        part = directory / found.name
+        if not part.is_file():
+            return False
+        if not refresh:
+            return not found.revises(part)
+        if isinstance(found, AvisoPass) and found.stream is Temporality.FORWARD:
+            with suppress(OSError, ValueError), Parts.opened(part) as held:
+                return vars(held).get("temporality") == Temporality.REPROC
+        return False
+
+    def matches_part(self, archived: Path) -> bool:
+        """
+        Level 2 filenames identify revisions. Level 3 passes can share a
+        name across streams, so compare their contents too.
+        """
+        held = self.directory / archived.name
+        return held.is_file() and (
+            self.level is not Level.L3
+            or Fingerprint.digest(held) == Fingerprint.digest(archived)
+        )
+
+    @staticmethod
+    def newer(first: Path, second: Path) -> bool:
+        """
+        Compare revisions of one pass using the Level 3 version or the Level
+        2 processing priority and product counter.
+        """
+        left, right = first.stem.split("_"), second.stem.split("_")
+        if left[1] == "L3":
+            return tuple(map(int, left[-1].removeprefix("v").split("."))) > tuple(
+                map(int, right[-1].removeprefix("v").split("."))
+            )
+        return Granule.priority(int(left[-1]), left[-2]) > Granule.priority(
+            int(right[-1]),
+            right[-2]
+        )
 
     @staticmethod
     def numbered(path: Path) -> tuple[str, str]:
@@ -1318,14 +1404,22 @@ class Parts(Request):
         # opens that reads a file through it.
         import_module("netCDF4")
 
-        scratch = self.directory / ".partial"
-        rmtree(scratch, ignore_errors=True)
-        scratch.mkdir()
+        with TemporaryDirectory(dir=self.directory, prefix=".partial-") as scratch:
+            yield Path(scratch)
 
-        try:
-            yield scratch
-        finally:
-            rmtree(scratch, ignore_errors=True)
+    @classmethod
+    def preferred(cls, found: Filed, holding: Mapping[tuple[int, int], Path]) -> str:
+        """
+        Keep a later revision of the same cycle and pass if a refresh
+        overtook the listing while its download was in flight.
+        """
+        listed        = Path(found.name)
+        cycle, number = cls.numbered(listed)
+        held          = holding.get((int(cycle), int(number)))
+        if held is None or held.name == found.name:
+            return found.name
+
+        return held.name if cls.newer(held, listed) else found.name
 
     def prepare(self):
         """
@@ -1334,20 +1428,44 @@ class Parts(Request):
         """
         Store.prepare(self.directory, self)
 
-    def prune(self, listing: Iterable[Named]) -> int:
+    def prune(
+        self,
+        listing : Iterable[Named],
+        *,
+        before  : frozenset[PassRevision] = frozenset()
+    ) -> int:
         """
-        Removes each part whose file `listing` no longer names, which is the
-        part of a pass the archive has since made a newer file of or one the
-        listing no longer reaches, so no pass is read twice.
+        Remove superseded revisions of listed passes. Retire unlisted files
+        only if they have not changed since listing began.
 
         Returns:
             How many parts it removed.
         """
-        named = {found.name for found in listing}
-        stale = [path for path in self.passes if path.name not in named]
+        with mutation(self.directory):
+            if not Store.matches(self.directory, self):
+                return 0
+            holding = self.holding
+            named   = {
+                self.numbered(Path(found.name)): self.preferred(found, holding)
+                for found in listing
+            }
+            # Seeding and staging can both copy passes. Compare the live
+            # bytes with the pre-listing digest under the mutation lock.
+            originals = {path.name: path for path, _ in before}
+            unlisted  = []
+            stale     = []
+            for path in self.passes:
+                preferred = named.get(self.numbered(path))
+                if preferred is None:
+                    if path.name in originals:
+                        unlisted.append(originals[path.name])
+                elif preferred != path.name:
+                    stale.append(path)
 
-        for path in stale:
-            path.unlink()
+            unchanged = before & self._revisions(unlisted)
+            stale.extend(self.directory / live.name for live, _ in unchanged)
+            for path in stale:
+                path.unlink()
 
         return len(stale)
 
@@ -1431,10 +1549,8 @@ class Parts(Request):
 
     def restored(self, release: Release) -> Seeded | None:
         """
-        Seeds every part the tar of `pack` that `release` carries holds of
-        a pass the fetch's directory lacks, as `Pack.seed` reads a chosen
-        release, with no listing of the passes, so nothing is asked of any
-        service but `gh`, as `taken` moves them.
+        Restore the requested revisions without listing passes. Preserve a
+        concurrent update and report any revision it left unrestored.
 
         Returns:
             What `Pack.seed` returns, or `None` where no tar carries the
@@ -1443,10 +1559,34 @@ class Parts(Request):
         if self.pack is None:
             return None
 
+        self.directory.parent.mkdir(exist_ok=True, parents=True)
+        with mutation(self.directory):
+            before = inventory(self.directory)
+
+        def restore(chosen: list[Parts], staged: Path) -> int:
+
+            requested = list(staged.rglob("*.nc"))
+            with mutation(self.directory):
+                changed = before != inventory(self.directory)
+                if changed:
+                    taken = 0
+                else:
+                    taken = self.taken(staged)
+                missing = {
+                    path.name for path in requested
+                    if not (self.directory / path.name).is_file()
+                    or (path.is_file() and not self.matches_part(path))
+                }
+                if changed and (missing or not Store.matches(self.directory, self)):
+                    raise Unseeded(f"{self.kind} changed during restoration")
+                if missing:
+                    raise Unseeded(f"{self.kind} did not restore {min(missing)}")
+                return taken
+
         return self.pack.seed(
             lagging = lambda instant: [self],
             release = release,
-            take    = lambda chosen, staged: self.taken(staged)
+            take    = restore
         )
 
     def revised[T: Named](self, absent: Iterable[T]) -> dict[str, Replacement]:
@@ -1460,19 +1600,26 @@ class Parts(Request):
             Each such replacement, under the name of the pass's file.
         """
         holding = self.holding
-        fetched = datetime.now(UTC).replace(microsecond=0)
-
-        return {
-            found.name: Replacement(
+        fetched = datetime.now(UTC)
+        revised = {}
+        for found in absent:
+            part = holding.get((found.cycle_number, found.pass_number))
+            if part is None:
+                continue
+            try:
+                evidence = found.revises(part)
+            except (OSError, ValueError):
+                # A damaged file supplies no evidence of a change of stream.
+                continue
+            if evidence is None:
+                continue
+            revised[found.name] = Replacement(
                 evidence = evidence,
                 fetched  = fetched,
                 replaced = None if part.name == found.name else part.name,
                 revised  = found.name
             )
-            for found in absent
-            if (part := holding.get((found.cycle_number, found.pass_number)))
-            and (evidence := found.revises(part))
-        }
+        return revised
 
     def sampled(self, decoded: Dataset, names: Sequence[str]) -> DataFrame:
         """
@@ -1530,7 +1677,13 @@ class Parts(Request):
             time      = col("time").dt.cast_time_unit("us").dt.replace_time_zone("UTC")
         )
 
-    def seed(self, absent: Iterable[Filed], staged: Path) -> int:
+    def seed(
+        self,
+        absent    : Iterable[Filed],
+        staged    : Path,
+        *,
+        restoring : bool = False
+    ) -> int:
         """
         Moves into the fetch's directory, through `keep`, the part of each
         pass in `absent` that the release unpacked under `staged` holds,
@@ -1547,6 +1700,8 @@ class Parts(Request):
                     as `absent` lists them.
             staged: The directory a release's tar of the passes was unpacked
                     in, holding each file under its path below `data/`.
+            restoring: Restore exact revisions, including older passes,
+                       after checking the directory has not changed.
 
         Returns:
             How many parts it moved, none where the tar holds no
@@ -1557,13 +1712,28 @@ class Parts(Request):
         if not Store.matches(unpacked, self):
             return 0
 
-        self.prepare()
-        taken = [found for found in absent if self.keeps(unpacked, found)]
-
-        for found in taken:
-            self.keep(found, unpacked / found.name)
-
-        Replacements.record(self.directory, Replacements.read(unpacked))
+        self.directory.parent.mkdir(exist_ok=True, parents=True)
+        with mutation(self.directory):
+            if (
+                not restoring
+                and self.directory.exists()
+                and not Store.matches(self.directory, self)
+            ):
+                return 0
+            if restoring:
+                matching = Store.matches(self.directory, self)
+                missing  = [
+                    found for found in absent
+                    if not matching or not self.matches_part(unpacked / found.name)
+                ]
+            else:
+                missing = self.absent(absent)
+            taken = [found for found in missing if self.keeps(unpacked, found)]
+            if taken:
+                with Store.refresh(self.directory, self) as staged:
+                    for found in taken:
+                        (unpacked / found.name).replace(staged / found.name)
+                    Replacements.record(staged, Replacements.read(unpacked))
 
         return len(taken)
 
@@ -1667,15 +1837,23 @@ class Parts(Request):
 
         if Store.matches(unpacked, self) or not Store.manifest(unpacked).is_file():
             return self.seed(
-                self.absent(
-                    Packed(name=path.name) for path in sorted(unpacked.glob("*.nc"))
-                ),
-                staged
+                (Packed(name=path.name) for path in sorted(unpacked.glob("*.nc"))),
+                staged,
+                restoring = True
             )
 
-        rmtree(self.directory, ignore_errors=True)
-        self.directory.parent.mkdir(exist_ok=True, parents=True)
-        unpacked.replace(self.directory)
+        # Earlier releases used different request schemas. Keep the recorded
+        # object verbatim, but never replace usable parts with an empty pack.
+        recorded = loads(Store.manifest(unpacked).read_bytes())
+        if (
+            not isinstance(recorded, dict)
+            or not recorded
+            or not any(unpacked.glob("*.nc"))
+        ):
+            return 0
+        with refreshing(self.directory, keep=False) as staged:
+            for path in unpacked.iterdir():
+                path.replace(staged / path.name)
 
         return len([*self.directory.glob("*.nc")])
 
@@ -2511,7 +2689,7 @@ class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         samples = [rows[path] for path in subset.passes]
 
         return cls(
-            empty     = len(listing) - len(failed) - sum(map(bool, samples)),
+            empty     = samples.count(0),
             failed    = len(failed),
             fetched   = len(fetched),
             folder    = folder,

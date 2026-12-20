@@ -666,6 +666,7 @@ def level2(
 
     for subset in Subset.kept(config, variant):
         with shown.waiting("Listing"):
+            before  = subset.revisions
             listing = Listing.searched(subset)
 
         if not listing:
@@ -682,8 +683,10 @@ def level2(
 
         yield Planned(
             absent  = subset.absent(listing, refresh=refresh),
+            before  = before,
             listing = listing,
             login   = login,
+            refresh = refresh,
             subset  = subset,
             threads = threads
         )
@@ -718,6 +721,7 @@ def level3(
 
     try:
         with shown.waiting("Listing"):
+            before  = subset.revisions
             listing = AvisoPass.listed(tracks())
     except RequestException as error:
         yield Failure(
@@ -750,8 +754,10 @@ def level3(
 
     yield Planned(
         absent  = absent,
+        before  = before,
         listing = listing,
         login   = None,
+        refresh = refresh,
         subset  = subset,
         threads = threads
     )
@@ -793,15 +799,15 @@ def restored(
     `Subset.kept` names for `variant` and AVISO's Level 3 file, from the
     tar of it the release `named` names holds, as `Parts.restored` sets
     out, printing each seed's line, then checks the store holds every part
-    `parts.json` records, unless a tar recorded another manifest, as an
-    earlier release's does, since `parts.json` records this code's parts,
+    `parts.json` records, unless it installed an earlier release's parts
+    under another manifest, since `parts.json` records this code's parts,
     which `swot` runs under `--release`. A release `gh` cannot read, or
     a name matching none the repository published, is refused once, as
     `published` refuses it, before any part is read.
 
     Returns:
         The exit status, 1 where `gh` cannot read the release `named` names,
-        `named` matches none, or a recorded part is missing or differs,
+        `named` matches none, restoration fails, or a recorded part differs,
         after a failure line naming the release or each such part, and 0
         otherwise.
     """
@@ -815,13 +821,19 @@ def restored(
 
     outcomes = [seeding(partial(subset.restored, release), shown) for subset in subsets]
 
-    if any(
-        outcome         is not None
-        and outcome.why     is None
-        and subset.directory.exists()
-        and not Store.matches(subset.directory, subset)
-        for subset, outcome in zip(subsets, outcomes, strict=True)
-    ):
+    historical = False
+    for subset, outcome in zip(subsets, outcomes, strict=True):
+        if outcome is None:
+            continue
+        if outcome.why is not None:
+            return 1
+        if not Store.matches(subset.directory, subset):
+            if not outcome.taken:
+                shown.errors.print(f"{subset.kind} was not restored from {named}")
+                return 1
+            historical = True
+
+    if historical:
         return 0
 
     if lacking := Origins.shipped().failures("schedule"):
@@ -1127,13 +1139,6 @@ def swot(
 
     with pool() as cores:
         failed = Planned.fetched(cores, planned, shown, table)
-
-        for plan in planned:
-            if isinstance(plan.subset, AvisoSubset) and (
-                parts := plan.subset.underived(table.coastline)
-            ):
-                with shown.waiting("Deriving"):
-                    plan.subset.derive(table.coastline, cores, parts)
 
     if any(plan.subset.passes for plan in planned):
         shown.console.print(

@@ -13,7 +13,7 @@ from collections.abc    import Callable, Iterable, Sequence
 from common.cli         import CliRun, Step, invoke
 from common.coast       import SHORE, archived, coasted, ranged
 from common.credentials import account, rejection, unavailable
-from common.granules    import Archive, kin, ledger, listed, result
+from common.granules    import Archive, aviso_path, kin, ledger, listed, parted, result
 from common.midas       import line
 from common.releases    import Releasing, tarred
 from common.series      import fresh, saved_levels, utc, whole_month
@@ -21,6 +21,7 @@ from common.services    import Answering, reply, usgs_feature
 from datetime           import date
 from hashlib            import sha256
 from json               import loads
+from os                 import utime
 from pathlib            import Path
 from polars             import DataFrame, col, read_parquet
 from pyarrow            import ArrowInvalid
@@ -34,6 +35,7 @@ from threading          import Barrier
 from time_machine       import TimeMachineFixture
 from types              import SimpleNamespace
 from unittest.mock      import MagicMock, Mock, call
+from xarray             import Dataset
 
 from tidemark.analysis.geodesy.coast     import Coastline
 from tidemark.analysis.geodesy.geoid     import GeoidGrid
@@ -52,6 +54,7 @@ from tidemark.sources.gauges.series      import CoopsSeries, ErddapSeries, Fetch
 from tidemark.sources.services.schemas   import Fetched
 from tidemark.sources.storage.releases   import Credit, Pack
 from tidemark.sources.storage.store      import Evidence, Fingerprint, Replacements, Source, Store
+from tidemark.sources.swot.aviso         import AvisoPass, AvisoSubset
 from tidemark.sources.swot.exceptions    import Truncated
 from tidemark.sources.swot.origins       import Origins
 from tidemark.sources.swot.schedule      import Schedule
@@ -796,6 +799,53 @@ def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
     assert search(fetches(seeded=()).removeprefix("^"), result.unwrapped)
 
 
+@mark.usefixtures("archive", "settled_files", "shore", "threaded")
+def test_two_unchanged_fetches_reuse_every_pass_digest(
+    granules    : list[Granule],
+    listing     : Searching,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Count pass reads across listing, sample staging, and the next fetch.
+    """
+    assert invoke("fetch", "swot").code == 0
+    subsets = Subset.packed()
+    for subset in subsets:
+        for path in subset.passes:
+            utime(path, (1, 1))
+        assert subset.revisions
+
+    reads  = []
+    digest = Fingerprint.digest
+
+    def counted(path: Path) -> str:
+        """
+        Count only reads of pass contents.
+        """
+        if path.suffix == ".nc":
+            reads.append(path)
+        return digest(path)
+
+    monkeypatch.setattr(Fingerprint, "digest", staticmethod(counted))
+    listing(granules[:1])
+    assert invoke("fetch", "swot").code == 0
+    assert reads == []
+    assert all(len(subset.passes) == 1 for subset in subsets)
+    inodes = {path: path.stat().st_ino for subset in subsets for path in subset.passes}
+    for _ in range(2):
+        assert invoke("fetch", "swot").code == 0
+        assert reads == []
+        assert all(path.stat().st_ino == inode for path, inode in inodes.items())
+
+    live = subsets[0].passes[0]
+    copy = live.with_suffix(".partial")
+    copy.write_bytes(bytes(live.stat().st_size))
+    utime(copy, (1, 1))
+    copy.replace(live)
+    assert subsets[0].revisions == {(live, digest(live))}
+    assert reads == [live]
+
+
 @mark.usefixtures("listing", "shore", "terminal", "typed")
 def test_fetching_at_a_terminal_stops_on_a_login_earthdata_rejects(
     archive      : Archive,
@@ -1426,6 +1476,151 @@ def test_a_pass_the_archive_made_a_newer_file_of_is_replaced_and_recorded(
         (each.evidence, each.revised, each.replaced)
         for each in Replacements.read(subset.directory).root
     ] == [(Evidence.COUNTER, newer.name, older.name)]
+
+
+@mark.parametrize("flags", [(), ("--refresh",)])
+@mark.usefixtures("data", "release", "saved", "shore", "threaded")
+def test_a_delayed_forward_fetch_preserves_the_reprocessed_pass(
+    flags       : tuple[str, ...],
+    monkeypatch : MonkeyPatch
+):
+    """
+    Upgrade a listed and an unlisted pass while a third stays retired.
+    """
+    subset   = AvisoSubset.over()
+    found    = AvisoPass.named(aviso_path(52, 270))
+    live     = subset.directory / found.name
+    upgraded = subset.directory / Path(aviso_path(52, 313)).name
+    retired  = subset.directory / Path(aviso_path(52, 214)).name
+    subset.prepare()
+    for path in (upgraded, retired):
+        Dataset(attrs={"temporality": "forward"}).to_netcdf(path, engine="netcdf4")
+    monkeypatch.setattr(AvisoPass, "listed", Mock(return_value=[found]))
+
+    def install(*args):
+
+        original = upgraded.stat()
+        for path in (live, upgraded):
+            Dataset(attrs={"temporality": "reproc"}).to_netcdf(path, engine="netcdf4")
+        utime(upgraded, ns=(original.st_atime_ns, original.st_mtime_ns))
+
+    monkeypatch.setattr(fetch, "declined", install)
+    monkeypatch.setattr(AvisoSubset, "underived", lambda self, coastline: [])
+    monkeypatch.setattr(
+        fetch.Samples,
+        "update",
+        lambda self, cores: {path: 1 for path in self.level3.passes}
+    )
+    monkeypatch.setattr(AvisoSubset, "downloaded", Mock(side_effect=AssertionError))
+    assert invoke("fetch", "swot", "l3", *flags).code == 0
+    AvisoSubset.downloaded.assert_not_called()
+    assert not retired.exists()
+    for path in (live, upgraded):
+        with subset.opened(path) as held:
+            assert held.temporality == "reproc"
+
+
+@mark.parametrize("stream", ["forward", "reproc"])
+@mark.usefixtures("data", "saved", "shore", "threaded")
+def test_an_explicit_refresh_replaces_an_unreadable_pass(
+    monkeypatch : MonkeyPatch,
+    stream      : str
+):
+    """
+    Missing temporality in a damaged file must not prevent a fresh download.
+    """
+    subset = AvisoSubset.over()
+    found  = AvisoPass.named(aviso_path(52, 270, stream))
+    subset.prepare()
+    live = subset.directory / found.name
+    live.write_bytes(b"not NetCDF")
+    monkeypatch.setattr(AvisoPass, "listed", Mock(return_value=[found]))
+    monkeypatch.setattr(
+        AvisoPass,
+        "subset",
+        Mock(return_value=Dataset(attrs={"temporality": stream}))
+    )
+    monkeypatch.setattr(AvisoSubset, "underived", lambda self, coastline: [])
+    monkeypatch.setattr(
+        fetch.Samples,
+        "update",
+        lambda self, cores: {path: 1 for path in self.level3.passes}
+    )
+    assert invoke("fetch", "swot", "l3", "--refresh").code == 0
+    with subset.opened(live) as held:
+        assert held.temporality == stream
+
+
+@mark.usefixtures("archive", "shore", "threaded")
+def test_a_stale_listing_keeps_a_concurrently_added_pass(
+    listing     : Searching,
+    monkeypatch : MonkeyPatch
+):
+    """
+    A second pass arrives after the source has listed only the first.
+    """
+    first, second = listed(214, 270)
+    listing([first])
+    subset = Subset.over(variant=Variant.EXPERT)
+
+    def install(*args):
+        subset.prepare()
+        parted(second, subset)
+
+    monkeypatch.setattr(fetch, "declined", install)
+    assert invoke("fetch", "swot", "--variant", "expert").code == 0
+    assert [path.name for path in subset.passes] == [first.name, second.name]
+
+
+@mark.usefixtures("archive", "shore", "threaded")
+def test_a_changed_manifest_invalidates_a_two_pass_fetch(
+    listing     : Searching,
+    monkeypatch : MonkeyPatch
+):
+    """
+    A replacement after planning makes the previously held pass missing too.
+    """
+    first, second = listed(214, 270)
+    listing([first, second])
+    subset = Subset.over(variant=Variant.EXPERT)
+    subset.prepare()
+    parted(first, subset)
+
+    def change(*args):
+        Store.manifest(subset.directory).write_text("{}")
+
+    monkeypatch.setattr(fetch, "declined", change)
+    fetched = invoke("fetch", "swot", "--variant", "expert")
+    assert fetched.code == 1
+    assert "stored passes changed after listing" in fetched.reported
+    assert Store.manifest(subset.directory).read_text() == "{}"
+    assert [path.name for path in subset.passes] == [first.name]
+
+
+@mark.usefixtures("data")
+def test_delayed_seed_and_prune_preserve_a_newer_counter(tmp_path: Path):
+    """
+    Install revision 02 after listing revision 01 but before the seed lands.
+    """
+    subset = Subset.over(variant=Variant.EXPERT)
+    older  = Granule.model_validate(result(counter=1))
+    newer  = Granule.model_validate(result(counter=2))
+    assert newer.name == older.name.replace("_01.nc", "_02.nc")
+    absent = subset.absent([older])
+    assert absent == [older]
+    staged = tmp_path / "staged" / "swot" / "l2" / "expert"
+    Store.prepare(staged, subset)
+    (staged / older.name).write_bytes(b"release")
+    subset.prepare()
+    live = subset.directory / newer.name
+    live.write_bytes(b"refresh")
+
+    assert subset.seed(absent, tmp_path / "staged") == 0
+    assert subset.absent([older]) == []
+    assert subset.absent(absent, refresh=True) == []
+    assert subset.prune([older]) == 0
+    assert subset.passes == [live]
+    assert live.read_bytes() == b"refresh"
 
 
 @mark.usefixtures("release", "shore", "threaded")
@@ -2093,6 +2288,144 @@ def test_fetching_under_release_seeds_from_that_release_alone(
     )
 
 
+@mark.parametrize("tag", ["1.0.0", "1.1.0"])
+@mark.usefixtures("recorded")
+def test_a_named_release_restores_all_three_swot_products(
+    data     : Store,
+    released : Releasing,
+    tag      : str,
+    tmp_path : Path
+):
+    """
+    Restore each product under its level even when the archive uses the
+    original collection directories and an earlier request schema.
+    """
+    folders = Origins.collections if tag == "1.0.0" else Origins.levels
+    packed  = tmp_path / "packed"
+    names   = {
+        Pack.SWOT_EXPERT        : listed(214)[0].name,
+        Pack.SWOT_UNSMOOTHED    : listed(214, variant=Variant.UNSMOOTHED)[0].name,
+        Pack.SWOT_L3_UNSMOOTHED : Path(aviso_path(52, 270)).name
+    }
+    tars = {}
+    for folder, pack in folders.items():
+        directory = packed / folder
+        directory.mkdir(parents=True)
+        Store.manifest(directory).write_text('{"request": "earlier"}')
+        (directory / names[pack]).write_bytes(pack.encode())
+        tars[pack] = tarred(pack, directory, directory=tmp_path, root=packed)
+
+    released(others=tars, skipped=(tag,))
+    assert invoke("fetch", "swot", "l2", "l3", "--release", tag).code == 0
+    for folder, pack in Origins.levels.items():
+        assert (data.root / folder / names[pack]).read_bytes() == pack.encode()
+
+
+@mark.parametrize("concurrent", [False, True])
+@mark.usefixtures("recorded")
+def test_a_named_level_three_restoration_checks_the_revision(
+    concurrent  : bool,
+    data        : Store,
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    tmp_path    : Path
+):
+    """
+    Replace an existing forward pass, but report one installed during
+    extraction.
+    """
+    subset = AvisoSubset.over()
+    subset.prepare()
+    packed = tmp_path / "packed"
+    folder = packed / subset.directory.relative_to(data.root)
+    Store.prepare(folder, subset)
+    live     = subset.directory / Path(aviso_path(52, 270)).name
+    archived = folder / live.name
+    Dataset(attrs={"temporality": "reproc"}).to_netcdf(archived, engine="netcdf4")
+    released(
+        carried = {
+            subset.pack: tarred(subset.pack, folder, directory=tmp_path, root=packed)
+        }
+    )
+    forward  = Dataset(attrs={"temporality": "forward"})
+    validate = Pack.validate_inventory
+
+    def change(pack: Pack, root: Path, *, tag: str):
+        validate(pack, root, tag=tag)
+        forward.to_netcdf(live, engine="netcdf4")
+
+    if concurrent:
+        monkeypatch.setattr(Pack, "validate_inventory", change)
+    else:
+        forward.to_netcdf(live, engine="netcdf4")
+
+    fetched = invoke("fetch", "swot", "l3", "--release", "0.4.0")
+    assert fetched.code == int(concurrent)
+    if concurrent:
+        assert "changed during restoration" in fetched.unwrapped
+    with subset.opened(live) as held:
+        assert held.temporality == ("forward" if concurrent else "reproc")
+
+
+@mark.usefixtures("recorded")
+def test_a_named_level_three_restoration_requires_every_requested_part(
+    data        : Store,
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    tmp_path    : Path
+):
+    """
+    Another fetch installs an unrelated pass under the same manifest.
+    """
+    subset = AvisoSubset.over()
+    subset.prepare()
+    packed = tmp_path / "packed"
+    folder = packed / subset.directory.relative_to(data.root)
+    Store.prepare(folder, subset)
+    (folder / Path(aviso_path(52, 270)).name).write_bytes(b"requested")
+    released(
+        carried = {
+            subset.pack: tarred(subset.pack, folder, directory=tmp_path, root=packed)
+        }
+    )
+    validate = Pack.validate_inventory
+    other    = subset.directory / Path(aviso_path(52, 313)).name
+
+    def change(pack: Pack, root: Path, *, tag: str):
+        validate(pack, root, tag=tag)
+        other.write_bytes(b"newer")
+
+    monkeypatch.setattr(Pack, "validate_inventory", change)
+    fetched = invoke("fetch", "swot", "l3", "--release", "0.4.0")
+    assert fetched.code == 1
+    assert "changed during restoration" in fetched.unwrapped
+    assert subset.passes == [other]
+
+
+@mark.usefixtures("archive", "listing", "recorded", "shore", "threaded")
+def test_a_named_restoration_refuses_a_concurrent_manifest_change(
+    data        : Store,
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    tmp_path    : Path
+):
+    """
+    Change the request during extraction with no missing provenance entries.
+    """
+    expert   = packing(data=data, released=released, tmp_path=tmp_path)[0]
+    validate = Pack.validate_inventory
+
+    def change(pack: Pack, root: Path, *, tag: str):
+        validate(pack, root, tag=tag)
+        Store.manifest(expert.directory).write_text("{}")
+
+    monkeypatch.setattr(Pack, "validate_inventory", change)
+    fetched = invoke("fetch", "swot", "--release", "0.4.0", "--variant", "expert")
+    assert fetched.code == 1
+    assert "changed during restoration" in fetched.unwrapped
+    assert not Store.matches(expert.directory, expert)
+
+
 @mark.usefixtures("listing", "recorded", "shore", "threaded")
 def test_fetching_under_a_release_whose_tar_fails_exits_1_over_another_manifest(
     data     : Store,
@@ -2147,7 +2480,8 @@ def test_fetching_under_a_release_whose_tar_holds_no_manifest_moves_nothing(
     older  = tmp_path / "older"
     folder = older / expert.directory.relative_to(data.root)
     folder.mkdir(parents=True)
-    (folder / "older.nc").write_bytes(b"part")
+    older_name = granules[0].name.replace("_01.nc", "_02.nc")
+    (folder / older_name).write_bytes(b"part")
     released(
         carried = {
             expert.pack: tarred(
@@ -2172,7 +2506,7 @@ def test_fetching_under_a_release_whose_tar_holds_no_manifest_moves_nothing(
     result = invoke("fetch", "swot", "--release", "0.4.0", "--variant", "expert")
 
     assert result.code == 1
-    assert not (expert.directory / "older.nc").exists()
+    assert not (expert.directory / older_name).exists()
 
 
 @mark.usefixtures("listing", "recorded", "shore", "threaded")
@@ -2193,7 +2527,8 @@ def test_fetching_under_an_earlier_release_takes_its_tar_under_its_own_manifest(
     folder = older / expert.directory.relative_to(data.root)
     folder.mkdir(parents=True)
     Store.manifest(folder).write_text(expert.manifest.replace("50000", "20000"))
-    (folder / "older.nc").write_bytes(b"part")
+    older_name = granules[0].name
+    (folder / older_name).write_bytes(b"part")
     released(
         carried = {
             expert.pack: tarred(
@@ -2223,7 +2558,7 @@ def test_fetching_under_an_earlier_release_takes_its_tar_under_its_own_manifest(
     assert result.code == 0
     assert "Seeded 1 Level 2 Expert pass" in result.unwrapped
     assert sorted(path.name for path in expert.directory.iterdir()) == [
-        "manifest.json", "older.nc"
+        older_name, "manifest.json"
     ]
     assert not Store.matches(expert.directory, expert)
 

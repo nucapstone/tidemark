@@ -211,7 +211,7 @@ def rewritten(path: Path):
         param(retimed, ["b.nc"], id="retimed")
     ]
 )
-@mark.usefixtures("data")
+@mark.usefixtures("data", "settled_files")
 def test_a_fingerprint_hashes_only_the_files_changed_since_their_stamp(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path,
@@ -230,6 +230,15 @@ def test_a_fingerprint_hashes_only_the_files_changed_since_their_stamp(
         utime(path, ns=(0, 10**18))
 
     Fingerprint.read(tmp_path, files)
+    if touched is restored:
+        # Model a previous clock tick even on filesystems with coarse timestamps.
+        stamps = Stamps.read(tmp_path)
+        stamp  = stamps.root["b.nc"]
+        older  = stamp.model_copy(update={"changed": stamp.changed - Stamps.settling})
+        Stamps.path(tmp_path).write_text(
+            Stamps(stamps.root | {"b.nc": older}).model_dump_json(),
+            encoding = "utf-8"
+        )
     touched(files[1])
     read   = []
     digest = Fingerprint.digest
@@ -243,6 +252,26 @@ def test_a_fingerprint_hashes_only_the_files_changed_since_their_stamp(
         {path.name: sha256(path.read_bytes()).hexdigest() for path in files},
         hashed
     )
+
+
+@mark.usefixtures("data")
+def test_a_fingerprint_detects_a_rewrite_with_a_restored_modification_time(
+    tmp_path: Path
+):
+    """
+    An old modification time alone cannot establish that a file has settled.
+    A same-size rewrite can still share its inode change time.
+    """
+    path = tmp_path / "b.nc"
+    path.write_bytes(b"b")
+    utime(path, ns=(0, 10**18))
+    Fingerprint.read(tmp_path, [path])
+    assert Stamps.read(tmp_path) == Stamps(frozendict())
+
+    restored(path)
+    assert Fingerprint.read(tmp_path, [path]).digests == {
+        path.name: sha256(b"B").hexdigest()
+    }
 
 
 @mark.usefixtures("data")
@@ -262,7 +291,7 @@ def test_a_fingerprint_leaves_a_file_modified_within_the_settling_time_unstamped
     assert Stamps.read(tmp_path) == Stamps(frozendict())
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "settled_files")
 def test_a_fingerprint_drops_the_stamp_of_a_file_gone_from_its_directory(
     tmp_path: Path
 ):
@@ -274,7 +303,6 @@ def test_a_fingerprint_drops_the_stamp_of_a_file_gone_from_its_directory(
 
     for path in (earlier, later):
         path.write_bytes(path.name.encode())
-        utime(path, ns=(0, 10**18))
 
     Fingerprint.read(tmp_path, [earlier])
     earlier.replace(tmp_path / "a.junk")
@@ -420,12 +448,10 @@ def test_a_pin_taken_without_its_columns_reads_the_same_as_the_one_recorded():
     )
 
 
-def test_a_rebuild_for_the_same_request_writes_into_the_folder_the_link_reads(
-    tmp_path: Path
-):
+def test_a_rebuild_for_the_same_request_leaves_the_live_folder_alone(tmp_path: Path):
     """
     Asserts that a rebuild for the request the link's folder already records
-    fills that same folder, keeping each file an earlier rebuild wrote.
+    updates a separate copy until the rebuild succeeds.
     """
     link  = tmp_path / "samples"
     gauge = Gauge(station="8418150")
@@ -434,7 +460,8 @@ def test_a_rebuild_for_the_same_request_writes_into_the_folder_the_link_reads(
         (built / "kept.parquet").write_bytes(b"kept")
 
     with Store.rebuilding(link, gauge) as again:
-        assert again == built
+        assert again != built
+        (again / "kept.parquet").write_bytes(b"changed")
         assert (link / "kept.parquet").read_bytes() == b"kept"
 
 
@@ -464,7 +491,10 @@ def test_a_rebuild_never_links_the_folder_a_stopped_first_rebuild_left(
 
 @mark.parametrize(
     "step",
-    [param("symlink_to", id="before its link"), param("rename", id="before its rename")]
+    [
+        param("symlink_to", id="before its link"),
+        param("publish", id="before its exchange")
+    ]
 )
 def test_a_move_stopped_before_its_rename_leaves_the_folder_for_the_next_rebuild(
     monkeypatch : MonkeyPatch,
@@ -488,7 +518,7 @@ def test_a_move_stopped_before_its_rename_leaves_the_folder_for_the_next_rebuild
         """
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(Path, step, stopped)
+    monkeypatch.setattr(store if step == "publish" else Path, step, stopped)
 
     with raises(KeyboardInterrupt), Store.rebuilding(link, gauge):
         pass
@@ -786,7 +816,8 @@ def test_a_snapshot_lists_the_files_it_fingerprinted_and_no_file_written_since(
     Asserts that a snapshot holds the fingerprint its record read and
     lists each file that fingerprint holds a digest of, leaving out the
     `manifest.json` and the digested `revisions.json` that `Store.records`
-    names, and a file written after the snapshot was taken.
+    names. Only a narrowed snapshot accepts a file added later, and it still
+    rejects a change to a file it lists.
     """
     Store.prepare(tmp_path, Gauge(station="8418150"))
     Replacements.record(tmp_path, [MEAN_MAY])
@@ -795,12 +826,19 @@ def test_a_snapshot_lists_the_files_it_fingerprinted_and_no_file_written_since(
     snapshot = Snapshot.of(record)
     (tmp_path / "b.nc").write_bytes(b"b")
 
-    assert snapshot.paths == [tmp_path / "a.nc"]
+    with raises(RuntimeError, match="changed"):
+        snapshot.verify()
+    narrowed = snapshot.model_copy(update={"narrowed": True})
+    assert narrowed.paths == [tmp_path / "a.nc"]
     assert snapshot.fingerprint == Fingerprint.read(
         tmp_path,
         [*Store.records(tmp_path), tmp_path / "a.nc"]
     )
     assert snapshot.record is record
+
+    (tmp_path / "a.nc").write_bytes(b"x")
+    with raises(RuntimeError, match="changed"):
+        narrowed.verify()
 
 
 @mark.parametrize(
@@ -1017,27 +1055,28 @@ def test_clean_leaves_a_missing_data_folder_missing(data: Store):
     Asserts that `clean` creates nothing where `data/` does not exist yet.
     """
     data.root.rmdir()
-    data.clean()
+    data.clean(yes=True)
 
     assert not data.root.exists()
 
 
 def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
     """
-    Asserts that `clean` removes every fetched directory and stray file
-    under `data/`, leaving `data/provided/` and `data/runs/` in place.
+    Asserts that `clean` removes fetched files and keeps stray files under
+    `data/`, leaving `data/provided/` and `data/runs/` in place.
     """
     for name in [
-        "provided/survey.csv", "runs/json_cache", "stray.txt", "swot/pass.nc"
+        "provided/survey.csv", "runs/json_cache",
+        "stray.txt", "swot/l2/expert/SWOT_L2_LR_SSH_Expert_pass.nc"
     ]:
         (data.root / name).parent.mkdir(exist_ok=True, parents=True)
         (data.root / name).touch()
-    data.clean()
+    data.clean(yes=True)
 
     left = {path.relative_to(data.root).as_posix() for path in data.root.rglob("*")}
 
     assert left == {
-        "provided", "provided/survey.csv", "runs", "runs/json_cache"
+        "provided", "provided/survey.csv", "runs", "runs/json_cache", "stray.txt"
     }
 
 
@@ -1157,7 +1196,7 @@ def test_clean_unlinks_a_linked_directory(
     external = tmp_path_factory.mktemp("external")
     (external / "pass.nc").touch()
     data.directory(Source.SWOT).symlink_to(external)
-    data.clean()
+    data.clean(yes=True)
 
     assert list(data.root.iterdir()) == []
     assert (external / "pass.nc").exists()

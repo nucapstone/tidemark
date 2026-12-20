@@ -10,14 +10,17 @@ from collections.abc     import Callable, Collection, Iterable, Iterator, Mappin
 from compression.zstd    import ZstdError, ZstdFile
 from concurrent.futures  import ThreadPoolExecutor
 from contextlib          import contextmanager, suppress
+from enum                import StrEnum, auto
 from errno               import EACCES, ENOTSUP, EPERM, EXDEV
 from fcntl               import LOCK_EX, LOCK_UN, flock
 from hashlib             import sha256
 from importlib.resources import files
 from json                import dumps, loads
-from os       import O_RDONLY, chmod, close, environ, link, open as os_open, replace
-from pathlib  import Path
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from os      import O_RDONLY, chmod, close, environ, link, open as os_open, replace
+from pathlib import Path
+from pydantic import (
+    AwareDatetime, BaseModel, Field, ValidationError, field_validator, model_validator
+)
 from re       import fullmatch
 from requests import ConnectionError as Unreachable, HTTPError, Response, Session, Timeout
 from requests.exceptions import ChunkedEncodingError
@@ -28,14 +31,14 @@ from rich.progress      import (
 from shutil     import copyfile
 from subprocess import run
 from tarfile    import ReadError, TarInfo, data_filter, open as opened
-from tempfile   import mkstemp
+from tempfile   import TemporaryDirectory, mkstemp
 from tenacity   import Retrying, retry_if_exception, stop_after_attempt, stop_any
 from threading  import Lock
 from time       import monotonic
-from typing     import ClassVar, Literal, Self
+from typing     import Annotated, ClassVar, Literal, Self
 
 from tidemark.site.docs.outputs          import Document
-from tidemark.sources.services.pacing    import Pace
+from tidemark.sources.services.pacing    import Deadline, Pace
 from tidemark.sources.services.schemas   import Fetched, causes
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.shipped    import Shipped, Worktrees
@@ -229,6 +232,31 @@ def canonical_json(payload: object) -> bytes:
     ).encode("utf-8")
 
 
+class Provenance(StrEnum):
+    """
+    Names where the layers of an archived release's snapshot come from, for
+    a release whose tag predates `snapshot.json`:
+
+    - `ASSETS`: the tars its GitHub release carries, its tag shipping
+      neither `parts.json` nor a notice, so the parts layer holds the empty
+      JSON object `{}` and the notice layer holds no bytes
+    - `METADATA`: empty parts and notice layers for the first site, whose
+      checks need no external data
+    - `PACKS`: the files its tag's `packs.json` pins, each matching the
+      digest and size GitHub lists, beside its tag's `parts.json`
+    - `PARTS`: the tars and notice its GitHub release carries, beside its
+      tag's `parts.json`
+    - `SCHEDULE`: the Expert layer from 1.0.0, trimmed in the clone to
+      the last pass in the tag's schedule
+    """
+
+    ASSETS   = auto()
+    METADATA = auto()
+    PACKS    = auto()
+    PARTS    = auto()
+    SCHEDULE = auto()
+
+
 class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     An OCI Image Layout directory (`oci-layout`, `index.json`, and read-only
@@ -285,6 +313,7 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         Returns:
             A `(digest, size)` tuple for the top-level pre-commit OCI Image Index.
         """
+        SnapshotManifest.unique_titles(tuple(layers))
         self.ensure()
         config_bytes = canonical_json(
             payload = {
@@ -439,6 +468,12 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         Initializes the OCI Image Layout directory and writes `oci-layout`
         if absent or differing.
         """
+        for directory in (
+            self.root, self.blobs_dir.parent, self.blobs_dir,
+            self.root / ".locks"
+        ):
+            if directory.is_symlink():
+                raise Unseeded(f"Refusing linked cache directory {directory}")
         self.blobs_dir.mkdir(exist_ok=True, parents=True)
         marker = canonical_json({"imageLayoutVersion": OCI_LAYOUT_VERSION})
         if not self.layout_path.is_file() or self.layout_path.read_bytes() != marker:
@@ -448,7 +483,8 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     def has_blob(self, digest: str, *, verify: bool = True) -> bool:
         """
         Checks whether the blob for `digest` is present in the layout,
-        optionally verifying its SHA-256 content and removing corrupt files.
+        optionally verifying its SHA-256 content without changing the
+        layout.
 
         Args:
             digest: The expected SHA-256 digest (with or without `sha256:`).
@@ -458,15 +494,18 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
             True when the blob exists and (if `verify`) matches `digest`.
         """
         path = self.blob(digest)
-        if not path.is_file():
-            return False
-        if not verify:
-            return True
-        if Fingerprint.digest(path) == digest.removeprefix("sha256:"):
-            return True
+        return path.is_file(follow_symlinks=False) and (
+            not verify or Fingerprint.digest(path) == digest.removeprefix("sha256:")
+        )
 
-        path.unlink(missing_ok=True)
-        return False
+    @contextmanager
+    def lock(self, digest: str) -> Iterator[None]:
+        """
+        Serialize repairs to one digest without blocking unrelated
+        downloads.
+        """
+        with file_lock(self.root / ".locks" / self.blob(digest).name):
+            yield
 
     def prune(self, retain_digests: Iterable[str] = ()) -> int:
         """
@@ -481,7 +520,12 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         Returns:
             Number of unreferenced blob files deleted.
         """
-        if self.root.is_symlink() or not self.blobs_dir.is_dir():
+        if (
+            not self.blobs_dir.is_dir(follow_symlinks=False)
+            or self.root.is_symlink()
+            or self.blobs_dir.parent.is_symlink()
+            or (self.root / ".locks").is_symlink()
+        ):
             return 0
 
         snapshots: list[SnapshotManifest] = []
@@ -509,12 +553,11 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         removed = 0
 
         for path in self.blobs_dir.iterdir():
-            if path.is_file() and path.name not in marked:
-                try:
-                    path.unlink()
-                    removed += 1
-                except FileNotFoundError:
-                    pass
+            if path.name not in marked and fullmatch(SHA256_HEX_PATTERN, path.name):
+                with self.lock(path.name):
+                    if path.is_file(follow_symlinks=False):
+                        path.unlink()
+                        removed += 1
 
         return removed
 
@@ -578,21 +621,12 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         hexdigest = sha256(data).hexdigest()
         target    = self.blob(hexdigest)
 
-        if not self.has_blob(hexdigest, verify=True):
-            fd, raw_temp = mkstemp(
-                dir    = self.blobs_dir,
-                prefix = f".{hexdigest}.",
-                suffix = ".part"
-            )
-            close(fd)
-            temp = Path(raw_temp)
-            try:
-                temp.write_bytes(data)
-                chmod(temp, 0o444)
-                replace(temp, target)
-            except BaseException:
-                temp.unlink(missing_ok=True)
-                raise
+        with self.lock(hexdigest):
+            if not self.has_blob(hexdigest):
+                with Store.replacing(target) as staged:
+                    if staged.write_bytes(data) != len(data):
+                        raise OSError(f"Short write to {target}")
+                    chmod(staged, 0o444)
 
         return f"sha256:{hexdigest}", len(data)
 
@@ -604,8 +638,8 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         verified_digest : str | None = None
     ) -> tuple[str, int]:
         """
-        Ingests `source` into the layout under its SHA-256 digest using
-        `link_or_copy` sealed at `0o444`.
+        Copies `source` into a private cache inode, verifies it and seals it
+        at `0o444`.
 
         Args:
             source: Local file to ingest.
@@ -621,12 +655,11 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
                       digest.
         """
         self.ensure()
-        if verified_digest is not None:
-            hexdigest = verified_digest.removeprefix("sha256:")
-            target    = self.blob(hexdigest)
-        else:
-            hexdigest = Fingerprint.digest(source)
-            target    = self.blob(hexdigest)
+        hexdigest = (
+            verified_digest.removeprefix("sha256:")
+            if verified_digest is not None else Fingerprint.digest(source)
+        )
+        target = self.blob(hexdigest)
         digest = f"sha256:{hexdigest}"
 
         if expected_digest is not None and hexdigest != expected_digest.removeprefix(
@@ -636,16 +669,15 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
                 f"{source.name} reads as {digest}, where {expected_digest} was expected"
             )
 
-        size = source.stat().st_size
-        if not (
-            target.is_file()
-            and (
-                verified_digest is not None and target.stat().st_size == size
-                or self.has_blob(hexdigest, verify=True)
-            )
-        ):
-            link_or_copy(source, target, mode=0o444)
-
+        with self.lock(hexdigest):
+            if not self.has_blob(hexdigest):
+                # Keep the cache inode independent of mutable or user-supplied input.
+                with Store.replacing(target) as staged:
+                    copyfile(source, staged)
+                    if Fingerprint.digest(staged) != hexdigest:
+                        raise Unseeded(f"{source} does not match {digest}")
+                    chmod(staged, 0o444)
+            size = target.stat().st_size
         return digest, size
 
     def reachable(self, roots: Iterable[str]) -> set[str]:
@@ -697,43 +729,6 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         return marked
 
 
-def link_or_copy(source: Path, target: Path, *, mode: int = 0o444) -> Path:
-    """
-    Places `source` at `target` atomically, preferring a hard link and
-    falling back to a copy when crossing filesystems (`EXDEV`) or where hard
-    linking is disallowed, then seals `target` read-only at `mode`.
-
-    Args:
-        source: The existing file to link or copy.
-        target: The destination path.
-        mode: The file permission bits applied before renaming into place.
-
-    Returns:
-        `target` once sealed and atomically installed.
-    """
-    target.parent.mkdir(exist_ok=True, parents=True)
-    fd, raw_temp = mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".part")
-    close(fd)
-    temp = Path(raw_temp)
-    temp.unlink(missing_ok=True)
-
-    try:
-        try:
-            link(source, temp)
-        except OSError as error:
-            if error.errno not in COPY_FALLBACK_ERRNOS:
-                raise
-            copyfile(source, temp)
-
-        chmod(temp, mode)
-        replace(temp, target)
-    except BaseException:
-        temp.unlink(missing_ok=True)
-        raise
-
-    return target
-
-
 class OciPuller:
     """
     Anonymous OCI Distribution v2 puller over `requests.Session`, fetching
@@ -743,7 +738,8 @@ class OciPuller:
     sealing, `Pace`/tenacity retries, and Rich progress bars.
     """
 
-    patience: ClassVar[Retrying] = Retrying(reraise=True)
+    deadline : ClassVar[float]    = 900
+    patience : ClassVar[Retrying] = Retrying(reraise=True)
 
     def __init__(
         self,
@@ -780,6 +776,137 @@ class OciPuller:
         )
         return session
 
+    def download(
+        self,
+        layer      : LayerDescriptor,
+        on_bytes   : Callable[[int], None] | None,
+        registry   : str,
+        repository : str
+    ) -> tuple[Path, bool]:
+        """
+        Recheck the destination after acquiring the digest lock.
+        """
+        target = self.layout.blob(layer.hexdigest)
+
+        if self.layout.has_blob(layer.hexdigest, verify=True):
+            if on_bytes is not None:
+                on_bytes(layer.size)
+            return target, True
+
+        deadline     = Deadline(self.deadline)
+        url          = f"https://{registry}/v2/{repository}/blobs/{layer.digest}"
+        pace         = Pace.of(registry)
+        fd, raw_part = mkstemp(
+            dir    = self.layout.blobs_dir,
+            prefix = f".{layer.hexdigest}.",
+            suffix = ".part"
+        )
+        close(fd)
+        part     = Path(raw_part)
+        replaced = False
+        reported = 0
+
+        try:
+            for attempt in self.patience.copy(
+                retry = retry_if_exception(self.refused),
+                stop  = stop_any(lambda state: pace.silent, stop_after_attempt(10)),
+                wait  = lambda state: deadline.limit(pace.waiting)
+            ):
+                with attempt:
+                    refreshed = False
+                    bearer    = self.token(registry, repository, deadline=deadline)
+
+                    while True:
+                        need_refresh = False
+                        with pace.sending(self.refused, deadline):
+                            offset  = part.stat().st_size if part.is_file() else 0
+                            headers = {"Authorization": f"Bearer {bearer}"}
+                            if offset > 0:
+                                headers["Range"] = f"bytes={offset}-"
+
+                            response: Response = deadline.get(
+                                self._session,
+                                url,
+                                headers = headers
+                            )
+                            if response.status_code == 401 and not refreshed:
+                                with suppress(AttributeError):
+                                    response.close()
+                                need_refresh = True
+                            else:
+                                if response.status_code == 416 and offset > 0:
+                                    with suppress(AttributeError):
+                                        response.close()
+                                    part.write_bytes(b"")
+                                    offset = 0
+                                    headers.pop("Range", None)
+                                    response = deadline.get(
+                                        self._session,
+                                        url,
+                                        headers = headers
+                                    )
+
+                                try:
+                                    response.raise_for_status()
+
+                                    if offset > 0 and response.status_code == 206:
+                                        mode    = "ab"
+                                        written = offset
+                                    else:
+                                        mode    = "wb"
+                                        written = 0
+
+                                    with part.open(mode) as handle:
+                                        for chunk in deadline.chunks(
+                                            response,
+                                            CHUNK_SIZE
+                                        ):
+                                            if chunk:
+                                                handle.write(chunk)
+                                                written += len(chunk)
+                                                if (
+                                                    on_bytes    is not None
+                                                    and written      > reported
+                                                ):
+                                                    on_bytes(written - reported)
+                                                    reported = written
+                                finally:
+                                    with suppress(AttributeError):
+                                        response.close()
+
+                        if need_refresh:
+                            refreshed = True
+                            bearer    = self.token(
+                                registry,
+                                repository,
+                                deadline = deadline,
+                                refresh  = True
+                            )
+                            continue
+                        break
+
+            deadline.limit()
+            actual = Fingerprint.digest(part)
+            if actual != layer.hexdigest:
+                raise Unseeded(
+                    f"{layer.title} reads as sha256:{actual}, where snapshot pins "
+                    f"{layer.digest}"
+                )
+
+            chmod(part, 0o444)
+            replace(part, target)
+            replaced = True
+            return target, False
+        except Unseeded:
+            raise
+        except Exception as error:
+            raise Unseeded(
+                f"failed pulling {layer.title} from {registry}/{repository} ({error})"
+            ) from error
+        finally:
+            if not replaced:
+                part.unlink(missing_ok=True)
+
     def pull_blob(
         self,
         layer      : LayerDescriptor,
@@ -806,124 +933,8 @@ class OciPuller:
                       mismatches.
         """
         self.layout.ensure()
-        target = self.layout.blob(layer.hexdigest)
-
-        if self.layout.has_blob(layer.hexdigest, verify=True):
-            if on_bytes is not None:
-                on_bytes(layer.size)
-            return target, True
-
-        url          = f"https://{registry}/v2/{repository}/blobs/{layer.digest}"
-        pace         = Pace.of(registry)
-        fd, raw_part = mkstemp(
-            dir    = self.layout.blobs_dir,
-            prefix = f".{layer.hexdigest}.",
-            suffix = ".part"
-        )
-        close(fd)
-        part     = Path(raw_part)
-        replaced = False
-        reported = 0
-
-        try:
-            for attempt in self.patience.copy(
-                retry = retry_if_exception(self.refused),
-                stop  = stop_any(lambda state: pace.silent, stop_after_attempt(10)),
-                wait  = lambda state: pace.waiting
-            ):
-                with attempt:
-                    refreshed = False
-                    bearer    = self.token(registry, repository, refresh=False)
-
-                    while True:
-                        need_refresh = False
-                        with pace.sending(self.refused):
-                            offset  = part.stat().st_size if part.is_file() else 0
-                            headers = {"Authorization": f"Bearer {bearer}"}
-                            if offset > 0:
-                                headers["Range"] = f"bytes={offset}-"
-
-                            response: Response = self._session.get(
-                                url,
-                                headers = headers,
-                                stream  = True,
-                                timeout = 60
-                            )
-                            if response.status_code == 401 and not refreshed:
-                                with suppress(AttributeError):
-                                    response.close()
-                                need_refresh = True
-                            else:
-                                if response.status_code == 416 and offset > 0:
-                                    with suppress(AttributeError):
-                                        response.close()
-                                    part.write_bytes(b"")
-                                    offset = 0
-                                    headers.pop("Range", None)
-                                    response = self._session.get(
-                                        url,
-                                        headers = headers,
-                                        stream  = True,
-                                        timeout = 60
-                                    )
-
-                                try:
-                                    response.raise_for_status()
-
-                                    if offset > 0 and response.status_code == 206:
-                                        mode    = "ab"
-                                        written = offset
-                                    else:
-                                        mode    = "wb"
-                                        written = 0
-
-                                    with part.open(mode) as handle:
-                                        for chunk in response.iter_content(
-                                            chunk_size = CHUNK_SIZE
-                                        ):
-                                            if chunk:
-                                                handle.write(chunk)
-                                                written += len(chunk)
-                                                if (
-                                                    on_bytes    is not None
-                                                    and written      > reported
-                                                ):
-                                                    on_bytes(written - reported)
-                                                    reported = written
-                                finally:
-                                    with suppress(AttributeError):
-                                        response.close()
-
-                        if need_refresh:
-                            refreshed = True
-                            bearer    = self.token(
-                                registry,
-                                repository,
-                                refresh = True
-                            )
-                            continue
-                        break
-
-            actual = Fingerprint.digest(part)
-            if actual != layer.hexdigest:
-                raise Unseeded(
-                    f"{layer.title} reads as sha256:{actual}, where snapshot pins "
-                    f"{layer.digest}"
-                )
-
-            chmod(part, 0o444)
-            replace(part, target)
-            replaced = True
-            return target, False
-        except Unseeded:
-            raise
-        except Exception as error:
-            raise Unseeded(
-                f"failed pulling {layer.title} from {registry}/{repository} ({error})"
-            ) from error
-        finally:
-            if not replaced:
-                part.unlink(missing_ok=True)
+        with self.layout.lock(layer.hexdigest):
+            return self.download(layer, on_bytes, registry, repository)
 
     def pull_layers(
         self,
@@ -947,6 +958,8 @@ class OciPuller:
         Returns:
             A `(paths_by_title, cache_hits)` tuple.
         """
+        if len({layer.title for layer in layers}) != len(layers):
+            raise Unseeded("Duplicate layer title")
         total_bytes  = sum(layer.size for layer in layers)
         total_assets = len(layers)
         hits         = 0
@@ -1028,7 +1041,8 @@ class OciPuller:
         registry   : str,
         repository : str,
         *,
-        refresh    : bool = False
+        deadline   : Deadline | None = None,
+        refresh    : bool            = False
     ) -> str:
         """
         Fetches an anonymous pull Bearer token from the registry `/token`
@@ -1046,7 +1060,8 @@ class OciPuller:
         Raises:
             Unseeded: When the registry refuses or returns no token.
         """
-        key = (registry, repository)
+        deadline = deadline or Deadline(self.deadline)
+        key      = (registry, repository)
         with self._lock:
             cached = self._tokens.get(key)
             if not refresh and cached is not None and monotonic() < cached[1]:
@@ -1059,19 +1074,21 @@ class OciPuller:
             for attempt in self.patience.copy(
                 retry = retry_if_exception(self.refused),
                 stop  = stop_any(lambda state: pace.silent, stop_after_attempt(10)),
-                wait  = lambda state: pace.waiting
+                wait  = lambda state: deadline.limit(pace.waiting)
             ):
-                with attempt, pace.sending(self.refused):
-                    response = self._session.get(
+                with attempt, pace.sending(self.refused, deadline):
+                    response = deadline.get(
+                        self._session,
                         url,
                         params = {
                             "scope"   : f"repository:{repository}:pull",
                             "service" : registry
-                        },
-                        timeout = 60
+                        }
                     )
-                    response.raise_for_status()
-                    payload = response.json()
+                    with response:
+                        response.raise_for_status()
+                        payload = loads(b"".join(deadline.chunks(response, CHUNK_SIZE)))
+                    deadline.limit()
         except Exception as error:
             raise Unseeded(
                 f"could not obtain anonymous OCI pull token from {registry} ({error})"
@@ -1088,7 +1105,7 @@ class OciPuller:
         return value
 
     @staticmethod
-    def unpack_layer(blob: Path, staged: Path):
+    def unpack_layer(blob: Path, staged: Path) -> list[Path]:
         """
         Extracts a single `.tar.zst` blob into `staged`, draining the Zstd
         stream to verify its trailing frame checksum.
@@ -1104,8 +1121,22 @@ class OciPuller:
         try:
             with blob.open("rb") as raw, ZstdFile(raw) as whole:
                 with opened(fileobj=whole, mode="r|") as tar:
-                    tar.extractall(staged, filter=_dated_filter)
+                    extracted = []
+                    for entry in tar:
+                        path = staged / entry.name
+                        if (
+                            not entry.isfile()
+                            or path.exists(follow_symlinks=False)
+                            or Path(entry.name).is_absolute()
+                            or ".." in Path(entry.name).parts
+                        ):
+                            raise Unseeded(
+                                f"Unexpected or duplicate archive member {entry.name}"
+                            )
+                        tar.extract(entry, staged, filter=_dated_filter)
+                        extracted.append(path)
                 whole.read()
+                return extracted
         except (EOFError, ReadError, ZstdError) as error:
             raise Unseeded(f"{blob.name} is not a whole tar.zst archive") from error
 
@@ -1226,7 +1257,7 @@ class SnapshotManifest(
     Total compressed size in bytes across all layers in `layers`.
     """
 
-    digest: str
+    digest: Annotated[str, Field(pattern=SHA256_DIGEST_PATTERN)]
     """
     Deterministic SHA-256 digest of the pre-commit `data` OCI Image Index
     (`sha256:<64hex>`). Never includes post-commit `site.tar` or talk videos.
@@ -1243,7 +1274,7 @@ class SnapshotManifest(
     Descriptor for `NOTICE.md` carried alongside the data packs.
     """
 
-    parts_sha256: str
+    parts_sha256: Annotated[str, Field(pattern=SHA256_HEX_PATTERN)]
     """
     Hexadecimal SHA-256 digest of `parts.json` packed alongside this snapshot.
     """
@@ -1268,6 +1299,16 @@ class SnapshotManifest(
     """
     Snapshot schema version, currently `1`.
     """
+
+    @field_validator("layers")
+    @classmethod
+    def unique_titles(cls, layers: tuple[LayerDescriptor, ...]) -> tuple[LayerDescriptor, ...]:
+        """
+        A title must identify exactly one layer.
+        """
+        if len({layer.title for layer in layers}) != len(layers):
+            raise ValueError("Duplicate layer title")
+        return layers
 
     @property
     def by_title(self) -> dict[str, LayerDescriptor]:
@@ -1381,7 +1422,8 @@ class SnapshotManifest(
     def at(cls, ref: str) -> Self | None:
         """
         Reads `snapshot.json` at git commit/tag `ref` through `Shipped`,
-        returning `None` where `ref` holds none.
+        returning `None` where `ref` holds none, and leaving a tag that
+        predates `snapshot.json` to `resolved`.
 
         Args:
             ref: Git ref (tag, branch, or commit SHA).
@@ -1495,8 +1537,25 @@ class SnapshotManifest(
         return [
             record
             for folder in (replays.iterdir() if replays.is_dir() else ())
-            if folder.is_dir() and (record := cls.at(folder.name)) is not None
+            if folder.is_dir() and (record := cls.resolved(folder.name)) is not None
         ]
+
+    @classmethod
+    def resolved(cls, tag: str) -> Self | None:
+        """
+        Reads the snapshot of the release `tag` names, from the tag's own
+        `snapshot.json` as `at` reads it, and otherwise from the entry
+        `SnapshotCatalog` holds for a tag predating `snapshot.json`.
+
+        Returns:
+            The snapshot, or `None` where neither pins one.
+        """
+        if (own := cls.at(tag)) is not None:
+            return own
+
+        archived = SnapshotCatalog.shipped().releases.get(tag)
+
+        return None if archived is None else archived.snapshot
 
     @classmethod
     def shipped(cls) -> Self | None:
@@ -1570,6 +1629,37 @@ class SnapshotManifest(
 
         return sorted(bad)
 
+    @contextmanager
+    def unpacked(self, pack: str, root: Path) -> Iterator[Path]:
+        """
+        Pulls each layer of `pack` this snapshot pins into the shared OCI
+        layout where it lacks one, as `OciPuller.pull_layers` pulls them,
+        and unpacks them into a staging directory under `root`.
+
+        Yields:
+            The staging directory, holding each file of the layers under its
+            path below `data/`.
+
+        Raises:
+            Unseeded: When this snapshot pins no layer of `pack`, or a layer
+                      cannot be pulled or verified.
+        """
+        if not (layers := self.pack_layers([pack])):
+            raise Unseeded(f"{self.reference} pins no layer of {pack}")
+
+        blobs, _ = OciPuller().pull_layers(
+            layers,
+            registry   = self.registry,
+            repository = self.repository
+        )
+        root.mkdir(exist_ok=True, parents=True)
+
+        with TemporaryDirectory(dir=root, prefix=".staged-") as landing:
+            staged = Path(landing)
+            for layer in layers:
+                OciPuller.unpack_layer(blobs[layer.title], staged)
+            yield staged
+
     def verify_public(self, puller: OciPuller | None = None) -> str:
         """
         Verifies via an unauthenticated anonymous OCI `HEAD` request that
@@ -1602,3 +1692,133 @@ class SnapshotManifest(
             Document.laid(f"{self.model_dump_json()}\n"),
             encoding = "utf-8"
         )
+
+
+def link_or_copy(source: Path, target: Path, *, mode: int = 0o444) -> Path:
+    """
+    Places `source` at `target` atomically, preferring a hard link and
+    falling back to a copy when crossing filesystems (`EXDEV`) or where hard
+    linking is disallowed, then seals `target` read-only at `mode`.
+
+    Args:
+        source: The existing file to link or copy.
+        target: The destination path.
+        mode: The file permission bits applied before renaming into place.
+
+    Returns:
+        `target` once sealed and atomically installed.
+    """
+    target.parent.mkdir(exist_ok=True, parents=True)
+    fd, raw_temp = mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".part")
+    close(fd)
+    temp = Path(raw_temp)
+    temp.unlink(missing_ok=True)
+
+    try:
+        try:
+            if source.stat().st_mode & 0o7777 == mode:
+                link(source, temp)
+            else:
+                copyfile(source, temp)
+        except OSError as error:
+            if error.errno not in COPY_FALLBACK_ERRNOS:
+                raise
+            copyfile(source, temp)
+
+        if not temp.samefile(source):
+            chmod(temp, mode)
+        replace(temp, target)
+    except BaseException:
+        temp.unlink(missing_ok=True)
+        raise
+
+    return target
+
+
+class ArchivedSnapshot(
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
+    """
+    One release's entry in the catalog of archived snapshots.
+    """
+
+    provenance: Provenance
+    """
+    Where the layers of the snapshot come from.
+    """
+
+    published: bool
+    """
+    Whether the release's archived site was built with `PUBLISHED` naming
+    its tag.
+    """
+
+    snapshot: SnapshotManifest
+    """
+    The immutable index and the layer descriptors needed for this tag.
+    """
+
+    through: AwareDatetime | None = None
+    """
+    Last Level 2 pass start included in a recovered schedule, including
+    passes that set cycle timing without crossing a gauge.
+    """
+
+    @model_validator(mode="after")
+    def _pinned(self) -> Self:
+        """
+        Checks the metadata and byte totals before replay uses them.
+        """
+        if (self.through is not None) != (self.provenance is Provenance.SCHEDULE):
+            raise ValueError("only recovered schedules require a pass cutoff")
+
+        snapshot = self.snapshot
+        layers   = snapshot.by_title
+        if (
+            len(layers)                    != len(snapshot.layers)
+            or layers.get("NOTICE.md")     != snapshot.notice
+            or "parts.json"            not in layers
+            or layers["parts.json"].digest != f"sha256:{snapshot.parts_sha256}"
+            or sum(layer.size for layer in snapshot.layers) != snapshot.compressed_bytes
+            or sum(layer.uncompressed_size for layer in snapshot.layers)
+                != snapshot.uncompressed_bytes
+        ):
+            raise ValueError("inconsistent archived snapshot descriptors")
+
+        return self
+
+
+class SnapshotCatalog(
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
+    """
+    The tracked catalog (`archived.json` beside `snapshot.json`) of each
+    release whose tag predates `snapshot.json`. The index digests are
+    assembled offline, independently of publication.
+    """
+
+    releases: frozendict[str, ArchivedSnapshot]
+    """
+    Each archived release's entry under its tag.
+    """
+
+    @classmethod
+    def destination(cls) -> Path:
+        """
+        Locates `archived.json` beside `snapshot.json` inside the installed
+        package.
+        """
+        return files("tidemark.sources.swot") / "manifests" / "archived.json"
+
+    @classmethod
+    def shipped(cls) -> Self:
+        """
+        Reads the catalog the package ships.
+        """
+        return cls.model_validate_json(cls.destination().read_bytes())

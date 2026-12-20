@@ -16,6 +16,7 @@ from tidemark.analysis.matchup.findings import Findings
 from tidemark.analysis.pipeline.graph   import Graph
 from tidemark.site.identity.terminal    import Failure, Guide, Sheet, documented, relative
 from tidemark.sources.gauges.catalog    import Catalog
+from tidemark.sources.storage.atomic    import publication, published
 from tidemark.sources.storage.store     import Source, Store
 from tidemark.sources.swot.origins      import Digests, Origins, Share
 from tidemark.tooling.cli.logs          import Verbose
@@ -97,6 +98,13 @@ def measure(
     shown    = screen(verbose)
     recorded = Origins.shipped()
 
+    precomputed = only is Share.TABLES
+    before      = (
+        Origins.inputs("measure", precomputed=precomputed)
+        if precomputed or (not check and only is None)
+        else {}
+    )
+
     if recorded.stopped("measure", shown, check=check, only=only):
         return 1
     if only is Share.PARTS:
@@ -104,7 +112,9 @@ def measure(
             Digests.staged().write()
         return 0
 
-    digests = Digests.read() if only and not check else None
+    if precomputed:
+        Origins.verify("measure", before, precomputed=True)
+    digests = Digests.read() if precomputed and not check else None
 
     with shown.computing() as progress:
         graph = Graph.over(progress=progress)
@@ -132,8 +142,9 @@ def measure(
         return 1
 
     if kept:
-        live.write()
-        kept.write()
+        with published(), publication():
+            live.write()
+            kept.commit("measure", before, precomputed=precomputed)
         shown.closed(
             guide = Guide(read="findings/"),
             sheet = Sheet.counts(
@@ -144,4 +155,8 @@ def measure(
         )
         return 0
 
-    return shown.drifted(Findings.shipped().drift(live))
+    with published():
+        if precomputed:
+            Origins.verify("measure", before, precomputed=True)
+        recorded.confirm("measure")
+        return shown.drifted(Findings.shipped().drift(live))

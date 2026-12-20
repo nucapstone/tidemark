@@ -6,16 +6,17 @@ written onto it, the pin table and the notes it keeps, and the documents
 written from the package's own records.
 """
 
-from common.graphs  import built
-from common.repo    import MISE
-from common.samples import kept, sample
-from more_itertools import map_reduce
-from operator       import attrgetter
-from pathlib        import Path
-from pydantic_core  import from_json
-from pytest         import Subtests, fixture, mark, param
-from re             import compile
-from subprocess     import check_output
+from collections.abc import Callable
+from common.graphs   import built
+from common.repo     import MISE
+from common.samples  import kept, sample
+from more_itertools  import map_reduce
+from operator        import attrgetter
+from pathlib         import Path
+from pydantic_core   import from_json
+from pytest          import MonkeyPatch, Subtests, fixture, mark, param
+from re              import compile
+from subprocess      import check_output
 
 from tidemark.analysis.pipeline.config  import Level
 from tidemark.analysis.pipeline.schemas import DeclaredStep
@@ -87,7 +88,10 @@ def test_a_store_holding_no_sample_keeps_each_tracked_pass_file(
 
 
 @mark.usefixtures("data")
-def test_a_store_holding_a_pass_draws_its_files_from_the_store(subtests: Subtests):
+def test_a_store_holding_a_pass_draws_its_files_from_the_store(
+    monkeypatch : MonkeyPatch,
+    subtests    : Subtests
+):
     """
     Asserts that over a store holding a pass at one gauge, the listing
     draws that gauge's file and the talk's out of the store rather than
@@ -102,12 +106,26 @@ def test_a_store_holding_a_pass_draws_its_files_from_the_store(subtests: Subtest
             for second in range(5)
         ]
     )
+    from tidemark.site.docs             import inventory
+    from tidemark.sources.storage       import atomic
+    from tidemark.sources.storage.store import Store
+
+    loaded = set()
+    for table in (inventory.Accuracy, inventory.Comparison, inventory.Catalog):
+        def read(cls, original: Callable = table.shipped) -> object:
+            assert Store.repository() in atomic.HELD.directories
+            loaded.add(cls)
+            return original()
+
+        monkeypatch.setattr(table, "shipped", classmethod(read))
+
     passes = {
         output.page: output.kept
         for output in Outputs.shipped()
         if isinstance(output, Document) and output.kept
     }
 
+    assert loaded == {inventory.Accuracy, inventory.Catalog, inventory.Comparison}
     assert sorted(passes) == [
         RENDERED / "example.json",
         RENDERED / "levels.json",

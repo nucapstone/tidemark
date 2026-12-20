@@ -37,6 +37,7 @@ from tidemark.site.identity.schemas       import Report
 from tidemark.site.identity.terminal      import documented
 from tidemark.site.identity.values        import Values
 from tidemark.sources.gauges.catalog      import Catalog
+from tidemark.sources.storage.atomic      import published
 from tidemark.sources.storage.releases    import Release
 from tidemark.sources.swot.corrections    import Correction
 from tidemark.sources.swot.example        import Example
@@ -64,6 +65,7 @@ class Outputs(RootModel[list[Output]]):
         return iter(self.root)
 
     @classmethod
+    @published()
     def shipped(cls, tree: Tree | None = None) -> Self:
         """
         Lists every file the repository's declarations render into, the
@@ -110,7 +112,12 @@ class Outputs(RootModel[list[Output]]):
         tuning      = cache(Tuning.shipped)
         tracked     = ("counts", "ground_tracks")
         licensing   = cache(Licensing.shipped)
-        stations    = example().stations or sorted(
+        for read in (
+            accuracy, catalog, comparison, findings, neighbors,
+            schedule, temperature, tides, tuning
+        ):
+            read()
+        stations = example().stations or sorted(
             [
                 Example.STATION,
                 *(

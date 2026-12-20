@@ -1,0 +1,11 @@
+/* Slide 10 of the 2.0 talk, the big misses are the gauges: the water's pen line, Toronto's stroke
+   along the sea, the brook, and the harbor. */
+
+@utility tk-casebook {
+  & .tk-cb-pen {
+    fill            : none;
+    stroke          : var(--tm-toronto);
+    stroke-linecap  : round;
+    stroke-linejoin : round;
+  }
+}

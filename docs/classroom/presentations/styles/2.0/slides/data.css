@@ -1,0 +1,89 @@
+/* Slide 6 of the 2.0 talk, where SWOT sees Maine: a globe wound with SWOT's tracks, the coast under the
+   cycle's swaths, and each gauge in its source's hue, sized by its passes a cycle. */
+
+@utility tk-data {
+  & .tk-dt-lowcost { --dt-hue: var(--tm-toronto); --dt-hue-text: var(--tm-deep); }
+
+  & .tk-dt-noaa { --dt-hue: light-dark(var(--tm-seacaller), var(--tm-seacaller-lift)); --dt-hue-text: var(--dt-hue); }
+
+  & .tk-dt-usgs {
+    --dt-hue      : light-dark(color-mix(in oklab, var(--tm-ube) 50%, var(--tm-ube-ink)), var(--tm-ube));
+    --dt-hue-text : var(--dt-hue);
+  }
+
+  & .tk-dt-t-lowcost { fill: var(--tm-deep); }
+
+  & .tk-dt-t-noaa { fill: light-dark(var(--tm-seacaller), var(--tm-seacaller-lift)); }
+
+  & .tk-dt-t-usgs { fill: light-dark(color-mix(in oklab, var(--tm-ube) 50%, var(--tm-ube-ink)), var(--tm-ube)); }
+
+  & .tk-dt-under { fill: var(--dt-hue); }
+
+  & .tk-dt-disc {
+    fill         : var(--tm-raised);
+    stroke       : var(--tm-ink);
+    stroke-width : 2.5;
+  }
+
+  & .tk-dt-grat {
+    fill         : none;
+    stroke       : var(--tm-rule);
+    stroke-width : 1;
+  }
+
+  & .tk-dt-land {
+    stroke          : color-mix(in srgb, var(--tm-cashmere-deep) 55%, transparent);
+    stroke-linejoin : round;
+    stroke-width    : 1;
+    vector-effect   : non-scaling-stroke;
+  }
+
+  & .tk-dt-mesh {
+    fill          : none;
+    stroke        : color-mix(in srgb, var(--tm-toronto) 60%, transparent);
+    stroke-width  : 1.1;
+    vector-effect : non-scaling-stroke;
+  }
+
+  & .tk-dt-ring {
+    fill          : none;
+    stroke        : var(--tm-ink);
+    stroke-width  : 2.5;
+    vector-effect : non-scaling-stroke;
+  }
+
+  & .tk-dt-dot {
+    fill         : var(--dt-hue);
+    stroke       : var(--tm-page);
+    stroke-width : 1.5;
+  }
+
+  & .tk-dt-gap {
+    fill         : var(--tm-ink);
+    stroke       : var(--tm-page);
+    stroke-width : 2.5;
+  }
+
+  & .tk-dt-key { stroke: var(--tm-page); stroke-width: 1.5; }
+
+  & .tk-dt-capsule {
+    fill             : none;
+    stroke           : var(--tm-ink);
+    stroke-dasharray : 7 6;
+    stroke-width     : 2.5;
+  }
+
+  & .tk-dt-ping {
+    fill         : none;
+    stroke       : var(--tm-toronto);
+    stroke-width : 2.5;
+  }
+
+  & .tk-dt-rule {
+    fill         : none;
+    stroke       : var(--tm-rule);
+    stroke-width : 1.5;
+  }
+
+  & .tk-dt-shade { fill: light-dark(rgb(26 26 26 / 0.3), rgb(0 0 0 / 0.62)); }
+}

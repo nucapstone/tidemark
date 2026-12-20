@@ -11,6 +11,7 @@ from collections.abc   import Mapping
 from hashlib           import sha256
 from io                import BytesIO
 from json              import dumps, loads
+from os                import stat_result
 from pathlib           import Path
 from pydantic          import BaseModel
 from requests          import PreparedRequest, Request, Response
@@ -20,6 +21,7 @@ from urllib.parse      import urlsplit
 from urllib3           import HTTPResponse
 
 from tidemark.sources.services.exceptions import Unrecorded
+from tidemark.sources.storage.atomic      import published, refreshing
 
 
 class Tape(BaseModel, extra="forbid", use_attribute_docstrings=True):
@@ -92,18 +94,39 @@ class Tape(BaseModel, extra="forbid", use_attribute_docstrings=True):
         )
 
     @classmethod
+    @published()
     def played(cls, directory: Path) -> Self:
         """
         Opens the tape `directory` holds for replaying, with no answer at
         all where it holds no index.
         """
-        index = directory / cls.index
+        def state() -> stat_result | None:
 
-        return cls(
+            try:
+                return directory.stat()
+            except FileNotFoundError:
+                return None
+
+        before = state()
+        index  = directory / cls.index
+
+        tape = cls(
             directory = directory,
-            kinds     = loads(index.read_bytes()) if index.is_file() else {},
+            kinds     = (
+                loads(index.read_bytes())
+                if before is not None and index.is_file()
+                else {}
+            ),
             replaying = True
         )
+        for address in tape.kinds:
+            try:
+                tape.bodies[address] = tape.body(address).read_bytes()
+            except OSError as error:
+                raise Unrecorded(address) from error
+        if before != state():
+            raise Unrecorded(str(directory))
+        return tape
 
     def record(
         self,
@@ -137,11 +160,31 @@ class Tape(BaseModel, extra="forbid", use_attribute_docstrings=True):
         return HTTPAdapter().build_response(
             prepared,
             HTTPResponse(
-                body            = BytesIO(self.body(prepared.url).read_bytes()),
+                body            = BytesIO(self.bodies[prepared.url]),
                 headers         = {"Content-Type": kind},
                 preload_content = False,
                 status          = 200
             )
+        )
+
+    def store(self):
+        """
+        Write the complete index and each body into a private directory.
+        """
+        if self.bodies.keys() != self.kinds.keys():
+            raise ValueError("Incomplete tape")
+        for stale in self.files():
+            stale.unlink()
+
+        self.directory.mkdir(exist_ok=True, parents=True)
+
+        for address, body in self.bodies.items():
+            if self.body(address).write_bytes(body) != len(body):
+                raise OSError(f"Incomplete response for {address}")
+
+        (self.directory / self.index).write_text(
+            f"{dumps(self.kinds, indent=2, sort_keys=True)}\n",
+            encoding = "utf-8"
         )
 
     def write(self):
@@ -149,15 +192,5 @@ class Tape(BaseModel, extra="forbid", use_attribute_docstrings=True):
         Writes the answers recorded in place of the files the directory's
         index names, the new index with its addresses sorted.
         """
-        for stale in self.files():
-            stale.unlink()
-
-        self.directory.mkdir(exist_ok=True, parents=True)
-
-        for address, body in self.bodies.items():
-            self.body(address).write_bytes(body)
-
-        (self.directory / self.index).write_text(
-            f"{dumps(self.kinds, indent=2, sort_keys=True)}\n",
-            encoding = "utf-8"
-        )
+        with refreshing(self.directory) as staged:
+            self.model_copy(update={"directory": staged}).store()

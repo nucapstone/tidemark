@@ -162,6 +162,21 @@ def test_an_answer_adds_one_place_for_every_places_worth_of_answers(
     assert (pace.answered, pace.held, pace.places, pace.strikes) == (5, 0, 2.5, 0)
 
 
+def test_cap_applies_before_refusals_and_after_recovery(monkeypatch: MonkeyPatch):
+    """
+    A successful request can never raise the allowance beyond the per-host
+    cap.
+    """
+    monkeypatch.setattr(Pace, "limit", 2)
+    pace = Pace(held=2)
+    assert pace.full
+    pace.held   = 0
+    pace.places = 2
+    with pace.sending(ErddapRecord.refused):
+        assert pace.held == 1
+    assert pace.places == 2
+
+
 def test_every_request_to_one_host_shares_one_pace_whichever_thread_sends_it():
     """
     Asserts that every request to one host reads the same pace, however many
@@ -172,3 +187,18 @@ def test_every_request_to_one_host_shares_one_pace_whichever_thread_sends_it():
 
     assert {id(pace) for pace in paces} == {id(Pace.of("data.neracoos.org"))}
     assert Pace.of("api.waterdata.usgs.gov") is not Pace.of("data.neracoos.org")
+
+
+def test_expiry_at_the_wait_boundary_never_becomes_an_indefinite_wait(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Advance the clock to expiry while the condition lock is held.
+    """
+    clock = iter([0.0, 0.9, 1.0, 1.1, 1.2, 1.3])
+    pace  = Pace(answered=0, closed=1)
+    monkeypatch.setattr(pacing, "monotonic", lambda: next(clock))
+    waits = []
+    monkeypatch.setattr(pace.turn, "wait", waits.append)
+    with pace.sending(ErddapRecord.refused):
+        assert waits == [approx(0.1)]

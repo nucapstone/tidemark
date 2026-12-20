@@ -18,6 +18,7 @@ from common.granules    import level3
 from common.releases    import Releasing, tarred
 from common.series      import saved, saved_levels, utc, whole_month
 from common.services    import Answering, erddap_readings, taped
+from common.snapshots   import snapshotted
 from concurrent.futures import ThreadPoolExecutor
 from hashlib            import sha256
 from importlib          import import_module
@@ -40,7 +41,8 @@ from tidemark.sources.gauges.frames      import KEY
 from tidemark.sources.gauges.predictions import CoopsPredictions
 from tidemark.sources.gauges.responses   import Responses
 from tidemark.sources.storage.oci        import (
-    LayerDescriptor, NOTICE_LAYER_MEDIA_TYPE, OciLayout, SnapshotManifest
+    ArchivedSnapshot, LayerDescriptor, NOTICE_LAYER_MEDIA_TYPE, OciLayout,
+    OciPuller, Provenance, SnapshotManifest
 )
 from tidemark.sources.storage.releases import Pack, Packed, Packs, Release, Tar, WrittenTar
 from tidemark.sources.storage.store    import Fingerprint, Store
@@ -458,7 +460,8 @@ def test_a_second_pack_adds_only_to_a_part_that_needs_it(
 
     assert invoke("pack").code == 0
     assert invoke("pack").code == 0
-    assert added == [[further]]
+    assert [[path.name for path in batch] for batch in added] == [[further.name]]
+    assert added[0][0] != further
 
 
 def test_a_second_pack_keeps_every_tar_as_it_stands(filled: Store):
@@ -474,6 +477,50 @@ def test_a_second_pack_keeps_every_tar_as_it_stands(filled: Store):
         0, before,
         {pack.asset for pack in Pack}
     )
+
+
+def test_a_second_pack_leaves_the_cached_notice_of_the_first_under_its_digest(
+    filled      : Store,
+    monkeypatch : MonkeyPatch,
+    pins        : Path
+):
+    """
+    Asserts that a pack writing a notice that reads otherwise leaves the
+    notice the first pack kept in `.cache/oci/` holding the bytes its digest
+    names.
+    """
+    invoke("pack")
+    first   = SnapshotManifest.shipped().notice
+    shipped = Licensing.notice
+    monkeypatch.setattr(
+        Licensing,
+        "notice",
+        lambda licensing, *given: shipped(licensing, *given) + "\nRead otherwise.\n"
+    )
+    invoke("pack")
+
+    assert Fingerprint.digest(OciLayout().blob(first.hexdigest)) == first.hexdigest
+
+
+def test_a_second_pack_skips_unmodified_check_for_kept_l3_tars(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `AvisoSubset.unmodified` runs only on newly written Level 3
+    archives and is skipped for kept archives on a second pack.
+    """
+    assert invoke("pack").code == 0
+
+    called = []
+    monkeypatch.setattr(
+        AvisoSubset,
+        "unmodified",
+        classmethod(lambda cls, tar: called.append(tar) or [])
+    )
+
+    assert invoke("pack").code == 0
+    assert called == []
 
 
 @mark.parametrize(
@@ -548,50 +595,6 @@ def test_each_tar_is_recorded_beside_what_it_was_packed_from(asset: str, filled:
     assert recorded.file_count == len(files)
 
 
-def test_a_second_pack_leaves_the_cached_notice_of_the_first_under_its_digest(
-    filled      : Store,
-    monkeypatch : MonkeyPatch,
-    pins        : Path
-):
-    """
-    Asserts that a pack writing a notice that reads otherwise leaves the
-    notice the first pack kept in `.cache/oci/` holding the bytes its digest
-    names.
-    """
-    invoke("pack")
-    first   = SnapshotManifest.shipped().notice
-    shipped = Licensing.notice
-    monkeypatch.setattr(
-        Licensing,
-        "notice",
-        lambda licensing, *given: shipped(licensing, *given) + "\nRead otherwise.\n"
-    )
-    invoke("pack")
-
-    assert Fingerprint.digest(OciLayout().blob(first.hexdigest)) == first.hexdigest
-
-
-def test_a_second_pack_skips_unmodified_check_for_kept_l3_tars(
-    filled      : Store,
-    monkeypatch : MonkeyPatch
-):
-    """
-    Asserts that `AvisoSubset.unmodified` runs only on newly written Level 3
-    archives and is skipped for kept archives on a second pack.
-    """
-    assert invoke("pack").code == 0
-
-    called = []
-    monkeypatch.setattr(
-        AvisoSubset,
-        "unmodified",
-        classmethod(lambda cls, tar: called.append(tar) or [])
-    )
-
-    assert invoke("pack").code == 0
-    assert called == []
-
-
 def test_a_tar_cut_short_leaves_no_record_so_the_next_pack_writes_it_again(
     filled      : Store,
     monkeypatch : MonkeyPatch
@@ -625,6 +628,27 @@ def test_a_tar_cut_short_leaves_no_record_so_the_next_pack_writes_it_again(
     monkeypatch.setattr(Tar, "write_measured", writing)
 
     assert noted(invoke("pack")) == {pack.asset for pack in Pack} - {Pack.GNSS.asset}
+
+
+def test_interrupted_derivation_preserves_the_live_parts(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    A failure after writing a part must leave the active generation intact.
+    """
+    live     = AvisoSubset.over().directory / PART
+    original = live.read_bytes()
+    assert original
+
+    def interrupted(self: AvisoSubset, coast: object, cores: object, paths: list[Path]):
+        paths[0].write_bytes(b"incomplete")
+        raise RuntimeError("interrupted derivation")
+
+    monkeypatch.setattr(AvisoSubset, "derive", interrupted)
+    with raises(RuntimeError, match="interrupted derivation"):
+        invoke("pack")
+    assert live.read_bytes() == original
 
 
 def test_no_tar_is_held_for_predictions_no_head_reads(monkeypatch: MonkeyPatch):
@@ -810,6 +834,29 @@ def test_pack_with_hold_carries_forward_prior_layers_and_refuses_missing_prior(
     assert second.digest != first.digest
 
 
+def test_pack_writes_every_source_s_notice_beside_the_tars(
+    filled     : Store,
+    references : Bibliography
+):
+    """
+    Asserts that `tidemark pack` writes `Release.notice` beside the tars
+    from the declaration and the cut of each tar, and that a second pack
+    keeps it in place.
+    """
+    written = Licensing.shipped().notice(
+        references,
+        {
+            each.asset: records[0].credit.cut
+            for each, records in holders(Catalog.shipped()).items()
+        }
+    )
+    invoke("pack")
+    assert (filled.packs / Release.notice).read_text(encoding="utf-8") == written
+
+    invoke("pack")
+    assert (filled.packs / Release.notice).read_text(encoding="utf-8") == written
+
+
 @mark.parametrize(
     ("changed", "change"),
     [
@@ -883,29 +930,6 @@ def test_a_pack_writes_again_only_the_tar_whose_record_reads_otherwise(
     assert noted(result) == {pack.asset for pack in Pack} - {changed.pack.asset}
 
 
-def test_pack_writes_every_source_s_notice_beside_the_tars(
-    filled     : Store,
-    references : Bibliography
-):
-    """
-    Asserts that `tidemark pack` writes `Release.notice` beside the tars
-    from the declaration and the cut of each tar, and that a second pack
-    keeps it in place.
-    """
-    written = Licensing.shipped().notice(
-        references,
-        {
-            each.asset: records[0].credit.cut
-            for each, records in holders(Catalog.shipped()).items()
-        }
-    )
-    invoke("pack")
-    assert (filled.packs / Release.notice).read_text(encoding="utf-8") == written
-
-    invoke("pack")
-    assert (filled.packs / Release.notice).read_text(encoding="utf-8") == written
-
-
 def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store):
     """
     Asserts that every source takes one tar in `data/packs/`, and each SWOT
@@ -942,6 +966,40 @@ def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store
         + r" Read tidemark\.fyi/data/$",
         result.unwrapped
     )
+
+
+def test_packing_and_verification_lock_data_before_the_repository(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Observe the data lock at the instant each command requests publication.
+    """
+    from contextlib               import AbstractContextManager
+    from tidemark.sources.storage import atomic
+    from tidemark.tooling.release.verify import prove_in_process
+
+    locked = atomic.locked
+    order  = []
+
+    def observed(directory: Path) -> AbstractContextManager[None]:
+
+        if directory == Store.repository():
+            order.append(filled.root in getattr(atomic.HELD, "directories", set()))
+        return locked(directory)
+
+    monkeypatch.setattr(atomic, "locked", observed)
+    assert invoke("pack").code == 0
+    assert order[-1]
+    order.clear()
+
+    def stop():
+        raise RuntimeError("reached verification")
+
+    monkeypatch.setattr(Origins, "shipped", staticmethod(stop))
+    with raises(RuntimeError, match="reached verification"):
+        prove_in_process(Store.repository())
+    assert order == [True]
 
 
 def test_the_bibliography_is_read_once_for_the_notice(
@@ -1108,6 +1166,58 @@ def test_a_check_falls_back_to_packs_json_when_snapshot_json_is_absent(
     if problem is not None:
         assert problem in result.refused
         assert "mise run data:pack, then commit snapshot.json" in result.refused
+
+
+@mark.parametrize("own", [True, False])
+@mark.parametrize("available", [True, False])
+def test_repacking_resolves_the_snapshot_before_reading_release_assets(
+    available   : bool,
+    cataloged   : dict[str, ArchivedSnapshot],
+    filled      : Store,
+    monkeypatch : MonkeyPatch,
+    own         : bool,
+    released    : Releasing,
+    tmp_path    : Path
+):
+    """
+    Asserts that a cached Level 3 layer needs no release lookup and only an
+    unavailable catalog layer permits the original tars as a fallback.
+    """
+    pack  = Pack.SWOT_L3_UNSMOOTHED
+    files = {
+        path.relative_to(filled.root).as_posix(): path.read_bytes()
+        for path in AvisoSubset.over().directory.iterdir()
+        if path.is_file()
+    }
+    snapshot = snapshotted(OciLayout(), {pack: files}, root=tmp_path / "snapshot")
+    if own:
+        monkeypatch.setattr(
+            SnapshotManifest,
+            "at",
+            classmethod(lambda cls, ref: snapshot)
+        )
+    else:
+        cataloged["0.4.0"] = ArchivedSnapshot(
+            provenance = Provenance.PARTS,
+            published  = False,
+            snapshot   = snapshot
+        )
+    if not available:
+        from tidemark.sources.storage.exceptions import Unseeded
+        monkeypatch.setattr(
+            OciPuller,
+            "pull_layers",
+            Mock(side_effect=Unseeded("denied"))
+        )
+    carrying_the_parts(filled, released, tmp_path)
+
+    result = invoke("pack", "--release", "0.4.0")
+
+    assert result.code == int(own and not available)
+    assert bool(released.calls) == (not own and not available)
+    assert (Store.cache(
+        "repacked"
+    ) / "0.4.0" / pack.asset).is_file() == (result.code == 0)
 
 
 def test_the_tar_of_an_earlier_release_clears_a_piece_an_earlier_run_left(

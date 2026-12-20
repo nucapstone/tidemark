@@ -27,8 +27,13 @@ def test_a_block_raising_unsaved_puts_the_file_back(before: bytes | None):
     if before is not None:
         netrc_path().write_bytes(before)
 
-    with raises(Unsaved), NetrcFile().kept():
-        netrc_path().write_text("machine example.org", encoding="utf-8")
+    with raises(Unsaved), NetrcFile().updating(
+        "example.org",
+        "login",
+        "secret"
+    ) as candidate:
+        assert candidate.stat().st_mode & 0o777 == 0o600
+        assert held() == before
 
         raise Unsaved
 
@@ -96,6 +101,17 @@ def test_an_entry_offers_the_username_it_holds(before: str | None, offered: str)
             "machine example.org user old password stale\n# kept\n",
             "{entry}\n# kept\n",
             id = "user"
+        ),
+        param(
+            "machine example.org\n# keep my note\nlogin old password one\n",
+            "machine example.org\n# keep my note\n\tlogin jybbs\n\tpassword secret\n",
+            id = "between-fields"
+        ),
+        param(
+            "machine example.org\n  # keep  \r\n\t#note\r\nlogin old password one\n",
+            "machine example.org\n  # keep  \r\n\t#note\r\n"
+            "\tlogin jybbs\n\tpassword secret\n",
+            id = "indented-comments"
         ),
         param(
             "machine example.org login first password one\n"

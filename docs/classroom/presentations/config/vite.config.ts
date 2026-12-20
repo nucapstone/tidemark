@@ -6,19 +6,19 @@
  * beats of each slide, which `tidemark present --slide` opens the talk at.
  */
 import { globSync, readFileSync } from 'node:fs'
-import path                       from 'node:path'
+import path from 'node:path'
 
 import { type Plugin, defineConfig, runnerImport } from 'vite'
 
 import { components, layered, stylesheets } from '../../../.vitepress/lib/config/plugins.ts'
-import { projectFacts }                     from '../../../.vitepress/lib/shared/site/manifest.ts'
-import * as paths                           from '../../../.vitepress/lib/shared/site/paths.ts'
-import type { Talk }                        from '../deck/deck.ts'
+import { projectFacts } from '../../../.vitepress/lib/shared/site/manifest.ts'
+import * as paths from '../../../.vitepress/lib/shared/site/paths.ts'
+import type { Talk } from '../deck/deck.ts'
 
 /**
  * The sheet a talk's utilities are built from, which builds on the site's.
  */
-const ENTRY = 'classroom/presentations/styles/stage/stage.css'
+const ENTRIES = ['classroom/presentations/styles/stage/stage.css', 'classroom/presentations/styles/2.0/stage/stage.css']
 /**
  * The list of every file a build read, beside the build.
  */
@@ -51,10 +51,12 @@ const TALK = 'talk/talk.ts'
  * names is the build's own and its modules list it.
  */
 function sheetsUnder(root: string): string[] {
-  const sheets  = globSync(SHEETS, { cwd: root })
-  const sourced = sheets.flatMap(sheet => [...readFileSync(path.join(root, sheet), 'utf8').matchAll(SOURCED)]
-    .map(([, source]) => path.join(path.dirname(sheet), source!))
-    .filter(file => path.extname(file)))
+  const sheets = globSync(SHEETS, { cwd: root })
+  const sourced = sheets.flatMap(sheet =>
+    [...readFileSync(path.join(root, sheet), 'utf8').matchAll(SOURCED)]
+      .map(([, source]) => path.join(path.dirname(sheet), source!))
+      .filter(file => path.extname(file))
+  )
   return [...sheets, ...sourced]
 }
 
@@ -90,9 +92,9 @@ function outlined(): Plugin {
 
     async generateBundle() {
       const { define, root } = this.environment.config
-      const talk             = path.join(root, TALK)
-      const { module }       = await runnerImport<{ TALK: Talk }>(talk, { define, logLevel: 'silent', root })
-      const beats            = module.TALK.slides.map(({ slide }) => slide.beats)
+      const talk = path.join(root, TALK)
+      const { module } = await runnerImport<{ TALK: Talk }>(talk, { define, logLevel: 'silent', root })
+      const beats = module.TALK.slides.map(({ slide }) => slide.beats)
       this.emitFile({ fileName: SLIDES, source: JSON.stringify(beats), type: 'asset' })
     }
   }
@@ -101,15 +103,15 @@ function outlined(): Plugin {
 const { host, repository } = projectFacts(import.meta.url)
 
 export default defineConfig({
-  base     : './',
-  build    : { emptyOutDir: true, reportCompressedSize: false },
-  cacheDir : paths.cacheDir(import.meta.url, 'vite'),
-  plugins  : [...layered(ENTRY), stylesheets(), components(), listed(paths.repoRoot(import.meta.url)), outlined()],
-  preview  : { host: '127.0.0.1' },
+  base: './',
+  build: { emptyOutDir: true, reportCompressedSize: false },
+  cacheDir: paths.cacheDir(import.meta.url, 'vite'),
+  plugins: [...layered(ENTRIES), stylesheets(), components(), listed(paths.repoRoot(import.meta.url)), outlined()],
+  preview: { host: '127.0.0.1' },
 
   // The facts a slide names that the package's manifest declares: the site's host and the repository's path.
   define: {
-    'import.meta.env.TIDEMARK_HOST'       : JSON.stringify(host),
-    'import.meta.env.TIDEMARK_REPOSITORY' : JSON.stringify(new URL(repository).pathname.slice(1))
+    'import.meta.env.TIDEMARK_HOST': JSON.stringify(host),
+    'import.meta.env.TIDEMARK_REPOSITORY': JSON.stringify(new URL(repository).pathname.slice(1))
   }
 })

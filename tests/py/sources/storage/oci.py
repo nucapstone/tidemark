@@ -6,15 +6,16 @@ serialization and `--hold` splicing, mark-and-sweep `OciLayout.prune()`,
 anonymous `OciPuller` token/blob/Range-resume/401/progress/unpack flows.
 """
 
-from errno    import EIO, EXDEV
-from hashlib  import sha256
-from io       import BytesIO
-from json     import loads
-from os       import chmod, stat
-from pathlib  import Path
-from pydantic import ValidationError
-from pytest   import MonkeyPatch, mark, raises
-from requests import ConnectionError as Unreachable, Response, Timeout
+from common.snapshots import snapshotted
+from errno            import EIO, EXDEV
+from hashlib          import sha256
+from io               import BytesIO
+from json             import loads
+from os               import chmod, stat
+from pathlib          import Path
+from pydantic         import ValidationError
+from pytest           import MonkeyPatch, mark, param, raises
+from requests         import ConnectionError as Unreachable, Response, Timeout
 from requests.exceptions import ChunkedEncodingError
 from requests.models     import Response as RawResponse
 from stat                import S_IMODE
@@ -23,9 +24,9 @@ from unittest.mock       import MagicMock
 from tidemark.sources.storage            import oci
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci      import (
-    IMAGE_INDEX_MEDIA_TYPE, IMAGE_MANIFEST_MEDIA_TYPE, LayerDescriptor,
-    OciLayout, OciPuller, PACK_LAYER_MEDIA_TYPE, SnapshotManifest, canonical_json,
-    file_lock, link_or_copy
+    ArchivedSnapshot, IMAGE_INDEX_MEDIA_TYPE, IMAGE_MANIFEST_MEDIA_TYPE,
+    LayerDescriptor, OciLayout, OciPuller, PACK_LAYER_MEDIA_TYPE, Provenance,
+    SnapshotCatalog, SnapshotManifest, canonical_json, file_lock, link_or_copy
 )
 from tidemark.sources.storage.releases import Pack, Packed
 from tidemark.sources.storage.shipped  import Worktrees
@@ -55,6 +56,87 @@ def _fake_response(
     return resp
 
 
+def test_a_blocked_read_is_interrupted_at_the_deadline(waited: list[float]):
+    """
+    A suspended socket read must wake without waiting for another byte.
+    """
+    from threading import Event
+    from urllib3   import HTTPResponse
+    from tidemark.sources.services.pacing import Deadline
+
+    interrupted = Event()
+    class Blocked(HTTPResponse):
+
+        def read1(self, *args: object, **kwargs: object) -> bytes:
+            assert interrupted.wait(timeout=5)
+            return b""
+
+        def shutdown(self):
+            waited.append(0.1)
+            interrupted.set()
+
+    response     = RawResponse()
+    response.raw = Blocked(preload_content=False)
+    with raises(TimeoutError, match="Timed out"):
+        next(Deadline(0.1).chunks(response, 1024))
+    assert interrupted.is_set()
+
+
+def test_a_late_response_is_closed_after_the_header_deadline():
+    """
+    A blocked request cannot extend the caller's wait or leak a late body.
+    """
+    from threading import Event
+    from tidemark.sources.services.pacing import Deadline
+
+    release = Event()
+    closed  = Event()
+    session = MagicMock()
+
+    def get(*args: object, **kwargs: object) -> Response:
+        assert release.wait(timeout=5)
+        response = MagicMock()
+        response.close.side_effect = closed.set
+        return response
+
+    session.get = get
+    try:
+        with raises(TimeoutError, match="Timed out"):
+            Deadline(0.1).get(session, "https://example.test")
+    finally:
+        release.set()
+    assert closed.wait(timeout=5)
+
+
+def test_a_snapshot_unpacks_one_pack_s_layers_from_the_shared_layout(tmp_path: Path):
+    """
+    Asserts that `SnapshotManifest.unpacked` unpacks the layers of the pack
+    it names, read from the shared OCI layout without reaching the registry,
+    and raises `Unseeded` for a pack the snapshot pins no layer of.
+    """
+    snapshot = snapshotted(
+        OciLayout(),
+        {
+            Pack.COOPS  : {"gauges/coops/a.csv": b"a"},
+            Pack.ERDDAP : {"gauges/erddap/b.csv": b"b"}
+        },
+        root = tmp_path / "built"
+    )
+
+    with snapshot.unpacked(str(Pack.COOPS), tmp_path / "staging") as staged:
+        held = sorted(
+            path.relative_to(staged).as_posix()
+            for path in staged.rglob("*")
+            if path.is_file()
+        )
+
+    assert held == ["gauges/coops/a.csv"]
+
+    with raises(Unseeded, match="pins no layer of gnss"):
+        with snapshot.unpacked(str(Pack.GNSS), tmp_path / "staging"):
+            pass
+
+
 def test_canonical_json_is_sorted_compact_and_ascii():
     """
     Asserts that `canonical_json` sorts keys, omits spaces, and escapes
@@ -74,6 +156,40 @@ def test_file_lock_creates_parent_and_acquires_exclusively(tmp_path: Path):
     lock_path = tmp_path / "nested" / ".lock"
     with file_lock(lock_path):
         assert lock_path.is_file()
+
+
+def test_gzip_deadline_checks_each_encoded_read(monkeypatch: MonkeyPatch):
+    """
+    A decoder can consume the entire header before returning its first byte.
+    """
+    from gzip    import compress
+    from urllib3 import HTTPResponse
+    from tidemark.sources.services import pacing
+
+    clock = 0
+    monkeypatch.setattr(pacing, "monotonic", lambda: clock)
+
+    class Slow(BytesIO):
+
+        def read1(self, size: int = -1) -> bytes:
+            nonlocal clock
+            clock += 1
+            return super().read1(1)
+
+    response = RawResponse()
+    for budget in (3, 100):
+        response.raw = HTTPResponse(
+            body            = Slow(compress(b"body")),
+            headers         = {"content-encoding": "gzip"},
+            preload_content = False
+        )
+        chunks = pacing.Deadline(budget).chunks(response, 1024)
+        if budget == 3:
+            with raises(TimeoutError, match="Timed out"):
+                next(chunks)
+            assert clock == 3
+        else:
+            assert b"".join(chunks) == b"body"
 
 
 def test_layer_descriptor_and_blob_validate_digests_and_reject_traversal(
@@ -145,6 +261,99 @@ def test_layer_descriptor_is_open_on_pack_and_ignores_extra_fields():
     assert desc["annotations"]["vnd.tidemark.segment"] == "001-010"
 
 
+@mark.usefixtures("data")
+def test_oci_layout_prune_and_hold_splicing(
+    monkeypatch : MonkeyPatch,
+    pins        : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts that `SnapshotManifest.assembled(..., earlier=..., held=...)`
+    preserves held pack layers into a valid spliced OCI index, and
+    `OciLayout.prune()` deletes unreferenced blobs while retaining live
+    ones, including the earlier version pinned in another worktree.
+    """
+    layout = OciLayout(root=tmp_path / "oci")
+    notice = tmp_path / "NOTICE.md"
+    notice.write_text("notice", encoding="utf-8")
+    parts = tmp_path / "parts.json"
+    parts.write_text("{}", encoding="utf-8")
+
+    b1_digest, b1_size = layout.put_bytes(b"pack-one-v1")
+    b2_digest, b2_size = layout.put_bytes(b"pack-two-v1")
+    orphan_digest, _   = layout.put_bytes(b"orphan-blob")
+
+    l1 = LayerDescriptor(
+        digest            = b1_digest,
+        files             = 1,
+        media_type        = PACK_LAYER_MEDIA_TYPE,
+        pack              = "coops",
+        role              = "pack",
+        size              = b1_size,
+        title             = "coops.tar.zst",
+        uncompressed_size = b1_size
+    )
+    l2 = LayerDescriptor(
+        digest            = b2_digest,
+        files             = 1,
+        media_type        = PACK_LAYER_MEDIA_TYPE,
+        pack              = "usgs",
+        role              = "pack",
+        size              = b2_size,
+        title             = "usgs.tar.zst",
+        uncompressed_size = b2_size
+    )
+
+    first = SnapshotManifest.assembled(
+        [l1, l2],
+        layout      = layout,
+        notice_path = notice,
+        parts_path  = parts
+    )
+
+    b2_new_digest, b2_new_size = layout.put_bytes(b"pack-two-v2")
+
+    spliced = SnapshotManifest.assembled(
+        [l2.model_copy(update={"digest": b2_new_digest, "size": b2_new_size})],
+        earlier     = first,
+        held        = ["coops"],
+        layout      = layout,
+        notice_path = notice,
+        parts_path  = parts
+    )
+    spliced.write()
+
+    assert spliced.by_title["coops.tar.zst"].digest == b1_digest
+    assert spliced.by_title["usgs.tar.zst"].digest == b2_new_digest
+    assert spliced.digest != first.digest
+
+    other = tmp_path / "other"
+    first.write(other / "snapshot.json")
+    trees = Worktrees(paths=(tmp_path, other), root=tmp_path)
+    monkeypatch.setattr(Worktrees, "read", classmethod(lambda cls, checkout: trees))
+    monkeypatch.setattr(SnapshotManifest, "at", classmethod(lambda cls, ref: None))
+    monkeypatch.setattr(SnapshotManifest, "replayed", classmethod(lambda cls: []))
+
+    pending = layout.blobs_dir / ".download.part"
+    pending.touch()
+    assert layout.prune() >= 1
+    assert pending.exists()
+    assert not layout.blob(orphan_digest).exists()
+    assert layout.blob(b1_digest).exists()
+    assert layout.blob(b2_digest).exists()
+    assert layout.blob(b2_new_digest).exists()
+
+    # Aborts safely when origin/main fails validation.
+    def _bad_origin(cls: type[SnapshotManifest], ref: str) -> SnapshotManifest | None:
+
+        if ref == "origin/main":
+            raise ValidationError.from_exception_data("SnapshotManifest", [])
+        return None
+
+    monkeypatch.setattr(SnapshotManifest, "at", classmethod(_bad_origin))
+    assert layout.prune() == 0
+
+
 def test_link_or_copy_seals_0o444_and_falls_back_on_exdev(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
@@ -160,6 +369,8 @@ def test_link_or_copy_seals_0o444_and_falls_back_on_exdev(
     linked = link_or_copy(src, tmp_path / "out" / "hardlinked.bin")
     assert linked.read_bytes() == b"payload"
     assert S_IMODE(stat(linked).st_mode) == 0o444
+    assert not linked.samefile(src)
+    src.chmod(0o444)
 
     def _exdev(origin: Path, target: Path):
         raise OSError(EXDEV, "cross-device link")
@@ -253,96 +464,6 @@ def test_oci_layout_assemble_is_deterministic_with_no_created_timestamp(
     assert all(m["mediaType"] == IMAGE_MANIFEST_MEDIA_TYPE for m in top["manifests"])
 
 
-@mark.usefixtures("data")
-def test_oci_layout_prune_and_hold_splicing(
-    monkeypatch : MonkeyPatch,
-    pins        : Path,
-    tmp_path    : Path
-):
-    """
-    Asserts that `SnapshotManifest.assembled(..., earlier=..., held=...)`
-    preserves held pack layers into a valid spliced OCI index, and
-    `OciLayout.prune()` deletes unreferenced blobs while retaining live
-    ones, including the earlier version pinned in another worktree.
-    """
-    layout = OciLayout(root=tmp_path / "oci")
-    notice = tmp_path / "NOTICE.md"
-    notice.write_text("notice", encoding="utf-8")
-    parts = tmp_path / "parts.json"
-    parts.write_text("{}", encoding="utf-8")
-
-    b1_digest, b1_size = layout.put_bytes(b"pack-one-v1")
-    b2_digest, b2_size = layout.put_bytes(b"pack-two-v1")
-    orphan_digest, _   = layout.put_bytes(b"orphan-blob")
-
-    l1 = LayerDescriptor(
-        digest            = b1_digest,
-        files             = 1,
-        media_type        = PACK_LAYER_MEDIA_TYPE,
-        pack              = "coops",
-        role              = "pack",
-        size              = b1_size,
-        title             = "coops.tar.zst",
-        uncompressed_size = b1_size
-    )
-    l2 = LayerDescriptor(
-        digest            = b2_digest,
-        files             = 1,
-        media_type        = PACK_LAYER_MEDIA_TYPE,
-        pack              = "usgs",
-        role              = "pack",
-        size              = b2_size,
-        title             = "usgs.tar.zst",
-        uncompressed_size = b2_size
-    )
-
-    first = SnapshotManifest.assembled(
-        [l1, l2],
-        layout      = layout,
-        notice_path = notice,
-        parts_path  = parts
-    )
-
-    b2_new_digest, b2_new_size = layout.put_bytes(b"pack-two-v2")
-
-    spliced = SnapshotManifest.assembled(
-        [l2.model_copy(update={"digest": b2_new_digest, "size": b2_new_size})],
-        earlier     = first,
-        held        = ["coops"],
-        layout      = layout,
-        notice_path = notice,
-        parts_path  = parts
-    )
-    spliced.write()
-
-    assert spliced.by_title["coops.tar.zst"].digest == b1_digest
-    assert spliced.by_title["usgs.tar.zst"].digest == b2_new_digest
-    assert spliced.digest != first.digest
-
-    other = tmp_path / "other"
-    first.write(other / "snapshot.json")
-    trees = Worktrees(paths=(tmp_path, other), root=tmp_path)
-    monkeypatch.setattr(Worktrees, "read", classmethod(lambda cls, checkout: trees))
-    monkeypatch.setattr(SnapshotManifest, "at", classmethod(lambda cls, ref: None))
-    monkeypatch.setattr(SnapshotManifest, "replayed", classmethod(lambda cls: []))
-
-    assert layout.prune() >= 1
-    assert not layout.blob(orphan_digest).exists()
-    assert layout.blob(b1_digest).exists()
-    assert layout.blob(b2_digest).exists()
-    assert layout.blob(b2_new_digest).exists()
-
-    # Aborts safely when origin/main fails validation.
-    def _bad_origin(cls: type[SnapshotManifest], ref: str) -> SnapshotManifest | None:
-
-        if ref == "origin/main":
-            raise ValidationError.from_exception_data("SnapshotManifest", [])
-        return None
-
-    monkeypatch.setattr(SnapshotManifest, "at", classmethod(_bad_origin))
-    assert layout.prune() == 0
-
-
 def test_oci_layout_push_command_and_errors(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
@@ -384,7 +505,7 @@ def test_oci_layout_push_command_and_errors(
 def test_oci_layout_put_file_mismatch_and_corrupt_blob_detection(tmp_path: Path):
     """
     Asserts that `put_file` rejects an expected digest mismatch and
-    `has_blob` unlinks a corrupted blob file.
+    `has_blob` leaves a corrupted blob file untouched.
     """
     layout = OciLayout(root=tmp_path / "oci")
     sample = tmp_path / "sample.bin"
@@ -401,7 +522,7 @@ def test_oci_layout_put_file_mismatch_and_corrupt_blob_detection(tmp_path: Path)
     chmod(blob, 0o644)
     blob.write_bytes(b"corrupted")
     assert not layout.has_blob(digest, verify=True)
-    assert not blob.exists()
+    assert blob.read_bytes() == b"corrupted"
 
 
 def test_oci_layout_put_file_verified_digest_and_edge_branches(
@@ -429,11 +550,11 @@ def test_oci_layout_put_file_verified_digest_and_edge_branches(
 
     monkeypatch.setattr(Fingerprint, "digest", staticmethod(counting))
     digest, size = layout.put_file(src, verified_digest=expected)
-    assert (digest, size, hashed) == (expected, len(b"packed-bytes"), 0)
+    assert (digest, size, hashed) == (expected, len(b"packed-bytes"), 1)
 
-    # Second call with verified_digest skips both source and blob hashing.
+    # Every hit checks the destination digest.
     digest2, size2 = layout.put_file(src, verified_digest=expected)
-    assert (digest2, size2, hashed) == (expected, len(b"packed-bytes"), 0)
+    assert (digest2, size2, hashed) == (expected, len(b"packed-bytes"), 2)
 
     # Assemble with no metadata layers and explicit ref_name.
     layer = LayerDescriptor(
@@ -541,6 +662,7 @@ def test_oci_puller_anonymous_token_resume_401_cache_and_unpack(tmp_path: Path):
         url     : str,
         *,
         headers : dict[str, str] | None = None,
+        hooks   : dict | None           = None,
         params  : dict[str, str] | None = None,
         stream  : bool = False,
         timeout : int  = 60
@@ -642,6 +764,7 @@ def test_oci_puller_digest_mismatch_and_416_reset(tmp_path: Path):
         url     : str,
         *,
         headers : dict[str, str] | None = None,
+        hooks   : dict | None           = None,
         params  : dict[str, str] | None = None,
         stream  : bool = False,
         timeout : int  = 60
@@ -732,6 +855,7 @@ def test_oci_puller_handles_200_fallback_per_attempt_401_and_closes_on_error(
         url     : str,
         *,
         headers : dict[str, str] | None = None,
+        hooks   : dict | None           = None,
         params  : dict[str, str] | None = None,
         stream  : bool = False,
         timeout : int  = 60
@@ -815,6 +939,7 @@ def test_oci_puller_verify_public_anonymous_head_401_refresh_and_failures(
         url     : str,
         *,
         headers : dict[str, str] | None = None,
+        hooks   : dict | None           = None,
         params  : dict[str, str] | None = None,
         stream  : bool = False,
         timeout : int  = 60
@@ -889,6 +1014,89 @@ def test_oci_puller_verify_public_anonymous_head_401_refresh_and_failures(
         snap.verify_public(puller)
 
 
+def test_progress_does_not_extend_the_transfer_deadline(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Token retrieval and a progressing body share one budget.
+    """
+    from tidemark.sources.services import pacing
+
+    clock = 0
+    monkeypatch.setattr(pacing, "monotonic", lambda: clock)
+
+    class Slow(RawResponse):
+
+        def iter_content(self, chunk_size: int = 1, decode_unicode: bool = False):
+            nonlocal clock
+
+            for _ in range(3):
+                clock += 1
+                yield b"a"
+
+    def fetch(url: str, **kwargs: object) -> Response:
+        nonlocal clock
+
+        if url.endswith("/token"):
+            clock += 1
+            return _fake_response(200, b'{"token":"token"}')
+        response             = Slow()
+        response.raw         = BytesIO()
+        response.status_code = 200
+        return response
+
+    layer = LayerDescriptor(
+        digest            = f"sha256:{sha256(b'aaa').hexdigest()}",
+        media_type        = PACK_LAYER_MEDIA_TYPE,
+        size              = 3,
+        title             = "test.tar.zst",
+        uncompressed_size = 3
+    )
+    session         = MagicMock()
+    session.get     = fetch
+    puller          = OciPuller(layout=OciLayout(root=tmp_path), session=session)
+    puller.deadline = 3
+    with raises(Unseeded, match="Timed out"):
+        puller.pull_blob(layer, registry="registry.test", repository="test")
+    assert clock == 3
+    assert not puller.layout.blob(layer.hexdigest).exists()
+
+
+def test_redirects_do_not_drain_the_body(monkeypatch: MonkeyPatch):
+    """
+    The requests redirect loop must skip a stalled intermediate response.
+    """
+    from requests import PreparedRequest, Session
+    from tidemark.sources.services.pacing import Deadline
+
+    class Blocked(BytesIO):
+
+        def read(self, *args: object):
+            raise AssertionError("Read a redirect body")
+
+    def send(request: PreparedRequest, **kwargs: object) -> Response:
+
+        if request.url.endswith("/start"):
+            response = _fake_response(
+                headers = {"Location": "/end"},
+                status  = 302,
+                url     = request.url
+            )
+            response.raw     = Blocked()
+            response.request = request
+            return response
+        assert request.url.endswith("/end")
+        return _fake_response(200, b"done", url=request.url)
+
+    with Session() as session:
+        session.trust_env = False
+        monkeypatch.setattr(session.get_adapter("https://example.test"), "send", send)
+        deadline = Deadline(5)
+        with deadline.get(session, "https://example.test/start") as response:
+            assert b"".join(deadline.chunks(response, 1024)) == b"done"
+
+
 def test_snapshot_manifest_unmatched_checks_notice_and_tars(tmp_path: Path):
     """
     Asserts that `SnapshotManifest.unmatched` flags missing or altered
@@ -952,3 +1160,160 @@ def test_snapshot_manifest_unmatched_checks_notice_and_tars(tmp_path: Path):
     (packs_dir / tar.packed).unlink()
     assert snap.packed(packs_dir) == {}
     assert snap.unmatched(packs_dir, {}) == ["NOTICE.md", "coops.tar.zst"]
+
+
+@mark.parametrize(
+    "tag, snapshot",
+    [
+        param(tag, archived.snapshot, id=tag)
+        for tag, archived in SnapshotCatalog.shipped().releases.items()
+    ]
+)
+def test_each_archived_snapshot_s_digest_pins_the_layers_it_lists(
+    snapshot : SnapshotManifest,
+    tag      : str,
+    tmp_path : Path
+):
+    """
+    Asserts that each snapshot the catalog of archived snapshots holds
+    reassembles, from its own layer descriptors, into the image index
+    its digest names, beside the totals and the notice it records, so no
+    descriptor drifts from the digest a publication carries.
+    """
+    digest, _ = OciLayout(root=tmp_path).assemble(
+        snapshot.layers,
+        parts_sha256 = snapshot.parts_sha256
+    )
+
+    assert (
+        digest, snapshot.compressed_bytes, snapshot.uncompressed_bytes,
+        snapshot.by_title[snapshot.notice.title]
+    ) == (
+        snapshot.digest,
+        sum(layer.size for layer in snapshot.layers),
+        sum(layer.uncompressed_size for layer in snapshot.layers),
+        snapshot.notice
+    )
+
+
+@mark.parametrize(
+    "tag, archived",
+    [
+        param(tag, archived, id=tag)
+        for tag, archived in SnapshotCatalog.shipped().releases.items()
+        if archived.provenance in {
+            Provenance.ASSETS, Provenance.METADATA, Provenance.SCHEDULE
+        }
+    ]
+)
+def test_a_release_shipping_no_parts_or_notice_pins_empty_ones(
+    archived : ArchivedSnapshot,
+    tag      : str
+):
+    """
+    Asserts the convention for a release whose tag ships neither
+    `parts.json` nor a notice: its parts layer holds the empty JSON object
+    and its notice layer holds no bytes.
+    """
+    assert archived.snapshot is not None
+    assert (
+        archived.snapshot.parts_sha256, archived.snapshot.notice.digest
+    ) == (
+        sha256(canonical_json({})).hexdigest(),
+        f"sha256:{sha256(b'').hexdigest()}"
+    )
+
+
+@mark.parametrize("field", ["compressed_bytes", "uncompressed_bytes", "parts_sha256"])
+def test_an_archived_snapshot_rejects_inconsistent_descriptors(field: str):
+    """
+    Asserts that a changed byte total or parts digest invalidates a catalog
+    entry.
+    """
+    entry = SnapshotCatalog.shipped().releases["1.0.0"].model_dump()
+    entry["snapshot"][field] = "0" * 64 if field == "parts_sha256" else 0
+
+    with raises(ValidationError, match="inconsistent archived snapshot"):
+        ArchivedSnapshot.model_validate(entry)
+
+
+@mark.parametrize(
+    "own, archived, resolved",
+    [
+        param(True, True, "own", id="own snapshot.json first"),
+        param(False, True, "archived", id="catalog entry next"),
+        param(False, False, None, id="neither")
+    ]
+)
+def test_a_tag_resolves_its_own_snapshot_before_its_catalog_entry(
+    archived    : bool,
+    monkeypatch : MonkeyPatch,
+    own         : bool,
+    resolved    : str | None,
+    tmp_path    : Path
+):
+    """
+    Asserts that `SnapshotManifest.resolved` reads the tag's own
+    `snapshot.json` first, then the entry the catalog of archived snapshots
+    holds for it, and resolves none where neither pins one.
+    """
+    layout    = OciLayout(root=tmp_path / "layout")
+    snapshots = {
+        name: snapshotted(
+            layout,
+            {Pack.COOPS: {"gauges/coops/a.csv": name.encode()}},
+            root = tmp_path / name
+        )
+        for name in ("own", "archived")
+    }
+    monkeypatch.setattr(
+        SnapshotManifest,
+        "at",
+        classmethod(lambda cls, ref: snapshots["own"] if own else None)
+    )
+    monkeypatch.setattr(
+        SnapshotCatalog,
+        "shipped",
+        classmethod(
+            lambda cls: SnapshotCatalog(
+                releases = frozendict(
+                    {
+                        "1.2.0": ArchivedSnapshot(
+                            provenance = Provenance.PARTS,
+                            published  = False,
+                            snapshot   = snapshots["archived"]
+                        )
+                    }
+                    if archived
+                    else {}
+                )
+            )
+        )
+    )
+
+    assert SnapshotManifest.resolved("1.2.0") == (
+        None if resolved is None else snapshots[resolved]
+    )
+
+
+def test_the_catalog_covers_every_archive_with_its_original_build_status():
+    """
+    Pins the unpublished stamps and the only data layer needed to recover
+    the schedules of releases without assets.
+    """
+    releases = SnapshotCatalog.shipped().releases
+    assert set(releases) == {
+        "0.1.0", "0.2.0", "0.3.0", "0.4.0", "1.0.0",
+        "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"
+    }
+    assert not any(entry.published for entry in releases.values())
+    assert not releases["0.1.0"].snapshot.pack_layers()
+    expert = releases["1.0.0"].snapshot.pack_layers([Pack.SWOT_EXPERT])
+    assert len(expert) == 1
+    for tag in ("0.2.0", "0.3.0", "0.4.0"):
+        assert releases[tag].provenance is Provenance.SCHEDULE
+        assert releases[tag].snapshot.pack_layers() == expert
+        with raises(ValidationError, match="pass cutoff"):
+            ArchivedSnapshot.model_validate(
+                releases[tag].model_dump(exclude={"through"})
+            )

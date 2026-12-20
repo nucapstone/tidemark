@@ -433,3 +433,25 @@ def test_the_viewer_shows_every_table_a_run_saves(table: str, viewer: ModuleType
         "index",
         *read_parquet_schema(saved.path)
     ]
+
+
+@mark.usefixtures("clone")
+def test_recorder_leaves_the_working_directory_and_failed_saves_alone():
+    """
+    No hook changes the process directory or reads the result of a failed
+    saver.
+    """
+    recorder = Recorder(Run.from_settings(PipelineConfig()))
+    before   = Path.cwd()
+    tags     = {"hamilton.data_saver": True}
+    recorder.run_before_node_execution(node_tags=tags)
+    assert Path.cwd() == before
+    recorder.run_after_node_execution(
+        node_kwargs = {},
+        node_tags   = tags,
+        result      = None,
+        error       = OSError(),
+        success     = False
+    )
+    assert recorder.materializers == []
+    assert Path.cwd() == before

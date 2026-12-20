@@ -101,7 +101,7 @@ class Position(NamedTuple):
             + math.cos(phi) * math.cos(psi) * math.sin((mu - lam) / 2) ** 2
         )
 
-        return 2 * math.arcsin(math.sqrt(haversine))
+        return 2 * math.arcsin(math.sqrt(haversine.clip(0, 1)))
 
     def toward(self, angle: float, azimuth: ndarray | Expr) -> Self:
         """
@@ -114,8 +114,10 @@ class Position(NamedTuple):
             The position reached, in decimal degrees.
         """
         phi, lam = map(radians, self)
-        psi      = arcsin(sin(phi) * cos(angle) + cos(phi) * sin(angle) * cos(azimuth))
-        shift    = arctan2(
+        psi      = arcsin(
+            (sin(phi) * cos(angle) + cos(phi) * sin(angle) * cos(azimuth)).clip(-1, 1)
+        )
+        shift = arctan2(
             sin(angle) * sin(azimuth),
             cos(phi) * cos(angle) - sin(phi) * sin(angle) * cos(azimuth)
         )
@@ -141,7 +143,7 @@ class Position(NamedTuple):
 
         return (
             arctan2(sin(apart) * cos(turn), cos(apart)),
-            arcsin(sin(apart) * sin(turn))
+            arcsin((sin(apart) * sin(turn)).clip(-1, 1))
         )
 
 

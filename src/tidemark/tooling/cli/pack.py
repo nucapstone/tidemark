@@ -13,11 +13,13 @@ one's annotation rather than in an `Args` block, for the reason
 
 from collections.abc    import Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from contextlib         import ExitStack
 from cyclopts           import Parameter
 from more_itertools     import map_reduce
 from operator           import itemgetter
 from os                 import cpu_count
 from pathlib            import Path
+from pydantic           import ValidationError
 from shutil             import rmtree
 from typing             import Annotated
 
@@ -33,18 +35,19 @@ from tidemark.site.identity.terminal     import Failure, Guide, Item, Screen, Sh
 from tidemark.sources.gauges.catalog     import Catalog
 from tidemark.sources.gauges.predictions import CoopsPredictions
 from tidemark.sources.gauges.responses   import Responses
-from tidemark.sources.gauges.series      import CoopsSeries, ErddapSeries, UsgsSeries
+from tidemark.sources.gauges.series      import CoopsSeries, ErddapSeries, Series, UsgsSeries
+from tidemark.sources.storage.atomic     import locked, published as published_tables, refreshing
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci        import (
     DEFAULT_REGISTRY, LayerDescriptor, OciLayout, PACK_LAYER_MEDIA_TYPE,
     SnapshotManifest, file_lock
 )
 from tidemark.sources.storage.releases import Pack, Packed, Packs, Release, Tar, WrittenTar
-from tidemark.sources.storage.store    import Fingerprint, Store
+from tidemark.sources.storage.store    import Fingerprint, Source, Store
 from tidemark.sources.swot.aviso       import AvisoSubset
 from tidemark.sources.swot.origins     import Origins
+from tidemark.sources.swot.samples     import Samples
 from tidemark.sources.swot.schemas     import Parts, Subset
-from tidemark.tooling.cli.fetch        import published
 from tidemark.tooling.cli.screen       import screen
 
 # `Holder` is every record whose files one of the tars packs.
@@ -287,10 +290,12 @@ def pack(
     """
     shown = screen()
 
-    if check:
-        return pinned(shown)
+    with published_tables():
+        if check:
+            return pinned(shown)
 
-    catalog = Catalog.shipped()
+        catalog = Catalog.shipped()
+        origins = Origins.shipped()
 
     if release is not None:
         return repacked(catalog, release, shown)
@@ -372,13 +377,30 @@ def pack(
     store.root.mkdir(exist_ok=True, parents=True)
     store.packs.mkdir(exist_ok=True, parents=True)
 
-    with file_lock(store.root), file_lock(store.packs):
+    with locked(store.root), file_lock(store.packs):
         coastline = Coastline.over(catalog)
         level3    = AvisoSubset.over(catalog)
 
         if level3.pack in active and (parts := level3.underived(coastline)):
-            with shown.waiting("Deriving"), pool() as cores:
-                level3.derive(coastline, cores, parts)
+            with (
+                shown.waiting("Deriving"),
+                pool() as cores,
+                refreshing(store.directory(Source.SWOT)) as staged
+            ):
+                samples = Samples.over(catalog)
+                for fetch in samples.fetches:
+                    fetch._root = staged
+                working = samples.level3
+                working.derive(
+                    coastline,
+                    cores,
+                    [working.directory / path.name for path in parts]
+                )
+                if (staged / Samples.folder().name).is_dir() and any(
+                    (staged / Samples.folder().name / samples.table(path).name).exists()
+                    for path in parts
+                ):
+                    samples.update(cores)
 
         tars = {
             each: tarred(each, records, store.root)
@@ -504,17 +526,20 @@ def pack(
                 encoding = "utf-8"
             )
 
-        snapshot = SnapshotManifest.assembled(
-            pack_layers,
-            earlier     = earlier,
-            held        = [str(each) for each in held_packs],
-            layout      = layout,
-            notice_path = notice_path,
-            parts_path  = Origins.destination(),
-            registry    = DEFAULT_REGISTRY,
-            repository  = f"{Release.repository()}-data"
-        )
-        snapshot.write()
+        with published_tables():
+            if Origins.shipped() != origins:
+                raise RuntimeError("Published inputs changed while packing")
+            snapshot = SnapshotManifest.assembled(
+                pack_layers,
+                earlier     = earlier,
+                held        = [str(each) for each in held_packs],
+                layout      = layout,
+                notice_path = notice_path,
+                parts_path  = Origins.destination(),
+                registry    = DEFAULT_REGISTRY,
+                repository  = f"{Release.repository()}-data"
+            )
+            snapshot.write()
 
     shown.closed(
         guide = Guide(read="data/#the-release"),
@@ -608,7 +633,18 @@ def repacked(catalog: Catalog, named: str, shown: Screen) -> int:
         FileNotFoundError: When `data/coast/` holds no coastline, naming the
                            task that fetches it.
     """
-    if (release := published(named, shown)) is None:
+    try:
+        tag = Release.chosen_tag(named)
+        if Path(tag).name != tag or tag in {"", ".."}:
+            raise Unseeded(f"invalid release tag {tag!r}")
+    except Unseeded as why:
+        shown.errors.print(
+            Failure(
+                item    = named,
+                problem = f"names no release to seed from, since {why}",
+                remedy  = "gh release list"
+            )
+        )
         return 1
 
     each      = Pack.SWOT_L3_UNSMOOTHED
@@ -619,27 +655,29 @@ def repacked(catalog: Catalog, named: str, shown: Screen) -> int:
     coastline.held()
 
     try:
-        with (
-            shown.waiting("Repacking"),
-            release.unpacked(each, cache) as staged,
-            pool() as cores
-        ):
+        with shown.waiting("Repacking"), ExitStack() as stack, pool() as cores:
+            staged = unpacked(
+                each  = each,
+                root  = cache,
+                stack = stack,
+                tag   = tag
+            )
             directory = subset.unpacked(staged)
             parts     = sorted(directory.glob("*.nc"))
             files     = [*Store.records(directory), *parts]
 
             subset.derive(coastline, cores, parts)
-            rmtree(cache / release.tag, ignore_errors=True)
+            rmtree(cache / tag, ignore_errors=True)
 
             written = each.tar.write_measured(
                 files,
-                directory = cache / release.tag,
+                directory = cache / tag,
                 root      = staged
             )
-    except Unseeded as why:
+    except (Unseeded, ValidationError) as why:
         shown.errors.print(
             Failure(
-                item    = release.tag,
+                item    = tag,
                 link    = documented("reproduce/commands#tidemark-pack"),
                 problem = str(why),
                 remedy  = "gh release list"
@@ -685,7 +723,10 @@ def tarred(
             each.tar: (
                 Packed(
                     fingerprints = {
-                        str(record.directory.relative_to(root)): record.fingerprint
+                        str(record.directory.relative_to(root)): (
+                            Fingerprint.read(record.directory, record.files)
+                            if isinstance(record, Series) else record.fingerprint
+                        )
                         for record in records
                     }
                 ),
@@ -731,3 +772,20 @@ def tarred(
         )
         for tar, held in sorted(grouped.items(), key=lambda item: item[0].cycle or "")
     }
+
+
+def unpacked(each: Pack, root: Path, stack: ExitStack, tag: str) -> Path:
+    """
+    Stages one pack on `stack`. A tag's own snapshot is authoritative.
+    Until a catalog snapshot is available, its original release tars remain
+    usable.
+    """
+    snapshot = SnapshotManifest.resolved(tag)
+    if snapshot is not None:
+        try:
+            return stack.enter_context(snapshot.unpacked(str(each), root))
+        except Unseeded:
+            if SnapshotManifest.at(tag) is not None:
+                raise
+
+    return stack.enter_context(Release.tagged(tag).unpacked(each, root))

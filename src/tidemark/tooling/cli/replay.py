@@ -11,7 +11,102 @@ from subprocess   import CalledProcessError, Popen, run
 from threading    import Event, Thread
 from typing       import Annotated
 
-from tidemark.tooling.repo.replays import Replay, ReplayScope
+from tidemark.sources.storage.atomic     import locked
+from tidemark.sources.storage.exceptions import Unseeded
+from tidemark.tooling.repo.replays       import Replay, ReplayScope
+
+
+def execute(replayed: Replay) -> int:
+    """
+    Keep the same clone, options, receipt, and results through the verdict.
+    """
+    check, only = replayed.checking, replayed.only
+    source, tag = replayed.source, replayed.tag
+    try:
+        replayed.prepare()
+    except Unseeded as error:
+        Console(highlight=False, stderr=True).print(str(error))
+        return 1
+
+    stepping = environ | {
+        "REPLAYED"       : str(replayed.directory),
+        "REPLAYED_CHECK" : "1" if check else "",
+        "REPLAYED_FROM"  : str(source.resolve()) if source is not None else "",
+        "REPLAYED_OCI"   : "1" if replayed.oci else "",
+        "REPLAYED_ONLY"  : str(only) if only is not None else "",
+        "REPLAYED_TAG"   : tag or ""
+    }
+
+    abort = Event()
+    install_err: list[BaseException] = []
+
+    def _run_install():
+
+        try:
+            replayed.install(abort=abort)
+        except BaseException as error:
+            install_err.append(error)
+            abort.set()
+
+    with Popen(["mise", "run", "site:replay:seed"], env=stepping) as seeding:
+        installer = Thread(daemon=True, target=_run_install)
+        installer.start()
+
+        while seeding.poll() is None and installer.is_alive():
+            installer.join(timeout=0.05)
+
+        if install_err and seeding.poll() is None:
+            seeding.terminate()
+            seeding.wait()
+        elif seeding.returncode:
+            abort.set()
+
+        installer.join()
+
+    if install_err:
+        error = install_err[0]
+        if isinstance(error, CalledProcessError):
+            Console(highlight=False, stderr=True).print(
+                f"Replay install failed: {error}"
+            )
+            return 1
+        raise error
+
+    if seeding.returncode:
+        return 1
+
+    for step in ("check", "build", "compare") if replayed.needs_site else ("check",):
+        if run(["mise", "run", f"site:replay:{step}"], env=stepping).returncode:
+            return 1
+
+    named  = tag or "the working tree"
+    failed = replayed.failed
+    try:
+        unfed = replayed.unfed if replayed.needs_site else 0
+    except OSError as error:
+        Console(highlight=False, stderr=True).print(str(error))
+        return 1
+    verdict = (
+        f"Replay of {named} failed: {', '.join(failed)}" if failed
+        else f"Replay of {named} passed every check"
+    )
+    print(
+        f"{verdict}, and {unfed:,} files that differ feed no visual" if unfed
+        else verdict,
+        flush = True
+    )
+    if failed:
+        err = Console(highlight=False, stderr=True)
+        for name, outcome in replayed.failed_checks.items():
+            err.print(f"  {name} ({outcome.command}):")
+            for line in outcome.lines:
+                err.print(f"    {line}")
+
+    if replayed.needs_site:
+        if not (replayed.vacant() if check else replayed.serve()):
+            return EX_TEMPFAIL
+
+    return int(bool(failed))
 
 
 def replay(
@@ -25,6 +120,13 @@ def replay(
             "`site-index.json` when available and checking only that no other "
             "process holds a port the replay serves on."
         )
+    )] = False,
+    oci    : Annotated[bool, Parameter(
+        help = (
+            "Require an OCI snapshot for data. Exit 1 if the snapshot or its layers "
+            "are unavailable. Supply a tag or --from and omit --only site."
+        ),
+        name = "--from-oci"
     )] = False,
     only   : Annotated[ReplayScope | None, Parameter(
         help = (
@@ -81,85 +183,34 @@ def replay(
         ```bash
         tidemark replay --from data/packs --check
         ```
+
+        Require the release's OCI snapshot for data:
+
+        ```bash
+        tidemark replay 1.2.0 --from-oci --check
+        ```
     """
+    if oci and tag is None and source is None:
+        Console(highlight=False, stderr=True).print(
+            "--from-oci replays a tag or a --from staging directory, since a replay "
+            "of the working tree reads the local store"
+        )
+        return 1
+
+    if oci and only is ReplayScope.SITE:
+        Console(highlight=False, stderr=True).print(
+            "--from-oci requires data seeding, which --only site skips"
+        )
+        return 1
+
     replayed = Replay(
         checking = check,
+        oci      = oci,
         only     = only,
         source   = source,
         tag      = tag
     )
-    replayed.prepare()
-    stepping = environ | {
-        "REPLAYED"       : str(replayed.directory),
-        "REPLAYED_CHECK" : "1" if check else "",
-        "REPLAYED_FROM"  : str(source) if source is not None else "",
-        "REPLAYED_ONLY"  : str(only) if only is not None else "",
-        "REPLAYED_TAG"   : tag or ""
-    }
-
-    abort = Event()
-    install_err: list[BaseException] = []
-
-    def _run_install():
-
-        try:
-            replayed.install(abort=abort)
-        except BaseException as error:
-            install_err.append(error)
-            abort.set()
-
-    with Popen(["mise", "run", "site:replay:seed"], env=stepping) as seeding:
-        installer = Thread(daemon=True, target=_run_install)
-        installer.start()
-
-        while seeding.poll() is None and installer.is_alive():
-            installer.join(timeout=0.05)
-
-        if install_err and seeding.poll() is None:
-            seeding.terminate()
-            seeding.wait()
-        elif seeding.returncode:
-            abort.set()
-
-        installer.join()
-
-    if install_err:
-        error = install_err[0]
-        if isinstance(error, CalledProcessError):
-            Console(highlight=False, stderr=True).print(
-                f"Replay install failed: {error}"
-            )
-            return 1
-        raise error
-
-    if seeding.returncode:
-        return 1
-
-    for step in ("check", "build", "compare") if replayed.needs_site else ("check",):
-        if run(["mise", "run", f"site:replay:{step}"], env=stepping).returncode:
-            return 1
-
-    named   = tag or "the working tree"
-    failed  = replayed.failed
-    unfed   = replayed.unfed if replayed.needs_site else 0
-    verdict = (
-        f"Replay of {named} failed: {', '.join(failed)}" if failed
-        else f"Replay of {named} passed every check"
-    )
-    print(
-        f"{verdict}, and {unfed:,} files that differ feed no visual" if unfed
-        else verdict,
-        flush = True
-    )
-    if failed:
-        err = Console(highlight=False, stderr=True)
-        for name, outcome in replayed.failed_checks.items():
-            err.print(f"  {name} ({outcome.command}):")
-            for line in outcome.lines:
-                err.print(f"    {line}")
-
-    if replayed.needs_site:
-        if not (replayed.vacant() if check else replayed.serve()):
-            return EX_TEMPFAIL
-
-    return int(bool(failed))
+    invocation = replayed.directory / ".invocation"
+    invocation.mkdir(exist_ok=True, parents=True)
+    with locked(invocation):
+        return execute(replayed)

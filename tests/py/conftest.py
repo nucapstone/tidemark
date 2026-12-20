@@ -46,7 +46,8 @@ from syrupy.assertion  import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from tempfile      import mkdtemp
 from threading     import Barrier, BrokenBarrierError
-from time_machine  import TimeMachineFixture
+from time          import time_ns
+from time_machine  import TimeMachineFixture, escape_hatch
 from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
@@ -69,18 +70,21 @@ from tidemark.sources.gauges.harmonics    import Harmonics
 from tidemark.sources.services            import pacing
 from tidemark.sources.services.pacing     import Pace
 from tidemark.sources.services.schemas    import Fetched
-from tidemark.sources.storage.oci         import OciPuller, SnapshotManifest
-from tidemark.sources.storage.releases    import Packs, Release
-from tidemark.sources.storage.shipped     import Worktrees
-from tidemark.sources.storage.store       import Pinned, PinnedFiles, Stamps, Store
-from tidemark.sources.storage.tables      import Tables
-from tidemark.sources.swot                import schemas
-from tidemark.sources.swot.aviso          import AvisoPass, DerivedStamps
-from tidemark.sources.swot.origins        import Origins
-from tidemark.sources.swot.samples        import Samples
-from tidemark.sources.swot.schedule       import Schedule
-from tidemark.sources.swot.schemas        import OpendapPass
-from tidemark.tooling.cli                 import fetch
+from tidemark.sources.storage             import store
+from tidemark.sources.storage.oci         import (
+    ArchivedSnapshot, OciPuller, SnapshotCatalog, SnapshotManifest
+)
+from tidemark.sources.storage.releases import Packs, Release
+from tidemark.sources.storage.shipped  import Worktrees
+from tidemark.sources.storage.store    import Pinned, PinnedFiles, Stamps, Store
+from tidemark.sources.storage.tables   import Tables
+from tidemark.sources.swot             import schemas
+from tidemark.sources.swot.aviso       import AvisoPass, DerivedStamps
+from tidemark.sources.swot.origins     import Origins
+from tidemark.sources.swot.samples     import Samples
+from tidemark.sources.swot.schedule    import Schedule
+from tidemark.sources.swot.schemas     import OpendapPass
+from tidemark.tooling.cli              import fetch
 
 pytest_plugins = ["common.isolation"]
 
@@ -563,6 +567,7 @@ def recorded_run(
 
 @fixture
 def released(
+    cataloged   : dict[str, ArchivedSnapshot],
     dated       : None,
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
@@ -573,7 +578,8 @@ def released(
     download` a seed runs through `fp`, letting every other command run, so
     no case reaches GitHub, keeps each download under a cache of the case's
     own inside `tmp_path`, as `unshared` keeps it, and reads no `packs.json`
-    at any tag, as for a release published before a release could span
+    or `snapshot.json` at any tag and no entry of the catalog of archived
+    snapshots, as for a release published before a release could span
     another's files.
 
     Yields:
@@ -637,6 +643,20 @@ def service(monkeypatch: MonkeyPatch) -> Service:
     monkeypatch.setattr(OpendapPass, "connection", staticmethod(lambda: stand_in))
 
     return stand_in
+
+
+@fixture
+def settled_files(monkeypatch: MonkeyPatch):
+    """
+    Advance the stamp clock past the settling interval for newly written
+    files, whose inode change times follow the real clock even when a fetch
+    runs at a fixed date.
+    """
+    def settled() -> int:
+        now = escape_hatch.time.time_ns() if escape_hatch.is_travelling() else time_ns()
+        return now + 2 * Stamps.settling
+
+    monkeypatch.setattr(store, "time_ns", settled)
 
 
 @fixture
@@ -984,6 +1004,26 @@ def withhold(patch: MonkeyPatch, root: Path):
     # `mkdtemp` makes each directory without reading the entries beside it.
     patch.setenv("TIDEMARK_SCRATCH_DIR", mkdtemp(dir=root, prefix="scratch"))
     patch.setenv("HOME", mkdtemp(dir=root, prefix="home"))
+
+
+@fixture
+def cataloged(monkeypatch: MonkeyPatch) -> dict[str, ArchivedSnapshot]:
+    """
+    Answers the catalog of archived snapshots from a mapping the case fills,
+    empty until it does, so a replay or a pack of a historical tag resolves
+    no snapshot the package ships.
+
+    Returns:
+        The mapping, each entry under its tag.
+    """
+    entries: dict[str, ArchivedSnapshot] = {}
+    monkeypatch.setattr(
+        SnapshotCatalog,
+        "shipped",
+        classmethod(lambda cls: SnapshotCatalog(releases=frozendict(entries)))
+    )
+
+    return entries
 
 
 @fixture

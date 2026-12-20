@@ -121,18 +121,26 @@ mise run docs:cite -- --check
 
 ### `tidemark clean`
 
-Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, and `data/runs/`, which holds the record of each run.
+Remove fetched files after confirmation. Keep provided files and run records.
 
 ```console
-tidemark clean
+tidemark clean [OPTIONS]
 ```
 
-It takes no options.
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--yes` | No value | Off | *Confirm cleanup without a terminal prompt* |
 
-Empty `data/` of everything but the files the stakeholder shared by hand and the record of each run, which the task asks to confirm first:
+Review the data directory before removing fetched files. Cleanup skips active generations, unrelated files and linked targets.
 
 ```bash
 mise run data:clean
+```
+
+Confirm cleanup in an unattended run.
+
+```bash
+mise run data:clean -- --yes
 ```
 
 ### `tidemark compare`
@@ -843,6 +851,7 @@ tidemark replay [OPTIONS] [ARGS]
 |---|---|---|---|
 | `TAG` | Text | Optional | *The release to replay, by its tag* |
 | `--check` | No value | Off | *Print the verdict and serve nothing, comparing against `site-index.json` when available and checking only that no other process holds a port the replay serves on* |
+| `--from-oci` | No value | Off | *Require an OCI snapshot for data. Exit 1 if the snapshot or its layers are unavailable. Supply a tag or --from and omit --only site* |
 | `--only` | One of `catalog`, `data`, `schedule`, `site` | Optional | *Restrict the replay to one subset: `schedule`, `catalog`, `site`, or `data`, skipping `site:install` and site build for data-only subsets* |
 | `--from` | A path | Optional | *Replay offline from a local staging directory holding an OCI layout, packed archives, or site artifacts* |
 
@@ -868,6 +877,12 @@ Replay offline from a local staging directory:
 
 ```bash
 tidemark replay --from data/packs --check
+```
+
+Require the release's OCI snapshot for data:
+
+```bash
+tidemark replay 1.2.0 --from-oci --check
 ```
 
 ### `tidemark run`
