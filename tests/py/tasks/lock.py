@@ -1033,6 +1033,24 @@ def test_the_newest_release_is_read_in_the_series_of_the_tool_reported(
     ]
 
 
+@mark.parametrize("status", [param(1, id="no-scripts"), param(2, id="read-error")])
+def test_only_an_empty_search_can_skip_script_audits(
+    audited : Copy,
+    calls   : Calls,
+    placed  : Placer,
+    status  : int
+):
+    """
+    Checks that an empty search continues to the remaining lockfiles, while
+    a search error fails the task.
+    """
+    placed(f"exit {status}\n", "rg")
+
+    assert (checked(audited).returncode == 0) == (status == 1)
+    assert not any("--script" in call for call in calls())
+    assert (INSTALL in calls()) == (status == 1)
+
+
 def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
     audited : Copy,
     calls   : Calls

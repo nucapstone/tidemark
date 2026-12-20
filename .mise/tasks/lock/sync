@@ -5,7 +5,7 @@
 bun install --cwd docs --minimum-release-age="$BUN_RELEASE_AGE" --lockfile-only
 mise lock
 uv lock --no-locked
-while IFS= read -r script; do
+{ rg -l '^# /// script' .mise/tasks || [[ $? == 1 ]]; } | while IFS= read -r script; do
   uv lock --no-locked --script "$script"
-done < <(grep -lr '^# /// script' .mise/tasks)
+done
 git diff --stat .mise/mise.lock ':(glob).mise/tasks/**/*.lock' docs/bun.lock uv.lock
