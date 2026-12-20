@@ -1,31 +1,36 @@
 import type { VNode } from 'vue'
 
-import type { Stop }                                                 from '../../../lib/shared/talk/recording.ts'
-import { CHAPTERS, PEOPLE, PORTRAITS, type Speaker, clock, hueClass } from './stops.ts'
+import type { Stop }                                                            from '../../../lib/shared/talk/recording.ts'
+import { CHAPTERS, PEOPLE, PORTRAITS, type Speaker, clock, hueClass, numbered } from './stops.ts'
 
-/** Crisp minimal SVG icons matching Take 140B. */
-export const IconPlay = (): VNode => (
-  <svg aria-hidden='true' class='tm-talk-ico' viewBox='0 0 16 16'>
-    <path d='M4.5 3.1L12.9 8L4.5 12.9Z' fill='currentColor' />
-  </svg>
-)
-
-export const IconPause = (): VNode => (
-  <svg aria-hidden='true' class='tm-talk-ico' viewBox='0 0 16 16'>
-    <rect fill='currentColor' height='10' rx='1' width='3' x='3.75' y='3' />
-    <rect fill='currentColor' height='10' rx='1' width='3' x='9.25' y='3' />
+/** The normalized arc starts at twelve o'clock and follows the native recording. */
+export const RadialPlayDial = ({ playing, progress }: { playing: boolean, progress: number }): VNode => (
+  <svg aria-hidden='true' fill='none' height='34' viewBox='0 0 36 36' width='34'>
+    <circle class='tm-talk-dial-track' cx='18' cy='18' r='14' stroke-width='1.4' />
+    <path class='tm-talk-dial-ticks' d='M18 1.2V3.4M34.8 18H32.6M18 34.8V32.6M1.2 18H3.4' />
+    <circle
+      cx='18' cy='18' pathLength='1' r='14' stroke='currentColor'
+      stroke-dasharray='1' stroke-dashoffset={1 - progress}
+      stroke-linecap='round' stroke-width='2' transform='rotate(-90 18 18)'
+    />
+    {playing ? (
+      <g fill='currentColor'>
+        <rect height='9.2' rx='0.9' width='2.6' x='13.6' y='13.4' />
+        <rect height='9.2' rx='0.9' width='2.6' x='19.8' y='13.4' />
+      </g>
+    ) : <path class='tm-talk-dial-glyph' d='M15.1 13.1L23.3 18L15.1 22.9Z' />}
   </svg>
 )
 
 export const IconPrev = (): VNode => (
   <svg aria-hidden='true' class='tm-talk-ico' viewBox='0 0 16 16'>
-    <path d='M10 3.5L5.5 8L10 12.5' fill='none' stroke='currentColor' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.7' />
+    <path d='M10.2 3.2L5.4 8L10.2 12.8' fill='none' stroke='currentColor' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6' />
   </svg>
 )
 
 export const IconNext = (): VNode => (
   <svg aria-hidden='true' class='tm-talk-ico' viewBox='0 0 16 16'>
-    <path d='M6 3.5L10.5 8L6 12.5' fill='none' stroke='currentColor' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.7' />
+    <path d='M5.8 3.2L10.6 8L5.8 12.8' fill='none' stroke='currentColor' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6' />
   </svg>
 )
 
@@ -37,7 +42,7 @@ export const IconTranscript = (): VNode => (
 
 export const IconClose = (): VNode => (
   <svg aria-hidden='true' class='tm-talk-ico' viewBox='0 0 16 16'>
-    <path d='M4 4L12 12M12 4L4 12' fill='none' stroke='currentColor' stroke-linecap='round' stroke-width='1.7' />
+    <path d='M4 4L12 12M12 4L4 12' fill='none' stroke='currentColor' stroke-linecap='round' stroke-width='1.6' />
   </svg>
 )
 
@@ -97,8 +102,8 @@ export const SpeakerDot = ({
   )
 }
 
-/** Clickable 1–N beat dots for the active slide. */
-export const BeatDots = ({
+/** Numbered beat vernier for the active slide. */
+export const BeatVernier = ({
   onGo,
   shown
 }: {
@@ -110,15 +115,16 @@ export const BeatDots = ({
     <div aria-label='Slide beats' class='tm-talk-bdots' role='group'>
       {now.beats.map((one, idx) => (
         <button
-          aria-label={`Beat ${idx + 1}: ${one.name}`}
+          aria-label={`Beat ${numbered(idx + 1)}: ${one.name}`}
           aria-pressed={idx === shown.beat}
           class='tm-talk-bdot'
           key={idx}
           onClick={() => { onGo({ beat: idx, slide: shown.slide }) }}
-          title={`${idx + 1} · ${one.name} (${clock(one.globalAt)})`}
+          title={`${numbered(idx + 1)} · ${one.name} (${clock(one.globalAt)})`}
           type='button'
         >
-          {idx + 1}
+          <span aria-hidden='true' class='tm-talk-vernier-mark' />
+          {numbered(idx + 1)}
         </button>
       ))}
     </div>

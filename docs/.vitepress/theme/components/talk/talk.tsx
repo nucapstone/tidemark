@@ -1,21 +1,21 @@
-import { Collapsible }                                     from '@tidemark/kit/controls'
-import { useEventListener }                                from '@vueuse/core'
+import { Collapsible }                                                  from '@tidemark/kit/controls'
+import { useEventListener }                                             from '@vueuse/core'
 import { type Ref, type VNode, defineComponent, onMounted, ref, watch } from 'vue'
 
-import { linked }                     from '../../../lib/shared/site/sheets.ts'
-import { TALK_SHEET }                 from '../../../lib/shared/talk/tracks.ts'
+import { linked }     from '../../../lib/shared/site/sheets.ts'
+import { TALK_SHEET } from '../../../lib/shared/talk/tracks.ts'
 import {
+  IconZoom,
   TranscriptSheet,
   audioElement,
   captionFoot,
-  desktopDeckHead,
-  desktopRail,
-  mobileBar,
-  stageBar,
+  plateHeader,
   stepBeat,
-  stepSlide
+  stepSlide,
+  useLinkedFact
 } from './chrome.tsx'
 import { type Playback, usePlayback } from './playback.ts'
+import { SoundingStaff }              from './rail.tsx'
 import { useStage }                   from './stage.ts'
 import { CHAPTERS, hueClass }         from './stops.ts'
 
@@ -70,9 +70,7 @@ function useTranscriptFocus(
 ): void {
   watch(open, visible => {
     if (!visible) {
-      const buttons = root.value?.querySelectorAll<HTMLButtonElement>('button[aria-controls]')
-      const trigger = buttons && [...buttons].find(button => button.getClientRects().length)
-      trigger?.focus()
+      root.value?.querySelector<HTMLButtonElement>('button[aria-controls]')?.focus()
       return
     }
     const sheet = sheetRef.value
@@ -89,18 +87,22 @@ function stageFigure(frame: Ref<HTMLElement | undefined>, playback: Playback, zo
       <div aria-label='Slide' class={['tm-talk-viewport', zoomed.value && 'tm-talk-zoomed']} onKeydown={pan} role='region' tabindex={zoomed.value ? 0 : undefined}>
         <div class='tm-talk-frame' ref={frame} />
       </div>
-      {stageBar(playback, zoomed)}
+      <button
+        aria-label='Zoom slide'
+        aria-pressed={zoomed.value}
+        class='tm-talk-zbtn tm-talk-zoom'
+        onClick={() => { zoomed.value = !zoomed.value }}
+        title={zoomed.value ? 'Fit slide' : 'Zoom slide'}
+        type='button'
+      >
+        <IconZoom zoomed={zoomed.value} />
+        <span>ZOOM</span>
+      </button>
     </figure>
   )
 }
 
-/**
- * Interactive recorded talk arranged around Take 140B: a left vertical
- * three-lane speaker timeline rail on desktop (`>= 1024px`) and a compact
- * horizontal tape on smaller screens, freeing full height for the wide 16:9
- * stage, annotated spoken caption, interactive fact tokens, and collapsible
- * full-talk transcript sheet.
- */
+/** The recording, synchronized slide, sounding staff, and transcript share one playhead. */
 export const RecordedTalk = defineComponent({
   name: 'RecordedTalk',
 
@@ -114,28 +116,27 @@ export const RecordedTalk = defineComponent({
     const open      = ref(false)
     const fold      = new Collapsible(open)
     const playback  = usePlayback(audio)
+    const selected  = useLinkedFact(playback)
     const toggle    = (): void => { fold.setOpen(!open.value) }
     onMounted(() => { void linked(`/${TALK_SHEET}`) })
     useStage(frame, () => playback.shown.value, playback, audio)
     useTalkKeys(root, playback, toggle)
     useTranscriptFocus(root, sheetRef, open)
     return (): VNode => {
-      const shown    = playback.shown.value
-      const trigger  = fold.trigger as Record<string, unknown>
-      const controls = typeof trigger['aria-controls'] === 'string' ? trigger['aria-controls'] : undefined
+      const shown = playback.shown.value
       return (
         <section aria-label='The recorded talk' class={['tr tm-talk', hueClass(CHAPTERS[shown.slide]!.speaker)]} ref={root}>
           {audioElement(audio)}
           <div {...fold.root} class='tm-talk-root'>
             {playback.error.value && <p role='alert'>{playback.error.value}</p>}
             <div class='tm-talk-instrument'>
-              {mobileBar(playback, scrubbing, open.value, controls, toggle)}
+              <SoundingStaff playback={playback} scrubbing={scrubbing} vertical={false} />
+              <SoundingStaff playback={playback} scrubbing={scrubbing} vertical />
               <div class='tm-talk-deck'>
-                {desktopDeckHead(playback)}
-                {desktopRail(playback, scrubbing)}
+                {plateHeader(playback, selected)}
                 {stageFigure(frame, playback, zoomed)}
+                {captionFoot(playback, selected, audio, fold, open.value)}
               </div>
-              {captionFoot(playback, audio, fold, open.value)}
             </div>
             <TranscriptSheet
               contentProps={fold.content(true)}

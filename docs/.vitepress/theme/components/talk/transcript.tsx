@@ -64,9 +64,10 @@ export const TranscriptSheet = ({
     {open && (
       <>
         <div class='tm-talk-sheet-head'>
-          <span class='tm-talk-mono'>{`TRANSCRIPT · ${CHAPTERS.length} · ${clock(DURATION)}`}</span>
-          <button aria-label='Close transcript' class='tm-talk-ibtn' onClick={onClose} title='Close (T)' type='button'>
+          <span class='tm-talk-mono'>{`TRANSCRIPT · ${CHAPTERS.length} SLIDES · ${clock(DURATION)}`}</span>
+          <button aria-label='Close transcript' class='tm-talk-tbtn' onClick={onClose} title='Close (T)' type='button'>
             <IconClose />
+            <span>CLOSE</span>
           </button>
         </div>
         <TranscriptGrid onSeek={onSeek} slide={slide} spoken={spoken} />

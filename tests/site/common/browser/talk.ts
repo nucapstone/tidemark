@@ -1,11 +1,12 @@
 import path from 'node:path'
 
+import { AxeBuilder }                      from '@axe-core/playwright'
 import { type Locator, type Page, expect } from '@playwright/test'
 
-import { docsDir }   from '../../../../docs/.vitepress/lib/shared/site/paths.ts'
-import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { heldIn }    from '../../../../docs/.vitepress/lib/shared/talk/recording.ts'
-import { FOLDER }    from '../../../../docs/.vitepress/lib/shared/talk/tracks.ts'
+import { docsDir }        from '../../../../docs/.vitepress/lib/shared/site/paths.ts'
+import { RECORDING }      from '../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { heldIn }         from '../../../../docs/.vitepress/lib/shared/talk/recording.ts'
+import { FOLDER, TRACKS } from '../../../../docs/.vitepress/lib/shared/talk/tracks.ts'
 
 export const FILE = path.join(docsDir(import.meta.url), '.vitepress/dist', FOLDER, RECORDING.file)
 
@@ -22,7 +23,7 @@ export async function loaded(page: Page): Promise<void> {
 }
 
 /** Returns the visible timeline container selector for `width`. */
-export const timelineScope = (width: number): string => width >= 1024 ? '.tm-talk-rail' : '.tm-talk-mbar'
+export const timelineScope = (width: number): string => width >= 1280 ? '.tm-talk-vfield' : '.tm-talk-tfield'
 
 /** Picks a slide block from whichever timeline rail/tape is visible at the current width. */
 export async function chosen(page: Page, slide: number, width: number): Promise<void> {
@@ -80,12 +81,10 @@ export async function chapterTargets(blocks: Locator): Promise<void> {
   await beatMarkers(blocks)
   const targets = await blocks.evaluateAll(buttons => buttons.map(button => {
     const { bottom, height, left, right, top, width } = button.getBoundingClientRect()
-    const label = button.querySelector('.tm-talk-tbn, .tm-talk-vbn')!
-    return { bottom, height, left, number: label.textContent, right, top, visible: label.getBoundingClientRect().width > 0, width }
+    return { bottom, height, left, name: button.getAttribute('aria-label'), right, top, width }
   }))
   for (const [index, target] of targets.entries()) {
-    expect(target.visible).toBe(true)
-    expect(target.number).toBe(String(index + 1).padStart(2, '0'))
+    expect(target.name).toMatch(new RegExp(`^Slide ${String(index + 1).padStart(2, '0')}:`, 'u'))
     expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(24)
     const overlaps = targets.slice(index + 1).filter(other =>
       target.left < other.right && target.right > other.left && target.top < other.bottom && target.bottom > other.top)
@@ -98,32 +97,48 @@ export async function railBeat(page: Page): Promise<void> {
   const at     = RECORDING.slides[2]![1]!
   const rail   = page.locator('.tm-talk-tfield:visible, .tm-talk-vfield:visible')
   const slider = rail.getByRole('slider')
+  await expect(slider.locator('img')).toHaveCSS('width', '24px')
+  await expect(slider.locator('img')).toHaveCSS('height', '24px')
   await slider.focus()
   await seekKey(page, ']', RECORDING.slides[1]![0]!)
   await seekKey(page, ']', RECORDING.slides[2]![0]!)
   await seekKey(page, '2', at)
   await expect(slider).toHaveAttribute('aria-valuenow', String(at))
-  await expect(rail.locator('[aria-current] :is(.tm-talk-tbn, .tm-talk-vbn)')).toHaveText('03')
+  await expect(rail.locator('[aria-current]')).toHaveAccessibleName(/^Slide 03:/u)
+  await expect(page.locator('.tm-talk-counter')).toContainText('PLATE 03 / 13')
+  const indices = page.locator('.tm-talk-index-step:visible')
+  const verticalRail = await slider.getAttribute('aria-orientation') === 'vertical'
+  const numbers = RECORDING.slides.map((_, index) => String(index + 1).padStart(2, '0'))
+  await expect(indices).toHaveText(verticalRail ? numbers : numbers.filter((_, index) => index % 3 === 0))
+  await expect(page.locator('.tm-talk-mark:visible')).toHaveText(['0:00', '2:30', '5:00', '7:30', '9:59'])
   await expect(rail.locator('.tm-talk-ttick-on, .tm-talk-vtick-on')).toBeVisible()
   await expect.poll(() => rail.evaluate((field, fraction) => {
     const vertical = field.classList.contains('tm-talk-vfield')
     const start    = vertical ? 'top' : 'left'
-    const end      = vertical ? 'bottom' : 'right'
     const size     = vertical ? 'height' : 'width'
     const bounds   = field.getBoundingClientRect()
     const head     = field.querySelector('[role="slider"]')!.getBoundingClientRect()
     const tick     = field.querySelector('.tm-talk-ttick-on, .tm-talk-vtick-on')!.getBoundingClientRect()
-    const button   = field.querySelector('[aria-current]')!
-    const target   = button.getBoundingClientRect()
-    const label    = button.querySelector('.tm-talk-tbn, .tm-talk-vbn')!.getBoundingClientRect()
+    const portrait = field.querySelector('img')!.getBoundingClientRect()
+    const marks    = field.querySelector('[aria-current] > span')!.getBoundingClientRect()
+    const cross    = vertical ? 'left' : 'top'
+    const breadth  = vertical ? 'width' : 'height'
+    const labels   = [...field.nextElementSibling!.querySelectorAll('button')].map(button => ({
+      label  : button.querySelector('span')!.getBoundingClientRect(),
+      target : button.getBoundingClientRect()
+    }))
     const center   = head[start] + head[size] / 2
     return {
       aligned : Math.abs(tick[start] + tick[size] / 2 - center) < 1,
-      clear   : label[end] <= Math.min(head[start], tick[start]) || label[start] >= Math.max(head[end], tick[end]),
-      inside  : label[size] > 0 && label[start] >= target[start] && label[end] <= target[end],
+      clear   : labels.every(({ label }) => vertical
+        ? label.left >= Math.max(head.right, tick.right, portrait.right)
+        : label.top >= Math.max(head.bottom, tick.bottom, portrait.bottom)),
+      inside  : labels.every(({ label, target }) => label.width > 0 && label.left >= target.left && label.right <= target.right
+        && label.top >= target.top && label.bottom <= target.bottom && Math.min(target.width, target.height) >= 24),
+      onLane  : Math.abs(portrait[cross] + portrait[breadth] / 2 - marks[cross] - marks[breadth] / 2) < 1,
       onTime  : Math.abs(center - bounds[start] - bounds[size] * fraction) < 1
     }
-  }, at / RECORDING.duration)).toEqual({ aligned: true, clear: true, inside: true, onTime: true })
+  }, at / RECORDING.duration)).toEqual({ aligned: true, clear: true, inside: true, onLane: true, onTime: true })
 }
 
 /** Zoom hands the arrows to the slide immediately and returns focus when the slide fits. */
@@ -161,7 +176,7 @@ export async function tapeEdges(page: Page): Promise<void> {
 
 /** Drag past the lane but halfway along the original time axis. */
 export async function dragOutside(page: Page, chapter: Locator, width: number): Promise<void> {
-  const field = page.locator(timelineScope(width)).locator('[role="group"]')
+  const field = page.locator(timelineScope(width))
   // Let late web fonts settle before taking the same geometry snapshot as the player.
   await page.evaluate(async () => { await document.fonts.ready })
   // Firefox reports off-window pointer moves as (0, -85). Keep the full drag on screen.
@@ -169,7 +184,63 @@ export async function dragOutside(page: Page, chapter: Locator, width: number): 
   await chapter.hover()
   const box = (await field.boundingBox())!
   await page.mouse.down()
-  const x = width < 1024 ? box.x + box.width / 2 : box.x + box.width + 15
-  const y = width < 1024 ? box.y + box.height + 15 : box.y + box.height / 2
+  const x = width < 1280 ? box.x + box.width / 2 : box.x + box.width + 15
+  const y = width < 1280 ? box.y + box.height + 15 : box.y + box.height / 2
   await page.mouse.move(x, y, { steps: 8 })
+}
+
+/** Inspect the live third beat of the method slide in both page themes. */
+export async function datumChain(page: Page, width: number, scheme: 'dark' | 'light'): Promise<void> {
+  await page.locator('html').evaluate((html, dark) => html.classList.toggle('dark', dark), scheme === 'dark')
+  await page.getByRole('button', { name: /^Jump to slide 07:/u }).click()
+  await expect(page.locator('audio')).toHaveJSProperty('seeking', false)
+  await page.keyboard.press('3')
+  await expect(page.locator('.tm-talk-counter')).toHaveText('PLATE 07 / 13 · PART II · THE METHOD')
+  await expect(page.locator('.tm-talk-stage-head .tm-talk-mono')).toHaveText('BEAT 03 / 05')
+  await expect(page.locator('.tm-talk-fkey')).toHaveText(['DATUM', 'CHAIN', 'VARIABLE'])
+  const chain = page.locator('.tm-talk-fact').nth(1)
+  const token = page.locator('.tm-talk-caption').getByText("geoid's height", { exact: true })
+  await token.hover()
+  await expect(chain).toHaveClass(/tm-talk-fact-on/u)
+  await token.press('Enter')
+  await expect(chain).toHaveAttribute('aria-pressed', 'true')
+  const facts = (await page.locator('.tm-talk-facts').boundingBox())!
+  const voice = (await page.locator('.tm-talk-voice').boundingBox())!
+  if (width < 768) expect(voice.y + voice.height).toBeLessThanOrEqual(facts.y)
+  if (width >= 1280) expect(facts.y + facts.height).toBeLessThanOrEqual(voice.y)
+  const leader = await chain.evaluate(button => {
+    const line = getComputedStyle(button, '::before')
+    return { content: line.content, style: line.borderLeftStyle, width: Number(line.borderLeftWidth.replace('px', '')) }
+  })
+  if (width >= 1280) {
+    expect(leader.content).not.toBe('none')
+    expect(leader.style).toBe('dotted')
+    expect(leader.width).toBeGreaterThan(0)
+  } else {
+    expect(leader.content).toBe('none')
+    expect(leader.width).toBe(0)
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze()
+  expect(violations.map(rule => rule.id)).toEqual([])
+}
+
+/** Both text tracks and the recording use the page's own origin. */
+export async function recordingTracks(page: Page, baseURL: string): Promise<void> {
+  const audio = page.locator('audio')
+  await expect(audio.locator('source')).toHaveAttribute('type', 'audio/webm')
+  const [src, captions, chapters] = await audio.evaluate(player => [
+    player.querySelector('source')!.src,
+    ...[...player.querySelectorAll('track')].map(track => track.src)
+  ])
+  for (const address of [src, captions, chapters]) {
+    expect(new URL(address!).origin).toBe(new URL(baseURL).origin)
+  }
+  expect(src).toContain(`/${FOLDER}/${RECORDING.file}`)
+  expect(captions).toContain(TRACKS.captions)
+  expect(chapters).toContain(TRACKS.chapters)
+  const transcript = await page.request.get(captions!)
+  const headings   = await page.request.get(chapters!)
+  expect((await transcript.text()).match(/-->/gu)).toHaveLength(RECORDING.lines.length)
+  expect((await headings.text()).match(/-->/gu)).toHaveLength(13)
 }

@@ -1,21 +1,13 @@
-/* Talk page layout: cohesive instrument housing a flush vertical 3-lane speaker timeline rail on
-   desktop (>= 1024px) and a speaker-identified horizontal tape on phone/tablet (< 1024px), a full-width
-   16:9 stage with zero top clipping, unified transport and beat navigation, annotated captions with
-   resolved speaker/fact accents, and a collapsible full-talk transcript sheet. */
-
-/* ============================================================================
- * Talk Page Framing: Above-the-Fold Prominence, Wide Stage & Sidebar Continuity
- * ============================================================================ */
 .Layout:has(.tm-talk) .VPDoc {
-  padding        : var(--tm-space-12) var(--tm-space-12) var(--tm-space-48);
+  padding : var(--tm-space-12) var(--tm-space-12) var(--tm-space-48);
 }
 
 .Layout:has(.tm-talk) .vp-doc > div > :is(h1, h2, h3, p, ul, ol, .tm-scrolled) {
-  max-width: var(--tm-space-736);
+  max-width : var(--tm-space-736);
 }
 
 .Layout:has(.tm-talk) .VPDocFooter {
-  max-width: var(--tm-space-736);
+  max-width : var(--tm-space-736);
 }
 
 .Layout:has(.tm-talk) .vp-doc h1 {
@@ -78,23 +70,20 @@
   }
 
   .Layout:has(.tm-talk) .VPDoc {
-    padding: var(--tm-space-10) var(--tm-space-24) var(--tm-space-48);
+    padding : var(--tm-space-10) var(--tm-space-24) var(--tm-space-48);
   }
 
   .Layout:has(.tm-talk) .VPDoc .content {
-    padding: 0 var(--tm-space-12) var(--tm-space-64);
+    padding : 0 var(--tm-space-12) var(--tm-space-64);
   }
 }
 
 @media (width >= 90rem) {
   .Layout:has(.tm-talk) .VPContent.has-sidebar {
-    padding-inline-end: var(--tm-space-32);
+    padding-inline-end : var(--tm-space-32);
   }
 }
 
-/* ============================================================================
- * Talk Player Tokens & Root
- * ============================================================================ */
 .tm-talk {
   --tm-talk-metric   : light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale));
   --tm-talk-datum    : light-dark(color-mix(in srgb, var(--tm-seacaller) 66%, var(--tm-dark)), var(--tm-seacaller-lift));
@@ -129,7 +118,7 @@
 }
 
 .tm-talk-audio {
-  display: none;
+  display : none;
 }
 
 .tm-talk-root {
@@ -140,11 +129,18 @@
 }
 
 .tm-talk-instrument {
-  display       : grid;
-  min-width     : 0;
-  border        : var(--tm-stroke-1) solid var(--tm-rule);
-  border-radius : var(--tm-radius-12);
-  background    : var(--tm-raised);
+  display               : grid;
+  grid-template-columns : minmax(0, 1fr);
+  background            : transparent;
+  position              : relative;
+}
+
+.tm-talk-instrument::before {
+  content    : '';
+  position   : absolute;
+  width      : var(--tm-space-176);
+  height     : var(--tm-space-1);
+  background : color-mix(in srgb, var(--tm-talk-hue-text) var(--tm-share-55), transparent);
 }
 
 .vp-doc .tm-talk p,
@@ -163,6 +159,7 @@
   color : inherit;
 }
 
+.tm-talk-line:has(.tm-talk-line-seek:focus-visible),
 .tm-talk button:focus-visible,
 .tm-talk [tabindex]:focus-visible {
   outline        : var(--tm-stroke-2) solid var(--tm-link);
@@ -195,14 +192,11 @@
   .tm-talk *,
   .tm-talk *::before,
   .tm-talk *::after {
-    transition-duration : var(--tm-time-hover) !important;
-    animation-duration  : var(--tm-time-hover) !important;
+    transition-duration : initial !important;
+    animation-duration  : initial !important;
   }
 }
 
-/* ============================================================================
- * Shared Minimal Primitives (Tracked Uppercase Mono, Icons, Portraits, Dots)
- * ============================================================================ */
 .tm-talk-ico {
   width   : var(--tm-space-14);
   height  : var(--tm-space-14);
@@ -210,10 +204,11 @@
   flex    : none;
 }
 
+.tm-talk-counter,
 .tm-talk-mono {
   font-family          : var(--vp-font-family-mono);
-  font-size            : var(--tm-text-11);
-  font-weight          : var(--tm-weight-500);
+  font-size            : var(--tm-text-10\.5);
+  font-weight          : var(--tm-weight-600);
   line-height          : var(--tm-leading-1);
   letter-spacing       : var(--tm-tracking-0\.08);
   text-transform       : uppercase;
@@ -232,25 +227,6 @@
   font-variant-numeric : tabular-nums;
   color                : var(--tm-talk-hue-text);
   white-space          : nowrap;
-}
-
-.tm-talk-counter {
-  display              : inline-flex;
-  align-items          : center;
-  padding              : var(--tm-space-4) var(--tm-space-8);
-  border               : var(--tm-stroke-1) solid color-mix(in srgb, var(--tm-talk-hue-text) var(--tm-share-45), var(--tm-rule));
-  border-radius        : var(--tm-radius-pill);
-  background           : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-16), var(--tm-page));
-  color                : var(--tm-talk-hue-text);
-  font-family          : var(--vp-font-family-mono);
-  font-size            : var(--tm-text-11);
-  font-weight          : var(--tm-weight-700);
-  line-height          : var(--tm-leading-1);
-  letter-spacing       : var(--tm-tracking-0\.08);
-  text-transform       : uppercase;
-  font-variant-numeric : tabular-nums;
-  white-space          : nowrap;
-  flex                 : none;
 }
 
 .tm-talk-sp {
@@ -280,69 +256,15 @@
   height : var(--tm-space-24);
 }
 
-/* Play pill (mobile bar) and circular play button (desktop unified bar) */
-.tm-talk .tm-talk-play {
-  display              : inline-flex;
-  align-items          : center;
-  justify-content      : center;
-  gap                  : var(--tm-space-5);
-  height               : var(--tm-space-30);
-  padding              : 0 var(--tm-space-10) 0 var(--tm-space-8);
-  border               : 0;
-  border-radius        : var(--tm-radius-pill);
-  background           : var(--tm-talk-hue-text);
-  color                : var(--tm-page);
-  font-family          : var(--vp-font-family-mono);
-  font-size            : var(--tm-text-11);
-  font-weight          : var(--tm-weight-700);
-  line-height          : var(--tm-leading-1);
-  letter-spacing       : var(--tm-tracking-0\.06);
-  text-transform       : uppercase;
-  font-variant-numeric : tabular-nums;
-  white-space          : nowrap;
-  cursor               : pointer;
-  transition           : filter var(--tm-time-hover) var(--tm-glide), transform var(--tm-time-hover) var(--tm-glide);
-}
-
-.tm-talk-play-dur {
-  font-weight : var(--tm-weight-500);
-}
-
-.tm-talk .tm-talk-play-sq {
-  display       : inline-grid;
-  place-items   : center;
-  width         : var(--tm-space-32);
-  height        : var(--tm-space-32);
-  padding       : 0;
-  border        : 0;
-  border-radius : var(--tm-radius-pill);
-  background    : var(--tm-talk-hue-text);
-  color         : var(--tm-page);
-  cursor        : pointer;
-  flex          : none;
-  transition    : filter var(--tm-time-hover) var(--tm-glide), transform var(--tm-time-hover) var(--tm-glide);
-}
-
-.tm-talk .tm-talk-play:hover,
-.tm-talk .tm-talk-play-sq:hover {
-  filter: brightness(1.08);
-}
-
-.tm-talk .tm-talk-play:active,
-.tm-talk .tm-talk-play-sq:active {
-  transform: scale(0.96);
-}
-
-/* Crisp icon buttons and labeled utility buttons (TRANSCRIPT, ZOOM) */
 .tm-talk .tm-talk-ibtn {
   display       : inline-grid;
   place-items   : center;
   width         : var(--tm-space-30);
   height        : var(--tm-space-30);
   padding       : 0;
-  border        : var(--tm-stroke-1) solid color-mix(in srgb, var(--tm-ink) var(--tm-share-22), var(--tm-rule));
-  border-radius : var(--tm-radius-6);
-  background    : var(--tm-page);
+  border        : 0;
+  border-radius : var(--tm-radius-pill);
+  background    : transparent;
   color         : var(--tm-ink);
   cursor        : pointer;
   flex          : none;
@@ -355,31 +277,31 @@
 .tm-talk .tm-talk-ibtn-sm {
   width         : var(--tm-space-28);
   height        : var(--tm-space-28);
-  border-radius : var(--tm-radius-6);
+  border-radius : var(--tm-radius-pill);
 }
 
 .tm-talk .tm-talk-tbtn,
 .tm-talk .tm-talk-zbtn {
-  display              : inline-flex;
-  align-items          : center;
-  justify-content      : center;
-  gap                  : var(--tm-space-5);
-  height               : var(--tm-space-30);
-  padding              : 0 var(--tm-space-10);
-  border               : var(--tm-stroke-1) solid color-mix(in srgb, var(--tm-ink) var(--tm-share-22), var(--tm-rule));
-  border-radius        : var(--tm-radius-6);
-  background           : var(--tm-page);
-  color                : var(--tm-ink);
-  font-family          : var(--vp-font-family-mono);
-  font-size            : var(--tm-text-10\.5);
-  font-weight          : var(--tm-weight-600);
-  line-height          : var(--tm-leading-1);
-  letter-spacing       : var(--tm-tracking-0\.08);
-  text-transform       : uppercase;
-  white-space          : nowrap;
-  cursor               : pointer;
-  flex                 : none;
-  transition           :
+  display         : inline-flex;
+  align-items     : center;
+  justify-content : center;
+  gap             : var(--tm-space-5);
+  height          : var(--tm-space-30);
+  padding         : 0 var(--tm-space-10);
+  border          : var(--tm-stroke-1) solid color-mix(in srgb, var(--tm-ink) var(--tm-share-22), var(--tm-rule));
+  border-radius   : var(--tm-radius-pill);
+  background      : var(--tm-page);
+  color           : var(--tm-ink);
+  font-family     : var(--vp-font-family-mono);
+  font-size       : var(--tm-text-10\.5);
+  font-weight     : var(--tm-weight-600);
+  line-height     : var(--tm-leading-1);
+  letter-spacing  : var(--tm-tracking-0\.08);
+  text-transform  : uppercase;
+  white-space     : nowrap;
+  cursor          : pointer;
+  flex            : none;
+  transition      :
     border-color var(--tm-time-hover) var(--tm-glide),
     color var(--tm-time-hover) var(--tm-glide),
     background-color var(--tm-time-hover) var(--tm-glide);
@@ -411,58 +333,14 @@
   cursor       : default;
 }
 
-/* Compact next-slide chip (axis-aware arrow: ↓ on desktop, → on mobile) */
-.tm-talk .tm-talk-next-chip {
-  display       : inline-flex;
-  align-items   : center;
-  gap           : var(--tm-space-5);
-  height        : var(--tm-space-28);
-  padding       : 0 var(--tm-space-9);
-  border        : var(--tm-stroke-1) solid color-mix(in srgb, var(--tm-talk-hue-text) var(--tm-share-45), var(--tm-rule));
-  border-radius : var(--tm-radius-pill);
-  background    : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-16), var(--tm-page));
-  color         : var(--tm-ink);
-  cursor        : pointer;
-  white-space   : nowrap;
-  max-width     : 100%;
-  flex          : none;
-  transition    : background-color var(--tm-time-hover) var(--tm-glide), transform var(--tm-time-hover) var(--tm-glide);
-}
-
-.tm-talk .tm-talk-next-chip:hover {
-  background   : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-26), var(--tm-page));
-  border-color : var(--tm-talk-hue-text);
-}
-
-.tm-talk-ndot {
-  width         : var(--tm-space-6);
-  height        : var(--tm-space-6);
-  border-radius : var(--tm-radius-pill);
-  background    : var(--tm-talk-hue-text);
-  flex          : none;
-}
-
-.tm-talk-narr {
-  font-family : var(--vp-font-family-mono);
-  font-size   : var(--tm-text-11);
-  color       : var(--tm-talk-hue-text);
-  line-height : var(--tm-leading-1);
-}
-
-.tm-talk-narr-v {
-  display: none;
-}
-
-.tm-talk-narr-h {
-  display: inline;
-}
-
 /* Compact copy-link control & manual fallback */
 .tm-talk-share {
   display     : inline-flex;
   align-items : center;
   gap         : var(--tm-space-6);
   min-width   : 0;
+  max-width   : 100%;
+  flex-wrap   : wrap;
 }
 
 .tm-talk-manual {
@@ -477,319 +355,121 @@
   font-size     : var(--tm-text-11);
 }
 
-/* Clickable 1-N beat dots */
-.tm-talk-bdots {
-  display     : inline-flex;
-  align-items : center;
-  gap         : var(--tm-space-5);
-  flex        : none;
+.tm-talk-staff {
+  display      : grid;
+  gap          : var(--tm-space-6);
+  padding      : var(--tm-space-8) 0;
+  border-block : var(--tm-space-1) solid var(--tm-rule);
 }
 
-.tm-talk .tm-talk-bdot {
-  display              : inline-grid;
-  place-items          : center;
-  min-width            : var(--tm-space-28);
-  height               : var(--tm-space-28);
-  padding              : 0;
-  border               : var(--tm-stroke-1) solid color-mix(in srgb, var(--tm-ink) var(--tm-share-26), var(--tm-rule));
-  border-radius        : var(--tm-radius-pill);
-  background           : var(--tm-page);
-  color                : var(--tm-ink);
-  font-family          : var(--vp-font-family-mono);
-  font-size            : var(--tm-text-11);
-  font-weight          : var(--tm-weight-600);
-  line-height          : var(--tm-leading-1);
-  letter-spacing       : var(--tm-tracking-0\.04);
-  text-transform       : uppercase;
-  font-variant-numeric : tabular-nums;
-  cursor               : pointer;
-  flex                 : none;
-  transition           :
-    border-color var(--tm-time-hover) var(--tm-glide),
-    background-color var(--tm-time-hover) var(--tm-glide),
-    color var(--tm-time-hover) var(--tm-glide);
+.tm-talk-rail,
+.tm-talk-tape .tm-talk-sl {
+  display : none;
 }
 
-.tm-talk .tm-talk-bdot:hover {
-  border-color : var(--tm-talk-hue-text);
-  background   : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-16), var(--tm-page));
-  color        : var(--tm-ink);
+.tm-talk-heads,
+.tm-talk-faces {
+  display         : flex;
+  align-items     : center;
+  justify-content : space-between;
+  gap             : var(--tm-space-8);
 }
 
-.tm-talk .tm-talk-bdot[aria-pressed='true'] {
-  border-color : var(--tm-talk-hue-text);
-  background   : var(--tm-talk-hue-text);
-  color        : var(--tm-page);
-  font-weight  : var(--tm-weight-700);
-}
-
-/* ============================================================================
- * Inline Annotated Caption Tokens + Cross-Highlighting Bridge
- * ============================================================================ */
-.tm-talk-line {
-  cursor        : pointer;
-  border-radius : var(--tm-radius-3);
-}
-
-.tm-talk-line:hover,
-.tm-talk-line[aria-current] {
-  background: color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-12), transparent);
-}
-
-.tm-talk-line[aria-current] {
-  box-shadow: 0 var(--tm-stroke-1) var(--tm-talk-hue-text);
-}
-
-/* Mix against the player surface so the current line's tint cannot lower contrast. */
-.tm-talk .tm-talk-tok {
-  background                   : color-mix(in srgb, currentColor var(--tm-share-12), var(--tm-raised));
-  font-weight                  : var(--tm-weight-700);
-  border-radius                : var(--tm-radius-4);
-  padding                      : 0 var(--tm-space-2);
-  -webkit-box-decoration-break : clone;
-  box-decoration-break         : clone;
-  transition                   :
-    background-color var(--tm-time-hover) var(--tm-glide),
-    box-shadow var(--tm-time-hover) var(--tm-glide);
-}
-
-.tm-talk .tm-talk-tok-tight {
-  padding-inline-end: var(--tm-space-0\.5);
-}
-
-.tm-talk .tm-talk-tok-metric {
-  color                : var(--tm-talk-metric);
-  font-variant-numeric : tabular-nums;
-}
-
-.tm-talk .tm-talk-tok-datum {
-  color : var(--tm-talk-datum);
-}
-
-.tm-talk .tm-talk-tok-place {
-  color      : var(--tm-talk-place);
-  background : color-mix(in srgb, currentColor var(--tm-share-14), var(--tm-raised));
-}
-
-.tm-talk .tm-talk-tok-emma {
-  color : var(--tm-talk-emma);
-}
-
-.tm-talk .tm-talk-tok-kaylee {
-  color : var(--tm-talk-kaylee);
-}
-
-.tm-talk .tm-talk-tok-james {
-  color : var(--tm-talk-james);
-}
-
-.tm-talk :is(.tm-talk-tok-team, .tm-talk-tok-key):not(.tm-talk-highlight) {
-  color                     : var(--tm-ink);
-  background                : transparent;
-  text-decoration           : underline;
-  text-decoration-color     : color-mix(in srgb, var(--tm-ink) var(--tm-share-55), transparent);
-  text-decoration-thickness : var(--tm-stroke-1\.5);
-  text-underline-offset     : var(--tm-space-3);
-}
-
-.tm-talk .tm-talk-highlight {
-  box-shadow                : var(--tm-rim);
-  text-decoration           : underline;
-  text-decoration-color     : currentColor;
-  text-decoration-thickness : var(--tm-stroke-2);
-  text-underline-offset     : var(--tm-space-3);
-}
-
-/* ============================================================================
- * Interactive Fact Chips (Speaker Hues Reserved for Speakers; Tri-Dot for TEAM)
- * ============================================================================ */
-.tm-talk-facts {
-  display   : flex;
-  flex-wrap : wrap;
-  gap       : var(--tm-space-6) var(--tm-space-12);
-  min-width : 0;
-}
-
-.tm-talk .tm-talk-fact {
-  --tm-fk       : var(--tm-talk-hue-text);
-  display       : inline-flex;
-  align-items   : center;
-  gap           : var(--tm-space-6);
-  padding       : var(--tm-space-3) var(--tm-space-8) var(--tm-space-3) var(--tm-space-6);
-  margin        : 0;
-  border        : var(--tm-stroke-1) solid transparent;
-  border-radius : var(--tm-radius-6);
-  background    : color-mix(in srgb, var(--tm-fk) var(--tm-share-6), transparent);
-  text-align    : left;
-  cursor        : pointer;
-  min-width     : 0;
-  transition    :
-    background-color var(--tm-time-hover) var(--tm-glide),
-    border-color var(--tm-time-hover) var(--tm-glide);
-}
-
-.tm-talk .tm-talk-fk-metric { --tm-fk: var(--tm-talk-metric); }
-.tm-talk .tm-talk-fk-datum  { --tm-fk: var(--tm-talk-datum); }
-.tm-talk .tm-talk-fk-place  { --tm-fk: var(--tm-talk-place); }
-.tm-talk .tm-talk-fk-emma   { --tm-fk: var(--tm-talk-emma); }
-.tm-talk .tm-talk-fk-kaylee { --tm-fk: var(--tm-talk-kaylee); }
-.tm-talk .tm-talk-fk-james  { --tm-fk: var(--tm-talk-james); }
-.tm-talk .tm-talk-fk-team   { --tm-fk: var(--tm-talk-team); }
-.tm-talk .tm-talk-fk-key    { --tm-fk: var(--tm-talk-key); }
-
-.tm-talk .tm-talk-fact:hover {
-  background   : color-mix(in srgb, var(--tm-fk) var(--tm-share-12), transparent);
-  border-color : color-mix(in srgb, var(--tm-fk) var(--tm-share-35), transparent);
-}
-
-.tm-talk .tm-talk-fact-on {
-  background   : color-mix(in srgb, var(--tm-fk) var(--tm-share-18), transparent);
-  border-color : var(--tm-fk);
-}
-
-.tm-talk-fk-datum.tm-talk-fact-on .tm-talk-fkey {
-  color : light-dark(var(--tm-fk), color-mix(in srgb, var(--tm-fk), var(--tm-ink) var(--tm-share-15)));
-}
-
-.tm-talk-fdot {
-  width         : var(--tm-space-6);
-  height        : var(--tm-space-6);
+.tm-talk .tm-talk-face {
+  display       : grid;
+  place-items   : center;
   border-radius : var(--tm-radius-pill);
-  background    : var(--tm-fk);
-  flex          : none;
+  width         : var(--tm-space-26);
+  height        : var(--tm-space-26);
 }
 
-.tm-talk-fdot-tri {
-  display     : inline-flex;
-  align-items : center;
-  gap         : var(--tm-space-2);
-  flex        : none;
+.tm-talk-face[aria-pressed='true'] .tm-talk-sp-img,
+.tm-talk .tm-talk-medallion {
+  box-shadow : 0 0 0 var(--tm-space-3) color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-26), transparent);
 }
 
-.tm-talk-fdot-s {
-  width         : var(--tm-space-5);
-  height        : var(--tm-space-5);
-  border-radius : var(--tm-radius-pill);
-  background    : var(--tm-talk-hue-text);
-  flex          : none;
-}
-
-.tm-talk-fkey {
-  font-family    : var(--vp-font-family-mono);
-  font-size      : var(--tm-text-10);
-  font-weight    : var(--tm-weight-700);
-  line-height    : var(--tm-leading-1\.1);
-  letter-spacing : var(--tm-tracking-0\.08);
-  text-transform : uppercase;
-  color          : var(--tm-fk);
-  white-space    : nowrap;
-  flex           : none;
-}
-
-.tm-talk-fval {
-  font-family : var(--vp-font-family-base);
-  font-size   : var(--tm-text-12\.5);
-  font-weight : var(--tm-weight-500);
-  line-height : var(--tm-leading-1\.3);
-  color       : var(--tm-ink);
-  min-width   : 0;
-}
-
-/* ============================================================================
- * Horizontal 3-Lane Speaker Time Tape (Phone & Tablet < 1024px)
- * ============================================================================ */
-.tm-talk-tape {
-  --tm-lane             : var(--tm-space-26);
-  --tm-gap              : var(--tm-space-4);
+.tm-talk-scale {
   display               : grid;
-  grid-template-columns : auto minmax(0, 1fr);
-  align-items           : center;
-  gap                   : var(--tm-space-10);
-  min-width             : 0;
+  grid-template-columns : minmax(0, 1fr);
+  margin-inline         : var(--tm-space-12);
+  gap                   : var(--tm-space-4);
 }
 
-.tm-talk-tavatars {
-  display            : grid;
-  grid-template-rows : repeat(3, var(--tm-lane));
-  gap                : var(--tm-gap);
-  align-items        : center;
-  justify-items      : center;
+.tm-talk-graduations,
+.tm-talk-index {
+  position : relative;
+  height   : var(--tm-space-24);
 }
 
-.tm-talk-tavatar {
-  display     : grid;
-  place-items : center;
-  opacity     : var(--tm-opacity-85);
-  transition  : opacity var(--tm-time-hover) var(--tm-glide), transform var(--tm-time-hover) var(--tm-glide);
+.tm-talk-mark,
+.tm-talk .tm-talk-index-step {
+  position             : absolute;
+  display              : flex;
+  justify-content      : center;
+  align-items          : center;
+  width                : var(--tm-space-24);
+  height               : var(--tm-space-24);
+  top                  : 0;
+  left                 : calc(var(--tm-a) * 100%);
+  transform            : translateX(-50%);
+  color                : var(--tm-quiet);
+  font-family          : var(--vp-font-family-mono);
+  font-size            : var(--tm-text-10);
+  font-weight          : var(--tm-weight-600);
+  letter-spacing       : var(--tm-tracking-0\.06);
+  line-height          : var(--tm-leading-1);
+  font-variant-numeric : tabular-nums;
 }
 
-.tm-talk-tavatar-on {
-  opacity   : var(--tm-opacity-100);
-  transform : scale(1.08);
+.tm-talk .tm-talk-index-step:is(:hover, [aria-pressed='true']) {
+  color       : var(--tm-talk-hue-text);
+  font-weight : var(--tm-weight-700);
 }
 
-.tm-talk-tavatar-on .tm-talk-sp-img {
-  outline        : var(--tm-stroke-1\.5) solid var(--tm-talk-hue-text);
-  outline-offset : var(--tm-space-1);
-}
-
-.tm-talk-tscroll {
-  min-width : 0;
-  overflow  : visible;
-  padding   : var(--tm-space-4) 0;
-}
-
-/* Geometry shared by both timelines. Each mark supplies its own coordinates. */
 .tm-talk-tfield,
 .tm-talk-vfield {
+  position       : relative;
   container-type : size;
-
-  --tm-a   : 0;
-  --tm-d   : 0;
-  --tm-e   : 0;
-  --tm-s   : 0;
-  --tm-w   : 0;
-  --tm-t   : 0;
-  --tm-row : 0;
-  --tm-col : 0;
-  --tm-r1  : 0;
-  --tm-r2  : 0;
-  --tm-c1  : 0;
-  --tm-c2  : 0;
+  width          : 100%;
+  touch-action   : none;
+  user-select    : none;
 }
 
 .tm-talk-tfield {
-  position     : relative;
-  height       : calc(3 * var(--tm-lane) + 2 * var(--tm-gap));
-  min-width    : 0;
-  width        : 100%;
-  user-select  : none;
-  cursor       : ew-resize;
-  touch-action : none;
+  height : calc(3 * var(--tm-space-24));
+  cursor : ew-resize;
 }
 
-.tm-talk-tlane {
-  position      : absolute;
-  left          : 0;
-  right         : 0;
-  top           : calc(var(--tm-row) * (var(--tm-lane) + var(--tm-gap)));
-  height        : var(--tm-lane);
-  border-radius : var(--tm-radius-4);
-  background    : color-mix(in srgb, var(--tm-ink) var(--tm-share-6), transparent);
+.tm-talk-vfield {
+  height : 100%;
+  cursor : ns-resize;
 }
 
-.tm-talk-tlane-on {
-  background: color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-12), transparent);
-}
-
-.tm-talk-tjoin {
+.tm-talk-passes {
   position       : absolute;
-  left           : calc(var(--tm-a) * 100%);
-  top            : calc(var(--tm-r1) * (var(--tm-lane) + var(--tm-gap)) + var(--tm-lane) / 2);
-  height         : calc((var(--tm-r2) - var(--tm-r1)) * (var(--tm-lane) + var(--tm-gap)));
-  width          : 0;
-  border-left    : var(--tm-stroke-1) dashed color-mix(in srgb, var(--tm-quiet) var(--tm-share-55), transparent);
+  inset          : 0;
+  width          : 100%;
+  height         : 100%;
+  fill           : none;
   pointer-events : none;
+}
+
+.tm-talk-swaths {
+  stroke       : color-mix(in srgb, var(--tm-apricot-shown) var(--tm-share-22), transparent);
+  stroke-width : 0.75;
+}
+
+.tm-talk-meridian {
+  stroke : color-mix(in srgb, var(--tm-talk-hue-text) var(--tm-share-16), var(--tm-rule));
+}
+
+.tm-talk-meridian-on {
+  stroke : color-mix(in srgb, var(--tm-talk-hue-text) var(--tm-share-42), var(--tm-rule));
+}
+
+.tm-talk-handoff {
+  stroke           : color-mix(in srgb, var(--tm-ink) var(--tm-share-30), var(--tm-rule));
+  stroke-dasharray : 2 2;
 }
 
 .tm-talk-tblock {
@@ -823,145 +503,163 @@
 }
 
 .tm-talk-tmarks {
-  inset-block : 0;
+  inset-block : calc(var(--tm-space-6) + var(--tm-space-1));
   left        : var(--tm-origin);
   width       : var(--tm-duration);
 }
 
 .tm-talk-vmarks {
-  inset-inline : 0;
+  inset-inline : var(--tm-space-5);
   top          : var(--tm-origin);
   height       : var(--tm-duration);
 }
 
-.tm-talk .tm-talk-tblock {
-  position         : absolute;
-  left             : var(--tm-block-start);
-  width            : var(--tm-block-size);
-  top              : calc(var(--tm-row) * (var(--tm-lane) + var(--tm-gap)));
-  height           : var(--tm-lane);
-  padding          : 0 var(--tm-space-3);
-  border           : var(--tm-stroke-1) solid color-mix(in srgb, var(--tm-talk-hue-text) var(--tm-share-70), var(--tm-rule));
-  border-radius    : var(--tm-radius-4);
-  background       : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-18), var(--tm-page));
-  color            : var(--tm-talk-hue-text);
-  overflow         : hidden;
-  cursor           : pointer;
-  display          : flex;
-  align-items      : center;
-  justify-content  : flex-start;
-  transition       : background-color var(--tm-time-hover) var(--tm-glide), border-color var(--tm-time-hover) var(--tm-glide);
+.tm-talk .tm-talk-tblock,
+.tm-talk .tm-talk-vblock {
+  position   : absolute;
+  padding    : 0;
+  border     : 0;
+  background : transparent;
 }
 
-.tm-talk .tm-talk-tblock:hover {
-  background   : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-26), var(--tm-page));
-  border-color : var(--tm-talk-hue-text);
+.tm-talk-tblock {
+  left   : var(--tm-block-start);
+  width  : var(--tm-block-size);
+  top    : calc(var(--tm-lane) * var(--tm-space-24));
+  height : var(--tm-space-24);
 }
 
-.tm-talk .tm-talk-tblock[aria-pressed='true'] {
-  padding    : 0 clamp(0%, (var(--tm-block-size) - var(--tm-space-32)) / 2, var(--tm-space-3));
-  background : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-24), var(--tm-page));
-  border     : var(--tm-stroke-1\.5) solid var(--tm-talk-hue-text);
-  color      : var(--tm-ink);
-  z-index    : var(--tm-stack-2);
+.tm-talk-vblock {
+  top    : var(--tm-block-start);
+  height : var(--tm-block-size);
+  left   : calc(var(--tm-lane) * 100% / 3);
+  width  : calc(100% / 3);
+}
+
+.tm-talk-tmarks,
+.tm-talk-vmarks {
+  border-radius : var(--tm-radius-pill);
+  background    : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-18), var(--tm-page));
+  box-shadow    : inset 0 0 0 var(--tm-space-1) color-mix(in srgb, var(--tm-talk-hue-text) var(--tm-share-55), var(--tm-rule));
+}
+
+.tm-talk button:is(:hover, [aria-current]) :is(.tm-talk-tmarks, .tm-talk-vmarks) {
+  box-shadow : inset 0 0 0 var(--tm-space-1) var(--tm-talk-hue-text);
+}
+
+.tm-talk-telapsed,
+.tm-talk-velapsed,
+.tm-talk-tspan,
+.tm-talk-vspan {
+  position      : absolute;
+  border-radius : var(--tm-radius-pill);
+  background    : var(--tm-talk-hue-text);
+}
+
+.tm-talk-telapsed,
+.tm-talk-velapsed {
+  background : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-35), transparent);
 }
 
 .tm-talk-telapsed {
-  position       : absolute;
-  inset-block    : 0;
-  left           : 0;
-  width          : calc(var(--tm-e) * 100%);
-  background     : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-24), transparent);
-  pointer-events : none;
+  inset-block : 0;
+  left        : 0;
+  width       : calc(var(--tm-e) * 100%);
+}
+
+.tm-talk-velapsed {
+  inset-inline : 0;
+  top          : 0;
+  height       : calc(var(--tm-e) * 100%);
 }
 
 .tm-talk-tspan {
-  position       : absolute;
-  left           : calc(var(--tm-s) * 100%);
-  width          : calc(var(--tm-w) * 100%);
-  inset-block    : 0;
-  background     : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-26), transparent);
-  border-bottom  : var(--tm-stroke-3) solid var(--tm-talk-hue-text);
-  pointer-events : none;
+  inset-block : 0;
+  left        : calc(var(--tm-s) * 100%);
+  width       : calc(var(--tm-w) * 100%);
 }
 
-.tm-talk-ttick {
-  position       : absolute;
-  left           : calc(var(--tm-t) * 100%);
-  transform      : translateX(-50%);
-  bottom         : 0;
-  height         : var(--tm-space-6);
-  width          : var(--tm-stroke-1);
-  background     : color-mix(in srgb, var(--tm-talk-hue-text) var(--tm-share-70), transparent);
-  pointer-events : none;
+.tm-talk-vspan {
+  inset-inline : 0;
+  top          : calc(var(--tm-s) * 100%);
+  height       : calc(var(--tm-w) * 100%);
 }
 
-.tm-talk-ttick-on {
-  height     : 100%;
-  width      : var(--tm-stroke-1\.5);
+.tm-talk-ttick,
+.tm-talk-vtick {
+  position   : absolute;
   background : var(--tm-talk-hue-text);
 }
 
-.tm-talk-tbn {
-  position             : relative;
-  z-index              : var(--tm-stack-1);
-  font-family          : var(--vp-font-family-mono);
-  font-size            : var(--tm-text-11);
-  font-weight          : var(--tm-weight-700);
-  line-height          : var(--tm-leading-1);
-  letter-spacing       : var(--tm-tracking-0\.04);
-  text-transform       : uppercase;
-  font-variant-numeric : tabular-nums;
-  pointer-events       : none;
+.tm-talk-ttick {
+  inset-block : var(--tm-space-1);
+  left        : calc(var(--tm-t) * 100%);
+  width       : var(--tm-space-1);
+  transform   : translateX(-50%);
 }
 
-/* Put the number on the roomier side of the actual button, including any extra target area. */
-.tm-talk-tblock[aria-current] .tm-talk-tbn,
-.tm-talk-vblock[aria-current] .tm-talk-vbn {
-  --tm-end : max(0, sign(var(--tm-block-mid) - var(--tm-now) * var(--tm-axis)));
+.tm-talk-vtick {
+  inset-inline : var(--tm-space-1);
+  top          : calc(var(--tm-t) * 100%);
+  height       : var(--tm-space-1);
+  transform    : translateY(-50%);
 }
 
-/* Fit two digits, the border, and half the playhead in either half without resizing during playback. */
-.tm-talk-tblock[aria-current] .tm-talk-tbn {
-  --tm-tight       : max(0, sign(2ch + var(--tm-space-4) - var(--tm-block-size) / 2));
-  font-size        : var(--tm-text-10);
-  letter-spacing   : normal;
-  left             : calc(100% * var(--tm-end));
-  transform-origin : calc(100% * var(--tm-end)) center;
-  transform        : translateX(calc(-100% * var(--tm-end))) scaleX(calc(1 - 0.25 * var(--tm-tight)));
+.tm-talk-ttick-on,
+.tm-talk-vtick-on {
+  background : var(--tm-page);
 }
 
-/* Horizontal Playhead & Hover Ghost */
-.tm-talk-tnow {
+.tm-talk-tnow,
+.tm-talk-vnow {
   position       : absolute;
-  left           : calc(var(--tm-a) * 100%);
-  top            : calc(-1 * var(--tm-space-4));
-  bottom         : calc(-1 * var(--tm-space-4));
-  width          : var(--tm-stroke-2);
-  background     : var(--tm-ink);
-  transform      : translateX(-50%);
+  background     : var(--tm-talk-hue-text);
   pointer-events : none;
   z-index        : var(--tm-stack-4);
-  transition     : left var(--tm-time-move) var(--tm-glide);
 }
 
-.tm-talk-tnow::before {
-  content       : '';
+.tm-talk-tnow {
+  inset-block : 0;
+  left        : calc(var(--tm-a) * 100%);
+  width       : var(--tm-space-2);
+  transform   : translateX(-50%);
+  transition  : left var(--tm-time-move) var(--tm-glide);
+}
+
+.tm-talk-vnow {
+  inset-inline : 0;
+  top          : calc(var(--tm-a) * 100%);
+  height       : var(--tm-space-2);
+  transform    : translateY(-50%);
+  transition   : top var(--tm-time-move) var(--tm-glide);
+}
+
+.tm-talk .tm-talk-medallion {
   position      : absolute;
-  top           : calc(-1 * var(--tm-space-5));
-  left          : 50%;
-  width         : var(--tm-space-10);
-  height        : var(--tm-space-10);
-  border        : var(--tm-stroke-2) solid var(--tm-raised);
-  outline       : var(--tm-stroke-1) solid var(--tm-ink);
+  max-width     : none;
+  width         : var(--tm-space-24);
+  height        : var(--tm-space-24);
+  margin        : 0;
+  border        : var(--tm-stroke-1\.5) solid var(--tm-talk-hue-text);
   border-radius : var(--tm-radius-pill);
-  background    : var(--tm-talk-hue-text);
-  transform     : translateX(-50%);
+  background    : var(--tm-page);
+  object-fit    : cover;
+  transform     : translate(-50%, -50%);
+}
+
+.tm-talk-tnow img {
+  top  : calc((var(--tm-lane) + 0.5) * 100% / 3);
+  left : 50%;
+}
+
+.tm-talk-vnow img {
+  left : calc((var(--tm-lane) + 0.5) * 100% / 3);
+  top  : 50%;
 }
 
 .tm-talk-tape-instant .tm-talk-tnow,
 .tm-talk-tape-instant .tm-talk-vnow {
-  transition: none;
+  transition : none;
 }
 
 .tm-talk-tghost {
@@ -1008,170 +706,6 @@
   font-weight : var(--tm-weight-600);
 }
 
-/* ============================================================================
- * Vertical 3-Lane Speaker Timeline Rail (Desktop >= 1024px, Flush with Stage)
- * ============================================================================ */
-.tm-talk-vheads {
-  display: none;
-}
-
-.tm-talk-stage-head {
-  display: none;
-}
-
-.tm-talk-vrail {
-  --tm-vcol : var(--tm-space-26);
-  --tm-vgap : var(--tm-space-4);
-  position  : absolute;
-  inset     : 0;
-}
-
-.tm-talk-vfield {
-  position     : relative;
-  width        : calc(3 * var(--tm-vcol) + 2 * var(--tm-vgap));
-  margin       : 0 auto;
-  height       : 100%;
-  user-select  : none;
-  cursor       : ns-resize;
-  touch-action : none;
-}
-
-.tm-talk-vlane {
-  position      : absolute;
-  top           : 0;
-  bottom        : 0;
-  left          : calc(var(--tm-col) * (var(--tm-vcol) + var(--tm-vgap)));
-  width         : var(--tm-vcol);
-  border-radius : var(--tm-radius-4);
-  background    : color-mix(in srgb, var(--tm-ink) var(--tm-share-6), transparent);
-}
-
-.tm-talk-vlane-on {
-  background: color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-12), transparent);
-}
-
-.tm-talk-vjoin {
-  position       : absolute;
-  top            : calc(var(--tm-a) * 100%);
-  left           : calc(var(--tm-c1) * (var(--tm-vcol) + var(--tm-vgap)) + var(--tm-vcol) / 2);
-  width          : calc((var(--tm-c2) - var(--tm-c1)) * (var(--tm-vcol) + var(--tm-vgap)));
-  height         : 0;
-  border-top     : var(--tm-stroke-1) dashed color-mix(in srgb, var(--tm-quiet) var(--tm-share-55), transparent);
-  pointer-events : none;
-}
-
-.tm-talk .tm-talk-vblock {
-  position      : absolute;
-  top           : var(--tm-block-start);
-  height        : var(--tm-block-size);
-  left          : calc(var(--tm-col) * (var(--tm-vcol) + var(--tm-vgap)));
-  width         : var(--tm-vcol);
-  padding       : var(--tm-space-3) 0;
-  border        : var(--tm-stroke-1) solid color-mix(in srgb, var(--tm-talk-hue-text) var(--tm-share-70), var(--tm-rule));
-  border-radius : var(--tm-radius-4);
-  background    : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-18), var(--tm-page));
-  color         : var(--tm-talk-hue-text);
-  overflow      : hidden;
-  cursor        : pointer;
-  display       : grid;
-  place-items   : center;
-  transition    : background-color var(--tm-time-hover) var(--tm-glide), border-color var(--tm-time-hover) var(--tm-glide);
-}
-
-.tm-talk .tm-talk-vblock:hover {
-  background   : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-26), var(--tm-page));
-  border-color : var(--tm-talk-hue-text);
-}
-
-.tm-talk .tm-talk-vblock[aria-pressed='true'] {
-  padding    : 0;
-  background : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-24), var(--tm-page));
-  border     : var(--tm-stroke-1\.5) solid var(--tm-talk-hue-text);
-  color      : var(--tm-ink);
-  z-index    : var(--tm-stack-2);
-}
-
-.tm-talk-vblock[aria-current] .tm-talk-vbn {
-  line-height : var(--tm-space-9);
-  top         : calc((2 * var(--tm-end) - 1) * max(var(--tm-space-6), 50% - var(--tm-space-9)));
-}
-
-.tm-talk-velapsed {
-  position       : absolute;
-  inset-inline   : 0;
-  top            : 0;
-  height         : calc(var(--tm-e) * 100%);
-  background     : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-24), transparent);
-  pointer-events : none;
-}
-
-.tm-talk-vspan {
-  position       : absolute;
-  top            : calc(var(--tm-s) * 100%);
-  height         : calc(var(--tm-w) * 100%);
-  inset-inline   : 0;
-  background     : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-26), transparent);
-  border-left    : var(--tm-stroke-3) solid var(--tm-talk-hue-text);
-  pointer-events : none;
-}
-
-.tm-talk-vtick {
-  position       : absolute;
-  top            : calc(var(--tm-t) * 100%);
-  transform      : translateY(-50%);
-  right          : 0;
-  width          : var(--tm-space-6);
-  height         : var(--tm-stroke-1);
-  background     : color-mix(in srgb, var(--tm-talk-hue-text) var(--tm-share-70), transparent);
-  pointer-events : none;
-}
-
-.tm-talk-vtick-on {
-  width      : 100%;
-  height     : var(--tm-stroke-1\.5);
-  background : var(--tm-talk-hue-text);
-}
-
-.tm-talk-vbn {
-  position             : relative;
-  z-index              : var(--tm-stack-1);
-  font-family          : var(--vp-font-family-mono);
-  font-size            : var(--tm-text-11);
-  font-weight          : var(--tm-weight-700);
-  line-height          : var(--tm-leading-1);
-  letter-spacing       : var(--tm-tracking-0\.04);
-  text-transform       : uppercase;
-  font-variant-numeric : tabular-nums;
-  pointer-events       : none;
-}
-
-.tm-talk-vnow {
-  position       : absolute;
-  top            : calc(var(--tm-a) * 100%);
-  left           : calc(-1 * var(--tm-space-6));
-  right          : calc(-1 * var(--tm-space-4));
-  height         : var(--tm-stroke-2);
-  background     : var(--tm-ink);
-  transform      : translateY(-50%);
-  pointer-events : none;
-  z-index        : var(--tm-stack-4);
-  transition     : top var(--tm-time-move) var(--tm-glide);
-}
-
-.tm-talk-vnow::before {
-  content       : '';
-  position      : absolute;
-  left          : calc(-1 * var(--tm-space-5));
-  top           : 50%;
-  width         : var(--tm-space-10);
-  height        : var(--tm-space-10);
-  border        : var(--tm-stroke-2) solid var(--tm-raised);
-  outline       : var(--tm-stroke-1) solid var(--tm-ink);
-  border-radius : var(--tm-radius-pill);
-  background    : var(--tm-talk-hue-text);
-  transform     : translateY(-50%);
-}
-
 .tm-talk-vghost {
   position       : absolute;
   top            : calc(var(--tm-a) * 100%);
@@ -1200,90 +734,149 @@
   white-space   : nowrap;
 }
 
-/* ============================================================================
- * Instrument Shell: Mobile Bar, Deck (Flush Rail + 16:9 Stage), Unified Footer
- * ============================================================================ */
-.tm-talk-mbar {
-  display       : grid;
-  gap           : var(--tm-space-6);
-  padding       : var(--tm-space-8) var(--tm-space-10) var(--tm-space-6);
-  border-bottom : var(--tm-stroke-1) solid var(--tm-rule);
-}
+@media (width >= 80rem) {
+  .tm-talk-instrument {
+    grid-template-columns : calc(var(--tm-space-176) + var(--tm-space-10)) minmax(0, 1fr);
+    border-block          : var(--tm-space-1) solid var(--tm-rule);
+  }
 
-.tm-talk-mbar-top {
-  display         : flex;
-  align-items     : center;
-  justify-content : space-between;
-  gap             : var(--tm-space-6);
-  flex-wrap       : nowrap;
-}
+  .tm-talk-tape {
+    display : none;
+  }
 
-.tm-talk-mbar-actions {
-  display     : inline-flex;
-  align-items : center;
-  gap         : var(--tm-space-6);
+  .tm-talk-rail {
+    display            : grid;
+    grid-template-rows : auto minmax(calc(var(--tm-space-480) + var(--tm-space-40)), 1fr);
+    padding            : var(--tm-space-12) var(--tm-space-10) var(--tm-space-16);
+    gap                : var(--tm-space-16);
+    border-block       : 0;
+    border-inline-end  : var(--tm-space-1) solid var(--tm-rule);
+  }
+
+  .tm-talk-heads,
+  .tm-talk-scale {
+    display               : grid;
+    grid-template-columns : var(--tm-space-40) minmax(0, 1fr) var(--tm-space-24);
+    gap                   : var(--tm-space-6);
+    margin                : 0;
+    text-align            : center;
+  }
+
+  .tm-talk-faces {
+    display               : grid;
+    grid-template-columns : repeat(3, minmax(0, 1fr));
+    justify-items         : center;
+    gap                   : 0;
+  }
+
+  .tm-talk-graduations,
+  .tm-talk-index {
+    height : 100%;
+  }
+
+  .tm-talk-mark,
+  .tm-talk .tm-talk-index-step {
+    top       : calc(var(--tm-a) * 100%);
+    left      : 0;
+    transform : translateY(-50%);
+  }
+
+  .tm-talk-mark {
+    width           : 100%;
+    justify-content : flex-end;
+    gap             : var(--tm-space-4);
+  }
+
+  .tm-talk-mark::after {
+    content    : '';
+    width      : var(--tm-space-5);
+    height     : var(--tm-space-1);
+    background : var(--tm-rule);
+  }
 }
 
 .tm-talk-deck {
-  display   : grid;
   min-width : 0;
-  padding   : var(--tm-space-8) var(--tm-space-10);
 }
 
-.tm-talk-rail {
-  display: none;
+.tm-talk-stage-head {
+  display         : flex;
+  flex-wrap       : wrap;
+  align-items     : center;
+  justify-content : space-between;
+  gap             : var(--tm-space-6);
+  padding         : var(--tm-space-10) 0 var(--tm-space-4);
 }
 
-.tm-talk-stage {
-  display   : grid;
-  gap       : var(--tm-space-6);
-  min-width : 0;
+.tm-talk-linked {
+  display        : flex;
+  align-items    : center;
+  gap            : var(--tm-space-6);
+  margin-left    : auto;
+  padding-inline : var(--tm-space-8);
+  border         : var(--tm-stroke-1) solid color-mix(in srgb, var(--tm-fk) var(--tm-share-45), var(--tm-rule));
+  border-radius  : var(--tm-radius-pill);
+  font-family    : var(--vp-font-family-mono);
+  font-size      : var(--tm-text-10);
+  font-weight    : var(--tm-weight-600);
+  letter-spacing : var(--tm-tracking-0\.08);
+  text-transform : uppercase;
+  color          : var(--tm-fk);
+}
+
+.tm-talk-linked button {
+  min-height : var(--tm-space-24);
+}
+
+@media (width < 48rem) {
+  .tm-talk-linked {
+    order       : 1;
+    margin-left : 0;
+  }
+}
+
+.tm-talk-stage-head .tm-talk-mono,
+.tm-talk-speaker {
+  color       : var(--tm-talk-hue-text);
+  font-weight : var(--tm-weight-700);
+}
+
+.tm-talk-stage,
+.tm-talk-readout {
+  display               : grid;
+  grid-template-columns : minmax(0, 1fr);
+  min-width             : 0;
 }
 
 .tm-talk-viewport {
   min-width             : 0;
   overflow-x            : auto;
   overscroll-behavior-x : contain;
-  border                : var(--tm-stroke-1) solid var(--tm-rule);
-  border-radius         : var(--tm-radius-10);
-  background            : var(--tm-page);
 }
 
 @media (width < 48rem) {
-  .tm-talk-zoomed .tm-talk-frame {
-    min-width: var(--tm-space-736);
+  .tm-talk-stage {
+    position : relative;
   }
-}
 
-.tm-talk-stage-bar {
-  display         : flex;
-  align-items     : center;
-  justify-content : space-between;
-  gap             : var(--tm-space-8);
-  padding-inline  : var(--tm-space-2);
-}
+  .tm-talk-zoom {
+    position : absolute;
+    top      : calc(100% + var(--tm-space-6));
+    right    : 0;
+  }
 
-.tm-talk-stage-id-sm {
-  display     : inline-flex;
-  align-items : center;
-  gap         : var(--tm-space-8);
-  min-width   : 0;
-}
+  .tm-talk-voice-head {
+    padding-inline-end : var(--tm-space-96);
+  }
 
-.tm-talk-stage-label {
-  font-family   : var(--vp-font-family-base);
-  font-size     : var(--tm-text-12\.5);
-  font-weight   : var(--tm-weight-600);
-  line-height   : var(--tm-leading-1\.2);
-  color         : var(--tm-ink);
-  overflow      : hidden;
-  text-overflow : ellipsis;
-  white-space   : nowrap;
+  .tm-talk-zoomed .tm-talk-frame {
+    min-width : var(--tm-space-736);
+  }
 }
 
 @media (width >= 48rem) {
   .tm-talk .tm-talk-zoom {
-    display: none;
+    display : none;
   }
 }
 
@@ -1294,66 +887,294 @@
   aspect-ratio : 16 / 9;
 }
 
-/* Unified Transport & Caption Footer */
-.tm-talk-foot {
-  display    : grid;
-  gap        : var(--tm-space-10);
-  padding    : var(--tm-space-10) var(--tm-space-12) var(--tm-space-12);
-  border-top : var(--tm-stroke-1) solid var(--tm-rule);
-  min-width  : 0;
+.tm-talk-readout {
+  gap     : var(--tm-space-10);
+  padding : var(--tm-space-8) 0 var(--tm-space-12);
+}
+
+.tm-talk-voice-head {
+  display       : flex;
+  flex-wrap     : wrap;
+  align-items   : center;
+  gap           : var(--tm-space-6);
+  margin-bottom : var(--tm-space-5);
+  font-size     : var(--tm-text-14\.5);
+  font-weight   : var(--tm-weight-600);
+  line-height   : var(--tm-leading-1\.3);
+}
+
+.vp-doc .tm-talk-caption {
+  font-family : var(--vp-font-family-base);
+  font-size   : var(--tm-text-15\.68);
+  line-height : var(--tm-leading-1\.55);
+  color       : var(--tm-ink);
+}
+
+.tm-talk-line {
+  cursor        : pointer;
+  border-radius : var(--tm-radius-3);
+}
+
+.tm-talk-line:hover,
+.tm-talk-line[aria-current] {
+  background : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-6), transparent);
+}
+
+.tm-talk .tm-talk-tok {
+  font-weight : var(--tm-weight-500);
+}
+
+.tm-talk-tok[role='button'] {
+  text-decoration           : underline;
+  text-decoration-color     : color-mix(in srgb, currentColor var(--tm-share-55), transparent);
+  text-decoration-thickness : var(--tm-stroke-1\.5);
+  text-underline-offset     : var(--tm-space-3);
+}
+
+.tm-talk-tok-key {
+  text-decoration-style : dotted;
+}
+
+.tm-talk .tm-talk-highlight {
+  text-decoration-color     : currentColor;
+  text-decoration-style     : solid;
+  text-decoration-thickness : var(--tm-space-2);
+  background                : color-mix(in srgb, currentColor var(--tm-share-8), var(--tm-page));
+}
+
+.tm-talk .tm-talk-tok-tight {
+  padding-inline-end : var(--tm-space-0\.5);
+}
+
+.tm-talk .tm-talk-tok-metric {
+  color                : var(--tm-talk-metric);
+  font-variant-numeric : tabular-nums;
+}
+
+.tm-talk .tm-talk-tok-datum {
+  color : var(--tm-talk-datum);
+}
+
+.tm-talk .tm-talk-tok-place {
+  color : var(--tm-talk-place);
+}
+
+.tm-talk .tm-talk-tok-emma {
+  color : var(--tm-talk-emma);
+}
+
+.tm-talk .tm-talk-tok-kaylee {
+  color : var(--tm-talk-kaylee);
+}
+
+.tm-talk .tm-talk-tok-james {
+  color : var(--tm-talk-james);
+}
+
+.tm-talk-facts {
+  display       : grid;
+  align-content : start;
+  border-top    : var(--tm-space-1) solid var(--tm-rule);
+}
+
+.tm-talk .tm-talk-fact {
+  position      : relative;
+  display       : flex;
+  align-items   : center;
+  gap           : var(--tm-space-6);
+  padding       : var(--tm-space-6) var(--tm-space-2);
+  border-bottom : var(--tm-space-1) solid color-mix(in srgb, var(--tm-fk) var(--tm-share-26), var(--tm-rule));
+  background    : transparent;
+  text-align    : left;
+  min-width     : 0;
+  transition    : background-color var(--tm-time-hover) var(--tm-glide), border-color var(--tm-time-hover) var(--tm-glide);
+}
+
+.tm-talk .tm-talk-fk-metric { --tm-fk: var(--tm-talk-metric); }
+.tm-talk .tm-talk-fk-datum  { --tm-fk: var(--tm-talk-datum); }
+.tm-talk .tm-talk-fk-place  { --tm-fk: var(--tm-talk-place); }
+.tm-talk .tm-talk-fk-emma   { --tm-fk: var(--tm-talk-emma); }
+.tm-talk .tm-talk-fk-kaylee { --tm-fk: var(--tm-talk-kaylee); }
+.tm-talk .tm-talk-fk-james  { --tm-fk: var(--tm-talk-james); }
+.tm-talk .tm-talk-fk-team   { --tm-fk: var(--tm-talk-team); }
+.tm-talk .tm-talk-fk-key    { --tm-fk: var(--tm-talk-key); }
+
+.tm-talk-fdot {
+  width         : var(--tm-space-6);
+  height        : var(--tm-space-6);
+  border-radius : var(--tm-radius-pill);
+  background    : var(--tm-fk);
+  flex          : none;
+}
+
+.tm-talk-fdot-tri {
+  display     : inline-flex;
+  align-items : center;
+  gap         : var(--tm-space-2);
+  flex        : none;
+}
+
+.tm-talk-fdot-s {
+  width         : var(--tm-space-5);
+  height        : var(--tm-space-5);
+  border-radius : var(--tm-radius-pill);
+  background    : var(--tm-talk-hue-text);
+  flex          : none;
+}
+
+.tm-talk-fkey {
+  font-family    : var(--vp-font-family-mono);
+  font-size      : var(--tm-text-10);
+  font-weight    : var(--tm-weight-700);
+  line-height    : var(--tm-leading-1\.1);
+  letter-spacing : var(--tm-tracking-0\.08);
+  text-transform : uppercase;
+  color          : var(--tm-fk);
+  white-space    : nowrap;
+  flex           : none;
+}
+
+.tm-talk-fval {
+  font-family : var(--vp-font-family-base);
+  font-size   : var(--tm-text-12\.5);
+  font-weight : var(--tm-weight-500);
+  line-height : var(--tm-leading-1\.3);
+  color       : var(--tm-ink);
+  min-width   : 0;
+}
+
+@media (48rem <= width < 80rem) {
+  .tm-talk-readout {
+    grid-template-columns : minmax(0, 1.35fr) minmax(0, 0.85fr);
+    gap                   : var(--tm-space-18);
+  }
+
+  .tm-talk-facts {
+    border-top   : 0;
+    padding-left : var(--tm-space-16);
+    border-left  : var(--tm-space-1) solid var(--tm-rule);
+  }
+}
+
+@media (width >= 80rem) {
+  .tm-talk-deck {
+    padding-inline : var(--tm-space-12);
+  }
+
+  .vp-doc .tm-talk .tm-talk-stage,
+  .tm-talk-readout {
+    width         : 100%;
+    max-width     : calc(var(--tm-space-736) + var(--tm-space-176) + var(--tm-space-4));
+    margin-inline : auto;
+  }
+
+  .tm-talk-readout {
+    padding-top : 0;
+  }
+
+  .tm-talk-facts {
+    order             : -1;
+    grid-auto-flow    : column;
+    grid-auto-columns : minmax(0, 1fr);
+    justify-items     : center;
+    padding-top       : var(--tm-space-22);
+  }
+
+  .tm-talk-facts:has(:nth-child(3)) {
+    grid-template-columns : minmax(0, 42fr) minmax(0, 28fr) minmax(0, 30fr);
+  }
+
+  .tm-talk .tm-talk-fact {
+    margin-inline : var(--tm-space-4);
+    padding       : var(--tm-space-4) var(--tm-space-10);
+    border        : var(--tm-space-1) solid color-mix(in srgb, var(--tm-fk) var(--tm-share-45), var(--tm-rule));
+    border-radius : var(--tm-radius-pill);
+  }
+
+  /* Anchor each leader to its oval, even when the value wraps. */
+  .tm-talk-fact::before,
+  .tm-talk-fact::after {
+    content        : '';
+    position       : absolute;
+    bottom         : 100%;
+    left           : 50%;
+    transform      : translateX(-50%);
+    pointer-events : none;
+    color          : color-mix(in srgb, var(--tm-fk) var(--tm-share-70), var(--tm-rule));
+  }
+
+  .tm-talk-fact::before {
+    height      : var(--tm-space-22);
+    border-left : var(--tm-stroke-1\.5) dotted currentColor;
+  }
+
+  .tm-talk-fact::after {
+    width         : var(--tm-space-4);
+    height        : var(--tm-space-4);
+    border-radius : var(--tm-radius-pill);
+    background    : currentColor;
+    box-shadow    : 0 calc(-1 * var(--tm-space-20)) currentColor;
+  }
+
+  .tm-talk-fact-on::before,
+  .tm-talk-fact-on::after {
+    color : var(--tm-fk);
+  }
+}
+
+.tm-talk .tm-talk-fact:is(:hover, .tm-talk-fact-on) {
+  border-color : var(--tm-fk);
+  background   : color-mix(in srgb, var(--tm-fk) var(--tm-share-8), var(--tm-page));
+}
+
+.tm-talk-bar,
+.tm-talk-bar-transport,
+.tm-talk-foot-beats,
+.tm-talk-bdots,
+.tm-talk-foot-actions,
+.tm-talk-steps {
+  display     : flex;
+  align-items : center;
 }
 
 .tm-talk-bar {
-  display               : grid;
-  grid-template-columns : minmax(0, 1fr) auto;
-  grid-template-areas   :
-    'id actions'
-    'beats beats';
-  align-items           : center;
-  gap                   : var(--tm-space-8);
-  min-width             : 0;
+  flex-wrap       : wrap;
+  justify-content : space-between;
+  border-top      : var(--tm-space-1) solid var(--tm-rule);
+  padding-block   : var(--tm-space-10);
+  gap             : var(--tm-space-8);
 }
 
 .tm-talk-bar-transport,
-.tm-talk .tm-talk-bar-transcript {
-  display: none;
-}
-
-.tm-talk-foot-id {
-  grid-area   : id;
-  display     : inline-flex;
-  align-items : center;
-  gap         : var(--tm-space-8);
-  min-width   : 0;
-}
-
-.tm-talk-bname {
-  font-family   : var(--vp-font-family-base);
-  font-size     : var(--tm-text-14);
-  font-weight   : var(--tm-weight-600);
-  color         : var(--tm-ink);
-  overflow      : hidden;
-  text-overflow : ellipsis;
-  white-space   : nowrap;
-}
-
-.tm-talk-foot-beats {
-  grid-area   : beats;
-  display     : flex;
-  align-items : center;
-  gap         : var(--tm-space-6);
-  min-width   : 0;
-  max-width   : 100%;
-  overflow-x  : auto;
-  padding     : var(--tm-space-2) 0;
-}
-
 .tm-talk-foot-actions {
-  grid-area   : actions;
-  display     : inline-flex;
-  align-items : center;
-  gap         : var(--tm-space-6);
-  flex        : none;
+  gap       : var(--tm-space-6);
+  flex-wrap : wrap;
+}
+
+.tm-talk .tm-talk-play {
+  border-radius : var(--tm-radius-pill);
+  color         : var(--tm-talk-hue-text);
+  transition    : transform var(--tm-time-hover) var(--tm-glide);
+}
+
+.tm-talk-play:hover {
+  transform : scale(1.05);
+}
+
+.tm-talk-play:active {
+  transform : scale(0.95);
+}
+
+.tm-talk-dial-track {
+  stroke : color-mix(in srgb, var(--tm-ink) var(--tm-share-20), var(--tm-rule));
+}
+
+.tm-talk-dial-ticks {
+  stroke : color-mix(in srgb, var(--tm-ink) var(--tm-share-32), var(--tm-rule));
+}
+
+.tm-talk-dial-glyph {
+  fill : var(--tm-ink);
 }
 
 .tm-talk-time {
@@ -1371,190 +1192,69 @@
 }
 
 .tm-talk-time-cur {
-  color: var(--tm-ink);
+  color : var(--tm-ink);
 }
 
 .tm-talk-time-sep,
 .tm-talk-time-tot {
-  color: var(--tm-quiet);
+  color : var(--tm-quiet);
 }
 
-.tm-talk-caption {
-  font-family : var(--vp-font-family-base);
-  font-size   : var(--tm-text-15\.68);
-  line-height : var(--tm-leading-1\.55);
-  color       : var(--tm-ink);
+.tm-talk .tm-talk-bdot,
+.tm-talk .tm-talk-step {
+  display              : inline-flex;
+  align-items          : center;
+  justify-content      : center;
+  gap                  : var(--tm-space-3);
+  min-width            : var(--tm-space-26);
+  height               : var(--tm-space-28);
+  padding              : var(--tm-space-2) var(--tm-space-4);
+  border-bottom        : var(--tm-stroke-1\.5) solid transparent;
+  color                : var(--tm-quiet);
+  font-family          : var(--vp-font-family-mono);
+  font-size            : var(--tm-text-10\.5);
+  font-weight          : var(--tm-weight-600);
+  line-height          : var(--tm-leading-1);
+  letter-spacing       : var(--tm-tracking-0\.06);
+  font-variant-numeric : tabular-nums;
 }
 
-/* ============================================================================
- * Desktop Layout (>= 1024px): Stage Header + Flush Rail + Unified Baseline Bar
- * ============================================================================ */
-@media (width >= 64rem) {
-  .tm-talk-mbar,
-  .tm-talk-stage-bar {
-    display: none;
-  }
-
-  .tm-talk-deck {
-    grid-template-columns : var(--tm-space-96) minmax(0, 1fr);
-    column-gap            : var(--tm-space-14);
-    row-gap               : var(--tm-space-12);
-    align-items           : stretch;
-    padding               : var(--tm-space-8) var(--tm-space-14) var(--tm-space-10);
-  }
-
-  .tm-talk-vheads {
-    grid-column           : 1;
-    grid-row              : 1;
-    display               : grid;
-    grid-template-columns : repeat(3, var(--tm-space-26));
-    gap                   : var(--tm-space-4);
-    justify-content       : center;
-    align-items           : center;
-  }
-
-  .tm-talk-vhead {
-    display     : grid;
-    place-items : center;
-    opacity     : var(--tm-opacity-85);
-    transition  : opacity var(--tm-time-hover) var(--tm-glide), transform var(--tm-time-hover) var(--tm-glide);
-  }
-
-  .tm-talk-vhead-on {
-    opacity   : var(--tm-opacity-100);
-    transform : scale(1.1);
-  }
-
-  .tm-talk-vhead-on .tm-talk-sp-img {
-    outline        : var(--tm-stroke-2) solid var(--tm-talk-hue-text);
-    outline-offset : var(--tm-space-2);
-  }
-
-  .tm-talk-stage-head {
-    grid-column     : 2;
-    grid-row        : 1;
-    display         : flex;
-    align-items     : center;
-    justify-content : space-between;
-    gap             : var(--tm-space-12);
-    min-width       : 0;
-  }
-
-  .tm-talk-stage-id {
-    display     : inline-flex;
-    align-items : center;
-    gap         : var(--tm-space-10);
-    min-width   : 0;
-  }
-
-  .tm-talk-sname {
-    font-family   : var(--vp-font-family-base);
-    font-size     : var(--tm-text-14);
-    font-weight   : var(--tm-weight-600);
-    color         : var(--tm-ink);
-    overflow      : hidden;
-    text-overflow : ellipsis;
-    white-space   : nowrap;
-  }
-
-  .tm-talk-sby {
-    display        : inline-flex;
-    align-items    : center;
-    gap            : var(--tm-space-5);
-    font-family    : var(--vp-font-family-mono);
-    font-size      : var(--tm-text-10\.5);
-    font-weight    : var(--tm-weight-600);
-    line-height    : var(--tm-leading-1);
-    letter-spacing : var(--tm-tracking-0\.08);
-    text-transform : uppercase;
-    color          : var(--tm-talk-hue-text);
-    white-space    : nowrap;
-  }
-
-  .tm-talk-rail {
-    grid-column : 1;
-    grid-row    : 2;
-    display     : block;
-    position    : relative;
-    min-height  : 0;
-  }
-
-  .tm-talk-stage {
-    grid-column : 2;
-    grid-row    : 2;
-    gap         : 0;
-  }
-
-  .tm-talk-foot {
-    padding : var(--tm-space-8) var(--tm-space-14) var(--tm-space-10);
-    gap     : var(--tm-space-6);
-  }
-
-  .tm-talk-bar {
-    display     : flex;
-    align-items : center;
-    flex-wrap   : wrap;
-    gap         : var(--tm-space-10) var(--tm-space-12);
-  }
-
-  .tm-talk-bar-transport {
-    display       : inline-flex;
-    align-items   : center;
-    gap           : var(--tm-space-8);
-    padding-right : var(--tm-space-12);
-    border-right  : var(--tm-stroke-1) solid var(--tm-rule);
-    flex          : none;
-  }
-
-  .tm-talk-foot-id {
-    flex: 1 1 auto;
-  }
-
-  .tm-talk-foot-beats {
-    flex       : none;
-    overflow-x : visible;
-    padding    : 0;
-  }
-
-  .tm-talk .tm-talk-bdot {
-    min-width : var(--tm-space-24);
-    height    : var(--tm-space-24);
-    font-size : var(--tm-text-10\.5);
-  }
-
-  .tm-talk-foot-actions {
-    gap: var(--tm-space-8);
-  }
-
-  .tm-talk .tm-talk-bar-transcript {
-    display: inline-flex;
-  }
-
-  .tm-talk-narr-v {
-    display: inline;
-  }
-
-  .tm-talk-narr-h {
-    display: none;
-  }
+.tm-talk .tm-talk-bdot {
+  flex-direction : column;
 }
 
-/* ============================================================================
- * Collapsible Full-Talk Transcript Sheet
- * ============================================================================ */
+.tm-talk .tm-talk-step:not(:disabled) {
+  color : var(--tm-ink);
+}
+
+.tm-talk-vernier-mark {
+  width      : var(--tm-space-1);
+  height     : var(--tm-space-5);
+  background : var(--tm-rule);
+}
+
+.tm-talk .tm-talk-bdot:is(:hover, [aria-pressed='true']),
+.tm-talk .tm-talk-step:hover:not(:disabled) {
+  color               : var(--tm-talk-hue-text);
+  border-bottom-color : currentColor;
+}
+
+.tm-talk-bdot[aria-pressed='true'] .tm-talk-vernier-mark {
+  height     : calc(var(--tm-space-6) + var(--tm-space-1));
+  background : currentColor;
+}
+
 .tm-talk-sheet {
   margin-top        : var(--tm-space-4);
-  padding           : var(--tm-space-14);
+  padding-top       : var(--tm-space-14);
   scroll-margin-top : var(--tm-under-bar);
-  border            : var(--tm-stroke-1) solid var(--tm-rule);
-  border-radius     : var(--tm-radius-12);
-  background        : var(--tm-raised);
+  border-top        : var(--tm-stroke-1) solid var(--tm-rule);
   display           : grid;
   gap               : var(--tm-space-12);
 }
 
 .tm-talk-sheet[hidden] {
-  display: none;
+  display : none;
 }
 
 .tm-talk-sheet-head {
@@ -1574,28 +1274,26 @@
 
 @media (width >= 48rem) {
   .tm-talk-sheet-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns : repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (width >= 80rem) {
   .tm-talk-sheet-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns : repeat(3, minmax(0, 1fr));
   }
 }
 
 .tm-talk-tslide {
   padding       : var(--tm-space-10) var(--tm-space-12);
-  border        : var(--tm-stroke-1) solid var(--tm-rule);
-  border-radius : var(--tm-radius-10);
-  background    : var(--tm-page);
+  border-top    : var(--tm-stroke-1) solid var(--tm-rule);
   display       : grid;
   gap           : var(--tm-space-8);
   align-content : start;
 }
 
 .tm-talk-tslide-on {
-  border-color: var(--tm-talk-hue-text);
+  border-top-color : var(--tm-talk-hue-text);
 }
 
 .tm-talk-tshead {
@@ -1624,7 +1322,6 @@
   width                 : 100%;
   padding               : var(--tm-space-6) var(--tm-space-8);
   border                : 0;
-  border-radius         : var(--tm-radius-6);
   background            : transparent;
   text-align            : left;
   display               : grid;
@@ -1636,7 +1333,7 @@
 }
 
 .tm-talk .tm-talk-tbeat:hover {
-  background: color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-12), transparent);
+  background : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-12), transparent);
 }
 
 .tm-talk .tm-talk-tbeat[aria-current] {
@@ -1652,5 +1349,5 @@
 }
 
 .tm-talk-tbeat[aria-current] .tm-talk-twords {
-  color: var(--tm-ink);
+  color : var(--tm-ink);
 }

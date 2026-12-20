@@ -1,19 +1,17 @@
 import { hash }                     from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 
-import { AxeBuilder }        from '@axe-core/playwright'
+import { AxeBuilder } from '@axe-core/playwright'
 import { expect } from '@playwright/test'
 
 import { RECORDING }      from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { heldIn, lineAt }         from '../../../docs/.vitepress/lib/shared/talk/recording.ts'
-import { FOLDER, TRACKS } from '../../../docs/.vitepress/lib/shared/talk/tracks.ts'
+import { heldIn, lineAt } from '../../../docs/.vitepress/lib/shared/talk/recording.ts'
 import { opened, test }   from '../common/browser/fixtures.ts'
 import {
-  FILE, chapterTargets, chosen, dragOutside, loaded, nextFocus, panSlide, played, playhead,
-  railBeat, seekKey, tapeEdges, timelineScope
+  FILE, chapterTargets, chosen, datumChain, dragOutside, loaded, nextFocus, panSlide, played, playhead,
+  railBeat, recordingTracks, seekKey, tapeEdges, timelineScope
 } from '../common/browser/talk.ts'
 
-const WIDTHS    = [390, 1920] as const
 const PAGE      = '/background/talk'
 const AVAILABLE = existsSync(FILE) || !!process.env.TIDEMARK_TALK_MASTER
 const READERS   = RECORDING.slides[1]![0]!
@@ -23,8 +21,7 @@ const FIGURE    = 'figure .tk-layer:not([aria-hidden]) svg.tk-slide'
 const SPEAKER   = 'figure .tk-corner .tk-label text'
 
 if (!AVAILABLE && !process.env.TEST_WORKER_INDEX) {
-  const mark = process.env.GITHUB_ACTIONS ? '::warning title=Talk playback untested::' : ''
-  console.warn(`${mark}Skipping talk playback and seeking. Set TIDEMARK_TALK_MASTER to the pinned master.`)
+  console.warn(`${process.env.GITHUB_ACTIONS ? '::warning title=Talk playback untested::' : ''}Skipping talk playback and seeking. Set TIDEMARK_TALK_MASTER to the pinned master.`)
 }
 
 test.beforeAll(() => {
@@ -33,10 +30,10 @@ test.beforeAll(() => {
 
 test('shows the compact horizontal tape above a full-width stage on a 390 px phone with no overflow', async ({ page }) => {
   await opened(page, PAGE, 390)
-  await expect(page.locator('.tm-talk-mbar')).toBeVisible()
+  await expect(page.locator('.tm-talk-tape')).toBeVisible()
   await expect(page.locator('.tm-talk-play')).toHaveAccessibleName('Play 0:00 / 9:59')
   await expect(page.locator('.tm-talk-rail')).toBeHidden()
-  const bar   = (await page.locator('.tm-talk-mbar').boundingBox())!
+  const bar   = (await page.locator('.tm-talk-tape').boundingBox())!
   const stage = (await page.locator('.tm-talk-stage').boundingBox())!
   expect(bar.y + bar.height).toBeLessThanOrEqual(stage.y + 2)
   expect(stage.width).toBeLessThanOrEqual(390)
@@ -60,7 +57,7 @@ test('leaves sidebar keys alone, ignores held toggles, and pauses on a second im
   await page.keyboard.press('t')
   await expect(link).toBeFocused()
   expect((await playhead(page)).time).toBe(0)
-  const play = page.locator('.tm-talk-play-sq')
+  const play = page.locator('.tm-talk-play')
   await play.focus()
   await play.dispatchEvent('keydown', { key: 'm', repeat: true })
   await play.dispatchEvent('keydown', { key: 't', repeat: true })
@@ -81,56 +78,59 @@ test('leaves sidebar keys alone, ignores held toggles, and pauses on a second im
 test('reports a failed recording and releases the pause button', async ({ page }) => {
   await page.route(`**/${RECORDING.file}`, route => route.abort())
   await opened(page, PAGE, 1280)
-  const play = page.locator('.tm-talk-play-sq')
+  const play = page.locator('.tm-talk-play')
   await play.click()
   await expect(page.locator('.tm-talk [role="alert"]')).toContainText('could not play')
   await expect(play).toHaveAttribute('aria-pressed', 'false')
   await expect.poll(async () => (await playhead(page)).paused).toBe(true)
 })
 
-for (const width of [768, 960, 1023, 1024]) {
+for (const width of [768, 960, 1023, 1024, 1279]) {
   test(`shows one chapter readout at ${width} px`, async ({ page }) => {
     await opened(page, PAGE, width)
-    await expect(page.locator('.tm-talk-counter:visible')).toHaveText(['01 / 13'])
+    await expect(page.locator('.tm-talk-counter:visible')).toHaveText(['PLATE 01 / 13 · PART I · THE QUESTION'])
     await expect(page.locator('.tm-talk-zoom')).toBeHidden()
+    await expect(page.locator('.tm-talk-tape')).toBeVisible()
+    await expect(page.locator('.tm-talk-rail')).toBeHidden()
+    await expect(page.locator('.VPDoc .aside')).toHaveCount(0)
+    await chapterTargets(page.locator('.tm-talk-tblock'))
+    await railBeat(page)
   })
 }
 
-for (const width of [1024, 1280, 1920] as const) {
+for (const width of [1280, 1920] as const) {
   test(`sets the vertical three-lane rail left of the wide stage at ${width} px with no On This Page column`, async ({ page }) => {
     await opened(page, PAGE, width)
     await expect(page.locator('.VPDoc .aside')).toHaveCount(0)
-    await expect(page.locator('.tm-talk-mbar')).toBeHidden()
+    await expect(page.locator('.tm-talk-tape')).toBeHidden()
     const rail  = (await page.locator('.tm-talk-rail').boundingBox())!
     const stage = (await page.locator('.tm-talk-stage').boundingBox())!
     expect(rail.x + rail.width).toBeLessThanOrEqual(stage.x)
     expect(rail.y).toBeLessThan(stage.y + stage.height)
-    expect(stage.width).toBeGreaterThan(rail.width * 5)
+    const field = (await page.locator('.tm-talk-vfield').boundingBox())!
+    expect(stage.width).toBeGreaterThan(field.width * 5)
+    expect(stage.width).toBeGreaterThanOrEqual(Math.min(916, (await page.locator('.tm-talk-instrument').boundingBox())!.width - rail.width - 26))
+    await expect(page.locator('.tm-talk-meridian')).toHaveCount(3)
+    await expect(page.locator('.tm-talk-handoff')).toHaveCount(10)
     await chapterTargets(page.locator('.tm-talk-vblock'))
     await railBeat(page)
   })
 }
 
-for (const width of WIDTHS) {
+for (const scheme of ['light', 'dark'] as const) {
+  for (const width of [390, 767, 768, 960, 1024, 1279, 1280, 1920]) {
+    test(`keeps the datum chain accessible at ${width} px in ${scheme} mode`, async ({ page }) => {
+      await opened(page, PAGE, width)
+      await datumChain(page, width, scheme)
+    })
+  }
+}
+
+for (const width of [390, 1920] as const) {
   test.describe(`at ${width} px`, () => {
     test('offers the recording and both tracks from the site\'s own origin', async ({ baseURL, page }) => {
       await opened(page, PAGE, width)
-      const audio = page.locator('audio')
-      await expect(audio.locator('source')).toHaveAttribute('type', 'audio/webm')
-      const [src, captions, chapters] = await audio.evaluate(player => [
-        player.querySelector('source')!.src,
-        ...[...player.querySelectorAll('track')].map(track => track.src)
-      ])
-      for (const address of [src, captions, chapters]) {
-        expect(new URL(address!).origin).toBe(new URL(baseURL!).origin)
-      }
-      expect(src).toContain(`/${FOLDER}/${RECORDING.file}`)
-      expect(captions).toContain(TRACKS.captions)
-      expect(chapters).toContain(TRACKS.chapters)
-      const transcript = await page.request.get(captions!)
-      const headings   = await page.request.get(chapters!)
-      expect((await transcript.text()).match(/-->/gu)).toHaveLength(RECORDING.lines.length)
-      expect((await headings.text()).match(/-->/gu)).toHaveLength(13)
+      await recordingTracks(page, baseURL!)
     })
 
     test('keeps the page within the window and passes its accessibility checks', async ({ page }) => {

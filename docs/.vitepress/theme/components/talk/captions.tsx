@@ -1,7 +1,8 @@
-import { type PropType, type VNode, defineComponent, shallowRef } from 'vue'
+import { type PropType, type Ref, type VNode, defineComponent, shallowRef } from 'vue'
 
-import type { FactChip, SemanticKind } from './cues.ts'
-import { type Beat, clock }            from './stops.ts'
+import type { FactChip, SemanticKind }            from './cues.ts'
+import { SpeakerDot }                             from './icons.tsx'
+import { type Beat, PEOPLE, type Speaker, clock } from './stops.ts'
 
 export { cueOf } from './cues.ts'
 
@@ -32,8 +33,8 @@ const RULES: readonly { kind: SemanticKind, re: RegExp }[] = [
 ]
 
 interface Span {
-  active? : boolean
   end   : number
+  fact? : FactChip
   kind  : SemanticKind
   start : number
 }
@@ -50,16 +51,49 @@ function kindFor(phrase: string, fallback: SemanticKind): SemanticKind {
   return fallback
 }
 
-/**
- * Splits a spoken talk-track string into plain text and bold, color-coded
- * semantic segments without overlapping spans or orphaned punctuation.
- */
-function annotateText(text: string, fact?: FactChip): (string | VNode)[] {
+interface Links {
+  active   : FactChip | undefined
+  facts    : readonly FactChip[]
+  preview  : (fact?: FactChip) => void
+  selected : FactChip | undefined
+  toggle   : (fact: FactChip) => void
+}
+
+function token(span: Span, text: string, links: Links): VNode {
+  const { end, fact, kind, start } = span
+  const tight = TRAILING_PUNCT.test(text.slice(end))
+  const classes = ['tm-talk-tok', `tm-talk-tok-${kind}`, tight && 'tm-talk-tok-tight']
+  const phrase = text.slice(start, end)
+  if (!fact) return <strong class={classes} key={start}>{phrase}</strong>
+  return (
+    <span
+      aria-pressed={links.selected === fact}
+      class={[...classes, links.active === fact && 'tm-talk-highlight']}
+      key={start}
+      onClick={event => { event.stopPropagation(); links.toggle(fact) }}
+      onKeydown={event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        event.preventDefault()
+        if (!event.repeat) links.toggle(fact)
+      }}
+      onMouseenter={() => { links.preview(fact) }}
+      onMouseleave={() => { links.preview() }}
+      role='button'
+      tabindex={0}
+      title={`${fact.label}: ${fact.value}`}
+    >
+      {phrase}
+    </span>
+  )
+}
+
+/** Match exact links before general terms so two facts can share a color. */
+function annotateText(text: string, links: Links): (string | VNode)[] {
   const found: Span[] = []
-  if (fact) {
+  for (const fact of links.facts) {
     for (const phrase of fact.phrases) {
       const start = text.indexOf(phrase)
-      if (start >= 0) found.push({ active: true, end: start + phrase.length, kind: kindFor(phrase, fact.kind), start })
+      if (start >= 0) found.push({ end: start + phrase.length, fact, kind: kindFor(phrase, fact.kind), start })
     }
   }
   for (const rule of RULES) {
@@ -77,16 +111,7 @@ function annotateText(text: string, fact?: FactChip): (string | VNode)[] {
   let cursor = 0
   for (const span of found) {
     if (span.start > cursor) nodes.push(text.slice(cursor, span.start))
-    // Inline text keeps closing punctuation with the last word across the strong boundary.
-    const tight = TRAILING_PUNCT.test(text.slice(span.end))
-    nodes.push(
-      <strong
-        class={['tm-talk-tok', `tm-talk-tok-${span.kind}`, span.active && 'tm-talk-highlight', tight && 'tm-talk-tok-tight']}
-        key={`${span.start}-${span.end}`}
-      >
-        {text.slice(span.start, span.end)}
-      </strong>
-    )
+    nodes.push(token(span, text, links))
     cursor = span.end
   }
   if (cursor < text.length) nodes.push(text.slice(cursor))
@@ -104,13 +129,15 @@ function factDot(kind: SemanticKind): VNode {
   )
 }
 
-function factChip(fact: FactChip, active: boolean, onToggle: () => void): VNode {
+function factChip(fact: FactChip, links: Links): VNode {
   return (
     <button
-      aria-pressed={active}
-      class={['tm-talk-fact', `tm-talk-fk-${fact.kind}`, active && 'tm-talk-fact-on']}
+      aria-pressed={links.selected === fact}
+      class={['tm-talk-fact', `tm-talk-fk-${fact.kind}`, links.active === fact && 'tm-talk-fact-on']}
       key={fact.label}
-      onClick={onToggle}
+      onClick={() => { links.toggle(fact) }}
+      onMouseenter={() => { links.preview(fact) }}
+      onMouseleave={() => { links.preview() }}
       title={`${fact.label}: ${fact.value}`}
       type='button'
     >
@@ -121,6 +148,32 @@ function factChip(fact: FactChip, active: boolean, onToggle: () => void): VNode 
   )
 }
 
+/** Keep the seek button beside the inline phrase controls, with focus on the whole line. */
+function timedLine(line: Beat['lines'][number], links: Links, spoken: number, seek: (at: number) => void): VNode {
+  return (
+    <span key={line.index}>
+      <span
+        aria-current={line.index === spoken ? 'true' : undefined}
+        class='tm-talk-line'
+        onClick={() => { seek(line.at) }}
+        title={`Seek to ${clock(line.at)}`}
+      >
+        <button
+          aria-label={`Seek to ${clock(line.at)}: ${line.words}`}
+          class='tm-talk-sr tm-talk-line-seek'
+          onKeydown={event => {
+            if (event.key !== 'Enter' && event.key !== ' ') return
+            event.preventDefault()
+            if (!event.repeat) seek(line.at)
+          }}
+          type='button'
+        />
+        {annotateText(line.words, links)}
+      </span>{' '}
+    </span>
+  )
+}
+
 /**
  * Each timed line is a separate control, wrapping like ordinary prose. Keep
  * the selected fact local to this beat even when two facts share a color.
@@ -128,45 +181,46 @@ function factChip(fact: FactChip, active: boolean, onToggle: () => void): VNode 
 export const BeatCaption = defineComponent({
   name  : 'BeatCaption',
   props : {
-    beat    : { required: true, type: Object as PropType<Beat> },
-    facts   : { required: true, type: Array as PropType<readonly FactChip[]> },
-    onSeek  : { required: true, type: Function as PropType<(time: number) => void> },
-    playing : { required: true, type: Boolean },
-    spoken  : { required: true, type: Number }
+    beat     : { required: true, type: Object as PropType<Beat> },
+    facts    : { required: true, type: Array as PropType<readonly FactChip[]> },
+    onSeek   : { required: true, type: Function as PropType<(time: number) => void> },
+    playing  : { required: true, type: Boolean },
+    selected : { required: true, type: Object as PropType<Ref<FactChip | undefined>> },
+    speaker  : { required: true, type: String as PropType<Speaker> },
+    spoken   : { required: true, type: Number }
   },
   setup(props) {
-    const selected = shallowRef<FactChip>()
-    return (): VNode => (
-      <>
-        <div aria-live={props.playing ? 'off' : 'polite'}>
-          <p class='tm-talk-caption'>
-            {props.beat.lines.map(line => (
-              <span key={line.index}>
-                <span
-                  aria-current={line.index === props.spoken ? 'true' : undefined}
-                  class='tm-talk-line'
-                  onClick={() => { props.onSeek(line.at) }}
-                  onKeydown={event => {
-                    if (event.key !== 'Enter' && event.key !== ' ') return
-                    event.preventDefault()
-                    if (!event.repeat) props.onSeek(line.at)
-                  }}
-                  role='button'
-                  tabindex={0}
-                  title={`Seek to ${clock(line.at)}`}
-                >
-                  {annotateText(line.words, selected.value)}
-                </span>{' '}
-              </span>
-            ))}
-          </p>
+    const { selected } = props
+    const hovered      = shallowRef<FactChip>()
+    return (): VNode => {
+      const links: Links = {
+        active   : hovered.value ?? selected.value,
+        facts    : props.facts,
+        preview  : fact => { hovered.value = fact },
+        selected : selected.value,
+        toggle   : fact => {
+          hovered.value = undefined
+          selected.value = selected.value === fact ? undefined : fact
+        }
+      }
+      return (
+        <div class='tm-talk-readout'>
+          <div aria-live={props.playing ? 'off' : 'polite'} class='tm-talk-voice'>
+            <div class='tm-talk-voice-head'>
+              <SpeakerDot speaker={props.speaker} />
+              <span class='tm-talk-speaker'>{PEOPLE[props.speaker].name}</span>
+              <span aria-hidden='true'>·</span>
+              <span>{props.beat.name}</span>
+            </div>
+            <p class='tm-talk-caption'>
+              {props.beat.lines.map(line => timedLine(line, links, props.spoken, props.onSeek))}
+            </p>
+          </div>
+          <div aria-label='Beat key facts' class='tm-talk-facts' role='group'>
+            {props.facts.map(fact => factChip(fact, links))}
+          </div>
         </div>
-        <div aria-label='Beat key facts' class='tm-talk-facts' role='group'>
-          {props.facts.map(fact => factChip(fact, selected.value === fact, () => {
-            selected.value = selected.value === fact ? undefined : fact
-          }))}
-        </div>
-      </>
-    )
+      )
+    }
   }
 })

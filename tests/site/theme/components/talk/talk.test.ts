@@ -13,7 +13,6 @@ const staged = vi.hoisted(() => vi.fn<(...shown: unknown[]) => void>())
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
 vi.mock('../../../../../docs/.vitepress/theme/components/talk/stage.ts', () => ({ useStage: staged }))
 
-/** Drives the talk's audio element to `seconds` or flips its playing state. */
 async function drive(audio: HTMLAudioElement, seconds?: number, playing?: boolean): Promise<void> {
   if (seconds !== undefined) { audio.currentTime = seconds; audio.dispatchEvent(new Event('timeupdate')) }
   if (playing !== undefined) {
@@ -23,7 +22,6 @@ async function drive(audio: HTMLAudioElement, seconds?: number, playing?: boolea
   await nextTick()
 }
 
-/** Mounts the talk with the recording standing at `seconds`, playing or paused. */
 async function mounted(seconds = 0, playing = false) {
   const talk  = mount(RecordedTalk, { attachTo: document.body })
   const audio = talk.get('audio').element
@@ -40,7 +38,7 @@ describe('the recording and its tracks', () => {
     const pause  = vi.spyOn(audio, 'pause').mockImplementation(() => {})
     const play   = vi.spyOn(audio, 'play').mockResolvedValue()
     const load   = vi.spyOn(audio, 'load').mockImplementation(() => { audio.currentTime = 0 })
-    const button = talk.get('.tm-talk-play-sq')
+    const button = talk.get('.tm-talk-play')
     await talk.get('track').trigger('error')
     expect(pause).not.toHaveBeenCalled()
     expect(button.attributes('aria-pressed')).toBe('true')
@@ -82,15 +80,15 @@ describe('the recorded talk', () => {
     const blocks = talk.findAll(`button${selector}`)
     expect(blocks).toHaveLength(13)
     expect(blocks.findIndex(block => block.attributes('aria-current') === 'true')).toBe(2)
-    expect(blocks.filter(block => block.classes().includes('tm-talk-block-pair')).map(block => block.text())).toEqual(['03', '06'])
+    expect(blocks.filter(block => block.classes().includes('tm-talk-block-pair')).map(block => block.attributes('aria-label')?.slice(6, 8))).toEqual(['03', '06'])
   })
 
   test('links desktop stage metadata, active beat ticks, tri-dot TEAM highlights, and attached punctuation', async () => {
     const talk = await mounted(0)
-    expect(talk.get('[aria-label="Speakers"]').attributes('role')).toBe('group')
-    expect(talk.get('.tm-talk-stage-id-sm .tm-talk-counter').text()).toBe('01 / 13')
-    expect(talk.get('.tm-talk-stage-head .tm-talk-counter').text()).toBe('01 / 13')
-    expect(talk.get('.tm-talk-stage-head .tm-talk-mono').text()).toBe('BEAT 1 / 3')
+    expect(talk.findAll('[aria-label="Speakers"]').map(node => node.attributes('role'))).toEqual(['group', 'group'])
+    expect(talk.findAll('.tm-talk-counter')).toHaveLength(1)
+    expect(talk.get('.tm-talk-stage-head .tm-talk-counter').text()).toBe('PLATE 01 / 13 · PART I · THE QUESTION')
+    expect(talk.get('.tm-talk-stage-head .tm-talk-mono').text()).toBe('BEAT 01 / 03')
     expect(talk.find('.tm-talk-fdot-tri').exists()).toBe(true)
     await talk.get('button.tm-talk-fk-team').trigger('click')
     expect(talk.findAll('.tm-talk-highlight').map(node => node.classes().find(name => name.startsWith('tm-talk-tok-')))).toStrictEqual([
@@ -101,11 +99,23 @@ describe('the recorded talk', () => {
     expect(talk.get('.tm-talk-caption').text()).toContain('Emma Morse,')
     expect(talk.get('.tm-talk-caption').text()).toContain('James Parkington.')
     await talk.get('button[aria-label="Next beat"]').trigger('click')
-    expect(talk.get('.tm-talk-stage-head .tm-talk-mono').text()).toBe('BEAT 2 / 3')
+    expect(talk.get('.tm-talk-stage-head .tm-talk-mono').text()).toBe('BEAT 02 / 03')
     expect(talk.findAll('.tm-talk-vtick-on')).toHaveLength(1)
     expect(talk.findAll('.tm-talk-ttick-on')).toHaveLength(1)
   })
+})
 
+test('jumps from the index and portraits to the corresponding slide and speaker', async () => {
+  const talk = await mounted()
+  await talk.findAll('.tm-talk-tape .tm-talk-index-step')[2]!.trigger('click')
+  await talk.findAll('.tm-talk-bdot')[2]!.trigger('click')
+  expect(talk.findAll('.tm-talk-bdot').map(node => node.text())).toEqual(['01', '02', '03', '04', '05'])
+  expect(talk.findAll('.tm-talk-fkey').map(node => node.text())).toEqual(['DATUM', 'CHAIN', 'VARIABLE'])
+  await talk.get('.tm-talk-rail .tm-talk-face').trigger('click')
+  expect(talk.get('audio').element.currentTime).toBe(0)
+})
+
+describe('the slide timeline and caption', () => {
   test('leaves the closing phrase inline with its comma so the words can wrap', async () => {
     const talk   = await mounted(RECORDING.slides[12]![0])
     const phrase = talk.get('.tm-talk-tok-key.tm-talk-tok-tight')
@@ -232,7 +242,7 @@ describe('sharing a moment', () => {
 describe('shared address and stage', () => {
   test('focuses the first line of the slide when the transcript opens during a transition', async () => {
     const talk = await mounted(RECORDING.slides[1]![0])
-    await talk.get('.tm-talk-mbar [aria-label="Open transcript"]').trigger('click')
+    await talk.get('.tm-talk-bar [aria-label="Open transcript"]').trigger('click')
     const sheet = talk.get('[aria-label="Transcript"]')
     expect(sheet.find('[aria-current]').exists()).toBe(false)
     expect(document.activeElement).toBe(sheet.get('.tm-talk-tslide-on button').element)

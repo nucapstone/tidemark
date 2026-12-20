@@ -3,11 +3,9 @@ import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { nextTick }             from 'vue'
 
-import { RECORDING }                 from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { BeatCaption, cueOf }                     from '../../../../../docs/.vitepress/theme/components/talk/captions.tsx'
-import { CHAPTERS }            from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
-import { RecordedTalk }              from '../../../../../docs/.vitepress/theme/components/talk/talk.tsx'
-import { frames, test }              from '../../../common/harness/mounting.ts'
+import { RECORDING }    from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { RecordedTalk } from '../../../../../docs/.vitepress/theme/components/talk/talk.tsx'
+import { frames, test } from '../../../common/harness/mounting.ts'
 
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
 vi.mock('../../../../../docs/.vitepress/theme/components/talk/stage.ts', () => ({ useStage: vi.fn<() => void>() }))
@@ -123,13 +121,13 @@ describe('pointer and audio controls', () => {
     const audio = talk.get('audio').element
     const play  = vi.spyOn(audio, 'play').mockResolvedValue()
     const pause = vi.spyOn(audio, 'pause').mockImplementation(() => {})
-    const btn   = talk.get('button.tm-talk-play-sq')
-    const pill  = talk.get('.tm-talk-play')
-    expect(pill.attributes('aria-label')).toBe('Play 0:00 / 9:59')
+    const btn   = talk.get('button.tm-talk-play')
+    expect(btn.attributes('aria-label')).toBe('Play 0:00 / 9:59')
     await btn.trigger('click')
     expect(play).toHaveBeenCalledOnce()
     await drive(audio, 73, true)
-    expect(pill.attributes('aria-label')).toBe('Pause 1:13 / 9:59')
+    expect(btn.attributes('aria-label')).toBe('Pause 1:13 / 9:59')
+    expect(Number(btn.get('[stroke-dashoffset]').attributes('stroke-dashoffset'))).toBeCloseTo(1 - 73 / RECORDING.duration)
     await btn.trigger('click')
     expect(pause).toHaveBeenCalledOnce()
     await talk.get('button[aria-label="Mute audio"]').trigger('click')
@@ -142,7 +140,7 @@ describe('annotated captions and transcript', () => {
     const talk  = await mounted()
     const audio = talk.get('audio').element
     const play  = vi.spyOn(audio, 'play').mockResolvedValue()
-    const line  = talk.get('.tm-talk-line').element
+    const line  = talk.get('.tm-talk-line-seek').element
     expect(await pressed(line, 'Tab')).toBe(false)
     expect(audio.currentTime).toBe(0)
     expect(await pressed(line, key)).toBe(true)
@@ -153,23 +151,25 @@ describe('annotated captions and transcript', () => {
     expect(play).not.toHaveBeenCalled()
   })
 
-  const cases = CHAPTERS.flatMap(chapter => chapter.beats.flatMap(beat => {
-    const facts = cueOf(chapter, beat.index).facts
-    return facts.map((fact, index) => ({ beat, fact, facts, index }))
-  }))
-  test.each(cases)('highlights the words of $fact.label at $beat.globalAt independently', async ({ beat, fact, facts, index }) => {
-    const caption = mount(BeatCaption, { props: { beat, facts, onSeek: vi.fn<(seconds: number) => void>(), playing: false, spoken: -1 } })
-    const button = caption.findAll('button')[index]!
-    await button.trigger('click')
-    expect(caption.findAll('button[aria-pressed="true"]')).toHaveLength(1)
-    const highlights = caption.findAll('.tm-talk-highlight').map(span => span.text())
-    expect(new Set(highlights)).toEqual(new Set(fact.phrases))
-    await button.trigger('click')
-    expect(caption.find('.tm-talk-highlight').exists()).toBe(false)
-  })
-
-  test('names the radar gauge in the pair that misses both thresholds', () => {
-    expect(cueOf(CHAPTERS[8]!, 3).facts.find(f => f.label === 'OFFSET + MAD')?.value).toBe('Fore River · Machias radar')
+  test('links a phrase to the matching fact without seeking or selecting its neighbor', async () => {
+    const talk   = await mounted(RECORDING.slides[6]![2])
+    const phrase = talk.findAll('.tm-talk-tok').find(node => node.text() === "geoid's height")!
+    const facts  = talk.findAll('.tm-talk-fact')
+    await phrase.trigger('mouseenter')
+    expect(facts[1]!.classes()).toContain('tm-talk-fact-on')
+    await phrase.trigger('mouseleave')
+    expect(facts[1]!.classes()).not.toContain('tm-talk-fact-on')
+    await phrase.trigger('click')
+    expect(facts.map(node => node.attributes('aria-pressed'))).toEqual(['false', 'true', 'false'])
+    expect(talk.get('audio').element.currentTime).toBe(RECORDING.slides[6]![2])
+    expect(await pressed(phrase.element, ' ')).toBe(true)
+    expect(phrase.attributes('aria-pressed')).toBe('false')
+    expect(await pressed(phrase.element, 'Tab')).toBe(false)
+    await phrase.trigger('click')
+    expect(talk.get('.tm-talk-linked').text()).toContain('CHAIN')
+    await talk.get('.tm-talk-linked button').trigger('click')
+    await pressed(phrase.element, 'Enter', { repeat: true })
+    expect(phrase.attributes('aria-pressed')).toBe('false')
   })
 
   test('keeps the spoken line selectable across visual beat boundaries', async () => {
@@ -256,7 +256,7 @@ describe('keyboard navigation across the talk', () => {
 })
 
 describe('beat navigation and keyboard shortcuts', () => {
-  test('steps beats with foot buttons, beat dots, and the next-slide chip', async () => {
+  test('steps beats with foot buttons, the vernier, and slide steppers', async () => {
     const talk  = await mounted(RECORDING.slides[1]![0])
     const audio = talk.get('audio').element
     await talk.get('button[aria-label="Next beat"]').trigger('click')
@@ -265,8 +265,10 @@ describe('beat navigation and keyboard shortcuts', () => {
     expect(audio.currentTime).toBe(RECORDING.slides[1]![0])
     await talk.findAll('button.tm-talk-bdot')[2]!.trigger('click')
     expect(audio.currentTime).toBe(RECORDING.slides[1]![2])
-    await talk.get('button.tm-talk-next-chip').trigger('click')
+    await talk.get('button[aria-label^="Next slide"]').trigger('click')
     expect(audio.currentTime).toBe(RECORDING.slides[2]![0])
+    await talk.get('button[aria-label^="Previous slide"]').trigger('click')
+    expect(audio.currentTime).toBe(RECORDING.slides[1]![0])
   })
 
   test('handles slide, beat, mute, transcript, and Space shortcuts cleanly', async () => {

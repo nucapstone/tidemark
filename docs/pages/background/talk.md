@@ -4,7 +4,9 @@ This recording presents the team’s findings as of ***Tidemark*** 2.0.0, pairin
 
 ## Watching the Talk
 
-Each numbered block on the three-speaker timeline plays just that slide and stops at its end, while the play button runs the full recording. Select any line in the caption or transcript to jump to its start, select a fact to highlight its words in the caption, or use the copy-link button to share the current moment as a `#t=` timestamp in seconds.
+Select a colored segment on the timeline to play just that slide, or use the play button to hear the full recording. Select a slide number to jump to its start, or a portrait to find that speaker’s first slide.
+
+Select an underlined phrase to highlight its matching fact, or select a fact to highlight its words in the caption. Select the rest of a caption line or any transcript line to jump to its start. The copy-link button shares the current moment as a `#t=` timestamp in seconds.
 
 | Control | Action |
 |---|---|
