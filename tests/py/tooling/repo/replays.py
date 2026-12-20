@@ -13,6 +13,7 @@ from collections.abc    import Callable, Mapping
 from common.clones      import tagging
 from common.releases    import Releasing, tarred, viewed
 from common.repo        import ROOT
+from common.snapshots   import snapshotted
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack, nullcontext
 from datetime           import UTC, datetime
@@ -34,6 +35,9 @@ from tempfile           import TemporaryDirectory
 from unittest.mock      import Mock, call
 
 from tidemark.analysis.pipeline.graph  import Graph
+from tidemark.sources.storage.oci      import (
+    ArchivedSnapshot, OciLayout, OciPuller, Provenance
+)
 from tidemark.sources.storage.releases import Pack, Release
 from tidemark.sources.storage.shipped  import Worktrees
 from tidemark.sources.storage.store    import Fingerprint, Store
@@ -42,7 +46,7 @@ from tidemark.tooling.repo             import replays
 from tidemark.tooling.repo.clones      import Clone
 from tidemark.tooling.repo.replays     import Checked, Compared, Replay
 
-pytestmark = mark.reads()
+pytestmark = [mark.reads(), mark.usefixtures("cataloged")]
 
 
 @fixture
@@ -333,7 +337,8 @@ def test_a_check_runs_with_mise_quiet_so_its_lines_hold_only_the_task_s_own(
         replays.Check.ran(
             tmp_path / "cache",
             Clone(path=tmp_path),
-            [executable, "-c", "import os; print(os.environ.get('MISE_QUIET'))"]
+            [executable, "-c", "import os; print(os.environ.get('MISE_QUIET'))"],
+            Clone(path=tmp_path).environment
         )
     )
 
@@ -882,6 +887,35 @@ def test_a_replay_seeds_a_tag_from_either_side_of_the_move(
 
     assert replay.seed() == 0
     assert started(replay) == kept
+
+
+@mark.usefixtures("data")
+def test_recovered_schedules_keep_the_pass_after_the_last_gauge_crossing(
+    cataloged   : dict[str, ArchivedSnapshot],
+    monkeypatch : MonkeyPatch
+):
+    """
+    Pins the inclusive cutoff, including the pass that sets the archived
+    cycle starts but crosses no gauge.
+    """
+    cataloged["0.2.0"] = replays.SnapshotCatalog.model_validate_json(
+        replays.SnapshotCatalog.destination().read_bytes()
+    ).releases["0.2.0"]
+    replay = Replay(tag="0.2.0")
+    monkeypatch.setattr(
+        replays.Shipped,
+        "paths",
+        property(lambda self: {"looks.parquet": "looks.parquet"})
+    )
+    swot = replay.clone.path / "data" / "swot"
+    swot.mkdir(parents=True)
+    starts = ["20260921T222519", "20260922T222604", "20260925T213512"]
+    for start in starts:
+        (swot / f"SWOT_L2_LR_SSH_Expert_056_341_{start}_end.nc").touch()
+
+    replay.trim()
+
+    assert started(replay) == starts[:2]
 
 
 @mark.usefixtures("data")
@@ -1809,14 +1843,130 @@ def test_replay_capability_gates_snapshot_tests_present_in_clone(
     assert Checked.SNAPSHOTS not in Replay(tag="1.0.0").active_checks()
 
 
+@mark.parametrize(
+    "tag, published, expected",
+    [
+        param("1.2.0", False, None, id="archived unpublished"),
+        param("1.4.0", True, "1.4.0", id="archived published"),
+        param("2.0.0", None, None, id="not archived"),
+        param(None, None, "inherited", id="working tree")
+    ]
+)
 @mark.usefixtures("data")
-def test_replay_build_environment_sets_published_and_hermetic_gh_shim(tmp_path: Path):
+def test_a_build_sets_published_as_the_release_s_archived_site_was_built(
+    archiving   : Callable[[str], None],
+    cataloged   : dict[str, ArchivedSnapshot],
+    expected    : str | None,
+    monkeypatch : MonkeyPatch,
+    published   : bool | None,
+    tag         : str | None
+):
     """
-    Asserts that `Replay.build_environment` sets `PUBLISHED=<tag>` for
-    historical `1.2.0`–`1.5.0` tags (and omits it for `1.1.0` and `2.0.0`)
-    and injects an executable hermetic `gh` shim backed by `releases.json`
-    that answers `gh api repos/<slug>/releases` in the NDJSON shape
-    `visuals.ts:replayable()` expects.
+    Asserts that a tagged replay's build sets `PUBLISHED` to its tag only
+    where the catalog of archived snapshots records its site as built
+    published, dropping any it inherits otherwise, while the working tree's
+    build keeps the one it inherits.
+    """
+    monkeypatch.setenv("PUBLISHED", "inherited")
+    if published is not None:
+        assert tag is not None
+        archiving(tag)
+        cataloged[tag] = cataloged[tag].model_copy(update={"published": published})
+
+    assert Replay(tag=tag).build_environment().get("PUBLISHED") == expected
+
+
+@mark.parametrize(
+    "tag, expected",
+    [
+        param(
+            "0.1.0",
+            {"HAMILTON_AUTOLOAD_EXTENSIONS": "1", "NO_COLOR": "1", "TERM": "dumb"},
+            id = "0.1.0"
+        ),
+        param(
+            "0.2.0",
+            {"HAMILTON_AUTOLOAD_EXTENSIONS": "0", "NO_COLOR": "1", "TERM": "dumb"},
+            id = "0.2.0"
+        ),
+        param(
+            "1.0.0",
+            {
+                "HAMILTON_AUTOLOAD_EXTENSIONS": "0",
+                "NO_COLOR" : None,
+                "TERM"     : "xterm-256color"
+            },
+            id = "1.0.0"
+        ),
+        param(
+            "1.2.0",
+            {
+                "HAMILTON_AUTOLOAD_EXTENSIONS": "0",
+                "NO_COLOR" : None,
+                "TERM"     : "xterm-256color"
+            },
+            id = "1.2.0"
+        ),
+        param(
+            "1.3.0",
+            {"HAMILTON_AUTOLOAD_EXTENSIONS": "0", "NO_COLOR": "1", "TERM": "dumb"},
+            id = "1.3.0"
+        ),
+        param(
+            None,
+            {"HAMILTON_AUTOLOAD_EXTENSIONS": "0", "NO_COLOR": "1", "TERM": "dumb"},
+            id = "working tree"
+        )
+    ]
+)
+@mark.usefixtures("data")
+def test_each_historical_release_runs_under_the_environment_its_checks_ran_under(
+    expected    : dict[str, str | None],
+    monkeypatch : MonkeyPatch,
+    tag         : str | None
+):
+    """
+    Asserts that a replay turns Hamilton's autoload back on before `0.2.0`
+    and colors the terminal from `1.0.0` through `1.2.0`, and that its
+    checks and its build read that one environment.
+    """
+    for name, value in {
+        "HAMILTON_AUTOLOAD_EXTENSIONS": "0",
+        "NO_COLOR" : "1",
+        "TERM"     : "dumb"
+    }.items():
+        monkeypatch.setenv(name, value)
+    replay = Replay(tag=tag)
+
+    assert [
+        {name: environment.get(name) for name in expected}
+        for environment in (replay.environment, replay.build_environment())
+    ] == [expected, expected]
+
+
+@mark.usefixtures("data")
+def test_a_check_runs_under_the_replay_s_environment(checking: Callable[[str], Replay]):
+    """
+    Asserts that each check of a replay of `1.1.0` runs under the colored
+    terminal `Replay.environment` sets for it, without `NO_COLOR`.
+    """
+    replay = checking(
+        "from os import environ\n"
+        "print(environ.get('TERM'), environ.get('NO_COLOR'))\n"
+    )
+
+    checked = replay.check()
+
+    assert {each.lines[0] for each in checked.values()} == {"xterm-256color None"}
+
+
+@mark.usefixtures("data")
+def test_replay_build_environment_injects_a_hermetic_gh_shim(tmp_path: Path):
+    """
+    Asserts that `Replay.build_environment` injects an executable
+    hermetic `gh` shim backed by `releases.json` that answers `gh api
+    repos/<slug>/releases` in the NDJSON shape `visuals.ts:replayable()`
+    expects.
     """
     staging = tmp_path / "staging"
     staging.mkdir()
@@ -1840,17 +1990,10 @@ def test_replay_build_environment_sets_published_and_hermetic_gh_shim(tmp_path: 
         encoding = "utf-8"
     )
 
-    assert "PUBLISHED" not in Replay(tag=None).build_environment()
-    assert "PUBLISHED" not in Replay(tag="1.1.0").build_environment()
-    assert "PUBLISHED" not in Replay(tag="2.0.0").build_environment()
-
     replay_14 = Replay(source=staging, tag="1.4.0")
-    env_14    = replay_14.build_environment()
-    assert env_14["PUBLISHED"] == "1.4.0"
-
     shim = replay_14.directory / ".shim-bin" / "gh"
+    assert replay_14.build_environment()["PATH"].startswith(str(shim.parent))
     assert shim.is_file()
-    assert env_14["PATH"].startswith(str(shim.parent))
 
     ran = run(
         [
@@ -2007,9 +2150,9 @@ def test_replay_prepare_writes_deterministic_options_stamp_listed_by_tasks(
 ):
     """
     Asserts that `Replay.prepare` writes `options.json` recording `only`,
-    `source`, and `check`, updates it whenever any flag changes (without
-    rewriting unchanged content), and that `seed.py`, `check.py`, and
-    `compare.py` all list `options.json` in `# MISE sources`.
+    `source`, `oci`, and `check`, updates it whenever any flag changes
+    (without rewriting unchanged content), and that `seed.py`, `check.py`,
+    and `compare.py` all list `options.json` in `# MISE sources`.
     """
     from tidemark.tooling.repo.replays import ReplayScope
 
@@ -2035,6 +2178,7 @@ def test_replay_prepare_writes_deterministic_options_stamp_listed_by_tasks(
     stamp = first.options_path
     assert loads(stamp.read_text(encoding="utf-8")) == {
         "check"  : True,
+        "oci"    : False,
         "only"   : "catalog",
         "source" : str(tmp_path.resolve())
     }
@@ -2048,17 +2192,19 @@ def test_replay_prepare_writes_deterministic_options_stamp_listed_by_tasks(
     # Changing flags updates options.json immediately.
     Replay(
         checking = False,
+        oci      = True,
         only     = ReplayScope.SITE,
         source   = None,
         tag      = "2.0.0"
     ).prepare()
     assert loads(stamp.read_text(encoding="utf-8")) == {
         "check"  : False,
+        "oci"    : True,
         "only"   : "site",
         "source" : None
     }
 
-    for task in ("seed.py", "check.py", "compare.py"):
+    for task in ("seed.py", "check.py", "build.py", "compare.py"):
         text = (ROOT / ".mise" / "tasks" / "site" / "replay" / task).read_text(
             encoding = "utf-8"
         )
@@ -2520,3 +2666,314 @@ def test_replay_covers_staging_compare_puller_seed_install_abort_and_scopes(
     # _clone_has_catalog_parts returns False for invalid JSON in parts.json.
     monkeypatch.setattr(replays.Shipped, "read", lambda self, name: b"{not-json")
     assert inst_replay._clone_has_catalog_parts() is False
+
+
+@fixture
+def archiving(
+    cataloged   : dict[str, ArchivedSnapshot],
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path,
+    unshared    : None
+) -> Callable[[str], None]:
+    """
+    Makes the factory entering a snapshot of the NOAA stations' tar, its
+    blob held in the shared OCI layout, as the catalog entry of the tag it
+    is given, the tag itself pinning no `snapshot.json`, with each replay
+    laying its store into its clone by a plain copy.
+
+    Returns:
+        The function taking the tag.
+    """
+    monkeypatch.setattr(
+        replays.SnapshotManifest,
+        "at",
+        classmethod(lambda cls, ref: None)
+    )
+    monkeypatch.setattr(
+        Replay,
+        "lay",
+        lambda self: copytree(self.store, self.clone.path / "data", dirs_exist_ok=True)
+    )
+    monkeypatch.setattr(Replay, "trim", lambda self: None)
+
+    def archive(tag: str):
+        """
+        Enters the snapshot under `tag`.
+        """
+        cataloged[tag] = ArchivedSnapshot(
+            provenance = Provenance.PARTS,
+            published  = False,
+            snapshot   = snapshotted(
+                OciLayout(),
+                {Pack.COOPS: {"gauges/noaa/a.csv": b"archived"}},
+                root = tmp_path / "archived"
+            )
+        )
+
+    return archive
+
+
+@mark.usefixtures("data")
+def test_from_oci_seeds_a_tag_from_its_catalog_snapshot_reaching_no_release(
+    archiving : Callable[[str], None],
+    fp        : FakeProcess
+):
+    """
+    Asserts that a `--from-oci` replay of a tag predating `snapshot.json`
+    seeds its clone from the snapshot the catalog of archived snapshots
+    pins, read from the shared OCI layout, without running `gh` or any other
+    command.
+    """
+    archiving("1.2.0")
+    replay = Replay(oci=True, tag="1.2.0")
+
+    assert replay.seed() == 0
+    assert not fp.calls
+    assert replays.SeededRecord.read(replay.seeded_path).packs == ("coops",)
+    assert (replay.clone.path / "data" / "gauges" / "noaa" / "a.csv").read_bytes() == (
+        b"archived"
+    )
+
+
+@mark.parametrize("tag", ["1.9.0", None])
+@mark.usefixtures("data", "unshared")
+def test_from_oci_fails_naming_why_no_snapshot_resolves(
+    capsys      : CaptureFixture[str],
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    tag         : str | None,
+    tmp_path    : Path
+):
+    """
+    Asserts that neither raw staged data nor release assets satisfy
+    --from-oci.
+    """
+    monkeypatch.setattr(
+        replays.SnapshotManifest,
+        "at",
+        classmethod(lambda cls, ref: None)
+    )
+    monkeypatch.setattr(
+        replays.SnapshotManifest,
+        "shipped",
+        classmethod(lambda cls: None)
+    )
+    (tmp_path / "data").mkdir(exist_ok=True)
+    assert Replay(oci=True, source=None if tag else tmp_path, tag=tag).seed() == 1
+    assert not fp.calls
+    assert "no OCI snapshot resolves for --from-oci" in capsys.readouterr().out
+
+
+@mark.parametrize(
+    "oci, status, printed",
+    [
+        param(
+            False,
+            0,
+            [
+                "0.4.0 will use release assets because denied",
+                "Seeded coops.tar.zst from release 0.4.0"
+            ],
+            id = "falls back"
+        ),
+        param(True, 1, ["0.4.0 seeded no store, since denied"], id="from-oci")
+    ]
+)
+@mark.usefixtures("data")
+def test_only_a_default_replay_can_fall_back_when_a_catalog_pull_fails(
+    archiving   : Callable[[str], None],
+    capsys      : CaptureFixture[str],
+    monkeypatch : MonkeyPatch,
+    oci         : bool,
+    printed     : list[str],
+    released    : Releasing,
+    status      : int,
+    tmp_path    : Path
+):
+    """
+    Asserts that a replay whose catalog snapshot cannot be pulled restores
+    the tars its GitHub release carries, which hold the same bytes, naming
+    why, while a `--from-oci` replay exits 1 instead.
+    """
+    archiving("0.4.0")
+    monkeypatch.setattr(
+        OciPuller,
+        "pull_layers",
+        Mock(side_effect=replays.Unseeded("denied"))
+    )
+    root = tmp_path / "root"
+    (root / "gauges" / "noaa").mkdir(parents=True)
+    (root / "gauges" / "noaa" / "a.csv").write_bytes(b"released")
+    released(
+        carried = {
+            Pack.COOPS: tarred(
+                Pack.COOPS,
+                root / "gauges" / "noaa",
+                directory = tmp_path / "tars",
+                root      = root
+            )
+        }
+    )
+
+    assert Replay(oci=oci, tag="0.4.0").seed() == status
+    assert [
+        line.partition(", published")[0]
+        for line in capsys.readouterr().out.splitlines()
+    ] == printed
+
+
+@mark.parametrize(
+    "tag, copied",
+    [
+        param("1.2.0", True, id="tag"),
+        param(None, False, id="working tree")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_tagged_build_lays_in_the_coverage_its_archived_site_holds(
+    copied   : bool,
+    tag      : str | None,
+    tmp_path : Path
+):
+    """
+    Asserts that a tagged replay copies `coverage.json` and
+    `coverage-history.json` from its release's own site into the clone's
+    `docs/public/` ahead of building, and the working tree's copies none.
+    """
+    staging = site(
+        files = {"coverage-history.json": b"[]\n", "coverage.json": b"97\n"},
+        root  = tmp_path / "staging" / "site"
+    ).parent
+    replay = Replay(source=staging, tag=tag)
+    public = replay.clone.path / "docs" / "public"
+    public.mkdir(parents=True)
+
+    (
+        replays.SiteIndex.build(staging / "site")
+               .write(staging / replays.SiteIndex.filename)
+    )
+    replay = replay.model_copy(update={"checking": True})
+    replay.restore_coverage()
+
+    assert {path.name: path.read_bytes() for path in public.iterdir()} == (
+        {"coverage-history.json": b"[]\n", "coverage.json": b"97\n"} if copied else {}
+    )
+    (staging / "site").rename(staging / "absent")
+    replay.restore_coverage()
+    assert not list(public.iterdir())
+
+
+@mark.usefixtures("data")
+def test_oci_rejects_missing_packs_and_malformed_staging(
+    archiving   : Callable[[str], None],
+    capsys      : CaptureFixture[str],
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that a missing pack and an invalid staged snapshot fail before
+    recording a successful seed or reading release assets.
+    """
+    archiving("1.2.0")
+    monkeypatch.setenv("REPLAYED_OCI", "1")
+    monkeypatch.setenv("REPLAYED_ONLY", "schedule")
+    monkeypatch.setenv("REPLAYED_TAG", "1.2.0")
+    monkeypatch.delenv("REPLAYED_FROM", raising=False)
+    replay = Replay.from_environment()
+    assert replay.oci
+    assert replay.seed() == 1
+    assert "no matching data layers" in capsys.readouterr().out
+    assert not replay.seeded_path.exists()
+    (tmp_path / "snapshot.json").write_bytes(b"{}")
+    assert Replay(oci=True, source=tmp_path, tag="1.2.0").seed() == 1
+    assert not fp.calls
+
+
+@mark.usefixtures("data")
+def test_the_first_release_verifies_only_its_metadata(
+    archiving : Callable[[str], None],
+    cataloged : dict[str, ArchivedSnapshot],
+    fp        : FakeProcess,
+    tmp_path  : Path
+):
+    """
+    Asserts that the first tag can seed an empty store after verifying both
+    metadata layers, without claiming any pack.
+    """
+    archiving("0.1.0")
+    snapshot           = snapshotted(OciLayout(), {}, root=tmp_path / "metadata")
+    cataloged["0.1.0"] = ArchivedSnapshot(
+        provenance = Provenance.METADATA,
+        published  = False,
+        snapshot   = snapshot
+    )
+    replay = Replay(oci=True, tag="0.1.0")
+
+    assert replay.seed() == 0
+    assert not fp.calls
+    assert replays.SeededRecord.read(replay.seeded_path) == replays.SeededRecord(
+        digest = snapshot.digest,
+        packs  = ()
+    )
+
+
+@mark.parametrize("tag", ["1.4.0", "1.5.0"])
+@mark.usefixtures("data")
+def test_unpublished_builds_omit_their_own_release(
+    archiving : Callable[[str], None],
+    tag       : str,
+    tmp_path  : Path
+):
+    """
+    Asserts that the historical site lists only releases available when it
+    was archived and leaves a staged listing intact.
+    """
+    archiving(tag)
+    original = tmp_path / "releases.json"
+    entries = [{"tag": tag}, {"tag": "1.2.0"}]
+    original.write_text(dumps(entries), encoding="utf-8")
+    replay = Replay(source=tmp_path, tag=tag)
+    manifest = replay._releases_manifest()
+
+    assert manifest is not None
+    assert loads(manifest.read_bytes()) == [{"tag": "1.2.0"}]
+    assert loads(original.read_bytes()) == entries
+
+
+@mark.parametrize("present", [True, False])
+@mark.usefixtures("data")
+def test_a_schedule_without_assets_needs_the_first_expert_pack(
+    archiving   : Callable[[str], None],
+    cataloged   : dict[str, ArchivedSnapshot],
+    monkeypatch : MonkeyPatch,
+    present     : bool,
+    tmp_path    : Path
+):
+    """
+    Asserts that fallback reads only the Expert pack of 1.0.0, and that
+    an absent pack cannot produce a successful empty schedule seed.
+    """
+    archiving("0.3.0")
+    cataloged["0.3.0"] = ArchivedSnapshot(
+        provenance = Provenance.SCHEDULE,
+        published  = False,
+        through    = datetime(2026, 9, 22, 22, 26, 4, tzinfo=UTC),
+        snapshot   = snapshotted(
+            OciLayout(),
+            {Pack.SWOT_EXPERT: {"swot/pass.nc": b"data"}},
+            root = tmp_path / "passes"
+        )
+    )
+    monkeypatch.setattr(
+        OciPuller, "pull_layers", Mock(side_effect=replays.Unseeded("offline"))
+    )
+    release = Mock(spec=Release)
+    release.carries.return_value = present
+    tagged = Mock(return_value=release)
+    monkeypatch.setattr(Release, "tagged_public", tagged)
+
+    assert Replay(tag="0.3.0").seed() == int(not present)
+    tagged.assert_called_once_with("1.0.0")
+    release.carries.assert_called_once_with(Pack.SWOT_EXPERT)
+    assert release.restored.call_count == int(present)

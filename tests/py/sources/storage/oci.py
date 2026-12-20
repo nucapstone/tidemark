@@ -6,15 +6,16 @@ serialization and `--hold` splicing, mark-and-sweep `OciLayout.prune()`,
 anonymous `OciPuller` token/blob/Range-resume/401/progress/unpack flows.
 """
 
-from errno    import EIO, EXDEV
-from hashlib  import sha256
-from io       import BytesIO
-from json     import loads
-from os       import chmod, stat
-from pathlib  import Path
-from pydantic import ValidationError
-from pytest   import MonkeyPatch, mark, raises
-from requests import ConnectionError as Unreachable, Response, Timeout
+from common.snapshots import snapshotted
+from errno            import EIO, EXDEV
+from hashlib          import sha256
+from io               import BytesIO
+from json             import loads
+from os               import chmod, stat
+from pathlib          import Path
+from pydantic         import ValidationError
+from pytest           import MonkeyPatch, mark, param, raises
+from requests         import ConnectionError as Unreachable, Response, Timeout
 from requests.exceptions import ChunkedEncodingError
 from requests.models     import Response as RawResponse
 from stat                import S_IMODE
@@ -23,9 +24,9 @@ from unittest.mock       import MagicMock
 from tidemark.sources.storage            import oci
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci      import (
-    IMAGE_INDEX_MEDIA_TYPE, IMAGE_MANIFEST_MEDIA_TYPE, LayerDescriptor,
-    OciLayout, OciPuller, PACK_LAYER_MEDIA_TYPE, SnapshotManifest, canonical_json,
-    file_lock, link_or_copy
+    ArchivedSnapshot, IMAGE_INDEX_MEDIA_TYPE, IMAGE_MANIFEST_MEDIA_TYPE,
+    LayerDescriptor, OciLayout, OciPuller, PACK_LAYER_MEDIA_TYPE, Provenance,
+    SnapshotCatalog, SnapshotManifest, canonical_json, file_lock, link_or_copy
 )
 from tidemark.sources.storage.releases import Pack, Packed
 from tidemark.sources.storage.shipped  import Worktrees
@@ -53,6 +54,58 @@ def _fake_response(
     if headers:
         resp.headers.update(headers)
     return resp
+
+
+def test_a_snapshot_unpacks_one_pack_s_layers_from_the_shared_layout(tmp_path: Path):
+    """
+    Asserts that `SnapshotManifest.unpacked` unpacks the layers of the pack
+    it names, read from the shared OCI layout without reaching the registry,
+    and raises `Unseeded` for a pack the snapshot pins no layer of.
+    """
+    snapshot = snapshotted(
+        OciLayout(),
+        {
+            Pack.COOPS  : {"gauges/coops/a.csv": b"a"},
+            Pack.ERDDAP : {"gauges/erddap/b.csv": b"b"}
+        },
+        root = tmp_path / "built"
+    )
+
+    with snapshot.unpacked(str(Pack.COOPS), tmp_path / "staging") as staged:
+        held = sorted(
+            path.relative_to(staged).as_posix()
+            for path in staged.rglob("*")
+            if path.is_file()
+        )
+
+    assert held == ["gauges/coops/a.csv"]
+
+    with raises(Unseeded, match="pins no layer of gnss"):
+        with snapshot.unpacked(str(Pack.GNSS), tmp_path / "staging"):
+            pass
+
+
+def test_the_catalog_covers_every_archive_with_its_original_build_status():
+    """
+    Pins the unpublished stamps and the only data layer needed to recover
+    the schedules of releases without assets.
+    """
+    releases = SnapshotCatalog.shipped().releases
+    assert set(releases) == {
+        "0.1.0", "0.2.0", "0.3.0", "0.4.0", "1.0.0",
+        "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"
+    }
+    assert not any(entry.published for entry in releases.values())
+    assert not releases["0.1.0"].snapshot.pack_layers()
+    expert = releases["1.0.0"].snapshot.pack_layers([Pack.SWOT_EXPERT])
+    assert len(expert) == 1
+    for tag in ("0.2.0", "0.3.0", "0.4.0"):
+        assert releases[tag].provenance is Provenance.SCHEDULE
+        assert releases[tag].snapshot.pack_layers() == expert
+        with raises(ValidationError, match="pass cutoff"):
+            ArchivedSnapshot.model_validate(
+                releases[tag].model_dump(exclude={"through"})
+            )
 
 
 def test_canonical_json_is_sorted_compact_and_ascii():
@@ -177,82 +230,6 @@ def test_link_or_copy_seals_0o444_and_falls_back_on_exdev(
         link_or_copy(src, tmp_path / "out" / "failed.bin")
 
 
-def test_oci_layout_assemble_is_deterministic_with_no_created_timestamp(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
-    """
-    Asserts that assembling an offline OCI layout twice yields the exact
-    same index digest and emits zero `org.opencontainers.image.created`
-    annotations.
-    """
-    monkeypatch.setenv("ORAS_CACHE", str(tmp_path / "oci-env"))
-    assert OciLayout.default_root() == tmp_path / "oci-env"
-
-    layout1 = OciLayout(root=tmp_path / "layout1")
-    layout2 = OciLayout(root=tmp_path / "layout2")
-
-    data_root = tmp_path / "data"
-    (data_root / "coops").mkdir(parents=True)
-    (data_root / "coops" / "a.txt").write_bytes(b"hello")
-
-    packs_dir = tmp_path / "packs"
-    written   = Pack.COOPS.tar.write_measured(
-        [data_root / "coops" / "a.txt"],
-        directory = packs_dir,
-        root      = data_root
-    )
-    notice = packs_dir / "NOTICE.md"
-    notice.write_text("Notice text\n", encoding="utf-8")
-    parts = tmp_path / "parts.json"
-    parts.write_text('{"compare":{}}\n', encoding="utf-8")
-
-    layer = LayerDescriptor(
-        digest            = written.digest,
-        files             = written.files,
-        media_type        = PACK_LAYER_MEDIA_TYPE,
-        pack              = str(Pack.COOPS),
-        role              = "pack",
-        segment           = None,
-        size              = written.size,
-        title             = Pack.COOPS.asset,
-        uncompressed_size = written.uncompressed_size
-    )
-
-    layout1.put_file(written.path, expected_digest=written.digest)
-    layout2.put_file(written.path, expected_digest=written.digest)
-
-    snap1 = SnapshotManifest.assembled(
-        [layer],
-        layout      = layout1,
-        notice_path = notice,
-        parts_path  = parts
-    )
-    snap2 = SnapshotManifest.assembled(
-        [layer],
-        layout      = layout2,
-        notice_path = notice,
-        parts_path  = parts
-    )
-
-    assert snap1.digest == snap2.digest
-    assert snap1.reference == f"ghcr.io/nucapstone/tidemark-data@{snap1.digest}"
-    assert snap1.agrees(parts)
-    assert snap1.uncompressed_for([str(Pack.COOPS)]) == written.uncompressed_size
-    assert "coops.tar.zst" in snap1.by_title
-
-    for blob in layout1.blobs_dir.iterdir():
-        assert S_IMODE(stat(blob).st_mode) == 0o444
-        assert b"org.opencontainers.image.created" not in blob.read_bytes()
-
-    root_index = loads(layout1.index_path.read_text(encoding="utf-8"))
-    assert root_index["mediaType"] == IMAGE_INDEX_MEDIA_TYPE
-    assert root_index["manifests"][0]["digest"] == snap1.digest
-
-    top = loads(layout1.blob(snap1.digest).read_text(encoding="utf-8"))
-    assert all(m["mediaType"] == IMAGE_MANIFEST_MEDIA_TYPE for m in top["manifests"])
-
-
 @mark.usefixtures("data")
 def test_oci_layout_prune_and_hold_splicing(
     monkeypatch : MonkeyPatch,
@@ -341,6 +318,82 @@ def test_oci_layout_prune_and_hold_splicing(
 
     monkeypatch.setattr(SnapshotManifest, "at", classmethod(_bad_origin))
     assert layout.prune() == 0
+
+
+def test_oci_layout_assemble_is_deterministic_with_no_created_timestamp(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that assembling an offline OCI layout twice yields the exact
+    same index digest and emits zero `org.opencontainers.image.created`
+    annotations.
+    """
+    monkeypatch.setenv("ORAS_CACHE", str(tmp_path / "oci-env"))
+    assert OciLayout.default_root() == tmp_path / "oci-env"
+
+    layout1 = OciLayout(root=tmp_path / "layout1")
+    layout2 = OciLayout(root=tmp_path / "layout2")
+
+    data_root = tmp_path / "data"
+    (data_root / "coops").mkdir(parents=True)
+    (data_root / "coops" / "a.txt").write_bytes(b"hello")
+
+    packs_dir = tmp_path / "packs"
+    written   = Pack.COOPS.tar.write_measured(
+        [data_root / "coops" / "a.txt"],
+        directory = packs_dir,
+        root      = data_root
+    )
+    notice = packs_dir / "NOTICE.md"
+    notice.write_text("Notice text\n", encoding="utf-8")
+    parts = tmp_path / "parts.json"
+    parts.write_text('{"compare":{}}\n', encoding="utf-8")
+
+    layer = LayerDescriptor(
+        digest            = written.digest,
+        files             = written.files,
+        media_type        = PACK_LAYER_MEDIA_TYPE,
+        pack              = str(Pack.COOPS),
+        role              = "pack",
+        segment           = None,
+        size              = written.size,
+        title             = Pack.COOPS.asset,
+        uncompressed_size = written.uncompressed_size
+    )
+
+    layout1.put_file(written.path, expected_digest=written.digest)
+    layout2.put_file(written.path, expected_digest=written.digest)
+
+    snap1 = SnapshotManifest.assembled(
+        [layer],
+        layout      = layout1,
+        notice_path = notice,
+        parts_path  = parts
+    )
+    snap2 = SnapshotManifest.assembled(
+        [layer],
+        layout      = layout2,
+        notice_path = notice,
+        parts_path  = parts
+    )
+
+    assert snap1.digest == snap2.digest
+    assert snap1.reference == f"ghcr.io/nucapstone/tidemark-data@{snap1.digest}"
+    assert snap1.agrees(parts)
+    assert snap1.uncompressed_for([str(Pack.COOPS)]) == written.uncompressed_size
+    assert "coops.tar.zst" in snap1.by_title
+
+    for blob in layout1.blobs_dir.iterdir():
+        assert S_IMODE(stat(blob).st_mode) == 0o444
+        assert b"org.opencontainers.image.created" not in blob.read_bytes()
+
+    root_index = loads(layout1.index_path.read_text(encoding="utf-8"))
+    assert root_index["mediaType"] == IMAGE_INDEX_MEDIA_TYPE
+    assert root_index["manifests"][0]["digest"] == snap1.digest
+
+    top = loads(layout1.blob(snap1.digest).read_text(encoding="utf-8"))
+    assert all(m["mediaType"] == IMAGE_MANIFEST_MEDIA_TYPE for m in top["manifests"])
 
 
 def test_oci_layout_push_command_and_errors(
@@ -887,6 +940,140 @@ def test_oci_puller_verify_public_anonymous_head_401_refresh_and_failures(
     mode = "mismatch"
     with raises(Unseeded, match="answered digest"):
         snap.verify_public(puller)
+
+
+@mark.parametrize(
+    "tag, snapshot",
+    [
+        param(tag, archived.snapshot, id=tag)
+        for tag, archived in SnapshotCatalog.shipped().releases.items()
+    ]
+)
+def test_each_archived_snapshot_s_digest_pins_the_layers_it_lists(
+    snapshot : SnapshotManifest,
+    tag      : str,
+    tmp_path : Path
+):
+    """
+    Asserts that each snapshot the catalog of archived snapshots holds
+    reassembles, from its own layer descriptors, into the image index
+    its digest names, beside the totals and the notice it records, so no
+    descriptor drifts from the digest a publication carries.
+    """
+    digest, _ = OciLayout(root=tmp_path).assemble(
+        snapshot.layers,
+        parts_sha256 = snapshot.parts_sha256
+    )
+
+    assert (
+        digest, snapshot.compressed_bytes, snapshot.uncompressed_bytes,
+        snapshot.by_title[snapshot.notice.title]
+    ) == (
+        snapshot.digest,
+        sum(layer.size for layer in snapshot.layers),
+        sum(layer.uncompressed_size for layer in snapshot.layers),
+        snapshot.notice
+    )
+
+
+@mark.parametrize(
+    "tag, archived",
+    [
+        param(tag, archived, id=tag)
+        for tag, archived in SnapshotCatalog.shipped().releases.items()
+        if archived.provenance in {
+            Provenance.ASSETS, Provenance.METADATA, Provenance.SCHEDULE
+        }
+    ]
+)
+def test_a_release_shipping_no_parts_or_notice_pins_empty_ones(
+    archived : ArchivedSnapshot,
+    tag      : str
+):
+    """
+    Asserts the convention for a release whose tag ships neither
+    `parts.json` nor a notice: its parts layer holds the empty JSON object
+    and its notice layer holds no bytes.
+    """
+    assert archived.snapshot is not None
+    assert (
+        archived.snapshot.parts_sha256, archived.snapshot.notice.digest
+    ) == (
+        sha256(canonical_json({})).hexdigest(),
+        f"sha256:{sha256(b'').hexdigest()}"
+    )
+
+
+@mark.parametrize("field", ["compressed_bytes", "uncompressed_bytes", "parts_sha256"])
+def test_an_archived_snapshot_rejects_inconsistent_descriptors(field: str):
+    """
+    Asserts that a changed byte total or parts digest invalidates a catalog
+    entry.
+    """
+    entry = SnapshotCatalog.shipped().releases["1.0.0"].model_dump()
+    entry["snapshot"][field] = "0" * 64 if field == "parts_sha256" else 0
+
+    with raises(ValidationError, match="inconsistent archived snapshot"):
+        ArchivedSnapshot.model_validate(entry)
+
+
+@mark.parametrize(
+    "own, archived, resolved",
+    [
+        param(True, True, "own", id="own snapshot.json first"),
+        param(False, True, "archived", id="catalog entry next"),
+        param(False, False, None, id="neither")
+    ]
+)
+def test_a_tag_resolves_its_own_snapshot_before_its_catalog_entry(
+    archived    : bool,
+    monkeypatch : MonkeyPatch,
+    own         : bool,
+    resolved    : str | None,
+    tmp_path    : Path
+):
+    """
+    Asserts that `SnapshotManifest.resolved` reads the tag's own
+    `snapshot.json` first, then the entry the catalog of archived snapshots
+    holds for it, and resolves none where neither pins one.
+    """
+    layout    = OciLayout(root=tmp_path / "layout")
+    snapshots = {
+        name: snapshotted(
+            layout,
+            {Pack.COOPS: {"gauges/coops/a.csv": name.encode()}},
+            root = tmp_path / name
+        )
+        for name in ("own", "archived")
+    }
+    monkeypatch.setattr(
+        SnapshotManifest,
+        "at",
+        classmethod(lambda cls, ref: snapshots["own"] if own else None)
+    )
+    monkeypatch.setattr(
+        SnapshotCatalog,
+        "shipped",
+        classmethod(
+            lambda cls: SnapshotCatalog(
+                releases = frozendict(
+                    {
+                        "1.2.0": ArchivedSnapshot(
+                            provenance = Provenance.PARTS,
+                            published  = False,
+                            snapshot   = snapshots["archived"]
+                        )
+                    }
+                    if archived
+                    else {}
+                )
+            )
+        )
+    )
+
+    assert SnapshotManifest.resolved("1.2.0") == (
+        None if resolved is None else snapshots[resolved]
+    )
 
 
 def test_snapshot_manifest_unmatched_checks_notice_and_tars(tmp_path: Path):

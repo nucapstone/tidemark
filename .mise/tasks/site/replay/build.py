@@ -4,6 +4,7 @@
 # MISE outputs     = ["repo/docs/.vitepress/dist/index.html"]
 # MISE quiet       = true
 # MISE sources     = [
+# MISE     "options.json",
 # MISE     "repo/bun.lock",
 # MISE     "repo/docs/.vitepress/config.ts",
 # MISE     "repo/docs/.vitepress/lib/**/*",

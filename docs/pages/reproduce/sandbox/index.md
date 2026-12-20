@@ -20,16 +20,39 @@ Every visual on the site that reads data carries a benchmark disk on the line be
 
 ## Replaying a Release
 
-`tidemark replay <tag>` runs from a checkout of `main` or of any tag from 2.0.0 on, and `mise run site:replay -- <tag>` from a checkout of any tag from 1.2.0 through 1.5.0, since tags 1.0.0 and 1.1.0 hold no such task and their own fetch reads the newest release carrying its tar. It replays the release a tag names in a clone of that tag, from the release's own tars and the code they were packed beside:
+Run `tidemark replay <tag>` from a current checkout. The command builds a clone of the named tag. Both replay and `tidemark pack --release <tag>` look first for the tag's own `snapshot.json`, then for its entry in `archived.json` alongside the package manifests. The catalog pins the OCI index and each layer by SHA-256. A pin alone does not establish public availability.
 
-1. Seeds the clone through the code running the replay while the clone installs its toolchain and packages, unpacking every tar the tag's release carries at once as that release packed it, fetching nothing from any source, and stopping where `gh` cannot read the release or a tar. It keeps the unpacked tree, so a later replay of the tag lays a copy-on-write copy of each file into its clone, and unpacks the tars again where the filesystem cannot copy that way. A tag holding no `parts.json` then keeps only the Level 2 parts its schedule saw, and 1.0.0 writes its samples table through its own code
+Use `tidemark replay <tag> --from-oci --check` to require a snapshot. If the snapshot or a required layer is missing, the seed fails. The site used for comparison remains a separate release artifact. To work offline, supply `--from DIRECTORY` with the layout and a matching `site.tar` or `site-index.json`. Only the tar or an unpacked `site/` supplies coverage files. The `--only site` scope skips data and cannot be combined with `--from-oci`.
+
+1. Seeds the clone while it installs the tag's dependencies. A regular replay can use the original release tars if the catalog layers are unavailable or no snapshot exists. A tag's own snapshot takes precedence even if its layers cannot be read. A later replay can reuse the unpacked files for the same digest
 2. Brings the samples table up to date inside the clone through `tidemark run samples`, wherever the tag holds `data:measure`, starting no check where that fails and leaving the checks no part of it to stage. It then runs the tag's own `tidemark schedule --check`, `tidemark compare --check`, and `tidemark measure --check`, which rebuild the shipped tables, from exactly the parts and the gauge readings its `parts.json` records where the tag holds one, beside `docs:render --check` and the drawings' snapshots, every check at once, each keeping its own analysis cache under the clone's `.cache/hamilton/` wherever the tag's code reads `HAMILTON_CACHE_DIR`, which no tag through 1.3.0 does
 3. Builds the tag's site and compares it with the release's `site.tar` file by file, naming each file that differs and each visual it feeds
 4. Writes what it found to `replay.json` beside the rebuild, which this page reads, prints a line stating whether every check passed, naming each that failed and counting the files that differ while feeding no visual, and serves the release's site and the rebuild side by side on ports 4173 and 4174, or neither where another process holds either port, naming the port and that process. With `--check` it checks the two ports and exits instead of serving, exiting 1 where a check failed and 75 where a port is taken
 
-Each file a replay reads from a tag, such as `looks.parquet`, is found by its name in that tag's own tree, since a tag from 1.1.0 or earlier keeps it under `src/tidemark/swot/` and a later tag under `src/tidemark/sources/swot/tables/`. A tag holding no `parts.json`, as 1.0.0 and 1.1.0 do, records no list of the parts its tables read, and the tars of its release hold later passes than those tables saw. The replay therefore drops from its own clone each Level 2 part of a pass beginning after the last pass the tag's schedule saw, so `tidemark schedule --check` rebuilds the tables from the store they were built from. A release carrying no `site.tar`, as 1.0.0 and 1.1.0 do, leaves no site to compare, so the replay still seeds, checks, and builds, and serves the rebuild alone.
+### Historical Inputs and Agreement
 
-The Reproduce overview offers each published release carrying its site but 1.3.0, whose tars hold readings of three Hohonu gauges other than those its tag pins in `parts.json`, so its replay fails `tidemark compare --check` and `tidemark measure --check` on any machine. `FAILING` in `docs/.vitepress/lib/config/visuals.ts` lists each such release, and `mise release` runs every check a replay runs, each with an empty Hamilton cache, over the `data/` pinned by `snapshot.json` before publishing one.
+For 0.1.0 through 1.1.0, the tags have no `parts.json`. The OCI parts layer contains exactly the two bytes `{}` and the notice layer is empty. These placeholders record the absence of a manifest. Verify each original asset's size and SHA-256 before joining numbered pieces in order. Keep each compressed tar intact and record its digest, size, expanded size, and file count. Reassemble the index from those descriptors and check its digest against the catalog.
+
+| **Tag** | **Inputs and checks** |
+|---|---|
+| 0.1.0 | The release has no assets or schedule. Its snapshot contains only metadata. Hamilton loads the Polars validator for the render check. |
+| 0.2.0, 0.3.0, 0.4.0 | These releases have no assets. All five schedule tables matched for each tag using 879 passes from the 1.0.0 Expert layer through cycle 56, pass 341. That pass began on September 22, 2026, after the last gauge crossing, and sets the cycle timing. |
+| 1.0.0, 1.1.0 | The release tars supply the layers. Replay drops Level 2 passes starting after the last observed look. Both schedule checks passed. |
+| 1.2.0 | The release tars and notice accompany the tag's `parts.json`. The archived stamp reads **UNRELEASED**. The catalog, schedule, and snapshot checks passed. |
+| 1.3.0 | The archive matches the release asset pins. Three revised Hohonu series still fail the measurement and comparison checks. |
+| 1.4.0, 1.5.0 | Each tag's `packs.json` identifies the release supplying each asset. Both archived sites show the version as unpublished and omit it from their lists of available releases. |
+
+The first six tags carry no site archive. For 1.0.0 through 1.2.0, the render checks passed with `TERM=xterm-256color` and `NO_COLOR` unset. The four site archives from 1.2.0 through 1.5.0 contain `coverage.json` and `coverage-history.json`. Replay copies both into the clone before building. A successful check alone cannot establish byte agreement. Inspect `compared.differ` in `replay.json` for each rebuild. Full site agreement remains unverified.
+
+For 1.3.0, the following SHA-256 prefixes identify the discrepancies at the same cutoff times. The Reproduce overview excludes this release until the original readings can be recovered. Repacking the revised readings preserves the mismatch.
+
+| **Hohonu gauge** | **Pinned** | **Archived** |
+|---|---|---|
+| Bath | `2b734c0ab84d` | `430eb21f6769` |
+| Chebeague Island | `ce0e4444fe6a` | `8f83ef14a8b3` |
+| Machias ultrasonic | `43da9e03bf87` | `405114cc146d` |
+
+### Replaying the Working Tree
 
 With no tag, `tidemark replay` replays the working tree's changes in a clone over the local store instead, recording its runs under the clone's own `data/runs/`, comparing the rebuild with the newest release that carries a site, and serving the rebuild alone where none does, while the tables and rendered files the working tree tracks stay as they stand.
 

@@ -301,6 +301,77 @@ def test_the_replay_stops_at_its_verdict_under_check(
     assert asked == ["prepare", "install", "vacant"]
 
 
+def test_from_oci_rejects_a_site_only_replay(asked: list[str], fp: FakeProcess):
+    """
+    Asserts that --only site cannot skip a requested OCI seed.
+    """
+    assert invoke("replay", "1.2.0", "--from-oci", "--only", "site").code == 1
+    assert not asked
+    assert not fp.calls
+
+
+@mark.parametrize("failed", [[Checked.CATALOG]], indirect=True)
+def test_the_replay_prints_failing_check_lines_directly(
+    asked  : list[str],
+    capsys : CaptureFixture[str],
+    fp     : FakeProcess
+):
+    """
+    Asserts that when any check fails, `tidemark replay` prints its command
+    and `Check.lines` directly to stderr.
+    """
+    stepping(fp)
+
+    assert replay("2.0.0", check=True, only=ReplayScope.CATALOG) == 1
+    captured = capsys.readouterr()
+    assert "Replay of 2.0.0 failed: catalog" in captured.out
+    assert "catalog boom" in captured.err
+
+
+def test_from_oci_without_a_tag_or_staging_exits_1_starting_nothing(
+    asked  : list[str],
+    capsys : CaptureFixture[str],
+    fp     : FakeProcess
+):
+    """
+    Asserts that `--from-oci` naming neither a tag nor `--from` exits 1
+    naming why, preparing no clone and running no step, since a replay of
+    the working tree reads the local store.
+    """
+    assert (replay(oci=True), asked) == (1, [])
+    assert not fp.calls
+    assert "--from-oci replays a tag or a --from staging directory" in (
+        capsys.readouterr().err
+    )
+
+
+@mark.parametrize(
+    "oci, flagged",
+    [param(True, "1", id="from-oci"), param(False, "", id="default")]
+)
+def test_the_replay_forwards_from_oci_in_environment(
+    asked   : list[str],
+    flagged : str,
+    fp      : FakeProcess,
+    oci     : bool
+):
+    """
+    Asserts that `--from-oci` passes `REPLAYED_OCI` to each replay step, and
+    leaves it empty otherwise.
+    """
+    seen: list[str] = []
+    for step in STEPS:
+        fp.register(
+            ["mise", "run", f"site:replay:{step}"],
+            callback = lambda process: seen.append(
+                process.kwargs["env"]["REPLAYED_OCI"]
+            )
+        )
+
+    assert replay("1.2.0", check=True, oci=oci) == 0
+    assert set(seen) == {flagged}
+
+
 def test_the_replay_fails_fast_when_install_raises(
     capsys      : CaptureFixture[str],
     fp          : FakeProcess,
@@ -320,24 +391,6 @@ def test_the_replay_fails_fast_when_install_raises(
 
     assert replay("2.0.0", check=True) == 1
     assert "Replay install failed" in capsys.readouterr().err
-
-
-@mark.parametrize("failed", [[Checked.CATALOG]], indirect=True)
-def test_the_replay_prints_failing_check_lines_directly(
-    asked  : list[str],
-    capsys : CaptureFixture[str],
-    fp     : FakeProcess
-):
-    """
-    Asserts that when any check fails, `tidemark replay` prints its command
-    and `Check.lines` directly to stderr.
-    """
-    stepping(fp)
-
-    assert replay("2.0.0", check=True, only=ReplayScope.CATALOG) == 1
-    captured = capsys.readouterr()
-    assert "Replay of 2.0.0 failed: catalog" in captured.out
-    assert "catalog boom" in captured.err
 
 
 def test_the_replay_forwards_from_staging_in_environment(

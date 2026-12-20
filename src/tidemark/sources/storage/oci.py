@@ -10,6 +10,7 @@ from collections.abc     import Callable, Collection, Iterable, Iterator, Mappin
 from compression.zstd    import ZstdError, ZstdFile
 from concurrent.futures  import ThreadPoolExecutor
 from contextlib          import contextmanager, suppress
+from enum                import StrEnum, auto
 from errno               import EACCES, ENOTSUP, EPERM, EXDEV
 from fcntl               import LOCK_EX, LOCK_UN, flock
 from hashlib             import sha256
@@ -17,7 +18,9 @@ from importlib.resources import files
 from json                import dumps, loads
 from os       import O_RDONLY, chmod, close, environ, link, open as os_open, replace
 from pathlib  import Path
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import (
+    AwareDatetime, BaseModel, Field, ValidationError, field_validator, model_validator
+)
 from re       import fullmatch
 from requests import ConnectionError as Unreachable, HTTPError, Response, Session, Timeout
 from requests.exceptions import ChunkedEncodingError
@@ -28,11 +31,11 @@ from rich.progress      import (
 from shutil     import copyfile
 from subprocess import run
 from tarfile    import ReadError, TarInfo, data_filter, open as opened
-from tempfile   import mkstemp
+from tempfile   import TemporaryDirectory, mkstemp
 from tenacity   import Retrying, retry_if_exception, stop_after_attempt, stop_any
 from threading  import Lock
 from time       import monotonic
-from typing     import ClassVar, Literal, Self
+from typing     import Annotated, ClassVar, Literal, Self
 
 from tidemark.site.docs.outputs          import Document
 from tidemark.sources.services.pacing    import Pace
@@ -1226,7 +1229,7 @@ class SnapshotManifest(
     Total compressed size in bytes across all layers in `layers`.
     """
 
-    digest: str
+    digest: Annotated[str, Field(pattern=SHA256_DIGEST_PATTERN)]
     """
     Deterministic SHA-256 digest of the pre-commit `data` OCI Image Index
     (`sha256:<64hex>`). Never includes post-commit `site.tar` or talk videos.
@@ -1243,7 +1246,7 @@ class SnapshotManifest(
     Descriptor for `NOTICE.md` carried alongside the data packs.
     """
 
-    parts_sha256: str
+    parts_sha256: Annotated[str, Field(pattern=SHA256_HEX_PATTERN)]
     """
     Hexadecimal SHA-256 digest of `parts.json` packed alongside this snapshot.
     """
@@ -1381,7 +1384,8 @@ class SnapshotManifest(
     def at(cls, ref: str) -> Self | None:
         """
         Reads `snapshot.json` at git commit/tag `ref` through `Shipped`,
-        returning `None` where `ref` holds none.
+        returning `None` where `ref` holds none, and leaving a tag that
+        predates `snapshot.json` to `resolved`.
 
         Args:
             ref: Git ref (tag, branch, or commit SHA).
@@ -1495,8 +1499,25 @@ class SnapshotManifest(
         return [
             record
             for folder in (replays.iterdir() if replays.is_dir() else ())
-            if folder.is_dir() and (record := cls.at(folder.name)) is not None
+            if folder.is_dir() and (record := cls.resolved(folder.name)) is not None
         ]
+
+    @classmethod
+    def resolved(cls, tag: str) -> Self | None:
+        """
+        Reads the snapshot of the release `tag` names, from the tag's own
+        `snapshot.json` as `at` reads it, and otherwise from the entry
+        `SnapshotCatalog` holds for a tag predating `snapshot.json`.
+
+        Returns:
+            The snapshot, or `None` where neither pins one.
+        """
+        if (own := cls.at(tag)) is not None:
+            return own
+
+        archived = SnapshotCatalog.shipped().releases.get(tag)
+
+        return None if archived is None else archived.snapshot
 
     @classmethod
     def shipped(cls) -> Self | None:
@@ -1570,6 +1591,37 @@ class SnapshotManifest(
 
         return sorted(bad)
 
+    @contextmanager
+    def unpacked(self, pack: str, root: Path) -> Iterator[Path]:
+        """
+        Pulls each layer of `pack` this snapshot pins into the shared OCI
+        layout where it lacks one, as `OciPuller.pull_layers` pulls them,
+        and unpacks them into a staging directory under `root`.
+
+        Yields:
+            The staging directory, holding each file of the layers under its
+            path below `data/`.
+
+        Raises:
+            Unseeded: When this snapshot pins no layer of `pack`, or a layer
+                      cannot be pulled or verified.
+        """
+        if not (layers := self.pack_layers([pack])):
+            raise Unseeded(f"{self.reference} pins no layer of {pack}")
+
+        blobs, _ = OciPuller().pull_layers(
+            layers,
+            registry   = self.registry,
+            repository = self.repository
+        )
+        root.mkdir(exist_ok=True, parents=True)
+
+        with TemporaryDirectory(dir=root, prefix=".staged-") as landing:
+            staged = Path(landing)
+            for layer in layers:
+                OciPuller.unpack_layer(blobs[layer.title], staged)
+            yield staged
+
     def verify_public(self, puller: OciPuller | None = None) -> str:
         """
         Verifies via an unauthenticated anonymous OCI `HEAD` request that
@@ -1602,3 +1654,117 @@ class SnapshotManifest(
             Document.laid(f"{self.model_dump_json()}\n"),
             encoding = "utf-8"
         )
+
+
+class Provenance(StrEnum):
+    """
+    Names where the layers of an archived release's snapshot come from, for
+    a release whose tag predates `snapshot.json`:
+
+    - `ASSETS`: the tars its GitHub release carries, its tag shipping
+      neither `parts.json` nor a notice, so the parts layer holds the empty
+      JSON object `{}` and the notice layer holds no bytes
+    - `METADATA`: empty parts and notice layers for the first site, whose
+      checks need no external data
+    - `PACKS`: the files its tag's `packs.json` pins, each matching the
+      digest and size GitHub lists, beside its tag's `parts.json`
+    - `PARTS`: the tars and notice its GitHub release carries, beside its
+      tag's `parts.json`
+    - `SCHEDULE`: the Expert layer from 1.0.0, trimmed in the clone to
+      the last pass in the tag's schedule
+    """
+
+    ASSETS   = auto()
+    METADATA = auto()
+    PACKS    = auto()
+    PARTS    = auto()
+    SCHEDULE = auto()
+
+
+class ArchivedSnapshot(
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
+    """
+    One release's entry in the catalog of archived snapshots.
+    """
+
+    provenance: Provenance
+    """
+    Where the layers of the snapshot come from.
+    """
+
+    published: bool
+    """
+    Whether the release's archived site was built with `PUBLISHED` naming
+    its tag.
+    """
+
+    snapshot: SnapshotManifest
+    """
+    The immutable index and the layer descriptors needed for this tag.
+    """
+
+    through: AwareDatetime | None = None
+    """
+    Last Level 2 pass start included in a recovered schedule, including
+    passes that set cycle timing without crossing a gauge.
+    """
+
+    @model_validator(mode="after")
+    def _pinned(self) -> Self:
+        """
+        Checks the metadata and byte totals before replay uses them.
+        """
+        if (self.through is not None) != (self.provenance is Provenance.SCHEDULE):
+            raise ValueError("only recovered schedules require a pass cutoff")
+
+        snapshot = self.snapshot
+        layers   = snapshot.by_title
+        if (
+            len(layers)                    != len(snapshot.layers)
+            or layers.get("NOTICE.md")     != snapshot.notice
+            or "parts.json"            not in layers
+            or layers["parts.json"].digest != f"sha256:{snapshot.parts_sha256}"
+            or sum(layer.size for layer in snapshot.layers) != snapshot.compressed_bytes
+            or sum(layer.uncompressed_size for layer in snapshot.layers)
+                != snapshot.uncompressed_bytes
+        ):
+            raise ValueError("inconsistent archived snapshot descriptors")
+
+        return self
+
+
+class SnapshotCatalog(
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
+    """
+    The tracked catalog (`archived.json` beside `snapshot.json`) of each
+    release whose tag predates `snapshot.json`. The index digests are
+    assembled offline, independently of publication.
+    """
+
+    releases: frozendict[str, ArchivedSnapshot]
+    """
+    Each archived release's entry under its tag.
+    """
+
+    @classmethod
+    def destination(cls) -> Path:
+        """
+        Locates `archived.json` beside `snapshot.json` inside the installed
+        package.
+        """
+        return files("tidemark.sources.swot") / "manifests" / "archived.json"
+
+    @classmethod
+    def shipped(cls) -> Self:
+        """
+        Reads the catalog the package ships.
+        """
+        return cls.model_validate_json(cls.destination().read_bytes())

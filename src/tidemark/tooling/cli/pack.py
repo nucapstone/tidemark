@@ -13,11 +13,13 @@ one's annotation rather than in an `Args` block, for the reason
 
 from collections.abc    import Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from contextlib         import ExitStack
 from cyclopts           import Parameter
 from more_itertools     import map_reduce
 from operator           import itemgetter
 from os                 import cpu_count
 from pathlib            import Path
+from pydantic           import ValidationError
 from shutil             import rmtree
 from typing             import Annotated
 
@@ -44,7 +46,6 @@ from tidemark.sources.storage.store    import Fingerprint, Store
 from tidemark.sources.swot.aviso       import AvisoSubset
 from tidemark.sources.swot.origins     import Origins
 from tidemark.sources.swot.schemas     import Parts, Subset
-from tidemark.tooling.cli.fetch        import published
 from tidemark.tooling.cli.screen       import screen
 
 # `Holder` is every record whose files one of the tars packs.
@@ -608,7 +609,18 @@ def repacked(catalog: Catalog, named: str, shown: Screen) -> int:
         FileNotFoundError: When `data/coast/` holds no coastline, naming the
                            task that fetches it.
     """
-    if (release := published(named, shown)) is None:
+    try:
+        tag = Release.chosen_tag(named)
+        if Path(tag).name != tag or tag in {"", ".."}:
+            raise Unseeded(f"invalid release tag {tag!r}")
+    except Unseeded as why:
+        shown.errors.print(
+            Failure(
+                item    = named,
+                problem = f"names no release to seed from, since {why}",
+                remedy  = "gh release list"
+            )
+        )
         return 1
 
     each      = Pack.SWOT_L3_UNSMOOTHED
@@ -619,27 +631,29 @@ def repacked(catalog: Catalog, named: str, shown: Screen) -> int:
     coastline.held()
 
     try:
-        with (
-            shown.waiting("Repacking"),
-            release.unpacked(each, cache) as staged,
-            pool() as cores
-        ):
+        with shown.waiting("Repacking"), ExitStack() as stack, pool() as cores:
+            staged = unpacked(
+                each  = each,
+                root  = cache,
+                stack = stack,
+                tag   = tag
+            )
             directory = subset.unpacked(staged)
             parts     = sorted(directory.glob("*.nc"))
             files     = [*Store.records(directory), *parts]
 
             subset.derive(coastline, cores, parts)
-            rmtree(cache / release.tag, ignore_errors=True)
+            rmtree(cache / tag, ignore_errors=True)
 
             written = each.tar.write_measured(
                 files,
-                directory = cache / release.tag,
+                directory = cache / tag,
                 root      = staged
             )
-    except Unseeded as why:
+    except (Unseeded, ValidationError) as why:
         shown.errors.print(
             Failure(
-                item    = release.tag,
+                item    = tag,
                 link    = documented("reproduce/commands#tidemark-pack"),
                 problem = str(why),
                 remedy  = "gh release list"
@@ -731,3 +745,20 @@ def tarred(
         )
         for tar, held in sorted(grouped.items(), key=lambda item: item[0].cycle or "")
     }
+
+
+def unpacked(each: Pack, root: Path, stack: ExitStack, tag: str) -> Path:
+    """
+    Stages one pack on `stack`. A tag's own snapshot is authoritative.
+    Until a catalog snapshot is available, its original release tars remain
+    usable.
+    """
+    snapshot = SnapshotManifest.resolved(tag)
+    if snapshot is not None:
+        try:
+            return stack.enter_context(snapshot.unpacked(str(each), root))
+        except Unseeded:
+            if SnapshotManifest.at(tag) is not None:
+                raise
+
+    return stack.enter_context(Release.tagged(tag).unpacked(each, root))
