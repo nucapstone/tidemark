@@ -29,9 +29,9 @@ The statistics at each anchor, every difference in centimeters to a tenth.
 | Level 3 | Forward | [Bar Harbor](offsets.md?gauge=NWLON_8413320) | 76 | 3 | 7.5 | 3.9 | 8.4 | 7.5 | 7.3 | 2.4 | 0.999 |
 | Level 3 | Forward | [Cutler Farris Wharf](offsets.md?gauge=NWLON_8411060) | 64 | 0 | 7.9 | 5.7 | 9.7 | 8.2 | 8.0 | 3.9 | 0.999 |
 | Level 3 | Forward | [Eastport](offsets.md?gauge=NWLON_8410140) | 52 | 0 | 3.1 | 5.6 | 6.3 | 5.5 | 4.5 | 3.3 | 1.000 |
-| Level 3 | Forward | [Portland](offsets.md?gauge=NWLON_8418150) | 78 | 2 | 10.1 | 4.2 | 10.9 | 10.2 | 9.7 | 2.9 | 0.999 |
-| Level 3 | Forward | [Saco River at Camp Ellis near Saco](offsets.md?gauge=USGS_tide_Saco_ME) | 81 | 0 | 9.2 | 5.8 | 10.9 | 9.3 | 9.0 | 4.3 | 0.998 |
-| Level 3 | Forward | [Seavey Island](offsets.md?gauge=NWLON_8419870) | 54 | 0 | 7.8 | 5.4 | 9.5 | 8.0 | 7.9 | 3.9 | 0.998 |
+| Level 3 | Forward | [Portland](offsets.md?gauge=NWLON_8418150) | 79 | 2 | 10.1 | 4.1 | 10.9 | 10.2 | 10.0 | 2.8 | 0.999 |
+| Level 3 | Forward | [Saco River at Camp Ellis near Saco](offsets.md?gauge=USGS_tide_Saco_ME) | 82 | 0 | 9.3 | 5.8 | 10.9 | 9.4 | 9.2 | 4.4 | 0.998 |
+| Level 3 | Forward | [Seavey Island](offsets.md?gauge=NWLON_8419870) | 55 | 0 | 7.9 | 5.4 | 9.5 | 8.0 | 8.0 | 3.8 | 0.998 |
 | Level 2 | Reprocessed | [Bar Harbor](offsets.md?gauge=NWLON_8413320) | 81 | 1 | 1.9 | 4.7 | 5.1 | 3.8 | 1.5 | 2.7 | 0.999 |
 | Level 2 | Reprocessed | [Cutler Farris Wharf](offsets.md?gauge=NWLON_8411060) | 68 | 1 | −0.9 | 5.9 | 5.9 | 4.6 | −0.3 | 3.7 | 0.999 |
 | Level 2 | Reprocessed | [Eastport](offsets.md?gauge=NWLON_8410140) | 60 | 1 | 0.0 | 6.7 | 6.7 | 5.3 | −0.4 | 4.4 | 0.999 |
@@ -57,21 +57,21 @@ The statistics at each target, every difference in centimeters to a tenth.
 | Level 3 | Reprocessed | [Maine Maritime Museum, Bath](offsets.md?gauge=Hohonu_tide_Bath_ME) | 24 | 3 | 13.8 | 10.7 | 17.4 | 15.2 | 13.8 | 5.2 | 0.990 |
 | Level 3 | Reprocessed | [Port Clyde, St. George](offsets.md?gauge=Hohonu_tide_Port_Clyde_ME) | 97 | 1 | 5.3 | 4.0 | 6.7 | 5.7 | 5.2 | 2.8 | 0.999 |
 | Level 3 | Reprocessed | [Town Pier, Jonesport](offsets.md?gauge=Hohonu_tide_ME_JON) | 2 | 1 | −40.7 | 0.1 | 40.7 | 40.7 | −40.7 | 0.1 | 1.000 |
-| Level 3 | Forward | [Apprenticeshop, Rockland](offsets.md?gauge=Greenstream_tide_ME_RKL) | 40 | 2 | 11.2 | 4.4 | 12.0 | 11.2 | 10.5 | 2.8 | 0.999 |
-| Level 3 | Forward | [Cape Neddick River at Shore Road, York](offsets.md?gauge=Hohonu_tide_Cape_Neddick_River_York_ME) | 60 | 5 | 10.3 | 4.3 | 11.1 | 10.3 | 10.0 | 3.4 | 0.999 |
-| Level 3 | Forward | [Chebeague Island](offsets.md?gauge=Hohonu_tide_Chebague_Island_ME) | 43 | 0 | 4.1 | 8.0 | 9.0 | 7.2 | 2.8 | 6.8 | 0.997 |
-| Level 3 | Forward | [Damariscotta River, East Boothbay](offsets.md?gauge=Hohonu_tide_East_Boothbay_ME) | 35 | 1 | 17.3 | 5.5 | 18.1 | 17.3 | 17.0 | 3.6 | 0.999 |
-| Level 3 | Forward | [Department of Marine Resources, Boothbay Harbor](offsets.md?gauge=Hohonu_tide_Boothbay_Harbor_ME) | 50 | 3 | 8.6 | 3.9 | 9.4 | 8.6 | 8.6 | 2.7 | 0.999 |
+| Level 3 | Forward | [Apprenticeshop, Rockland](offsets.md?gauge=Greenstream_tide_ME_RKL) | 41 | 2 | 11.1 | 4.3 | 11.9 | 11.1 | 10.2 | 2.5 | 0.999 |
+| Level 3 | Forward | [Cape Neddick River at Shore Road, York](offsets.md?gauge=Hohonu_tide_Cape_Neddick_River_York_ME) | 61 | 5 | 10.3 | 4.3 | 11.2 | 10.3 | 10.0 | 3.4 | 0.999 |
+| Level 3 | Forward | [Chebeague Island](offsets.md?gauge=Hohonu_tide_Chebague_Island_ME) | 44 | 0 | 4.5 | 8.4 | 9.4 | 7.5 | 2.8 | 6.9 | 0.997 |
+| Level 3 | Forward | [Damariscotta River, East Boothbay](offsets.md?gauge=Hohonu_tide_East_Boothbay_ME) | 36 | 1 | 17.1 | 5.6 | 18.0 | 17.1 | 16.2 | 3.3 | 0.999 |
+| Level 3 | Forward | [Department of Marine Resources, Boothbay Harbor](offsets.md?gauge=Hohonu_tide_Boothbay_Harbor_ME) | 51 | 3 | 8.5 | 3.9 | 9.4 | 8.5 | 8.6 | 2.6 | 0.999 |
 | Level 3 | Forward | [Fore River, Portland](offsets.md?gauge=Hohonu_tide_Fore_River_Portland_ME) | 1 | 0 | −9.4 |  | 9.4 | 9.4 | −9.4 | 0.0 |  |
-| Level 3 | Forward | [Fort Popham, Phippsburg](offsets.md?gauge=Greenstream_tide_ME_FPP) | 23 | 0 | 5.6 | 8.4 | 10.0 | 8.1 | 5.1 | 4.1 | 0.997 |
+| Level 3 | Forward | [Fort Popham, Phippsburg](offsets.md?gauge=Greenstream_tide_ME_FPP) | 24 | 0 | 6.1 | 8.6 | 10.4 | 8.5 | 5.2 | 4.3 | 0.997 |
 | Level 3 | Forward | [Jordan's Pier, Milbridge](offsets.md?gauge=Hohonu_tide_Jordans_Pier_ME) | 79 | 1 | −64.3 | 5.5 | 64.6 | 64.3 | −65.1 | 3.3 | 0.999 |
-| Level 3 | Forward | [Kennebunkport](offsets.md?gauge=Hohonu_tide_Kennebunkport_ME_KBT) | 71 | 1 | 3.4 | 4.7 | 5.8 | 4.7 | 3.8 | 3.2 | 0.999 |
-| Level 3 | Forward | [Lindsey Brook, Rockland](offsets.md?gauge=brown_tide_ME_RLB) | 9 | 0 | −278.4 | 82.9 | 289.2 | 278.4 | −277.5 | 76.5 | 0.418 |
+| Level 3 | Forward | [Kennebunkport](offsets.md?gauge=Hohonu_tide_Kennebunkport_ME_KBT) | 72 | 1 | 3.4 | 4.7 | 5.8 | 4.8 | 3.9 | 3.1 | 0.999 |
+| Level 3 | Forward | [Lindsey Brook, Rockland](offsets.md?gauge=brown_tide_ME_RLB) | 10 | 0 | −261.2 | 95.2 | 276.4 | 261.2 | −248.8 | 79.1 | 0.342 |
 | Level 3 | Forward | [Machias, radar](offsets.md?gauge=Hohonu_tide_Machias_radar) | 7 | 0 | 9.5 | 5.4 | 10.8 | 9.5 | 9.1 | 2.3 | 0.998 |
 | Level 3 | Forward | [Machias, ultrasonic](offsets.md?gauge=Hohonu_tide_Machias_ultrasonic) | 8 | 1 | 8.1 | 3.4 | 8.7 | 8.1 | 8.0 | 1.7 | 0.999 |
 | Level 3 | Forward | [Maine Maritime Museum, Bath](offsets.md?gauge=Hohonu_tide_Bath_ME) | 30 | 0 | 6.6 | 22.8 | 23.4 | 20.4 | 13.4 | 18.4 | 0.953 |
-| Level 3 | Forward | [Port Clyde, St. George](offsets.md?gauge=Hohonu_tide_Port_Clyde_ME) | 87 | 11 | 9.1 | 5.1 | 10.4 | 9.1 | 9.3 | 3.3 | 0.999 |
-| Level 3 | Forward | [Rockland Public Landing, Rockland](offsets.md?gauge=brown_tide_ME_RPL) | 10 | 0 | 11.5 | 2.7 | 11.8 | 11.5 | 11.6 | 1.8 | 1.000 |
+| Level 3 | Forward | [Port Clyde, St. George](offsets.md?gauge=Hohonu_tide_Port_Clyde_ME) | 87 | 12 | 9.0 | 4.8 | 10.2 | 9.0 | 9.3 | 3.2 | 0.999 |
+| Level 3 | Forward | [Rockland Public Landing, Rockland](offsets.md?gauge=brown_tide_ME_RPL) | 11 | 0 | 11.2 | 2.7 | 11.5 | 11.2 | 11.6 | 2.2 | 1.000 |
 | Level 3 | Forward | [Stonington Harbor](offsets.md?gauge=Hohonu_tide_Stonington_Harbor_ME) | 50 | 0 | −72.2 | 4.9 | 72.3 | 72.2 | −72.9 | 3.7 | 0.999 |
 | Level 3 | Forward | [Town Pier, Jonesport](offsets.md?gauge=Hohonu_tide_ME_JON) | 73 | 0 | −41.0 | 6.7 | 41.6 | 41.0 | −41.6 | 4.7 | 0.998 |
 | Level 2 | Reprocessed | [Cape Neddick River at Shore Road, York](offsets.md?gauge=Hohonu_tide_Cape_Neddick_River_York_ME) | 67 | 8 | 5.2 | 3.8 | 6.4 | 5.4 | 5.0 | 2.3 | 0.999 |
@@ -147,7 +147,7 @@ Lindsey Brook's gauge sits at the culvert where the brook runs under Main Street
 
 <!-- tidemark-statistics-brook -->
 
-Over the hours from its first pass on 2026-09-19, nine of its hourly levels in ten sit between 2.85 and 4.51 m, whereas the Rockland Public Landing, 0.6 km away, ranges from −3.77 to 2.83 m over the same hours, and the hourly levels of the two correlate at 0.00. The passes at Lindsey Brook read the harbor's surface, as they do at the public landing, so each residual there is the harbor's level less the brook's, almost all the mismatch $\epsilon_m$ in where the two read the water, which sets its correlation in the table at 0.418, below every other gauge's, the lowest of which is 0.953.
+Over the hours from its first pass on 2026-09-19, nine of its hourly levels in ten sit between 2.85 and 4.51 m, whereas the Rockland Public Landing, 0.6 km away, ranges from −3.77 to 2.83 m over the same hours, and the hourly levels of the two correlate at 0.00. The passes at Lindsey Brook read the harbor's surface, as they do at the public landing, so each residual there is the harbor's level less the brook's, almost all the mismatch $\epsilon_m$ in where the two read the water, which sets its correlation in the table at 0.342, below every other gauge's, the lowest of which is 0.953.
 
 <!-- /tidemark-statistics-brook -->
 

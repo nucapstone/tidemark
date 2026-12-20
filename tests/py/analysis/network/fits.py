@@ -19,6 +19,7 @@ from tidemark.analysis.network.fits    import FREEDOM, ITERATIONS, Network, RIDG
 from tidemark.analysis.network.fits    import TOLERANCE
 from tidemark.analysis.pipeline.config import Span
 
+pytestmark = mark.reads("src/tidemark")
 ANCHORS    = ("A", "B")
 ELEVATIONS = {
     "A" : 1.0,

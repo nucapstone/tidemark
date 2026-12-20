@@ -38,7 +38,7 @@ With each product's last correction applied, no switch from reprocessed to forwa
 
 | **Change** | **Product** | **From** | **To** | **Window** | **Passes** | **Applied** | **Left Out** |
 |---|---|---|---|---|---|---|---|
-| reproc to forward | Level 3 Unsmoothed | 2025-04-29 | 2025-05-05 | 84 days | 34 and 36 | 1.0 (−0.8 to 2.8) | −7.6 (−22.7 to 10.1) |
+| reproc to forward | Level 3 Unsmoothed | 2025-04-29 | 2025-05-05 | 84 days | 34 and 36 | 1.0 (−0.8 to 2.8) | −7.6 (−22.6 to 10.5) |
 | reproc to forward | Level 2 Unsmoothed | 2025-05-17 | 2025-05-26 | 84 days | 30 and 35 | −0.6 (−2.6 to 1.3) | −26.4 (−48.3 to −9.3) |
 | reproc to forward | Level 2 Expert | 2025-05-17 | 2025-05-26 | 84 days | 15 and 18 | 0.6 (−1.9 to 3.1) | −14.4 (−51.8 to 25.9) |
 

@@ -158,27 +158,27 @@ The height a pass gives keeps the ocean tide, so setting it against the gauge ne
 
 | **Gauge** | **Passes** | **Mean** | **Standard Deviation** |
 |---|---|---|---|
-| Apprenticeshop, Rockland | 60 | 3.9 | 72.7 |
+| Apprenticeshop, Rockland | 60 | 3.9 | 72.8 |
 | Bar Harbor | 171 | 4.5 | 60.3 |
 | Cape Neddick River at Shore Road, York | 147 | −0.6 | 60.3 |
-| Chebeague Island | 112 | 6.6 | 67.0 |
+| Chebeague Island | 112 | 6.6 | 67.1 |
 | Cutler Farris Wharf | 140 | 3.9 | 108.5 |
-| Damariscotta River, East Boothbay | 40 | −4.0 | 77.7 |
+| Damariscotta River, East Boothbay | 40 | −4.0 | 77.8 |
 | Department of Marine Resources, Boothbay Harbor | 114 | 4.3 | 52.2 |
 | Eastport | 117 | 7.3 | 116.6 |
 | Fore River, Portland | 150 | 10.5 | 208.6 |
-| Fort Popham, Phippsburg | 27 | 8.1 | 104.4 |
+| Fort Popham, Phippsburg | 27 | 8.2 | 104.1 |
 | Jordan's Pier, Milbridge | 94 | 77.7 | 70.5 |
 | Kennebunkport | 75 | 5.0 | 56.0 |
-| Lindsey Brook, Rockland | 17 | 265.2 | 928.7 |
+| Lindsey Brook, Rockland | 17 | 265.2 | 928.2 |
 | Machias, radar | 87 | 7.1 | 137.2 |
 | Machias, ultrasonic | 93 | 5.5 | 136.4 |
 | Maine Maritime Museum, Bath | 72 | 17.2 | 491.1 |
 | Port Clyde, St. George | 201 | 4.0 | 54.5 |
-| Portland | 170 | 2.0 | 56.6 |
-| Rockland Public Landing, Rockland | 18 | 3.4 | 81.7 |
+| Portland | 170 | 2.1 | 56.6 |
+| Rockland Public Landing, Rockland | 18 | 3.4 | 81.3 |
 | Saco River at Camp Ellis near Saco | 171 | 1.4 | 60.8 |
-| Seavey Island | 115 | 3.4 | 133.3 |
+| Seavey Island | 115 | 3.4 | 133.2 |
 | Stonington Harbor | 52 | 84.8 | 67.7 |
 | Town Pier, Jonesport | 81 | 52.0 | 86.8 |
 
