@@ -60,9 +60,7 @@
   &[data-above] { translate: 0 var(--tm-space-4); }
 }
 
-/* The bubble every widget over the front page's water stands on, which the cards under The Data, the
-   strip's key, First Soundings, and the team lay alike, meaning the sheer surface under a rounded
-   corner with its content set in from the edge. */
+/* The sheer surface behind the front page's widgets, with rounded corners and room around the content. */
 @utility tm-bubble {
   :where(&) {
     box-sizing    : border-box;

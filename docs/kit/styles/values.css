@@ -516,7 +516,6 @@
   --tm-under-bar: calc(var(--vp-nav-height) + var(--tm-space-10));
   --tm-window: 100vw;
   --tm-wordmark: min(512px, 86%);
-  --tm-dash-bench: 2 3;
   --tm-dash-border: 5 4;
   --tm-dash-branch: 3 4;
   --tm-dash-datum: 8 5;

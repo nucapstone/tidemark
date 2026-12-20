@@ -86,10 +86,10 @@ const TablePlate = defineAsyncComponent(async () => (await import('../tables/pla
 /** The rail of the pass schedule's tables, loaded only on the schedule page. */
 const TableRail = defineAsyncComponent(async () => (await import('../tables/rail.tsx')).TableRail)
 /**
- * The inputs the comparison reads, loaded only on the front page, the one
- * page that sets them.
+ * The comparison at Maine State Pier, with Portland's passes and hourly
+ * water levels loaded only where the figure appears.
  */
-const Inputs = drawnLater(async () => (await import('../front/inputs/inputs.tsx')).inputs)
+const Pier = defineAsyncComponent(async () => (await import('../front/pier/pier.tsx')).Pier)
 /**
  * The scale of the codes a QARTOD column holds, loaded only on the gauge
  * series page, since it carries the manual's definition of every code.
@@ -231,7 +231,6 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   graph           : () => <loaded.AnalysisGraph />,
   held            : ({ words }) => <LevelHeld>{{ default: words }}</LevelHeld>,
   identity        : () => <network.Identity />,
-  inputs          : ({ words }) => <Inputs>{{ default: words }}</Inputs>,
   install         : () => <loaded.InstallTerminal />,
   'portland-passes' : ({ words }) => <findings.PortlandPasses>{{ default: words }}</findings.PortlandPasses>,
   'tide-check'    : ({ words }) => <findings.NoaaCheck>{{ default: words }}</findings.NoaaCheck>,
@@ -244,6 +243,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   lattice         : () => <AnchorLattice />,
   lanes           : ({ words }) => <FetchLanes>{{ default: words }}</FetchLanes>,
   offset          : ({ words }) => <NavdOffset>{{ default: words }}</NavdOffset>,
+  pier            : ({ words }) => <Pier>{{ default: words }}</Pier>,
   pairing         : () => <PairingWindow />,
   transfers       : () => <TransferPanels />,
   palette         : ({ words }) => <Palette>{{ default: words }}</Palette>,

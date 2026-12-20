@@ -43,13 +43,6 @@
 
 @utility tr-beam-stop { stop-color: --theme(--color-accent); }
 
-@utility tr-bench {
-  @apply stroke-sand stroke-1.6 fill-ground;
-  stroke-linejoin: round;
-}
-
-@utility tr-bench-line { @apply pen-sand stroke-0.9 dash-bench; }
-
 @utility tr-built {
   @apply pen-ink stroke-3;
   stroke-linecap: round;

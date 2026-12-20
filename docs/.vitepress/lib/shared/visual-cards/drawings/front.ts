@@ -1,89 +1,33 @@
-import { figures }                                 from '../../common/listed.ts'
-import { SCENES }                                  from '../../data/drawings.ts'
-import { ADDS, ADDS_FIRST, servicesOf }            from '../../data/holdings.ts'
-import * as svg                                    from '@tidemark/kit/drawing'
-import { SOUNDINGS }                               from '../../front/plate/schemas.ts'
-import { RECORDING }                               from '../../talk/recorded.ts'
-import { chapters }                                from '../../talk/recording.ts'
-import { type Drawing, rooted, rule, swell, tile } from '../frame/kit.ts'
-import type { Lettering }                          from '../frame/lettering.ts'
+import * as svg from '@tidemark/kit/drawing'
+
+import { centimeters }                     from '../../common/lengths.ts'
+import { figures }                         from '../../common/listed.ts'
+import { OVERALL, PLACED }                 from '../../front/pier/passes.ts'
+import { tideOf }                          from '../../front/pier/tide.ts'
+import { SOUNDINGS }                       from '../../front/plate/schemas.ts'
+import { RECORDING }                       from '../../talk/recorded.ts'
+import { chapters }                        from '../../talk/recording.ts'
+import { type Drawing, rule, swell, tile } from '../frame/kit.ts'
 
 /**
- * The scene of the instrument behind each of the two inputs that add a length,
- * as the section draws it.
+ * Portland's retained passes and the gauge readings beneath them on the
+ * same tide curve as the front page.
  */
-const SCENE: Readonly<Record<string, string>> = { passes: 'satellite', series: 'gauge' }
-/**
- * The five things the comparison reads, in the order the section sets them,
- * the two lengths first, each with how it arrives.
- */
-const INPUTS = [
-  ...ADDS_FIRST.map(holding => ({
-    adds   : ADDS[holding.key],
-    key    : holding.key,
-    stamps : holding.ships ? ['Shipped'] : [...new Set(servicesOf(holding).map(({ stamp }) => stamp))],
-    title  : holding.name
-  })),
-  { adds: undefined, key: 'stakeholder', stamps: ['By hand'], title: 'The stakeholder' }
-]
-
-/**
- * How each input arrives, each word in a chip of its own, the row starting at
- * `at` or centered on it.
- */
-function chips(
-  { caps, widthOf } : Lettering,
-  stamps            : readonly string[],
-  [x, y]            : svg.Point,
-  size              : number,
-  color             : string,
-  anchor            : 'middle' | 'start' = 'start'
-): string {
-  const widths = stamps.map(stamp => widthOf(stamp.toUpperCase(), 'numerals', size, 0.08) + size * 1.2)
-  let at       = anchor === 'middle' ? x - (widths.reduce((sum, one) => sum + one, 0) + size * 0.6 * (stamps.length - 1)) / 2 : x
-  return stamps.map((stamp, k) => {
-    const made = svg.el('rect', { fill: 'none', height: size * 1.9, rx: size * 0.3, stroke: color, width: widths[k]!, x: at, y: y - size * 1.38 })
-      + caps(stamp, [at + size * 0.6, y], color, { size, spacing: 0.08 })
-    at += widths[k]! + size * 0.6
-    return made
-  }).join('')
-}
-
-/**
- * The Data as the sum the two lengths make set large, the instrument behind
- * each length hung beneath its letter, and the three inputs that hold them
- * together set in a row along the foot.
- */
-export const inputs: Drawing = ([x, y, w, h], context) => {
-  const { letters, pen } = context
-  const { caps, said, words } = letters
-  const size  = 112
-  const base  = y + 104
-  const hx    = x + 196
-  const dx    = x + 562
-  const scene = (input: (typeof INPUTS)[number], cx: number, hue: string): string => {
-    const sw  = 336
-    const top = base + 52
-    return svg.el('path', { 'd': svg.plumb(cx, base + 18, top + 4), 'stroke': hue, 'stroke-width': 2 })
-      + rooted(SCENES[SCENE[input.key]!]!, [cx - sw / 2, top, sw, sw / 3.6], context, `sum-${input.key}`)
-      + said(input.title, [cx, top + sw / 3.6 + 36], pen.ink, 26, 'title', 'middle')
-      + chips(letters, input.stamps, [cx, top + sw / 3.6 + 70], 13, pen.quiet, 'middle')
-  }
-  const rest = INPUTS.filter(one => !one.adds)
-  const fy   = y + h - 18
-  const each = w / rest.length
+export const pier: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
+  const across = (phase: number): number => x + 12 + phase * (w - 24)
+  const down   = (cm: number): number => y + 42 + (280 - cm) / 500 * (h - 54)
+  const tide   = tideOf(across, down)
   return [
-    words('z', [x + 4, base], { face: 'title', fill: pen.solve, size }),
-    words('=', [x + 88, base], { face: 'title', fill: pen.quiet, size: size * 0.7 }),
-    words('h', [hx - size * 0.26, base], { face: 'title', fill: pen.pass, size }),
-    words('+', [x + 362, base], { face: 'title', fill: pen.quiet, size: size * 0.7 }),
-    words('d', [dx - size * 0.28, base], { face: 'title', fill: pen.gauge, size }),
-    scene(INPUTS.find(one => one.adds === 'h')!, hx, pen.pass),
-    scene(INPUTS.find(one => one.adds === 'd')!, dx, pen.gauge),
-    svg.el('path', { d: svg.level(fy - 50, x, x + w), stroke: pen.faint }),
-    caps('And what ties them together', [x, fy - 64], pen.quiet, { size: 13 }),
-    ...rest.map((input, k) => said(input.title, [x + k * each, fy - 14], pen.ink, 20, 'title')
-      + chips(letters, input.stamps, [x + k * each + 2, fy + 14], 12, pen.quiet))
+    caps(`Portland · ${PLACED.length} passes`, [x, y + 24], pen.ink, { size: 17 }),
+    caps(`Median ${centimeters(OVERALL.median, { signed: true })}`, [x + w, y + 24], pen.solve, { anchor: 'end', size: 17 }),
+    svg.el('path', { d: tide.envelope, fill: pen.water, opacity: 0.35 }),
+    svg.el('path', { d: tide.curve, fill: 'none', stroke: pen.trace }),
+    svg.el('path', { d: svg.level(down(0), x, x + w), stroke: pen.quiet, 'stroke-dasharray': '8 5' }),
+    ...PLACED.map(({ phase, trace }) => {
+      const at = across(phase)
+      return svg.el('path', { d: svg.level(down(trace.level), at - 4, at + 4), stroke: pen.gauge, 'stroke-width': 2 })
+        + svg.circle([at, down(trace.height)], 4, { fill: pen.solve })
+    })
   ].join('')
 }
 

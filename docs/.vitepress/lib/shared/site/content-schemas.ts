@@ -178,7 +178,7 @@ export const DEFERS    = 'data-deferred'
 export const FRONT_KEY = 'front'
 export const KIT_KEY   = 'kit' satisfies Opening
 export const OPENINGS  = [
-  'two-ways', 'identity', 'coast', 'graph', 'sources', 'first-soundings', 'inputs', 'team',
+  'two-ways', 'identity', 'coast', 'graph', 'sources', 'first-soundings', 'pier', 'team',
   'cadence', 'anchors', 'palette', 'roles', 'series', 'faces', 'emblems', 'title', 'ring',
   'calendar', 'command-line', 'lanes', 'promises', 'cycle', 'catalog', 'clone', 'keyed', 'flags',
   'establish', 'install', 'kit', 'offset', 'pairing', 'pass', 'plate', 'rail', 'residuals', 'sandbox', 'tides',

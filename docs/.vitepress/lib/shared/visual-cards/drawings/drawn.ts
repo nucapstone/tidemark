@@ -3,7 +3,7 @@ import { offset, plate, stations }        from './catalog.ts'
 import { coast }                          from './coast.ts'
 import { command }                        from './command.ts'
 import * as findings                      from './findings.ts'
-import { inputs, soundings, talk }        from './front.ts'
+import { pier, soundings, talk }          from './front.ts'
 import { pass, products, search, swath }  from './pass.ts'
 import { calendar, cycle, lattice, ring } from './schedule.ts'
 import { credits, keyed, rail }           from './tables.ts'
@@ -29,7 +29,6 @@ export const DRAWN: Readonly<Record<string, typeof anchors.anchors>> = {
   'cycle-slots'     : findings.cycles,
   'filter'          : findings.filter,
   'first-soundings' : soundings,
-  'inputs'          : inputs,
   'jumps'           : findings.jumps,
   'keyed'           : keyed,
   'kit'             : walk,
@@ -41,6 +40,7 @@ export const DRAWN: Readonly<Record<string, typeof anchors.anchors>> = {
   'pass-climb'      : findings.climb,
   'pass-lanes'      : findings.lanes,
   'passes-kept'     : products,
+  'pier'            : pier,
   'plate'           : plate,
   'portland-passes' : findings.portland,
   'rail'            : rail,

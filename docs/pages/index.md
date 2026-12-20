@@ -42,7 +42,7 @@ A crew coming into unfamiliar water takes its first soundings to find a way thro
 
 ## The Data
 
-The [Data](data/index.md) overview sets out each kind of data the project keeps, and a page of its own follows each back to the services that publish it.
+At Maine State Pier in Portland, each dot pairs a SWOT height with the reading at [NOAA station 8418150](https://tidesandcurrents.noaa.gov/benchmarks/8418150.html). Select a dot to inspect the pass or a band to compare the median difference and its median absolute deviation (MAD). The [Data overview](data/index.md) traces each reading back to its source.
 
 ## The Team
 

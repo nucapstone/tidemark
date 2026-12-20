@@ -114,6 +114,15 @@ it('builds the bat’s October rule, so the bat shows while the page’s root ca
     .toMatch(/\.october\\:block:where\(\[data-october\], \[data-october\] \*\) \{\s*display: block;/u)
 })
 
+it('fades a pier reading from its own ebb time relative to its rise', async () => {
+  const sheet = optimize((await compiled(SHEET)).build(['motion-safe:pier-reading'])).code
+  expect(sheet).toContain('@keyframes pier-reading')
+  expect(sheet).toMatch(/animation: pier-reading [^;]*var\(--tm-pier-rise\)/u)
+  expect(sheet).toContain('--tm-pier-span: calc(var(--tm-pier-ebb) - var(--tm-pier-rise))')
+  expect(sheet).toMatch(/--tm-pier-lit: [^;]*var\(--tm-pier-span\)/u)
+  expect(sheet).toMatch(/opacity: [^;]*var\(--tm-pier-lit\)/u)
+})
+
 describe('the card a mark of the offsets page opens', () => {
   it('fades in whole over the calm pause under reduced motion, outranking the base sheet’s '
    + '1 ms', async () => {
