@@ -87,10 +87,10 @@ class Fetched(Retrieved):
         cls,
         url      : str,
         *,
+        deadline : Deadline | None          = None,
         headers  : Mapping[str, str] | None = None,
         read     : Callable[[Response], T]  = lambda response: response,
         stream   : bool = False,
-        deadline : Deadline | None = None,
         **params : str
     ) -> T:
         """
@@ -135,18 +135,21 @@ class Fetched(Retrieved):
         for attempt in cls.patience.copy(
             retry = retry_if_exception(cls.refused),
             stop  = stop_any(lambda state: pace.silent, stop_after_attempt(10)),
-            wait  = lambda state: deadline.limit(pace.waiting) if deadline else pace.waiting
+            wait  = lambda state: deadline.limit(
+                pace.waiting
+            ) if deadline else pace.waiting
         ):
             with attempt, pace.sending(cls.refused, deadline):
-                response = (
-                    cls.connection()
-                       .get(
-                           url,
-                           headers = headers,
-                           params  = params,
-                           stream  = stream,
-                           timeout = deadline.limit() if deadline else 60
-                       )
+                connection = cls.connection()
+                response   = (
+                    deadline.get(connection, url, headers=headers, params=params)
+                    if deadline else connection.get(
+                        url,
+                        headers = headers,
+                        params  = params,
+                        stream  = stream,
+                        timeout = 60
+                    )
                 )
                 response.raise_for_status()
 

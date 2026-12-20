@@ -2585,10 +2585,11 @@ def test_release_download_anonymous_caches_verifies_seals_and_refuses_mismatch(
             yield payload
 
     def fake_answered(
-        url    : str,
+        url      : str,
         *,
-        read   : Callable[[_Stream], object] | None = None,
-        stream : bool = False
+        deadline : object = None,
+        read     : Callable[[_Stream], object] | None = None,
+        stream   : bool = False
     ) -> object:
         nonlocal calls
         calls += 1
@@ -2614,10 +2615,11 @@ def test_release_download_anonymous_caches_verifies_seals_and_refuses_mismatch(
 
     # Transport error raises Unseeded.
     def _boom(
-        url    : str,
+        url      : str,
         *,
-        read   : Callable[[_Stream], object] | None = None,
-        stream : bool = False
+        deadline : object = None,
+        read     : Callable[[_Stream], object] | None = None,
+        stream   : bool = False
     ):
         raise RuntimeError("connection reset")
 

@@ -751,8 +751,8 @@ class OciPuller:
     sealing, `Pace`/tenacity retries, and Rich progress bars.
     """
 
-    deadline: ClassVar[float] = 900
-    patience: ClassVar[Retrying] = Retrying(reraise=True)
+    deadline : ClassVar[float]    = 900
+    patience : ClassVar[Retrying] = Retrying(reraise=True)
 
     def __init__(
         self,
@@ -837,11 +837,10 @@ class OciPuller:
                             if offset > 0:
                                 headers["Range"] = f"bytes={offset}-"
 
-                            response: Response = self._session.get(
+                            response: Response = deadline.get(
+                                self._session,
                                 url,
-                                headers = headers,
-                                stream  = True,
-                                timeout = deadline.limit()
+                                headers = headers
                             )
                             if response.status_code == 401 and not refreshed:
                                 with suppress(AttributeError):
@@ -854,11 +853,10 @@ class OciPuller:
                                     part.write_bytes(b"")
                                     offset = 0
                                     headers.pop("Range", None)
-                                    response = self._session.get(
+                                    response = deadline.get(
+                                        self._session,
                                         url,
-                                        headers = headers,
-                                        stream  = True,
-                                        timeout = deadline.limit()
+                                        headers = headers
                                     )
 
                                 try:
@@ -872,7 +870,10 @@ class OciPuller:
                                         written = 0
 
                                     with part.open(mode) as handle:
-                                        for chunk in deadline.chunks(response, CHUNK_SIZE):
+                                        for chunk in deadline.chunks(
+                                            response,
+                                            CHUNK_SIZE
+                                        ):
                                             if chunk:
                                                 handle.write(chunk)
                                                 written += len(chunk)
@@ -1053,8 +1054,8 @@ class OciPuller:
         registry   : str,
         repository : str,
         *,
-        refresh    : bool = False,
-        deadline   : Deadline | None = None
+        deadline   : Deadline | None = None,
+        refresh    : bool            = False
     ) -> str:
         """
         Fetches an anonymous pull Bearer token from the registry `/token`
@@ -1073,7 +1074,7 @@ class OciPuller:
             Unseeded: When the registry refuses or returns no token.
         """
         deadline = deadline or Deadline(self.deadline)
-        key = (registry, repository)
+        key      = (registry, repository)
         with self._lock:
             cached = self._tokens.get(key)
             if not refresh and cached is not None and monotonic() < cached[1]:
@@ -1089,14 +1090,13 @@ class OciPuller:
                 wait  = lambda state: deadline.limit(pace.waiting)
             ):
                 with attempt, pace.sending(self.refused, deadline):
-                    response = self._session.get(
+                    response = deadline.get(
+                        self._session,
                         url,
                         params = {
                             "scope"   : f"repository:{repository}:pull",
                             "service" : registry
-                        },
-                        stream  = True,
-                        timeout = deadline.limit()
+                        }
                     )
                     with response:
                         response.raise_for_status()

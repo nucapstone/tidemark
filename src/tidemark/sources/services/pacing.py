@@ -9,18 +9,20 @@ own.
 """
 
 from collections.abc    import Callable, Iterator
+from concurrent.futures import Future
 from contextlib         import contextmanager, suppress
 from datetime           import timedelta
+from io                 import BufferedIOBase, BytesIO
 from pydantic           import BaseModel, Field, InstanceOf
-from requests           import Response, Timeout
+from requests           import Response, Session, Timeout
 from requests.exceptions import ChunkedEncodingError
-from tenacity           import wait_full_jitter
-from threading          import Condition
-from time               import monotonic
-from types              import SimpleNamespace
-from typing             import ClassVar
-from urllib3            import HTTPResponse, Retry
-from urllib3.exceptions import InvalidHeader, ProtocolError, ReadTimeoutError
+from tenacity            import wait_full_jitter
+from threading           import Condition, Thread, Timer
+from time                import monotonic
+from types               import SimpleNamespace
+from typing              import ClassVar
+from urllib3             import HTTPResponse, Retry
+from urllib3.exceptions  import InvalidHeader, ProtocolError, ReadTimeoutError
 
 
 class Deadline:
@@ -31,25 +33,96 @@ class Deadline:
     def __init__(self, seconds: float):
         self.end = monotonic() + seconds
 
+    def checked[T](self, value: T) -> T:
+        """
+        Reject a result that arrived after the budget ran out.
+        """
+        self.limit()
+        return value
+
     def chunks(self, response: Response, size: int) -> Iterator[bytes]:
         """
         Check elapsed time on each available read, even if the peer sends
         too little data to fill one buffer before the deadline.
         """
+        self.limit()
         raw = getattr(response, "raw", None)
         if not isinstance(raw, HTTPResponse):
             for chunk in response.iter_content(chunk_size=size):
                 self.limit()
                 yield chunk
             return
+        def interrupt():
+
+            with suppress(OSError, RuntimeError, ValueError):
+                raw.shutdown()
+
+        stream = raw
+        if encoding := raw.headers.get("content-encoding"):
+            stream = HTTPResponse(
+                body            = Encoded(self, raw),
+                headers         = {"content-encoding": encoding},
+                preload_content = False
+            )
+        timer = Timer(self.limit(float("inf")), interrupt)
+        timer.start()
         try:
-            while chunk := raw.read1(size, decode_content=True):
+            while chunk := stream.read1(size, decode_content=True):
                 self.limit()
                 yield chunk
+            self.limit()
         except ProtocolError as error:
+            self.limit()
             raise ChunkedEncodingError(error) from error
         except ReadTimeoutError as error:
+            self.limit()
             raise Timeout(error) from error
+        finally:
+            timer.cancel()
+            timer.join()
+
+    def get(self, session: Session, url: str, **options: object) -> Response:
+        """
+        Bound the wait for headers across DNS, connection setup, and every
+        redirect. Discard redirect bodies before requests tries to drain
+        them. A late response is closed without reaching the destination.
+        """
+        result = Future()
+
+        def headers(response: Response, **kwargs: object):
+
+            if response.is_redirect:
+                response.close()
+                response.raw = BytesIO()
+                self.limit()
+
+        def request():
+
+            try:
+                response = session.get(
+                    url,
+                    hooks   = {"response": headers},
+                    stream  = True,
+                    timeout = self.limit(),
+                    **options
+                )
+            except BaseException as error:
+                result.set_exception(error)
+            else:
+                result.set_result(response)
+
+        def discard(late: Future):
+
+            if late.exception() is None:
+                late.result().close()
+
+        self.limit()
+        Thread(daemon=True, target=request).start()
+        try:
+            return self.checked(result.result(timeout=self.limit(float("inf"))))
+        except TimeoutError as error:
+            result.add_done_callback(discard)
+            raise TimeoutError("Timed out transferring data") from error
 
     def limit(self, seconds: float = 60) -> float:
         """
@@ -59,6 +132,21 @@ class Deadline:
         if left <= 0:
             raise TimeoutError("Timed out transferring data")
         return min(left, seconds)
+
+
+class Encoded(BufferedIOBase):
+    """
+    Supply urllib3's decoder one wire read at a time. Even a compressed
+    header can span multiple reads without yielding a single decoded byte.
+    """
+
+    def __init__(self, deadline: Deadline, raw: HTTPResponse):
+        self.deadline = deadline
+        self.raw      = raw
+
+    def read1(self, size: int = -1) -> bytes:
+        self.deadline.limit()
+        return self.deadline.checked(self.raw.read1(size, decode_content=False))
 
 
 class Pace(BaseModel, extra="forbid", use_attribute_docstrings=True):
@@ -208,7 +296,9 @@ class Pace(BaseModel, extra="forbid", use_attribute_docstrings=True):
                 ):
                     break
                 wait = delay or (remaining if remaining > 0 else None)
-                self.turn.wait(deadline.limit(wait or float("inf")) if deadline else wait)
+                self.turn.wait(
+                    deadline.limit(wait or float("inf")) if deadline else wait
+                )
             self.held += 1
 
         try:
