@@ -132,7 +132,7 @@
         "grid"    : [2000, 250, 250],
         "level"   : ["l2", "l2", "l3"],
         "name"    : ["Level 2 Expert", "Level 2 Unsmoothed", "Level 3 Unsmoothed"],
-        "part"    : [0.3, 2.1, 1.4],
+        "part"    : [0.3, 1.5, 1.4],
         "reach"   : [50000, 10000, 10000],
         "samples" : [
             {

@@ -409,9 +409,10 @@ def outputs(tmp_path_factory: TempPathFactory) -> tuple[Output, ...]:
     """
     Lists every file `docs:render` writes, in the order the task writes
     them, once for every case that only reads the listing, over a samples
-    folder holding no file, as a clone holds before its first fetch, so
-    each pass file stands as the repository tracks it whatever the machine's
-    store holds.
+    folder holding no file, as a clone holds before its first fetch, then
+    points `Store.repository` at an empty directory and evaluates each
+    `Document.kept` predicate while patched so lazy checks stay isolated
+    whatever the machine's store holds.
     """
     empty = tmp_path_factory.mktemp("outputs")
 
