@@ -170,7 +170,9 @@ def test_the_check_runs_the_lints_and_the_selected_tests():
     runs, beside the two selected test runs in place of the full suites.
     """
     tasks = Tree().tasks
-    lints = {"gha:lint", "lock:check", "py:lint", "site:lint", "site:typecheck"}
+    lints = {
+        "gha:lint", "lock:check", "py:lint", "repo:style", "site:lint", "site:typecheck"
+    }
 
     assert (
         set(tasks["repo:check"].depends),

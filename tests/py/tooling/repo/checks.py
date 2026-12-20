@@ -636,19 +636,6 @@ def test_serial_joins_names_the_way_english_writes_a_list(
     assert Check.serial(names) == joined
 
 
-@mark.parametrize("workflow", ["ci.yml", "site.yml"])
-def test_the_audit_is_a_row_of_each_pull_request_workflow(workflow: str):
-    """
-    Asserts that `🦈 Audit` runs where a change to the site's folders alone
-    starts only `🌊 Site`, on the tools the package's rows install.
-    """
-    rows = Tree().jobs[Path(".github/workflows", workflow)]["check"].matrix
-
-    assert [
-        row["tools"] for row in rows if row["command"] == "mise run repo:audit"
-    ] == ["python uv"]
-
-
 def test_every_check_but_render_has_a_drift():
     """
     Asserts that the drifts name every check `repo:audit` runs but
@@ -657,6 +644,17 @@ def test_every_check_but_render_has_a_drift():
     assert {drift.values[0].check for drift in DRIFTS} == set(
         Audit.checks
     ) - {RenderCheck}
+
+
+def test_listed_names_every_value_in_order_and_nothing_where_none():
+    """
+    Asserts one finding names every value found in sorted order after the
+    message, and that an empty collection makes no finding.
+    """
+    assert [finding.message for finding in Check.listed(["b", "a"], "found")] == [
+        "found: a and b"
+    ]
+    assert Check.listed(set(), "found") == []
 
 
 @mark.parametrize(
@@ -688,12 +686,16 @@ def test_drift_fails_its_check(altered: Altered, audited: Copy):
     assert altered.message in altered.reported(audited)
 
 
-def test_listed_names_every_value_in_order_and_nothing_where_none():
+def test_the_audit_runs_once_for_every_ready_pull_request():
     """
-    Asserts one finding names every value found in sorted order after the
-    message, and that an empty collection makes no finding.
+    CI covers every path, including a site-only edit, and alone audits it.
     """
-    assert [finding.message for finding in Check.listed(["b", "a"], "found")] == [
-        "found: a and b"
-    ]
-    assert Check.listed(set(), "found") == []
+    tree = Tree()
+    ci   = Path(".github/workflows/ci.yml")
+    assert tree.triggers(ci)["pull_request"]["paths"] == ["**"]
+    assert [
+        (workflow, row["tools"])
+        for workflow in (ci, ci.with_name("site.yml"))
+        for row in tree.jobs[workflow]["check"].matrix
+        if row["command"] == "mise run repo:audit"
+    ] == [(ci, "python uv")]

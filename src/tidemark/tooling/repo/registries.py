@@ -42,7 +42,8 @@ class Advisory(BaseModel, extra="ignore", frozen=True):
         """
         return run(
             [
-                "bun", "-e",
+                "bun", "--no-orphans",
+                "-e",
                 "process.exit(Bun.semver.satisfies(...process.argv.slice(-2)) ? 0 : 1)",
                 version,
                 self.range

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { linked } from '../../../../docs/.vitepress/lib/shared/site/sheets.ts'
 
@@ -15,20 +15,26 @@ const HREF = '/assets/katex/katex.0a4c1606.css'
 /**
  * The sheets the page's head links, by their addresses.
  */
-const linking = (): string[] => [...document.head.querySelectorAll('link[rel="stylesheet"]')].map(link => link.getAttribute('href')!)
+const linking = (): string[] =>
+  [...document.head.querySelectorAll('link[rel="stylesheet"]')].map(link => link.getAttribute('href')!)
 
 /**
  * Settles `link` as the browser does once it has read the sheet.
  */
-const read = (link = document.head.querySelector('link')!): void => { link.dispatchEvent(new Event('load')) }
+const read = (link = document.head.querySelector('link')!): void => {
+  link.dispatchEvent(new Event('load'))
+}
 
-afterEach(() => { document.head.replaceChildren() })
+beforeEach(() => {
+  // Keep links detached so the test controls when each load succeeds or fails.
+  vi.spyOn(document, 'head', 'get').mockReturnValue(document.createElement('head'))
+})
 
 describe('linking a sheet from the page’s head', () => {
   it('links the sheet once and settles only once the browser has read it', async () => {
     const settled = vi.fn<() => void>()
     const pending = linked(HREF).then(settled)
-    const again   = linked(HREF)
+    const again = linked(HREF)
     await Promise.resolve()
     expect([linking(), settled.mock.calls.length]).toStrictEqual([[`/under${HREF}`], 0])
     read()
@@ -44,9 +50,25 @@ describe('linking a sheet from the page’s head', () => {
     expect(linking()).toStrictEqual([`/under${HREF}`])
   })
 
-  it('settles once a sheet the browser could not read fails', async () => {
+  it('retries a server link that failed before navigation', async () => {
+    const stale = Object.assign(document.createElement('link'), { href: `/under${HREF}`, rel: 'stylesheet' })
+    document.head.append(stale)
+    const next = linked(HREF)
+    expect(stale.parentElement).toBeNull()
+    read()
+    await next
+  })
+
+  it('settles all callers on failure and retries on the next navigation', async () => {
     const pending = linked(HREF)
-    document.head.querySelector('link')!.dispatchEvent(new Event('error'))
-    await expect(pending).resolves.toBeUndefined()
+    const again = linked(HREF)
+    const first = document.head.querySelector('link')!
+    first.dispatchEvent(new Event('error'))
+    await Promise.all([pending, again])
+    expect(linking()).toStrictEqual([])
+    const next = linked(HREF)
+    expect(linking()).toStrictEqual([`/under${HREF}`])
+    read()
+    await next
   })
 })

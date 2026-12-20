@@ -616,12 +616,11 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     def caches(self) -> dict[str, Path]:
         """
         Pairs each folder under the clone's `.cache/` with the checkout's
-        folder it links to: `bun`, `oci`, `previews`, and `releases`.
+        folder it links to for OCI data, previews, and releases.
         """
         previews = Store.cache("previews")
 
         return {
-            "bun"      : Store.cache("bun"),
             "oci"      : OciLayout.default_root(),
             "previews" : previews if self.tag is None else previews / self.tag,
             "releases" : Release.cache()

@@ -1,0 +1,16 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE depends     = ["site:install"]
+#MISE description = "Validate the hooks and TOML files and check formatting on new and changed TypeScript"
+
+hk validate
+git ls-files -z --cached --others --exclude-standard -- '*.toml' | xargs -0 taplo lint
+
+# Apply the formatter as files change, so untouched modules retain their layout.
+base=HEAD
+if git rev-parse --verify --quiet origin/main > /dev/null; then
+  base=$(git merge-base HEAD origin/main)
+fi
+{
+  git diff --name-only --diff-filter=ACMRT -z "$base" -- '*.ts' '*.tsx'
+  git ls-files --others --exclude-standard -z -- '*.ts' '*.tsx'
+} | xargs -0 -r docs/node_modules/.bin/oxfmt --config docs/.vitepress/config/.oxfmtrc.json --check

@@ -1,5 +1,7 @@
 import { withBase } from 'vitepress'
 
+const loading = new WeakMap<HTMLLinkElement, Promise<void>>()
+
 /**
  * Links the sheet the site serves at `href` from the page's head, once, and
  * settles once the browser has read it or failed to, so a page awaiting it
@@ -13,13 +15,27 @@ import { withBase } from 'vitepress'
 export async function linked(href: string): Promise<void> {
   if (typeof document === 'undefined') return
   const address = withBase(href)
-  const found   = document.head.querySelector<HTMLLinkElement>(`link[rel="stylesheet"][href="${address}"]`)
+  const found = document.head.querySelector<HTMLLinkElement>(`link[rel="stylesheet"][href="${address}"]`)
   if (found?.sheet) return
-  const link = found ?? Object.assign(document.createElement('link'), { href: address, rel: 'stylesheet' })
-  const read = new Promise(settle => {
-    link.addEventListener('load', settle, { once: true })
-    link.addEventListener('error', settle, { once: true })
+  if (found) {
+    const pending = loading.get(found)
+    if (pending) return pending
+    // A server-rendered link may have failed before navigation attached a listener.
+    found.remove()
+  }
+  const link = Object.assign(document.createElement('link'), { href: address, rel: 'stylesheet' })
+  const read = new Promise<void>(settle => {
+    link.addEventListener('load', () => settle(), { once: true })
+    link.addEventListener(
+      'error',
+      () => {
+        link.remove()
+        settle()
+      },
+      { once: true }
+    )
   })
-  if (!found) document.head.append(link)
+  loading.set(link, read)
+  document.head.append(link)
   await read
 }

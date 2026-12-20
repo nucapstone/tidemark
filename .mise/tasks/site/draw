@@ -17,6 +17,7 @@
 #MISE   "docs/package.json",
 #MISE   "src/tidemark/site/identity/fonts/**",
 #MISE   "tests/site/**",
+#MISE   "!**/node_modules/**",
 #MISE   "!docs/.vitepress/.temp/**",
 #MISE   "!docs/.vitepress/dist/**",
 #MISE   "!docs/.vitepress/lib/rendered/still-*.html",

@@ -1,10 +1,27 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE depends     = ["site:install"]
-#MISE description = "Install the headless Chromium Playwright Test runs into the shared ms-playwright cache, at the release `docs/package.json` pins"
+#MISE description = "Install or repair the pinned Chromium headless shell in the Playwright cache for this platform"
 #MISE dir         = "docs"
-#MISE outputs     = [
-#MISE   "../.cache/playwright/chromium_headless_shell-*/INSTALLATION_COMPLETE"
-#MISE ]
-#MISE sources     = ["bun.lock", "package.json"]
 
-node_modules/.bin/playwright install chromium-headless-shell > /dev/null
+# Playwright names the platform's exact revision. An interrupted install can
+# leave the completion marker behind after the executable has disappeared.
+playwright=node_modules/.bin/playwright
+target=$("$playwright" install --dry-run chromium-headless-shell |
+  sed -n 's/^ *Install location: *//p' | head -n 1)
+[[ "$target" == "$PLAYWRIGHT_BROWSERS_PATH"/chromium_headless_shell-* ]] || {
+  echo "Unexpected Chromium install location: $target" >&2
+  exit 1
+}
+
+installed() {
+  [[ -f "$target/INSTALLATION_COMPLETE" ]] || return 1
+  for binary in "$target"/*/chrome-headless-shell{,.exe}; do
+    if [[ -x "$binary" ]]; then return 0; fi
+  done
+  return 1
+}
+
+if ! installed; then
+  "$playwright" install --no-remove --force chromium-headless-shell
+  installed
+fi

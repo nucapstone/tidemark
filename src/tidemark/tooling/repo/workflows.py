@@ -255,9 +255,8 @@ class RowCheck(Check):
     def lock_inputs(self) -> Iterator[Finding]:
         """
         Names each input of `lock:check` the pull request filter leaves out.
-        The last matching pattern decides whether a path starts CI. This
-        matters for the site tests, whose manifest must start CI even though
-        the other files beside it start only the site workflow.
+        The last matching pattern decides whether a path starts CI, which
+        runs the lockfile and repository checks for both suites.
         """
         ci       = Path(".github/workflows/ci.yml")
         triggers = self.tree.triggers(ci)

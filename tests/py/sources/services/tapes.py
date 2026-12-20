@@ -4,7 +4,7 @@ replay builds and the address it refuses, the bytes the same answers write,
 and how `Fetched.answered` consults the tape `Fetched.taping` holds open.
 """
 
-from common.services import Answered, Answering, taped
+from common.services import Answering, reply, taped
 from pathlib         import Path
 from pytest          import mark, param, raises
 from re              import escape
@@ -29,8 +29,8 @@ def test_a_recording_keeps_the_answer_of_a_host_it_names_and_no_other(
     """
     answering(
         Fetched,
-        Answered(content=b"kept", headers={"Content-Type": "text/csv"}),
-        Answered(content=b"left")
+        reply(content=b"kept", headers={"Content-Type": "text/csv"}),
+        reply(content=b"left")
     )
     tape = Tape(directory=tmp_path, hosts=frozenset({HOST}))
 

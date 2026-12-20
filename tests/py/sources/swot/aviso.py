@@ -13,7 +13,7 @@ from common.coast         import coasted
 from common.granules      import aviso_path, fetched, kin, ledger, level3, listed, whole
 from common.releases      import Releasing, tarred
 from common.samples       import traced
-from common.services      import Answered, Answering
+from common.services      import Answering, reply
 from concurrent.futures   import Future, ThreadPoolExecutor
 from contextlib           import AbstractContextManager, nullcontext
 from datetime             import UTC, datetime
@@ -29,7 +29,7 @@ from pydap.responses.dds  import DDSResponse
 from pydap.responses.dods import DODSResponse
 from pytest               import MonkeyPatch, Subtests, approx, fixture, mark, param, raises
 from re            import findall
-from requests      import ConnectionError as Unreachable, HTTPError
+from requests      import ConnectionError as Unreachable, HTTPError, Response
 from shutil        import copy
 from tenacity      import wait
 from threading     import Barrier, Event, current_thread, main_thread
@@ -56,7 +56,7 @@ pytestmark = [mark.reads(), mark.usefixtures("shelved")]
 GAUGE      = (43.65, -70.25)
 
 
-def catalog(*hrefs: str, datasets: tuple[str, ...] = ()) -> Answered:
+def catalog(*hrefs: str, datasets: tuple[str, ...] = ()) -> Response:
     """
     Writes the THREDDS catalog answer referring to `hrefs` and listing
     `datasets`, in the namespaces AVISO's server writes.
@@ -66,7 +66,7 @@ def catalog(*hrefs: str, datasets: tuple[str, ...] = ()) -> Answered:
     )
     files = "".join(f'<dataset name="f" urlPath="{path}"/>' for path in datasets)
 
-    return Answered(
+    return reply(
         content = (
             '<catalog xmlns="http://www.unidata.ucar.edu/namespaces/thredds/'
             'InvCatalog/v1.0" xmlns:xlink="http://www.w3.org/1999/xlink">'
@@ -213,18 +213,18 @@ def served(monkeypatch: MonkeyPatch) -> Iterator[dict[str, DatasetType]]:
         params  : dict[str, str],
         stream  : bool,
         timeout : int
-    ) -> Answered:
+    ) -> Response:
         """
         Answers a `.dds` or a `.das` request with the pass's description,
         and a `.dods` request for the pass under its address with each
         variable its constraint names, cut to the slices beside it.
         """
         if url.endswith(".dds"):
-            return Answered(
+            return reply(
                 content = b"".join(DDSResponse(passes[url.removesuffix(".dds")]))
             )
         if url.endswith(".das"):
-            return Answered(text=described(passes[url.removesuffix(".das")]))
+            return reply(text=described(passes[url.removesuffix(".das")]))
 
         address, _, constraint = url.partition(".dods?")
         stored                 = passes[address]
@@ -245,7 +245,7 @@ def served(monkeypatch: MonkeyPatch) -> Iterator[dict[str, DatasetType]]:
                 dims = stored[name].dims
             )
 
-        return Answered(content=b"".join(DODSResponse(answer)))
+        return reply(content=b"".join(DODSResponse(answer)))
 
     monkeypatch.setattr(
         AvisoPass,
@@ -446,17 +446,17 @@ def test_a_dods_answer_cut_short_is_sent_again_until_it_decodes_whole(
     body   = b"".join(DODSResponse(stored))
     marker = body.index(b"\nData:\n")
     bodies = {
-        "a 404"            : Answered(
+        "a 404"            : reply(
             reason      = "Not Found",
             status_code = 404,
             text        = "Not Found"
         ),
-        "at its data line" : Answered(content=body[:marker]),
-        "empty"            : Answered(),
-        "inside its DDS"   : Answered(content=body[: marker // 2]),
-        "one byte short"   : Answered(content=body[:-1]),
-        "undecodable"      : Answered(content=b"Datum" + body.removeprefix(b"Dataset")),
-        "whole"            : Answered(content=body)
+        "at its data line" : reply(content=body[:marker]),
+        "empty"            : reply(),
+        "inside its DDS"   : reply(content=body[: marker // 2]),
+        "one byte short"   : reply(content=body[:-1]),
+        "undecodable"      : reply(content=b"Datum" + body.removeprefix(b"Dataset")),
+        "whole"            : reply(content=body)
     }
     answering(AvisoPass, *(bodies[answer] for answer in answers))
 
@@ -1664,7 +1664,7 @@ def test_the_listing_reads_every_catalog_of_a_level_at_once(
         "reproc"  : catalog("cycle_052/catalog.xml")
     }
 
-    def answered(cls: type[AvisoPass], url: str) -> Answered:
+    def answered(cls: type[AvisoPass], url: str) -> Response:
         """
         Answers each directory's catalog only once both directories' have
         been asked for, and each cycle's only once every cycle's has.

@@ -6,14 +6,15 @@ checkout holding the task and the files its `sources` name, behind a
 stand-in for `prose` or `pytest` that records each call in the checkout.
 """
 
-from common.repo  import ROOT
+from common.repo  import MISE as CONFIG, ROOT
 from common.tasks import MISE, Placer
 from json         import loads
 from os           import environ
 from pathlib      import Path
-from pytest       import fixture, mark, param
+from pytest       import MonkeyPatch, fixture, mark, param
 from shutil       import copy
 from subprocess   import CompletedProcess, check_output, run
+from tomlkit      import dumps
 
 pytestmark = mark.reads(".mise")
 DRAWN      = (
@@ -23,8 +24,8 @@ DRAWN      = (
 )
 FRESH = {
     "gha:lint", "py:cover", "py:lint", "py:test", "py:whole",
-    "site:axe", "site:chromium", "site:cover", "site:draw", "site:install",
-    "site:linkcheck", "site:lint", "site:proof", "site:reel",
+    "site:axe", "site:build", "site:cover", "site:draw",
+    "site:install", "site:linkcheck", "site:lint", "site:reel",
     "site:replay:build", "site:replay:check", "site:replay:compare", "site:replay:seed",
     "site:scour", "site:test", "site:typecheck", "site:weigh"
 }
@@ -113,7 +114,12 @@ def checkout(placed: Placer, tmp_path: Path) -> Path:
     for path in map(root.joinpath, {*SOURCES, *TESTED, *DRAWN}):
         path.parent.mkdir(exist_ok=True, parents=True)
         path.write_text("a\n", encoding="utf-8")
-    (root / ".mise/config.toml").write_text(MISE, encoding="utf-8")
+    (root / ".mise/config.toml").write_text(
+        MISE + dumps(
+            {"task_config": CONFIG["task_config"], "settings": {"experimental": True}}
+        ),
+        encoding = "utf-8"
+    )
     for command in ("prose", "pytest"):
         placed(f'echo "{command} $*" >> calls\n', command)
     vitest = root / "docs/node_modules/.bin/vitest"
@@ -162,7 +168,7 @@ def test_a_second_run_with_nothing_changed_runs_nothing(checkout: Path):
 def test_only_the_tasks_reading_nothing_but_files_declare_sources():
     """
     Asserts that each task whose result rests on files alone declares its
-    `sources`, and that the fetches, logins, `site:build`, `docs:render`,
+    `sources`, and that the fetches, logins, `site:proof`, `docs:render`,
     and `repo:tally` declare none, since a skip would hide what they read
     besides files.
     """
@@ -243,15 +249,73 @@ def test_each_task_names_the_files_outside_its_folders_it_reads(task: str):
     Asserts that `task` names among its `sources` each root file, pin, or
     font its tool reads outside the folders it covers.
     """
-    assert READS[task] <= {*next(t for t in listed() if t["name"] == task)["sources"]}
+    sources = next(t for t in listed() if t["name"] == task)["sources"]
+    assert READS[task] <= {source.removeprefix(f"{ROOT}/") for source in sources}
+
+
+@mark.parametrize("suite", ["py", "site"])
+def test_tests_and_coverage_read_the_same_inputs(suite: str):
+    """
+    Pins the shared input group of each test and coverage pair.
+    """
+    tasks = {task["name"]: task for task in listed()}
+    assert tasks[f"{suite}:test"]["sources"] == tasks[f"{suite}:cover"]["sources"]
+
+
+def test_site_build_tracks_pages_inputs_and_commit(
+    checkout    : Path,
+    monkeypatch : MonkeyPatch,
+    placed      : Placer
+):
+    """
+    Runs a scratch build twice and checks that an absent page, a changed
+    input or a new commit invalidates it. CI still checks the supplied site.
+    """
+    site = checkout / ".mise/tasks/site"
+    for name in ("build", "revision"):
+        copy(ROOT / ".mise/tasks/site" / name, site / name)
+    placed('echo "$REVISION"\n', "git")
+    monkeypatch.setenv("REVISION", "first")
+    monkeypatch.delenv("SITE_BUILT", raising=False)
+    build = checkout / "docs/node_modules/.bin/vitepress"
+    build.write_text(
+        "#!/bin/sh\necho built >> ../calls\nmkdir -p .vitepress/dist/nested\n"
+        "touch .vitepress/dist/index.html .vitepress/dist/nested/page.html\n"
+        'echo "$REVISION" > .vitepress/dist/commit\n'
+    )
+    build.chmod(0o755)
+    install = site / "install"
+    install.write_text("#!/bin/sh\nexit 0\n")
+    install.chmod(0o755)
+    assert run_task(checkout, "site:build").returncode == 0
+    assert run_task(checkout, "site:build").returncode == 0
+    assert calls(checkout) == ["built"]
+    (checkout / "docs/.vitepress/dist/nested/page.html").unlink()
+    assert run_task(checkout, "site:build").returncode == 0
+    assert len(calls(checkout)) == 2
+    for count, name in enumerate(
+        ("docs/.vitepress/lib/data.json", "pyproject.toml", "docs/bun.lock"),
+        start = 3
+    ):
+        (checkout / name).write_text("changed")
+        assert run_task(checkout, "site:build").returncode == 0
+        assert len(calls(checkout)) == count
+    monkeypatch.setenv("REVISION", "next")
+    assert run_task(checkout, "site:build").returncode == 0
+    assert len(calls(checkout)) == 6
+    monkeypatch.setenv("SITE_BUILT", "true")
+    assert run_task(checkout, "site:build").returncode == 0
+    (checkout / "docs/.vitepress/dist/commit").write_text("first")
+    assert run_task(checkout, "site:build").returncode != 0
+    assert len(calls(checkout)) == 6
 
 
 def test_the_tasks_writing_files_name_them_as_outputs():
     """
-    Asserts that `site:chromium`, `site:draw`, and `site:reel` name the
-    files they write as `outputs`, so a missing file runs each again.
+    Asserts that `site:build`, `site:draw`, and `site:reel` name the files
+    they write as `outputs`, so a missing file runs each again.
     """
-    assert {"site:chromium", "site:draw", "site:reel"} <= written()
+    assert {"site:build", "site:draw", "site:reel"} <= written()
 
 
 def written() -> set[str]:
@@ -261,4 +325,3 @@ def written() -> set[str]:
     alone.
     """
     return {task["name"] for task in listed() if isinstance(task.get("outputs"), list)}
-

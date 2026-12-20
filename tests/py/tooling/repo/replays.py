@@ -280,12 +280,11 @@ def test_a_replay_keeps_the_preview_cards_of_its_tag_beside_the_checkout(
     tmp_path    : Path
 ):
     """
-    Asserts that a replay of a tag shares a preview cache of that tag's
-    own under the checkout's, so a later clone of the tag reads the cards
-    an earlier one drew while its own code empties no other build's, and
-    that a replay of the working tree shares the checkout's own, beside the
-    packages `bun` keeps, and the files a seed downloads in the cache every
-    worktree of the clone shares.
+    Asserts that a replay of a tag shares a preview cache of that tag's own
+    under the checkout's, so a later clone of the tag reads the cards an
+    earlier one drew while its own code empties no other build's, and that
+    a replay of the working tree shares the checkout's own. Both reuse the
+    files a seed downloads across worktrees.
     """
     monkeypatch.delenv("ORAS_CACHE", raising=False)
     monkeypatch.setattr(
@@ -298,12 +297,9 @@ def test_a_replay_keeps_the_preview_cards_of_its_tag_beside_the_checkout(
             )
         )
     )
-    cache = Store.repository() / ".cache"
-
     assert Replay(tag=tag).caches == {
-        "bun"      : cache / "bun",
         "oci"      : tmp_path / "project" / ".cache" / "oci",
-        "previews" : cache.joinpath(*previews),
+        "previews" : Store.repository().joinpath(".cache", *previews),
         "releases" : tmp_path / "project" / ".cache" / "releases"
     }
 
@@ -1121,7 +1117,7 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
         ["mise", "x", "--"],
         ["mise", "run", "site:install"]
     ]
-    assert (shared, offline) == (["bun", "oci", "previews", "releases"], [{None}] * 3)
+    assert (shared, offline) == (["oci", "previews", "releases"], [{None}] * 3)
 
     # A second preparation keeps existing links and leaves local samples alone.
     (clone_swot / "samples").mkdir()

@@ -29,8 +29,9 @@ from tidemark.tooling.repo.schemas     import Citation, Finding, Parity
 class LockCheck(Check):
     """
     Every tool `.mise/config.toml` pins has an entry in `.mise/mise.lock`
-    at that version, holding an address and a checksum for each platform the
-    lockfile covers.
+    at that version, holding an address and a checksum for each platform
+    the lockfile covers unless mise explicitly marks it unsupported for
+    that tool.
 
     `lock:check` runs `mise lock --check`, which passes a platform entry
     with no address wherever mise can look the address up and verify the
@@ -67,6 +68,8 @@ class LockCheck(Check):
 
             for platform in platforms:
                 block = entry.get(f"platforms.{platform}", {})
+                if not block and platform in entry.get("unsupported_platforms", ()):
+                    continue
                 if absent := sorted({"checksum", "url"} - block.keys()):
                     yield Finding(
                         message = f".mise/mise.lock locks no {self.serial(absent)} "

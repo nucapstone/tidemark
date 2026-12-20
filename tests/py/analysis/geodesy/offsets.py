@@ -5,8 +5,9 @@ which offset a gauge's series reads through, and the columns the station
 catalog keeps them in.
 """
 
-from common.services import Answered, K22_OFFSET, VDATUM_OFFSET, ngs_mark, vdatum_answer
+from common.services import K22_OFFSET, VDATUM_OFFSET, ngs_mark, vdatum_answer
 from pytest          import mark, param
+from requests        import Response
 
 from tidemark.analysis.geodesy.offsets import Offset, Route, Tie
 from tidemark.analysis.geodesy.schemas import NgsMark, VdatumConversion
@@ -47,7 +48,7 @@ def test_a_mark_gives_its_navd_88_height_less_its_height_on_the_datum():
     ]
 )
 def test_vdatum_gives_the_offset_its_conversion_reaches(
-    answered : Answered,
+    answered : Response,
     offset   : Offset | None
 ):
     """

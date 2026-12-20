@@ -7,7 +7,7 @@ gives, and the checks of both against NGS and VDatum.
 """
 
 from common.geodesy  import ground, gtx
-from common.services import Answered, Answering
+from common.services import Answering, reply
 from datetime        import UTC, datetime
 from hashlib         import sha256
 from numpy           import array, concatenate, pi
@@ -89,7 +89,7 @@ def test_fetch_writes_the_grid_beside_the_request_that_filled_it(
     address, leaves no `.part` file beside it, and records the request as
     the directory's manifest.
     """
-    answering(Fetched, Answered(content=b"grid"))
+    answering(Fetched, reply(content=b"grid"))
 
     assert grid.fetch()
     assert [call["url"] for call in answering.calls(Fetched)] == [grid.address]
@@ -111,7 +111,7 @@ def test_fetching_again_keeps_the_grid_without_a_request(
     first one wrote, where the stand-in holds one answer alone, so a second
     request would raise `StopIteration` rather than return.
     """
-    answering(Fetched, Answered(content=b"grid"))
+    answering(Fetched, reply(content=b"grid"))
     grid.fetch()
 
     assert not grid.fetch()
@@ -128,7 +128,7 @@ def test_a_refresh_downloads_the_grid_it_holds_again(
     the directory already holds it under the same request, checking the new
     bytes against the digest before writing them over the grid held.
     """
-    answering(Fetched, Answered(content=b"grid"), Answered(content=b"grid"))
+    answering(Fetched, reply(content=b"grid"), reply(content=b"grid"))
     grid.fetch()
 
     assert grid.fetch(refresh=True)
@@ -146,7 +146,7 @@ def test_fetch_refuses_bytes_whose_digest_differs_and_writes_no_grid(
     grid, and no `.part` file behind, so a later fetch downloads the grid
     again.
     """
-    answering(Fetched, Answered(content=b"altered"))
+    answering(Fetched, reply(content=b"altered"))
 
     with raises(Unverified, match=sha256(b"altered").hexdigest()):
         grid.fetch()

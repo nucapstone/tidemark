@@ -1,8 +1,16 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "build"
-#MISE depends     = ["site:install"]
+#MISE depends     = ["site:install", "site:revision"]
 #MISE description = "Build docs/ into docs/.vitepress/dist, which the Pages workflow deploys, or under `SITE_BUILT` hold the site already there to the commit checked out"
 #MISE dir         = "docs"
+#MISE outputs     = [".vitepress/dist/**", ".vitepress/dist/commit", ".vitepress/dist/index.html"]
+#MISE sources     = [
+#MISE   ".vitepress/**", "assets/**", "classroom/**", "kit/**", "pages/**", "public/**",
+#MISE   "bun.lock", "package.json", "../tests/site/package.json", "../tests/site/common/**/*.json",
+#MISE   "../.cache/site/revision", "../.mise/config.toml", "../.mise/mise.lock", "../.mise/tasks/site/build",
+#MISE   "../pyproject.toml", "../uv.lock", "../src/**", "../.github/*.md", "../CITATION.cff",
+#MISE   "!**/node_modules/**", "!.vitepress/.temp/**", "!.vitepress/dist/**"
+#MISE ]
 #MISE quiet       = true
 
 if [[ -z "${SITE_BUILT:-}" ]]; then

@@ -350,8 +350,7 @@ def test_release_windows_that_differ_fail_the_task_naming_the_three_files(
     assert ran.stderr == (
         f"pyproject.toml sets exclude-newer at {uv}, and .mise/config.toml sets "
         f"BUN_RELEASE_AGE at {bun} seconds and minimum_release_age at {mise}, "
-        "so set all three to the same number "
-        "of days\n"
+        "so set all three to three days\n"
     )
 
 
@@ -423,6 +422,7 @@ def test_a_loose_override_passes_the_task(audited: Copy, calls: Calls):
         param(GENERATE, id="installer"),
         param(INSTALL, id="install"),
         param(LOCK, id="lock"),
+        param("uv lock --check", id="stale"),
         param("uv audit --locked", id="package"),
         param("uv audit --locked --script *", id="script")
     ]
@@ -1037,15 +1037,15 @@ def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
     calls   : Calls
 ):
     """
-    Pins that the task opens on `uv audit --locked` over `uv.lock`,
-    runs it over the lockfile of each task script declaring its own
-    dependencies, checks `bun.lock` against the site's manifest, audits
-    each tool `.mise/config.toml` pins, runs `bun audit` over the site's
-    lockfile, generates the installer for the pinned `min_version`, checks
-    `.mise/mise.lock`, runs a dry run of `mise lock` at the level that
-    prints a failed resolution, and closes on a locked install of the tools
-    the project pins. The case reads the scripts it expects from the tracked
-    task files, leaving out the bytecode a run writes beside them.
+    Pins that the task opens on `uv lock --check` and `uv audit --locked`
+    over `uv.lock`, runs it over the lockfile of each task script declaring
+    its own dependencies, checks `bun.lock` against the site's manifest,
+    audits each tool `.mise/config.toml` pins, runs `bun audit` over the
+    site's lockfile, generates the installer for the pinned `min_version`,
+    checks `.mise/mise.lock`, runs a dry run of `mise lock` at the level
+    that prints a failed resolution, and closes on a locked install of the
+    tools the project pins. The case reads the scripts it expects from the
+    tracked task files, leaving out the bytecode a run writes beside them.
     """
     tracked = check_output(
         ["git", "ls-files", ".mise/tasks"],
@@ -1063,7 +1063,7 @@ def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
 
     assert checked(audited).returncode == 0
     made = calls()
-    assert (made[0], made[-1]) == ("uv audit --locked", INSTALL)
+    assert (made[0], made[-1]) == ("uv lock --check", INSTALL)
     assert sorted(made) == sorted(
         [
             "bun audit --cwd docs",
@@ -1077,6 +1077,7 @@ def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
             INSTALL,
             LOCK,
             MINIMUM,
+            "uv lock --check",
             "uv audit --locked",
             *(f"uv audit --locked --script {script}" for script in scripts)
         ]
@@ -1196,9 +1197,8 @@ def registry() -> Iterator[str]:
 
 @mark.enable_socket
 def test_a_relock_resolves_the_release_older_than_the_window_for_uv_and_bun(
-    monkeypatch : MonkeyPatch,
-    registry    : str,
-    tmp_path    : Path
+    registry : str,
+    tmp_path : Path
 ):
     """
     Pins that the resolvers `relock` runs, given the window `pyproject.toml`
@@ -1225,14 +1225,15 @@ def test_a_relock_resolves_the_release_older_than_the_window_for_uv_and_bun(
         '{"name": "demo", "dependencies": {"pkg": "*"}}',
         encoding = "utf-8"
     )
-    monkeypatch.setenv("BUN_INSTALL_CACHE_DIR", str(tmp_path / "bun-cache"))
-    monkeypatch.setenv("UV_CACHE_DIR", str(tmp_path / "uv-cache"))
-
-    run([which("uv"), "lock", "--no-locked"], check=True, cwd=tmp_path / "uv")
+    run(
+        [which("uv"), "lock", "--no-locked", "--no-cache"],
+        check = True,
+        cwd   = tmp_path / "uv"
+    )
     run(
         [
             which("bun"),
-            "install", "--lockfile-only",
+            "install", "--lockfile-only", "--no-cache",
             f"--minimum-release-age={age}",
             f"--registry={registry}/"
         ],
