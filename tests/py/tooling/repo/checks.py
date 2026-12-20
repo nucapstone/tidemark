@@ -698,20 +698,37 @@ def test_drift_fails_its_check(altered: Altered, audited: Copy):
     assert altered.message in altered.reported(audited)
 
 
-def test_only_package_ci_audits_and_skips_site_only_changes():
+def test_site_changes_run_repository_checks_once_and_skip_package_ci():
     """
-    CI alone audits the repository and includes the site inputs the package reads.
+    Every pull request runs formatting and audit once. The package suite
+    and fresh clone run for site inputs only where the package reads them.
     """
     tree = Tree()
     ci   = Path(".github/workflows/ci.yml")
+    repo = ci.with_name("repo.yml")
     assert tree.triggers(ci)["pull_request"]["paths"] == [
         "**", "!docs/.vitepress/**", "!docs/pages/**", "!tests/site/**",
         "docs/.vitepress/lib/rendered/**", "docs/pages/figures/**",
         "docs/pages/identity/index.md", "tests/site/package.json"
     ]
-    assert [
-        (workflow, row["tools"])
-        for workflow in (ci, ci.with_name("site.yml"))
-        for row in tree.jobs[workflow]["check"].matrix
-        if row["command"] == "mise run repo:audit"
-    ] == [(ci, "python uv")]
+    request = tree.triggers(repo)["pull_request"]
+    assert not {"paths", "paths-ignore"}.intersection(request)
+    pulls = {
+        path: jobs
+        for path, jobs in tree.jobs.items()
+        if "pull_request" in tree.triggers(path)
+    }
+    assert [path for path, jobs in pulls.items() if "clone" in jobs] == [ci]
+    assert sorted(
+        (row["command"], path, row.get("tools"))
+        for path, jobs in pulls.items()
+        for job in jobs.values()
+        for row in job.matrix
+        if row["command"] in {
+            "mise run py:cover", "mise run repo:audit", "mise run repo:style"
+        }
+    ) == [
+        ("mise run py:cover", ci, "aqua:jqlang/jq bun node python uv"),
+        ("mise run repo:audit", repo, "python uv"),
+        ("mise run repo:style", repo, None)
+    ]

@@ -30,12 +30,21 @@ export default {
   Layout: Layout,
   extends: DefaultTheme,
   enhanceApp: ({ app, router }) => {
-    // Only the before hook can cancel a retry superseded by another page.
     let navigation = 0
     router.onBeforePageLoad = async to => {
       const current = ++navigation
-      await pageSheet(to)
-      return current === navigation
+      const sheet = pageSheet(to)
+      if (!sheet || typeof window === 'undefined') return true
+
+      // VitePress changes history before this hook but records the pending
+      // path afterward. An older import can still replace this entry with
+      // its canonical URL while the stylesheet loads.
+      const { href, pathname } = location
+      const state: unknown = history.state
+      await sheet
+      if (current !== navigation) return false
+      if (location.pathname !== pathname) history.replaceState(state, '', href)
+      return true
     }
     app.component(GlossaryTerm.name!, GlossaryTerm)
     app.component(FIGURE, stamp.Figure)

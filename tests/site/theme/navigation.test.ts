@@ -28,48 +28,93 @@ afterAll(() => {
 const network = '/under/methods/network'
 const kit = '/under/identity/kit'
 
-/**
- * Only the first import of the network page evaluates its stylesheet registration.
- */
-function siteRouter() {
-  let sheet: Promise<void> | undefined
-  return createRouter(async path => {
-    const relativePath = `${path.slice('/under/'.length)}.md`
-    if (path === network) {
-      sheet ??= registerSheet(relativePath, '/katex.css')
-      await sheet
-    }
-    return { __pageData: { ...notFoundPageData, relativePath }, default: { name: relativePath } }
-  })
-}
+let pendingKit: Promise<void> | undefined
+let sheet: Promise<void> | undefined
+const router = createRouter(async path => {
+  if (path === `${kit}/`) await pendingKit
+  const relativePath = `${path.slice('/under/'.length).replace(/\/$/u, '')}.md`
+  if (path === network) {
+    // Only the first import evaluates the page's stylesheet registration.
+    sheet ??= registerSheet(relativePath, '/katex.css')
+    await sheet
+  }
+  return { __pageData: { ...notFoundPageData, relativePath }, default: { name: relativePath } }
+})
 
-it('keeps the newer page when a cached page’s stylesheet retry finishes late', async () => {
+theme.enhanceApp({ app: { component: () => null }, router } as never)
+
+/**
+ * Leave the network page cached with its stylesheet missing.
+ */
+async function failedVisit() {
   const head = document.createElement('head')
   vi.spyOn(document, 'head', 'get').mockReturnValue(head)
-  const router = siteRouter()
-  theme.enhanceApp({ app: { component: () => null }, router } as never)
+  await router.go('/under/plain')
   const first = router.go(network)
   await flushPromises()
   const failed = head.querySelector('link')!
   failed.dispatchEvent(new Event('error'))
   await first
   expect(router.route.path).toBe(network)
-  await router.go('/under/plain')
   expect(head.querySelector('link')).toBeNull()
+  await router.go('/under/plain')
+}
 
-  const retry = router.go(`${network}?view=all#sum`)
+/**
+ * Enter the page hook from a history entry with a saved scroll position.
+ */
+function traverse(to: string) {
+  history.pushState({ scrollPosition: 42 }, '', to)
+  window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }))
+}
+
+const visits = [
+  { go: (to: string) => router.go(to), state: {}, via: 'link' },
+  { go: traverse, state: { scrollPosition: 42 }, via: 'history' }
+]
+
+it.each(visits)('keeps the newer page when a $via stylesheet retry finishes late', async ({ go }) => {
+  await failedVisit()
+  const retry = go(`${network}?view=all#sum`)
   await flushPromises()
-  const link = head.querySelector('link')!
-  expect(link).not.toBe(failed)
+  const link = document.head.querySelector('link')!
   expect(link.getAttribute('href')).toBe('/under/katex.css')
   expect(router.route.path).toBe('/under/plain')
   await router.go(kit)
   expect(router.route.path).toBe(kit)
   link.dispatchEvent(new Event('load'))
   await retry
+  await flushPromises()
   expect([location.pathname, router.route.path, router.route.data.relativePath]).toStrictEqual([
     kit,
     kit,
     'identity/kit.md'
+  ])
+})
+
+it.each(visits)('keeps the newer $via URL when a delayed import removes its trailing slash', async ({ go, state }) => {
+  await failedVisit()
+  const imported = Promise.withResolvers<void>()
+  pendingKit = imported.promise
+  const older = router.go(`${kit}/`)
+  await flushPromises()
+  expect(location.pathname).toBe(`${kit}/`)
+  const retry = go(`${network}?view=all#sum`)
+  await flushPromises()
+  expect(location.pathname).toBe(network)
+  const link = document.head.querySelector('link')!
+  expect(link.getAttribute('href')).toBe('/under/katex.css')
+  imported.resolve()
+  await older
+  link.dispatchEvent(new Event('load'))
+  await retry
+  await flushPromises()
+  expect(history.state).toStrictEqual(state)
+  expect([location.pathname, location.search, location.hash]).toStrictEqual([network, '?view=all', '#sum'])
+  expect([router.route.path, router.route.query, router.route.hash, router.route.data.relativePath]).toStrictEqual([
+    network,
+    '?view=all',
+    '#sum',
+    'methods/network.md'
   ])
 })

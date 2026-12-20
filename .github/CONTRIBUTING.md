@@ -10,7 +10,7 @@
 |---|---|---|
 | Issue | GitHub Issues, labeled, in the one open milestone | The scope, and the labels the release notes sort by |
 | Branch | `N/two-or-three-terms`, cut from `main` | The commits |
-| Pull request | `[N] Title`, mirroring the issue's labels, assignee, and milestone | The review, gated by `🌊 CI` |
+| Pull request | `[N] Title`, mirroring the issue's labels, assignee, and milestone | The review, gated by `⚓ All Clear` |
 | Squash merge | `main` | One commit per pull request |
 | Release | GitHub Releases, drafted when the version bump merges, and published once its work is ready | The notes and the tag |
 
@@ -171,7 +171,9 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 
 ## ⛵ Checks Every Pull Request Runs
 
-`mise verify` runs the package and site checks locally. Changes confined to `docs/.vitepress/`, `docs/pages/`, or `tests/site/` run only `🌊 Site`, except for rendered data, figure pages, the identity index, and `tests/site/package.json`. Those exceptions and changes elsewhere run `🌊 CI`, including `🦈 Audit` and the `🪼 Clone` check that installs everything on a fresh runner. Changes to site inputs also start `🌊 Site`. Each workflow ends on the `⚓ All Clear` gate, which passes only when every row of that run does. A draft pull request runs no row, and marking it ready runs each workflow its paths fire once on its head, so a branch pushed several times before review is tested once. A run started while the pull request was still a draft sits in a concurrency group of its own, so it never cancels the run that marking it ready starts.
+`mise verify` runs the package and site checks locally. On every ready pull request, `🌊 Repository` runs `🖋️ Formatting` and `🦈 Audit` once. Changes to site inputs also start `🌊 Site`. Changes confined to `docs/.vitepress/`, `docs/pages/`, or `tests/site/` skip `🌊 CI`, except for rendered data, figure pages, the identity index, and `tests/site/package.json`. Those exceptions and changes elsewhere run `🌊 CI`, including the Python suite and the `🪼 Clone` check that installs everything on a fresh runner.
+
+Each workflow ends on the `⚓ All Clear` gate, which passes only when every row of that run does. A draft pull request runs no row, and marking it ready runs each applicable workflow once on its head. A draft run has its own concurrency group, so it never cancels the run that marking the pull request ready starts.
 
 | **Row** | **Local Alias** | **What It Checks** |
 |---|---|---|
@@ -191,7 +193,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | `🪟 Served` | `mise proof` | Every mark a page in the built site carries has a rule in the sheet served beside it, that sheet sets the drawings' colors again under the dark class, no query on the reader's color scheme paints a drawing's mark, no page reaches a drawing through an image, a page carries a drawing inside the prose container the sheet sizes it in, and the built utilities and every style a page sets read each length, time, opacity, curve, and color from a declared value, a length placing or sizing a box and an opacity in a style aside |
 | `☀️ Access: Light`, `🌙 Access: Dark` | `mise axe` | `axe-core` reports no violation on any page of the built site under either color scheme, each row checking every page under the scheme it names, each violation an annotation on the page's Markdown source |
 | `🪨 Ballast` | `mise weigh` | The theme chunk, the CSS, the sheet KaTeX ships, the entry every page loads, and each page's first load each stay within the budget `docs/.vitepress/config/size-limit.ts` sets for it just above what the build weighs, brotlied, and each visual's data within the budget it sets, gzipped |
-| `⚓ All Clear` | | The gate both `🌊 CI` and `🌊 Site` end on, writing that workflow run's summary and failing when any of its rows failed |
+| `⚓ All Clear` | | The gate that writes each workflow run's summary and fails when any of its rows failed |
 
 After editing `pyproject.toml`, `.mise/config.toml`, or `docs/package.json`, run `mise relock` so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the pull request otherwise. A dependency lands in `pyproject.toml` as a bare name in its alphabetical position, since `uv.lock` carries the resolved version, whereas one lands in `docs/package.json` at an exact version, as `bun add --exact` writes it, since the `🪝 Lockfile` row names each one whose version is a range or a tag.
 

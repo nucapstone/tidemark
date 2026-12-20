@@ -220,7 +220,7 @@ def test_the_manifest_check_reads_an_action_under_either_suffix(audited: Copy):
     "pattern, replacement, omitted",
     [
         param(
-            r"      - '\*\*'\n",
+            r"      - tests/site/package\.json\n",
             r"\g<0>      - '!tests/site/**'\n",
             "tests/site/package.json",
             id = "site-tests"

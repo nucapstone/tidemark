@@ -256,7 +256,7 @@ class RowCheck(Check):
         """
         Names each input of `lock:check` the pull request filter leaves out.
         The last matching pattern decides whether a path starts CI, which
-        runs the lockfile and repository checks for both suites.
+        checks the lockfiles for both suites.
         """
         ci       = Path(".github/workflows/ci.yml")
         triggers = self.tree.triggers(ci)
