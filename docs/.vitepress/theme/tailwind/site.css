@@ -9,6 +9,7 @@
 @import './motion.css';
 @import './credits.css';
 @import './reproduce.css';
+@import './pier.css';
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 
 @source '../components/**/*.tsx';

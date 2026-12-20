@@ -1,0 +1,411 @@
+/* The front page's Portland pier: the timber, steel, and shelter of the wharf beside NOAA's stilling
+   well, and the motions of one tide through it. Across one cycle the well's water and SWOT's mark
+   climb through the four bands of NAVD 88 and fall back, each band's bar and wash lighting as the
+   water reaches it, while each pass flashes in with a ripple on the flood and sends a second ripple
+   back on the ebb. The well's crests roll, the radar's pings drop, and its light blinks throughout. */
+
+/* How far the well's water and SWOT's mark stand at each band's reading, how far a ping drops, and
+   the shares of the cycle a pass rises in and sinks out at, which the figure sets on its parts. */
+@property --tm-pier-at0 {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tm-pier-at1 {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tm-pier-at2 {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tm-pier-at3 {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tm-pier-swot0 {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tm-pier-swot1 {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tm-pier-swot2 {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tm-pier-swot3 {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tm-pier-drop {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tm-pier-rise {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tm-pier-ebb {
+  syntax   : '*';
+  inherits : true;
+}
+
+/* The fraction of a tide since this reading appeared. */
+@property --tm-pier-age {
+  syntax        : '<number>';
+  inherits      : false;
+  initial-value : 0;
+}
+
+@theme {
+  --color-pier-barnacle : light-dark(color-mix(in srgb, var(--tm-ground-lift) var(--tm-share-34), transparent),
+                          color-mix(in srgb, var(--tm-cashmere) var(--tm-share-22), transparent));
+  --color-pier-brace    : light-dark(color-mix(in srgb, var(--tm-cashmere) var(--tm-share-55), var(--tm-cashmere-ink)),
+                          color-mix(in srgb, var(--tm-cashmere-deep) var(--tm-share-78), var(--tm-dark-lift)));
+  --color-pier-bracket  : color-mix(in srgb, var(--tm-deep) var(--tm-share-72), var(--tm-page));
+  --color-pier-cap      : light-dark(color-mix(in srgb, var(--tm-cashmere-ink) var(--tm-share-45), var(--tm-cashmere)),
+                          color-mix(in srgb, var(--tm-cashmere-ink) var(--tm-share-55), var(--tm-dark)));
+  --color-pier-curb     : light-dark(color-mix(in srgb, var(--tm-cashmere-ink) var(--tm-share-52), var(--tm-cashmere)),
+                          color-mix(in srgb, var(--tm-cashmere) var(--tm-share-52), var(--tm-dark-lift)));
+  --color-pier-deck     : light-dark(color-mix(in srgb, var(--tm-cashmere) var(--tm-share-90), var(--tm-ground-lift)),
+                          color-mix(in srgb, var(--tm-cashmere-ink) var(--tm-share-72), var(--tm-dark-lift)));
+  --color-pier-door     : light-dark(color-mix(in srgb, var(--tm-toronto-pale) var(--tm-share-55), var(--tm-ground-lift)),
+                          color-mix(in srgb, var(--tm-toronto-deep) var(--tm-share-55), var(--tm-dark)));
+  --color-pier-dot      : light-dark(var(--tm-apricot-text), var(--tm-apricot-shown));
+  --color-pier-dry      : light-dark(color-mix(in srgb, var(--tm-cashmere) var(--tm-share-78), var(--tm-ground-lift)),
+                          color-mix(in srgb, var(--tm-cashmere-ink) var(--tm-share-60), var(--tm-dark-lift)));
+  --color-pier-glint    : light-dark(color-mix(in srgb, var(--tm-ground-lift) var(--tm-share-48), transparent),
+                          color-mix(in srgb, var(--tm-cashmere) var(--tm-share-34), transparent));
+  --color-pier-grain    : light-dark(var(--tm-cashmere-deep), var(--tm-cashmere));
+  --color-pier-growth   : light-dark(color-mix(in srgb, var(--tm-celadon-ink) var(--tm-share-55), var(--tm-cashmere-deep)),
+                          color-mix(in srgb, var(--tm-celadon-deep) var(--tm-share-70), var(--tm-dark-sink)));
+  --color-pier-murmur   : color-mix(in srgb, var(--tm-ink) var(--tm-share-78), var(--tm-quiet));
+  --color-pier-roof     : light-dark(color-mix(in srgb, var(--tm-toronto-deep) var(--tm-share-72), var(--tm-cashmere-deep)),
+                          color-mix(in srgb, var(--tm-toronto-deep) var(--tm-share-78), var(--tm-dark-sink)));
+  --color-pier-seabed   : light-dark(color-mix(in srgb, var(--tm-cashmere) var(--tm-share-30), transparent),
+                          color-mix(in srgb, var(--tm-cashmere-deep) var(--tm-share-34), transparent));
+  --color-pier-shelter  : light-dark(color-mix(in srgb, var(--tm-ground-lift) var(--tm-share-90), var(--tm-toronto-pale)),
+                          color-mix(in srgb, var(--tm-toronto-pale) var(--tm-share-38), var(--tm-dark-lift)));
+  --color-pier-wake     : light-dark(var(--tm-toronto-deep), var(--tm-celadon-shown));
+  --color-pier-waler    : light-dark(color-mix(in srgb, var(--tm-cashmere) var(--tm-share-72), var(--tm-ground-lift)),
+                          color-mix(in srgb, var(--tm-cashmere-ink) var(--tm-share-58), var(--tm-dark)));
+  --color-pier-well     : light-dark(color-mix(in srgb, var(--tm-page) var(--tm-share-78), var(--tm-toronto-pale)),
+                          color-mix(in srgb, var(--tm-dark-sink) var(--tm-share-78), var(--tm-toronto-night)));
+  --color-pier-wet      : light-dark(color-mix(in srgb, var(--tm-cashmere-ink) var(--tm-share-72), var(--tm-toronto-deep)),
+                          color-mix(in srgb, var(--tm-cashmere-deep) var(--tm-share-78), var(--tm-dark)));
+  --color-pier-window   : light-dark(color-mix(in srgb, var(--tm-celadon) var(--tm-share-42), var(--tm-ground-lift)),
+                          color-mix(in srgb, var(--tm-celadon-shown) var(--tm-share-45), var(--tm-dark-sink)));
+  --color-pier-wrack    : light-dark(color-mix(in srgb, var(--tm-toronto-deep) var(--tm-share-60), var(--tm-cashmere-deep)),
+                          color-mix(in srgb, var(--tm-celadon-shown) var(--tm-share-55), var(--tm-cashmere)));
+}
+
+/* Resolve the delays on the individual marks, where each pass sets its own times. */
+@theme inline {
+  --animate-pier-band-0    : pier-band-0 var(--tm-pier-tide) var(--tm-sine) infinite;
+  --animate-pier-band-1    : pier-band-1 var(--tm-pier-tide) var(--tm-sine) infinite;
+  --animate-pier-band-2    : pier-band-2 var(--tm-pier-tide) var(--tm-sine) infinite;
+  --animate-pier-band-3    : pier-band-3 var(--tm-pier-tide) var(--tm-sine) infinite;
+  --animate-pier-bar-0     : pier-bar-0 var(--tm-pier-tide) var(--tm-sine) infinite;
+  --animate-pier-bar-1     : pier-bar-1 var(--tm-pier-tide) var(--tm-sine) infinite;
+  --animate-pier-bar-2     : pier-bar-2 var(--tm-pier-tide) var(--tm-sine) infinite;
+  --animate-pier-bar-3     : pier-bar-3 var(--tm-pier-tide) var(--tm-sine) infinite;
+  --animate-pier-blink     : pier-blink var(--tm-pier-beat) var(--tm-sine) infinite;
+  --animate-pier-flash     : pier-flash var(--tm-pier-tide) var(--tm-glide) calc(var(--tm-pier-rise) * var(--tm-pier-tide))
+                            infinite;
+  --animate-pier-flood     : pier-flood var(--tm-pier-tide) var(--tm-sine) infinite;
+  --animate-pier-land      : pier-land var(--tm-pier-tide) var(--tm-glide) calc(var(--tm-pier-rise) * var(--tm-pier-tide))
+                            infinite;
+  --animate-pier-ping      : pier-ping var(--tm-pier-beat) var(--tm-ease-steady) infinite;
+  --animate-pier-reading   : pier-reading var(--tm-pier-tide) var(--tm-ease-steady)
+                            calc(var(--tm-pier-rise) * var(--tm-pier-tide)) infinite;
+  --animate-pier-return    : pier-spread var(--tm-pier-tide) var(--tm-ease-steady)
+                            calc(var(--tm-pier-ebb) * var(--tm-pier-tide)) infinite;
+  --animate-pier-ring      : pier-ring var(--tm-pier-beat) var(--tm-glide) infinite;
+  --animate-pier-roll      : pier-roll var(--tm-pier-crest) var(--tm-ease-steady) infinite;
+  --animate-pier-roll-back : pier-roll-back calc(1.5 * var(--tm-pier-crest)) var(--tm-ease-steady) infinite;
+  --animate-pier-spread    : pier-spread var(--tm-pier-tide) var(--tm-ease-steady)
+                            calc(var(--tm-pier-rise) * var(--tm-pier-tide) + var(--tm-time-stagger)) infinite;
+  --animate-pier-swot      : pier-swot var(--tm-pier-tide) var(--tm-sine) infinite;
+
+  @keyframes pier-flood {
+    0%, 7%    { translate : 0 var(--tm-pier-at0); }
+    17%, 22%  { translate : 0 var(--tm-pier-at1); }
+    32%, 37%  { translate : 0 var(--tm-pier-at2); }
+    47%, 58%  { translate : 0 var(--tm-pier-at3); }
+    68%, 72%  { translate : 0 var(--tm-pier-at2); }
+    81%, 85%  { translate : 0 var(--tm-pier-at1); }
+    94%, 100% { translate : 0 var(--tm-pier-at0); }
+  }
+
+  @keyframes pier-swot {
+    0%, 7%    { translate : 0 var(--tm-pier-swot0); }
+    17%, 22%  { translate : 0 var(--tm-pier-swot1); }
+    32%, 37%  { translate : 0 var(--tm-pier-swot2); }
+    47%, 58%  { translate : 0 var(--tm-pier-swot3); }
+    68%, 72%  { translate : 0 var(--tm-pier-swot2); }
+    81%, 85%  { translate : 0 var(--tm-pier-swot1); }
+    94%, 100% { translate : 0 var(--tm-pier-swot0); }
+  }
+
+  @keyframes pier-roll {
+    from { translate : 0 0; }
+    to   { translate : calc(-1 * var(--tm-space-32)) 0; }
+  }
+
+  @keyframes pier-roll-back {
+    from { translate : calc(-1 * var(--tm-space-32)) 0; }
+    to   { translate : 0 0; }
+  }
+
+  @keyframes pier-ping {
+    0% {
+      opacity   : 0;
+      scale     : var(--tm-scale-45) var(--tm-scale-100);
+      translate : 0 0;
+    }
+
+    14% { opacity : var(--tm-opacity-90); }
+    85% { opacity : var(--tm-opacity-45); }
+
+    100% {
+      opacity   : 0;
+      scale     : var(--tm-scale-110) var(--tm-scale-100);
+      translate : 0 var(--tm-pier-drop);
+    }
+  }
+
+  @keyframes pier-ring {
+    from {
+      opacity : var(--tm-opacity-85);
+      scale   : var(--tm-scale-40);
+    }
+
+    to {
+      opacity : 0;
+      scale   : var(--tm-scale-170);
+    }
+  }
+
+  @keyframes pier-blink {
+    0%, 100% { opacity : var(--tm-opacity-45); }
+    35%      { opacity : var(--tm-opacity-100); }
+  }
+
+  @keyframes pier-band-0 {
+    0%, 12%, 93%, 100% { opacity : var(--tm-opacity-12); }
+    16%, 89%           { opacity : 0; }
+  }
+
+  @keyframes pier-band-1 {
+    0%, 12%, 31%, 76%, 93%, 100% { opacity : 0; }
+    16%, 26%, 80%, 89%           { opacity : var(--tm-opacity-12); }
+  }
+
+  @keyframes pier-band-2 {
+    0%, 27%, 46%, 63%, 80%, 100% { opacity : 0; }
+    31%, 41%, 67%, 75%           { opacity : var(--tm-opacity-12); }
+  }
+
+  @keyframes pier-band-3 {
+    0%, 42%, 67%, 100% { opacity : 0; }
+    46%, 61%           { opacity : var(--tm-opacity-12); }
+  }
+
+  @keyframes pier-bar-0 {
+    0%, 12%, 93%, 100% {
+      background-color : color-mix(in srgb, var(--tm-apricot-shown) var(--tm-share-12), transparent);
+      border-color     : color-mix(in srgb, var(--tm-apricot-shown) var(--tm-share-70), transparent);
+    }
+
+    16%, 89% {
+      background-color : color-mix(in srgb, var(--tm-raised) var(--tm-share-60), transparent);
+      border-color     : color-mix(in srgb, var(--tm-toronto-shown) var(--tm-share-26), transparent);
+    }
+  }
+
+  @keyframes pier-bar-1 {
+    0%, 12%, 31%, 76%, 93%, 100% {
+      background-color : color-mix(in srgb, var(--tm-raised) var(--tm-share-60), transparent);
+      border-color     : color-mix(in srgb, var(--tm-toronto-shown) var(--tm-share-26), transparent);
+    }
+
+    16%, 26%, 80%, 89% {
+      background-color : color-mix(in srgb, var(--tm-apricot-shown) var(--tm-share-12), transparent);
+      border-color     : color-mix(in srgb, var(--tm-apricot-shown) var(--tm-share-70), transparent);
+    }
+  }
+
+  @keyframes pier-bar-2 {
+    0%, 27%, 46%, 63%, 80%, 100% {
+      background-color : color-mix(in srgb, var(--tm-raised) var(--tm-share-60), transparent);
+      border-color     : color-mix(in srgb, var(--tm-toronto-shown) var(--tm-share-26), transparent);
+    }
+
+    31%, 41%, 67%, 75% {
+      background-color : color-mix(in srgb, var(--tm-apricot-shown) var(--tm-share-12), transparent);
+      border-color     : color-mix(in srgb, var(--tm-apricot-shown) var(--tm-share-70), transparent);
+    }
+  }
+
+  @keyframes pier-bar-3 {
+    0%, 42%, 67%, 100% {
+      background-color : color-mix(in srgb, var(--tm-raised) var(--tm-share-60), transparent);
+      border-color     : color-mix(in srgb, var(--tm-toronto-shown) var(--tm-share-26), transparent);
+    }
+
+    46%, 61% {
+      background-color : color-mix(in srgb, var(--tm-apricot-shown) var(--tm-share-12), transparent);
+      border-color     : color-mix(in srgb, var(--tm-apricot-shown) var(--tm-share-70), transparent);
+    }
+  }
+
+  @keyframes pier-reading {
+    from { --tm-pier-age : 0; }
+    to   { --tm-pier-age : 1; }
+  }
+
+  @keyframes pier-land {
+    0%, 100%  { scale : var(--tm-scale-90); }
+    1.2%      { scale : var(--tm-scale-170); }
+    2.6%      { scale : var(--tm-scale-110); }
+    4.6%, 95% { scale : var(--tm-scale-100); }
+  }
+
+  @keyframes pier-flash {
+    0%, 100% {
+      opacity : 0;
+      scale   : var(--tm-scale-15);
+    }
+
+    1.2% {
+      opacity : var(--tm-opacity-100);
+      scale   : var(--tm-scale-90);
+    }
+
+    3% {
+      opacity : var(--tm-opacity-50);
+      scale   : var(--tm-scale-100);
+    }
+
+    5.5% {
+      opacity : 0;
+      scale   : var(--tm-scale-125);
+    }
+  }
+
+  @keyframes pier-spread {
+    0%, 100% {
+      opacity : 0;
+      scale   : var(--tm-scale-15) var(--tm-scale-40);
+    }
+
+    0.9% {
+      opacity : var(--tm-opacity-90);
+      scale   : var(--tm-scale-55) var(--tm-scale-70);
+    }
+
+    2.2% {
+      opacity : var(--tm-opacity-75);
+      scale   : var(--tm-scale-94) var(--tm-scale-100);
+    }
+
+    4.8% {
+      opacity : 0;
+      scale   : var(--tm-scale-140) var(--tm-scale-100);
+    }
+  }
+}
+
+/* The figure's frame, which sets the length of one tide through it, of one beat of the radar, and of
+   one roll of the well's crests, and a part of it held still while a reader holds the tide. */
+@utility pier-figure {
+  --tm-pier-beat  : calc(2.5 * var(--tm-time-travel));
+  --tm-pier-crest : calc(1.125 * var(--tm-time-roll));
+  --tm-pier-quiet : var(--tm-share-78);
+  --tm-pier-tide  : calc(18 * var(--tm-time-unveil));
+
+  @variant dark { --tm-pier-quiet : var(--tm-opacity-62); }
+}
+
+@utility pier-held {
+  & [class] { animation-play-state : paused; }
+}
+
+/* Brighten over 1% of the cycle. Fade from the return ripple over 6%, or by the next rise
+   for a low pass that spends less time than that above the water. */
+@utility pier-reading {
+  @apply animate-pier-reading;
+
+  --tm-pier-span : calc(var(--tm-pier-ebb) - var(--tm-pier-rise));
+  --tm-pier-fade : min(0.06, 1 - var(--tm-pier-span));
+  --tm-pier-lit  : clamp(0, min(var(--tm-pier-age) / 0.01,
+                   1 - (var(--tm-pier-age) - var(--tm-pier-span)) / var(--tm-pier-fade)), 1);
+  opacity        : calc(var(--tm-pier-quiet) + (100% - var(--tm-pier-quiet)) * var(--tm-pier-lit));
+}
+
+@utility pier-mono {
+  @apply font-numerals text-10.5 leading-1.25 font-500 tracking-0.08 tabular-nums uppercase;
+}
+
+@utility pier-track {
+  background : linear-gradient(90deg, var(--tm-celadon-shown), var(--tm-apricot-shown));
+}
+
+@utility pier-spine {
+  width      : var(--tm-stroke-2\.25);
+  box-shadow : 0 0 0 var(--tm-stroke-1) var(--tm-raised);
+}
+
+/* The water behind the pier and the plot, a coastal wash in the light scheme and deep water in the
+   dark. */
+@utility pier-basin {
+  background: linear-gradient(180deg,
+              light-dark(color-mix(in srgb, var(--tm-toronto-pale) var(--tm-share-26), var(--tm-ground-lift)),
+              color-mix(in srgb, var(--tm-toronto-deep) var(--tm-share-24), var(--tm-dark-sink))),
+              light-dark(color-mix(in srgb, var(--tm-toronto-pale) var(--tm-share-42), var(--tm-ground-lift)),
+              color-mix(in srgb, var(--tm-toronto-deep) var(--tm-share-52), var(--tm-dark-sink))));
+}
+
+/* A ripple on the water at a pass's gauge reading, celadon on the flood and apricot on the ebb, faint
+   until a motion runs it. */
+@utility pier-wake {
+  opacity        : 0;
+  fill           : color-mix(in srgb, var(--tm-celadon-shown) var(--tm-share-30), transparent);
+  stroke         : var(--color-pier-wake);
+  stroke-width   : var(--tm-stroke-1\.5);
+  vector-effect  : non-scaling-stroke;
+}
+
+@utility pier-wake-back {
+  fill   : color-mix(in srgb, var(--tm-apricot-shown) var(--tm-share-22), transparent);
+  stroke : var(--tm-apricot-text);
+}
+
+/* The bar a band's bracket of its median absolute deviation stands on, its upright ends drawn in
+   the same ink. */
+@utility pier-mad {
+  height : var(--tm-stroke-1\.25);
+
+  &::before, &::after {
+    position   : absolute;
+    top        : calc(-1 * var(--tm-space-2));
+    width      : var(--tm-space-1);
+    height     : var(--tm-space-5);
+    content    : '';
+    background : color-mix(in srgb, var(--tm-ink) var(--tm-share-90), transparent);
+  }
+
+  &::before { left : 0; }
+  &::after { right : 0; }
+}

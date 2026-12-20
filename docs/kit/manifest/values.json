@@ -246,7 +246,6 @@
         "dark"           : "#1a1a1a",
         "dark-lift"      : "#232323",
         "dark-sink"      : "#0e0e0e",
-        "dash-bench"     : "2 3",
         "dash-border"    : "5 4",
         "dash-branch"    : "3 4",
         "dash-datum"     : "8 5",
@@ -891,7 +890,6 @@
         "mark"   : 18,
 
         "dashes": {
-            "bench"     : "2 3",
             "border"    : "5 4",
             "branch"    : "3 4",
             "datum"     : "8 5",

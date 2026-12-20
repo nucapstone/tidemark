@@ -11,9 +11,8 @@ import { COMMITTED, ON_PAGES } from './drawn.ts'
  * figure on its own paper, each drawing a page sets beyond them, the analysis
  * graph expanded with every step open into its process, the half swath's
  * glyph and its steps the ring map's key and chip set, each swatch
- * the strip's key sets beside its words, and the swatches of the survey's
- * band, its benchmark, and the gauge the cadence starts from, which the
- * panels, the inputs, and the cadence set beside theirs.
+ * the strip's key sets beside its words, and the swatches for the survey
+ * band and the gauge the cadence starts from.
  */
 export const CARRIED = new Set([
   ...Object.values(COMMITTED).map(({ file }) => file),
@@ -23,5 +22,6 @@ export const CARRIED = new Set([
   ...READINGS.map(reading => marks.key(reading.mark)),
   network.pairMark(),
   network.stepsMark(),
-  ...(['band', 'bench', 'gauge'] as const).map(marks.key)
+  marks.key('band'),
+  marks.key('gauge')
 ].flatMap(drawn => Array.from(markup.marksIn(drawn))).filter(name => name.startsWith('tr-')))

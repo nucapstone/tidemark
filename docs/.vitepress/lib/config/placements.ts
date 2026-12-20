@@ -138,7 +138,7 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [FRONT_PAGE]: [
     { after: 'The Network',     draw: 'cycle',           rests: 'network_cycle' },
     { after: 'First Soundings', draw: 'first-soundings'                         },
-    { after: 'The Data',        draw: 'inputs',          wraps: true            },
+    { after: 'The Data',        draw: 'pier',            wraps: true            },
     { after: 'The Team',        draw: 'team',            wraps: true            }
   ]
 }

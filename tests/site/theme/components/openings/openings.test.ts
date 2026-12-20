@@ -84,6 +84,13 @@ describe('a page that opens on a drawing', () => {
     expect((await settled(named)).element.childElementCount).toBeGreaterThan(0)
   })
 
+  test('opens the coverage lanes on their own filter', async () => {
+    const lanes = mount({ render: () => opening('filter', { of: 'lanes' }) })
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(lanes.findComponent({ name: 'LanesFilter' }).exists()).toBe(true)
+  })
+
   it.each([undefined, '', 'a drawing nothing defines', 7])('draws nothing for %s', named => {
     expect(opening(named)).toBeNull()
   })
