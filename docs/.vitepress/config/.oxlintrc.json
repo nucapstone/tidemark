@@ -212,7 +212,7 @@
             "error",
             {
                 "additionalTestBlockFunctions": [
-                    "test", "test.each", "test.for"
+                    "test", "test.concurrent", "test.each", "test.for"
                 ]
             }
         ]

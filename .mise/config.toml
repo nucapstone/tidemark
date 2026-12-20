@@ -89,7 +89,6 @@ HK_CACHE_DIR                = "{{config_root}}/.cache/hk"
 HK_PKL_CACHE_DIR            = "{{config_root}}/.cache/pkl"
 NODE_COMPILE_CACHE          = "{{config_root}}/.cache/node"
 NPM_CONFIG_IGNORE_SCRIPTS   = "true"
-PLAYWRIGHT_BROWSERS_PATH    = "{{config_root}}/.cache/playwright/{{os()}}-{{arch()}}"
 PROSE_CACHE_DIR             = "{{config_root}}/.cache/prose"
 PYTHONPYCACHEPREFIX         = "{{config_root}}/.cache/pycache"
 TESTMON_DATAFILE            = "{{config_root}}/.cache/testmon/data"
@@ -134,6 +133,7 @@ run         = "mise install && mise run site:install"
 locked = true
 
 [tools]
+agent-browser                 = "0.45.1"
 "aqua:jdx/hk"                 = { version = "1.58.1", os = ["linux", "macos/arm64"] }
 "aqua:jqlang/jq"              = "1.8.2"
 "aqua:lycheeverse/lychee"     = "0.24.2"

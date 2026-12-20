@@ -1,8 +1,9 @@
-import { type Page, expect } from '@playwright/test'
-import { APPEARANCE_KEY }    from 'vitepress/dist/client/shared.js'
+import { expect } from 'vitest'
 
-import { opened, test } from '../common/browser/fixtures.ts'
-import { REPLAYABLE }   from '../common/reproduce/releases.ts'
+import type { Page } from '../common/browser/page.ts'
+
+import { opened, switchScheme, test } from '../common/browser/fixtures.ts'
+import { REPLAYABLE } from '../common/reproduce/releases.ts'
 
 /**
  * The narrowest width the release picker is checked at that sets the
@@ -14,7 +15,10 @@ const DESK = 1280
 /**
  * Each scheme beside whether it turns the site's own switch on.
  */
-const SCHEMES = [['light', false], ['dark', true]] as const
+const SCHEMES = [
+  ['light', false],
+  ['dark', true]
+] as const
 /**
  * The widths the Reproduce overview's release picker is checked at: a phone,
  * a tablet, one beneath the layout's widest measure, and one past it.
@@ -32,18 +36,18 @@ const WIDTHS = [390, 768, 1280, 1920] as const
  *   header: The title card.
  */
 const framed = (header: Element) => {
-  const style   = header.computedStyleMap()
-  const width   = (property: string) => (style.get(property) as CSSUnitValue).value
-  const edge    = header.getBoundingClientRect().right - width('border-right-width') - width('padding-right')
-  const chip    = header.querySelector('.tm-menu-chip')!.getBoundingClientRect()
+  const style = header.computedStyleMap()
+  const width = (property: string) => (style.get(property) as CSSUnitValue).value
+  const edge = header.getBoundingClientRect().right - width('border-right-width') - width('padding-right')
+  const chip = header.querySelector('.tm-menu-chip')!.getBoundingClientRect()
   const caption = header.querySelector('.tm-menu')!.parentElement!.firstElementChild!.getBoundingClientRect()
-  const caret   = header.querySelector('.tm-menu-caret')!.getBoundingClientRect()
+  const caret = header.querySelector('.tm-menu-caret')!.getBoundingClientRect()
   return {
-    beside : caption.right <= chip.left && caption.bottom > chip.top,
-    boxes  : [header, ...header.children].map(part => part.getBoundingClientRect().toJSON() as object),
-    caret  : caret.left - header.querySelector('.tm-menu-chip .tm-menu-name')!.getBoundingClientRect().right,
-    end    : chip.right - caret.right,
-    spare  : edge - chip.right
+    beside: caption.right <= chip.left && caption.bottom > chip.top,
+    boxes: [header, ...header.children].map(part => part.getBoundingClientRect().toJSON() as object),
+    caret: caret.left - header.querySelector('.tm-menu-chip .tm-menu-name')!.getBoundingClientRect().right,
+    end: chip.right - caret.right,
+    spare: edge - chip.right
   }
 }
 
@@ -64,40 +68,45 @@ const listed = async (page: Page, width: number) => {
   await page.addInitScript(replayable => {
     let held: unknown
     Object.defineProperty(window, '__VP_SITE_DATA__', {
-      configurable : true,
-      get          : () => held,
-      set          : (data: { themeConfig: object }) => {
+      configurable: true,
+      get: () => held,
+      set: (data: { themeConfig: object }) => {
         held = { ...data, themeConfig: { ...data.themeConfig, replayable } }
       }
     })
   }, REPLAYABLE)
   await opened(page, '/reproduce/tasks', width)
-  await page.locator('a[href="/reproduce/"]').first().dispatchEvent('click')
-  await page.waitForURL('**/reproduce/')
-  await expect(page.locator('.tm-menu-option'), 'the releases listed').toHaveCount(REPLAYABLE.length)
-  await page.evaluate(async () => { await document.fonts.ready })
+  await page.locator('a[href="/reproduce/"]').evaluate(link => {
+    link.click()
+  })
+  await expect.poll(() => page.evaluate(() => location.pathname)).toBe('/reproduce/')
+  await expect.poll(page.locator('.tm-menu-option').count).toBe(REPLAYABLE.length)
+  await page.evaluate(async () => {
+    await document.fonts.ready
+  })
 }
 
 for (const [scheme, dark] of SCHEMES) {
-  test(`the release chip shares both edges with its open list at 1920 px, in the ${scheme} scheme`,
-    async ({ page }) => {
-      await listed(page, 1920)
-      await page.locator('.VPNavBarAppearance').getByRole('switch').setChecked(dark)
-      const chip = page.locator('.tm-menu-chip')
+  test(`the release chip shares both edges with its open list at 1920 px, in the ${scheme} scheme`, async ({
+    page
+  }) => {
+    await listed(page, 1920)
+    await switchScheme(page, dark)
+    const chip = page.locator('.tm-menu-chip')
+    await chip.click()
+    await REPLAYABLE.reduce(async (done, { tag }, row) => {
+      await done
+      await page.locator('.tm-menu-option', row).click()
+      await expect.poll(() => chip.attribute('aria-expanded')).toBe('false')
       await chip.click()
-      await REPLAYABLE.reduce(async (done, { tag }, row) => {
-        await done
-        await page.locator('.tm-menu-option').nth(row).click()
-        await expect(chip).toHaveAttribute('aria-expanded', 'false')
-        await chip.click()
-        await expect(chip).toHaveAttribute('aria-expanded', 'true')
-        const box  = (await chip.boundingBox())!
-        const list = (await page.locator('.tm-menu-panel').boundingBox())!
-        expect(box.width, `the chip 264 px wide after picking ${tag}`).toBeCloseTo(264, 1)
-        expect(list.x, `the list's left edge on the chip's after picking ${tag}`).toBeCloseTo(box.x, 1)
-        expect(list.width, `the list as wide as the chip after picking ${tag}`).toBeCloseTo(box.width, 1)
-      }, Promise.resolve())
-    })
+      await expect.poll(() => chip.attribute('aria-expanded')).toBe('true')
+      const box = await chip.boundingBox()
+      const list = await page.locator('.tm-menu-panel').boundingBox()
+      expect(box.width, `the chip 264 px wide after picking ${tag}`).toBeCloseTo(264, 1)
+      expect(list.x, `the list's left edge on the chip's after picking ${tag}`).toBeCloseTo(box.x, 1)
+      expect(list.width, `the list as wide as the chip after picking ${tag}`).toBeCloseTo(box.width, 1)
+    }, Promise.resolve())
+  })
 }
 
 /**
@@ -107,9 +116,9 @@ for (const [scheme, dark] of SCHEMES) {
 const inked = () => {
   const chip = document.querySelector('.tm-menu-chip')!
   return {
-    detail : getComputedStyle(chip.querySelector('.tm-menu-detail')!).color,
-    ink    : getComputedStyle(chip).color,
-    rows   : [...document.querySelectorAll('.tm-menu-option .tm-menu-detail')].map(row => getComputedStyle(row).color)
+    detail: getComputedStyle(chip.querySelector('.tm-menu-detail')!).color,
+    ink: getComputedStyle(chip).color,
+    rows: [...document.querySelectorAll('.tm-menu-option .tm-menu-detail')].map(row => getComputedStyle(row).color)
   }
 }
 
@@ -120,7 +129,7 @@ const inked = () => {
  */
 const matched = () => {
   const chip = document.querySelector('.tm-menu-chip')!
-  const ink  = getComputedStyle(chip.querySelector('.tm-menu-detail')!).color === getComputedStyle(chip).color
+  const ink = getComputedStyle(chip.querySelector('.tm-menu-detail')!).color === getComputedStyle(chip).color
   return ink === chip.matches(":hover, [data-state='open']")
 }
 
@@ -128,13 +137,13 @@ for (const width of WIDTHS) {
   test(`picking each release moves nothing on the Reproduce overview's title card at ${width} px`, async ({ page }) => {
     await listed(page, width)
     const header = page.locator('[data-visual="walkthrough"] > div > header')
-    const chip   = header.locator('.tm-menu-chip')
+    const chip = page.locator('[data-visual="walkthrough"] header .tm-menu-chip')
     const before = await header.evaluate(framed)
     await REPLAYABLE.reduce(async (done, { tag }, row) => {
       await done
       await chip.click()
-      await header.locator('.tm-menu-option').nth(row).click()
-      await expect(chip).toHaveAttribute('aria-expanded', 'false')
+      await page.locator('[data-visual="walkthrough"] header .tm-menu-option', row).click()
+      await expect.poll(() => chip.attribute('aria-expanded')).toBe('false')
       const { beside, boxes, caret, end, spare } = await header.evaluate(framed)
       expect(boxes, `the card and its parts after picking ${tag}`).toStrictEqual(before.boxes)
       expect(spare, `the chip inside the card's content edge after picking ${tag}`).toBeGreaterThan(-0.05)
@@ -147,47 +156,40 @@ for (const width of WIDTHS) {
 }
 
 for (const [scheme, dark] of SCHEMES) {
-  test(`the release chip sets its detail in ink while hovered or open, each row keeping its own, in the ${scheme} scheme`,
-    async ({ page }) => {
-      await opened(page, '/reproduce/', 1280)
-      await page.locator('.VPNavBarAppearance').getByRole('switch').setChecked(dark)
-      const chip   = page.locator('.tm-menu-chip')
-      const closed = await page.evaluate(inked)
-      await chip.hover()
-      const hovered = await page.evaluate(inked)
-      await chip.click()
-      await page.locator('.tm-menu-option').first().hover()
-      const open = await page.evaluate(inked)
-      expect(closed.detail, 'the closed chip keeps its detail muted').not.toBe(closed.ink)
-      expect([hovered.detail, open.detail], 'the hovered and the open chip').toStrictEqual([hovered.ink, open.ink])
-      expect(new Set(open.rows), 'each row keeps the muted detail').toStrictEqual(new Set([closed.detail]))
-    })
+  test(`the release chip sets its detail in ink while hovered or open, each row keeping its own, in the ${scheme} scheme`, async ({
+    page
+  }) => {
+    await opened(page, '/reproduce/', 1280)
+    await switchScheme(page, dark)
+    const chip = page.locator('.tm-menu-chip')
+    const closed = await page.evaluate(inked)
+    await chip.hover()
+    const hovered = await page.evaluate(inked)
+    await chip.click()
+    await page.locator('.tm-menu-option').hover()
+    const open = await page.evaluate(inked)
+    expect(closed.detail, 'the closed chip keeps its detail muted').not.toBe(closed.ink)
+    expect([hovered.detail, open.detail], 'the hovered and the open chip').toStrictEqual([hovered.ink, open.ink])
+    expect(new Set(open.rows), 'each row keeps the muted detail').toStrictEqual(new Set([closed.detail]))
+  })
 }
 
 for (const [scheme] of SCHEMES) {
-  test(`the release chip keeps its detail in ink once tapped open and shut on a touch phone, in the ${scheme} scheme`,
-    async ({ browser }, { project }) => {
-      const context = await browser.newContext({
-        baseURL     : project.use.baseURL,
-        colorScheme : scheme,
-        hasTouch    : true,
-        isMobile    : true,
-        viewport    : { height: 900, width: 390 }
-      })
-      await context.addInitScript(([key, chosen]) => localStorage.setItem(key, chosen), [APPEARANCE_KEY, scheme] as const)
-      const page = await context.newPage()
-      await opened(page, '/reproduce/', 390)
-      const chip = page.locator('.tm-menu-chip')
-      await chip.tap()
-      await expect(chip).toHaveAttribute('aria-expanded', 'true')
-      const open = await page.evaluate(inked)
-      expect(open.detail, 'the chip tapped open').toBe(open.ink)
-      await chip.tap()
-      await expect(chip).toHaveAttribute('aria-expanded', 'false')
-      await expect.poll(() => page.evaluate(matched), 'the tapped chip, its detail in ink while its tint shows')
-        .toBe(true)
-      await context.close()
-    })
+  test(`the release chip keeps its detail in ink once tapped open and shut on a touch phone, in the ${scheme} scheme`, async ({
+    page
+  }) => {
+    await opened(page, '/reproduce/', 390, { scheme, touch: true })
+    const chip = page.locator('.tm-menu-chip')
+    await chip.tap()
+    await expect.poll(() => chip.attribute('aria-expanded')).toBe('true')
+    const open = await page.evaluate(inked)
+    expect(open.detail, 'the chip tapped open').toBe(open.ink)
+    await chip.tap()
+    await expect.poll(() => chip.attribute('aria-expanded')).toBe('false')
+    await expect
+      .poll(() => page.evaluate(matched), { message: 'the tapped chip, its detail in ink while its tint shows' })
+      .toBe(true)
+  })
 }
 
 /**
@@ -195,18 +197,19 @@ for (const [scheme] of SCHEMES) {
  * how far its detail's top sits below its title's bottom, and how far the two
  * words' left edges stand apart.
  */
-const rowed = () => [...document.querySelectorAll('.tm-menu-option')].map(row => {
-  const box    = row.getBoundingClientRect()
-  const mark   = row.querySelector('.tm-menu-mark')!.getBoundingClientRect()
-  const title  = row.querySelector('.tm-menu-title')!.getBoundingClientRect()
-  const detail = row.querySelector('.tm-menu-detail')!.getBoundingClientRect()
-  return {
-    below  : detail.top - title.bottom,
-    height : box.height,
-    indent : detail.left - title.left,
-    middle : mark.top + mark.height / 2 - (box.top + box.height / 2)
-  }
-})
+const rowed = () =>
+  [...document.querySelectorAll('.tm-menu-option')].map(row => {
+    const box = row.getBoundingClientRect()
+    const mark = row.querySelector('.tm-menu-mark')!.getBoundingClientRect()
+    const title = row.querySelector('.tm-menu-title')!.getBoundingClientRect()
+    const detail = row.querySelector('.tm-menu-detail')!.getBoundingClientRect()
+    return {
+      below: detail.top - title.bottom,
+      height: box.height,
+      indent: detail.left - title.left,
+      middle: mark.top + mark.height / 2 - (box.top + box.height / 2)
+    }
+  })
 
 for (const width of WIDTHS) {
   test(`each listed release sets its mark beside its title over its detail at ${width} px`, async ({ page }) => {

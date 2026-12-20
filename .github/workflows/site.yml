@@ -31,7 +31,7 @@ concurrency:
 jobs:
   build:
     name            : ${{ matrix.name }}
-    env             : { CACHES: bun, TOOLS: &tools "aqua:jqlang/jq aqua:lycheeverse/lychee bun gh node ripgrep" }
+    env             : { CACHES: bun, TOOLS: &tools "agent-browser aqua:jqlang/jq aqua:lycheeverse/lychee bun gh node ripgrep" }
     if              : &draft ${{ !github.event.pull_request.draft }}
     runs-on         : &runner ubuntu-26.04
     timeout-minutes : &timeout 15

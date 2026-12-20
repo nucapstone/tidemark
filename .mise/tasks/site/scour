@@ -5,8 +5,7 @@
 #MISE description = "Scour the site for unused files, exports, and dependencies and for import cycles"
 #MISE sources     = ["@group:tests"]
 
-# Reading the Playwright config for imports needs no listening server.
-TIDEMARK_SITE_PORT=0 node_modules/.bin/knip \
+node_modules/.bin/knip \
   --config .vitepress/config/knip.ts \
   --cycles \
   --dependencies \

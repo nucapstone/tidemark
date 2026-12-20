@@ -4,7 +4,7 @@ description : Use mise to install the tools that `.mise/config.toml` pins, all o
 inputs:
   caches:
     default     : ''
-    description : The caches to restore, from `bun`, holding the packages Bun downloaded, `chromium`, holding the headless shell Playwright installs, `uv`, holding the wheels uv built from a source distribution because no wheel on the index fits the pinned Python, and `previews`, holding the preview cards a build of the site drew, which every job naming it saves again at its end whatever `save` holds, or nothing for a job that reads none of them.
+    description : The caches to restore, from `bun`, holding the packages Bun downloaded, `chromium`, holding the verified Chrome for Testing archive, `uv`, holding the wheels uv built from a source distribution because no wheel on the index fits the pinned Python, and `previews`, holding the preview cards a build of the site drew, which every job naming it saves again at its end whatever `save` holds, or nothing for a job that reads none of them.
 
   save:
     default     : 'false'
@@ -99,16 +99,16 @@ runs:
         path         : ${{ steps.wheels.outputs.path }}
         restore-keys : ${{ steps.wheels.outputs.fallback }}
 
-    - name  : Build the key of Chromium's cache
+    - name  : Select Chrome for Testing
       id    : chromium
       if    : ${{ contains(inputs.caches, 'chromium') }}
+      env   : { REVISION: '159.0.8154.6' }
       shell : bash
       run   : |
-        version=$(jq --raw-output '.catalog["@playwright/test"]' docs/package.json)
-        [[ "$version" != null ]] || { echo "::error::docs/package.json pins no @playwright/test, and the cache key is built from that pin"; exit 1; }
         {
-          echo "key=chromium-$RUNNER_OS-$RUNNER_ARCH-$version"
-          echo "path=$(mise x -- printenv PLAYWRIGHT_BROWSERS_PATH)"
+          echo "key=chromium-$RUNNER_OS-$RUNNER_ARCH-$REVISION"
+          echo "revision=$REVISION"
+          echo "path=.cache/chrome/shell.zip"
         } >> "$GITHUB_OUTPUT"
 
     - name : Restore Chromium's cache
@@ -124,6 +124,35 @@ runs:
       with:
         key  : ${{ steps.chromium.outputs.key }}
         path : ${{ steps.chromium.outputs.path }}
+
+    - name  : Verify and unpack Chrome for Testing
+      if    : ${{ steps.chromium.outputs.key != '' }}
+      shell : bash
+      env   :
+        ARCHIVE  : ${{ steps.chromium.outputs.path }}
+        REVISION : ${{ steps.chromium.outputs.revision }}
+        SHA256   : '77a6442fd3c8acd3bef9e1067fc26f5ef464277d22f0e8cb58dc3e4077a3e458'
+      run   : |
+        if [[ ! -f "$ARCHIVE" ]]; then
+          mkdir -p .cache/chrome
+          curl -fsSL "https://storage.googleapis.com/chrome-for-testing-public/$REVISION/linux64/chrome-headless-shell-linux64.zip" -o "$ARCHIVE"
+        fi
+        echo "$SHA256  $ARCHIVE" | sha256sum --check
+        unzip -q "$ARCHIVE" -d "$RUNNER_TEMP"
+        echo "AGENT_BROWSER_EXECUTABLE_PATH=$RUNNER_TEMP/chrome-headless-shell-linux64/chrome-headless-shell" >> "$GITHUB_ENV"
+
+    - name  : Install Chrome's system dependencies
+      if    : ${{ steps.chromium.outputs.key != '' && inputs.save != 'true' }}
+      shell : bash
+      run   : |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          fonts-freefont-ttf fonts-ipafont-gothic fonts-liberation fonts-noto-color-emoji \
+          fonts-tlwg-loma-otf fonts-unifont fonts-wqy-zenhei libasound2t64 libatk-bridge2.0-0t64 \
+          libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 libdbus-1-3 libdrm2 libfontconfig1 \
+          libfreetype6 libgbm1 libglib2.0-0t64 libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1 \
+          libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 xfonts-cyrillic \
+          xfonts-scalable xvfb
 
     - name : Restore the preview cards an earlier build drew, and save them at the end of the job
       if   : ${{ contains(inputs.caches, 'previews') }}

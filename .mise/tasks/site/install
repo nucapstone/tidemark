@@ -4,6 +4,6 @@
 #MISE quiet       = true
 #MISE sources     = ["docs/bun.lock", "docs/kit/package.json", "docs/package.json", "tests/site/package.json"]
 
-bun install --cwd docs --minimum-release-age="$BUN_RELEASE_AGE" --frozen-lockfile --ignore-scripts --silent
-bun prune --cwd docs --silent
+bun install --cwd docs --minimum-release-age="$BUN_RELEASE_AGE" --frozen-lockfile --ignore-scripts --no-orphans --silent
+bun prune --no-orphans --cwd docs --silent
 touch docs/node_modules/.installed

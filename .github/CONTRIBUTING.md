@@ -203,15 +203,15 @@ On Linux and Apple silicon Macs, run `mise x -- hk check` to check formatting or
 
 Locally, `mise run site:lint` runs `repo:style` before Oxlint and Stylelint. In CI, the `🖋️ Formatting` job runs `repo:style` separately so that each changed TypeScript file is checked once.
 
-Bun and uv reuse downloads across checkouts through their default caches. Frozen installs give each checkout its own `node_modules` and `.venv`. Each checkout also keeps its own Vitest module cache and site output. Playwright installs the pinned revision under `.cache/playwright/` by platform. Worktrees can link that directory to a shared store. A standalone clone uses the same path locally.
+Bun and uv reuse downloads across checkouts through their default caches. Frozen installs give each checkout its own `node_modules` and `.venv`. Each checkout also keeps its own Vitest module cache and site output. Run `mise axe` with Chrome or Chromium installed, or set `AGENT_BROWSER_EXECUTABLE_PATH` to the executable. Each run starts an isolated, muted `agent-browser` session. On Ubuntu, the workflow verifies the pinned Chrome for Testing archive before unpacking it.
 
 `mise proof` checks the served pages on each run. The build runs again when a source changes, the commit advances, or a page goes missing. A CI job that downloads a built site sets `SITE_BUILT` to check its commit, file names, and file sizes before using it.
 
-The site's tools install only from `docs/bun.lock`. Every site task runs its tool from `docs/node_modules/.bin`, so a tool the lockfile lacks stops the task with an error, rather than being downloaded at its newest release, and the `🦈 Audit` row fails a task that runs `bunx` instead.
+Mise pins `agent-browser` in `.mise/config.toml`. Bun installs the site's JavaScript packages from `docs/bun.lock`. Tasks run package commands from `docs/node_modules/.bin`, so missing dependencies fail the task. The `🦈 Audit` row rejects `bunx` because it can download an unpinned release.
 
 Every row above but `🪼 Clone` begins by installing the pinned tools and then building the environment from `uv.lock`, which takes a few seconds on each row. GitHub Actions can keep those downloads in a cache between workflow runs, but a workflow run restores only a cache that its own branch or `main` saved. A cache saved by one pull request would therefore never be restored by another.
 
-The `🌊 Warm` workflow saves the caches on `main` instead. It runs after a merge that changes the setup action under `.github/actions/`, the workflow itself, the tool pins in `.mise/config.toml`, their checksums in `.mise/mise.lock`, `docs/bun.lock`, or `uv.lock`. It saves the tool subsets, Bun packages, Chromium and the wheels uv built from source. Every later pull request restores only the copies its rows read, without saving anything of its own.
+The `🌊 Warm` workflow saves the caches on `main` instead. It runs after a merge that changes the setup action under `.github/actions/`, the workflow itself, the tool pins in `.mise/config.toml`, their checksums in `.mise/mise.lock`, `docs/bun.lock`, or `uv.lock`. It saves the tool subsets, Bun packages, Chrome for Testing, and the wheels uv built from source. Every later pull request restores only the copies its rows read, without saving anything of its own.
 
 ---
 
