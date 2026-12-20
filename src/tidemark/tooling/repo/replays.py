@@ -801,10 +801,21 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     @property
     def parts_path(self) -> Path | None:
         """
-        Locates the clone's recorded inputs, including working tree edits,
-        wherever the replayed version keeps them.
+        Locates the manifest `Origins.shipped()` reads in the clone, before
+        or after the move to `sources/swot`.
+
+        Raises:
+            Unseeded: When both package layouts contain a manifest.
         """
-        return next((self.clone.path / "src/tidemark").rglob("parts.json"), None)
+        package = self.clone.path / "src/tidemark"
+        current = package / "sources/swot/manifests/parts.json"
+        legacy  = package / "swot/parts.json"
+        if not legacy.is_file():
+            return current if current.is_file() else None
+        if current.is_file():
+            raise Unseeded("both SWOT package layouts contain parts.json")
+
+        return legacy
 
     @property
     def rebuilt(self) -> Path:

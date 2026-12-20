@@ -2671,7 +2671,7 @@ def test_replay_covers_staging_compare_puller_seed_install_abort_and_scopes(
     assert not top_link.is_symlink()
 
     # _clone_has_catalog_parts returns False for invalid JSON in parts.json.
-    invalid = inst_replay.clone.path / "src/tidemark/parts.json"
+    invalid = inst_replay.clone.path / "src/tidemark/sources/swot/manifests/parts.json"
     invalid.parent.mkdir(exist_ok=True, parents=True)
     invalid.write_bytes(b"{not-json")
     assert inst_replay._clone_has_catalog_parts() is False
@@ -3048,15 +3048,42 @@ def test_a_partial_snapshot_cannot_start_a_catalog_check(
     assert not replay.seeded_path.exists()
 
 
+@mark.usefixtures("data")
+def test_a_replay_rejects_parts_in_both_package_layouts(
+    archiving : Callable[[str], None],
+    capsys    : CaptureFixture[str]
+):
+    """
+    Asserts that a replay recognizes the former manifest location but
+    refuses to choose between two manifests when both are present.
+    """
+    archiving("1.5.0")
+    replay  = Replay(oci=True, tag="1.5.0")
+    package = replay.clone.path / "src/tidemark"
+    legacy  = package / "swot/parts.json"
+    legacy.parent.mkdir(parents=True)
+    legacy.write_bytes(b"{}\n")
+    assert replay.parts_path == legacy
+
+    current = package / "sources/swot/manifests/parts.json"
+    current.parent.mkdir(parents=True)
+    current.write_bytes(b'{"catalog":{"a":{}}}')
+    assert replay.seed() == 1
+    assert "both SWOT package layouts contain parts.json" in capsys.readouterr().out
+    assert not replay.seeded_path.exists()
+
+
+@mark.parametrize("duplicate", [False, True], ids=["original", "stale copy"])
 @mark.usefixtures("data", "archiving")
 def test_an_untagged_snapshot_must_match_the_clone_even_on_a_second_seed(
     capsys      : CaptureFixture[str],
+    duplicate   : bool,
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
 ):
     """
     Asserts that changing the checkout's recorded answers invalidates a
-    staged catalog before a check can restore answers from a release.
+    staged catalog even when a copy at the package root still matches it.
     """
     staging  = tmp_path / "staging"
     layout   = OciLayout(root=staging)
@@ -3112,6 +3139,8 @@ def test_an_untagged_snapshot_must_match_the_clone_even_on_a_second_seed(
     assert replay.seed() == 0
     assert loads(replay.options_path.read_bytes())["parts"] == Fingerprint.digest(parts)
 
+    if duplicate:
+        (replay.clone.path / "src/tidemark/parts.json").write_bytes(parts.read_bytes())
     record(b"new")
     replay.prepare()
     assert replay.seed() == 1
