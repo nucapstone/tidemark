@@ -7,8 +7,8 @@
             "tidemark fetch gnss", "tidemark fetch swot", "tidemark fetch tides",
             "tidemark login aviso", "tidemark login earthdata", "tidemark login usgs",
             "tidemark measure", "tidemark pack", "tidemark present",
-            "tidemark replay", "tidemark run", "tidemark schedule",
-            "tidemark tune", "tidemark update"
+            "tidemark release", "tidemark replay", "tidemark run",
+            "tidemark schedule", "tidemark tune", "tidemark update"
         ],
         "options" : [
             [
@@ -1532,6 +1532,177 @@
             ],
             [
                 {
+                    "accepts"    : "Text, any number of times",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "Adopt a licensed draft release asset into `manifest.json` (repeatable).",
+                    "left"       : "Optional",
+                    "name"       : "--adopt-asset",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Approve the `REVIEW` checkpoint for milestone release notes and carry-forward dispositions non-interactively.",
+                    "left"       : "Off",
+                    "name"       : "--approve-notes",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A path",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "File holding the released milestone's closing description, replacing the drafted `closing.md` under `.cache/release/<version>/`.",
+                    "left"       : "Optional",
+                    "name"       : "--closing",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Defer open issues and pull requests in the released milestone into the next milestone.",
+                    "left"       : "Off",
+                    "name"       : "--defer-open",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "Text, any number of times",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "Remove an unrecognized asset from the draft release before attaching verified assets (repeatable).",
+                    "left"       : "Optional",
+                    "name"       : "--drop-asset",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Rehearse preflight, staging, and proof without mutating GitHub, GHCR, or git; exits `75` when ready or `10` when blocked.",
+                    "left"       : "Off",
+                    "name"       : "--dry-run",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Exit `75` immediately when `🌊 CI`, `🌊 Draft`, or `🌊 Pages` `build` is still in progress instead of waiting.",
+                    "left"       : "Off",
+                    "name"       : "--no-wait",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A path",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "File holding the successor milestone's opening description, replacing the drafted `opening.md` under `.cache/release/<version>/`.",
+                    "left"       : "Optional",
+                    "name"       : "--opening",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Explicitly cross the irreversible `PUBLISH` checkpoint to lock the GitHub Immutable Release (`--yes` alone never publishes).",
+                    "left"       : "Off",
+                    "name"       : "--publish",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "Text, any number of times",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "Justification paired positionally with each `--waive <id>` (repeatable).",
+                    "left"       : "Optional",
+                    "name"       : "--reason",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "Text",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "Explicit successor milestone title (`major.minor` or `major.minor.patch`) instead of the next minor milestone.",
+                    "left"       : "Optional",
+                    "name"       : "--next",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "Text, any number of times",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "Waive one carry-forward `journal.json` entry or open milestone item ID, paired with `--reason <text>` (repeatable).",
+                    "left"       : "Optional",
+                    "name"       : "--waive",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Accept non-publish prompts automatically without crossing `PUBLISH` (which always requires `--publish` or interactive confirmation).",
+                    "left"       : "Off",
+                    "name"       : "--yes",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ],
+            [
+                {
                     "accepts"    : "Text",
                     "default"    : null,
                     "flag"       : false,
@@ -2805,6 +2976,7 @@
             "Rebuilds how far SWOT departs from each gauge, the tables the package ships, from the samples and the series the fetches kept, meaning each product's departure at each gauge for each correction and quality band, and that departure across the gauges under each condition.",
             "Packs the files each source's fetch keeps under `data/` into the Zstandard tars a snapshot carries, one for each source and, for each SWOT file, one manifest tar beside one tar per settled 10-cycle science decade (`001-010`, `011-020`, ...), one tar per active science cycle, and one `calval` tar bundling frozen CalVal cycles (`cycle >= 400`), in `data/packs/`, each file under its path below `data/`, in sorted order with no time, owner, or group of its own:",
             "Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, D turns the dark scheme off and on, and `--slide 7.2` opens the talk at the second beat of its seventh slide, as `#7.2` after the address does.",
+            "Runs the resumable, head-pinned release state machine under `.cache/release/<version>/`, advancing through `INIT`, `PREFLIGHT`, `STAGE`, `PROVE`, `REVIEW`, `ATTACH`, `PUBLISH`, `ROLLOVER`, and `DONE`.",
             "Replays the release `tag` names, or the working tree's changes where it names none, in a clone of the tag kept under `.cache/replay/`, or in a clone over the local store where no tag is given. Prepares the clone, runs `site:replay:seed` concurrently with clone installation (failing fast in either direction), then runs `site:replay:check` and, unless `--only` names a data-only subset, `site:replay:build` and `site:replay:compare`. Prints whether every check passed, prints each failing check's output lines directly, beside how many differing files feed no visual, and serves the rebuild beside the release's site unless `--check` or a data-only `--only` subset is given.",
             "Computes every analysis step but the sweep of the height's settings and the tables reading it, which a run computes only where it names them, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.",
             "Rebuilds the pass schedule the package ships from the passes `tidemark fetch swot` kept, meaning how many passes cover each gauge, when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, and every look due at each gauge.",
@@ -2830,6 +3002,7 @@
             {"forwards": true, "name": "data:measure"},
             {"forwards": true, "name": "data:pack"},
             {"forwards": true, "name": "site:present"},
+            {"forwards": true, "name": "repo:release"},
             {"forwards": true, "name": "site:replay"},
             null,
             {"forwards": true, "name": "data:schedule"},
@@ -2852,6 +3025,7 @@
             "tidemark measure [OPTIONS]",
             "tidemark pack [OPTIONS]",
             "tidemark present [OPTIONS] NAME",
+            "tidemark release [OPTIONS]",
             "tidemark replay [OPTIONS] [ARGS]",
             "tidemark run [OPTIONS] [ARGS...]",
             "tidemark schedule [OPTIONS]",

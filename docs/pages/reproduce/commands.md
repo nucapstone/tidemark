@@ -785,6 +785,50 @@ Open the talk at the second beat of its seventh slide:
 tidemark present 1.0 --slide 7.2
 ```
 
+### `tidemark release`
+
+Runs the resumable, head-pinned release state machine under `.cache/release/<version>/`, advancing through `INIT`, `PREFLIGHT`, `STAGE`, `PROVE`, `REVIEW`, `ATTACH`, `PUBLISH`, `ROLLOVER`, and `DONE`.
+
+Exits with deterministic codes: `0` success, `1` error, `2` usage, `10` blocked, `11` checkpoint needed (`REVIEW` or `PUBLISH`), `12` drifted head, and `75` waiting (`--no-wait` or `--dry-run`).
+
+```console
+tidemark release [OPTIONS]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--adopt-asset` | Text, any number of times | Optional | *Adopt a licensed draft release asset into `manifest.json` (repeatable)* |
+| `--approve-notes` | No value | Off | *Approve the `REVIEW` checkpoint for milestone release notes and carry-forward dispositions non-interactively* |
+| `--closing` | A path | Optional | *File holding the released milestone's closing description, replacing the drafted `closing.md` under `.cache/release/<version>/`* |
+| `--defer-open` | No value | Off | *Defer open issues and pull requests in the released milestone into the next milestone* |
+| `--drop-asset` | Text, any number of times | Optional | *Remove an unrecognized asset from the draft release before attaching verified assets (repeatable)* |
+| `--dry-run` | No value | Off | *Rehearse preflight, staging, and proof without mutating GitHub, GHCR, or git; exits `75` when ready or `10` when blocked* |
+| `--no-wait` | No value | Off | *Exit `75` immediately when `🌊 CI`, `🌊 Draft`, or `🌊 Pages` `build` is still in progress instead of waiting* |
+| `--opening` | A path | Optional | *File holding the successor milestone's opening description, replacing the drafted `opening.md` under `.cache/release/<version>/`* |
+| `--publish` | No value | Off | *Explicitly cross the irreversible `PUBLISH` checkpoint to lock the GitHub Immutable Release (`--yes` alone never publishes)* |
+| `--reason` | Text, any number of times | Optional | *Justification paired positionally with each `--waive <id>` (repeatable)* |
+| `--next` | Text | Optional | *Explicit successor milestone title (`major.minor` or `major.minor.patch`) instead of the next minor milestone* |
+| `--waive` | Text, any number of times | Optional | *Waive one carry-forward `journal.json` entry or open milestone item ID, paired with `--reason <text>` (repeatable)* |
+| `--yes` | No value | Off | *Accept non-publish prompts automatically without crossing `PUBLISH` (which always requires `--publish` or interactive confirmation)* |
+
+Rehearse preflight and verification without sending changes:
+
+```bash
+mise release -- --dry-run
+```
+
+Approve notes, defer open milestone items, and stop at `PUBLISH`:
+
+```bash
+mise release -- --defer-open --approve-notes
+```
+
+Publish the verified immutable release and roll milestones over:
+
+```bash
+mise release -- --defer-open --approve-notes --publish
+```
+
 ### `tidemark replay`
 
 Replays the release `tag` names, or the working tree's changes where it names none, in a clone of the tag kept under `.cache/replay/`, or in a clone over the local store where no tag is given. Prepares the clone, runs `site:replay:seed` concurrently with clone installation (failing fast in either direction), then runs `site:replay:check` and, unless `--only` names a data-only subset, `site:replay:build` and `site:replay:compare`. Prints whether every check passed, prints each failing check's output lines directly, beside how many differing files feed no visual, and serves the rebuild beside the release's site unless `--check` or a data-only `--only` subset is given.
@@ -993,7 +1037,7 @@ Updates the data and the tables the package ships for the open issue `--issue` n
 5. Where a record was rebuilt, renders the page regions through `mise run docs:render` and runs the tests the changed tables reach through `mise run py:affected` and `mise run site:affected`, recording again the values the tests marked `data` pin where any test fails
 6. Commits the files that changed on the issue's branch and pushes it, commenting on the open pull request closing the issue, or opening a draft one titled `[<issue>] <title>` that closes it, with its labels and its milestone, where no CI runs until it is marked ready
 
-It asks before fetching whether to ask every source for every file again, defaulting to no, below the lines each check that fails prints, which name how many rows a table holds in the package and in a rebuild and how many the two share, whether to rebuild that record, defaulting to yes, once the tests fail whether to record the values again, defaulting to yes, and once a file has changed whether to carry them to the pull request, defaulting to yes. Once nothing has changed, every fetch passed, and the checkout is `main`'s head, it asks whether to roll the release, below the plan `mise run gha:roll -- --dry-run` prints, once the checks the roll holds the release to pass, defaulting to no, and offers nothing where one fails.
+It asks before fetching whether to ask every source for every file again, defaulting to no, below the lines each check that fails prints, which name how many rows a table holds in the package and in a rebuild and how many the two share, whether to rebuild that record, defaulting to yes, once the tests fail whether to record the values again, defaulting to yes, and once a file has changed whether to carry them to the pull request, defaulting to yes. Once nothing has changed, every fetch passed, and the checkout is `main`'s head, it asks whether to roll the release, below the plan `mise run release -- --dry-run` prints, once the checks the release holds pass, defaulting to no, and offers nothing where one fails.
 
 A run that stops partway records each step it finished under `.cache/update/`, and a rerun from the same commit carries on past them, over the files the stopped run left uncommitted. A run in which a fetch failed records no step finished, so a rerun fetches every source again.
 

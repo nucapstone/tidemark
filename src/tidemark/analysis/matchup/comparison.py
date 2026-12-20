@@ -10,7 +10,7 @@ site's residuals and neighbors figures draw from them and the tables and the
 paragraphs the statistics page sets out.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime        import UTC, datetime, timedelta
 from pathlib         import Path
 from polars          import DataFrame, Float64, Int64, List, String, col, corr, format, max_horizontal, when
@@ -81,26 +81,34 @@ class ComparedTables(Tables):
     @classmethod
     def computed(
         cls,
-        graph    : Graph | None   = None,
-        recorded : Origins | None = None,
+        graph     : Graph | None   = None,
+        recorded  : Origins | None = None,
         *,
-        update   : bool           = True
+        overrides : Mapping[str, object] | None = None,
+        update    : bool = True
     ) -> Self:
         """
         Computes every table from the passes and the series the fetches
         kept, through `graph`, or through the analysis graph over the
         default each setting declares, reading back each table the graph's
-        cache keeps under the same key, with the results `overridden` gives
-        in place of the steps it names.
+        cache keeps under the same key, with `overrides` when precomputed or
+        the results `overridden` gives in place of the steps it names.
 
         Args:
             graph: The graph computing the tables.
             recorded: The record of what the comparison was built from.
+            overrides: Optional precomputed step overrides reused across
+                       multiple `ComparedTables` subclasses.
             update: Whether to bring the samples table up to date first.
         """
-        graph = graph or Graph.over()
+        graph    = graph or Graph.over()
+        resolved = (
+            overrides
+            if overrides is not None
+            else cls.overridden(graph, recorded, update=update)
+        )
 
-        return super().computed(graph, cls.overridden(graph, recorded, update=update))
+        return super().computed(graph, resolved)
 
     @staticmethod
     def overridden(

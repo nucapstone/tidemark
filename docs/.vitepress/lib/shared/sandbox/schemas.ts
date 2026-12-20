@@ -21,8 +21,8 @@ export type Lineal = (typeof lineage)[Datum]
 export interface Provenance {
   commit     : string
   /**
-   * Whether the build deploys the site again once `gha:roll` has published the
-   * release `release` names.
+   * Whether the build comes from a finalized release version rather than a
+   * PEP 440 `.devN` development version on `main`.
    */
   published  : boolean
   /**

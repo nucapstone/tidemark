@@ -1,0 +1,2 @@
+uv version --bump stable --no-locked
+git diff --stat pyproject.toml uv.lock

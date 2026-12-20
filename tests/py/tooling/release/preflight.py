@@ -1,0 +1,639 @@
+"""
+Tests `tidemark.tooling.release.preflight`, covering version alignment,
+single-draft checks, checkout cleanliness, OCI snapshot & data checks,
+first-class `talk-*.webm` media, fail-closed unrecognized draft assets,
+tree-matched `🌊 CI` reuse, `🌊 Pages` `build` job readiness, carry-forward
+`journal.json` and open milestone item dispositions, and pre-publish TOCTOU
+verification.
+"""
+
+from common.release_stubs import StubHub, StubShell, make_snapshot
+from datetime             import UTC, datetime
+from pathlib              import Path
+
+from tidemark.site.citations.licenses  import Licensing
+from tidemark.sources.storage.releases import Milestone, Pack, Packed, Tar
+from tidemark.sources.storage.store    import Fingerprint
+from tidemark.tooling.release.hub       import (
+    DraftAsset, DraftRelease, JobInfo, MilestoneItem, WorkflowRunInfo
+)
+from tidemark.tooling.release.preflight import (
+    base_version, build_dispositions, classify_draft_assets,
+    is_media_asset, run_preflight, verify_pre_publish
+)
+from tidemark.tooling.release.state     import Journal, Waiver
+
+NOW  = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+HEAD = "a" * 40
+TREE = "b" * 40
+
+
+class FakeHub(StubHub):
+    """
+    Minimal injected hub answering preflight queries.
+    """
+
+    def __init__(
+        self,
+        *,
+        artifacts   : dict[int, list[str]] | None     = None,
+        ci_runs     : list[WorkflowRunInfo] | None    = None,
+        commit_runs : list[WorkflowRunInfo] | None    = None,
+        jobs        : dict[int, list[JobInfo]] | None = None,
+        milestones  : list[Milestone] | None          = None,
+        releases    : list[DraftRelease] | None       = None
+    ):
+        self._artifacts = artifacts or {100: ["github-pages"]}
+        self._ci_runs   = ci_runs if ci_runs is not None else [
+            WorkflowRunInfo(
+                conclusion = "success",
+                id         = 200,
+                path       = ".github/workflows/ci.yml",
+                status     = "completed",
+                tree_id    = TREE,
+                workflow   = "🌊 CI"
+            )
+        ]
+        self._commit_runs = commit_runs if commit_runs is not None else [
+            WorkflowRunInfo(
+                conclusion = "success",
+                head_sha   = HEAD,
+                id         = 101,
+                path       = ".github/workflows/draft.yml",
+                status     = "completed",
+                workflow   = "🌊 Draft"
+            ),
+            WorkflowRunInfo(
+                head_sha = HEAD,
+                id       = 100,
+                path     = ".github/workflows/pages.yml",
+                status   = "in_progress",
+                workflow = "🌊 Pages"
+            )
+        ]
+        self._jobs = jobs if jobs is not None else {
+            100: [
+                JobInfo(
+                    conclusion = "success",
+                    id         = 1,
+                    name       = "🪸 Build",
+                    status     = "completed"
+                ),
+                JobInfo(id=2, name="🚢 Pages", status="in_progress")
+            ]
+        }
+        self._milestones = milestones if milestones is not None else [
+            Milestone(description=None, number=10, title="2.0")
+        ]
+        self._releases = releases if releases is not None else [
+            DraftRelease(
+                assets   = (DraftAsset(name="talk-2.0.webm", size=100),),
+                draft    = True,
+                html_url = "https://ex/2.0.0",
+                tag_name = "2.0.0"
+            )
+        ]
+
+    def open_milestones(self) -> list[Milestone]:
+        return self._milestones
+
+    def releases_for(self, tag: str) -> list[DraftRelease]:
+        return self._releases
+
+    def run_artifacts(self, run_id: int) -> list[str]:
+        return self._artifacts.get(run_id, [])
+
+    def run_jobs(self, run_id: int) -> list[JobInfo]:
+        return self._jobs.get(run_id, [])
+
+    def workflow_runs_for_commit(self, head: str) -> list[WorkflowRunInfo]:
+        return self._commit_runs
+
+    def workflow_runs_for_tree(
+        self,
+        workflow_file : str,
+        *,
+        tree          : str
+    ) -> list[WorkflowRunInfo]:
+        return self._ci_runs
+
+
+class FakeShell(StubShell):
+    """
+    Minimal injected shell answering `git` queries deterministically.
+    """
+
+    def __init__(self, *, head: str = HEAD, main: str = HEAD, status: str = ""):
+        self.head   = head
+        self.main   = main
+        self.status = status
+
+    def git(self, *arguments: str, cwd: Path | None = None) -> str:
+
+        if arguments[:2] == ("rev-parse", "HEAD"):
+            return self.head
+        if arguments[:2] == ("rev-parse", "origin/main"):
+            return self.main
+        if arguments[:2] == ("status", "--porcelain"):
+            return self.status
+        return ""
+
+
+def test_preflight_additional_branches_and_pre_publish_states(tmp_path: Path):
+    """
+    Covers adopted assets, waived open items, fallback
+    `_pages_build_completed` without named build job, failed CI/Pages
+    runs, finished Pages without artifact, and `verify_pre_publish` on
+    already-published or duplicate drafts.
+    """
+    checkout = tmp_path / "repo"
+    checkout.mkdir()
+    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
+    milestone = Milestone(description=None, number=10, title="2.0")
+
+    # Adopted licensed asset is accepted; unlicensed media is rejected
+    draft = DraftRelease(
+        assets = (
+            DraftAsset(name="gnss.tar.zst", size=10),
+            DraftAsset(name="talk-2.0.webm", size=10)
+        ),
+        draft    = True,
+        html_url = "https://ex/2.0.0",
+        tag_name = "2.0.0"
+    )
+    media, unknown = classify_draft_assets(
+        draft,
+        Licensing.shipped(),
+        adopted_assets = ("gnss.tar.zst",)
+    )
+    assert media == ("gnss.tar.zst", "talk-2.0.webm") and unknown == ()
+
+    # Waived open milestone item
+    items = [MilestoneItem(
+        is_pr            = True,
+        milestone_number = 10,
+        number           = 55,
+        title            = "PR"
+    )]
+    waivers = {"item:55": Waiver(id="item:55", reason="tracked", recorded_at=NOW)}
+    disps   = build_dispositions(
+        journal    = Journal(),
+        milestone  = milestone,
+        open_items = items,
+        waivers    = waivers
+    )
+    assert disps[0].status == "waived" and "PR #55" in disps[0].summary
+
+    # Failed CI, failed Pages, and finished Pages without artifact
+    layout, snap = make_snapshot(tmp_path)
+    for pages_status, pages_conc, artifacts, expected_sub in (
+        ("completed", "failure", {}, "failed"),
+        ("completed", "success", {}, "holds no github-pages")
+    ):
+        bad_hub = FakeHub(
+            artifacts = artifacts,
+            ci_runs   = [
+                WorkflowRunInfo(
+                    conclusion = "failure",
+                    id         = 1,
+                    path       = ".github/workflows/ci.yml",
+                    status     = "completed",
+                    tree_id    = TREE,
+                    workflow   = "🌊 CI"
+                )
+            ],
+            commit_runs = [
+                WorkflowRunInfo(
+                    conclusion = "success",
+                    head_sha   = HEAD,
+                    id         = 2,
+                    path       = ".github/workflows/draft.yml",
+                    status     = "completed",
+                    workflow   = "🌊 Draft"
+                ),
+                WorkflowRunInfo(
+                    conclusion = pages_conc,
+                    head_sha   = HEAD,
+                    id         = 3,
+                    path       = ".github/workflows/pages.yml",
+                    status     = pages_status,
+                    workflow   = "🌊 Pages"
+                )
+            ],
+            jobs = {3: []}
+        )
+        rep = run_preflight(
+            checkout   = checkout,
+            head       = HEAD,
+            hub        = bad_hub,
+            journal    = Journal(),
+            layout     = layout,
+            milestone  = milestone,
+            open_items = (),
+            shell      = FakeShell(),
+            snapshot   = snap,
+            tree       = TREE
+        )
+        by_code = {c.code: c for c in rep.conditions}
+        assert by_code["ci"].refused
+        assert expected_sub in by_code["pages"].found
+
+    # verify_pre_publish on already-published and 0-draft releases
+    assert any(
+        "already published" in err
+        for err in verify_pre_publish(
+            checkout = checkout,
+            head     = HEAD,
+            hub      = FakeHub(
+                releases = [DraftRelease(
+                    draft    = False,
+                    html_url = "https://ex",
+                    tag_name = "2.0.0"
+                )]
+            ),
+            manifest_assets = {},
+            milestone       = milestone,
+            shell           = FakeShell(),
+            tree            = TREE
+        )
+    )
+    assert any(
+        "expected 1 draft" in err
+        for err in verify_pre_publish(
+            checkout        = checkout,
+            head            = HEAD,
+            hub             = FakeHub(releases=[]),
+            manifest_assets = {},
+            milestone       = milestone,
+            shell           = FakeShell(),
+            tree            = TREE
+        )
+    )
+
+
+def test_preflight_blocks_dev0_mismatch_dirty_tree_unrecognized_assets_and_dispositions(
+    tmp_path: Path
+):
+    """
+    Asserts preflight fails closed on `.dev0` version, dirty tree,
+    missing snapshot, unrecognized draft assets, missing workflows, and
+    unresolved journal + open milestone items, and clears dispositions with
+    `--defer-open` and `--waive`.
+    """
+    assert base_version("2.0.0.dev0") == "2.0.0"
+    assert is_media_asset("talk-2.0.webm") and not is_media_asset("random.bin")
+
+    checkout = tmp_path / "repo"
+    checkout.mkdir()
+    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.0.dev0"\n')
+
+    hub = FakeHub(
+        ci_runs     = [],
+        commit_runs = [],
+        releases    = [
+            DraftRelease(
+                assets   = (DraftAsset(name="rogue.bin", size=5),),
+                draft    = True,
+                html_url = "https://ex/2.0.0",
+                tag_name = "2.0.0"
+            )
+        ]
+    )
+    journal = Journal().merged(
+        commit   = HEAD,
+        failures = (("mise run data:fetch:gauges", "down"),),
+        held     = ("coops",),
+        now      = NOW
+    )
+    milestone = Milestone(description=None, number=10, title="2.0")
+    items     = [
+        MilestoneItem(milestone_number=10, number=42, title="Unfinished task"),
+        MilestoneItem(milestone_number=99, number=43, title="Other milestone")
+    ]
+
+    report = run_preflight(
+        checkout   = checkout,
+        head       = HEAD,
+        hub        = hub,
+        journal    = journal,
+        milestone  = milestone,
+        open_items = items,
+        shell      = FakeShell(status=" M file.py"),
+        snapshot   = None,
+        tree       = TREE
+    )
+    assert {
+        "checkout", "ci", "dispositions", "draft-assets",
+        "draft-workflow", "pages", "snapshot", "version"
+    } <= {cond.code for cond in report.refused}
+
+    # Settling open item via --defer-open and journal via --waive clears dispositions.
+    waivers = {
+        entry.id: Waiver(id=entry.id, reason="accepted", recorded_at=NOW)
+        for entry in journal.unresolved
+    }
+    settled = build_dispositions(
+        defer_open = True,
+        journal    = journal,
+        milestone  = milestone,
+        open_items = items,
+        waivers    = waivers
+    )
+    assert all(d.status in {"deferred", "waived"} for d in settled)
+
+    # Unrecognized asset cleared by --drop-asset.
+    media, unknown = classify_draft_assets(
+        hub.releases_for("2.0.0")[0],
+        Licensing.shipped(),
+        drop_assets = ("rogue.bin",)
+    )
+    assert (media, unknown) == ((), ())
+
+
+def test_preflight_passes_when_pages_build_done_even_while_deploy_runs(tmp_path: Path):
+    """
+    Asserts preflight passes when `🌊 Pages` `build` job completed with
+    `github-pages` artifact (without waiting for `deploy`), tree-matched
+    `🌊 CI` passed, `talk-2.0.webm` is recognized as licensed media, and
+    `pyproject.toml` holds finalized `2.0.0`.
+    """
+    checkout = tmp_path / "repo"
+    checkout.mkdir()
+    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
+    layout, snap = make_snapshot(tmp_path)
+
+    report = run_preflight(
+        checkout   = checkout,
+        head       = HEAD,
+        hub        = FakeHub(),
+        journal    = Journal(),
+        layout     = layout,
+        milestone  = Milestone(description=None, number=10, title="2.0"),
+        open_items = (),
+        shell      = FakeShell(),
+        snapshot   = snap,
+        tree       = TREE
+    )
+    assert not report.blocked
+    assert not report.waiting
+    assert report.pages_build_done is True
+    assert report.media_assets == ("talk-2.0.webm",)
+    assert report.unrecognized_assets == ()
+    assert all("ready:" in c.shown for c in report.conditions)
+
+
+def test_preflight_prefers_passing_ci_and_refuses_completed_non_passing_runs(
+    tmp_path: Path
+):
+    """
+    Asserts `run_preflight` prefers an earlier passing `🌊 CI` run
+    for `tree` over a newer failing/in-progress run, refuses completed
+    non-passing (`skipped`, `neutral`, `cancelled`) `🌊 CI` and `🌊 Draft`
+    runs instead of treating them as in progress, and accepts callable
+    `packed_records`.
+    """
+    checkout = tmp_path / "repo"
+    checkout.mkdir()
+    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
+    layout, snap = make_snapshot(tmp_path)
+    milestone    = Milestone(description=None, number=10, title="2.0")
+
+    # Passing CI run #10 preferred over newer failing/in-progress run #20.
+    prefer_hub = FakeHub(
+        ci_runs = [
+            WorkflowRunInfo(
+                conclusion = "success",
+                id         = 10,
+                path       = ".github/workflows/ci.yml",
+                status     = "completed",
+                tree_id    = TREE,
+                workflow   = "🌊 CI"
+            ),
+            WorkflowRunInfo(
+                conclusion = None,
+                id         = 20,
+                path       = ".github/workflows/ci.yml",
+                status     = "in_progress",
+                tree_id    = TREE,
+                workflow   = "🌊 CI"
+            )
+        ]
+    )
+    rep_ok = run_preflight(
+        checkout       = checkout,
+        head           = HEAD,
+        hub            = prefer_hub,
+        journal        = Journal(),
+        layout         = layout,
+        milestone      = milestone,
+        open_items     = (),
+        packed_records = lambda: {Tar(pack=Pack.GNSS): Packed(fingerprints={})},
+        packs_dir      = tmp_path / "empty-packs",
+        shell          = FakeShell(),
+        snapshot       = snap,
+        tree           = TREE
+    )
+    by_code = {c.code: c for c in rep_ok.conditions}
+    assert not by_code["ci"].refused and not by_code["ci"].waiting
+    assert rep_ok.ci_run is not None and rep_ok.ci_run.id == 10
+    assert by_code["data"].refused
+
+    # Completed non-passing runs (skipped/neutral/cancelled) are REFUSED, not WAITING.
+    for conclusion in ("skipped", "neutral", "cancelled"):
+        non_pass_hub = FakeHub(
+            ci_runs = [
+                WorkflowRunInfo(
+                    conclusion = conclusion,
+                    id         = 30,
+                    path       = ".github/workflows/ci.yml",
+                    status     = "completed",
+                    tree_id    = TREE,
+                    workflow   = "🌊 CI"
+                )
+            ],
+            commit_runs = [
+                WorkflowRunInfo(
+                    conclusion = conclusion,
+                    head_sha   = HEAD,
+                    id         = 31,
+                    path       = ".github/workflows/draft.yml",
+                    status     = "completed",
+                    workflow   = "🌊 Draft"
+                ),
+                WorkflowRunInfo(
+                    head_sha = HEAD,
+                    id       = 100,
+                    path     = ".github/workflows/pages.yml",
+                    status   = "in_progress",
+                    workflow = "🌊 Pages"
+                )
+            ]
+        )
+        rep = run_preflight(
+            checkout   = checkout,
+            head       = HEAD,
+            hub        = non_pass_hub,
+            journal    = Journal(),
+            layout     = layout,
+            milestone  = milestone,
+            open_items = (),
+            shell      = FakeShell(),
+            snapshot   = snap,
+            tree       = TREE
+        )
+        conds = {c.code: c for c in rep.conditions}
+        assert conds["ci"].refused and not conds["ci"].waiting
+        assert conds["draft-workflow"].refused and not conds["draft-workflow"].waiting
+
+
+def test_preflight_short_circuits_on_published_and_handles_waiting_and_failed_runs(
+    tmp_path: Path
+):
+    """
+    Asserts preflight recognizes an already-published release
+    for rollover, flags in-progress runs as `WAITING`, and flags
+    failed/duplicate/wrong-version states as `REFUSED`.
+    """
+    checkout = tmp_path / "repo"
+    checkout.mkdir()
+    (checkout / "pyproject.toml").write_text('[project]\nversion = "9.9.0"\n')
+    milestone = Milestone(description=None, number=10, title="2.0")
+
+    pub_hub = FakeHub(
+        releases = [
+            DraftRelease(draft=False, html_url="https://ex/2.0.0", tag_name="2.0.0")
+        ]
+    )
+    pub_report = run_preflight(
+        checkout   = checkout,
+        head       = HEAD,
+        hub        = pub_hub,
+        journal    = Journal(),
+        milestone  = milestone,
+        open_items = (),
+        shell      = FakeShell(),
+        tree       = TREE
+    )
+    assert pub_report.published_release is not None and not pub_report.blocked
+
+    # Waiting CI/Draft/Pages + duplicate drafts + mismatched data
+    layout, snap = make_snapshot(tmp_path)
+    wait_hub     = FakeHub(
+        artifacts = {},
+        ci_runs   = [
+            WorkflowRunInfo(
+                id       = 1,
+                path     = ".github/workflows/ci.yml",
+                status   = "in_progress",
+                tree_id  = TREE,
+                workflow = "🌊 CI"
+            )
+        ],
+        commit_runs = [
+            WorkflowRunInfo(
+                head_sha = HEAD,
+                id       = 2,
+                path     = ".github/workflows/draft.yml",
+                status   = "in_progress",
+                workflow = "🌊 Draft"
+            ),
+            WorkflowRunInfo(
+                head_sha = HEAD,
+                id       = 3,
+                path     = ".github/workflows/pages.yml",
+                status   = "in_progress",
+                workflow = "🌊 Pages"
+            )
+        ],
+        jobs     = {3: [JobInfo(id=9, name="🪸 Build", status="in_progress")]},
+        releases = [
+            DraftRelease(draft=True, html_url="https://ex/a", tag_name="2.0.0"),
+            DraftRelease(draft=True, html_url="https://ex/b", tag_name="2.0.0")
+        ]
+    )
+    wait_report = run_preflight(
+        checkout       = checkout,
+        head           = HEAD,
+        hub            = wait_hub,
+        journal        = Journal(),
+        layout         = layout,
+        milestone      = milestone,
+        open_items     = (),
+        packed_records = {Tar(pack=Pack.GNSS): Packed(fingerprints={})},
+        packs_dir      = tmp_path / "empty-packs",
+        shell          = FakeShell(head="0" * 40),
+        snapshot       = snap,
+        tree           = TREE
+    )
+    assert {c.code for c in wait_report.waiting} == {"ci", "draft-workflow", "pages"}
+    assert {
+        "checkout", "data", "draft", "version"
+    } <= {c.code for c in wait_report.refused}
+
+
+def test_verify_pre_publish_checks_version_milestone_draft_assets_and_head(
+    tmp_path: Path
+):
+    """
+    Asserts `verify_pre_publish` passes when every invariant matches and
+    catches version mismatch, milestone change, missing digest, and head
+    drift.
+    """
+    checkout = tmp_path / "repo"
+    checkout.mkdir()
+    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
+    digest    = Fingerprint.digest(checkout / "pyproject.toml")
+    milestone = Milestone(description=None, number=10, title="2.0")
+
+    ok_hub = FakeHub(
+        releases = [
+            DraftRelease(
+                assets = (DraftAsset(
+                    digest = f"sha256:{digest}",
+                    name   = "site.tar",
+                    size   = 10
+                ),),
+                draft    = True,
+                html_url = "https://ex/2.0.0",
+                tag_name = "2.0.0"
+            )
+        ]
+    )
+    assert verify_pre_publish(
+        checkout        = checkout,
+        head            = HEAD,
+        hub             = ok_hub,
+        manifest_assets = {"site.tar": digest},
+        milestone       = milestone,
+        shell           = FakeShell(),
+        tree            = TREE
+    ) == []
+
+    # Catch drift + missing asset + version mismatch + milestone shift + CI/Draft
+    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.0.dev0"\n')
+    bad_hub = FakeHub(
+        ci_runs     = [],
+        commit_runs = [],
+        milestones  = [Milestone(description=None, number=11, title="2.1")],
+        releases    = [
+            DraftRelease(
+                assets   = (),
+                draft    = True,
+                html_url = "https://ex/2.0.0",
+                tag_name = "2.0.0"
+            )
+        ]
+    )
+    errors = verify_pre_publish(
+        checkout        = checkout,
+        head            = HEAD,
+        hub             = bad_hub,
+        manifest_assets = {"site.tar": digest},
+        milestone       = milestone,
+        shell           = FakeShell(main="9" * 40),
+        tree            = TREE
+    )
+    assert len(errors) == 6
+    assert any("drifted" in err for err in errors)
+    assert any("🌊 CI has not passed" in err for err in errors)
+    assert any("🌊 Draft has not passed" in err for err in errors)

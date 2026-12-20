@@ -631,7 +631,10 @@ class ParityCheck(Check):
         each drawing the files of a source it cites leave out, each data
         product no source declares, and each source no entry cites.
         """
-        assets  = [*(each.asset for each in Pack), Release.site, Release.notice]
+        assets = [
+            *(each.asset for each in Pack),
+            Release.site, Release.notice, Release.snapshot, Release.media
+        ]
         cited   = Bibliography.read(Bibliography.file)
         shipped = self.shipped
         terms   = self.declared

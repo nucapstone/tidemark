@@ -48,6 +48,19 @@ function requireHomepage(value: unknown, file: string): string {
 }
 
 /**
+ * Path below the repository root holding the tracked static release manifest.
+ */
+export const RELEASES_MANIFEST = 'docs/.vitepress/lib/rendered/releases.json'
+
+/**
+ * Reads the tracked static `releases.json` manifest from disk with zero
+ * build-time GitHub authentication.
+ */
+export function readReleasesManifest(metaUrl: string): string {
+  return fs.readFileSync(path.join(repoRoot(metaUrl), RELEASES_MANIFEST), 'utf8')
+}
+
+/**
  * Reads what the site states about the project out of `pyproject.toml`, where
  * the base path the site is served under is the homepage's own path and the
  * host it is served from is the homepage's own host, beside the address the

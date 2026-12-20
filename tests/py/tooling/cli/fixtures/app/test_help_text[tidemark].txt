@@ -57,6 +57,9 @@ surface heights against the water levels Maine's tide gauges record.
 │              each slide's beats, F fills the screen, D turns the dark scheme │
 │              off and on, and --slide 7.2 opens the talk at the second beat   │
 │              of its seventh slide, as #7.2 after the address does.           │
+│ release      Runs the resumable, head-pinned release state machine under     │
+│              .cache/release/<version>/, advancing through INIT, PREFLIGHT,   │
+│              STAGE, PROVE, REVIEW, ATTACH, PUBLISH, ROLLOVER, and DONE.      │
 │ replay       Replays the release tag names, or the working tree's changes    │
 │              where it names none, in a clone of the tag kept under           │
 │              .cache/replay/, or in a clone over the local store where no tag │

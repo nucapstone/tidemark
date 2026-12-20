@@ -73,11 +73,13 @@ describe('the one release a visual’s two files name', () => {
 
 describe('the milestone a release ships from', () => {
   it.each([
-    { milestone: '1.2',    version: '1.2.0'  },
-    { milestone: '0.10',   version: '0.10.0' },
-    { milestone: '1.0',    version: '1.0.0'  },
-    { milestone: '1.0.1',  version: '1.0.1'  },
-    { milestone: '2.0.10', version: '2.0.10' }
+    { milestone: '1.2',    version: '1.2.0'      },
+    { milestone: '0.10',   version: '0.10.0'     },
+    { milestone: '1.0',    version: '1.0.0'      },
+    { milestone: '1.0.1',  version: '1.0.1'      },
+    { milestone: '2.0.10', version: '2.0.10'     },
+    { milestone: '2.0',    version: '2.0.0.dev0' },
+    { milestone: '2.1.3',  version: '2.1.3.dev2' }
   ])('ships $version from milestone $milestone', ({ milestone, version }) => {
     expect(fields.milestoneOf(version)).toBe(milestone)
   })
