@@ -25,7 +25,7 @@ read -r homepage base recording < <(node --input-type=module --eval '
   const { base, homepage } = projectFacts(import.meta.url)
   console.log(homepage, base, `${FOLDER}/${RECORDING.file}`)
 ')
-recording=${recording:-recording/master.webm}
+recording=${recording:-recording/talk-2.0.webm}
 
 offline=true
 [[ "${usage_online:-}" != true ]] || offline=false
