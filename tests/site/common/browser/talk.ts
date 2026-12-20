@@ -49,7 +49,7 @@ export const played = (page: Page) =>
   })
 
 /** macOS WebKit uses Option+Tab for buttons without Full Keyboard Access. */
-export const nextFocus = (browser: string): string =>
+const nextFocus = (browser: string): string =>
   browser === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
 
 export async function seekKey(page: Page, key: string, expected: number): Promise<void> {
