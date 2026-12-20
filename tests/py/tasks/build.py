@@ -27,7 +27,7 @@ pytestmark = mark.reads(".mise")
     [
         param(None, None, 0, "build --force\n", "", id="builds"),
         param(None, "0ldc0mm1", 0, "build --force\n", "", id="builds-over-another"),
-        param("true", HEAD, 0, "", "", id="takes-this-commit"),
+        param("true", HEAD, 1, "", "Incomplete built site", id="stamp-alone"),
         param("true", None, 1, "", "No built site", id="fails-on-none"),
         param("true", "0ldc0mm1", 1, "", "comes from 0ldc0mm1", id="fails-on-another")
     ]
@@ -51,7 +51,9 @@ def test_the_task_builds_or_holds_the_built_site_to_the_commit(
     docs = tmp_path / "docs"
     docs.mkdir()
     (docs / "node_modules").mkdir()
-    (docs / "node_modules/.bin").symlink_to(placed('echo "$@"\n', "vitepress"))
+    (docs / "node_modules/.bin").symlink_to(
+        placed('mkdir -p .vitepress/dist\necho "$@"\n', "vitepress")
+    )
 
     if built:
         stamp = docs / ".vitepress/dist/commit"

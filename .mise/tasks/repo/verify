@@ -4,6 +4,7 @@
 #MISE   "gha:lint",
 #MISE   "lock:check",
 #MISE   "py:lint",
+#MISE   "repo:style",
 #MISE   "py:cover",
 #MISE   "repo:audit",
 #MISE   "site:axe",

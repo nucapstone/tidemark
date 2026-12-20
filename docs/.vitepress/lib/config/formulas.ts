@@ -1,13 +1,13 @@
-import { createHash }    from 'node:crypto'
-import fs                from 'node:fs'
+import { createHash } from 'node:crypto'
+import fs from 'node:fs'
 import { createRequire } from 'node:module'
-import path              from 'node:path'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import type { Plugin, ResolvedConfig }       from 'vite'
+import type { Plugin, ResolvedConfig } from 'vite'
 import type { HeadConfig, TransformContext } from 'vitepress'
 
-import { legacy }         from './layer.ts'
+import { legacy } from './layer.ts'
 import { virtualModules } from './virtual.ts'
 
 /**
@@ -46,16 +46,16 @@ const SHIPPED = 'katex/dist/katex.min.css'
  *   faces : The folder holding the faces the sheet names.
  */
 export class Formulas {
-  readonly faces : string
+  readonly faces: string
   /**
    * Where the built site serves the sheet, from its base.
    */
-  readonly href  : string
-  readonly sheet : string
+  readonly href: string
+  readonly sheet: string
 
   constructor(sheet: string, faces: string) {
     this.faces = faces
-    this.href  = `${FOLDER}/katex.${createHash('sha256').update(sheet).digest('hex').slice(0, 8)}.css`
+    this.href = `${FOLDER}/katex.${createHash('sha256').update(sheet).digest('hex').slice(0, 8)}.css`
     this.sheet = sheet
   }
 
@@ -81,15 +81,17 @@ export class Formulas {
 
   /**
    * Serves `FORMULAS`, which under the server Vite runs while a page is edited
-   * imports the sheet as any other, and in the build awaits the sheet's link,
+   * imports the sheet as any other, and in the build registers each page
+   * for the router to await the sheet before displaying it,
    * then writes the sheet and its faces beside the built site.
    */
   plugin() {
     const { faces, href, sheet } = this
-    const built = `import { linked } from ${JSON.stringify(LINKING)}\nawait linked(${JSON.stringify(`/${href}`)})\n`
+    const built = `import { registerSheet } from ${JSON.stringify(LINKING)}\nexport default page => registerSheet(page, ${JSON.stringify(`/${href}`)})\n`
+    const development = `import ${JSON.stringify(SHIPPED)}\nexport default () => {}\n`
     let serving = false
     return {
-      ...virtualModules({ [FORMULAS]: () => serving ? `import ${JSON.stringify(SHIPPED)}\n` : built }, 'tidemark-formulas'),
+      ...virtualModules({ [FORMULAS]: () => (serving ? development : built) }, 'tidemark-formulas'),
       configResolved: (config: Pick<ResolvedConfig, 'command'>) => {
         serving = config.command === 'serve'
       },

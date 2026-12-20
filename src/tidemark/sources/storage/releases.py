@@ -1883,6 +1883,14 @@ class Release(BaseModel, extra="ignore", frozen=True):
                       published by the end of the day named, or the release
                       is unpublished.
         """
+        return cls.tagged(cls.chosen_tag(named))
+
+    @classmethod
+    def chosen_tag(cls, named: str) -> str:
+        """
+        Resolves a release day as `chosen` does, passing a tag through
+        without reading its release assets.
+        """
         try:
             day = date.fromisoformat(named)
         except ValueError:
@@ -1896,7 +1904,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
             tag = max(published, key=attrgetter("published")).tag
 
-        return cls.tagged(tag)
+        return tag
 
     @classmethod
     def download(cls, asset: Asset, tag: str) -> Path:

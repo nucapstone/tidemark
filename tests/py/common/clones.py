@@ -25,6 +25,7 @@ from tidemark.analysis.pipeline.graph  import Graph
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.storage.store    import Store
 from tidemark.sources.swot.samples     import Samples
+from tidemark.tooling.repo.clones      import Clone
 
 
 class RecordedRun(BaseModel, extra="forbid", frozen=True):
@@ -61,6 +62,18 @@ class RecordedRun(BaseModel, extra="forbid", frozen=True):
             tided(patch)
 
             return cls(results=Graph.over(recorded=True).compute(), runs=Store().runs)
+
+
+def ambiguous_checkout(path: Path) -> Clone:
+    """
+    Stands in for a checkout with both SWOT manifests.
+    """
+    package = path / "src/tidemark"
+    for folder in (package / "sources/swot/manifests", package / "swot"):
+        folder.mkdir(parents=True)
+        (folder / "parts.json").write_bytes(b"{}")
+
+    return Clone(path=path)
 
 
 def cloned(directory: Path, gitignore: Path):

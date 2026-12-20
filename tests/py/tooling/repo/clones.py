@@ -136,12 +136,12 @@ def test_each_shared_cache_links_to_the_checkout_s_own(tree: TreeWriter):
     tree("clone/.keep", "")
     clone  = Clone(path=Path("clone").resolve())
     caches = {
-        "bun"      : Path.cwd() / ".cache" / "bun",
+        "oci"      : Path.cwd() / ".cache" / "oci",
         "previews" : Path.cwd() / ".cache" / "previews" / "1.1.0"
     }
 
     clone.shared(caches)
-    clone.shared({"bun": caches["bun"]})
+    clone.shared({"oci": caches["oci"]})
 
     assert {
         cache: ((clone.path / ".cache" / cache).readlink(), kept.is_dir())

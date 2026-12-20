@@ -10,7 +10,7 @@ from collections.abc    import Iterator
 from common.cli         import invoke
 from common.clock       import NOON
 from common.credentials import Machine, account, rejection, stored, unavailable, upcoming
-from common.services    import Answered
+from common.services    import reply
 from datetime           import timedelta
 from earthaccess        import Auth
 from earthaccess.auth   import netrc_path
@@ -375,7 +375,7 @@ def test_login_keeps_the_library_log_off_standard_error(
     monkeypatch.setattr(
         Auth,
         "_find_or_create_token",
-        lambda self: Answered(status_code=401, text="401 Unauthorized")
+        lambda self: reply(status_code=401, text="401 Unauthorized")
     )
 
     assert invoke("login", "earthdata", "--check").code == 1
@@ -623,7 +623,7 @@ def thredds(request: FixtureRequest) -> Iterator[MagicMock]:
     with patch.object(
         logins,
         "head",
-        side_effect = [getattr(request, "param", Answered())]
+        side_effect = [getattr(request, "param", reply())]
     ) as mock:
         yield mock
 
@@ -683,26 +683,26 @@ def test_each_login_leaves_the_other_service_entry_alone(
     "thredds, line",
     [
         param(
-            Answered(reason="Unauthorized", status_code=401),
+            reply(reason="Unauthorized", status_code=401),
             "AVISO+ rejected the login typed at the prompt (401 Unauthorized), so "
             "nothing was written.",
             id = "rejected"
         ),
         param(
-            Answered(reason="Forbidden", status_code=403),
+            reply(reason="Forbidden", status_code=403),
             "AVISO answered the request for a Level 3 file with 403 Forbidden, so "
             "check that the account lists the SWOT Level 3 products under My "
             "products on MY AVISO+.",
             id = "forbidden"
         ),
         param(
-            Answered(reason="Service Unavailable", status_code=503),
+            reply(reason="Service Unavailable", status_code=503),
             "AVISO+ could not be reached (HTTPError), so check "
             "https://www.aviso.altimetry.fr before trying again.",
             id = "maintenance"
         ),
         param(
-            Answered(reason="Unknown Error", status_code=520),
+            reply(reason="Unknown Error", status_code=520),
             "AVISO+ could not be reached (HTTPError), so check "
             "https://www.aviso.altimetry.fr before trying again.",
             id = "nonstandard"
@@ -758,7 +758,7 @@ def test_aviso_restores_the_file_when_the_entry_does_not_read_back(machine: Mach
     "thredds, code, stream, line",
     [
         param(
-            Answered(),
+            reply(),
             0,
             "unwrapped",
             "A login to AVISO+ as mira comes from the tds-odatis.aviso.altimetry.fr "
@@ -766,7 +766,7 @@ def test_aviso_restores_the_file_when_the_entry_does_not_read_back(machine: Mach
             id = "opens"
         ),
         param(
-            Answered(reason="Unauthorized", status_code=401),
+            reply(reason="Unauthorized", status_code=401),
             1,
             "refused",
             "AVISO+ rejected the login the tds-odatis.aviso.altimetry.fr entry in "
@@ -804,12 +804,12 @@ def test_aviso_check_asks_for_the_file_with_the_saved_entry(
     "thredds, typed, flags",
     [
         param(
-            Answered(reason="Unauthorized", status_code=401),
+            reply(reason="Unauthorized", status_code=401),
             ["mira", "secret"],
             (),
             id = "rejected"
         ),
-        param(Answered(), EOFError("EOF"), (), id="end-of-file")
+        param(reply(), EOFError("EOF"), (), id="end-of-file")
     ],
     indirect = ["thredds", "typed"]
 )
@@ -867,7 +867,7 @@ def test_the_prompt_offers_the_remembered_username_and_where_to_register(
 @mark.parametrize(
     "thredds, malformed, line",
     [
-        param(Answered(), True, "does not parse at line 2", id="malformed"),
+        param(reply(), True, "does not parse at line 2", id="malformed"),
         param(
             Unreachable(),
             False,

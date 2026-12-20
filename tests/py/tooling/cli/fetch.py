@@ -17,7 +17,7 @@ from common.granules    import Archive, aviso_path, kin, ledger, listed, parted,
 from common.midas       import line
 from common.releases    import Releasing, tarred
 from common.series      import fresh, saved_levels, utc, whole_month
-from common.services    import Answered, Answering, usgs_feature
+from common.services    import Answering, reply, usgs_feature
 from datetime           import date
 from hashlib            import sha256
 from json               import loads
@@ -27,7 +27,7 @@ from polars             import DataFrame, col, read_parquet
 from pyarrow            import ArrowInvalid
 from pytest             import MonkeyPatch, Subtests, fixture, mark, param, raises
 from re                 import escape, search
-from requests           import ConnectionError as Unreachable, HTTPError
+from requests           import ConnectionError as Unreachable, HTTPError, Response
 from rich.prompt        import Confirm
 from rich.style         import Style
 from shutil             import rmtree
@@ -257,7 +257,7 @@ def ngl(answering: Answering):
     """
     answering(
         Fetched,
-        Answered(
+        reply(
             content = MEYA.encode(),
             headers = {"Last-Modified": "Wed, 14 Oct 2026 04:55:19 GMT"}
         )
@@ -623,7 +623,7 @@ def test_fetch_seeds_the_ranges_each_usgs_gauge_lacks_from_the_newest_release(
     covered = Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1))
     answering(
         UsgsLocation,
-        *[Answered(body=usgs_feature(saco.usgs_id))] * 2
+        *[reply(body=usgs_feature(saco.usgs_id))] * 2
     )
     saco.ranges.prepare(saco.request)
     DataFrame({"time": [utc(2025, 6, 1)]}, schema={"time": Instant}).write_parquet(
@@ -1096,12 +1096,12 @@ def test_fetching_requests_the_lines_of_each_pass_the_opendap_service_serves(
 @mark.parametrize(
     "answer",
     [
-        param(Answered(content=b"altered"), id="an-altered-grid"),
-        param(Answered(reason="Not Found", status_code=404), id="a-refusal")
+        param(reply(content=b"altered"), id="an-altered-grid"),
+        param(reply(reason="Not Found", status_code=404), id="a-refusal")
     ]
 )
 def test_fetching_the_geoid_names_an_answer_it_cannot_keep(
-    answer    : Answered,
+    answer    : Response,
     answering : Answering
 ):
     """
@@ -1135,7 +1135,7 @@ def test_fetching_a_dated_file_names_a_refusal(
     Asserts that `tidemark fetch coast` and `tidemark fetch gnss` exit 1 and
     name the failure where the server refuses the request.
     """
-    answering(Fetched, Answered(reason="Not Found", status_code=404))
+    answering(Fetched, reply(reason="Not Found", status_code=404))
 
     result = invoke("fetch", noun)
 
@@ -1155,7 +1155,7 @@ def test_fetching_the_coast_closes_on_its_points_and_the_day_of_its_data(
     a ledger naming the cut's file, its points, and the day of the data its
     README states.
     """
-    answering(Fetched, Answered(content=archived(SHORE)))
+    answering(Fetched, reply(content=archived(SHORE)))
 
     fetched, kept = invoke("fetch", "coast"), invoke("fetch", "coast")
 
@@ -1216,13 +1216,13 @@ def test_fetching_the_coast_seeds_its_cut_from_the_newest_release_carrying_it(
         param(
             [
                 ranged(archived(SHORE, stated="2026-11-01T00:00:00Z")),
-                Answered(content=archived(SHORE, stated="2026-11-01T00:00:00Z"))
+                reply(content=archived(SHORE, stated="2026-11-01T00:00:00Z"))
             ],
             "Fetched",
             id = "newer"
         ),
         param(
-            [Answered(content=archived(SHORE)), Answered(content=archived(SHORE))],
+            [reply(content=archived(SHORE)), reply(content=archived(SHORE))],
             "Fetched",
             id = "ranges-ignored"
         )
@@ -1231,7 +1231,7 @@ def test_fetching_the_coast_seeds_its_cut_from_the_newest_release_carrying_it(
 @mark.usefixtures("data")
 def test_a_coast_refresh_downloads_only_where_osmdata_states_another_day(
     answering : Answering,
-    answers   : list[Answered],
+    answers   : list[Response],
     closed    : str,
     release   : Releasing
 ):
@@ -1268,7 +1268,7 @@ def test_fetching_the_geoid_closes_on_the_grid_it_fetched_then_kept(
     """
     grid = GeoidGrid(digest=sha256(b"grid").hexdigest())
     monkeypatch.setattr(fetch, "GeoidGrid", lambda: grid)
-    answering(Fetched, Answered(content=b"grid"))
+    answering(Fetched, reply(content=b"grid"))
 
     fetched, kept = invoke("fetch", "geoid"), invoke("fetch", "geoid")
 
@@ -1380,7 +1380,7 @@ def test_a_geoid_refresh_downloads_the_grid_and_reads_no_release(
         Store.prepare(grid.directory, grid)
         grid.write(b"grid")
 
-    answering(Fetched, Answered(content=b"grid"))
+    answering(Fetched, reply(content=b"grid"))
 
     result = invoke("fetch", "geoid", "--refresh")
 
@@ -1659,7 +1659,7 @@ def test_a_release_recording_another_grid_seeds_nothing_and_the_grid_is_download
     """
     grid = GeoidGrid(digest=sha256(b"grid").hexdigest())
     carrying(grid, GeoidGrid().manifest)
-    answering(Fetched, Answered(content=b"grid"))
+    answering(Fetched, reply(content=b"grid"))
 
     assert invoke("fetch", "geoid").unwrapped.startswith(
         "Seeded 0 GEOID18 grids from release 0.4.0, published 2 days ago Fetched"

@@ -39,20 +39,16 @@ jobs:
           - caches  : bun
             command : mise run lock:check
             name    : 🪝 Lockfile
-          - caches  : &wheels uv
-            command : mise run repo:audit
-            name    : 🦈 Audit
-            tools   : &package-tools python uv
           - bare    : true
-            caches  : *wheels
+            caches  : &wheels uv
             command : mise run py:lint
             name    : 🪻 Prose
-            tools   : *package-tools
+            tools   : &package-tools python uv
           - caches  : *wheels
             command : mise run py:cover
             name    : 🤿 Suite
             report  : python-coverage
-            tools   : aqua:jqlang/jq bun python uv
+            tools   : aqua:jqlang/jq bun node python uv
           - command : mise run gha:lint
             name    : 🗝️ Workflows
             tools   : zizmor

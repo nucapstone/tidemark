@@ -5,6 +5,7 @@
 #MISE   "lock:check",
 #MISE   "py:affected",
 #MISE   "py:lint",
+#MISE   "repo:style",
 #MISE   "site:affected",
 #MISE   "site:lint",
 #MISE   "site:typecheck"

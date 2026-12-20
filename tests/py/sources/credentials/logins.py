@@ -9,7 +9,7 @@ finds.
 from ast                import ImportFrom, parse, walk
 from common.credentials import account, held, rejection, unavailable, upcoming
 from common.repo        import ROOT
-from common.services    import Answered
+from common.services    import reply
 from earthaccess        import Auth
 from earthaccess.auth   import netrc_path
 from earthaccess.exceptions import LoginAttemptFailure
@@ -312,7 +312,7 @@ def test_the_library_reads_back_the_entry_the_command_wrote(
     Answers the token request alone, so the netrc parse, the field lookup,
     and the login all run as the library wrote them.
     """
-    answered = Answered(
+    answered = reply(
         body = {
             "access_token"    : "issued",
             "expiration_date" : f"{upcoming(60):%m/%d/%Y}"

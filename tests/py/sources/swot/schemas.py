@@ -11,7 +11,7 @@ from common.granules     import Archive, BAR_HARBOR, OPENDAP, Search, Service, a
 from common.granules     import result, whole
 from common.interpreters import started
 from common.releases     import Releasing, tarred
-from common.services     import Answered, Answering
+from common.services     import Answering, refusal, reply
 from concurrent.futures  import Executor, Future, ThreadPoolExecutor
 from datetime            import UTC, datetime
 from earthaccess         import Auth
@@ -844,7 +844,7 @@ def test_a_grouped_pass_slices_each_group_ahead_of_its_variables(
     """
     answering(
         OpendapPass,
-        Answered(
+        reply(
             content = (
                 b'<Dataset xmlns="http://xml.opendap.org/ns/DAP/4.0#" name="pass">'
                 b'<Group name="left"><Dimension name="num_lines" size="82989"/>'
@@ -857,7 +857,7 @@ def test_a_grouped_pass_slices_each_group_ahead_of_its_variables(
                 b"</Dataset>"
             )
         ),
-        Answered(content=b"the positions")
+        reply(content=b"the positions")
     )
     described = OpendapPass.described(f"{OPENDAP}/pass")
 
@@ -1678,7 +1678,7 @@ def test_a_subset_slices_the_window_once_and_names_the_variables_asked_for(
     named that the request asks for, and that the response is written as
     it arrived.
     """
-    answering(OpendapPass, Answered(content=b"the response"))
+    answering(OpendapPass, reply(content=b"the response"))
     written = OpendapPass(
         sizes     = {"/num_lines": 9866, "/num_pixels": 69},
         url       = f"{OPENDAP}/pass",
@@ -1689,7 +1689,7 @@ def test_a_subset_slices_the_window_once_and_names_the_variables_asked_for(
         Window(range(7324, 7497), {"": range(10, 30)})
     )
 
-    assert OpendapPass.connection().calls == [
+    assert answering.calls(OpendapPass) == [
         {
             "timeout" : 60,
             "url"     : f"{OPENDAP}/pass.dap.nc4",
@@ -1713,7 +1713,7 @@ def test_the_opendap_service_refusing_a_request_raises(
     `Unserved`, which sends the pass to the whole download, whereas the 500
     it answers a refused login with raises `HTTPError`.
     """
-    answering(OpendapPass, Answered(status_code=status))
+    answering(OpendapPass, reply(status_code=status))
 
     with raises(raised):
         OpendapPass.answered(f"{OPENDAP}/pass.dmr")
@@ -2349,7 +2349,7 @@ def test_the_opendap_service_is_asked_again_after_every_refusal_but_a_500(
     record's is, apart from the 500 the service answers a refused login
     with.
     """
-    assert OpendapPass.refused(Answered(status_code=status).refusal) is refused
+    assert OpendapPass.refused(refusal(reply(status_code=status))) is refused
 
 
 @mark.parametrize(
@@ -2673,7 +2673,7 @@ def test_the_opendap_service_describes_every_variable_of_a_pass(answering: Answe
     """
     answering(
         OpendapPass,
-        Answered(
+        reply(
             content = (
                 b'<Dataset xmlns="http://xml.opendap.org/ns/DAP/4.0#" name="pass">'
                 b'<Dimension name="num_lines" size="4"/>'

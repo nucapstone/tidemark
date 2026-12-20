@@ -11,8 +11,9 @@ from subprocess   import CalledProcessError, Popen, run
 from threading    import Event, Thread
 from typing       import Annotated
 
-from tidemark.sources.storage.atomic import locked
-from tidemark.tooling.repo.replays   import Replay, ReplayScope
+from tidemark.sources.storage.atomic     import locked
+from tidemark.sources.storage.exceptions import Unseeded
+from tidemark.tooling.repo.replays       import Replay, ReplayScope
 
 
 def execute(replayed: Replay) -> int:
@@ -21,11 +22,17 @@ def execute(replayed: Replay) -> int:
     """
     check, only = replayed.checking, replayed.only
     source, tag = replayed.source, replayed.tag
-    replayed.prepare()
+    try:
+        replayed.prepare()
+    except Unseeded as error:
+        Console(highlight=False, stderr=True).print(str(error))
+        return 1
+
     stepping = environ | {
         "REPLAYED"       : str(replayed.directory),
         "REPLAYED_CHECK" : "1" if check else "",
-        "REPLAYED_FROM"  : str(source) if source is not None else "",
+        "REPLAYED_FROM"  : str(source.resolve()) if source is not None else "",
+        "REPLAYED_OCI"   : "1" if replayed.oci else "",
         "REPLAYED_ONLY"  : str(only) if only is not None else "",
         "REPLAYED_TAG"   : tag or ""
     }
@@ -114,6 +121,13 @@ def replay(
             "process holds a port the replay serves on."
         )
     )] = False,
+    oci    : Annotated[bool, Parameter(
+        help = (
+            "Require an OCI snapshot for data. Exit 1 if the snapshot or its layers "
+            "are unavailable. Supply a tag or --from and omit --only site."
+        ),
+        name = "--from-oci"
+    )] = False,
     only   : Annotated[ReplayScope | None, Parameter(
         help = (
             "Restrict the replay to one subset: `schedule`, `catalog`, `site`, "
@@ -169,9 +183,29 @@ def replay(
         ```bash
         tidemark replay --from data/packs --check
         ```
+
+        Require the release's OCI snapshot for data:
+
+        ```bash
+        tidemark replay 1.2.0 --from-oci --check
+        ```
     """
+    if oci and tag is None and source is None:
+        Console(highlight=False, stderr=True).print(
+            "--from-oci replays a tag or a --from staging directory, since a replay "
+            "of the working tree reads the local store"
+        )
+        return 1
+
+    if oci and only is ReplayScope.SITE:
+        Console(highlight=False, stderr=True).print(
+            "--from-oci requires data seeding, which --only site skips"
+        )
+        return 1
+
     replayed = Replay(
         checking = check,
+        oci      = oci,
         only     = only,
         source   = source,
         tag      = tag

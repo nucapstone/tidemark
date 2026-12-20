@@ -6,15 +6,16 @@ serialization and `--hold` splicing, mark-and-sweep `OciLayout.prune()`,
 anonymous `OciPuller` token/blob/Range-resume/401/progress/unpack flows.
 """
 
-from errno    import EIO, EXDEV
-from hashlib  import sha256
-from io       import BytesIO
-from json     import loads
-from os       import chmod, stat
-from pathlib  import Path
-from pydantic import ValidationError
-from pytest   import MonkeyPatch, mark, raises
-from requests import ConnectionError as Unreachable, Response, Timeout
+from common.snapshots import snapshotted
+from errno            import EIO, EXDEV
+from hashlib          import sha256
+from io               import BytesIO
+from json             import loads
+from os               import chmod, stat
+from pathlib          import Path
+from pydantic         import ValidationError
+from pytest           import MonkeyPatch, mark, param, raises
+from requests         import ConnectionError as Unreachable, Response, Timeout
 from requests.exceptions import ChunkedEncodingError
 from requests.models     import Response as RawResponse
 from stat                import S_IMODE
@@ -23,9 +24,9 @@ from unittest.mock       import MagicMock
 from tidemark.sources.storage            import oci
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci      import (
-    IMAGE_INDEX_MEDIA_TYPE, IMAGE_MANIFEST_MEDIA_TYPE, LayerDescriptor,
-    OciLayout, OciPuller, PACK_LAYER_MEDIA_TYPE, SnapshotManifest, canonical_json,
-    file_lock, link_or_copy
+    ArchivedSnapshot, IMAGE_INDEX_MEDIA_TYPE, IMAGE_MANIFEST_MEDIA_TYPE,
+    LayerDescriptor, OciLayout, OciPuller, PACK_LAYER_MEDIA_TYPE, Provenance,
+    SnapshotCatalog, SnapshotManifest, canonical_json, file_lock, link_or_copy
 )
 from tidemark.sources.storage.releases import Pack, Packed
 from tidemark.sources.storage.shipped  import Worktrees
@@ -105,6 +106,35 @@ def test_a_late_response_is_closed_after_the_header_deadline():
     finally:
         release.set()
     assert closed.wait(timeout=5)
+
+
+def test_a_snapshot_unpacks_one_pack_s_layers_from_the_shared_layout(tmp_path: Path):
+    """
+    Asserts that `SnapshotManifest.unpacked` unpacks the layers of the pack
+    it names, read from the shared OCI layout without reaching the registry,
+    and raises `Unseeded` for a pack the snapshot pins no layer of.
+    """
+    snapshot = snapshotted(
+        OciLayout(),
+        {
+            Pack.COOPS  : {"gauges/coops/a.csv": b"a"},
+            Pack.ERDDAP : {"gauges/erddap/b.csv": b"b"}
+        },
+        root = tmp_path / "built"
+    )
+
+    with snapshot.unpacked(str(Pack.COOPS), tmp_path / "staging") as staged:
+        held = sorted(
+            path.relative_to(staged).as_posix()
+            for path in staged.rglob("*")
+            if path.is_file()
+        )
+
+    assert held == ["gauges/coops/a.csv"]
+
+    with raises(Unseeded, match="pins no layer of gnss"):
+        with snapshot.unpacked(str(Pack.GNSS), tmp_path / "staging"):
+            pass
 
 
 def test_canonical_json_is_sorted_compact_and_ascii():
@@ -1130,3 +1160,160 @@ def test_snapshot_manifest_unmatched_checks_notice_and_tars(tmp_path: Path):
     (packs_dir / tar.packed).unlink()
     assert snap.packed(packs_dir) == {}
     assert snap.unmatched(packs_dir, {}) == ["NOTICE.md", "coops.tar.zst"]
+
+
+@mark.parametrize(
+    "tag, snapshot",
+    [
+        param(tag, archived.snapshot, id=tag)
+        for tag, archived in SnapshotCatalog.shipped().releases.items()
+    ]
+)
+def test_each_archived_snapshot_s_digest_pins_the_layers_it_lists(
+    snapshot : SnapshotManifest,
+    tag      : str,
+    tmp_path : Path
+):
+    """
+    Asserts that each snapshot the catalog of archived snapshots holds
+    reassembles, from its own layer descriptors, into the image index
+    its digest names, beside the totals and the notice it records, so no
+    descriptor drifts from the digest a publication carries.
+    """
+    digest, _ = OciLayout(root=tmp_path).assemble(
+        snapshot.layers,
+        parts_sha256 = snapshot.parts_sha256
+    )
+
+    assert (
+        digest, snapshot.compressed_bytes, snapshot.uncompressed_bytes,
+        snapshot.by_title[snapshot.notice.title]
+    ) == (
+        snapshot.digest,
+        sum(layer.size for layer in snapshot.layers),
+        sum(layer.uncompressed_size for layer in snapshot.layers),
+        snapshot.notice
+    )
+
+
+@mark.parametrize(
+    "tag, archived",
+    [
+        param(tag, archived, id=tag)
+        for tag, archived in SnapshotCatalog.shipped().releases.items()
+        if archived.provenance in {
+            Provenance.ASSETS, Provenance.METADATA, Provenance.SCHEDULE
+        }
+    ]
+)
+def test_a_release_shipping_no_parts_or_notice_pins_empty_ones(
+    archived : ArchivedSnapshot,
+    tag      : str
+):
+    """
+    Asserts the convention for a release whose tag ships neither
+    `parts.json` nor a notice: its parts layer holds the empty JSON object
+    and its notice layer holds no bytes.
+    """
+    assert archived.snapshot is not None
+    assert (
+        archived.snapshot.parts_sha256, archived.snapshot.notice.digest
+    ) == (
+        sha256(canonical_json({})).hexdigest(),
+        f"sha256:{sha256(b'').hexdigest()}"
+    )
+
+
+@mark.parametrize("field", ["compressed_bytes", "uncompressed_bytes", "parts_sha256"])
+def test_an_archived_snapshot_rejects_inconsistent_descriptors(field: str):
+    """
+    Asserts that a changed byte total or parts digest invalidates a catalog
+    entry.
+    """
+    entry = SnapshotCatalog.shipped().releases["1.0.0"].model_dump()
+    entry["snapshot"][field] = "0" * 64 if field == "parts_sha256" else 0
+
+    with raises(ValidationError, match="inconsistent archived snapshot"):
+        ArchivedSnapshot.model_validate(entry)
+
+
+@mark.parametrize(
+    "own, archived, resolved",
+    [
+        param(True, True, "own", id="own snapshot.json first"),
+        param(False, True, "archived", id="catalog entry next"),
+        param(False, False, None, id="neither")
+    ]
+)
+def test_a_tag_resolves_its_own_snapshot_before_its_catalog_entry(
+    archived    : bool,
+    monkeypatch : MonkeyPatch,
+    own         : bool,
+    resolved    : str | None,
+    tmp_path    : Path
+):
+    """
+    Asserts that `SnapshotManifest.resolved` reads the tag's own
+    `snapshot.json` first, then the entry the catalog of archived snapshots
+    holds for it, and resolves none where neither pins one.
+    """
+    layout    = OciLayout(root=tmp_path / "layout")
+    snapshots = {
+        name: snapshotted(
+            layout,
+            {Pack.COOPS: {"gauges/coops/a.csv": name.encode()}},
+            root = tmp_path / name
+        )
+        for name in ("own", "archived")
+    }
+    monkeypatch.setattr(
+        SnapshotManifest,
+        "at",
+        classmethod(lambda cls, ref: snapshots["own"] if own else None)
+    )
+    monkeypatch.setattr(
+        SnapshotCatalog,
+        "shipped",
+        classmethod(
+            lambda cls: SnapshotCatalog(
+                releases = frozendict(
+                    {
+                        "1.2.0": ArchivedSnapshot(
+                            provenance = Provenance.PARTS,
+                            published  = False,
+                            snapshot   = snapshots["archived"]
+                        )
+                    }
+                    if archived
+                    else {}
+                )
+            )
+        )
+    )
+
+    assert SnapshotManifest.resolved("1.2.0") == (
+        None if resolved is None else snapshots[resolved]
+    )
+
+
+def test_the_catalog_covers_every_archive_with_its_original_build_status():
+    """
+    Pins the unpublished stamps and the only data layer needed to recover
+    the schedules of releases without assets.
+    """
+    releases = SnapshotCatalog.shipped().releases
+    assert set(releases) == {
+        "0.1.0", "0.2.0", "0.3.0", "0.4.0", "1.0.0",
+        "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"
+    }
+    assert not any(entry.published for entry in releases.values())
+    assert not releases["0.1.0"].snapshot.pack_layers()
+    expert = releases["1.0.0"].snapshot.pack_layers([Pack.SWOT_EXPERT])
+    assert len(expert) == 1
+    for tag in ("0.2.0", "0.3.0", "0.4.0"):
+        assert releases[tag].provenance is Provenance.SCHEDULE
+        assert releases[tag].snapshot.pack_layers() == expert
+        with raises(ValidationError, match="pass cutoff"):
+            ArchivedSnapshot.model_validate(
+                releases[tag].model_dump(exclude={"through"})
+            )

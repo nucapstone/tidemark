@@ -18,6 +18,7 @@ from common.granules    import level3
 from common.releases    import Releasing, tarred
 from common.series      import saved, saved_levels, utc, whole_month
 from common.services    import Answering, erddap_readings, taped
+from common.snapshots   import snapshotted
 from concurrent.futures import ThreadPoolExecutor
 from hashlib            import sha256
 from importlib          import import_module
@@ -40,7 +41,8 @@ from tidemark.sources.gauges.frames      import KEY
 from tidemark.sources.gauges.predictions import CoopsPredictions
 from tidemark.sources.gauges.responses   import Responses
 from tidemark.sources.storage.oci        import (
-    LayerDescriptor, NOTICE_LAYER_MEDIA_TYPE, OciLayout, SnapshotManifest
+    ArchivedSnapshot, LayerDescriptor, NOTICE_LAYER_MEDIA_TYPE, OciLayout,
+    OciPuller, Provenance, SnapshotManifest
 )
 from tidemark.sources.storage.releases import Pack, Packed, Packs, Release, Tar, WrittenTar
 from tidemark.sources.storage.store    import Fingerprint, Store
@@ -1164,6 +1166,58 @@ def test_a_check_falls_back_to_packs_json_when_snapshot_json_is_absent(
     if problem is not None:
         assert problem in result.refused
         assert "mise run data:pack, then commit snapshot.json" in result.refused
+
+
+@mark.parametrize("own", [True, False])
+@mark.parametrize("available", [True, False])
+def test_repacking_resolves_the_snapshot_before_reading_release_assets(
+    available   : bool,
+    cataloged   : dict[str, ArchivedSnapshot],
+    filled      : Store,
+    monkeypatch : MonkeyPatch,
+    own         : bool,
+    released    : Releasing,
+    tmp_path    : Path
+):
+    """
+    Asserts that a cached Level 3 layer needs no release lookup and only an
+    unavailable catalog layer permits the original tars as a fallback.
+    """
+    pack  = Pack.SWOT_L3_UNSMOOTHED
+    files = {
+        path.relative_to(filled.root).as_posix(): path.read_bytes()
+        for path in AvisoSubset.over().directory.iterdir()
+        if path.is_file()
+    }
+    snapshot = snapshotted(OciLayout(), {pack: files}, root=tmp_path / "snapshot")
+    if own:
+        monkeypatch.setattr(
+            SnapshotManifest,
+            "at",
+            classmethod(lambda cls, ref: snapshot)
+        )
+    else:
+        cataloged["0.4.0"] = ArchivedSnapshot(
+            provenance = Provenance.PARTS,
+            published  = False,
+            snapshot   = snapshot
+        )
+    if not available:
+        from tidemark.sources.storage.exceptions import Unseeded
+        monkeypatch.setattr(
+            OciPuller,
+            "pull_layers",
+            Mock(side_effect=Unseeded("denied"))
+        )
+    carrying_the_parts(filled, released, tmp_path)
+
+    result = invoke("pack", "--release", "0.4.0")
+
+    assert result.code == int(own and not available)
+    assert bool(released.calls) == (not own and not available)
+    assert (Store.cache(
+        "repacked"
+    ) / "0.4.0" / pack.asset).is_file() == (result.code == 0)
 
 
 def test_the_tar_of_an_earlier_release_clears_a_piece_an_earlier_run_left(

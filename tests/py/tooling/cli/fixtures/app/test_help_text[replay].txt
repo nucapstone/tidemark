@@ -19,6 +19,9 @@ sysexits.h, where another process holds a port the replay serves on.
 │                site-index.json when available and checking only that no      │
 │                other process holds a port the replay serves on. [default:    │
 │                False]                                                        │
+│ --from-oci     Require an OCI snapshot for data. Exit 1 if the snapshot or   │
+│                its layers are unavailable. Supply a tag or --from and omit   │
+│                --only site. [default: False]                                 │
 │ --only CHOICE  Restrict the replay to one subset: schedule, catalog, site,   │
 │                or data, skipping site:install and site build for data-only   │
 │                subsets. [choices: catalog, data, schedule, site]             │
