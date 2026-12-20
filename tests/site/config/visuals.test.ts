@@ -53,7 +53,7 @@ describe('every visual the site places', () => {
   it('names the commit the checkout holds, the repository the manifest names, and the release its version names', () => {
     const facts = projectFacts(import.meta.url)
     expect([/^[\da-f]{40}$/u.test(built.commit), built.repository, built.release, built.published])
-      .toStrictEqual([true, facts.repository, facts.version, false])
+      .toStrictEqual([true, facts.repository, facts.version, visuals.publishedOf(facts.version)])
   })
 })
 
@@ -85,36 +85,50 @@ describe('the stamps each built page sets', () => {
 
 describe('whether a build records its version as published', () => {
   it.each([
-    { held: undefined, published: false },
-    { held: '',        published: false },
-    { held: '1.1.0',   published: false },
-    { held: '1.2.0',   published: true  }
-  ])('reads 1.2.0 as published $published where PUBLISHED holds $held', ({ held, published }) => {
-    vi.stubEnv('PUBLISHED', held)
-    expect(visuals.publishedOf('1.2.0')).toBe(published)
+    { published: false, version: '2.0.0.dev0' },
+    { published: false, version: '2.1.0.dev3' },
+    { published: true,  version: '2.0.0'      },
+    { published: true,  version: '1.5.0'      }
+  ])('reads $version as published $published from its PEP 440 suffix alone', ({ published, version }) => {
+    expect(visuals.publishedOf(version)).toBe(published)
+  })
+
+  it.each([
+    { expected: -1, left: '2.0.0.dev0', right: '2.0.0'      },
+    { expected: 1,  left: '2.0.0',      right: '2.0.0.dev0' },
+    { expected: 0,  left: '2.0.0.dev0', right: '2.0.0.dev0' },
+    { expected: -1, left: '2.0.0.dev0', right: '2.0.0.dev1' },
+    { expected: 1,  left: '1.10.0',     right: '1.9.0'      },
+    { expected: -1, left: '1.5.0',      right: '2.0.0.dev0' }
+  ])('orders $left against $right as $expected', ({ expected, left, right }) => {
+    expect(Math.sign(visuals.compareVersions(left, right))).toBe(expected)
   })
 })
 
-describe('the deploy a published release starts', () => {
-  it('records the release as published once PUBLISHED names the version the commit records', async () => {
+describe('hermetic single-build pages workflow', () => {
+  it('builds the site without PUBLISHED inputs or build-time GitHub tokens', () => {
+    const workflow = read('.github/workflows/pages.yml')
+    expect(workflow).not.toMatch(/inputs:\s+published/u)
+    expect(workflow).not.toContain('PUBLISHED')
+    expect(workflow).toMatch(/Build the site\s+run {2}: mise run site:build/u)
+  })
+
+  it('records provenance published from the manifest version with no env override', async () => {
     vi.doMock('../../../docs/.vitepress/lib/config/lineage.ts', async original => ({
       ...await original<object>(),
       scanned: () => Promise.resolve({ carded: {}, graph: new Map(), reached: {} })
     }))
     vi.doMock('../../../docs/.vitepress/lib/config/rendering.ts', () => ({ rendering: () => Promise.resolve([]) }))
+    vi.doMock('../../../docs/.vitepress/lib/shared/site/manifest.ts', async original => ({
+      ...await original<object>(),
+      projectFacts: (metaUrl: string) => ({ ...projectFacts(metaUrl), version: '2.0.0' })
+    }))
     vi.resetModules()
-    vi.stubEnv('PUBLISHED', projectFacts(import.meta.url).version)
     const { provenance } = await import('../../../docs/.vitepress/lib/config/visuals.ts')
     expect((await provenance(import.meta.url, sidebar)).built.published).toBe(true)
     vi.doUnmock('../../../docs/.vitepress/lib/config/lineage.ts')
     vi.doUnmock('../../../docs/.vitepress/lib/config/rendering.ts')
-  })
-
-  it('runs from gha:roll through the input the build reads', () => {
-    expect([read('.mise/tasks/gha/roll.py'), read('.github/workflows/pages.yml')]).toStrictEqual([
-      expect.stringMatching(/"pages\.yml",\s+"--ref",\s+"main",\s+"--raw-field",\s+f"published=\{self\.released\.version\}"/u),
-      expect.stringMatching(/workflow_dispatch:\s+inputs:\s+published :[\s\S]+Build the site\s+env {2}: \{ .*PUBLISHED: "\$\{\{ inputs\.published \}\}" \}/u)
-    ])
+    vi.doUnmock('../../../docs/.vitepress/lib/shared/site/manifest.ts')
   })
 })
 
@@ -124,76 +138,56 @@ describe('the deploy a published release starts', () => {
 const PUBLISHED_AT = '2026-11-14T21:38:44Z'
 
 /**
- * The line `gh api` prints for release `tag`, which is a draft or a prerelease
- * where `kept` says so and carries the assets `assets` names, each of `size`
- * bytes, published at `PUBLISHED_AT`.
- */
-const release = (
-  tag    : string,
-  assets : string[] = ['site.tar', 'tables.tar'],
-  kept   : string   = '',
-  size   : number   = 1e9
-): string => JSON.stringify({
-  assets     : assets.map(name => ({ name, size })),
-  draft      : kept === 'draft',
-  prerelease : kept === 'prerelease',
-  published  : PUBLISHED_AT,
-  tag        : tag
-})
-
-/**
  * Release `tag` as a replay reads it, at `bytes` bytes and published at
  * `PUBLISHED_AT`.
  */
 const kept = (tag: string, bytes = 2e9) => ({ bytes, published: PUBLISHED_AT, tag })
 
-/**
- * The owner and name of the repository the manifest names.
- */
-const slug = (): string => new URL(projectFacts(import.meta.url).repository).pathname.slice(1)
-
 describe('the releases a replay can rebuild', () => {
   it('keeps each published release up to the recorded version that carries its site, '
-   + 'newest first, beside its bytes and when it was published', () => {
-    const [major] = projectFacts(import.meta.url).version.split('.').map(Number)
-    const printed = [
-      release('1.2.0'), release(`${major! + 1}.0.0`), release('1.1.0', ['tables.tar']),
-      release('1.2.1', ['site.tar', 'data.tar', 'tables.tar'], '', 1.5e9),
-      release('1.3.1', undefined, 'draft'), release('1.3.2', undefined, 'prerelease'), release('1.4.0'), ''
-    ].join('\n')
-    expect(visuals.replayable(import.meta.url, () => printed))
+   + 'newest first, excluding .dev0 target releases above the current dev version', () => {
+    const manifest = JSON.stringify([
+      { bytes: 2e9,   published: PUBLISHED_AT, tag: '1.2.0' },
+      { bytes: 2e9,   published: PUBLISHED_AT, tag: '2.0.0' },
+      { bytes: 2e9,   has_site: false, published: PUBLISHED_AT, tag: '1.1.0' },
+      { bytes: 4.5e9, published: PUBLISHED_AT, tag: '1.2.1' },
+      { bytes: 2e9,   published: PUBLISHED_AT, tag: '1.4.0' }
+    ])
+    expect(visuals.replayable(import.meta.url, () => manifest))
       .toStrictEqual([kept('1.4.0'), kept('1.2.1', 4.5e9), kept('1.2.0')])
   })
 
+  it('supports object-wrapped releases.json payloads', () => {
+    const manifest = JSON.stringify({ releases: [{ bytes: 2e9, published: PUBLISHED_AT, tag: '1.4.0' }] })
+    expect(visuals.replayable(import.meta.url, () => manifest)).toStrictEqual([kept('1.4.0')])
+  })
+
   it.each(['1.3.0'])('leaves out %s, whose replay fails', tag => {
-    const printed = [release(tag), release('1.2.0')].join('\n')
-    expect(visuals.replayable(import.meta.url, () => printed)).toStrictEqual([kept('1.2.0')])
+    const manifest = JSON.stringify([
+      { bytes: 2e9, published: PUBLISHED_AT, tag },
+      { bytes: 2e9, published: PUBLISHED_AT, tag: '1.2.0' }
+    ])
+    expect(visuals.replayable(import.meta.url, () => manifest)).toStrictEqual([kept('1.2.0')])
   })
 
   it('fails by name where no release it lists carries its site', () => {
-    expect(() => visuals.replayable(import.meta.url, () => release('1.4.0', ['tables.tar'])))
+    const manifest = JSON.stringify([{ bytes: 2e9, has_site: false, published: PUBLISHED_AT, tag: '1.4.0' }])
+    expect(() => visuals.replayable(import.meta.url, () => manifest))
       .toThrow(`no published release of ${projectFacts(import.meta.url).repository} up to `)
   })
 
-  it('fails by name where the listing fails, keeping its error as the cause', () => {
-    const refused = new Error('HTTP 401')
+  it('fails by name where reading the manifest fails, keeping its error as the cause', () => {
+    const refused = new Error('ENOENT')
     expect(() => visuals.replayable(import.meta.url, () => { throw refused }))
       .toThrow(expect.objectContaining({
         cause   : refused,
-        message : expect.stringMatching(/^gh cannot list the releases of /u)
+        message : expect.stringMatching(/^cannot read release manifest /u)
       }))
   })
 
-  it('lists through every page gh api reads', async () => {
-    const run = vi.fn<(command: string, args: readonly string[]) => string>(() => release('1.4.0'))
-    vi.doMock('node:child_process', async original => ({ ...await original<object>(), execFileSync: run }))
-    vi.resetModules()
-    const { replayable } = await import('../../../docs/.vitepress/lib/config/visuals.ts')
-    expect([replayable(import.meta.url), run.mock.calls[0]!.slice(0, 2)]).toStrictEqual([
-      [kept('1.4.0')],
-      ['gh', ['api', `repos/${slug()}/releases`, '--paginate', '--jq',
-        expect.stringMatching(/published: \.published_at\b.*tag: \.tag_name\b/u)]]
-    ])
-    vi.doUnmock('node:child_process')
+  it('reads the tracked static releases.json with zero gh subprocess calls', () => {
+    const entries = visuals.replayable(import.meta.url)
+    expect(entries.map(entry => entry.tag)).toContain('1.5.0')
+    expect(entries.map(entry => entry.tag)).not.toContain('1.3.0')
   })
 })

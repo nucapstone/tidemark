@@ -26,9 +26,11 @@ from tidemark.site.identity.terminal         import Failure, Notice, Screen, doc
 from tidemark.sources.credentials.exceptions import Refused
 from tidemark.sources.credentials.logins     import LOGINS, Login
 from tidemark.sources.storage.exceptions     import Unseeded
-from tidemark.sources.storage.releases       import Milestone, Pack, Packs, Rebuild, Release
+from tidemark.sources.storage.oci            import SnapshotManifest
+from tidemark.sources.storage.releases       import Milestone, Pack, Rebuild, Release
 from tidemark.sources.storage.store          import Store
 from tidemark.sources.swot.origins           import Origins
+from tidemark.tooling.release.state          import ExitCode, Journal
 from tidemark.tooling.repo.exceptions        import Stopped
 from tidemark.tooling.repo.lifts             import concurrently
 
@@ -264,93 +266,6 @@ class Hub(BaseModel, extra="forbid", frozen=True):
         check_output(["git", "push", "--quiet", "--set-upstream", "origin", branch])
 
 
-class Progress(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    The steps an update has finished from one commit, which it writes after
-    each step and reads back on the next run from that commit, carrying on
-    past them rather than starting over.
-    """
-
-    commit: str
-    """
-    The commit the checkout held when the update started.
-    """
-
-    done: tuple[str, ...] = ()
-    """
-    The name of each step finished, in the order the steps ran.
-    """
-
-    failures: tuple[Stop, ...] = ()
-    """
-    Each fetch that exited nonzero, beside the command that runs it again.
-    """
-
-    held: tuple[Pack, ...] = ()
-    """
-    Each tar a failed fetch fills, whose pins the update keeps as the commit
-    holds them.
-    """
-
-    moved: tuple[str, ...] = ()
-    """
-    Each file of recorded values the tests pinning data values wrote again.
-    """
-
-    rebuilt: tuple[Rebuild, ...] = ()
-    """
-    Each record of shipped tables the update rebuilt.
-    """
-
-    skipped: tuple[Rebuild, ...] = ()
-    """
-    Each record reading a tar in `held`, which the update left as shipped.
-    """
-
-    def finished(self, step: str) -> Self:
-        """
-        Records `step` done, unless a fetch failed, which leaves every step
-        to run again on a rerun from the same commit.
-        """
-        return (
-            self
-            if self.failures
-            else self.model_copy(update={"done": (*self.done, step)})
-        )
-
-    @classmethod
-    def read(cls, commit: str, path: Path) -> Self | None:
-        """
-        Reads the record `write` left at `path`, where an update from
-        `commit` wrote it.
-
-        Returns:
-            The record, or `None` where `path` holds none, one this record
-            cannot read, or one written from another commit.
-        """
-        try:
-            progress = cls.model_validate_json(path.read_bytes())
-        except (FileNotFoundError, ValidationError):
-            return None
-
-        return progress if progress.commit == commit else None
-
-    def reported(self, **fields: object) -> Report:
-        """
-        Writes the report over `fields` naming each fetch that failed and
-        each record left as shipped.
-        """
-        return Report(failures=self.failures, skipped=self.skipped, **fields)
-
-    def write(self, path: Path):
-        """
-        Writes the record to `path`, making the folder holding it where it
-        is missing.
-        """
-        path.parent.mkdir(exist_ok=True, parents=True)
-        path.write_text(self.model_dump_json(indent=2) + "\n", encoding="utf-8")
-
-
 class Report(BaseModel, extra="forbid", frozen=True):
     """
     The one report an update ends on, naming each file it changed and the
@@ -446,6 +361,97 @@ class Shell(BaseModel, extra="forbid", frozen=True):
         return Ran(output=done.stdout or "", status=done.returncode)
 
 
+class Progress(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The steps an update has finished from one commit, which it writes after
+    each step and reads back on the next run from that commit, carrying on
+    past them rather than starting over.
+    """
+
+    commit: str
+    """
+    The commit the checkout held when the update started.
+    """
+
+    done: tuple[str, ...] = ()
+    """
+    The name of each step finished, in the order the steps ran.
+    """
+
+    failures: tuple[Stop, ...] = ()
+    """
+    Each fetch that exited nonzero, beside the command that runs it again.
+    """
+
+    held: tuple[Pack, ...] = ()
+    """
+    Each tar a failed fetch fills, whose pins the update keeps as the commit
+    holds them.
+    """
+
+    moved: tuple[str, ...] = ()
+    """
+    Each file of recorded values the tests pinning data values wrote again.
+    """
+
+    rebuilt: tuple[Rebuild, ...] = ()
+    """
+    Each record of shipped tables the update rebuilt.
+    """
+
+    skipped: tuple[Rebuild, ...] = ()
+    """
+    Each record reading a tar in `held`, which the update left as shipped.
+    """
+
+    def finished(self, step: str) -> Self:
+        """
+        Records `step` done, unless a fetch failed, which leaves every step
+        to run again on a rerun from the same commit.
+        """
+        return (
+            self
+            if self.failures
+            else self.model_copy(update={"done": (*self.done, step)})
+        )
+
+    @classmethod
+    def read(cls, commit: str, path: Path) -> Self | None:
+        """
+        Reads the record `write` left at `path`, where an update from
+        `commit` wrote it.
+
+        Returns:
+            The record, or `None` where `path` holds none, one this record
+            cannot read, or one written from another commit.
+        """
+        try:
+            progress = cls.model_validate_json(path.read_bytes())
+        except (FileNotFoundError, ValidationError):
+            return None
+
+        return progress if progress.commit == commit else None
+
+    def reported(self, **fields: object) -> Report:
+        """
+        Writes the report over `fields` naming each fetch that failed and
+        each record left as shipped.
+        """
+        return Report(failures=self.failures, skipped=self.skipped, **fields)
+
+    def write(self, path: Path):
+        """
+        Writes the record atomically to `path` via `Store.replacing`, making
+        the folder holding it where it is missing.
+        """
+        path.parent.mkdir(exist_ok=True, parents=True)
+        with Store.replacing(path) as partial:
+            partial.write_text(
+                self.model_dump_json(indent=2) + "\n",
+                encoding = "utf-8"
+            )
+
+
 class Update(BaseModel, extra="forbid", frozen=True):
     """
     One run of `tidemark update` serving the open issue `issue` names,
@@ -485,7 +491,8 @@ class Update(BaseModel, extra="forbid", frozen=True):
 
     answer   : InstanceOf[Answer] | None = None
     closing  : Path | None               = None
-    hub      : Hub = Hub()
+    hub      : Hub  = Hub()
+    journal  : Path = Field(default_factory=Journal.default_path)
     logins   : tuple[type[Login], ...] = LOGINS
     opening  : Path | None             = None
     progress : Path = Field(
@@ -522,12 +529,12 @@ class Update(BaseModel, extra="forbid", frozen=True):
     @property
     def roll(self) -> list[str]:
         """
-        Writes the command rolling the release, over the two descriptions
+        Writes the command running `mise release`, over the two descriptions
         where they are given, which `--dry-run` turns into the checks the
-        roll runs, its plan, and nothing sent.
+        release state machine runs, its plan, and nothing sent.
         """
         return [
-            "mise", "run", "--yes", "gha:roll", "--",
+            "mise", "run", "release", "--",
             *(
                 f"--{option}={path}"
                 for option, path in (
@@ -851,47 +858,52 @@ class Update(BaseModel, extra="forbid", frozen=True):
         plan = self.shell.run(join([*self.roll, "--dry-run"]), read=True)
         self.screen.console.print(plan.output.rstrip())
 
-        if plan.passed and self.ask("Roll the release with this plan?", default=False):
-            self.ran(join(self.roll), step="roll")
+        if plan.status in {
+            int(ExitCode.CHECKPOINT),
+            int(ExitCode.WAITING)
+        } and self.ask("Roll the release with this plan?", default=False):
+            if self.shell.run(join(self.roll)).status not in {
+                int(ExitCode.CHECKPOINT),
+                int(ExitCode.OK),
+                int(ExitCode.WAITING)
+            }:
+                raise Stopped(Stop(command=join(self.roll), step="roll"))
 
     def packed(self, progress: Progress) -> Progress:
         """
-        Packs the store's tars again and pins them in `packs.json`, which
-        writes again only a tar whose files changed, then restores the pins
-        the starting commit holds for each tar a failed fetch fills, and
-        compares each part `parts.json` records with the file of that path
-        each other tar packed, as `Origins.differing` reads them.
+        Packs the store's tars again and updates `snapshot.json`, passing
+        `--hold` for each pack a failed fetch fills so its prior layer
+        descriptors are carried forward into a valid spliced OCI index,
+        then compares each part `parts.json` records with the files packed,
+        failing closed on missing keys except for explicitly held packs.
 
         Returns:
             `progress` as it was.
 
         Raises:
-            Stopped: Where the pack exits nonzero, `gh` cannot list the
-                     published releases, or a tar packed a part other than
-                     the one `parts.json` records, naming the pack step and,
-                     for a part, each such file and the rebuild recording it
-                     again before the update runs again.
+            Stopped: Where the pack exits nonzero or a tar packed a part
+                     other than the one `parts.json` records, naming the
+                     pack step and, for a part, each such file and the
+                     rebuild recording it again before the update runs
+                     again.
         """
-        self.ran("mise run data:pack", step="pack")
+        command = (
+            "mise run data:pack -- "
+            + " ".join(f"--hold {pack}" for pack in progress.held)
+            if progress.held
+            else "mise run data:pack"
+        )
+        self.ran(command, step="pack")
 
-        if progress.held and (shipped := Packs.shipped()) and (
-            earlier := Packs.at(progress.commit)
-        ):
-            try:
-                releases = Release.every()
-            except Unseeded as error:
-                raise Stopped(
-                    Stop(command=self.rerun, problem=str(error), step="pack")
-                ) from error
-
-            shipped.keeping(earlier, progress.held, releases).write()
-
-        if (pinned := Packs.shipped()) and (
+        if (snapshot := SnapshotManifest.shipped()) and (
             differing := Origins.shipped().differing(
-                pinned.packed(Store().packs, progress.held)
+                snapshot.packed(Store().packs, [str(pack) for pack in progress.held]),
+                held = progress.held
             )
         ):
-            parts = dict.fromkeys(*paths for paths in differing.values())
+            parts = dict.fromkeys(
+                path for paths in differing.values() for path in paths
+            )
             raise Stopped(
                 Stop(
                     command = ", then ".join(
@@ -978,6 +990,21 @@ class Update(BaseModel, extra="forbid", frozen=True):
 
         return Progress(commit=commit)
 
+    def record_journal(self, progress: Progress):
+        """
+        Persists failed fetches, held packs, and skipped rebuilds atomically
+        into `self.journal` via `Store.replacing` so carry-forward omissions
+        survive retries and commits and surface in `mise release`.
+        """
+        Journal.read(self.journal).merged(
+            commit   = progress.commit,
+            failures = tuple(
+                (stop.command, stop.problem) for stop in progress.failures
+            ),
+            held    = tuple(str(pack) for pack in progress.held),
+            skipped = tuple(str(rebuild) for rebuild in progress.skipped)
+        ).write(self.journal)
+
     def rendered(self, progress: Progress) -> Progress:
         """
         Renders the page regions drawn from the tables where any record
@@ -1017,13 +1044,17 @@ class Update(BaseModel, extra="forbid", frozen=True):
                 progress = self.resumed(progress, step, work)
 
             if changed := self.changed:
+                self.record_journal(progress)
                 return self.committed(changed, progress)
 
+            self.record_journal(progress)
             self.progress.unlink(missing_ok=True)
 
             if not progress.failures:
                 self.offered()
         except Stopped as stopped:
+            if progress is not None:
+                self.record_journal(progress)
             return (
                 progress.reported(stop=stopped.stop)
                 if progress

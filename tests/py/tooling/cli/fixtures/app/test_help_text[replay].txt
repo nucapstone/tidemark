@@ -2,18 +2,26 @@ Usage: tidemark replay [OPTIONS] [ARGS]
 
 Replays the release tag names, or the working tree's changes where it names     
 none, in a clone of the tag kept under .cache/replay/, or in a clone over the   
-local store where no tag is given. Prepares the clone, runs the step            
-site:replay:seed while the clone installs its toolchain and packages, then the  
-steps site:replay:check, site:replay:build, and site:replay:compare, each       
-skipped where its outputs are current, prints whether every check passed, naming
-each that failed, beside how many differing files feed no visual, and then      
-serves the rebuild beside the release's site, where a release carries one.      
+local store where no tag is given. Prepares the clone, runs site:replay:seed    
+concurrently with clone installation (failing fast in either direction), then   
+runs site:replay:check and, unless --only names a data-only subset,             
+site:replay:build and site:replay:compare. Prints whether every check passed,   
+prints each failing check's output lines directly, beside how many differing    
+files feed no visual, and serves the rebuild beside the release's site unless   
+--check or a data-only --only subset is given.                                  
 
 Exits 1 where a step fails or a check failed, and 75, the EX_TEMPFAIL of        
 sysexits.h, where another process holds a port the replay serves on.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
-│ TAG --tag  The release to replay, by its tag.                                │
-│ --check    Print the verdict and serve nothing, checking only that no other  │
-│            process holds a port the replay serves on. [default: False]       │
+│ TAG --tag      The release to replay, by its tag.                            │
+│ --check        Print the verdict and serve nothing, comparing against        │
+│                site-index.json when available and checking only that no      │
+│                other process holds a port the replay serves on. [default:    │
+│                False]                                                        │
+│ --only CHOICE  Restrict the replay to one subset: schedule, catalog, site,   │
+│                or data, skipping site:install and site build for data-only   │
+│                subsets. [choices: catalog, data, schedule, site]             │
+│ --from PATH    Replay offline from a local staging directory holding an OCI  │
+│                layout, packed archives, or site artifacts.                   │
 ╰──────────────────────────────────────────────────────────────────────────────╯

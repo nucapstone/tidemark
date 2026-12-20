@@ -41,6 +41,18 @@ const STOPPED: Replayed = {
 }
 
 /**
+ * A partial `--only site` replay that ran only site checks and skipped all data
+ * checks and the samples update.
+ */
+const SITE_ONLY: Replayed = {
+  ...REPLAYED,
+  checks: {
+    render    : { command: 'mise run docs:render -- --check', lines: [], passed: true },
+    snapshots : { command: 'mise run site:test', lines: [], passed: true }
+  }
+}
+
+/**
  * A replay of the working tree, which no release carrying a site was compared
  * with.
  */
@@ -48,13 +60,22 @@ const WORKING: Replayed = { ...REPLAYED, compared: null, release: null, tag: nul
 
 describe('what a replay found for a visual’s data', () => {
   it.each([
-    { key: 'pass',     mark: 'matched', replayed: REPLAYED, word: 'Matches'      },
-    { key: 'ring',     mark: 'differs', replayed: REPLAYED, word: 'Differs'      },
-    { key: 'catalog',  mark: 'catalog', replayed: REPLAYED, word: 'As shipped'   },
-    { key: 'ring',     mark: 'none',    replayed: STOPPED,  word: 'Not checked'  },
-    { key: 'ring',     mark: 'none',    replayed: null,     word: 'Not replayed' }
+    { key: 'pass',     mark: 'matched', replayed: REPLAYED,  word: 'Matches'      },
+    { key: 'ring',     mark: 'differs', replayed: REPLAYED,  word: 'Differs'      },
+    { key: 'catalog',  mark: 'catalog', replayed: REPLAYED,  word: 'As shipped'   },
+    { key: 'ring',     mark: 'none',    replayed: STOPPED,   word: 'Not checked'  },
+    { key: 'ring',     mark: 'none',    replayed: SITE_ONLY, word: 'Not checked'  },
+    { key: 'ring',     mark: 'none',    replayed: null,      word: 'Not replayed' }
   ])('reads $word for $key', ({ key, mark, replayed, word }) => {
     expect(dataFound(visual(key), replayed)).toMatchObject({ mark, word })
+  })
+
+  it('returns a plain not-checked finding for a partial --only site replay', () => {
+    expect(dataFound(visual('ring'), SITE_ONLY)).toStrictEqual({
+      mark : 'none',
+      says : 'This replay checked no table behind `passes.json`.',
+      word : 'Not checked'
+    })
   })
 
   it('names each table a rebuild reads differently, joined as a sentence joins a list', () => {

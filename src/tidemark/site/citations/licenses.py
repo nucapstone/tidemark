@@ -48,9 +48,9 @@ class Covering(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
 
     def carries(self, asset: str) -> bool:
         """
-        Tells whether `assets` names the release asset `asset`.
+        Tells whether `assets` names or globs the release asset `asset`.
         """
-        return asset in self.assets
+        return any(PurePosixPath(asset).full_match(pattern) for pattern in self.assets)
 
     def covers(self, path: str) -> bool:
         """

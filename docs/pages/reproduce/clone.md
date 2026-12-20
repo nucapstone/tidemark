@@ -31,6 +31,7 @@ Each version in the table below is written from `[tools]` in `.mise/config.toml`
 |---|---|---|
 | `aqua:jqlang/jq` | `1.8.2` | The JSON reader `lock:check` and its tests start |
 | `aqua:lycheeverse/lychee` | `0.24.2` | The link checker `site:linkcheck` runs over the built site |
+| `aqua:oras-project/oras` | `1.5.0` | The OCI registry client that pushes pre-assembled data snapshots to GHCR |
 | `aqua:suzuki-shunsuke/pinact` | `5.0.2` | The Action pinner `lock:lift` moves each pinned commit and its version comment |
 | `bun` | `1.4.4` | The site's package manager and script runner, whose installs run no package's install script |
 | `gh` | `2.104.0` | The GitHub CLI the `gha` tasks and `lock:lift` call, from a laptop and in the jobs running `gha:cut` and `gha:prune` |

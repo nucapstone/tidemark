@@ -60,10 +60,11 @@ export const partsOf = (datum: Datum): number =>
   Object.values<number>(DATA[datum].parts).reduce((sum, count) => sum + count, 0)
 
 /**
- * The milestone the release of `version` ships from, its title the version with
- * a patch of zero left out, as `gha:roll` opens each one.
+ * The milestone the release of `version` ships from, stripping any PEP 440
+ * `.devN` suffix and leaving out a trailing `.0` patch, as `mise release`
+ * opens each one.
  */
-export const milestoneOf = (version: string): string => version.replace(/\.0$/u, '')
+export const milestoneOf = (version: string): string => version.replace(/\.dev\d+$/u, '').replace(/\.0$/u, '')
 
 /**
  * What a release's tars carry that `datum` is rebuilt from, as a sentence names

@@ -41,10 +41,13 @@ surface heights against the water levels Maine's tide gauges record.
 │              correction and quality band, and that departure across the      │
 │              gauges under each condition.                                    │
 │ pack         Packs the files each source's fetch keeps under data/ into the  │
-│              Zstandard tars a release spans, one for each source and, for    │
-│              each SWOT file, one beside one for each cycle, in data/packs/,  │
-│              each file under its path below data/, in the order of those     │
-│              paths and with no time, owner, or group of its own:             │
+│              Zstandard tars a snapshot carries, one for each source and, for │
+│              each SWOT file, one manifest tar beside one tar per settled     │
+│              10-cycle science decade (001-010, 011-020, ...), one tar per    │
+│              active science cycle, and one calval tar bundling frozen CalVal │
+│              cycles (cycle >= 400), in data/packs/, each file under its path │
+│              below data/, in sorted order with no time, owner, or group of   │
+│              its own:                                                        │
 │ present      Builds a talk with the site's own toolchain, Vite under the     │
 │              package's configuration with the site's Tailwind sheets, into   │
 │              .cache/presentations/ where no build stands or a file the last  │
@@ -54,17 +57,21 @@ surface heights against the water levels Maine's tide gauges record.
 │              each slide's beats, F fills the screen, D turns the dark scheme │
 │              off and on, and --slide 7.2 opens the talk at the second beat   │
 │              of its seventh slide, as #7.2 after the address does.           │
+│ release      Runs the resumable, head-pinned release state machine under     │
+│              .cache/release/<version>/, advancing through INIT, PREFLIGHT,   │
+│              STAGE, PROVE, REVIEW, ATTACH, PUBLISH, ROLLOVER, and DONE.      │
 │ replay       Replays the release tag names, or the working tree's changes    │
 │              where it names none, in a clone of the tag kept under           │
 │              .cache/replay/, or in a clone over the local store where no tag │
-│              is given. Prepares the clone, runs the step site:replay:seed    │
-│              while the clone installs its toolchain and packages, then the   │
-│              steps site:replay:check, site:replay:build, and                 │
-│              site:replay:compare, each skipped where its outputs are         │
-│              current, prints whether every check passed, naming each that    │
-│              failed, beside how many differing files feed no visual, and     │
-│              then serves the rebuild beside the release's site, where a      │
-│              release carries one.                                            │
+│              is given. Prepares the clone, runs site:replay:seed             │
+│              concurrently with clone installation (failing fast in either    │
+│              direction), then runs site:replay:check and, unless --only      │
+│              names a data-only subset, site:replay:build and                 │
+│              site:replay:compare. Prints whether every check passed, prints  │
+│              each failing check's output lines directly, beside how many     │
+│              differing files feed no visual, and serves the rebuild beside   │
+│              the release's site unless --check or a data-only --only subset  │
+│              is given.                                                       │
 │ run          Computes every analysis step but the sweep of the height's      │
 │              settings and the tables reading it, which a run computes only   │
 │              where it names them, or only the steps named on the command     │

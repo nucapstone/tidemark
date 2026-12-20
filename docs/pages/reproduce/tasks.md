@@ -55,19 +55,17 @@ The `docs:` group rewrites every region a page takes from a declaration the repo
 
 ### GitHub Actions
 
-The `gha:` group holds the GitHub-side plumbing and the lint over the workflows, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, `gha:reuse`, and `gha:summarize` on the runner, and `gha:lint` runs on [a pull request](gates.md#one-gate-per-change) and in [`mise verify`](#repository) alike, whereas `gha:attach`, `gha:place`, `gha:roll`, `gha:sync:labels`, and `gha:sync:rulesets` change the repository on GitHub, so each runs by hand once a maintainer has approved the change. `gha:roll` runs `gha:attach` itself, which puts [the files `packs.json` pins](../data/index.md#the-release) and the site on the draft before it is published, and neither task fetches or packs anything.
+The `gha:` group holds the GitHub-side plumbing and the lint over the workflows, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, `gha:reuse`, and `gha:summarize` on the runner, and `gha:lint` runs on [a pull request](gates.md#one-gate-per-change) and in [`mise verify`](#repository) alike, whereas `gha:place`, `gha:sync:labels`, and `gha:sync:rulesets` change the repository on GitHub, so each runs by hand once a maintainer has approved the change. Publishing and attaching release assets run through [`mise release`](#repository) (`repo:release`) instead, which verifies the commit, stages [the release assets](../data/index.md#the-release), publishes the immutable release, and opens the post-publish rollover bump pull request without fetching or packing anything.
 
 <!-- tidemark-tasks-gha -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise run gha:attach` | `gha:attach` | *Put the pinned files and the site on the draft release* |
 | `mise run gha:cut` | `gha:cut` | *Create, refresh, or deny the draft for the manifest's version* |
 | `mise run gha:lint` | `gha:lint` | *Lint the workflows and the composite action with `zizmor`, as annotations under GitHub Actions* |
 | `mise run gha:place` | `gha:place` | *Place each open issue and pull request without a milestone in the open one* |
 | `mise run gha:prune` | `gha:prune` | *Delete the Actions cache entries newer workflow runs replaced* |
 | `mise run gha:reuse` | `gha:reuse` | *Unpack each coverage report a run of the deployed tree attached* |
-| `mise run gha:roll` | `gha:roll` | *Publish the release main pins and roll the open work over* |
 | `mise run gha:summarize` | `gha:summarize` | *Write a workflow step summary and exit with its gate verdict* |
 | `mise run gha:sync:labels` | `gha:sync:labels` | *Sync the GitHub labels to the registry at `.github/settings.toml`* |
 | `mise run gha:sync:rulesets` | `gha:sync:rulesets` | *Apply the rulesets and the settings at `.github/settings.toml`* |
@@ -108,16 +106,17 @@ The `py:` group is the inner loop, covering the Python test suite and the format
 
 ### Repository
 
-The `repo:` group holds the gates, the coverage total, and the version bump that opens each release, where `repo:audit` checks [the invariants no other gate covers](gates.md#the-declarations-agree) and `repo:verify` runs locally what GitHub Actions runs on a pull request. `repo:check` runs the lints, the type check, and only the tests a change reaches before a commit, which `py:affected` selects through the record `pytest-testmon` keeps of the Python each test runs and a record of the files each test module reads from disk, and `site:affected` through `vitest --changed`, leaving the full suite to GitHub Actions. `repo:bump` writes the next minor version (*`0.2.0` to `0.3.0`*) into `pyproject.toml` and `uv.lock` through [`uv version --bump minor`](https://docs.astral.sh/uv/reference/cli/#uv-version), the next major version (*`0.5.0` to `1.0.0`*) through `uv version --bump major` under `--major`, or the next patch version (*`1.0.0` to `1.0.1`*) through `uv version --bump patch` under `--patch`.
+The `repo:` group holds the gates, the coverage total, the release workflow, and the version bump that opens or finalizes each release, where `repo:audit` checks [the invariants no other gate covers](gates.md#the-declarations-agree) and `repo:verify` runs locally what GitHub Actions runs on a pull request. `repo:check` runs the lints, the type check, and only the tests a change reaches before a commit, which `py:affected` selects through the record `pytest-testmon` keeps of the Python each test runs and a record of the files each test module reads from disk, and `site:affected` through `vitest --changed`, leaving the full suite to GitHub Actions. `repo:bump` moves `pyproject.toml` and `uv.lock` through [`uv version`](https://docs.astral.sh/uv/reference/cli/#uv-version) to the next minor `.dev0` release (*`2.0.0.dev0` to `2.1.0.dev0`*), to the next major `.dev0` release under `--major`, to the next patch `.dev0` release under `--patch`, or drops `.dev0` to finalize the release commit under `--release`. `mise release` (`repo:release`) runs the resumable, head-pinned release state machine under `.cache/release/<version>/`.
 
 <!-- tidemark-tasks-repo -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
 | `mise vet` | `repo:audit` | *Audit the pins, the registries, the gates, and the task tree* |
-| `mise bump` | `repo:bump` | *Move the version to the next minor release* |
+| `mise bump` | `repo:bump` | *Move the version to the next development release or finalize the current release* |
 | `mise check` | `repo:check` | *Run the lints, the type check, and the tests a change reaches, the check before each commit, leaving the full suite to CI and `mise verify`* |
 | `mise merges` | `repo:merges` | *Report how a commit merges with each open pull request* |
+| `mise release` | `repo:release` | *Verify, stage, attach, publish, and roll over a release* |
 | `mise tally` | `repo:tally` | *Print the pooled coverage total the README badge reads* |
 | `mise verify` | `repo:verify` | *Run the full local CI sweep* |
 
@@ -159,7 +158,7 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 | `mise run site:replay:build` | `site:replay:build` | *Build a replay's site inside its clone* |
 | `mise run site:replay:check` | `site:replay:check` | *Run a replay's checks inside its clone* |
 | `mise run site:replay:compare` | `site:replay:compare` | *Compare a replay's rebuild with its release's site file by file* |
-| `mise run site:replay:seed` | `site:replay:seed` | *Seed a replay's clone from its release's tars alone* |
+| `mise run site:replay:seed` | `site:replay:seed` | *Seed a replay's clone from its release's snapshot alone* |
 | `mise scour` | `site:scour` | *Scour the site for unused files, exports, and dependencies and for import cycles* |
 | `mise serve` | `site:serve` | *Serve docs/ with hot reloading for local editing* |
 | `mise run site:test` | `site:test` | *Run the site suite with `vitest`, forwarding any further arguments* |

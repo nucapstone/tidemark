@@ -1,0 +1,806 @@
+"""
+Runs the resumable, head-pinned release state machine advancing cleanly
+through `INIT -> PREFLIGHT -> STAGE -> PROVE -> REVIEW -> ATTACH -> PUBLISH
+-> ROLLOVER -> DONE`, overlapping independent stages (`prove()`, GHCR
+snapshot push, and `🌊 Pages` `build` completion), enforcing the `REVIEW`
+and `PUBLISH` checkpoints, and returning deterministic exit codes.
+"""
+
+from collections.abc    import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
+from datetime           import UTC, datetime
+from packaging.version  import Version
+from pathlib            import Path
+from pydantic           import BaseModel, InstanceOf
+from subprocess         import CalledProcessError
+from typing             import Any, Protocol, runtime_checkable
+
+from tidemark.site.citations.licenses    import Licensing
+from tidemark.sources.storage.exceptions import Unseeded
+from tidemark.sources.storage.oci        import OciLayout, SnapshotManifest
+from tidemark.sources.storage.releases   import Milestone, Packed, Tar
+from tidemark.sources.storage.store      import Store
+from tidemark.tooling.release.attach     import (
+    AttachmentError, WaitingError, attach_release_assets, push_snapshot,
+    stage_release, wait_for_pages_site, wait_for_workflows
+)
+from tidemark.tooling.release.hub        import (
+    DefaultShell, GitHubHub, ReleaseHub, ReleaseShell
+)
+from tidemark.tooling.release.milestones import (
+    Description, Tidings, next_milestone_title, rollover_milestones
+)
+from tidemark.tooling.release.preflight  import (
+    PreflightReport, run_preflight, verify_pre_publish
+)
+from tidemark.tooling.release.state      import (
+    ExitCode, Journal, ReleaseState, RolloverState, Stage
+)
+from tidemark.tooling.release.verify     import (
+    CoveredTree, ProofRecord, ProveResult, StagedParts, prove, prove_in_process
+)
+
+
+class ReleaseOptions(
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
+    """
+    CLI and programmatic options controlling one `mise release` invocation.
+    """
+
+    adopted_assets: tuple[str, ...] = ()
+    """
+    Draft asset names explicitly adopted into the release manifest.
+    """
+
+    approve_notes: bool = False
+    """
+    Non-interactively approves the `REVIEW` checkpoint for release notes and
+    waivers.
+    """
+
+    closing: Path | None = None
+    """
+    Optional custom file holding the released milestone's closing description.
+    """
+
+    defer_open: bool = False
+    """
+    Defers open milestone issues and pull requests to the successor milestone.
+    """
+
+    drop_assets: tuple[str, ...] = ()
+    """
+    Unrecognized draft asset names approved for removal.
+    """
+
+    dry_run: bool = False
+    """
+    Rehearses preflight, staging, and proof without mutating GitHub, GHCR, or
+    git, exiting `75` when ready to proceed or `10` when blocked.
+    """
+
+    no_wait: bool = False
+    """
+    Exits `75` immediately instead of polling when CI or `🌊 Pages` `build` is
+    still in progress.
+    """
+
+    opening: Path | None = None
+    """
+    Optional custom file holding the next milestone's opening description.
+    """
+
+    publish: bool = False
+    """
+    Explicitly crosses the irreversible `PUBLISH` checkpoint non-interactively
+    (`--yes` alone never publishes).
+    """
+
+    successor: InstanceOf[Version] | None = None
+    """
+    Optional explicit successor milestone version (`--next`).
+    """
+
+    waivers: tuple[tuple[str, str], ...] = ()
+    """
+    `(id, reason)` pairs from `--waive <id> --reason <text>`.
+    """
+
+    yes: bool = False
+    """
+    Accepts non-publish prompts automatically, while never crossing `PUBLISH`
+    without `--publish` or interactive confirmation.
+    """
+
+
+@runtime_checkable
+class Prompt(Protocol):
+    """
+    Interactive confirmation callback replaced by a scripted callable in
+    tests.
+    """
+
+    def __call__(self, question: str, *, default: bool) -> bool:
+        """
+        Asks `question` offering `default`.
+        """
+
+
+class ReleaseResult(
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
+    """
+    Structured return value from `ReleaseWorkflow.run()`.
+    """
+
+    exit_code: ExitCode
+    """
+    Deterministic exit status (`0`, `1`, `2`, `10`, `11`, `12`, or `75`).
+    """
+
+    stage: Stage
+    """
+    Stage reached when execution ended or paused.
+    """
+
+    messages: tuple[str, ...] = ()
+    """
+    Human-readable status and diagnostic lines produced during the run.
+    """
+
+    state: ReleaseState | None = None
+    """
+    Persisted `ReleaseState`, if initialized.
+    """
+
+
+class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
+    """
+    Coordinates the resumable, head-pinned release state machine over
+    injected `hub`, `shell`, `layout`, and storage paths.
+    """
+
+    checkout       : Path
+    options        : ReleaseOptions
+    cache_root     : Path | None            = None
+    hub            : InstanceOf[ReleaseHub] = GitHubHub()
+    journal_path   : Path | None            = None
+    layout         : OciLayout | None       = None
+    licensing      : Licensing | None       = None
+    media_files    : tuple[Path, ...]       = ()
+    now_factory    : Callable[[], datetime] | None = None
+    packed_records : Mapping[Tar, Packed] | None   = None
+    packs_dir      : Path | None               = None
+    prompt         : InstanceOf[Prompt] | None = None
+    prover         : Callable[..., tuple[list[Any], list[str], list[str]]] | None = None
+    puller         : Any         = None
+    release_yml    : Path | None = None
+    replay_runner  : Callable[..., Any] | None = None
+    shell          : InstanceOf[ReleaseShell]  = DefaultShell()
+    snapshot       : SnapshotManifest | None   = None
+
+    def _ask_notes(self, version: str) -> bool:
+        """
+        Enforces the `REVIEW` checkpoint: requires `--approve-notes`,
+        `--yes`, or interactive confirmation.
+        """
+        if self.options.approve_notes or self.options.yes:
+            return True
+        if self.prompt is not None:
+            return self.prompt(
+                f"Approve release notes and dispositions for {version}?",
+                default = False
+            )
+        return False
+
+    def _ask_publish(self, head: str, version: str) -> bool:
+        """
+        Enforces the `PUBLISH` checkpoint: requires explicit `--publish` or
+        interactive confirmation. `--yes` alone NEVER publishes.
+        """
+        if self.options.publish:
+            return True
+        if self.prompt is not None and not self.options.yes:
+            return self.prompt(
+                f"Publish immutable release {version} at {head}?",
+                default = False
+            )
+        return False
+
+    def _fetch_head_and_tree(self) -> tuple[str, str]:
+        self.shell.git("fetch", "--quiet", "origin", "main", cwd=self.checkout)
+        head = self.shell.git("rev-parse", "origin/main", cwd=self.checkout)
+        return head, self.shell.git("rev-parse", f"{head}^{{tree}}", cwd=self.checkout)
+
+    def _now(self) -> datetime:
+        return self.now_factory() if self.now_factory is not None else datetime.now(UTC)
+
+    def run(self) -> ReleaseResult:
+        """
+        Executes or resumes the release state machine from `INIT` to `DONE`.
+        """
+        messages: list[str] = []
+        released            = Milestone.earliest(self.hub.open_milestones())
+        if released is None:
+            return ReleaseResult(
+                exit_code = ExitCode.BLOCKED,
+                messages  = ("No open milestone found to release.",),
+                stage     = Stage.INIT
+            )
+
+        try:
+            successor = next_milestone_title(released, self.options.successor)
+        except ValueError as error:
+            return ReleaseResult(
+                exit_code = ExitCode.USAGE,
+                messages  = (str(error),),
+                stage     = Stage.INIT
+            )
+
+        version    = released.version
+        head, tree = self._fetch_head_and_tree()
+        stage_dir  = ReleaseState.directory(version, root=self.cache_root)
+        state_path = stage_dir / "state.json"
+        prior      = ReleaseState.read(state_path)
+
+        # Pin head at INIT; fail with ExitCode.DRIFTED (12) if origin/main moved
+        if prior is not None and prior.head != head and not prior.published:
+            return ReleaseResult(
+                exit_code = ExitCode.DRIFTED,
+                messages  = (
+                    f"origin/main drifted from pinned {prior.head} to {head} "
+                    f"for release {version}.",
+                ),
+                stage = prior.stage,
+                state = prior
+            )
+
+        now   = self._now()
+        state = prior or ReleaseState(
+            head       = head,
+            stage      = Stage.INIT,
+            tree       = tree,
+            updated_at = now,
+            version    = version
+        )
+        state = state.with_waivers(self.options.waivers, now=now)
+        if self.options.defer_open and not state.defer_open:
+            state = state.model_copy(update={"defer_open": True, "updated_at": now})
+        if self.options.drop_assets:
+            merged_drops = tuple(
+                sorted(set(state.dropped_assets).union(self.options.drop_assets))
+            )
+            state = state.model_copy(
+                update = {"dropped_assets": merged_drops, "updated_at": now}
+            )
+        if self.options.adopted_assets:
+            merged_adopted = tuple(
+                sorted(set(state.adopted_assets).union(self.options.adopted_assets))
+            )
+            state = state.model_copy(
+                update = {"adopted_assets": merged_adopted, "updated_at": now}
+            )
+        if self.options.approve_notes and not state.notes_approved:
+            state = state.model_copy(update={"notes_approved": True, "updated_at": now})
+
+        if not self.options.dry_run:
+            state.write(state_path)
+
+        # Prepare milestone notes (closing & opening)
+        open_items = self.hub.open_items()
+        merged     = self.hub.merged_milestone_items(released.number)
+        tidings    = Tidings.read(
+            self.release_yml or self.checkout / ".github" / "release.yml"
+        )
+        closing_path    = self.options.closing or stage_dir / "closing.md"
+        opening_path    = self.options.opening or stage_dir / "opening.md"
+        closing_drafted = Description.drafted(
+            closing_path,
+            tidings.written([item for item in merged if item.merged], released.title)
+        )
+        opening_drafted = Description.drafted(
+            opening_path,
+            tidings.written([item for item in open_items if item.issue], successor)
+        )
+        closing_desc = Description.read(
+            closing_path,
+            None if closing_drafted else len(
+                tidings.told([item for item in merged if item.merged])
+            )
+        )
+        opening_desc = Description.read(
+            opening_path,
+            None if opening_drafted else len(
+                tidings.told([item for item in open_items if item.issue])
+            )
+        )
+
+        def _persist_rollover(progress: RolloverState):
+            nonlocal state
+            state = state.advance(
+                Stage.ROLLOVER,
+                now      = self._now(),
+                rollover = progress
+            )
+            state.write(state_path)
+
+        # PREFLIGHT
+        layout         = self.layout or OciLayout()
+        licensing      = self.licensing or Licensing.shipped()
+        snapshot       = self.snapshot or SnapshotManifest.at(state.head)
+        packs_dir      = self.packs_dir or Store().packs
+        packed_records = (
+            self.packed_records
+            if self.packed_records is not None
+            else _live_packed_records
+        )
+
+        report: PreflightReport = run_preflight(
+            adopted_assets = state.adopted_assets,
+            checkout       = self.checkout,
+            defer_open     = state.defer_open,
+            drop_assets    = state.dropped_assets,
+            head           = state.head,
+            hub            = self.hub,
+            journal        = Journal.read(self.journal_path),
+            layout         = layout,
+            licensing      = licensing,
+            milestone      = released,
+            open_items     = open_items,
+            packed_records = packed_records,
+            packs_dir      = packs_dir,
+            shell          = self.shell,
+            snapshot       = snapshot,
+            tree           = state.tree,
+            waivers        = state.waived_by_id
+        )
+        messages.extend(cond.shown for cond in report.conditions)
+
+        # If release is already published, verify attestation and resume ROLLOVER
+        if report.published_release is not None or state.published:
+            published_rel = report.published_release
+            published_at  = (
+                published_rel.published_at
+                if published_rel and published_rel.published_at
+                else (
+                    self._now()
+                        .isoformat()
+                        .replace("+00:00", "Z")
+                )
+            )
+            total_bytes = (
+                sum(asset.size for asset in published_rel.assets)
+                if published_rel
+                else 0
+            ) + (snapshot.compressed_bytes if snapshot is not None else 0)
+            if self.options.dry_run:
+                state = state.advance(
+                    Stage.ROLLOVER,
+                    now       = self._now(),
+                    published = True
+                )
+                return ReleaseResult(
+                    exit_code = ExitCode.WAITING,
+                    messages  = (*messages, f"{version} dry-run: rollover pending"),
+                    stage     = Stage.ROLLOVER,
+                    state     = state
+                )
+            if not state.verified_attestation:
+                if not self.hub.verify_release_attestation(version):
+                    state = state.advance(
+                        Stage.PUBLISH,
+                        now       = self._now(),
+                        published = True,
+                        verified_attestation = False
+                    )
+                    state.write(state_path)
+                    messages.append(
+                        f"Sigstore attestation verification failed for {version}"
+                    )
+                    return ReleaseResult(
+                        exit_code = ExitCode.ERROR,
+                        messages  = tuple(messages),
+                        stage     = Stage.PUBLISH,
+                        state     = state
+                    )
+                state = state.advance(
+                    Stage.PUBLISH,
+                    now       = self._now(),
+                    published = True,
+                    verified_attestation = True
+                )
+                state.write(state_path)
+            state = state.advance(
+                Stage.ROLLOVER,
+                now       = self._now(),
+                published = True
+            )
+            state.write(state_path)
+            rollover = rollover_milestones(
+                checkout     = self.checkout,
+                closing_text = closing_desc.text,
+                hub          = self.hub,
+                on_step      = _persist_rollover,
+                opening_text = opening_desc.text,
+                pages_run_id = state.site_run_id,
+                published_at = published_at,
+                released     = released,
+                rollover     = state.rollover,
+                shell        = self.shell,
+                successor    = successor,
+                total_bytes  = total_bytes
+            )
+            state = state.advance(
+                Stage.DONE,
+                now      = self._now(),
+                rollover = rollover
+            )
+            state.write(state_path)
+            return ReleaseResult(
+                exit_code = ExitCode.OK,
+                messages  = (*messages, f"{version} rollover complete"),
+                stage     = Stage.DONE,
+                state     = state
+            )
+
+        if report.blocked:
+            return ReleaseResult(
+                exit_code = ExitCode.BLOCKED,
+                messages  = tuple(messages),
+                stage     = Stage.PREFLIGHT,
+                state     = state
+            )
+
+        if report.waiting and self.options.no_wait:
+            return ReleaseResult(
+                exit_code = ExitCode.WAITING,
+                messages  = tuple(messages),
+                stage     = Stage.PREFLIGHT,
+                state     = state
+            )
+
+        assert snapshot is not None
+        assert report.draft is not None
+
+        if not state.stage.reached(Stage.PREFLIGHT):
+            state = state.advance(Stage.PREFLIGHT, now=self._now())
+            if not self.options.dry_run:
+                state.write(state_path)
+
+        # Overlap prove_in_process(), GHCR snapshot push, and 🌊 Pages build retrieval
+        staging_dir = stage_dir / "staging"
+        proof_path  = stage_dir / "proof.json"
+        staged_path = stage_dir.parent / "staged.json"
+        covered     = CoveredTree.read(
+            checkout        = self.checkout,
+            snapshot_digest = snapshot.digest,
+            tree            = state.tree
+        )
+        cached_proof = ProofRecord.read(proof_path)
+        needs_prove  = (
+            cached_proof is None or bool(covered.differing(cached_proof.covered))
+        )
+        staged_parts = StagedParts.read(staged_path) if needs_prove else StagedParts()
+
+        try:
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                workflows_future = pool.submit(
+                    wait_for_workflows,
+                    head    = state.head,
+                    hub     = self.hub,
+                    no_wait = self.options.no_wait,
+                    tree    = state.tree
+                )
+                site_future = pool.submit(
+                    wait_for_pages_site,
+                    head    = state.head,
+                    hub     = self.hub,
+                    no_wait = self.options.no_wait,
+                    staging = staging_dir
+                )
+                push_future = (
+                    pool.submit(
+                        push_snapshot,
+                        layout   = layout,
+                        puller   = self.puller,
+                        shell    = self.shell,
+                        snapshot = snapshot,
+                        version  = version
+                    )
+                    if not self.options.dry_run and not state.pushed_snapshot
+                    else None
+                )
+                prove_future = (
+                    pool.submit(
+                        self.prover or prove_in_process,
+                        self.checkout,
+                        checked_keys = staged_parts.parts,
+                        shell        = self.shell
+                    )
+                    if needs_prove
+                    else None
+                )
+                workflows_future.result()
+                pages_run_id, site_tar = site_future.result()
+                if push_future is not None:
+                    push_future.result()
+                in_process_result = (
+                    prove_future.result() if prove_future is not None else None
+                )
+            manifest, _ = stage_release(
+                checkout    = self.checkout,
+                draft       = report.draft,
+                draft_media = report.media_assets,
+                head        = state.head,
+                hub         = self.hub,
+                layout      = layout,
+                media_files = self.media_files,
+                now         = self._now(),
+                packs_dir   = packs_dir,
+                site_tar    = site_tar,
+                snapshot    = snapshot,
+                stage_dir   = stage_dir,
+                tree        = state.tree,
+                version     = version
+            )
+        except WaitingError as waiting:
+            messages.append(str(waiting))
+            return ReleaseResult(
+                exit_code = ExitCode.WAITING,
+                messages  = tuple(messages),
+                stage     = Stage.STAGE,
+                state     = state
+            )
+        except (AttachmentError, CalledProcessError, RuntimeError, Unseeded) as error:
+            messages.append(str(error))
+            return ReleaseResult(
+                exit_code = ExitCode.BLOCKED,
+                messages  = tuple(messages),
+                stage     = Stage.STAGE,
+                state     = state
+            )
+        state = state.advance(
+            Stage.STAGE,
+            now             = self._now(),
+            pushed_snapshot = state.pushed_snapshot or not self.options.dry_run,
+            site_run_id     = pages_run_id
+        )
+        if not self.options.dry_run:
+            state.write(state_path)
+
+        # PROVE (manifest audit + overlapped in-process result + replay --from)
+        proof_result: ProveResult = prove(
+            checkout          = self.checkout,
+            in_process_result = in_process_result,
+            layout            = layout,
+            licensing         = licensing,
+            manifest          = manifest,
+            now               = self._now(),
+            proof_path        = proof_path,
+            prover            = self.prover,
+            replay_runner     = self.replay_runner,
+            shell             = self.shell,
+            snapshot          = snapshot,
+            staged_path       = staged_path,
+            staging           = staging_dir
+        )
+        if not proof_result.passed:
+            messages.extend(proof_result.errors)
+            return ReleaseResult(
+                exit_code = ExitCode.BLOCKED,
+                messages  = tuple(messages),
+                stage     = Stage.PROVE,
+                state     = state
+            )
+
+        state = state.advance(Stage.PROVE, now=self._now())
+        if not self.options.dry_run:
+            state.write(state_path)
+
+        if self.options.dry_run:
+            messages.append(f"{version} dry-run passed; no changes sent.")
+            return ReleaseResult(
+                exit_code = ExitCode.WAITING,
+                messages  = tuple(messages),
+                stage     = Stage.PROVE,
+                state     = state
+            )
+
+        # REVIEW checkpoint: notes lint + approval + dispositions
+        note_conditions = (closing_desc.condition, opening_desc.condition)
+        messages.extend(cond.shown for cond in note_conditions)
+        if any(cond.refused for cond in note_conditions):
+            return ReleaseResult(
+                exit_code = ExitCode.BLOCKED,
+                messages  = tuple(messages),
+                stage     = Stage.REVIEW,
+                state     = state
+            )
+
+        if not state.notes_approved:
+            if not self._ask_notes(version):
+                state = state.advance(Stage.REVIEW, now=self._now())
+                state.write(state_path)
+                messages.append(
+                    f"REVIEW checkpoint: review {closing_path} and {opening_path}, "
+                    "then rerun with --approve-notes."
+                )
+                return ReleaseResult(
+                    exit_code = ExitCode.CHECKPOINT,
+                    messages  = tuple(messages),
+                    stage     = Stage.REVIEW,
+                    state     = state
+                )
+            state = state.advance(
+                Stage.REVIEW,
+                notes_approved = True,
+                now            = self._now()
+            )
+            state.write(state_path)
+
+        # Verify head has not drifted before ATTACH
+        live_head, _ = self._fetch_head_and_tree()
+        if live_head != state.head:
+            return ReleaseResult(
+                exit_code = ExitCode.DRIFTED,
+                messages  = (
+                    *messages,
+                    f"origin/main drifted from {state.head} to {live_head} "
+                    "before attach."
+                ),
+                stage = Stage.ATTACH,
+                state = state
+            )
+
+        # ATTACH
+        try:
+            deleted, uploaded = attach_release_assets(
+                adopted_assets = state.adopted_assets,
+                draft          = report.draft,
+                drop_assets    = state.dropped_assets,
+                hub            = self.hub,
+                licensing      = licensing,
+                manifest       = manifest,
+                staging        = staging_dir
+            )
+        except AttachmentError as error:
+            messages.append(str(error))
+            return ReleaseResult(
+                exit_code = ExitCode.BLOCKED,
+                messages  = tuple(messages),
+                stage     = Stage.ATTACH,
+                state     = state
+            )
+
+        if deleted:
+            messages.append(f"deleted {', '.join(deleted)} from {version}")
+        if uploaded:
+            messages.append(f"attached {', '.join(uploaded)} to {version}")
+        state = state.advance(Stage.ATTACH, now=self._now())
+        state.write(state_path)
+
+        # PUBLISH checkpoint (TOCTOU re-check + explicit confirmation or --publish)
+        pre_publish_errors = verify_pre_publish(
+            checkout        = self.checkout,
+            head            = state.head,
+            hub             = self.hub,
+            manifest_assets = {asset.name: asset.sha256 for asset in manifest.assets},
+            milestone       = released,
+            shell           = self.shell,
+            tree            = state.tree
+        )
+        if pre_publish_errors:
+            drifted = any("drifted" in err for err in pre_publish_errors)
+            messages.extend(pre_publish_errors)
+            return ReleaseResult(
+                exit_code = ExitCode.DRIFTED if drifted else ExitCode.BLOCKED,
+                messages  = tuple(messages),
+                stage     = Stage.PUBLISH,
+                state     = state
+            )
+
+        if not self._ask_publish(state.head, version):
+            state = state.advance(Stage.PUBLISH, now=self._now())
+            state.write(state_path)
+            messages.append(
+                f"PUBLISH checkpoint: rerun with --publish (or confirm interactively) "
+                f"to lock immutable release {version} at {state.head}."
+            )
+            return ReleaseResult(
+                exit_code = ExitCode.CHECKPOINT,
+                messages  = tuple(messages),
+                stage     = Stage.PUBLISH,
+                state     = state
+            )
+
+        published_url = self.hub.publish_release(version, state.head)
+        state         = state.advance(
+            Stage.PUBLISH,
+            now       = self._now(),
+            published = True,
+            verified_attestation = False
+        )
+        state.write(state_path)
+
+        if not self.hub.verify_release_attestation(version):
+            messages.append(
+                f"Sigstore attestation verification failed for {version}"
+            )
+            return ReleaseResult(
+                exit_code = ExitCode.ERROR,
+                messages  = tuple(messages),
+                stage     = Stage.PUBLISH,
+                state     = state
+            )
+
+        published_at = (
+            self._now()
+                .isoformat()
+                .replace("+00:00", "Z")
+        )
+        messages.append(f"published immutable release {version}: {published_url}")
+        state = state.advance(
+            Stage.PUBLISH,
+            now       = self._now(),
+            published = True,
+            verified_attestation = True
+        )
+        state.write(state_path)
+
+        # ROLLOVER
+        rollover = rollover_milestones(
+            checkout     = self.checkout,
+            closing_text = closing_desc.text,
+            hub          = self.hub,
+            on_step      = _persist_rollover,
+            opening_text = opening_desc.text,
+            pages_run_id = state.site_run_id,
+            published_at = published_at,
+            released     = released,
+            rollover     = state.rollover,
+            shell        = self.shell,
+            successor    = successor,
+            total_bytes  =
+                sum(asset.size for asset in manifest.assets)
+                + snapshot.compressed_bytes
+        )
+        state = state.advance(
+            Stage.DONE,
+            now      = self._now(),
+            rollover = rollover
+        )
+        state.write(state_path)
+        bump_detail = (
+            f"PR {rollover.bumped_pr_url}"
+            if rollover.bumped_pr_url
+            else rollover.bumped_version
+        )
+        messages.append(
+            f"rolled over milestone {released.title} -> {successor} "
+            f"(bumped to {rollover.bumped_version}; {bump_detail})"
+        )
+
+        return ReleaseResult(
+            exit_code = ExitCode.OK,
+            messages  = tuple(messages),
+            stage     = Stage.DONE,
+            state     = state
+        )
+
+
+def _live_packed_records() -> Mapping[Tar, Packed]:
+    """
+    Computes live `Tar -> Packed` fingerprints from `data/` against the
+    shipped station catalog for `snapshot.unmatched()` during preflight.
+    """
+    from tidemark.sources.gauges.catalog import Catalog
+    from tidemark.tooling.cli.pack       import records
+
+    return records(Catalog.shipped())

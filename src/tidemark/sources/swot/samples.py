@@ -27,7 +27,6 @@ from pyarrow.parquet    import read_metadata
 from pydantic           import BaseModel, Field, JsonValue
 from pydantic_core      import from_json
 from random             import Random
-from tempfile           import TemporaryDirectory
 from typing             import ClassVar, Self
 
 from tidemark.analysis.geodesy.coast        import Coastline
@@ -893,12 +892,11 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         drawing : Random
     ) -> dict[Restaged, bool]:
         """
-        Stages again on `cores` `count` parts of each fetch, drawn through
-        `drawing` from the parts its directory holds, those `checked` leaves
-        out ahead of the rest, into a temporary folder, as `update` stages
-        each, and compares each with the samples file the folder keeps for
-        it, so a change to what the samples are read with that `sampling`
-        does not record reads as a part that differs.
+        Stages again in memory on `cores` `count` parts of each fetch,
+        drawn through `drawing` from the parts its directory holds, those
+        `checked` leaves out ahead of the rest, batching all fetches
+        together in one pool pass and comparing each in-memory frame with
+        the Parquet file the folder keeps for it via `.equals()`.
 
         Returns:
             Whether the kept file of each part drawn is there, records its
@@ -906,37 +904,41 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             in the order the fetches and the draws name them.
         """
         sampling = sha256(self.sampling.manifest.encode()).hexdigest()
-        alike    = {}
+        planned: list[tuple[Parts, Path, Restaged, dict[str, str]]] = []
 
-        with TemporaryDirectory(prefix="tidemark-samples.") as folder:
-            for fetch in self.fetches:
-                stamps = fetch.stamps
-                parts  = {
-                    path: Restaged(name=path.name, sampling=sampling, stamp=stamp)
-                    for path, stamp in sorted(stamps.items())
-                }
-                # The sort is stable, so each group keeps the order it was drawn in.
-                drawn = sorted(
-                    drawing.sample(list(parts), len(parts)),
-                    key = lambda path: parts[path] in checked
-                )[:count]
-                staged = [Path(folder, self.table(path).name) for path in drawn]
-                list(
-                    cores.map(
-                        fetch.staged,
-                        repeat(self.coastline),
-                        drawn,
-                        map(stamps.get, drawn),
-                        staged
-                    )
-                )
-                alike |= {
-                    parts[path]: self.holds(path, stamps[path])
-                    and read_parquet(self.table(path)).equals(read_parquet(again))
-                    for path, again in zip(drawn, staged, strict=True)
-                }
+        for fetch in self.fetches:
+            stamps = fetch.stamps
+            parts  = {
+                path: Restaged(name=path.name, sampling=sampling, stamp=stamp)
+                for path, stamp in sorted(stamps.items())
+            }
+            # The sort is stable, so each group keeps the order it was drawn in.
+            drawn = sorted(
+                drawing.sample(list(parts), len(parts)),
+                key = lambda path: parts[path] in checked
+            )[:count]
+            planned.extend(
+                (fetch, path, parts[path], stamps[path]) for path in drawn
+            )
 
-        return alike
+        if not planned:
+            return {}
+
+        frames = list(
+            cores.map(
+                _restage_part,
+                repeat(self.coastline),
+                (fetch for fetch, _, _, _ in planned),
+                (path for _, path, _, _ in planned)
+            )
+        )
+
+        return {
+            part:
+                self.holds(path, stamp)
+                and read_parquet(self.table(path)).equals(frame)
+            for (_, path, part, stamp), frame in zip(planned, frames, strict=True)
+        }
 
     @staticmethod
     def sufficient(config: PipelineConfig, usable: LazyFrame) -> LazyFrame:
@@ -1144,3 +1146,11 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 )
                 .sort(KEY, "cycle_number", "band")
         )
+
+
+def _restage_part(coastline: Coastline, fetch: Parts, path: Path) -> DataFrame:
+    """
+    Reads and validates one SWOT part's samples in memory against
+    `coastline` for `Samples.restaged`, avoiding temporary Parquet writes.
+    """
+    return SampleSchema.validate(coastline.measured(fetch.read(path)))

@@ -124,6 +124,7 @@ locked = true
 [tools]
 "aqua:jqlang/jq"              = "1.8.2"
 "aqua:lycheeverse/lychee"     = "0.24.2"
+"aqua:oras-project/oras"      = "1.5.0"
 "aqua:suzuki-shunsuke/pinact" = "5.0.2"
 bun                           = "1.4.4"
 gh                            = "2.104.0"

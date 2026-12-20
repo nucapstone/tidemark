@@ -4,6 +4,7 @@
 # MISE outputs     = ["checks.json"]
 # MISE quiet       = true
 # MISE sources     = [
+# MISE     "options.json",
 # MISE     "repo/.github/**/*",
 # MISE     "repo/.mise/**/*",
 # MISE     "repo/data/**/manifest.json",
@@ -13,7 +14,7 @@
 # MISE     "repo/docs/pages/figures/*.svg",
 # MISE     "repo/pyproject.toml",
 # MISE     "repo/src/**/*",
-# MISE     "seeded"
+# MISE     "seeded.json"
 # MISE ]
 """
 Brings the samples table up to date inside a replay's clone and runs each

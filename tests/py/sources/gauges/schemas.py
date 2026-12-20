@@ -39,7 +39,7 @@ from earthaccess.auth    import netrc_path
 from inspect             import getmembers, isclass
 from pathlib             import Path
 from pydantic            import BaseModel, ValidationError
-from pytest              import MonkeyPatch, Subtests, approx, mark, param, raises
+from pytest              import MonkeyPatch, Subtests, approx, fail, mark, param, raises
 from requests            import ConnectTimeout, ConnectionError as Unreachable, HTTPError, PreparedRequest, ReadTimeout
 from requests            import RequestException
 from requests.exceptions import ChunkedEncodingError, SSLError
@@ -387,6 +387,31 @@ def test_a_coops_inventory_listing_no_stretch_is_asked_again(
     assert CoopsInventory.from_station("8419317").newest == utc(2025, 3, 31, 23, 54)
     assert len(waited) == 1
     assert 0 <= waited[0] <= 1
+
+
+@mark.parametrize("waited", [0.1], indirect=True)
+def test_each_inventory_retry_reaches_the_instant_the_host_reopens(
+    answering   : Answering,
+    monkeypatch : MonkeyPatch,
+    waited      : list[float]
+):
+    """
+    Asserts that each simulated sleep reaches the host's deadline. Adding
+    the three waits together before adding the start time leaves the clock
+    just short of 6.7 seconds, so the condition would wait forever.
+    """
+    delays = iter((1.0, 2.0, 3.6))
+    pace   = Pace.of(urlsplit(CoopsInventory.service).netloc)
+    monkeypatch.setattr(wait.random, "uniform", lambda low, high: next(delays))
+    monkeypatch.setattr(pace.turn, "wait", lambda delay: fail(f"still waiting {delay}"))
+    answering(
+        CoopsInventory,
+        *[coops_inventory()] * 3,
+        coops_inventory((VERIFIED, "2025-03-01 00:00", "2025-03-31 23:54"))
+    )
+
+    assert CoopsInventory.from_station("8419317").newest == utc(2025, 3, 31, 23, 54)
+    assert waited == approx([1, 2, 3.6])
 
 
 def test_a_coops_inventory_reads_every_stretch_its_envelope_lists(answering: Answering):
