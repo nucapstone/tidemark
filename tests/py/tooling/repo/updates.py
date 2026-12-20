@@ -66,8 +66,7 @@ OPEN = Pull.model_validate(
     }
 )
 ROLL = [
-    "mise", "run", "--yes", "gha:roll",
-    "--", "--closing=shipped.md", "--opening=next.md"
+    "mise", "run", "release", "--", "--closing=shipped.md", "--opening=next.md"
 ]
 NEW   = Pull(headRefName=BRANCH, number=413, url="https://github.com/o/r/pull/413")
 RERUN = "tidemark update --issue 455"
@@ -356,6 +355,7 @@ def updating(
             closing  = "shipped.md",
             hub      = hub or Recorded(pull=pull),
             issue    = 455,
+            journal  = fields.pop("journal", tmp_path / "release" / "journal.json"),
             logins   = fields.pop("logins", (Held,)),
             opening  = "next.md",
             progress = tmp_path / "update" / "progress.json",
@@ -1561,4 +1561,27 @@ def test_the_roll_names_only_the_descriptions_given(
         **fields
     )
 
-    assert update.roll == ["mise", "run", "--yes", "gha:roll", "--", *words]
+    assert update.roll == ["mise", "run", "release", "--", *words]
+
+
+def test_update_persists_failures_held_and_skipped_in_shared_journal_across_commits(
+    updating: Updating
+):
+    """
+    Asserts `tidemark update` persists failed fetches, held packs, and
+    skipped rebuilds atomically in `journal.json` even when `progress.json`
+    is unlinked after a run, and resolves them once a clean update
+    completes.
+    """
+    from tidemark.tooling.release.state import Journal
+
+    partial, _ = updating(failing={FETCH[0]})
+    partial.report()
+
+    recorded = Journal.read(partial.journal)
+    assert any(entry.kind == "failed_fetch" for entry in recorded.unresolved)
+    assert any(entry.kind == "held_pack" for entry in recorded.unresolved)
+
+    clean, _ = updating(journal=partial.journal)
+    clean.report()
+    assert Journal.read(partial.journal).unresolved == ()

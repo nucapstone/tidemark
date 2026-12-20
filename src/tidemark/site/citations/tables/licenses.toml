@@ -1,6 +1,6 @@
 [licenses.MIT]
 asks           = "Each copy or substantial portion of the code keeps its copyright notice and the permission notice in `LICENSE.md`."
-assets         = ["NOTICE.md", "site.tar"]
+assets         = ["NOTICE.md", "site.tar", "snapshot.json", "talk-*.webm"]
 files          = [
     "docs/.vitepress/lib/config/**/*.ts",
     "docs/.vitepress/lib/glossary/**/*.ts",

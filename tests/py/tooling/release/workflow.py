@@ -1,0 +1,700 @@
+"""
+Tests `tidemark.tooling.release.workflow`, covering the complete resumable
+state machine (`INIT -> PREFLIGHT -> STAGE -> PROVE -> REVIEW -> ATTACH
+-> PUBLISH -> ROLLOVER -> DONE`), overlapped stages, explicit `REVIEW`
+and `PUBLISH` checkpoints (including `--yes` never publishing), all
+deterministic exit codes (`0`, `1`, `2`, `10`, `11`, `12`, `75`), and
+post-publish resume.
+"""
+
+from collections.abc      import Mapping, Sequence
+from common.release_stubs import StubHub, StubShell, make_snapshot
+from datetime             import UTC, datetime
+from packaging.version    import Version
+from pathlib              import Path
+from subprocess           import CompletedProcess
+
+from tidemark.sources.storage.oci      import OciLayout, SnapshotManifest
+from tidemark.sources.storage.releases import Milestone
+from tidemark.sources.storage.store    import Fingerprint
+from tidemark.tooling.release.hub      import (
+    DraftAsset, DraftRelease, JobInfo, MilestoneItem, ReleaseShell,
+    WorkflowRunInfo
+)
+from tidemark.tooling.release.state    import ExitCode, ReleaseState, Stage
+from tidemark.tooling.release.workflow import ReleaseOptions, ReleaseWorkflow
+from tidemark.tooling.repo.replays     import Check
+
+NOW  = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+HEAD = "a" * 40
+TREE = "b" * 40
+
+
+class StubPuller:
+
+    def verify_public(self, reference: str, *, registry: str, repository: str) -> str:
+        return reference
+
+
+class WorkflowHub(StubHub):
+    """
+    Stateful in-memory `ReleaseHub` supporting full end-to-end state-machine
+    tests without subprocess mocking.
+    """
+
+    def __init__(self, *, attest_ok: bool = True, published: bool = False):
+        self.attest_ok  = attest_ok
+        self.milestones = [Milestone(description=None, number=10, title="2.0")]
+        self.draft_assets: dict[str, DraftAsset] = {}
+        self.published = published
+        self.open_list = [
+            MilestoneItem(
+                milestone_number = None,
+                node_id          = "I_701",
+                number           = 701,
+                title            = "Next work"
+            )
+        ]
+        self.merged_list = [
+            MilestoneItem(
+                is_pr   = True,
+                merged  = True,
+                node_id = "PR_700",
+                number  = 700,
+                title   = "[700] Ship feature"
+            )
+        ]
+        self.pages_jobs = [
+            JobInfo(
+                conclusion = "success",
+                id         = 1,
+                name       = "🪸 Build",
+                status     = "completed"
+            )
+        ]
+        self.ci_status     = ("completed", "success")
+        self.publish_calls = 0
+        self.closed_milestones: list[int] = []
+
+    def close_milestone(self, number: int, *, description: str):
+        self.closed_milestones.append(number)
+
+    def create_milestone(self, title: str, *, description: str) -> Milestone:
+        created = Milestone(description=description, number=11, title=title)
+        self.milestones.append(created)
+        return created
+
+    def delete_asset(self, tag: str, *, name: str):
+        self.draft_assets.pop(name, None)
+
+    def download_artifact(self, run_id: int, *, into: Path, name: str) -> Path:
+        into.mkdir(exist_ok=True, parents=True)
+        (into / "artifact.tar").write_bytes(b"hermetic-site-tar")
+        return into
+
+    def merged_milestone_items(self, milestone_number: int) -> list[MilestoneItem]:
+        return list(self.merged_list)
+
+    def open_items(self) -> list[MilestoneItem]:
+        return list(self.open_list)
+
+    def open_milestones(self) -> list[Milestone]:
+        return list(self.milestones)
+
+    def publish_release(self, tag: str, target_commit: str) -> str:
+        self.publish_calls += 1
+        self.published      = True
+        return f"https://example.invalid/releases/tag/{tag}"
+
+    def releases_for(self, tag: str) -> list[DraftRelease]:
+        return [
+            DraftRelease(
+                assets       = tuple(self.draft_assets.values()),
+                draft        = not self.published,
+                html_url     = f"https://example.invalid/releases/{tag}",
+                published_at = "2026-12-20T12:00:00Z" if self.published else None,
+                tag_name     = tag
+            )
+        ]
+
+    def run_artifacts(self, run_id: int) -> list[str]:
+        return ["github-pages"]
+
+    def run_jobs(self, run_id: int) -> list[JobInfo]:
+        return list(self.pages_jobs)
+
+    def upload_asset(self, tag: str, *, path: Path):
+        self.draft_assets[path.name] = DraftAsset(
+            digest = f"sha256:{Fingerprint.digest(path)}",
+            name   = path.name,
+            size   = path.stat().st_size,
+            state  = "uploaded"
+        )
+
+    def verify_release_attestation(self, tag: str) -> bool:
+        return self.attest_ok
+
+    def workflow_runs_for_commit(self, head: str) -> list[WorkflowRunInfo]:
+        return [
+            WorkflowRunInfo(
+                conclusion = "success",
+                head_sha   = head,
+                id         = 11,
+                path       = ".github/workflows/draft.yml",
+                status     = "completed",
+                workflow   = "🌊 Draft"
+            ),
+            WorkflowRunInfo(
+                head_sha = head,
+                id       = 12,
+                path     = ".github/workflows/pages.yml",
+                status   = "in_progress",
+                workflow = "🌊 Pages"
+            )
+        ]
+
+    def workflow_runs_for_tree(
+        self,
+        workflow_file : str,
+        *,
+        tree          : str,
+        branch        : str = "main"
+    ) -> list[WorkflowRunInfo]:
+        return [
+            WorkflowRunInfo(
+                conclusion = self.ci_status[1],
+                id         = 10,
+                path       = f".github/workflows/{workflow_file}",
+                status     = self.ci_status[0],
+                tree_id    = tree,
+                workflow   = "🌊 CI"
+            )
+        ]
+
+
+class WorkflowShell(StubShell):
+    """
+    Stateful in-memory `ReleaseShell` simulating git, oras, and uv version.
+    """
+
+    def __init__(self, checkout: Path, *, head: str = HEAD, main: str = HEAD):
+        self.checkout = checkout
+        self.head     = head
+        self.main     = main
+        self.tree     = TREE
+        self.dirty    = False
+        self.oras_calls: list[str] = []
+
+    def git(self, *arguments: str, cwd: Path | None = None) -> str:
+
+        if arguments[:2] == ("rev-parse", "origin/main"):
+            return self.main
+        if arguments[:2] == ("rev-parse", "HEAD"):
+            return self.head
+        if (
+            len(arguments)   == 2
+            and arguments[0] == "rev-parse"
+            and arguments[1].endswith("^{tree}")
+        ):
+            return self.tree
+        if arguments[:2] == ("status", "--porcelain"):
+            return " M pyproject.toml\n" if self.dirty else ""
+        if arguments[0] == "commit":
+            self.dirty = False
+            self.head  = "c" * 40
+            self.main  = "c" * 40
+        return ""
+
+    def oras_copy(self, *, destination: str, digest: str, layout: Path) -> str:
+        self.oras_calls.append(destination)
+        return "pushed"
+
+    def run(
+        self,
+        argv  : Sequence[str],
+        *,
+        check : bool        = False,
+        cwd   : Path | None = None,
+        env   : Mapping[str, str] | None = None
+    ) -> CompletedProcess[str]:
+
+        if list(argv[:2]) == ["uv", "version"]:
+            (self.checkout / "pyproject.toml").write_text(
+                f'[project]\nversion = "{argv[2]}"\n',
+                encoding = "utf-8"
+            )
+            self.dirty = True
+        return CompletedProcess(list(argv), 0, "ok\n", "")
+
+
+def _passing_prover(
+    checkout     : Path,
+    *,
+    checked_keys : Sequence[str],
+    shell        : ReleaseShell
+) -> tuple[list[Check], list[str], list[str]]:
+    return ([Check(command="unified", lines=[], passed=True)], [], [])
+
+
+def _passing_replay(checkout: Path, shell: ReleaseShell, staging: Path) -> Check:
+    return Check(
+        command = "tidemark replay --from staging --check",
+        lines   = [],
+        passed  = True
+    )
+
+
+def _setup_env(tmp_path: Path) -> tuple[Path, OciLayout, SnapshotManifest]:
+    checkout = tmp_path / "repo"
+    (checkout / ".github").mkdir(parents=True)
+    (checkout / ".mise").mkdir()
+    (checkout / "docs").mkdir()
+    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
+    (checkout / ".mise/mise.lock").write_text("m\n")
+    (checkout / "docs/bun.lock").write_text("b\n")
+    (checkout / "uv.lock").write_text("u\n")
+    (checkout / ".github/release.yml").write_text(
+        "changelog:\n"
+        "  categories:\n"
+        "    - title: '⛵ Tooling'\n"
+        "      labels: ['tooling']\n"
+    )
+    layout, snapshot = make_snapshot(tmp_path)
+    return checkout, layout, snapshot
+
+
+def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: Path):
+    """
+    Walks the state machine through `REVIEW` (exit 11), `--yes` stopping at
+    `PUBLISH` (exit 11 — `--yes` alone NEVER publishes!), and `--publish`
+    completing `PUBLISH -> ROLLOVER -> DONE` (exit 0) with Sigstore
+    verification and `.dev0` rollover.
+    """
+    checkout, layout, snapshot = _setup_env(tmp_path)
+    hub        = WorkflowHub()
+    shell      = WorkflowShell(checkout)
+    cache_root = tmp_path / "release-cache"
+
+    # Dry-run exits 75 (WAITING) without mutating GitHub or GHCR.
+    dry = ReleaseWorkflow(
+        cache_root    = cache_root,
+        checkout      = checkout,
+        hub           = hub,
+        journal_path  = tmp_path / "journal.json",
+        layout        = layout,
+        now_factory   = lambda: NOW,
+        options       = ReleaseOptions(dry_run=True),
+        packs_dir     = tmp_path / "packs",
+        prover        = _passing_prover,
+        puller        = StubPuller(),
+        replay_runner = _passing_replay,
+        shell         = shell,
+        snapshot      = snapshot
+    ).run()
+    assert dry.exit_code is ExitCode.WAITING
+    assert shell.oras_calls == []
+    assert hub.publish_calls == 0
+
+    # First real run pauses at REVIEW checkpoint (exit 11).
+    review = ReleaseWorkflow(
+        cache_root    = cache_root,
+        checkout      = checkout,
+        hub           = hub,
+        journal_path  = tmp_path / "journal.json",
+        layout        = layout,
+        now_factory   = lambda: NOW,
+        options       = ReleaseOptions(),
+        packs_dir     = tmp_path / "packs",
+        prover        = _passing_prover,
+        puller        = StubPuller(),
+        replay_runner = _passing_replay,
+        shell         = shell,
+        snapshot      = snapshot
+    ).run()
+    assert review.exit_code is ExitCode.CHECKPOINT
+    assert review.stage is Stage.REVIEW
+    assert len(shell.oras_calls) == 1
+
+    # Running with --yes (without --publish) approves notes & attaches,
+    # then MUST stop at PUBLISH checkpoint (exit 11)!
+    yes_only = ReleaseWorkflow(
+        cache_root    = cache_root,
+        checkout      = checkout,
+        hub           = hub,
+        journal_path  = tmp_path / "journal.json",
+        layout        = layout,
+        now_factory   = lambda: NOW,
+        options       = ReleaseOptions(yes=True),
+        packs_dir     = tmp_path / "packs",
+        prover        = _passing_prover,
+        puller        = StubPuller(),
+        replay_runner = _passing_replay,
+        shell         = shell,
+        snapshot      = snapshot
+    ).run()
+    assert yes_only.exit_code is ExitCode.CHECKPOINT
+    assert yes_only.stage is Stage.PUBLISH
+    assert hub.publish_calls == 0
+    assert {"NOTICE.md", "site.tar", "snapshot.json"} <= set(hub.draft_assets)
+
+    # Passing --publish crosses PUBLISH, verifies Sigstore, rolls over -> DONE (0).
+    done = ReleaseWorkflow(
+        cache_root    = cache_root,
+        checkout      = checkout,
+        hub           = hub,
+        journal_path  = tmp_path / "journal.json",
+        layout        = layout,
+        now_factory   = lambda: NOW,
+        options       = ReleaseOptions(approve_notes=True, publish=True),
+        packs_dir     = tmp_path / "packs",
+        prover        = _passing_prover,
+        puller        = StubPuller(),
+        replay_runner = _passing_replay,
+        shell         = shell,
+        snapshot      = snapshot
+    ).run()
+    assert done.exit_code is ExitCode.OK
+    assert done.stage is Stage.DONE
+    assert done.state is not None
+    assert done.state.published is True
+    assert done.state.verified_attestation is True
+    assert done.state.rollover.bumped_version == "2.1.0.dev0"
+    assert done.state.rollover.milestone_closed is True
+    assert hub.publish_calls == 1
+    assert hub.closed_milestones == [10]
+
+
+def test_workflow_exit_codes_for_usage_blocked_drifted_waiting_and_error(
+    tmp_path: Path
+):
+    """
+    Verifies deterministic exit codes `2` (usage), `10` (blocked), `12`
+    (drifted head), `75` (`--no-wait`), `1` (Sigstore attestation failure),
+    and post-publish rollover resume.
+    """
+    checkout, layout, snapshot = _setup_env(tmp_path)
+    hub        = WorkflowHub()
+    shell      = WorkflowShell(checkout)
+    cache_root = tmp_path / "release-cache"
+
+    # ExitCode.USAGE (2) for non-increasing --next
+    bad_next = ReleaseWorkflow(
+        cache_root = cache_root,
+        checkout   = checkout,
+        hub        = hub,
+        options    = ReleaseOptions(successor=Version("1.0")),
+        shell      = shell
+    ).run()
+    assert bad_next.exit_code is ExitCode.USAGE
+
+    # ExitCode.BLOCKED (10) when no open milestones
+    empty_hub            = WorkflowHub()
+    empty_hub.milestones = []
+    no_ms                = ReleaseWorkflow(
+        cache_root = cache_root,
+        checkout   = checkout,
+        hub        = empty_hub,
+        options    = ReleaseOptions(),
+        shell      = shell
+    ).run()
+    assert no_ms.exit_code is ExitCode.BLOCKED
+
+    # ExitCode.WAITING (75) under --no-wait when CI is in progress
+    wait_hub           = WorkflowHub()
+    wait_hub.ci_status = ("in_progress", None)
+    waiting            = ReleaseWorkflow(
+        cache_root   = cache_root,
+        checkout     = checkout,
+        hub          = wait_hub,
+        journal_path = tmp_path / "journal.json",
+        layout       = layout,
+        options      = ReleaseOptions(no_wait=True),
+        packs_dir    = tmp_path / "packs",
+        shell        = shell,
+        snapshot     = snapshot
+    ).run()
+    assert waiting.exit_code is ExitCode.WAITING
+
+    # ExitCode.DRIFTED (12) when origin/main moved away from pinned state.head
+    ReleaseState(
+        head       = "1" * 40,
+        stage      = Stage.REVIEW,
+        tree       = TREE,
+        updated_at = NOW,
+        version    = "2.0.0"
+    ).write(ReleaseState.directory("2.0.0", root=cache_root) / "state.json")
+    drifted = ReleaseWorkflow(
+        cache_root = cache_root,
+        checkout   = checkout,
+        hub        = hub,
+        options    = ReleaseOptions(),
+        shell      = shell
+    ).run()
+    assert drifted.exit_code is ExitCode.DRIFTED
+
+    # ExitCode.ERROR (1) when Sigstore attestation verification fails
+    err_res = ReleaseWorkflow(
+        cache_root    = tmp_path / "err-cache",
+        checkout      = checkout,
+        hub           = WorkflowHub(attest_ok=False),
+        journal_path  = tmp_path / "journal.json",
+        layout        = layout,
+        now_factory   = lambda: NOW,
+        options       = ReleaseOptions(approve_notes=True, publish=True),
+        packs_dir     = tmp_path / "packs",
+        prover        = _passing_prover,
+        puller        = StubPuller(),
+        replay_runner = _passing_replay,
+        shell         = WorkflowShell(checkout),
+        snapshot      = snapshot
+    ).run()
+    assert err_res.exit_code is ExitCode.ERROR
+
+    # Resuming an already-published release jumps cleanly into ROLLOVER -> DONE
+    pub_res = ReleaseWorkflow(
+        cache_root   = tmp_path / "pub-cache",
+        checkout     = checkout,
+        hub          = WorkflowHub(published=True),
+        journal_path = tmp_path / "journal.json",
+        layout       = layout,
+        now_factory  = lambda: NOW,
+        options      = ReleaseOptions(),
+        packs_dir    = tmp_path / "packs",
+        shell        = WorkflowShell(checkout),
+        snapshot     = snapshot
+    ).run()
+    assert pub_res.exit_code is ExitCode.OK
+    assert pub_res.stage is Stage.DONE
+
+
+def test_workflow_interactive_prompts_drift_and_failure_branches(tmp_path: Path):
+    """
+    Covers interactive `REVIEW` and `PUBLISH` prompts, `--defer-open`,
+    `--drop-asset`, `--adopt-asset`, dry-run on published release, stage
+    waiting/error, proof failure, refused notes, and drift before `ATTACH`
+    and `PUBLISH`.
+    """
+    checkout, layout, snapshot = _setup_env(tmp_path)
+
+    # Interactive prompts approve both REVIEW and PUBLISH -> DONE (0)
+    answers: list[str] = []
+
+    def interactive_yes(question: str, *, default: bool) -> bool:
+        answers.append(question)
+        return True
+
+    hub = WorkflowHub()
+    hub.draft_assets["stale.bin"] = DraftAsset(name="stale.bin", size=5)
+    res = ReleaseWorkflow(
+        cache_root   = tmp_path / "interactive-cache",
+        checkout     = checkout,
+        hub          = hub,
+        journal_path = tmp_path / "journal.json",
+        layout       = layout,
+        now_factory  = lambda: NOW,
+        options      = ReleaseOptions(
+            adopted_assets = (),
+            defer_open     = True,
+            drop_assets    = ("stale.bin",)
+        ),
+        packs_dir     = tmp_path / "packs",
+        prompt        = interactive_yes,
+        prover        = _passing_prover,
+        puller        = StubPuller(),
+        replay_runner = _passing_replay,
+        shell         = WorkflowShell(checkout),
+        snapshot      = snapshot
+    ).run()
+    assert res.exit_code is ExitCode.OK
+    assert len(answers) == 2
+
+    # Reset pyproject.toml back to 2.0.0 after rollover bumped it to 2.1.0.dev0.
+    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
+
+    # Dry-run on already-published release exits WAITING (75)
+    pub_dry = ReleaseWorkflow(
+        cache_root   = tmp_path / "pub-dry",
+        checkout     = checkout,
+        hub          = WorkflowHub(published=True),
+        journal_path = tmp_path / "journal.json",
+        layout       = layout,
+        options      = ReleaseOptions(dry_run=True),
+        packs_dir    = tmp_path / "packs",
+        shell        = WorkflowShell(checkout),
+        snapshot     = snapshot
+    ).run()
+    assert pub_dry.exit_code is ExitCode.WAITING
+
+    # Stage waiting (Pages build still running under --no-wait) -> WAITING (75)
+    stage_wait_hub            = WorkflowHub()
+    stage_wait_hub.pages_jobs = [JobInfo(id=1, name="🪸 Build", status="in_progress")]
+    stage_wait                = ReleaseWorkflow(
+        cache_root   = tmp_path / "stage-wait",
+        checkout     = checkout,
+        hub          = stage_wait_hub,
+        journal_path = tmp_path / "journal.json",
+        layout       = layout,
+        options      = ReleaseOptions(no_wait=True),
+        packs_dir    = tmp_path / "packs",
+        shell        = WorkflowShell(checkout),
+        snapshot     = snapshot
+    ).run()
+    assert stage_wait.exit_code is ExitCode.WAITING
+
+    # Stage AttachmentError (e.g. oras push raises RuntimeError) -> BLOCKED (10)
+    class FailingPushShell(WorkflowShell):
+
+        def oras_copy(self, *, destination: str, digest: str, layout: Path) -> str:
+            raise RuntimeError("ghcr push denied")
+
+    push_fail = ReleaseWorkflow(
+        cache_root    = tmp_path / "push-fail",
+        checkout      = checkout,
+        hub           = WorkflowHub(),
+        journal_path  = tmp_path / "journal.json",
+        layout        = layout,
+        now_factory   = lambda: NOW,
+        options       = ReleaseOptions(adopted_assets=("talk-2.0.webm",)),
+        packs_dir     = tmp_path / "packs",
+        prover        = _passing_prover,
+        puller        = StubPuller(),
+        replay_runner = _passing_replay,
+        shell         = FailingPushShell(checkout),
+        snapshot      = snapshot
+    ).run()
+    assert push_fail.exit_code is ExitCode.BLOCKED and push_fail.stage is Stage.STAGE
+
+    # Attach error (unrecognized asset introduced after preflight) -> BLOCKED (10)
+    class LateRogueHub(WorkflowHub):
+
+        def __init__(self):
+            super().__init__()
+            self._checked = 0
+
+        def upload_asset(self, tag: str, *, path: Path):
+            from tidemark.tooling.release.attach import AttachmentError
+            raise AttachmentError("draft upload refused")
+
+    attach_fail = ReleaseWorkflow(
+        cache_root    = tmp_path / "attach-fail",
+        checkout      = checkout,
+        hub           = LateRogueHub(),
+        journal_path  = tmp_path / "journal.json",
+        layout        = layout,
+        now_factory   = lambda: NOW,
+        options       = ReleaseOptions(approve_notes=True),
+        packs_dir     = tmp_path / "packs",
+        prover        = _passing_prover,
+        puller        = StubPuller(),
+        replay_runner = _passing_replay,
+        shell         = WorkflowShell(checkout),
+        snapshot      = snapshot
+    ).run()
+    assert attach_fail.exit_code is ExitCode.BLOCKED
+    assert attach_fail.stage is Stage.ATTACH
+
+    # Proof failure -> BLOCKED (10) at PROVE
+    bad_prove = ReleaseWorkflow(
+        cache_root   = tmp_path / "bad-prove",
+        checkout     = checkout,
+        hub          = WorkflowHub(),
+        journal_path = tmp_path / "journal.json",
+        layout       = layout,
+        now_factory  = lambda: NOW,
+        options      = ReleaseOptions(),
+        packs_dir    = tmp_path / "packs",
+        prover       = lambda co, *, checked_keys, shell: (
+            [Check(command="compare", lines=["drift"], passed=False)],
+            [],
+            []
+        ),
+        puller        = StubPuller(),
+        replay_runner = _passing_replay,
+        shell         = WorkflowShell(checkout),
+        snapshot      = snapshot
+    ).run()
+    assert bad_prove.exit_code is ExitCode.BLOCKED and bad_prove.stage is Stage.PROVE
+
+    # Refused notes (empty closing file) -> BLOCKED (10) at REVIEW
+    empty_closing = tmp_path / "empty-closing.md"
+    empty_closing.write_text("", encoding="utf-8")
+    bad_notes = ReleaseWorkflow(
+        cache_root    = tmp_path / "bad-notes",
+        checkout      = checkout,
+        hub           = WorkflowHub(),
+        journal_path  = tmp_path / "journal.json",
+        layout        = layout,
+        now_factory   = lambda: NOW,
+        options       = ReleaseOptions(approve_notes=True, closing=empty_closing),
+        packs_dir     = tmp_path / "packs",
+        prover        = _passing_prover,
+        puller        = StubPuller(),
+        replay_runner = _passing_replay,
+        shell         = WorkflowShell(checkout),
+        snapshot      = snapshot
+    ).run()
+    assert bad_notes.exit_code is ExitCode.BLOCKED and bad_notes.stage is Stage.REVIEW
+
+    # Head drift right before ATTACH -> DRIFTED (12)
+    class DriftingShell(WorkflowShell):
+
+        def __init__(self, checkout: Path):
+            super().__init__(checkout)
+            self.main_reads = 0
+
+        def git(self, *arguments: str, cwd: Path | None = None) -> str:
+
+            if arguments[:2] == ("rev-parse", "origin/main"):
+                self.main_reads += 1
+                return HEAD if self.main_reads == 1 else "d" * 40
+            return super().git(*arguments, cwd=cwd)
+
+    drifted_attach = ReleaseWorkflow(
+        cache_root    = tmp_path / "drift-attach",
+        checkout      = checkout,
+        hub           = WorkflowHub(),
+        journal_path  = tmp_path / "journal.json",
+        layout        = layout,
+        now_factory   = lambda: NOW,
+        options       = ReleaseOptions(approve_notes=True, publish=True),
+        packs_dir     = tmp_path / "packs",
+        prover        = _passing_prover,
+        puller        = StubPuller(),
+        replay_runner = _passing_replay,
+        shell         = DriftingShell(checkout),
+        snapshot      = snapshot
+    ).run()
+    assert drifted_attach.exit_code is ExitCode.DRIFTED
+    assert drifted_attach.stage is Stage.ATTACH
+
+    # Head drift right before PUBLISH -> DRIFTED (12)
+    class PublishDriftShell(WorkflowShell):
+
+        def __init__(self, checkout: Path):
+            super().__init__(checkout)
+            self.main_reads = 0
+
+        def git(self, *arguments: str, cwd: Path | None = None) -> str:
+
+            if arguments[:2] == ("rev-parse", "origin/main"):
+                self.main_reads += 1
+                return HEAD if self.main_reads <= 2 else "e" * 40
+            return super().git(*arguments, cwd=cwd)
+
+    drifted_publish = ReleaseWorkflow(
+        cache_root    = tmp_path / "drift-publish",
+        checkout      = checkout,
+        hub           = WorkflowHub(),
+        journal_path  = tmp_path / "journal.json",
+        layout        = layout,
+        now_factory   = lambda: NOW,
+        options       = ReleaseOptions(approve_notes=True, publish=True),
+        packs_dir     = tmp_path / "packs",
+        prover        = _passing_prover,
+        puller        = StubPuller(),
+        replay_runner = _passing_replay,
+        shell         = PublishDriftShell(checkout),
+        snapshot      = snapshot
+    ).run()
+    assert drifted_publish.exit_code is ExitCode.DRIFTED
+    assert drifted_publish.stage is Stage.PUBLISH

@@ -14,7 +14,6 @@ on:
       - .github/workflows/site.yml
       - .mise/config.toml
       - .mise/mise.lock
-      - .mise/tasks/gha/roll.py
       - .mise/tasks/site/**
       - docs/**
       - src/tidemark/site/identity/fonts/**
@@ -29,7 +28,7 @@ concurrency:
 jobs:
   build:
     name            : ${{ matrix.name }}
-    env             : { CACHES: bun, GH_TOKEN: "${{ github.token }}", TOOLS: &tools "aqua:jqlang/jq aqua:lycheeverse/lychee bun gh node" }
+    env             : { CACHES: bun, TOOLS: &tools "aqua:jqlang/jq aqua:lycheeverse/lychee bun gh node" }
     if              : &draft ${{ !github.event.pull_request.draft }}
     runs-on         : &runner ubuntu-26.04
     timeout-minutes : &timeout 15

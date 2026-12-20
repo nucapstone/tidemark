@@ -1,0 +1,47 @@
+Usage: tidemark release [OPTIONS]
+
+Runs the resumable, head-pinned release state machine under                     
+.cache/release/<version>/, advancing through INIT, PREFLIGHT, STAGE, PROVE,     
+REVIEW, ATTACH, PUBLISH, ROLLOVER, and DONE.                                    
+
+Exits with deterministic codes: 0 success, 1 error, 2 usage, 10 blocked, 11     
+checkpoint needed (REVIEW or PUBLISH), 12 drifted head, and 75 waiting          
+(--no-wait or --dry-run).
+
+╭─ Parameters ─────────────────────────────────────────────────────────────────╮
+│ --adopt-asset STR...  Adopt a licensed draft release asset into              │
+│                       manifest.json (repeatable).                            │
+│ --approve-notes       Approve the REVIEW checkpoint for milestone release    │
+│                       notes and carry-forward dispositions                   │
+│                       non-interactively. [default: False]                    │
+│ --closing PATH        File holding the released milestone's closing          │
+│                       description, replacing the drafted closing.md under    │
+│                       .cache/release/<version>/.                             │
+│ --defer-open          Defer open issues and pull requests in the released    │
+│                       milestone into the next milestone. [default: False]    │
+│ --drop-asset STR...   Remove an unrecognized asset from the draft release    │
+│                       before attaching verified assets (repeatable).         │
+│ --dry-run             Rehearse preflight, staging, and proof without         │
+│                       mutating GitHub, GHCR, or git; exits 75 when ready or  │
+│                       10 when blocked. [default: False]                      │
+│ --no-wait             Exit 75 immediately when 🌊 CI, 🌊 Draft, or 🌊 Pages  │
+│                       build is still in progress instead of waiting.         │
+│                       [default: False]                                       │
+│ --opening PATH        File holding the successor milestone's opening         │
+│                       description, replacing the drafted opening.md under    │
+│                       .cache/release/<version>/.                             │
+│ --publish             Explicitly cross the irreversible PUBLISH checkpoint   │
+│                       to lock the GitHub Immutable Release (--yes alone      │
+│                       never publishes). [default: False]                     │
+│ --reason STR...       Justification paired positionally with each --waive    │
+│                       <id> (repeatable).                                     │
+│ --next STR            Explicit successor milestone title (major.minor or     │
+│                       major.minor.patch) instead of the next minor           │
+│                       milestone.                                             │
+│ --waive STR...        Waive one carry-forward journal.json entry or open     │
+│                       milestone item ID, paired with --reason <text>         │
+│                       (repeatable).                                          │
+│ --yes                 Accept non-publish prompts automatically without       │
+│                       crossing PUBLISH (which always requires --publish or   │
+│                       interactive confirmation). [default: False]            │
+╰──────────────────────────────────────────────────────────────────────────────╯

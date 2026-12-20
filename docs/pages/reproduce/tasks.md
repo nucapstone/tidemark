@@ -61,13 +61,11 @@ The `gha:` group holds the GitHub-side plumbing and the lint over the workflows,
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise run gha:attach` | `gha:attach` | *Put the pinned files and the site on the draft release* |
 | `mise run gha:cut` | `gha:cut` | *Create, refresh, or deny the draft for the manifest's version* |
 | `mise run gha:lint` | `gha:lint` | *Lint the workflows and the composite action with `zizmor`, as annotations under GitHub Actions* |
 | `mise run gha:place` | `gha:place` | *Place each open issue and pull request without a milestone in the open one* |
 | `mise run gha:prune` | `gha:prune` | *Delete the Actions cache entries newer workflow runs replaced* |
 | `mise run gha:reuse` | `gha:reuse` | *Unpack each coverage report a run of the deployed tree attached* |
-| `mise run gha:roll` | `gha:roll` | *Publish the release main pins and roll the open work over* |
 | `mise run gha:summarize` | `gha:summarize` | *Write a workflow step summary and exit with its gate verdict* |
 | `mise run gha:sync:labels` | `gha:sync:labels` | *Sync the GitHub labels to the registry at `.github/settings.toml`* |
 | `mise run gha:sync:rulesets` | `gha:sync:rulesets` | *Apply the rulesets and the settings at `.github/settings.toml`* |
@@ -115,9 +113,10 @@ The `repo:` group holds the gates, the coverage total, and the version bump that
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
 | `mise vet` | `repo:audit` | *Audit the pins, the registries, the gates, and the task tree* |
-| `mise bump` | `repo:bump` | *Move the version to the next minor release* |
+| `mise bump` | `repo:bump` | *Move the version to the next development release or finalize the current release* |
 | `mise check` | `repo:check` | *Run the lints, the type check, and the tests a change reaches, the check before each commit, leaving the full suite to CI and `mise verify`* |
 | `mise merges` | `repo:merges` | *Report how a commit merges with each open pull request* |
+| `mise release` | `repo:release` | *Verify, stage, attach, publish, and roll over a release* |
 | `mise tally` | `repo:tally` | *Print the pooled coverage total the README badge reads* |
 | `mise verify` | `repo:verify` | *Run the full local CI sweep* |
 

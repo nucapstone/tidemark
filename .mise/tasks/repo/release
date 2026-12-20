@@ -1,0 +1,5 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE alias       = "release"
+#MISE description = "Verify, stage, attach, publish, and roll over a release"
+
+tidemark release "$@"

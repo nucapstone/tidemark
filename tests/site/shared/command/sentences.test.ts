@@ -108,9 +108,9 @@ describe('the blanks', () => {
 })
 
 describe('the tabs and the errands', () => {
-  const MAINTAINER = new Set(['tidemark replay', 'tidemark update'])
+  const MAINTAINER = new Set(['tidemark release', 'tidemark replay', 'tidemark update'])
 
-  it('reach every subcommand but `tidemark replay` and `tidemark update`, which only a maintainer runs, '
+  it('reach every subcommand but `tidemark release`, `tidemark replay`, and `tidemark update`, which only a maintainer runs, '
    + 'exactly once between them', () => {
     const reached = [...sentences.TABS, ...sentences.ANYTIME].map(tab => tab.subcommand)
     expect(reached.toSorted()).toStrictEqual(commands.SUBCOMMANDS.map(subcommand => subcommand.name)

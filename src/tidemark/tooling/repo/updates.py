@@ -30,6 +30,7 @@ from tidemark.sources.storage.oci            import SnapshotManifest
 from tidemark.sources.storage.releases       import Milestone, Pack, Rebuild, Release
 from tidemark.sources.storage.store          import Store
 from tidemark.sources.swot.origins           import Origins
+from tidemark.tooling.release.state          import Journal
 from tidemark.tooling.repo.exceptions        import Stopped
 from tidemark.tooling.repo.lifts             import concurrently
 
@@ -440,11 +441,15 @@ class Progress(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
 
     def write(self, path: Path):
         """
-        Writes the record to `path`, making the folder holding it where it
-        is missing.
+        Writes the record atomically to `path` via `Store.replacing`, making
+        the folder holding it where it is missing.
         """
         path.parent.mkdir(exist_ok=True, parents=True)
-        path.write_text(self.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        with Store.replacing(path) as partial:
+            partial.write_text(
+                self.model_dump_json(indent=2) + "\n",
+                encoding = "utf-8"
+            )
 
 
 class Update(BaseModel, extra="forbid", frozen=True):
@@ -486,7 +491,8 @@ class Update(BaseModel, extra="forbid", frozen=True):
 
     answer   : InstanceOf[Answer] | None = None
     closing  : Path | None               = None
-    hub      : Hub = Hub()
+    hub      : Hub  = Hub()
+    journal  : Path = Field(default_factory=Journal.default_path)
     logins   : tuple[type[Login], ...] = LOGINS
     opening  : Path | None             = None
     progress : Path = Field(
@@ -523,12 +529,12 @@ class Update(BaseModel, extra="forbid", frozen=True):
     @property
     def roll(self) -> list[str]:
         """
-        Writes the command rolling the release, over the two descriptions
+        Writes the command running `mise release`, over the two descriptions
         where they are given, which `--dry-run` turns into the checks the
-        roll runs, its plan, and nothing sent.
+        release state machine runs, its plan, and nothing sent.
         """
         return [
-            "mise", "run", "--yes", "gha:roll", "--",
+            "mise", "run", "release", "--",
             *(
                 f"--{option}={path}"
                 for option, path in (
@@ -976,6 +982,21 @@ class Update(BaseModel, extra="forbid", frozen=True):
 
         return Progress(commit=commit)
 
+    def record_journal(self, progress: Progress):
+        """
+        Persists failed fetches, held packs, and skipped rebuilds atomically
+        into `self.journal` via `Store.replacing` so carry-forward omissions
+        survive retries and commits and surface in `mise release`.
+        """
+        Journal.read(self.journal).merged(
+            commit   = progress.commit,
+            failures = tuple(
+                (stop.command, stop.problem) for stop in progress.failures
+            ),
+            held    = tuple(str(pack) for pack in progress.held),
+            skipped = tuple(str(rebuild) for rebuild in progress.skipped)
+        ).write(self.journal)
+
     def rendered(self, progress: Progress) -> Progress:
         """
         Renders the page regions drawn from the tables where any record
@@ -1015,13 +1036,17 @@ class Update(BaseModel, extra="forbid", frozen=True):
                 progress = self.resumed(progress, step, work)
 
             if changed := self.changed:
+                self.record_journal(progress)
                 return self.committed(changed, progress)
 
+            self.record_journal(progress)
             self.progress.unlink(missing_ok=True)
 
             if not progress.failures:
                 self.offered()
         except Stopped as stopped:
+            if progress is not None:
+                self.record_journal(progress)
             return (
                 progress.reported(stop=stopped.stop)
                 if progress

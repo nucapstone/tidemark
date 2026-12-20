@@ -1539,6 +1539,12 @@ class Release(BaseModel, extra="ignore", frozen=True):
     # GitHub takes a release file under 2 GiB.
     largest: ClassVar[int] = 2**31 - 1
 
+    media: ClassVar[str] = "talk-*.webm"
+    """
+    Glob pattern naming first-class non-pack talk video assets carried by a
+    release and declared in `licenses.toml`.
+    """
+
     notice: ClassVar[str] = "NOTICE.md"
     """
     The file a release carries every source's notice, every license, and
@@ -1550,6 +1556,11 @@ class Release(BaseModel, extra="ignore", frozen=True):
     """
     The file a release carries the site in, as the `🌊 Pages` workflow
     built it from the commit the release's tag is written at.
+    """
+
+    snapshot: ClassVar[str] = "snapshot.json"
+    """
+    The tracked OCI data snapshot manifest attached to each immutable release.
     """
 
     assets    : list[Asset]   = []

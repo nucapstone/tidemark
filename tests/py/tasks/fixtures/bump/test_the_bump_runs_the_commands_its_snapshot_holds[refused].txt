@@ -1,1 +1,1 @@
-uv version --bump minor --no-locked
+uv version --bump minor --bump dev=0 --no-locked

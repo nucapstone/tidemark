@@ -18,13 +18,11 @@ export const { built, scan, weighed } = await provenance(import.meta.url, sideba
  */
 export const listed = readingData(built.visuals)
 /**
- * A build at a commit whose version names a release `gha:roll` has not yet
- * published.
+ * A build at a commit whose `.dev0` version names an unreleased milestone.
  */
 export const DRAFTING = { ...built, published: false }
 /**
- * A build `gha:roll` runs once it has published the release the commit's
- * version names.
+ * A build at a finalized release commit whose version carries no `.devN` suffix.
  */
 export const PUBLISHED = { ...built, published: true }
 /**
