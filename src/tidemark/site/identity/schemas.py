@@ -171,6 +171,12 @@ class Emblem(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     under a dark color scheme, under the class the part paints in.
     """
 
+    gradient: str | None = None
+    """
+    The class a linear gradient fills where the emblem paints its stops
+    instead of flat fills, left unset for flat marks.
+    """
+
     @property
     def colors(self) -> list[str]:
         """
@@ -183,13 +189,22 @@ class Emblem(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         Writes the stylesheet the emblem's file opens on, filling each class
         with the hex `colors` holds for its fill, and with its dark fill's
-        under a dark color scheme where it takes one.
+        under a dark color scheme where it takes one. Where `gradient` names
+        a painted class, each entry in `fills` and `dark` colors a gradient
+        stop instead and that class fills from `#g`.
         """
+        prop        = "stop-color" if self.gradient else "fill"
         light, dark = (
-            "".join(f".{name}{{fill:{colors[fills[name]]}}}" for name in sorted(fills))
+            "".join(
+                f".{name}{{{prop}:{colors[fills[name]]}}}" for name in sorted(fills)
+            )
             for fills in (self.fills, self.dark)
         )
-        return light + (f"@media (prefers-color-scheme:dark){{{dark}}}" if dark else "")
+        return (
+            (f".{self.gradient}{{fill:url(#g)}}" if self.gradient else "")
+            + light
+            + (f"@media (prefers-color-scheme:dark){{{dark}}}" if dark else "")
+        )
 
 
 class Ink(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -1341,9 +1356,13 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             },
             emblems = {
                 "docs/assets/identity/logo.svg": Emblem(
-                    carries = "The monogram alone, its ink centered in the file",
-                    fills   = {"m": "toronto"},
-                    size    = Sizing(
+                    carries = "The t+m symbol alone, its ink centered in the file, "
+                    "washed diagonally from Toronto Deep into Toronto, and from "
+                    "Toronto Mid into Toronto Pale under a dark color scheme",
+                    dark     = {"s": "toronto-pale", "t": "toronto-mid"},
+                    fills    = {"s": "toronto", "t": "toronto-deep"},
+                    gradient = "m",
+                    size     = Sizing(
                         least = 14,
                         most  = 56,
                         shown = 22,
@@ -1405,7 +1424,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 ),
 
                 "docs/assets/identity/touch.svg": Emblem(
-                    carries = "The monogram alone in Cararra, centered on a square "
+                    carries = "The t+m symbol alone in Cararra, centered on a square "
                     "of Toronto that a phone rounds",
                     fills = {"k": "toronto", "m": "ground"},
                     size  = Sizing(
@@ -1420,7 +1439,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 ),
 
                 "docs/public/favicon.svg": Emblem(
-                    carries = "The monogram alone, centered in a square, in Toronto "
+                    carries = "The t+m symbol alone, centered in a square, in Toronto "
                     "Pale under a dark color scheme",
                     dark  = {"m": "toronto-pale"},
                     fills = {"m": "toronto"},

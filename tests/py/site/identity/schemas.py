@@ -419,7 +419,8 @@ def test_an_emblem_lists_each_color_its_fills_take_once():
     once and in alphabetical order, however many classes take one.
     """
     emblem = Emblem.model_validate(
-        LOGO | {"fills": {"g": "toronto-mid", "h": "toronto-mid", "m": "ground"}}
+        LOGO
+        | {"dark": {}, "fills": {"g": "toronto-mid", "h": "toronto-mid", "m": "ground"}}
     )
 
     assert emblem.colors == ["ground", "toronto-mid"]
@@ -477,6 +478,7 @@ def test_each_description_sits_on_its_own_field():
     assert "draws" in described["Emblem"]["carries"]
     assert "named as `Palette.colors`" in described["Emblem"]["fills"]
     assert "dark color scheme" in described["Emblem"]["dark"]
+    assert "linear gradient" in described["Emblem"]["gradient"]
     assert "appears" in described["Emblem"]["surface"]
     assert "sizes it" in described["Emblem"]["size"]
     assert "smallest" in described["Sizing"]["least"]
@@ -520,7 +522,7 @@ def test_each_emblem_resolves_its_fills_to_the_palette_hexes():
     Cararra on Toronto Night under a dark scheme.
     """
     assert Palette.shipped().carried == {
-        "docs/assets/identity/logo.svg"  : {"#5069ad"},
+        "docs/assets/identity/logo.svg"  : {"#37497b", "#5069ad", "#7c91c4", "#9babd3"},
         **dict.fromkeys(
             PANES,
             {"#1f2a4b", "#37497b", "#5069ad", "#7c91c4", "#9babd3", "#f2f1ee"}
@@ -735,7 +737,8 @@ def test_each_color_names_the_ink_that_reads_on_it(color: str, ink: str):
         param(
             "toronto-deep",
             [
-                "deep · light", "link · light", "toronto-shown · light", "tint · light",
+                "deep · light", "link · light", "toronto-shown · light",
+                "tint · light", "logo.svg",
                 *WORDS
             ],
             id = "translucent-over-a-role"

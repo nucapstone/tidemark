@@ -79,13 +79,16 @@
 
     "emblems": {
         "docs/assets/identity/logo.svg": {
-            "carries": "The monogram alone, its ink centered in the file",
+            "carries":
+                "The t+m symbol alone, its ink centered in the file, washed diagonally from Toronto Deep into Toronto, and from Toronto Mid into Toronto Pale under a dark color scheme",
+
+            "gradient": "m",
 
             "surface":
                 "The navigation bar of every page, where it stands for the site's name",
 
-            "dark"  : {},
-            "fills" : {"m": "toronto"},
+            "dark"  : {"s": "toronto-pale", "t": "toronto-mid"},
+            "fills" : {"s": "toronto", "t": "toronto-deep"},
 
             "size": {
                 "least" : 14,
@@ -99,8 +102,9 @@
             "carries":
                 "The name with the monogram as its m, the monogram on a fine horizon along the foot of its letters above the short dashes its light breaks into on the water, with pale glints among them",
 
-            "surface" : "The front page, the README, and the base preview card",
-            "dark"    : {},
+            "gradient" : null,
+            "surface"  : "The front page, the README, and the base preview card",
+            "dark"     : {},
 
             "fills": {
                 "g" : "toronto-pale",
@@ -120,7 +124,9 @@
 
         "docs/assets/identity/touch.svg": {
             "carries":
-                "The monogram alone in Cararra, centered on a square of Toronto that a phone rounds",
+                "The t+m symbol alone in Cararra, centered on a square of Toronto that a phone rounds",
+
+            "gradient": null,
 
             "surface":
                 "The home screen of a phone the site is added to and a browser's favorites, as the apple-touch-icon.png the build draws from it at 180 pixels",
@@ -140,7 +146,8 @@
             "carries":
                 "The word Check centered across a filled pane on the waterline every pane of Where to Start shares, above the short dashes its light breaks into",
 
-            "surface": "The README's Where to Start, linking its page",
+            "gradient" : null,
+            "surface"  : "The README's Where to Start, linking its page",
 
             "dark": {
                 "g" : "toronto-pale",
@@ -170,7 +177,8 @@
             "carries":
                 "The word Run centered across a filled pane on the waterline every pane of Where to Start shares, above the short dashes its light breaks into",
 
-            "surface": "The README's Where to Start, linking its page",
+            "gradient" : null,
+            "surface"  : "The README's Where to Start, linking its page",
 
             "dark": {
                 "g" : "toronto-pale",
@@ -200,7 +208,8 @@
             "carries":
                 "The word Understand centered across a filled pane on the waterline every pane of Where to Start shares, above the short dashes its light breaks into",
 
-            "surface": "The README's Where to Start, linking its page",
+            "gradient" : null,
+            "surface"  : "The README's Where to Start, linking its page",
 
             "dark": {
                 "g" : "toronto-pale",
@@ -228,11 +237,12 @@
 
         "docs/public/favicon.svg": {
             "carries":
-                "The monogram alone, centered in a square, in Toronto Pale under a dark color scheme",
+                "The t+m symbol alone, centered in a square, in Toronto Pale under a dark color scheme",
 
-            "surface" : "The browser tab",
-            "dark"    : {"m": "toronto-pale"},
-            "fills"   : {"m": "toronto"},
+            "gradient" : null,
+            "surface"  : "The browser tab",
+            "dark"     : {"m": "toronto-pale"},
+            "fills"    : {"m": "toronto"},
 
             "size": {
                 "least" : 12,
@@ -1289,19 +1299,19 @@
 
         "toronto-deep": [
             "deep · light", "link · light", "toronto-shown · light", "tint · light",
-            "understand.svg", "check.svg", "run.svg"
+            "logo.svg", "understand.svg", "check.svg", "run.svg"
         ],
 
         "toronto-haze": ["title.svg"],
 
         "toronto-mid": [
-            "toronto-shown · dark", "understand.svg", "check.svg", "run.svg"
+            "toronto-shown · dark", "logo.svg", "understand.svg", "check.svg", "run.svg"
         ],
 
         "toronto-night": ["understand.svg", "check.svg", "run.svg"],
 
         "toronto-pale": [
-            "deep · dark", "link · dark", "tint · dark", "understand.svg",
+            "deep · dark", "link · dark", "tint · dark", "logo.svg", "understand.svg",
             "check.svg", "run.svg", "title.svg", "favicon.svg"
         ],
 

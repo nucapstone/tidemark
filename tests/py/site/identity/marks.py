@@ -374,13 +374,13 @@ def test_the_disk_stamps_the_name_with_the_monogram_alone_as_its_m(marks: Marks)
     assert foot + marks.masthead.margin == approx(tall, abs=0.06)
 
 
-def test_the_logo_box_fits_the_monogram_24_units_inside_every_edge(
+def test_the_logo_box_fits_the_symbol_24_units_inside_its_sides(
     files : dict[str, Element],
     marks : Marks
 ):
     """
-    Asserts the logo stands the monogram's ink 24 units inside the top, the
-    bottom, and each side of its box.
+    Asserts the logo stands the t+m symbol's ink 24 units inside each side
+    and centered vertically with 7.8 units clear top and bottom.
     """
     tile = marks.tiles["docs/assets/identity/logo.svg"]
     left, top, right, bottom = outlines(
@@ -389,7 +389,7 @@ def test_the_logo_box_fits_the_monogram_24_units_inside_every_edge(
     )[0].bounds
 
     assert (left, top, tile.across - right, tile.down - bottom) == approx(
-        (24, 24, 24, 24),
+        (24.15, 7.8, 24.15, 7.8),
         abs = 0.2
     )
 
@@ -429,15 +429,22 @@ def test_the_horizon_runs_past_either_side_of_the_monogram(
 
 def test_the_monogram_is_set_by_its_width_on_its_foot():
     """
-    Asserts the monogram stands about two and a fifth times as wide as it
-    is tall, and is set to the width asked with its left edge and its foot
-    where they are asked for.
+    Asserts the wordmark monogram stands about two and a fifth times as wide
+    as it is tall, the standalone t+m symbol stands about 1.65 times as wide
+    as it is tall, and each is set to the width asked with its left edge and
+    its foot where they are asked for.
     """
     monogram = Monogram.shipped()
+    symbol   = Monogram.symbol()
 
     assert monogram.ratio == approx(2.2, abs=0.01)
     assert monogram.placed(foot=80, left=10, wide=110).bounds == approx(
         (10, 80 - 110 / monogram.ratio, 120, 80),
+        abs = 0.01
+    )
+    assert symbol.ratio == approx(1.65, abs=0.01)
+    assert symbol.placed(foot=80, left=10, wide=110).bounds == approx(
+        (10, 80 - 110 / symbol.ratio, 120, 80),
         abs = 0.01
     )
 
@@ -470,15 +477,15 @@ def test_the_risen_drawing_stands_its_zero_on_the_horizon_at_the_monogram_middle
     marks: Marks
 ):
     """
-    Asserts the drawing the section cards set opens at the monogram's top,
+    Asserts the drawing the section cards set opens at the symbol's top,
     reaches as far either side of its zero, and draws its horizon through
-    that zero, where the monogram's foot dips below it, beneath every streak
-    and glint and the monogram.
+    that zero, where the symbol's foot dips below it, beneath every streak
+    and glint and the symbol.
     """
     drawn              = fromstring(marks.risen)
     left, top, wide, _ = view(drawn)
     horizon, *_, mark  = drawn.iter(f"{{{SVG}}}path")
-    tall               = Wordmark.set().mark.tall
+    tall               = Wordmark.set().mark.wide / Monogram.symbol().ratio
 
     assert left == approx(-wide / 2, abs=0.1)
     assert top == approx(-(1 - marks.water.sunk) * tall, abs=0.1)
@@ -626,7 +633,7 @@ def test_each_mark_holds_everything_it_draws_whole(
 @mark.parametrize(
     "path, painted",
     [
-        param("docs/assets/identity/logo.svg", {"m"}, id="logo"),
+        param("docs/assets/identity/logo.svg", {"m", "s", "t"}, id="logo"),
         param("docs/assets/identity/title.svg", {"g", "h", "m", "r", "w"}, id="title"),
         param("docs/assets/identity/touch.svg", {"k", "m"}, id="touch"),
         param("docs/public/favicon.svg", {"m"}, id="favicon")
