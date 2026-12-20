@@ -12,13 +12,53 @@ from collections.abc    import Callable, Iterator
 from contextlib         import contextmanager, suppress
 from datetime           import timedelta
 from pydantic           import BaseModel, Field, InstanceOf
+from requests           import Response, Timeout
+from requests.exceptions import ChunkedEncodingError
 from tenacity           import wait_full_jitter
 from threading          import Condition
 from time               import monotonic
 from types              import SimpleNamespace
 from typing             import ClassVar
-from urllib3            import Retry
-from urllib3.exceptions import InvalidHeader
+from urllib3            import HTTPResponse, Retry
+from urllib3.exceptions import InvalidHeader, ProtocolError, ReadTimeoutError
+
+
+class Deadline:
+    """
+    Share one monotonic time budget between every attempt of a transfer.
+    """
+
+    def __init__(self, seconds: float):
+        self.end = monotonic() + seconds
+
+    def chunks(self, response: Response, size: int) -> Iterator[bytes]:
+        """
+        Check elapsed time on each available read, even if the peer sends
+        too little data to fill one buffer before the deadline.
+        """
+        raw = getattr(response, "raw", None)
+        if not isinstance(raw, HTTPResponse):
+            for chunk in response.iter_content(chunk_size=size):
+                self.limit()
+                yield chunk
+            return
+        try:
+            while chunk := raw.read1(size, decode_content=True):
+                self.limit()
+                yield chunk
+        except ProtocolError as error:
+            raise ChunkedEncodingError(error) from error
+        except ReadTimeoutError as error:
+            raise Timeout(error) from error
+
+    def limit(self, seconds: float = 60) -> float:
+        """
+        Cap a wait or request timeout at the remaining transfer time.
+        """
+        left = self.end - monotonic()
+        if left <= 0:
+            raise TimeoutError("Timed out transferring data")
+        return min(left, seconds)
 
 
 class Pace(BaseModel, extra="forbid", use_attribute_docstrings=True):
@@ -145,7 +185,11 @@ class Pace(BaseModel, extra="forbid", use_attribute_docstrings=True):
         return cls.paces.setdefault(host, cls())
 
     @contextmanager
-    def sending(self, refused: Callable[[BaseException], bool]) -> Iterator[None]:
+    def sending(
+        self,
+        refused  : Callable[[BaseException], bool],
+        deadline : Deadline | None = None
+    ) -> Iterator[None]:
         """
         Holds a request back until the host is open and takes one more at
         once, unless the host is silent, and counts it in flight for the
@@ -163,7 +207,8 @@ class Pace(BaseModel, extra="forbid", use_attribute_docstrings=True):
                     and (remaining <= 0 or not (delay or self.full))
                 ):
                     break
-                self.turn.wait(delay or (remaining if remaining > 0 else None))
+                wait = delay or (remaining if remaining > 0 else None)
+                self.turn.wait(deadline.limit(wait or float("inf")) if deadline else wait)
             self.held += 1
 
         try:

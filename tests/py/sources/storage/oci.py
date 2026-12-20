@@ -498,6 +498,55 @@ def test_oci_layout_put_file_verified_digest_and_edge_branches(
         OciPuller(layout=layout, session=bad_session).token("ghcr.io", "a/b")
 
 
+def test_progress_does_not_extend_the_transfer_deadline(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Token retrieval and a progressing body share one budget.
+    """
+    from tidemark.sources.services import pacing
+
+    clock = 0
+    monkeypatch.setattr(pacing, "monotonic", lambda: clock)
+
+    class Slow(RawResponse):
+
+        def iter_content(self, chunk_size: int = 1, decode_unicode: bool = False):
+            nonlocal clock
+
+            for _ in range(3):
+                clock += 1
+                yield b"a"
+
+    def fetch(url: str, **kwargs: object) -> Response:
+        nonlocal clock
+
+        if url.endswith("/token"):
+            clock += 1
+            return _fake_response(200, b'{"token":"token"}')
+        response = Slow()
+        response.raw = BytesIO()
+        response.status_code = 200
+        return response
+
+    layer = LayerDescriptor(
+        digest            = f"sha256:{sha256(b'aaa').hexdigest()}",
+        media_type        = PACK_LAYER_MEDIA_TYPE,
+        size              = 3,
+        title             = "test.tar.zst",
+        uncompressed_size = 3
+    )
+    session = MagicMock()
+    session.get = fetch
+    puller = OciPuller(layout=OciLayout(root=tmp_path), session=session)
+    puller.deadline = 3
+    with raises(Unseeded, match="Timed out"):
+        puller.pull_blob(layer, registry="registry.test", repository="test")
+    assert clock == 3
+    assert not puller.layout.blob(layer.hexdigest).exists()
+
+
 def test_oci_puller_anonymous_token_resume_401_cache_and_unpack(tmp_path: Path):
     """
     Asserts that `OciPuller` obtains anonymous pull tokens without an

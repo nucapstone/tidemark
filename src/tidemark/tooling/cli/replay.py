@@ -11,7 +11,8 @@ from subprocess   import CalledProcessError, Popen, run
 from threading    import Event, Thread
 from typing       import Annotated
 
-from tidemark.tooling.repo.replays import Replay, ReplayScope
+from tidemark.sources.storage.atomic import locked
+from tidemark.tooling.repo.replays   import Replay, ReplayScope
 
 
 def replay(
@@ -88,6 +89,18 @@ def replay(
         source   = source,
         tag      = tag
     )
+    invocation = replayed.directory / ".invocation"
+    invocation.mkdir(exist_ok=True, parents=True)
+    with locked(invocation):
+        return execute(replayed)
+
+
+def execute(replayed: Replay) -> int:
+    """
+    Keep the same clone, options, receipt, and results through the verdict.
+    """
+    check, only = replayed.checking, replayed.only
+    source, tag = replayed.source, replayed.tag
     replayed.prepare()
     stepping = environ | {
         "REPLAYED"       : str(replayed.directory),
@@ -141,7 +154,11 @@ def replay(
 
     named   = tag or "the working tree"
     failed  = replayed.failed
-    unfed   = replayed.unfed if replayed.needs_site else 0
+    try:
+        unfed = replayed.unfed if replayed.needs_site else 0
+    except OSError as error:
+        Console(highlight=False, stderr=True).print(str(error))
+        return 1
     verdict = (
         f"Replay of {named} failed: {', '.join(failed)}" if failed
         else f"Replay of {named} passed every check"

@@ -27,7 +27,7 @@ from threading           import active_count, get_ident
 from typing              import ClassVar, Self
 from urllib.parse        import urlsplit
 
-from tidemark.sources.services.pacing import Pace
+from tidemark.sources.services.pacing import Deadline, Pace
 from tidemark.sources.services.tapes  import Tape
 
 
@@ -90,6 +90,7 @@ class Fetched(Retrieved):
         headers  : Mapping[str, str] | None = None,
         read     : Callable[[Response], T]  = lambda response: response,
         stream   : bool = False,
+        deadline : Deadline | None = None,
         **params : str
     ) -> T:
         """
@@ -134,9 +135,9 @@ class Fetched(Retrieved):
         for attempt in cls.patience.copy(
             retry = retry_if_exception(cls.refused),
             stop  = stop_any(lambda state: pace.silent, stop_after_attempt(10)),
-            wait  = lambda state: pace.waiting
+            wait  = lambda state: deadline.limit(pace.waiting) if deadline else pace.waiting
         ):
-            with attempt, pace.sending(cls.refused):
+            with attempt, pace.sending(cls.refused, deadline):
                 response = (
                     cls.connection()
                        .get(
@@ -144,7 +145,7 @@ class Fetched(Retrieved):
                            headers = headers,
                            params  = params,
                            stream  = stream,
-                           timeout = 60
+                           timeout = deadline.limit() if deadline else 60
                        )
                 )
                 response.raise_for_status()

@@ -495,45 +495,53 @@ class Compared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         Returns:
             `Compared` summary identical in semantics to `Compared.read`.
         """
-        rebuilt_index = SiteIndex.build(rebuilt)
-        rebuilt_files = rebuilt_index.files
-        release_files = index.files
-        shared        = rebuilt_files.keys() & release_files.keys()
-
-        same = [
-            file
-            for file in shared
-            if rebuilt_files[file].sha256 == release_files[file].sha256
-        ]
-
-        weighed    = {"rebuilt": rebuilt_index.visuals, "released": index.visuals}
-        membership = {"rebuilt": rebuilt_files, "released": release_files}
-        held       = {
-            file: "both" if file in shared
-            else "rebuilt" if file in rebuilt_files else "released"
-            for file in sorted(
-                shared - set(same) | rebuilt_files.keys() ^ release_files.keys()
-            )
+        names = {
+            path.relative_to(rebuilt).as_posix()
+            for path in SiteIndex._visible_files(rebuilt)
         }
+        missing = names ^ index.files.keys()
+        try:
+            rebuilt_index = SiteIndex.build(rebuilt)
+        except OSError as error:
+            if missing:
+                raise OSError(f"{error}. Missing: {', '.join(sorted(missing))}") from error
+            raise
+        missing |= rebuilt_index.files.keys() ^ index.files.keys()
+        if missing:
+            raise OSError(f"Missing files: {', '.join(sorted(missing))}")
+        differ = {
+            file for file in names
+            if rebuilt_index.files[file].sha256 != index.files[file].sha256
+        }
+        return cls.report(
+            len(names) - len(differ), differ, rebuilt_index.visuals, index.visuals
+        )
 
+    @classmethod
+    def report(
+        cls,
+        same    : int,
+        differ  : Iterable[str],
+        *visuals: Mapping[str, dict[str, object]]
+    ) -> Self:
+        """
+        Collect visual references from both complete inventories.
+        """
         return cls(
+            same = same,
             differ = [
                 Differing(
-                    file    = file,
-                    held    = sides,
-                    visuals = sorted(
-                        {
-                            key
-                            for side, names in weighed.items()
-                            if file in membership[side]
-                            for key, kept in names.items()
-                            if file in kept.get("files", ())
-                        }
-                    )
+                    file = file,
+                    held = "both",
+                    visuals = sorted({
+                        key
+                        for names in visuals
+                        for key, kept in names.items()
+                        if file in kept.get("files", ())
+                    })
                 )
-                for file, sides in held.items()
-            ],
-            same = len(same)
+                for file in sorted(differ)
+            ]
         )
 
     @classmethod
@@ -557,38 +565,17 @@ class Compared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             sorted(files["released"] & files["rebuilt"]),
             shallow = False
         )
-        if errors:
-            raise OSError(f"Unreadable or vanished files: {', '.join(sorted(errors))}")
+        missing = files["released"] ^ files["rebuilt"]
+        if problems := missing | set(errors):
+            raise OSError(
+                f"Missing or unreadable files: {', '.join(sorted(problems))}"
+            )
         weighed = {
             side: loads((root / "visuals.json").read_text(encoding="utf-8"))
             if (root / "visuals.json").is_file() else {}
             for side, root in roots.items()
         }
-        held = {
-            file: "both" if file in files["released"] & files["rebuilt"]
-            else "rebuilt" if file in files["rebuilt"] else "released"
-            for file in sorted(set(differ) | files["released"] ^ files["rebuilt"])
-        }
-
-        return cls(
-            differ = [
-                Differing(
-                    file    = file,
-                    held    = sides,
-                    visuals = sorted(
-                        {
-                            key
-                            for side, names in weighed.items()
-                            if file in files[side]
-                            for key, kept in names.items()
-                            if file in kept["files"]
-                        }
-                    )
-                )
-                for file, sides in held.items()
-            ],
-            same = len(same)
-        )
+        return cls.report(len(same), differ, *weighed.values())
 
 
 class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -859,7 +846,12 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
         compared = loads(self.found.read_text(encoding="utf-8"))["compared"]
 
-        return 0 if compared is None else Compared.model_validate(compared).unfed
+        if compared is None:
+            return 0
+        report = Compared.model_validate(compared)
+        if missing := sorted(item.file for item in report.differ if item.held != "both"):
+            raise OSError(f"Missing files: {', '.join(missing)}")
+        return report.unfed
 
     @property
     def vite(self) -> Path:
@@ -1533,15 +1525,15 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         verified store stays available for the next invocation.
         """
         data = self.clone.path / "data"
-        data.mkdir(exist_ok=True, parents=True)
         cloning = (
             ["cp", "-c", "-R"]
             if platform == "darwin"
             else ["cp", "-R", "--reflink=always"]
         )
 
-        if run([*cloning, f"{self.store}/.", data], capture_output=True).returncode:
-            copytree(self.store, data, dirs_exist_ok=True)
+        with refreshing(data, keep=False) as staged:
+            if run([*cloning, f"{self.store}/.", staged], capture_output=True).returncode:
+                copytree(self.store, staged, dirs_exist_ok=True)
 
     def prepare(self) -> Clone:
         """
@@ -1682,11 +1674,10 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                         copytree(staged_data, unpacked, symlinks=True)
                         inventory = SeededRecord.inspect(unpacked)
                         present = {Origins._owner(path) for path in inventory} - {None}
-                        if (
-                            not present
-                            or (self.only and set(self.selected_packs) - present)
-                        ):
-                            raise Unseeded("Staging data lacks requested packs")
+                        if missing := set(self.selected_packs) - present:
+                            raise Unseeded(
+                                f"Missing requested packs: {', '.join(sorted(missing))}"
+                            )
                         SeededRecord(
                             digest    = f"staging:{self.source}",
                             packs     = tuple(sorted(present)),
@@ -1707,7 +1698,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             # Historical 1.x read-only fallback via GitHub Releases.
             release = Release.tagged_public(self.tag)
             packs   = [pack for pack in self.selected_packs if release.carries(pack)]
-            if self.only and (missing := set(self.selected_packs) - set(packs)):
+            if missing := set(self.selected_packs) - set(packs):
                 raise Unseeded(f"Missing requested packs: {', '.join(sorted(missing))}")
             if not packs:
                 raise Unseeded(f"No data packs in {self.tag}")
@@ -1718,6 +1709,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 prior is not None
                 and prior.covers(f"legacy:{self.tag}", pack_names)
                 and prior.intact(self.store)
+                and set(packs) <= set(map(Origins._owner, prior.inventory))
             ):
                 def _restore_pack(pack: Pack, target: Path):
 
@@ -1742,8 +1734,10 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     with Fetched.pool(len(packs)) as threads:
                         list(threads.map(_restore_pack, packs, repeat(unpacked)))
                     inventory = SeededRecord.inspect(unpacked)
-                    if not inventory:
-                        raise Unseeded("No files extracted")
+                    if missing := set(packs) - set(map(Origins._owner, inventory)):
+                        raise Unseeded(
+                            f"Missing extracted packs: {', '.join(sorted(missing))}"
+                        )
                     SeededRecord(
                         digest    = f"legacy:{self.tag}",
                         packs     = tuple(sorted(pack_names)),

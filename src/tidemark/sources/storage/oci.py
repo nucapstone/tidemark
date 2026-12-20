@@ -35,7 +35,7 @@ from time       import monotonic
 from typing     import ClassVar, Literal, Self
 
 from tidemark.site.docs.outputs          import Document
-from tidemark.sources.services.pacing    import Pace
+from tidemark.sources.services.pacing    import Deadline, Pace
 from tidemark.sources.services.schemas   import Fetched, causes
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.shipped    import Shipped, Worktrees
@@ -751,6 +751,7 @@ class OciPuller:
     sealing, `Pace`/tenacity retries, and Rich progress bars.
     """
 
+    deadline: ClassVar[float] = 900
     patience: ClassVar[Retrying] = Retrying(reraise=True)
 
     def __init__(
@@ -805,6 +806,7 @@ class OciPuller:
                 on_bytes(layer.size)
             return target, True
 
+        deadline     = Deadline(self.deadline)
         url          = f"https://{registry}/v2/{repository}/blobs/{layer.digest}"
         pace         = Pace.of(registry)
         fd, raw_part = mkstemp(
@@ -821,15 +823,15 @@ class OciPuller:
             for attempt in self.patience.copy(
                 retry = retry_if_exception(self.refused),
                 stop  = stop_any(lambda state: pace.silent, stop_after_attempt(10)),
-                wait  = lambda state: pace.waiting
+                wait  = lambda state: deadline.limit(pace.waiting)
             ):
                 with attempt:
                     refreshed = False
-                    bearer    = self.token(registry, repository, refresh=False)
+                    bearer    = self.token(registry, repository, deadline=deadline)
 
                     while True:
                         need_refresh = False
-                        with pace.sending(self.refused):
+                        with pace.sending(self.refused, deadline):
                             offset  = part.stat().st_size if part.is_file() else 0
                             headers = {"Authorization": f"Bearer {bearer}"}
                             if offset > 0:
@@ -839,7 +841,7 @@ class OciPuller:
                                 url,
                                 headers = headers,
                                 stream  = True,
-                                timeout = 60
+                                timeout = deadline.limit()
                             )
                             if response.status_code == 401 and not refreshed:
                                 with suppress(AttributeError):
@@ -856,7 +858,7 @@ class OciPuller:
                                         url,
                                         headers = headers,
                                         stream  = True,
-                                        timeout = 60
+                                        timeout = deadline.limit()
                                     )
 
                                 try:
@@ -870,9 +872,7 @@ class OciPuller:
                                         written = 0
 
                                     with part.open(mode) as handle:
-                                        for chunk in response.iter_content(
-                                            chunk_size = CHUNK_SIZE
-                                        ):
+                                        for chunk in deadline.chunks(response, CHUNK_SIZE):
                                             if chunk:
                                                 handle.write(chunk)
                                                 written += len(chunk)
@@ -891,11 +891,13 @@ class OciPuller:
                             bearer    = self.token(
                                 registry,
                                 repository,
-                                refresh = True
+                                deadline = deadline,
+                                refresh  = True
                             )
                             continue
                         break
 
+            deadline.limit()
             actual = Fingerprint.digest(part)
             if actual != layer.hexdigest:
                 raise Unseeded(
@@ -1051,7 +1053,8 @@ class OciPuller:
         registry   : str,
         repository : str,
         *,
-        refresh    : bool = False
+        refresh    : bool = False,
+        deadline   : Deadline | None = None
     ) -> str:
         """
         Fetches an anonymous pull Bearer token from the registry `/token`
@@ -1069,6 +1072,7 @@ class OciPuller:
         Raises:
             Unseeded: When the registry refuses or returns no token.
         """
+        deadline = deadline or Deadline(self.deadline)
         key = (registry, repository)
         with self._lock:
             cached = self._tokens.get(key)
@@ -1082,19 +1086,22 @@ class OciPuller:
             for attempt in self.patience.copy(
                 retry = retry_if_exception(self.refused),
                 stop  = stop_any(lambda state: pace.silent, stop_after_attempt(10)),
-                wait  = lambda state: pace.waiting
+                wait  = lambda state: deadline.limit(pace.waiting)
             ):
-                with attempt, pace.sending(self.refused):
+                with attempt, pace.sending(self.refused, deadline):
                     response = self._session.get(
                         url,
                         params = {
                             "scope"   : f"repository:{repository}:pull",
                             "service" : registry
                         },
-                        timeout = 60
+                        stream  = True,
+                        timeout = deadline.limit()
                     )
-                    response.raise_for_status()
-                    payload = response.json()
+                    with response:
+                        response.raise_for_status()
+                        payload = loads(b"".join(deadline.chunks(response, CHUNK_SIZE)))
+                    deadline.limit()
         except Exception as error:
             raise Unseeded(
                 f"could not obtain anonymous OCI pull token from {registry} ({error})"

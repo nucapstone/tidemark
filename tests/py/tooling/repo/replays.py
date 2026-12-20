@@ -163,81 +163,14 @@ def test_a_bind_refused_for_another_reason_raises(monkeypatch: MonkeyPatch):
         Replay.holding(4173)
 
 
-@mark.parametrize(
-    "kept, differ",
-    [
-        param(
-            True,
-            [
-                {
-                    "file"    : "assets/chart.aaaa1111.js",
-                    "held"    : "released",
-                    "visuals" : ["chart"]
-                },
-                {
-                    "file"    : "assets/chart.bbbb2222.js",
-                    "held"    : "rebuilt",
-                    "visuals" : ["chart"]
-                },
-                {"file": "visuals.json",             "held": "both",     "visuals": []}
-            ],
-            id = "the release's visuals.json names the old chunk"
-        ),
-        param(
-            False,
-            [
-                {"file": "assets/chart.aaaa1111.js", "held": "released", "visuals": []},
-                {
-                    "file"    : "assets/chart.bbbb2222.js",
-                    "held"    : "rebuilt",
-                    "visuals" : ["chart"]
-                },
-                {"file": "visuals.json",             "held": "rebuilt",  "visuals": []}
-            ],
-            id = "the release's site carries no visuals.json"
-        )
-    ]
-)
-def test_a_chunk_renamed_by_its_data_reads_as_a_difference_beside_its_visuals(
-    differ   : list[dict[str, object]],
-    kept     : bool,
-    tmp_path : Path
-):
+def test_a_comparison_reports_all_missing_files(tmp_path: Path):
     """
-    Asserts that a chunk whose data changed, which takes a new hash and so
-    a new name, differs from the release's chunk of the old name, each file
-    taking the visuals its own site's `visuals.json` names, and the old
-    chunk naming none where the release's site carries no `visuals.json`.
+    A renamed chunk and a missing file feeding no visual both stop replay.
     """
-    files    = {"assets/chart.aaaa1111.js": b"old", "assets/chart.bbbb2222.js": b"new"}
-    released = site(
-        root  = tmp_path / "released",
-        files = {
-            "assets/chart.aaaa1111.js": files["assets/chart.aaaa1111.js"],
-            **(
-                {
-                    "visuals.json": dumps(
-                        {"chart": {"files": ["assets/chart.aaaa1111.js"]}}
-                    ).encode()
-                }
-                if kept else {}
-            )
-        }
-    )
-    rebuilt = site(
-        root  = tmp_path / "rebuilt",
-        files = {
-            "assets/chart.bbbb2222.js" : files["assets/chart.bbbb2222.js"],
-            "visuals.json"             : dumps(
-                {"chart": {"files": ["assets/chart.bbbb2222.js"]}}
-            ).encode()
-        }
-    )
-
-    assert Compared.read(
-        rebuilt  = rebuilt,
-        released = released
-    ).model_dump()["differ"] == differ
+    released = site(tmp_path / "released", files={"old.js": b"", "extra.css": b""})
+    rebuilt  = site(tmp_path / "rebuilt", files={"new.js": b""})
+    with raises(OSError, match="extra.css.*new.js.*old.js"):
+        Compared.read(rebuilt=rebuilt, released=released)
 
 
 @mark.parametrize(
@@ -518,52 +451,6 @@ def test_a_replay_of_a_tag_without_the_measure_task_runs_the_checks_alone(
     assert list(replay.check()) == list(Replay.checks)
 
 
-def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visuals(
-    tmp_path: Path
-):
-    """
-    Asserts that a comparison counts the files both sites hold alike, names
-    each file that differs beside each visual the rebuild's `visuals.json`
-    says it feeds, names each file one site holds alone, and leaves out the
-    hidden files the Pages artifact leaves out.
-    """
-    weighed = {
-        "calendar" : {"data": [], "files": ["methods/schedule.html"]},
-        "front"    : {"data": [], "files": ["index.html"]},
-        "ring"     : {"data": [], "files": ["methods/schedule.html", "assets/map.js"]}
-    }
-    released = site(
-        files = {
-            ".nojekyll"             : b"",
-            "coverage.json"         : b"{}",
-            "index.html"            : b"front",
-            "methods/schedule.html" : b"old"
-        },
-        root = tmp_path / "released"
-    )
-    rebuilt = site(
-        root  = tmp_path / "rebuilt",
-        files = {
-            "index.html"            : b"front",
-            "methods/schedule.html" : b"new",
-            "visuals.json"          : dumps(weighed).encode()
-        }
-    )
-
-    assert Compared.read(rebuilt=rebuilt, released=released).model_dump() == {
-        "same"   : 1,
-        "differ" : [
-            {"file": "coverage.json",          "held": "released", "visuals": []},
-            {
-                "file"    : "methods/schedule.html",
-                "held"    : "both",
-                "visuals" : ["calendar", "ring"]
-            },
-            {"file": "visuals.json",           "held": "rebuilt",  "visuals": []}
-        ]
-    }
-
-
 @mark.parametrize(
     "failing",
     [
@@ -600,7 +487,7 @@ def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visua
     """
     Asserts that a comparison counts the files both sites hold alike, names
     each file that differs beside each visual the rebuild's `visuals.json`
-    says it feeds, names each file one site holds alone, and leaves out the
+    says it feeds and leaves out the
     hidden files the Pages artifact leaves out.
     """
     weighed = {
@@ -611,7 +498,7 @@ def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visua
     released = site(
         files = {
             ".nojekyll"             : b"",
-            "coverage.json"         : b"{}",
+            "visuals.json"          : dumps(weighed).encode(),
             "index.html"            : b"front",
             "methods/schedule.html" : b"old"
         },
@@ -627,15 +514,13 @@ def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visua
     )
 
     assert Compared.read(rebuilt=rebuilt, released=released).model_dump() == {
-        "same"   : 1,
+        "same"   : 2,
         "differ" : [
-            {"file": "coverage.json",          "held": "released", "visuals": []},
             {
                 "file"    : "methods/schedule.html",
                 "held"    : "both",
                 "visuals" : ["calendar", "ring"]
-            },
-            {"file": "visuals.json",           "held": "rebuilt",  "visuals": []}
+            }
         ]
     }
 
@@ -644,6 +529,7 @@ def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visua
 def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
     capsys   : CaptureFixture[str],
     gathered : Callable[[int, str, type], None],
+    monkeypatch : MonkeyPatch,
     pools    : Mock,
     released : Releasing,
     subtests : Subtests,
@@ -655,11 +541,11 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
     and through no command of the tag's own, unpacking every pack at once.
     """
     root   = tmp_path / "root"
-    folder = root / "gauges" / "noaa"
+    folder = root / "gauges" / "NWLON_8418150"
     folder.mkdir(parents=True)
     Store.manifest(folder).write_text('{"recorded": "by the tag"}')
-    (root / "swot").mkdir()
-    (root / "swot" / "pass.nc").write_bytes(b"part")
+    (root / "swot" / "l3" / "unsmoothed").mkdir(parents=True)
+    (root / "swot" / "l3" / "unsmoothed" / "pass.nc").write_bytes(b"part")
 
     released(
         carried = {
@@ -679,16 +565,20 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
         }
     )
     gathered(2, "restored", Release)
+    monkeypatch.setattr(
+        Replay, "selected_packs",
+        property(lambda self: (Pack.COOPS, Pack.SWOT_L3_UNSMOOTHED))
+    )
     replay = Replay(tag="0.4.0")
 
     assert replay.seed() == 0
 
     data = replay.clone.path / "data"
 
-    assert Store.manifest(data / "gauges" / "noaa").read_text() == (
+    assert Store.manifest(data / "gauges" / "NWLON_8418150").read_text() == (
         '{"recorded": "by the tag"}'
     )
-    assert (data / "swot" / "pass.nc").read_bytes() == b"part"
+    assert (data / "swot" / "l3" / "unsmoothed" / "pass.nc").read_bytes() == b"part"
 
     for command in released.calls:
         with subtests.test(command=command):
@@ -722,8 +612,8 @@ def test_a_second_seed_of_a_tag_lays_in_the_store_the_first_kept(
     downloading no tar again.
     """
     root = tmp_path / "root"
-    (root / "swot").mkdir(parents=True)
-    (root / "swot" / "pass.nc").write_bytes(b"part")
+    (root / "swot" / "l3" / "unsmoothed").mkdir(parents=True)
+    (root / "swot" / "l3" / "unsmoothed" / "pass.nc").write_bytes(b"part")
     written = tarred(
         Pack.SWOT_L3_UNSMOOTHED,
         root / "swot",
@@ -742,15 +632,19 @@ def test_a_second_seed_of_a_tag_lays_in_the_store_the_first_kept(
         ),
         occurrences = 2
     )
+    monkeypatch.setattr(
+        Replay, "selected_packs",
+        property(lambda self: (Pack.SWOT_L3_UNSMOOTHED,))
+    )
     replay = Replay(tag="0.4.0")
 
     assert replay.seed() == 0
 
     downloads = sum(call[2] == "download" for call in released.calls)
-    (replay.clone.path / "data" / "swot" / "pass.nc").unlink()
+    (replay.clone.path / "data" / "swot" / "l3" / "unsmoothed" / "pass.nc").unlink()
 
     assert replay.seed() == 0
-    assert (replay.clone.path / "data" / "swot" / "pass.nc").read_bytes() == b"part"
+    assert (replay.clone.path / "data" / "swot" / "l3" / "unsmoothed" / "pass.nc").read_bytes() == b"part"
     assert sum(call[2] == "download" for call in released.calls) == downloads
     assert [list(each[:-2]) for each in released.calls if each[0] == "cp"] == [
         cloning, cloning
@@ -771,7 +665,7 @@ def test_a_seed_where_one_pack_fails_to_download_exits_1_keeping_no_store(
     """
     root = tmp_path / "root"
 
-    for folder in ("gauges", "swot"):
+    for folder in ("gauges/NWLON_8418150", "swot/l3/unsmoothed"):
         (root / folder).mkdir(parents=True)
         (root / folder / "kept.nc").write_bytes(b"part")
 
@@ -797,6 +691,10 @@ def test_a_seed_where_one_pack_fails_to_download_exits_1_keeping_no_store(
             if asset.name == Pack.COOPS.asset
             else streaming(asset, tag)
         )
+    )
+    monkeypatch.setattr(
+        Replay, "selected_packs",
+        property(lambda self: (Pack.COOPS, Pack.SWOT_L3_UNSMOOTHED))
     )
     replay = Replay(tag="0.4.0")
 
@@ -956,7 +854,7 @@ def test_a_replay_writes_what_it_found_beside_the_rebuild(
             digest = Fingerprint.digest(tmp_path / Release.site),
             tag    = "1.1.0"
         ),
-        files = {"index.html": b"front"}
+        files = {"index.html": b"front", "visuals.json": b"{}"}
     )
     site(
         files = {"index.html": b"front", "replay.json": b"{}", "visuals.json": b"{}"},
@@ -976,8 +874,8 @@ def test_a_replay_writes_what_it_found_beside_the_rebuild(
         "tag"      : "1.1.0",
         "checks"   : {},
         "compared" : {
-            "same"   : 1,
-            "differ" : [{"file": "visuals.json", "held": "rebuilt", "visuals": []}]
+            "same"   : 2,
+            "differ" : []
         }
     }
 
@@ -1506,8 +1404,8 @@ def test_a_replay_serves_neither_site_where_a_port_is_taken(
                 "same"   : 9,
                 "differ" : [
                     {"file": "a.js", "held": "both", "visuals": []},
-                    {"file": "b.js", "held": "rebuilt", "visuals": ["heights"]},
-                    {"file": "c.json", "held": "released", "visuals": []}
+                    {"file": "b.js", "held": "both", "visuals": ["heights"]},
+                    {"file": "c.json", "held": "both", "visuals": []}
                 ]
             },
             2,
@@ -1564,12 +1462,14 @@ def test_site_index_and_compare_index_match_byte_parity_and_visuals(tmp_path: Pa
     idx_path = tmp_path / SiteIndex.filename
     SiteIndex.build(released).write(idx_path)
 
+    with raises(OSError, match="new.js.*old.js"):
+        Compared.compare_index(index=SiteIndex.read(idx_path), rebuilt=rebuilt)
+    (rebuilt / "new.js").rename(rebuilt / "old.js")
     compared = Compared.compare_index(index=SiteIndex.read(idx_path), rebuilt=rebuilt)
     assert compared.same == 1
     assert [(d.file, d.held, d.visuals) for d in compared.differ] == [
         ("changed.js", "both", ["new_vis", "old_vis"]),
-        ("new.js", "rebuilt", ["new_vis"]),
-        ("old.js", "released", ["old_vis"]),
+        ("old.js", "both", ["old_vis"]),
         ("visuals.json", "both", [])
     ]
 
@@ -2027,8 +1927,18 @@ def test_replay_from_without_tag_isolates_host_data_and_clears_symlinks(
     assert (stale_data / "swot" / "local.txt").read_bytes() == b"local"
     replayed.store.mkdir(parents=True)
     (replayed.store / "obsolete.txt").touch()
+    assert replayed.seed() == 1
+    assert not replayed.seeded_path.exists()
+    expert = staging / "data" / "swot" / "l2" / "expert"
+    expert.mkdir(parents=True)
+    (expert / "pass.nc").touch()
+    replayed = replayed.model_copy(update={"only": replays.ReplayScope.SCHEDULE})
     assert replayed.seed() == 0
+    assert not (stale_data / "swot" / "local.txt").exists()
     assert not (stale_data / "obsolete.txt").exists()
+    (expert / "pass.nc").rename(expert / "next.nc")
+    assert replayed.seed() == 0
+    assert not (stale_data / "swot" / "l2" / "expert" / "pass.nc").exists()
     assert (stale_data / "gnss" / "shipped.txt").read_bytes() == b"staged-data"
     assert not (stale_data / "gnss" / "unshipped.txt").exists()
     assert host_extra.read_bytes() == b"host-secret"
@@ -2269,6 +2179,7 @@ def test_replay_compare_and_historical_seed_work_anonymously_without_gh(
     fp.register(["gh", fp.any()], returncode=1, stderr="not logged in\n")
     fp.register(["cp", fp.any()], returncode=1)
 
+    monkeypatch.setattr(Replay, "selected_packs", property(lambda self: (Pack.COOPS,)))
     legacy = Replay(tag="1.4.0")
     legacy.clone.path.mkdir(parents=True)
     assert legacy.seed() == 0

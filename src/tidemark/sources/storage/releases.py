@@ -45,6 +45,7 @@ from urllib.parse      import urlparse
 
 from tidemark.site.docs.outputs          import Document
 from tidemark.site.identity.terminal     import Status, Unit, indented
+from tidemark.sources.services.pacing    import Deadline
 from tidemark.sources.services.schemas   import Fetched
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci        import (
@@ -529,7 +530,9 @@ class Pack(StrEnum):
                     staged = Path(staging)
                     for layer in layers:
                         paths = puller.unpack_layer(blobs[layer.title], staged)
-                        if not paths or len(paths) != layer.files:
+                        if not paths or len(paths) != layer.files or any(
+                            not self.owns(path, staged) for path in paths
+                        ):
                             raise Unseeded(
                                 f"Incorrect extracted inventory for {layer.title}"
                             )
@@ -551,11 +554,34 @@ class Pack(StrEnum):
                 return None
 
             with release.unpacked(self, Store().root) as staged:
+                self.validate_inventory(staged)
                 taken = take(wanted, staged)
         except Unseeded as why:
             return Seeded(pack=self, why=str(why))
 
         return Seeded(pack=self, release=release.named, taken=taken)
+
+    def owns(self, path: Path, root: Path) -> bool:
+        """
+        Check the archive member's owner using the same paths as replay.
+        """
+        from tidemark.sources.swot.origins import Origins
+
+        return Origins._owner(path.relative_to(root).as_posix()) == self
+
+    def validate_inventory(self, root: Path):
+        """
+        Require at least one file and reject files belonging to other packs.
+        """
+        files = [
+            path for path in root.rglob("*")
+            if not path.is_dir(follow_symlinks=False) and path.name != Credit.path
+        ]
+        if not files:
+            raise Unseeded(f"No files extracted for {self}")
+        for path in files:
+            if not path.is_file(follow_symlinks=False) or not self.owns(path, root):
+                raise Unseeded(f"Unexpected file for {self}: {path.relative_to(root)}")
 
     @classmethod
     def segment_for(cls, cycle: str, *, settled_through: int = 0) -> str:
@@ -1824,14 +1850,17 @@ class Release(BaseModel, extra="ignore", frozen=True):
             with TemporaryDirectory(dir=cache, prefix=".download-") as landing:
                 downloaded = Path(landing, asset.name)
 
+                deadline = Deadline(TarPiece.deadline)
+
                 def save(response: Response):
 
                     with response, downloaded.open("wb") as sink:
-                        for chunk in response.iter_content(chunk_size=1024 * 1024):
+                        for chunk in deadline.chunks(response, 1024 * 1024):
                             if chunk:
                                 sink.write(chunk)
 
-                Fetched.answered(url, read=save, stream=True)
+                Fetched.answered(url, read=save, stream=True, deadline=deadline)
+                deadline.limit()
                 asset.check(Fingerprint.digest(downloaded))
                 chmod(downloaded, 0o444)
                 downloaded.replace(kept)
@@ -2055,11 +2084,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
             Unseeded: When the tar cannot be read, as `unpacked` sets out.
         """
         with self.unpacked(pack, root) as staged:
-            if not any(
-                path.name != Credit.path and path.is_file(follow_symlinks=False)
-                for path in staged.rglob("*")
-            ):
-                raise Unseeded(f"No files extracted for {pack}")
+            pack.validate_inventory(staged)
             self.placed(root, staged)
 
     def served(self, pack: Pack) -> int:
