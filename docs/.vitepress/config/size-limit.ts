@@ -63,7 +63,7 @@ export default [
   { limit: above(53.11), name: 'CSS', path: built(['assets/style.*.css']) },
   { limit: above(2.94), name: 'KaTeX’s sheet', path: built(['assets/katex/*.css']) },
   { limit: above(103.65), name: 'The entry every page loads', path: built(LOADS.entry) },
-  ...Object.entries(LOADS.pages).map(([page, files]) => ({ limit: above(373.25), name: `The first load of ${page}`, path: built(files) })),
+  ...Object.entries(LOADS.pages).map(([page, files]) => ({ limit: above(377.75), name: `The first load of ${page}`, path: built(files) })),
   ...Object.entries(WEIGHED)
     .filter(([, weighed]) => weighed.data.length > 0)
     .map(([key, weighed]) => ({

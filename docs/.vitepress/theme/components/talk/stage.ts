@@ -18,7 +18,7 @@ import { stage }             from './stage-drawing.ts'
 export function useStage(
   host     : Ref<HTMLElement | undefined>,
   stop     : () => Stop,
-  playback : Playback,
+  playback : Pick<Playback, 'playing' | 'stepped'>,
   audio    : Ref<HTMLAudioElement | undefined>
 ): void {
   let showing: ReturnType<typeof stage> | undefined

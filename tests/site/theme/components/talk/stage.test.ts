@@ -21,15 +21,9 @@ describe('the talk page stage hook', () => {
     })
     const audio   = ref<HTMLAudioElement | undefined>(player)
     Object.defineProperty(player, 'currentTime', { value: 0, writable: true })
-    const playback: Playback = {
-      playSlide : () => {},
+    const playback: Pick<Playback, 'playing' | 'stepped'> = {
       playing,
-      seek      : () => {},
-      shown     : computed(() => shown.value),
-      single    : computed(() => false),
-      spoken    : computed(() => -1),
-      step      : () => {},
-      stepped   : computed(() => stepped.value)
+      stepped: computed(() => stepped.value)
     }
     const Host = defineComponent({
       setup() {

@@ -10,7 +10,8 @@ import {
   layered,
   recorded,
   stylesheets,
-  talkDefines
+  talkDefines,
+  talkHead
 } from './lib/config/plugins.ts'
 import { liftedData }                                       from './lib/config/sandbox.ts'
 import { type Themed, provenance, replayable, stampedOnce } from './lib/config/visuals.ts'
@@ -37,7 +38,12 @@ export default defineConfig<Themed>({
   sitemap           : { hostname: homepage },
   srcDir            : PAGES_DIR,
   title             : SITE_TITLE,
-  transformHead     : context => [...head.fontPreloads(context.assets), ...KATEX.head(context), ...previews.head(context)],
+  transformHead     : context => [
+    ...head.fontPreloads(context.assets),
+    ...KATEX.head(context),
+    ...talkHead(context),
+    ...previews.head(context)
+  ],
   transformHtml     : (code, id) => { stampedOnce(code, id) },
   transformPageData : transform,
 

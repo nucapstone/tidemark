@@ -1,9 +1,24 @@
 import fs   from 'node:fs'
 import path from 'node:path'
 
-import { compile, optimize } from '@tailwindcss/node'
+import { compile, optimize }                   from '@tailwindcss/node'
+import type { HeadConfig, TransformContext }   from 'vitepress'
 
-import { legacy } from './layer.ts'
+import { sectionPage } from '../shared/site/routes.ts'
+import { TALK_SHEET }  from '../shared/talk/tracks.ts'
+import { legacy }      from './layer.ts'
+
+const TALK_PAGE = sectionPage('background', 'talk')
+
+/**
+ * Links the compiled talk stylesheet from the head of the talk page so the
+ * initial render paints with the talk layout already applied.
+ */
+export function talkHead({ pageData, siteData }: Pick<TransformContext, 'pageData' | 'siteData'>): HeadConfig[] {
+  return pageData.relativePath === TALK_PAGE
+    ? [['link', { href: `${siteData.base}${TALK_SHEET}`, rel: 'stylesheet' }]]
+    : []
+}
 
 /**
  * The embedded 2.0 talk sheet, relative to `docs/`.
