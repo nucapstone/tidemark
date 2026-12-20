@@ -1677,8 +1677,10 @@ def test_replay_check_disk_space_fails_when_insufficient(
         Replay.check_disk_space(1024, tmp_path)
 
 
+@mark.parametrize("mixed", [False, True])
 @mark.usefixtures("data", "unshared")
 def test_replay_seed_from_oci_staging_and_incremental_only_then_full(
+    mixed       : bool,
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
 ):
@@ -1720,7 +1722,9 @@ def test_replay_seed_from_oci_staging_and_incremental_only_then_full(
         directory = built,
         root      = src
     )
-    part = src / "swot" / "l2" / "expert" / EXPERT
+    folder = "swot/SWOT_L2_LR_SSH_D/Expert" if mixed else "swot/l2/expert"
+    part   = src / folder / EXPERT
+    part.parent.mkdir(exist_ok=True, parents=True)
     part.write_bytes(b"part")
     segment = replays.Pack.SWOT_EXPERT.tar.model_copy(
         update = {"cycle": "001"}
@@ -1794,6 +1798,13 @@ def test_replay_seed_from_oci_staging_and_incremental_only_then_full(
     assert SeededRecord.read(partial.seeded_path).packs == ("catalog",)
 
     full = Replay(only=None, source=staging, tag="2.0.0")
+    if mixed:
+        with raises(replays.Unseeded, match="Missing data for swot-expert"):
+            full._seed_snapshot([Pack.SWOT_EXPERT], snap)
+        assert SeededRecord.read(full.seeded_path).packs == ("catalog",)
+        assert not (full.store / "swot").exists()
+        return
+
     with raises(ValueError, match="Duplicate layer title"):
         SnapshotManifest.model_validate(
             snap.model_dump() | {"layers": [*snap.layers, layers[0]]}

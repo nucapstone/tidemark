@@ -863,19 +863,37 @@ def test_a_release_downloads_each_file_only_as_the_reader_takes_it(
     ]
 
 
-def test_a_release_from_1_0_0_restores_the_original_expert_directory(
-    released : Releasing,
-    tmp_path : Path
+@mark.parametrize(
+    "pack, directory, filename",
+    [
+        (
+            Pack.SWOT_EXPERT, "swot/SWOT_L2_LR_SSH_D/Expert",
+            "SWOT_L2_LR_SSH_Expert_012_007_20250601T000000_20250601T005112_PIC2_01.nc"
+        ),
+        (
+            Pack.SWOT_UNSMOOTHED,
+            "swot/SWOT_L2_LR_SSH_D/Unsmoothed",
+            "SWOT_L2_LR_SSH_Unsmoothed_012_007_"
+            "20250601T000000_20250601T005112_PIC2_01.nc"
+        ),
+        (
+            Pack.SWOT_L3_UNSMOOTHED, "swot/SWOT_L3_LR_SSH/Unsmoothed",
+            "SWOT_L3_LR_SSH_Unsmoothed_012_007_20250601T000000_20250601T005112_v3.0.nc"
+        )
+    ]
+)
+def test_a_release_from_1_0_0_restores_the_original_swot_directory(
+    pack      : Pack,
+    directory : str,
+    filename  : str,
+    released  : Releasing,
+    tmp_path  : Path
 ):
     """
-    The first schedule reads its Expert passes under the collection name.
+    The original release stored each product under its collection name.
     """
-    pack = Pack.SWOT_EXPERT
     root = tmp_path / "root"
-    path = Path(
-        "swot/SWOT_L2_LR_SSH_D/Expert",
-        "SWOT_L2_LR_SSH_Expert_012_007_20250601T000000_20250601T005112_PIC2_01.nc"
-    )
+    path = Path(directory, filename)
     (root / path.parent).mkdir(parents=True)
     (root / path).write_bytes(b"pass")
     Store.manifest(root / path.parent).write_text("{}")
@@ -887,6 +905,7 @@ def test_a_release_from_1_0_0_restores_the_original_expert_directory(
     clone.mkdir()
     Release.tagged("1.0.0").restored(pack, clone)
     assert (clone / path).read_bytes() == b"pass"
+    assert Store.manifest(clone / path.parent).is_file()
     assert Pack.payloads([path.as_posix()], clone) == {pack}
 
 

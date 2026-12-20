@@ -486,9 +486,10 @@ class Pack(StrEnum):
     @staticmethod
     def payloads(names: Iterable[str], root: Path) -> set[Pack]:
         """
-        Count data files across all layers of each pack. A SWOT base archive
-        can carry just records. One empty pass or gauge file invalidates the
-        entire pack, even after another file established coverage.
+        Count data files across all layers of each pack. A SWOT base
+        archive can carry just records. Its manifest and passes must share
+        a directory across layers. One empty pass or gauge file invalidates
+        the entire pack, even after another file established coverage.
         """
         from tidemark.sources.gauges.ranges  import Range
         from tidemark.sources.services.tapes import Tape
@@ -499,6 +500,7 @@ class Pack(StrEnum):
             Pack.SWOT_L3_UNSMOOTHED : "SWOT_L3_LR_SSH_Unsmoothed",
             Pack.SWOT_UNSMOOTHED    : "SWOT_L2_LR_SSH_Unsmoothed"
         }
+        folders = {}
         present = set()
         invalid = set()
         for name in names:
@@ -516,6 +518,10 @@ class Pack(StrEnum):
                 continue
             path = Path(name)
             if pack.cycled:
+                if path.suffix == ".nc" or path.name == "manifest.json":
+                    if folders.setdefault(pack, path.parent) != path.parent:
+                        invalid.add(pack)
+                        continue
                 if path.suffix != ".nc":
                     continue
                 revision = (

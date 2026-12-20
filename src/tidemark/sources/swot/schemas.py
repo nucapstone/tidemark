@@ -41,7 +41,7 @@ from tidemark.analysis.pipeline.config   import Quality, Variant
 from tidemark.site.identity.terminal     import Item, Sheet
 from tidemark.sources.gauges.catalog     import Catalog
 from tidemark.sources.services.schemas   import Fetched, Retrieved
-from tidemark.sources.storage.atomic     import inventory, mutation, refreshing, version
+from tidemark.sources.storage.atomic     import inventory, mutation, refreshing
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.releases   import Credit, Pack, Release, Seeded, ago
 from tidemark.sources.storage.store      import Evidence, Fingerprint, Replacement, Replacements, Request, Source, Store
@@ -52,7 +52,7 @@ from tidemark.sources.swot.frames        import TrackSchema
 # Only this import registers xarray's `netcdf4` engine, which a lazy import never runs.
 import_module("xarray.backends.netCDF4_")
 
-type PassRevision = tuple[Path, tuple[int, ...]]
+type PassRevision = tuple[Path, str]
 type Track        = tuple[Orbit, int]
 
 
@@ -1155,12 +1155,18 @@ class Parts(Request):
     @property
     def revisions(self) -> frozenset[PassRevision]:
         """
-        Capture the revisions eligible for retirement before listing.
+        Hash passes before listing. Preparation clears files belonging to a
+        different request.
         """
         if not self.directory.exists():
             return frozenset()
         with mutation(self.directory):
-            return frozenset((path, version(path.lstat())) for path in self.passes)
+            if not Store.matches(self.directory, self):
+                return frozenset()
+            return frozenset(
+                (path, Fingerprint.digest(path)) for path in self.passes
+                if path.is_file(follow_symlinks=False)
+            )
 
     @property
     def rows(self) -> Expr:
@@ -1434,19 +1440,21 @@ class Parts(Request):
                 self.numbered(Path(found.name)): self.preferred(found, holding)
                 for found in listing
             }
-            # Compare live files under the mutation lock. Staging copies each
-            # pass to a different inode, even when its contents are unchanged.
-            retired = {
-                path.name for path, stamp in before
-                if self.numbered(path) not in named
-                and path.is_file()
-                and version(path.lstat()) == stamp
-            }
-            stale = []
+            # Seeding and staging can both copy passes. Compare the live
+            # bytes with the pre-listing digest under the mutation lock.
+            originals = {path.name: (path, digest) for path, digest in before}
+            stale     = []
             for path in self.passes:
                 preferred = named.get(self.numbered(path))
-                if preferred is None and path.name not in retired:
-                    continue
+                if preferred is None:
+                    if path.name not in originals:
+                        continue
+                    live, digest = originals[path.name]
+                    if (
+                        not live.is_file(follow_symlinks=False)
+                        or Fingerprint.digest(live) != digest
+                    ):
+                        continue
                 if preferred != path.name:
                     stale.append(path)
 

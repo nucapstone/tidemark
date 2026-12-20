@@ -1425,6 +1425,30 @@ def test_a_seed_from_a_tar_holding_no_manifest_moves_nothing(
     assert subset.absent(granules) == granules
 
 
+def test_a_seed_still_allows_retirement_of_an_unchanged_pass(
+    granules : list[Granule],
+    subset   : Subset,
+    tmp_path : Path
+):
+    """
+    Seeding copies the unlisted pass into a new file with the same bytes.
+    """
+    retired = subset.directory / granules[0].name
+    retired.write_bytes(b"retired")
+    before  = subset.revisions
+    listing = granules[1:2]
+    staged  = tmp_path / "staged" / "swot" / "l2" / "expert"
+    staged.mkdir(parents=True)
+    Store.manifest(staged).write_text(subset.manifest)
+    (staged / granules[1].name).write_bytes(b"release")
+
+    assert len(before) == 1
+    assert subset.seed(listing, tmp_path / "staged") == 1
+    assert retired.read_bytes() == b"retired"
+    assert subset.prune(listing, before=before) == 1
+    assert subset.passes == [subset.directory / granules[1].name]
+
+
 @mark.parametrize("changed", [True, False])
 def test_a_delayed_seed_rechecks_the_live_request_and_parts(
     changed  : bool,
@@ -1515,6 +1539,25 @@ def test_a_seed_takes_no_part_the_listing_revises_and_records_the_releases_repla
 
     assert subset.absent(granules) == [granules[1]]
     assert Replacements.read(subset.directory).root == [replaced]
+
+
+def test_a_stale_manifest_leaves_no_legacy_files_to_prune(
+    granules : list[Granule],
+    subset   : Subset
+):
+    """
+    An earlier request left a file whose name carries no cycle or pass.
+    """
+    Store.manifest(subset.directory).write_text("{}")
+    (subset.directory / "stale.nc").write_bytes(b"obsolete")
+    before = subset.revisions
+    subset.prepare()
+    fresh = subset.directory / granules[0].name
+    fresh.write_bytes(b"fresh")
+
+    assert not before
+    assert subset.prune(granules[:1], before=before) == 0
+    assert subset.passes == [fresh]
 
 
 def test_a_subset_packs_its_records_and_its_parts_alone(subset: Subset):
