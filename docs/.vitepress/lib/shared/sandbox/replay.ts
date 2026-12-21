@@ -103,7 +103,7 @@ export function dataFound(visual: Stamped, replayed: Replayed | null): Found {
   if (passed && verdict === 'erratum') {
     return {
       mark: 'matched',
-      says: 'The original check differed. The rebuilt tables agree with the audited correction for three coastal samples in 1.3.0.',
+      says: 'The original check differed. The rebuilt tables agree with the audited correction for the coastal samples in 1.3.0 that Linux and macOS select differently.',
       word: 'With correction'
     }
   }

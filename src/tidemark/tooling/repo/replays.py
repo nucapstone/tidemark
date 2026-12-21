@@ -213,24 +213,24 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     command: str
     """
-    The child exit, also retained in the verification for observed checks.
-    """
-
-    lines: list[str]
-    """
     The command the check runs, joined as a shell would read it.
     """
 
-    passed: bool
+    lines: list[str]
     """
     Each line the command printed to stdout or stderr, in the order it
     printed them, which names what a rebuild reads differently where a
     check fails, and why the update stopped where it fails.
     """
 
-    status: int | None = Field(default=None, exclude=True)
+    passed: bool
     """
     Whether the command exited 0.
+    """
+
+    status: int | None = Field(default=None, exclude=True)
+    """
+    The child's own exit, which the verification of an observed check retains.
     """
 
     @classmethod
