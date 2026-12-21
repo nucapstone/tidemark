@@ -53,4 +53,4 @@ digest = "sha256:5b1a401dad59cc6218d4b449bceaaee6343f5ccff08035f808f89fcfdc9b04f
 [archive."1.5.0"]
 provenance = "packs"
 published = false
-digest = "sha256:c68c4c0150bea092de54c40dcdfadb0d460947ff42188eab3556a4473f147c3e"
+digest = "sha256:2ff3f8c4ace6e6a96b5863879ec854d4c6e55a8ced0edac0e64c43d28a194987"

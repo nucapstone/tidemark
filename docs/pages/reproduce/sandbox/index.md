@@ -20,11 +20,11 @@ Every visual on the site that reads data carries a benchmark disk on the line be
 
 ## Replaying a Release
 
-Run `tidemark replay <tag>` from a current checkout. Replay, fetch, and pack read the tag's `data.toml` or the corresponding archive entry for tags through 1.5.0. Each entry pins one OCI manifest by digest. While `published = false`, a missing archive can still be read from the original GitHub Release assets.
+Run `tidemark replay <tag>` from a current checkout. Replay, fetch, and pack read the tag's `data.toml` or, for tags through 1.5.0, the corresponding archive entry in the current checkout. Each entry pins one OCI manifest by digest. The `published` field records whether the archived site showed its own version as published.
 
 Use `tidemark replay <tag> --from-oci --check` to require a snapshot. If the snapshot or a required layer is missing, the seed fails. The staged OCI manifest must match the tag's digest. The site used for comparison remains a separate release artifact. To work offline, supply `--from DIRECTORY` with the layout and a matching `site.tar` or `site-index.json`. Only the tar or an unpacked `site/` supplies coverage and test results. The `--only site` scope skips data and cannot be combined with `--from-oci`.
 
-1. Seeds the clone while it installs the tag's dependencies. A regular replay can use the original release tars only for unpublished archives. A tag's own snapshot takes precedence even if its layers cannot be read. A later replay can reuse the unpacked files for the same digest
+1. Seeds the clone from the pinned snapshot while it installs the tag's dependencies. A later replay can reuse the unpacked files for the same digest
 2. Brings the samples table up to date inside the clone through `tidemark run samples`, wherever the tag holds `data:measure`, starting no check where that fails and leaving the checks no part of it to stage. It then runs the tag's own `tidemark schedule --check`, `tidemark compare --check`, and `tidemark measure --check`, which rebuild the shipped tables, from exactly the parts and the gauge readings its `parts.json` records where the tag holds one, beside `docs:render --check` and the drawings' snapshots, every check at once, each keeping its own analysis cache under the clone's `.cache/hamilton/` wherever the tag's code reads `HAMILTON_CACHE_DIR`, which no tag through 1.3.0 does
 3. Builds the tag's site and compares it with the release's `site.tar` file by file, naming each file that differs and each visual it feeds
 4. Writes what it found to `replay.json` beside the rebuild, which this page reads, prints a line stating whether every check passed, naming each that failed and counting the files that differ while feeding no visual, and serves the release's site and the rebuild side by side on ports 4173 and 4174, or neither where another process holds either port, naming the port and that process. With `--check` it checks the two ports and exits instead of serving, exiting 1 where a check failed and 75 where a port is taken
@@ -40,11 +40,12 @@ For 0.1.0 through 1.1.0, the tags have no `parts.json`. The OCI parts layer cont
 | 1.0.0, 1.1.0 | The release tars supply the layers. Replay drops Level 2 passes starting after the last observed look. Both schedule checks passed. |
 | 1.2.0 | The release tars and notice accompany the tag's `parts.json`. The archived stamp reads **UNRELEASED**. The catalog, schedule, and snapshot checks passed. |
 | 1.3.0 | The archive matches the release asset pins. Three revised Hohonu series still fail the measurement and comparison checks. |
-| 1.4.0, 1.5.0 | Each tag's `packs.json` identifies the release supplying each asset. Both archived sites show the version as unpublished and omit it from their lists of available releases. |
+| 1.4.0 | The tag's `packs.json` identifies the release supplying each asset. |
+| 1.5.0 | The snapshot supplements the assets in `packs.json` with NOAA tide predictions. All five data checks passed on macOS. |
 
 The first six tags carry no site archive. For 1.0.0 through 1.2.0, the render checks passed with `TERM=xterm-256color` and `NO_COLOR` unset.
 
-Each site rebuilt from its tag matched the corresponding `site.tar` byte for byte. Before building, replay restores `coverage.json` and `coverage-history.json` from each archive and `suite.json` from 1.4.0 and 1.5.0. Without `suite.json`, those two tags display sample test results.
+Each site rebuilt from its tag matched the corresponding `site.tar` byte for byte. Before building, replay restores `coverage.json` and `coverage-history.json` from each archive and `suite.json` from 1.4.0 and 1.5.0. Without `suite.json`, those two tags display sample test results. Both archived sites show their own version as unpublished and omit it from the list of available releases.
 
 | **Tag** | **Matching Files** | **Differing Files** |
 |---------|-------------------:|--------------------:|
@@ -60,6 +61,8 @@ The 1.3.0 site uses the tables shipped with the tag. The measurement and compari
 | Bath | `2b734c0ab84d` | `430eb21f6769` |
 | Chebeague Island | `ce0e4444fe6a` | `8f83ef14a8b3` |
 | Machias ultrasonic | `43da9e03bf87` | `405114cc146d` |
+
+For 1.5.0, the `coops-predictions` layer holds six-minute tide predictions relative to mean sea level from the [NOAA CO-OPS Data API](https://api.tidesandcurrents.noaa.gov/api/prod/). It covers 2022 through 2026 at Seavey Island (`8419870`) and Fort Point (`8423898`).
 
 ### Replaying the Working Tree
 
