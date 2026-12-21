@@ -11,15 +11,23 @@
 # MISE ]
 """
 Compares a replay's rebuild with its release's site, as the
-`site:replay:compare` step, through `Replay.compare`, printing a line for
-each file that differs beside the visuals it feeds, leaving each feeding
-none to the verdict's count, and writing `replay.json` beside the rebuild.
+`site:replay:compare` step, through `Replay.compare`. Names the site that
+holds each file the other lacks and the visuals each differing file feeds.
+Writes `replay.json` beside the rebuild.
 """
 
 from tidemark.tooling.repo.replays import Replay
 
 compared = Replay.from_environment().compare()
+STATUS   = {
+    "both"     : "differs",
+    "rebuilt"  : "appears only in the rebuild",
+    "released" : "appears only in the release"
+}
 
 for differing in [] if compared is None else compared.differ:
     if differing.visuals:
-        print(f"{differing.file} differs, feeding {', '.join(differing.visuals)}")
+        visuals = ", ".join(differing.visuals)
+        print(f"{differing.file} {STATUS[differing.held]}, feeding {visuals}")
+    elif differing.held != "both":
+        print(f"{differing.file} {STATUS[differing.held]}")

@@ -36,7 +36,7 @@ Each version in the table below is written from `[tools]` in `.mise/config.toml`
 | `aqua:oras-project/oras` | `1.5.0` | The OCI registry client that pushes pre-assembled data snapshots to GHCR |
 | `aqua:suzuki-shunsuke/pinact` | `5.0.2` | The Action pinner `lock:lift` moves each pinned commit and its version comment |
 | `bun` | `1.4.4` | The site's package manager and script runner, whose installs run no package's install script |
-| `gh` | `2.104.0` | The GitHub CLI the `gha` tasks and `lock:lift` call, from a laptop and in the jobs running `gha:cut` and `gha:prune` |
+| `gh` | `2.107.0` | The GitHub CLI the `gha` tasks and `lock:lift` call, from a laptop and in the jobs running `gha:cut` and `gha:prune` |
 | `node` | `26.13.1` | The runtime VitePress, Vitest, and the site's other tools start on, pinned because each launcher under `node_modules/.bin` names `node` and Vitest needs 22.12 or newer |
 | `python` | `3.15.3` | The one interpreter, which uv uses because `[tool.uv]` in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never` |
 | `ripgrep` | `16.0.0` | The search tool that finds task scripts with dependencies and Vue components in the site |

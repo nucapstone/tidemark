@@ -10,7 +10,7 @@ from common.release_stubs import StubHub, StubShell
 from json                 import loads
 from packaging.version    import Version
 from pathlib              import Path
-from pytest               import raises
+from pytest               import mark, raises
 from subprocess           import CalledProcessError, CompletedProcess
 
 from tidemark.sources.storage.releases import Milestone
@@ -20,6 +20,8 @@ from tidemark.tooling.release.milestones import (
     next_milestone_title, rollover_milestones, update_releases_manifest
 )
 from tidemark.tooling.release.state      import RolloverState
+
+pytestmark = mark.reads("pyproject.toml")
 
 
 class BumpShell(StubShell):

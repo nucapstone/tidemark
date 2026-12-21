@@ -31,6 +31,8 @@ from tidemark.tooling.release.state      import (
 from tidemark.tooling.release.workflow import ReleaseOptions, ReleaseWorkflow
 from tidemark.tooling.repo.replays     import Check
 
+pytestmark = mark.reads("pyproject.toml")
+
 NOW  = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 HEAD = "a" * 40
 TREE = "b" * 40
