@@ -90,7 +90,7 @@ jobs:
             name    : 🧽 Lint
           - command : mise run site:typecheck
             name    : 🚩 Types
-          - command : mise run site:cover
+          - command : mise run site:cover -- --maxWorkers=100%
             name    : 🥽 Vitest
             report  : site-coverage
           - command : mise run site:scour

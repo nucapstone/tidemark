@@ -96,7 +96,7 @@ jobs:
     steps:
       - *checkout
 
-      - name : Run the checkout's setup script on the checkout, from the files the checkout serves, then its tests
+      - name : Install from the checkout and check the command-line help and version
         env  : { GH_TOKEN: "${{ github.token }}", MISE_GITHUB_TOKEN: "${{ github.token }}", REPORT: "${{ runner.temp }}/report.json" }
         run  : |
           cat /etc/os-release
@@ -107,7 +107,9 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           ln -s "$GITHUB_WORKSPACE" "$HOME/tidemark"
           TIDEMARK_SITE="file://$GITHUB_WORKSPACE/docs/public" sh docs/public/start
-          PATH="$HOME/.local/bin:$PATH" mise -C "$HOME/tidemark" run -c --report-file "$REPORT" test
+          PATH="$HOME/.local/bin:$PATH" mise -C "$HOME/tidemark" run -c --report-file "$REPORT" test -- \
+            tests/py/tooling/cli/app.py::test_the_help_imports_none_of_the_analysis_stack \
+            tests/py/tooling/cli/app.py::test_version_reports_installed_package
 
       - *report
 

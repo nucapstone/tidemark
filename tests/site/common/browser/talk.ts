@@ -205,14 +205,14 @@ export async function dragOutside(page: Page, chapter: Locator, width: number) {
 }
 
 /** Inspect the live third beat of the method slide in both page themes. */
-export async function datumChain(page: Page, width: number): Promise<void> {
+export async function datumChain(page: Page, width: number, check: typeof expect): Promise<void> {
   const staff = width >= 1280 ? '.tm-talk-rail' : '.tm-talk-tape'
   await page.locator(`${staff} button[aria-label^="Jump to slide 07:"]`).click()
-  await expect.poll(() => page.evaluate(() => document.querySelector('audio')!.seeking)).toBe(false)
+  await check.poll(() => page.evaluate(() => document.querySelector('audio')!.seeking)).toBe(false)
   await page.press('Digit3')
-  await expect.poll(page.locator('.tm-talk-counter').text).toBe('PLATE 07 / 13 · PART II · THE METHOD')
-  await expect.poll(page.locator('.tm-talk-stage-head .tm-talk-mono').text).toBe('BEAT 03 / 05')
-  await expect
+  await check.poll(page.locator('.tm-talk-counter').text).toBe('PLATE 07 / 13 · PART II · THE METHOD')
+  await check.poll(page.locator('.tm-talk-stage-head .tm-talk-mono').text).toBe('BEAT 03 / 05')
+  await check
     .poll(() => page.locator('.tm-talk-fkey').evaluateAll(nodes => nodes.map(node => node.textContent)))
     .toEqual(['DATUM', 'CHAIN', 'VARIABLE'])
   const chain = page.locator('.tm-talk-fact', 1)
@@ -220,55 +220,55 @@ export async function datumChain(page: Page, width: number): Promise<void> {
   const index = await page
     .locator(tokens)
     .evaluateAll(nodes => nodes.findIndex(node => node.textContent === "geoid's height"))
-  expect(index).toBeGreaterThanOrEqual(0)
+  check(index).toBeGreaterThanOrEqual(0)
   const token = page.locator(tokens, index)
   await token.hover()
-  await expect.poll(() => chain.evaluate(node => node.className)).toMatch(/tm-talk-fact-on/u)
+  await check.poll(() => chain.evaluate(node => node.className)).toMatch(/tm-talk-fact-on/u)
   await token.focus()
   await page.press('Enter')
-  await expect.poll(() => chain.attribute('aria-pressed')).toBe('true')
+  await check.poll(() => chain.attribute('aria-pressed')).toBe('true')
   const clear = page.locator('.tm-talk-linked button')
-  await expect.poll(clear.text).toBe('CLEAR')
+  await check.poll(clear.text).toBe('CLEAR')
   await clear.focus()
   await page.press('Enter')
-  await expect.poll(token.focused).toBe(true)
+  await check.poll(token.focused).toBe(true)
   await chain.scroll()
   const before = await chain.boundingBox()
   await chain.click()
-  await expect.poll(clear.visible).toBe(true)
-  expect(await chain.boundingBox()).toEqual(before)
+  await check.poll(clear.visible).toBe(true)
+  check(await chain.boundingBox()).toEqual(before)
   await page.locator('.tm-talk-fact').hover()
-  await expect.poll(page.locator('.tm-talk-fact-on .tm-talk-fkey').text).toBe('CHAIN')
-  await expect.poll(() => token.evaluate(node => node.className)).toMatch(/tm-talk-highlight/u)
+  await check.poll(page.locator('.tm-talk-fact-on .tm-talk-fkey').text).toBe('CHAIN')
+  await check.poll(() => token.evaluate(node => node.className)).toMatch(/tm-talk-highlight/u)
   await clear.focus()
   await page.press('Enter')
-  await expect.poll(chain.focused).toBe(true)
+  await check.poll(chain.focused).toBe(true)
   await page.press('Space')
-  await expect.poll(() => chain.attribute('aria-pressed')).toBe('true')
-  expect((await playhead(page)).paused).toBe(true)
-  await factLayout(page, chain, width)
+  await check.poll(() => chain.attribute('aria-pressed')).toBe('true')
+  check((await playhead(page)).paused).toBe(true)
+  await factLayout(page, chain, width, check)
   const violations = await audit(page)
-  expect(violations.map(rule => rule.id)).toEqual([])
+  check(violations.map(rule => rule.id)).toEqual([])
 }
 
-async function factLayout(page: Page, chain: Locator, width: number) {
+async function factLayout(page: Page, chain: Locator, width: number, check: typeof expect) {
   const facts = await page.locator('.tm-talk-facts').boundingBox()
   const voice = await page.locator('.tm-talk-voice').boundingBox()
-  if (width < 768) expect(voice.y + voice.height).toBeLessThanOrEqual(facts.y)
-  if (width >= 1280) expect(facts.y + facts.height).toBeLessThanOrEqual(voice.y)
+  if (width < 768) check(voice.y + voice.height).toBeLessThanOrEqual(facts.y)
+  if (width >= 1280) check(facts.y + facts.height).toBeLessThanOrEqual(voice.y)
   const leader = await chain.evaluate(button => {
     const line = getComputedStyle(button, '::before')
     return { content: line.content, style: line.borderLeftStyle, width: Number(line.borderLeftWidth.replace('px', '')) }
   })
   if (width >= 1280) {
-    expect(leader.content).not.toBe('none')
-    expect(leader.style).toBe('dotted')
-    expect(leader.width).toBeGreaterThan(0)
+    check(leader.content).not.toBe('none')
+    check(leader.style).toBe('dotted')
+    check(leader.width).toBeGreaterThan(0)
   } else {
-    expect(leader.content).toBe('none')
-    expect(leader.width).toBe(0)
+    check(leader.content).toBe('none')
+    check(leader.width).toBe(0)
   }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  check(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
 }
 
 /** Both text tracks and the recording use the page's own origin. */

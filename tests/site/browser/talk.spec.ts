@@ -129,9 +129,12 @@ test('exposes the speaker and narration once alongside timestamp controls', asyn
 
 for (const scheme of ['light', 'dark'] as const) {
   for (const width of [390, 767, 768, 960, 1024, 1279, 1280, 1920]) {
-    test(`keeps the datum chain accessible at ${width} px in ${scheme} mode`, async ({ page }) => {
+    test.concurrent(`keeps the datum chain accessible at ${width} px in ${scheme} mode`, async ({
+      expect: check,
+      page
+    }) => {
       await opened(page, PAGE, width, { scheme })
-      await datumChain(page, width)
+      await datumChain(page, width, check)
     })
   }
 }

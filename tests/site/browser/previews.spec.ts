@@ -53,7 +53,10 @@ const off = ([width, height, shownWidth, shownHeight]: number[]): boolean =>
   !(shownHeight! > 0 && Math.abs(height! - shownHeight!) <= 1 && Math.abs(width! - shownWidth!) <= 1)
 
 for (const width of WIDTHS) {
-  test(`the Reproduce overview draws every framed preview whole to its foot at ${width} px`, async ({ page }) => {
+  test.concurrent(`the Reproduce overview draws every framed preview whole to its foot at ${width} px`, async ({
+    expect: check,
+    page
+  }) => {
     const nextWidth = WIDTHS[(WIDTHS.indexOf(width) + 1) % WIDTHS.length]!
     await opened(page, '/reproduce/', width)
     await FRAMED.reduce(async (done, { count, step }) => {
@@ -61,14 +64,14 @@ for (const width of WIDTHS) {
       await page.setViewportSize({ height: 900, width })
       await page.locator(`[data-visual="walkthrough"] [id$="-head-${step}"]`).click()
       const frames = page.locator(`[data-visual="walkthrough"] [id$="-panel-${step}"] .overflow-hidden:has(> .vp-doc)`)
-      await expect.poll(frames.count).toBe(count)
-      await expect
+      await check.poll(frames.count).toBe(count)
+      await check
         .poll(() => frames.evaluateAll(whole), {
           message: `every preview frame of step ${step} stands as tall and as wide as its widget`
         })
         .toBe(true)
       await page.setViewportSize({ height: 900, width: nextWidth })
-      await expect
+      await check
         .poll(() => frames.evaluateAll(whole), {
           message: `every preview frame of step ${step} follows the window to its new width`
         })
