@@ -582,6 +582,27 @@ def test_a_replay_reads_each_observed_check_by_its_verdict(
             replay.effective_checks()
 
 
+@mark.parametrize(
+    ("tag", "observable"),
+    [
+        param(None, True, id="working-tree"),
+        param("1.2.0", False, id="an-earlier-release"),
+        param("1.3.0", True, id="the-first-observed"),
+        param("2.1.0", True, id="a-later-release"),
+        param("staged", False, id="not-a-version")
+    ]
+)
+def test_the_table_checks_are_observed_from_1_3_0_on(
+    observable : bool,
+    tag        : str | None
+):
+    """
+    Asserts that every release from 1.3.0 on, and the working tree, has its
+    table checks observed, whereas an earlier release keeps the exit alone.
+    """
+    assert Replay(tag=tag).observable is observable
+
+
 def test_a_comparison_reports_the_files_each_site_holds_alone(tmp_path: Path):
     """
     The Pages reports, recording, and both names of a hashed chunk differ.

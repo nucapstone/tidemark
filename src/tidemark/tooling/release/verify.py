@@ -308,7 +308,9 @@ def prove_in_process(
     `Temperature`, computing `Findings` and `Schedule` on the same shared
     empty-Hamilton graph, running `data:catalog -- --check` and `docs:render
     -- --check`, and batching all 24 `Samples.restaged` comparisons in
-    memory.
+    memory. The comparison and measurement tables pass within the numerical
+    limits a replay reads, and the schedule tables only where they match
+    exactly.
 
     Returns:
         `(checks, restaged_failed, drawn_keys)`.
@@ -344,41 +346,22 @@ def prove_in_process(
                 )
             )
         else:
-            overrides     = ComparedTables.overridden(graph, recorded, update=True)
-            compare_drift = [
-                *Comparison.shipped().drift(
-                    Comparison.computed(
-                        graph,
-                        recorded,
-                        overrides = overrides,
-                        update    = False
-                    )
-                ),
-                *Tides.shipped().drift(
-                    Tides.computed(graph, recorded, overrides=overrides, update=False)
-                ),
-                *Accuracy.shipped().drift(
-                    Accuracy.computed(
-                        graph,
-                        recorded,
-                        overrides = overrides,
-                        update    = False
-                    )
-                ),
-                *Temperature.shipped().drift(
-                    Temperature.computed(
-                        graph,
-                        recorded,
-                        overrides = overrides,
-                        update    = False
-                    )
-                )
-            ]
+            overrides = ComparedTables.overridden(graph, recorded, update=True)
             checks.append(
-                Check(
-                    command = "tidemark compare --check (unified)",
-                    lines   = compare_drift,
-                    passed  = not compare_drift
+                Check.verified(
+                    "tidemark compare --check (unified)",
+                    [
+                        (
+                            tables.shipped(),
+                            tables.computed(
+                                graph,
+                                recorded,
+                                overrides = overrides,
+                                update    = False
+                            )
+                        )
+                        for tables in (Comparison, Tides, Accuracy, Temperature)
+                    ]
                 )
             )
 
@@ -414,12 +397,10 @@ def prove_in_process(
             else:
                 live_findings = Findings.computed(graph, None, update=False)
 
-            measure_drift = Findings.shipped().drift(live_findings)
             checks.append(
-                Check(
-                    command = "tidemark measure --check (unified)",
-                    lines   = measure_drift,
-                    passed  = not measure_drift
+                Check.verified(
+                    "tidemark measure --check (unified)",
+                    [(Findings.shipped(), live_findings)]
                 )
             )
 

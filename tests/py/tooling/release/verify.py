@@ -9,22 +9,43 @@ from collections.abc      import Mapping, Sequence
 from common.release_stubs import StubShell, make_snapshot
 from contextlib           import nullcontext
 from datetime             import UTC, datetime
-from pathlib              import Path
-from pytest               import MonkeyPatch, mark
-from subprocess           import CompletedProcess
-from typing               import Any
-from unittest.mock        import MagicMock
+from io                import StringIO
+from json              import loads
+from pathlib           import Path
+from polars            import col
+from pytest            import CaptureFixture, MonkeyPatch, mark, param
+from pytest_subprocess import FakeProcess
+from rich.console      import Console
+from shlex             import join
+from subprocess        import CompletedProcess
+from typing            import Any, Self
+from unittest.mock     import MagicMock
 
-from tidemark.site.citations.licenses import Licensing
-from tidemark.sources.storage.oci     import OciLayout, SnapshotManifest
-from tidemark.sources.storage.store   import Fingerprint
-from tidemark.tooling.release.hub     import ReleaseShell
-from tidemark.tooling.release.state   import AssetEntry, ReleaseManifest
-from tidemark.tooling.release.verify   import (
+from tidemark.analysis.matchup          import comparison
+from tidemark.analysis.matchup.findings import Findings
+from tidemark.analysis.network          import fitted as network
+from tidemark.analysis.pipeline.graph   import Graph
+from tidemark.analysis.temperature      import fitted as temperature
+from tidemark.analysis.tides            import fitted as tides
+from tidemark.site.citations.licenses   import Licensing
+from tidemark.site.identity.terminal    import Screen
+from tidemark.sources.storage           import atomic
+from tidemark.sources.storage.oci       import OciLayout, SnapshotManifest
+from tidemark.sources.storage.store     import Fingerprint, Store
+from tidemark.sources.storage.tables    import Tables
+from tidemark.sources.swot              import schedule
+from tidemark.sources.swot.origins      import Origins
+from tidemark.sources.swot.samples      import Samples
+from tidemark.tooling.cli.replay        import replay
+from tidemark.tooling.release.hub       import ReleaseShell
+from tidemark.tooling.release.state     import AssetEntry, ReleaseManifest
+from tidemark.tooling.release.verify    import (
     CoveredTree, ProofRecord, StagedParts, prove, prove_in_process,
     run_staged_replay, verify_staging_manifest
 )
-from tidemark.tooling.repo.replays     import Check
+from tidemark.tooling.repo         import observer
+from tidemark.tooling.repo.clones  import Clone
+from tidemark.tooling.repo.replays import Check, Checked, Replay, ReplayScope
 
 pytestmark = mark.reads()
 
@@ -54,6 +75,40 @@ class ReplayShell(StubShell):
     ) -> CompletedProcess[str]:
         self.calls.append(tuple(argv))
         return CompletedProcess(list(argv), self.returncode, self.stdout, "")
+
+
+class Unchanged:
+    """
+    Stands in for a record of tables a rebuild leaves as they shipped.
+    """
+
+    model_fields = {"a": None}
+
+    def __init__(self, **kwargs: object):
+        pass
+
+    @classmethod
+    def computed(
+        cls,
+        graph     : Any,
+        recorded  : Any  = None,
+        *,
+        overrides : Any  = None,
+        update    : bool = True
+    ) -> Self:
+        return cls()
+
+    def drift(self, live: Any) -> list[str]:
+        return []
+
+    @classmethod
+    def schemas(cls) -> dict[str, type]:
+        return {}
+
+    @classmethod
+    def shipped(cls) -> Self:
+        assert Store.repository() in atomic.HELD.directories
+        return cls()
 
 
 def _build_staged_fixture(
@@ -180,14 +235,12 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
     `Accuracy`, and `Temperature`, computes `Findings` and `Schedule`, runs
     catalog/render checks, and batches `Samples.restaged`.
     """
-    from tidemark.analysis.matchup      import comparison, findings
-    from tidemark.analysis.network      import fitted as net_fitted
-    from tidemark.analysis.pipeline     import graph as graph_mod
-    from tidemark.analysis.temperature  import fitted as temp_fitted
-    from tidemark.analysis.tides        import fitted as tide_fitted
-    from tidemark.sources.storage       import atomic
-    from tidemark.sources.storage.store import Store
-    from tidemark.sources.swot          import origins as origins_mod, samples as samples_mod, schedule as sched_mod
+    from tidemark.analysis.matchup     import comparison, findings
+    from tidemark.analysis.network     import fitted as net_fitted
+    from tidemark.analysis.pipeline    import graph as graph_mod
+    from tidemark.analysis.temperature import fitted as temp_fitted
+    from tidemark.analysis.tides       import fitted as tide_fitted
+    from tidemark.sources.swot         import origins as origins_mod, samples as samples_mod, schedule as sched_mod
 
     overridden_calls = 0
 
@@ -205,29 +258,6 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
             "series"  : "r",
             "tracks"  : "t"
         }
-
-    class FakeTable:
-
-        model_fields = {"a": None}
-
-        @classmethod
-        def computed(
-            cls,
-            graph     : Any,
-            recorded  : Any  = None,
-            *,
-            overrides : Any  = None,
-            update    : bool = True
-        ) -> "FakeTable":
-            return cls()
-
-        def drift(self, live: Any) -> list[str]:
-            return []
-
-        @classmethod
-        def shipped(cls) -> "FakeTable":
-            assert Store.repository() in atomic.HELD.directories
-            return cls()
 
     fake_graph = MagicMock()
     fake_graph.compute.side_effect = lambda *fields, overrides=None: {
@@ -253,16 +283,13 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
         (net_fitted, "Accuracy"),
         (temp_fitted, "Temperature")
     ):
-        monkeypatch.setattr(mod, cls_name, FakeTable)
+        monkeypatch.setattr(mod, cls_name, Unchanged)
 
     findings_computed_calls = 0
 
-    class FakeFindings(FakeTable):
+    class FakeFindings(Unchanged):
 
         model_fields = {"departures": None, "jumps": None, "spreads": None}
-
-        def __init__(self, **kwargs):
-            pass
 
         @classmethod
         def computed(
@@ -278,12 +305,9 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
 
     schedule_computed_calls = 0
 
-    class FakeSchedule(FakeTable):
+    class FakeSchedule(Unchanged):
 
         model_fields = {"counts": None}
-
-        def __init__(self, **kwargs):
-            pass
 
         @classmethod
         def computed(cls, graph: Any, recorded: Any = None) -> "FakeSchedule":
@@ -400,6 +424,131 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
     fake_samples.restaged.side_effect = publish
     with raises(RuntimeError, match="Tables changed"):
         prove_in_process(tmp_path, cores_factory=lambda: nullcontext("cores"))
+
+
+@mark.parametrize(
+    ("column", "delta", "verdict"),
+    [
+        param("mad", 5e-7, "numerical", id="within-the-limit"),
+        param("mad", 2e-6, "failed", id="past-the-limit"),
+        param("samples", 1, "failed", id="a-changed-count")
+    ]
+)
+@mark.usefixtures("data")
+def test_one_rebuilt_measurement_reads_alike_in_a_replay_and_a_release_proof(
+    capsys      : CaptureFixture[str],
+    column      : str,
+    delta       : float,
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path,
+    verdict     : str
+):
+    """
+    Asserts that the replay command, the report it writes, and the release
+    proof reach the same verdict on the same rebuilt tables, and that the
+    proof keeps the lines of the exact check beside it.
+    """
+    shipped = Findings.shipped()
+    live    = shipped.model_copy(
+        update = {"spreads": shipped.spreads.with_columns(col(column) + delta)}
+    )
+    replayed = Replay(checking=True, only=ReplayScope.DATA, tag=None)
+    replayed.directory.mkdir(parents=True)
+    replayed.rebuilt.mkdir(parents=True)
+    screen = Screen(console=Console(file=StringIO()), errors=Console(file=StringIO()))
+
+    def observing(
+        cls      : type[Check],
+        clone    : Clone,
+        commands : Mapping[Checked, Sequence[str]],
+        **_      : object
+    ) -> dict[Checked, Check]:
+        checked = {}
+        for name, command in commands.items():
+            status        = observer.observe(name, Path(command[-2]), False)
+            checked[name] = cls(
+                command = join(command),
+                lines   = [],
+                passed  = status == 0,
+                status  = status
+            )
+        return checked
+
+    monkeypatch.setattr(Check, "every", classmethod(observing))
+    monkeypatch.setattr(Clone, "head", property(lambda clone: HEAD))
+    monkeypatch.setattr(
+        Replay,
+        "active_checks",
+        lambda replay: {Checked.MEASURE: ("mise", "run", "data:measure")}
+    )
+    monkeypatch.setattr(Replay, "archived_site", lambda replay, **_: None)
+    monkeypatch.setattr(Replay, "install", lambda replay, **_: None)
+    monkeypatch.setattr(Replay, "prepare", lambda replay: None)
+    with monkeypatch.context() as observed:
+        for owner, name in ((Screen, "drifted"), (Tables, "drift")):
+            observed.setattr(owner, name, owner.__dict__[name])
+        observed.setattr(
+            observer,
+            "measure",
+            lambda *, check: screen.drifted(Findings.shipped().drift(live))
+        )
+        replayed.check()
+    for step in ("seed", "check"):
+        fp.register(["mise", "run", f"site:replay:{step}"])
+
+    failed = verdict == "failed"
+    assert replay(None, check=True, only=ReplayScope.DATA) == int(failed)
+    assert (
+        "failed: measure" if failed else "passed within numerical limits"
+    ) in capsys.readouterr().out
+
+    replayed.compare()
+    report   = loads(replayed.found.read_bytes())
+    reported = report["verification"]["checks"]["measure"]
+    assert reported["verdict"] == verdict
+    assert report["checks"]["measure"]["passed"] is not failed
+
+    recorded = MagicMock(compare={}, measure={}, schedule={})
+    recorded.stopped.return_value = False
+    monkeypatch.setattr(Origins, "shipped", classmethod(lambda cls: recorded))
+    monkeypatch.setattr(Graph, "over", classmethod(lambda cls: MagicMock()))
+    monkeypatch.setattr(
+        comparison.ComparedTables,
+        "overridden",
+        staticmethod(lambda graph, recorded, *, update=True: {})
+    )
+    for module, name in (
+        (comparison, "Comparison"),
+        (tides, "Tides"),
+        (network, "Accuracy"),
+        (temperature, "Temperature"),
+        (schedule, "Schedule")
+    ):
+        monkeypatch.setattr(module, name, Unchanged)
+    monkeypatch.setattr(
+        Findings,
+        "computed",
+        classmethod(lambda cls, graph, recorded=None, **_: live)
+    )
+    samples = MagicMock()
+    samples.restaged.return_value = {}
+    monkeypatch.setattr(Samples, "over", classmethod(lambda cls: samples))
+
+    checks, _, _ = prove_in_process(
+        tmp_path,
+        cores_factory = lambda: nullcontext("cores"),
+        shell         = ReplayShell()
+    )
+    proved = next(
+        check for check in checks
+        if check.command == "tidemark measure --check (unified)"
+    )
+
+    assert proved.verification.model_dump(mode="json") == reported
+    assert proved.passed is not failed
+    assert proved.verification.exact_exit == 1
+    assert proved.lines[:len(shipped.drift(live))] == shipped.drift(live)
 
 
 def test_verify_additional_branches_size_mismatch_missing_role_and_failed_prove(

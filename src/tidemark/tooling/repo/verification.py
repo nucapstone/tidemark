@@ -1,16 +1,18 @@
 """
-Verify completed table comparisons from one replay. The rules name
-the physical quantities that admit numerical error. The one historical
-correction also binds the selected observations and the original data.
+Verify completed table comparisons from one replay or one release proof.
+The rules name the physical quantities that admit numerical error. The one
+historical correction also binds the selected observations and the original
+data.
 """
 
-from hashlib  import sha256
-from pathlib  import Path
-from polars   import Int64, col, read_parquet, read_parquet_schema
-from pydantic import BaseModel, Field, model_validator
-from sys      import platform
-from tomllib  import loads
-from typing   import Annotated, Literal, Self
+from collections.abc import Iterable, Sequence
+from hashlib         import sha256
+from pathlib         import Path
+from polars          import DataFrame, Int64, col, read_parquet, read_parquet_schema
+from pydantic        import BaseModel, Field, model_validator
+from sys             import platform
+from tomllib         import loads
+from typing          import Annotated, Literal, Self
 
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.findings   import Findings
@@ -163,6 +165,71 @@ class Rules(BaseModel, frozen=True, extra="forbid"):
                     raise ValueError(f"Invalid sample count for {name}")
         return self
 
+    def judged(
+        self,
+        frames     : Iterable[tuple[str, Sequence[str], DataFrame, DataFrame]],
+        *,
+        status     : int,
+        correction : Correction | None = None
+    ) -> Verification:
+        """
+        Compares each table's shipped and live frames within the limits,
+        holding the live frame to the corrected reference where `correction`
+        names the table.
+
+        Args:
+            frames: Each table's name, unique key, shipped frame, and live
+                    frame.
+            status: How the exact check of the same frames exited.
+            correction: The audited rows that stand in for the shipped ones.
+
+        Returns:
+            The verdict beside `status` and the largest change in each column.
+
+        Raises:
+            ValueError: Where `status` disagrees with the frames, or a
+                        corrected row lies outside its table.
+        """
+        exact    = True
+        maximum  = {}
+        failures = []
+        for table, keys, before, after in frames:
+            limits = self.bounds(table)
+            raw    = Tables.compare(before, after, limits=limits, unique=keys)
+            exact &= raw.exact
+            maximum.update(
+                {f"{table}.{column}": delta for column, delta in raw.max_deltas.items()}
+            )
+            result = raw
+            if correction is not None and table in correction.reference:
+                reference = before.sort(keys)
+                for column, changes in correction.reference[table].items():
+                    values = reference[column].clone()
+                    for index, value in changes.items():
+                        if not 0 <= index < len(values):
+                            raise ValueError("Invalid correction row")
+                        values[index] = value
+                    reference = reference.with_columns(values)
+                result = Tables.compare(reference, after, limits=limits, unique=keys)
+            if not result.passed:
+                failures.append(table)
+        if exact != (status == 0):
+            raise ValueError("The original result disagrees with its captured tables")
+        if failures:
+            return Verification(
+                exact_exit = status,
+                max_deltas = maximum,
+                verdict    = "failed",
+                reason     = "Unexplained differences in " + ", ".join(failures)
+            )
+        return Verification(
+            errata_applied = () if correction is None else (correction.tag,),
+            exact_exit     = status,
+            max_deltas     = maximum,
+            verdict        =
+                "exact" if exact else "numerical" if correction is None else "erratum"
+        )
+
     @classmethod
     def read(cls) -> Self:
         """
@@ -249,46 +316,18 @@ def verify(
         if selection(folder / "points", traces=traces) != selected[command]:
             raise ValueError("Unrecognized sample selection")
 
-    exact    = True
-    maximum  = {}
-    failures = []
-    for group, tables in completed.calls.items():
-        for table, keys in tables.items():
-            before, after = (
-                read_parquet(folder / f"{group}.{table}.{side}.parquet")
-                for side in ("shipped", "live")
+    return rules.judged(
+        (
+            (
+                table, keys,
+                *(
+                    read_parquet(folder / f"{group}.{table}.{side}.parquet")
+                    for side in ("shipped", "live")
+                )
             )
-            limits = rules.bounds(table)
-            raw    = Tables.compare(before, after, limits=limits, unique=keys)
-            exact &= raw.exact
-            maximum.update(
-                {f"{table}.{column}": delta for column, delta in raw.max_deltas.items()}
-            )
-            result = raw
-            if adjusted and table in correction.reference:
-                reference = before.sort(keys)
-                for column, changes in correction.reference[table].items():
-                    values = reference[column].clone()
-                    for index, value in changes.items():
-                        if not 0 <= index < len(values):
-                            raise ValueError("Invalid correction row")
-                        values[index] = value
-                    reference = reference.with_columns(values)
-                result = Tables.compare(reference, after, limits=limits, unique=keys)
-            if not result.passed:
-                failures.append(table)
-    if exact != (status == 0):
-        raise ValueError("The original result disagrees with its captured tables")
-    if failures:
-        return Verification(
-            exact_exit = status,
-            max_deltas = maximum,
-            verdict    = "failed",
-            reason     = "Unexplained differences in " + ", ".join(failures)
-        )
-    return Verification(
-        errata_applied = (correction.tag,) if adjusted else (),
-        exact_exit     = status,
-        max_deltas     = maximum,
-        verdict        = "exact" if exact else "erratum" if adjusted else "numerical"
+            for group, tables in completed.calls.items()
+            for table, keys in tables.items()
+        ),
+        correction = correction if adjusted else None,
+        status     = status
     )

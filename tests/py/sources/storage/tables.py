@@ -8,7 +8,7 @@ frames share.
 from polars import DataFrame, Float32, Series, col
 from pytest import mark, param
 
-from tidemark.sources.storage.tables import Tables, moved, unmatched
+from tidemark.sources.storage.tables import Tables, moved, same_rows, unmatched
 
 SHIPPED = DataFrame(
     {
@@ -80,7 +80,6 @@ def test_a_bound_cannot_excuse_a_structural_change(rebuilt: DataFrame):
 @mark.parametrize(
     ("before", "after"),
     [
-        param(-0.0, 0.0, id="coastline-side"),
         param(float("inf"), -float("inf"), id="infinity-sign"),
         param(float("inf"), 0.0, id="infinity"),
         param(float("nan"), 0.0, id="not-a-number"),
@@ -107,6 +106,17 @@ def test_a_bound_preserves_missingness_and_signs(
         limits = {"value": (1.0, 1.0)},
         unique = ["id"]
     ).passed
+
+
+@mark.parametrize("unique", [param(["id"], id="keyed"), param([], id="keyless")])
+def test_a_zero_of_either_sign_reads_as_the_same_value(unique: list[str]):
+    """
+    Asserts that a zero and its negative match exactly, with or without a
+    key, as the row match behind the exact check counts them.
+    """
+    left, right = (DataFrame({"id": [1], "value": [value]}) for value in (0.0, -0.0))
+    assert same_rows(left, right)
+    assert Tables.compare(left, right, unique=unique).exact
 
 
 @mark.parametrize(

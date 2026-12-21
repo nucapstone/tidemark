@@ -40,6 +40,7 @@ from tidemark.sources.storage.oci        import (
 from tidemark.sources.storage.releases  import Pack, Release
 from tidemark.sources.storage.shipped   import Shipped
 from tidemark.sources.storage.store     import Fingerprint, Store
+from tidemark.sources.storage.tables    import Tables
 from tidemark.sources.swot.origins      import Origins
 from tidemark.sources.swot.schemas      import Parts
 from tidemark.tooling.repo.clones       import Clone
@@ -241,6 +242,15 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     The child's own exit, which the verification of an observed check retains.
     """
 
+    verification: Verification | None = Field(
+        default    = None,
+        exclude_if = lambda value: value is None
+    )
+    """
+    The verdict a release proof reaches on its own tables, beside the lines of
+    the exact check.
+    """
+
     @classmethod
     def every(
         cls,
@@ -320,6 +330,49 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             ],
             passed = ran.returncode == 0,
             status = ran.returncode
+        )
+
+    @classmethod
+    def verified(cls, command: str, compared: Sequence[tuple[Tables, Tables]]) -> Self:
+        """
+        Judges records a release proof computed itself under the rules
+        a replay reads, keeping the lines of the exact check beside the
+        verdict.
+
+        Args:
+            command: The name the proof lists the check under.
+            compared: Each shipped record beside the one computed again.
+
+        Returns:
+            The check, passing unless the verdict is `failed`.
+        """
+        lines  = [line for shipped, live in compared for line in shipped.drift(live)]
+        status = int(bool(lines))
+        try:
+            result = Rules.read().judged(
+                (
+                    (
+                        table,
+                        schema.to_schema().unique or (),
+                        getattr(shipped, table),
+                        getattr(live, table)
+                    )
+                    for shipped, live in compared
+                    for table, schema in shipped.schemas().items()
+                ),
+                status = status
+            )
+        except ValueError as error:
+            result = Verification(
+                exact_exit = status,
+                reason     = str(error),
+                verdict    = "failed"
+            )
+        return cls(
+            command      = command,
+            lines        = [*lines, result.reason] if result.reason else lines,
+            passed       = result.verdict != "failed",
+            verification = result
         )
 
 
@@ -818,7 +871,9 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Whether the observer runs the table checks of the replayed tree, so
         each gets a verdict beside its exit.
         """
-        return self.tag in (None, "1.3.0", "1.4.0", "1.5.0", "2.0.0")
+        return self.tag is None or (
+            self.version is not None and self.version >= Version("1.3.0")
+        )
 
     @property
     def options_path(self) -> Path:

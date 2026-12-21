@@ -45,24 +45,16 @@ class Tables(BaseModel, extra="forbid"):
     ) -> Agreement:
         """
         Pairs rows on their declared identity. Only finite measurements
-        named in `limits` admit absolute and relative error. Tables with no
-        key must agree exactly, counting repeated rows.
+        named in `limits` admit absolute and relative error. Tables with
+        no key must agree exactly, counting repeated rows. A zero of either
+        sign is the same value, as `same_rows` reads it for `drift`.
         """
         shipped, rebuilt = left, right
         failed           = Agreement(exact=False, passed=False)
         if shipped.schema != rebuilt.schema or len(shipped) != len(rebuilt):
             return failed
         if not unique:
-            exact = same_rows(
-                *(
-                    side.with_columns(
-                        ((col(name) == 0) & (1 / col(name) < 0)).alias(
-                            f"{name}_negative_zero"
-                        )
-                        for name, dtype in side.schema.items() if dtype.is_float()
-                    ) for side in (shipped, rebuilt)
-                )
-            )
+            exact = same_rows(shipped, rebuilt)
             return Agreement(exact=exact, passed=exact)
         if not set(unique).issubset(shipped.columns) or any(
             side.n_unique(unique) != len(side) for side in (shipped, rebuilt)
@@ -83,8 +75,6 @@ class Tables(BaseModel, extra="forbid"):
                     exact = passed = False
                 continue
 
-            if ((left == 0) & (right == 0) & (1 / left != 1 / right)).any():
-                exact = passed = False
             if equal.all():
                 continue
             exact  = False
