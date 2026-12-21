@@ -102,10 +102,10 @@ class RolloverHub(StubHub):
         self._milestones = list(milestones or [])
         self._open_items = list(open_items or [])
         self._open_prs   = dict(open_prs or {})
-        self.created : list[tuple[str, str]]       = []
-        self.moved   : list[tuple[list[int], int]] = []
-        self.closed  : list[tuple[int, str]]       = []
-        self.prs     : list[tuple[str, str, str]]  = []
+        self.created : list[tuple[str, str]]           = []
+        self.moved   : list[tuple[list[int], int]]     = []
+        self.closed  : list[tuple[int, str]]           = []
+        self.prs     : list[tuple[str, str, str, str]] = []
 
     def close_milestone(self, number: int, *, description: str):
         self.closed.append((number, description))
@@ -119,14 +119,15 @@ class RolloverHub(StubHub):
     def create_pull_request(
         self,
         *,
-        base   : str,
-        body   : str,
-        head   : str,
-        title  : str,
-        labels : Sequence[str] = ()
+        base      : str,
+        body      : str,
+        head      : str,
+        milestone : str,
+        title     : str,
+        labels    : Sequence[str] = ()
     ) -> str:
         url = f"https://example.invalid/pull/{head}"
-        self.prs.append((base, head, title))
+        self.prs.append((base, head, title, milestone))
         self._open_prs[head] = url
         return url
 
@@ -299,7 +300,7 @@ def test_rollover_bump_pr_idempotency_across_remote_and_local_retry_states(
         total_bytes  = 100
     )
     assert pushed_state.bumped_commit == "d" * 40
-    assert len(pushed_hub.prs) == 1
+    assert [pr[3] for pr in pushed_hub.prs] == ["2.1"]
     assert not any(args[0] == "push" for args in pushed_shell.git_calls)
 
     # Prior run committed locally on bump branch before push failed -> reuse commit.

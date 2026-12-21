@@ -520,11 +520,12 @@ def rollover_milestones(
                 )
 
             pr_url = hub.create_pull_request(
-                base   = "main",
-                body   = _bump_pr_body(released.version, target),
-                head   = branch,
-                labels = ("⛵ tooling",),
-                title  = (
+                base      = "main",
+                body      = _bump_pr_body(released.version, target),
+                head      = branch,
+                labels    = ("⛵ tooling",),
+                milestone = successor,
+                title     = (
                     f"chore(build): bump version to {target} after "
                     f"{released.version}"
                 )

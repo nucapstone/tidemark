@@ -30,11 +30,11 @@ from pytest_subprocess  import FakeProcess
 from shlex              import join
 from shutil             import copytree
 from socket             import create_server, socket
-from subprocess         import PIPE, Popen, run
+from subprocess         import run
 from sys                import executable
 from tarfile            import ReadError, open as opened
 from tempfile           import TemporaryDirectory
-from unittest.mock      import Mock, call
+from unittest.mock      import Mock
 
 from tidemark.analysis.pipeline.graph  import Graph
 from tidemark.sources.storage.oci      import (
@@ -523,9 +523,7 @@ def test_a_comparison_reports_all_missing_files(tmp_path: Path):
 @mark.usefixtures("data")
 def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
     capsys      : CaptureFixture[str],
-    gathered    : Callable[[int, str, type], None],
     monkeypatch : MonkeyPatch,
-    pools       : Mock,
     released    : Releasing,
     subtests    : Subtests,
     tmp_path    : Path
@@ -543,7 +541,7 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
     (root / "swot" / "l3" / "unsmoothed").mkdir(parents=True)
     (root / "swot" / "l3" / "unsmoothed" / LEVEL3).write_bytes(b"part")
 
-    released(
+    snapshot = released.snapshot(
         carried = {
             Pack.COOPS: tarred(
                 Pack.COOPS,
@@ -560,7 +558,7 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
             )
         }
     )
-    gathered(2, "restored", Release)
+    released()
     monkeypatch.setattr(
         Replay,
         "selected_packs",
@@ -581,11 +579,9 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
         with subtests.test(command=command):
             assert command[:2] != ["mise", "run"]
 
-    assert [
-        line.partition(", published")[0]
-        for line in capsys.readouterr().out.splitlines()
-    ] == ["Seeded coops.tar.zst, swot-l3-unsmoothed.tar.zst from release 0.4.0"]
-    assert pools.call_args_list == [call(2), call(1), call(1)]
+    assert capsys.readouterr().out.strip().endswith(
+        f"Seeded coops.tar.zst, swot-l3-unsmoothed.tar.zst from {snapshot.reference}"
+    )
 
 
 @mark.parametrize(
@@ -617,7 +613,7 @@ def test_a_second_seed_of_a_tag_lays_in_the_store_the_first_kept(
         directory = tmp_path / "tars",
         root      = root
     )
-    released(carried={Pack.SWOT_L3_UNSMOOTHED: written})
+    released.snapshot({Pack.SWOT_L3_UNSMOOTHED: written})
     released(carried={Pack.SWOT_L3_UNSMOOTHED: written})
     monkeypatch.setattr(replays, "platform", system)
     released.contexts[-1].register(
@@ -668,7 +664,7 @@ def test_a_seed_where_one_pack_fails_to_download_exits_1_keeping_no_store(
         (root / folder).mkdir(parents=True)
         (root / folder / "kept.nc").write_bytes(b"part")
 
-    released(
+    released.snapshot(
         carried = {
             pack: tarred(pack, root / folder, directory=tmp_path / "tars", root=root)
             for pack, folder in (
@@ -677,19 +673,10 @@ def test_a_seed_where_one_pack_fails_to_download_exits_1_keeping_no_store(
             )
         }
     )
-    streaming = Release.streamed
     monkeypatch.setattr(
-        Release,
-        "streamed",
-        classmethod(
-            lambda cls, asset, tag: Popen(
-                [executable, "-c", "raise SystemExit('HTTP 404: Not Found')"],
-                stderr = PIPE,
-                stdout = PIPE
-            )
-            if asset.name == Pack.COOPS.asset
-            else streaming(asset, tag)
-        )
+        OciPuller,
+        "pull_layers",
+        Mock(side_effect=replays.Unseeded("missing layer"))
     )
     monkeypatch.setattr(
         Replay,
@@ -699,10 +686,7 @@ def test_a_seed_where_one_pack_fails_to_download_exits_1_keeping_no_store(
     replay = Replay(tag="0.4.0")
 
     assert replay.seed() == 1
-    assert capsys.readouterr().out == (
-        "0.4.0 seeded no store, since gh answered HTTP 404: Not Found "
-        "downloading coops.tar.zst\n"
-    )
+    assert capsys.readouterr().out == "0.4.0 seeded no store, since missing layer\n"
     assert not replay.store.exists()
     assert not list(replay.directory.glob(".store-*"))
 
@@ -827,16 +811,15 @@ def test_a_replay_of_a_tag_shipping_no_schedule_keeps_every_part(
     assert started(replay) == ["20261010T000000", "20261011T000000"]
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "unshared")
 def test_a_historical_seed_uses_every_pinned_pack_before_predictions(
-    monkeypatch: MonkeyPatch
+    cataloged   : dict[str, ArchivedSnapshot],
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
 ):
     """
-    A release can pin its entire inventory to earlier archives. A full
-    replay must restore all ten sources even without local release assets.
+    Restore a historical inventory without requiring newer predictions.
     """
-    from tidemark.sources.storage.releases import Packs, Pin
-
     files = {
         Pack.CATALOG            : "gauges/catalog/answers.json",
         Pack.COAST              : "coast/coastline.parquet",
@@ -853,87 +836,45 @@ def test_a_historical_seed_uses_every_pinned_pack_before_predictions(
         Pack.USGS               : f"gauges/USGS_tide_Augusta_ME/{MONTH}"
     }
 
-    def restore(self: Release, pack: Pack, root: Path):
-        path = root / files[pack]
-        path.parent.mkdir(exist_ok=True, parents=True)
-        if pack == Pack.CATALOG:
-            taped(path.parent, ("https://example.test", b"body"))
-        else:
-            path.write_bytes(b"data")
-
-    pins = Packs(
-        assets = {pack.asset: Pin(
-            digest  = "sha256:" + "a"*64,
-            release = "1.3.0",
-            size    = 1
-        ) for pack in files},
-        parts = "b"*64
-    )
-    monkeypatch.setattr(Packs, "at", classmethod(lambda cls, ref: pins))
-    monkeypatch.setattr(
-        replays.DataPins,
-        "at",
-        classmethod(lambda cls, ref: None)
-    )
-    monkeypatch.setattr(
-        Release,
-        "tagged_public",
-        classmethod(
-            lambda cls, tag: cls(
-                tagName     = tag,
-                publishedAt = datetime(2026, 1, 1, tzinfo=UTC)
-            )
+    tape                = taped(tmp_path / "catalog", ("https://example.test", b"body"))
+    packs               = {pack: {name: b"data"} for pack, name in files.items()}
+    packs[Pack.CATALOG] = {
+        f"gauges/catalog/{path.name}": path.read_bytes() for path in tape.files()
+    }
+    cataloged["1.4.0"] = archived_pin(
+        provenance = Provenance.PACKS,
+        published  = False,
+        snapshot   = snapshotted(
+            OciLayout(),
+            packs,
+            root = tmp_path / "archive"
         )
     )
-    monkeypatch.setattr(Release, "restored", restore)
     monkeypatch.setattr(Replay, "trim", lambda self: None)
-    monkeypatch.setattr(Replay, "archived", property(lambda self: None))
     replay = Replay(tag="1.4.0")
     replay.clone.path.mkdir(parents=True)
     assert replay.seed() == 0
     assert set(replays.SeededRecord.read(replay.seeded_path).packs) == set(files)
-    assert replay.model_copy(update={"only": replays.ReplayScope.DATA}).seed() == 1
+    assert replay.model_copy(update={"only": replays.ReplayScope.DATA}).seed() == 0
 
 
 @mark.parametrize("tag", ["1.0.0", "1.1.0", "1.2.0"])
-@mark.usefixtures("data")
-def test_unpinned_replay_requires_the_tags_declared_inputs(
+@mark.usefixtures("data", "pins")
+def test_unpinned_replay_never_uses_release_archives(
     capsys      : CaptureFixture[str],
     monkeypatch : MonkeyPatch,
     tag         : str
 ):
     """
-    A CO-OPS archive alone cannot cover the catalog, schedule, and excerpt.
+    A tag without an OCI pin cannot seed data from GitHub.
     """
-    from tidemark.sources.storage.releases import Asset
-
-    parts = {
-        "catalog"  : {"catalog": {}},
-        "excerpt"  : {"l2/expert": {}, "l2/unsmoothed": {}},
-        "schedule" : {"l2/expert": {}}
-    }
-    release = Release(
-        assets      = [Asset(digest=None, name=Pack.COOPS.asset, state="uploaded")],
-        publishedAt = datetime(2026, 1, 1, tzinfo=UTC),
-        tagName     = tag
-    )
-    shipped  = {"looks.parquet": b"schedule"}
-    required = [Pack.SWOT_EXPERT]
-    if tag == "1.2.0":
-        shipped["parts.json"] = dumps(parts).encode()
-        required.extend([Pack.CATALOG, Pack.SWOT_UNSMOOTHED])
-    monkeypatch.setattr(
-        replays.Shipped,
-        "read",
-        lambda self, name: shipped.get(name, b"")
-    )
-    monkeypatch.setattr(Release, "tagged_public", classmethod(lambda cls, tag: release))
-    replay = Replay(tag=release.tag)
+    lookup = Mock()
+    monkeypatch.setattr(Release, "tagged_public", lookup)
+    replay = Replay(tag=tag)
     assert replay.seed() == 1
-    message = capsys.readouterr().out
-    assert "Missing requested packs" in message
-    assert all(pack in message for pack in required)
+    assert "no pinned OCI snapshot" in capsys.readouterr().out
     assert not replay.seeded_path.exists()
+    lookup.assert_not_called()
 
 
 @mark.usefixtures("data")
@@ -2470,16 +2411,12 @@ def test_unpack_site_tar_removes_stale_sibling_released_directories(tmp_path: Pa
 
 
 @mark.usefixtures("data")
-def test_replay_compare_and_historical_seed_work_anonymously_without_gh(
+def test_replay_compare_works_anonymously_without_gh(
     fp          : FakeProcess,
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
+    monkeypatch : MonkeyPatch
 ):
     """
-    Asserts that `Replay.compare` (via `site-index.json` and `site.tar`,
-    both tagged and working tree) and historical 1.x `Replay.seed` fall back
-    anonymously to GitHub's public REST API and `download_anonymous` when
-    `gh` fails.
+    Compare a released site through the public REST API when gh fails.
     """
     from hashlib import sha256
     from tidemark.sources.services.schemas import Fetched
@@ -2553,73 +2490,6 @@ def test_replay_compare_and_historical_seed_work_anonymously_without_gh(
     assert compared is not None
     assert (compared.same, compared.differ) == (2, [])
     assert Replay(tag=None).compared_with.tag == "2.0.0"
-
-    # Historical 1.x fallback via anonymous REST + download_anonymous.
-    root = tmp_path / "legacy-data"
-    (root / "gauges" / "NWLON_8418150").mkdir(parents=True)
-    (root / COOPS).write_bytes(b"gauge")
-    (tar_path,) = tarred(
-        Pack.COOPS,
-        root / "gauges",
-        directory = tmp_path / "tars",
-        root      = root
-    )
-    tar_bytes  = tar_path.read_bytes()
-    legacy_rel = {
-        "assets"       : [
-            {
-                "digest"         : f"sha256:{sha256(tar_bytes).hexdigest()}",
-                "download_count" : 1,
-                "name"           : Pack.COOPS.asset,
-                "state"          : "uploaded"
-            }
-        ],
-        "draft"        : False,
-        "prerelease"   : False,
-        "published_at" : "2026-10-01T00:00:00Z",
-        "tag_name"     : "1.4.0"
-    }
-
-    def fake_legacy(
-        url  : str,
-        *,
-        read : Callable[[_FakeResp], object] | None = None,
-        **kw : object
-    ) -> object:
-
-        if url.endswith("/releases/tags/1.4.0"):
-            return read(_FakeResp(legacy_rel))
-        if "/releases/download/1.4.0/coops.tar.zst" in url:
-            return read(_FakeResp(tar_bytes))
-        raise RuntimeError(f"unexpected {url}")
-
-    monkeypatch.setattr(Fetched, "answered", staticmethod(fake_legacy))
-    monkeypatch.setattr(
-        replays.SnapshotManifest,
-        "at",
-        classmethod(lambda cls, ref: None)
-    )
-    from tidemark.sources.storage.releases import Packs
-
-    monkeypatch.setattr(Packs, "at", classmethod(lambda cls, ref: None))
-    monkeypatch.setattr(replays.Shipped, "read", lambda self, name: b"")
-    monkeypatch.setattr(Replay, "trim", lambda self: None)
-    monkeypatch.setattr(
-        replays.Release,
-        "streamed",
-        classmethod(
-            lambda cls, asset, tag: (_ for _ in ()).throw(
-                replays.Unseeded("gh not installed")
-            )
-        )
-    )
-    fp.register(["gh", fp.any()], returncode=1, stderr="not logged in\n")
-    fp.register(["cp", fp.any()], returncode=1)
-
-    legacy = Replay(tag="1.4.0")
-    legacy.clone.path.mkdir(parents=True)
-    assert legacy.seed() == 0
-    assert (legacy.clone.path / "data" / COOPS).read_bytes() == b"gauge"
 
 
 @mark.usefixtures("data")
@@ -2995,10 +2865,11 @@ def test_archive_credits_are_counted_per_layer_and_never_copied(
     tmp_path    : Path
 ):
     """
-    Each old tar opens with its own credits. A second seed can reuse both
-    packs after those entries have been removed.
+    A second seed can reuse the combined ERDDAP pack and the other packs
+    once each layer's credits have been removed.
     """
     archiving("1.0.0")
+    gauge              = f"gauges/USGS_tide_Saco_ME/{MONTH}"
     cataloged["1.0.0"] = archived_pin(
         provenance = Provenance.ASSETS,
         published  = False,
@@ -3006,6 +2877,7 @@ def test_archive_credits_are_counted_per_layer_and_never_copied(
             OciLayout(),
             {
                 Pack.COOPS       : {COOPS: b"levels", Credit.path: b"gauge"},
+                Pack.ERDDAP      : {Credit.path: b"credit", gauge: b"levels"},
                 Pack.SWOT_EXPERT : {
                     Credit.path            : b"pass",
                     f"{ORIGINAL}/{EXPERT}" : b"part"
@@ -3017,13 +2889,26 @@ def test_archive_credits_are_counted_per_layer_and_never_copied(
     replay = Replay(oci=True, tag="1.0.0")
     assert replay.seed() == 0
     record = replays.SeededRecord.read(replay.seeded_path)
-    assert set(record.inventory) == {COOPS, f"{ORIGINAL}/{EXPERT}"}
+    assert set(record.inventory) == {COOPS, f"{ORIGINAL}/{EXPERT}", gauge}
+    assert Pack.ERDDAP in record.packs and Pack.USGS not in record.packs
     assert record.intact(replay.store)
     assert not (replay.clone.path / "data" / Credit.path).exists()
     pull = Mock(side_effect=replays.Unseeded("offline"))
     monkeypatch.setattr(OciPuller, "pull_layers", pull)
     assert replay.seed() == 0
     pull.assert_not_called()
+
+    snapshot = replay.snapshot
+    layers   = [snapshot.payload(layer) for layer in snapshot.pack_layers()]
+    with raises(replays.Unseeded, match="Incomplete extracted inventory"):
+        with replay._refresh_seed(
+            record,
+            record.packs,
+            layers,
+            combined_gauges = True
+        ) as staged:
+            (staged / gauge).with_name("manifest.json").write_bytes(b"{}")
+    assert record.intact(replay.store)
 
 
 @mark.parametrize("tag", ["1.9.0", None])
@@ -3055,61 +2940,28 @@ def test_from_oci_fails_naming_why_no_snapshot_resolves(
     assert "OCI snapshot" in capsys.readouterr().out
 
 
-@mark.parametrize(
-    "oci, status, printed",
-    [
-        param(
-            False,
-            0,
-            ["Seeded coops.tar.zst from release 0.4.0"],
-            id = "falls back"
-        ),
-        param(True, 1, ["0.4.0 seeded no store, since denied"], id="from-oci")
-    ]
-)
+@mark.parametrize("oci", [False, True])
 @mark.usefixtures("data")
-def test_only_a_default_replay_can_fall_back_when_a_catalog_pull_fails(
+def test_a_catalog_pull_failure_never_reads_release_archives(
     archiving   : Callable[[str], None],
     capsys      : CaptureFixture[str],
     monkeypatch : MonkeyPatch,
-    oci         : bool,
-    printed     : list[str],
-    released    : Releasing,
-    status      : int,
-    tmp_path    : Path
+    oci         : bool
 ):
     """
-    Asserts that a replay whose catalog snapshot cannot be pulled restores
-    the tars its GitHub release carries, which hold the same bytes, naming
-    why, while a `--from-oci` replay exits 1 instead.
+    Both replay modes stop on a denied layer.
     """
     archiving("0.4.0")
-    if not oci:
-        monkeypatch.setenv("ORAS_CACHE", str(tmp_path / "missing"))
+    lookup = Mock()
+    monkeypatch.setattr(Release, "tagged_public", lookup)
     monkeypatch.setattr(
         OciPuller,
         "pull_layers",
         Mock(side_effect=replays.Unseeded("denied"))
     )
-    root = tmp_path / "root"
-    (root / COOPS).parent.mkdir(parents=True)
-    (root / COOPS).write_bytes(b"released")
-    released(
-        carried = {
-            Pack.COOPS: tarred(
-                Pack.COOPS,
-                (root / COOPS).parent,
-                directory = tmp_path / "tars",
-                root      = root
-            )
-        }
-    )
-
-    assert Replay(oci=oci, tag="0.4.0").seed() == status
-    assert [
-        line.partition(", published")[0]
-        for line in capsys.readouterr().out.splitlines()
-    ] == printed
+    assert Replay(oci=oci, tag="0.4.0").seed() == 1
+    assert "0.4.0 seeded no store, since denied" in capsys.readouterr().out
+    lookup.assert_not_called()
 
 
 @mark.parametrize(
@@ -3230,56 +3082,31 @@ def test_unpublished_builds_omit_their_own_release(
     assert loads(original.read_bytes()) == entries
 
 
-@mark.parametrize("present", [True, False])
 @mark.usefixtures("data")
-def test_a_schedule_without_assets_needs_the_first_expert_pack(
+def test_a_missing_schedule_manifest_cannot_fall_back_to_release_assets(
     archiving   : Callable[[str], None],
     cataloged   : dict[str, ArchivedSnapshot],
     monkeypatch : MonkeyPatch,
-    present     : bool,
     tmp_path    : Path
 ):
     """
-    Asserts that fallback reads only the Expert pack of 1.0.0, and that an
-    absent pack cannot produce a successful empty schedule seed.
+    Recover schedules only through their OCI pins.
     """
     archiving("0.3.0")
-    cataloged["0.3.0"] = archived_pin(
-        provenance = Provenance.SCHEDULE,
-        published  = False,
-        through    = datetime(2026, 9, 22, 22, 26, 4, tzinfo=UTC),
-        snapshot   = snapshotted(
-            OciLayout(),
-            {
-                Pack.SWOT_EXPERT: {
-                    Credit.path            : b"credit",
-                    f"{ORIGINAL}/{EXPERT}" : b"data"
-                }
-            },
-            root = tmp_path / "passes"
-        )
-    )
-    monkeypatch.setattr(
-        OciPuller,
-        "pull_layers",
-        Mock(side_effect=replays.Unseeded("offline"))
+    cataloged["0.3.0"] = cataloged["0.3.0"].model_copy(
+        update = {
+            "provenance" : Provenance.SCHEDULE,
+            "through"    : datetime(2026, 9, 22, 22, 26, 4, tzinfo=UTC)
+        }
     )
     monkeypatch.setenv("ORAS_CACHE", str(tmp_path / "missing"))
-    def restore(pack: Pack, root: Path):
-        folder = root / ORIGINAL
-        folder.mkdir(parents=True)
-        (folder / EXPERT).write_bytes(b"data")
-
-    release = Mock(spec=Release)
-    release.restored.side_effect = restore
-    release.carries.return_value = present
-    tagged = Mock(return_value=release)
-    monkeypatch.setattr(Release, "tagged_public", tagged)
-
-    assert Replay(tag="0.3.0").seed() == int(not present)
-    tagged.assert_called_once_with("1.0.0")
-    release.carries.assert_called_once_with(Pack.SWOT_EXPERT)
-    assert release.restored.call_count == int(present)
+    read   = Mock(side_effect=replays.Unseeded("offline"))
+    lookup = Mock()
+    monkeypatch.setattr(OciPuller, "manifest", read)
+    monkeypatch.setattr(Release, "tagged_public", lookup)
+    assert Replay(tag="0.3.0").seed() == 1
+    assert read.call_args.args == (cataloged["0.3.0"].digest,)
+    lookup.assert_not_called()
 
 
 @mark.usefixtures("data")

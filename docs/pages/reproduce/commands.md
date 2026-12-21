@@ -806,6 +806,7 @@ tidemark release [OPTIONS]
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
 | `--adopt-asset` | Text, any number of times | Optional | *Adopt a licensed draft release asset into `manifest.json` (repeatable)* |
+| `--allow-private` | No value | Off | *Verify private GHCR data for 2.0.0 only. Repeat --allow-private on every resume before publication* |
 | `--approve-notes` | No value | Off | *Approve the `REVIEW` checkpoint for milestone release notes and carry-forward dispositions non-interactively* |
 | `--closing` | A path | Optional | *File holding the released milestone's closing description, replacing the drafted `closing.md` under `.cache/release/<version>/`* |
 | `--defer-open` | No value | Off | *Defer open issues and pull requests in the released milestone into the next milestone* |

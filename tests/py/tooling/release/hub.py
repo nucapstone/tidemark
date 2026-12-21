@@ -5,44 +5,89 @@ inspection, artifact download, release publishing, and Sigstore attestation
 verification.
 """
 
-from json              import dumps
+from base64            import b64decode
+from json              import dumps, loads
 from pathlib           import Path
+from pytest            import MonkeyPatch, mark, raises
 from pytest_subprocess import FakeProcess
+from stat              import S_IMODE
+from subprocess        import CalledProcessError
 
+from tidemark.tooling.release import hub as release_hub
 from tidemark.tooling.release.hub import (
     DefaultShell, DraftAsset, DraftRelease, GitHubHub, JobInfo, MilestoneItem,
     WorkflowRunInfo, _graphql_move_mutation
 )
 
 
-def test_default_shell_runs_git_oras_and_subprocesses(
-    fp       : FakeProcess,
-    tmp_path : Path
-):
+def test_default_shell_runs_git_and_subprocesses(fp: FakeProcess):
     """
-    Asserts `DefaultShell` executes `git`, `oras cp --from-oci-layout`, and
-    arbitrary commands cleanly.
+    Check the shell's git output and subprocess result.
     """
     shell = DefaultShell()
     fp.register(["git", "rev-parse", "HEAD"], stdout="abc123\n")
-    fp.register(
-        [
-            "oras", "cp", "--from-oci-layout",
-            f"{tmp_path}@sha256:{'a' * 64}",
-            "ghcr.io/nucapstone/tidemark-data:2.0.0"
-        ],
-        stdout = "Copied\n"
-    )
     fp.register(["echo", "ok"], stdout="ok\n")
 
     assert shell.git("rev-parse", "HEAD") == "abc123"
-    assert shell.oras_copy(
-        destination = "ghcr.io/nucapstone/tidemark-data:2.0.0",
-        digest      = f"sha256:{'a' * 64}",
-        layout      = tmp_path
-    ) == "Copied"
     result = shell.run(["echo", "ok"], env={"FOO": "1"})
     assert result.returncode == 0 and result.stdout == "ok\n"
+
+
+@mark.parametrize("ci", [True, False])
+@mark.parametrize("fails", [True, False])
+def test_oras_copy_uses_private_temporary_credentials(
+    ci          : bool,
+    fails       : bool,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Only the destination config carries the credential, even on failure.
+    """
+    if ci:
+        monkeypatch.setenv("GITHUB_TOKEN", "workflow")
+    else:
+        monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    monkeypatch.setenv("GH_TOKEN", "cli")
+    configs: list[Path] = []
+    destination         = "ghcr.io/nucapstone/tidemark-data:2.0.0"
+    digest              = f"sha256:{'a' * 64}"
+
+    def output(
+        argv     : list[str],
+        *,
+        encoding : str,
+        env      : dict[str, str] | None = None
+    ) -> str:
+
+        if argv == ["gh", "auth", "token"]:
+            assert not ci
+            return "local\n"
+        assert argv[:4] == ["oras", "cp", "--from-oci-layout", "--to-registry-config"]
+        assert argv[5:] == [f"{tmp_path}@{digest}", destination]
+        assert env is not None and {"GH_TOKEN", "GITHUB_TOKEN"}.isdisjoint(env)
+        config = Path(argv[4])
+        configs.append(config)
+        assert S_IMODE(config.stat().st_mode) == 0o600
+        credentials = loads(config.read_text(encoding=encoding))
+        expected    = b"x-access-token:workflow" if ci else b"x-access-token:local"
+        assert b64decode(credentials["auths"]["ghcr.io"]["auth"]) == expected
+        if fails:
+            raise CalledProcessError(1, argv)
+        return "Copied\n"
+
+    monkeypatch.setattr(release_hub, "check_output", output)
+    shell = DefaultShell()
+    if fails:
+        with raises(CalledProcessError):
+            shell.oras_copy(destination=destination, digest=digest, layout=tmp_path)
+    else:
+        assert shell.oras_copy(
+            destination = destination,
+            digest      = digest,
+            layout      = tmp_path
+        ) == "Copied"
+    assert len(configs) == 1 and not configs[0].exists()
 
 
 def test_github_hub_api_methods_and_graphql_batching(
@@ -242,7 +287,8 @@ def test_github_hub_api_methods_and_graphql_batching(
         [
             "gh", "pr", "create", "--repo", "nucapstone/tidemark",
             "--base", "main", "--head", "release/bump-2.1.0", "--title",
-            "chore(build): bump", "--body", "body", "--label", "⛵ tooling"
+            "chore(build): bump", "--body", "body", "--assignee", "@me",
+            "--draft", "--milestone", "2.1", "--label", "⛵ tooling"
         ],
         stdout = "https://ex/pull/711\n"
     )
@@ -326,11 +372,12 @@ def test_github_hub_api_methods_and_graphql_batching(
     assert hub.find_open_pull_request(head="release/bump-2.2.0") is None
     assert (
         hub.create_pull_request(
-            base   = "main",
-            body   = "body",
-            head   = "release/bump-2.1.0",
-            labels = ("⛵ tooling",),
-            title  = "chore(build): bump"
+            base      = "main",
+            body      = "body",
+            head      = "release/bump-2.1.0",
+            labels    = ("⛵ tooling",),
+            milestone = "2.1",
+            title     = "chore(build): bump"
         )
         == "https://ex/pull/711"
     )

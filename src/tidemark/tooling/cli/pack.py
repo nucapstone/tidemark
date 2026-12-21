@@ -751,9 +751,7 @@ def tarred(
 
 def unpacked(each: Pack, root: Path, stack: ExitStack, tag: str) -> Path:
     """
-    Stage one verified pack, falling back only for unpublished archives.
+    Stage one verified pack from the pinned OCI snapshot.
     """
     snapshot = SnapshotManifest.resolved(tag)
-    if snapshot is not None:
-        return stack.enter_context(snapshot.unpacked(str(each), root, tag=tag))
-    return stack.enter_context(Release.tagged_public(tag).unpacked(each, root))
+    return stack.enter_context(snapshot.unpacked(str(each), root, tag=tag))

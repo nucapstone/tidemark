@@ -12,7 +12,7 @@ from pytest               import raises
 from stat                 import S_IMODE
 
 from tidemark.site.citations.licenses import Licensing
-from tidemark.sources.storage.oci     import OciLayout
+from tidemark.sources.storage.oci     import Access, OciLayout
 from tidemark.sources.storage.store   import Fingerprint
 from tidemark.tooling.release.attach   import (
     AttachmentError, WaitingError, attach_release_assets, push_snapshot,
@@ -103,12 +103,14 @@ class FakePuller:
     network.
     """
 
-    def __init__(self):
+    def __init__(self, raw: bytes):
+        self.raw                 = raw
         self.verified: list[str] = []
 
-    def verify_public(self, reference: str, *, registry: str, repository: str) -> str:
-        self.verified.append(f"{registry}/{repository}@{reference}")
-        return reference
+    def manifest(self, reference: str, *, access: Access, **options: str) -> bytes:
+        assert access is Access.ANONYMOUS
+        self.verified.append(reference)
+        return self.raw
 
 
 def test_attach_edge_cases_and_error_paths(tmp_path: Path):
@@ -237,7 +239,7 @@ def test_push_stage_and_attach_release_assets(tmp_path: Path):
     """
     layout, snap = make_snapshot(tmp_path, notice_bytes=b"notice-data")
     shell        = AttachShell()
-    puller       = FakePuller()
+    puller       = FakePuller(layout.blob(snap.digest).read_bytes())
 
     digest = push_snapshot(
         layout   = layout,
@@ -248,7 +250,7 @@ def test_push_stage_and_attach_release_assets(tmp_path: Path):
     )
     assert digest == snap.digest
     assert len(shell.copies) == 1
-    assert len(puller.verified) == 1
+    assert puller.verified == [snap.digest, "2.0.0"]
 
     site_src  = tmp_path / "site.tar"
     media_src = tmp_path / "talk-2.0.webm"

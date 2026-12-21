@@ -36,6 +36,7 @@ from tidemark.analysis.geodesy.sphere  import Position
 from tidemark.analysis.pipeline.config import Level, PipelineConfig, Quality, Variant
 from tidemark.site.identity.terminal   import Item
 from tidemark.sources.services.schemas import Fetched
+from tidemark.sources.storage.oci      import OciPuller
 from tidemark.sources.storage.releases import Pack, Release, Seeded
 from tidemark.sources.storage.store    import Evidence, Fingerprint, Replacement, Replacements, Store
 from tidemark.sources.swot             import schemas
@@ -2455,34 +2456,23 @@ def test_the_lines_crossing_the_box_read_every_pixel_of_a_line(subset: Subset):
 
 
 @mark.parametrize(
-    "ready, seeded, read, present, matched",
+    "ready, read, present, matched",
     [
-        param(
-            lambda granule, subset: None,
-            Seeded(
-                pack    = Pack.SWOT_EXPERT,
-                release = "release 0.4.0, published 2 days ago",
-                taken   = 1
-            ),
-            True,
-            True,
-            True,
-            id = "a fresh directory"
-        ),
-        param(holding, None, False, True, True, id="every pass held"),
-        param(recording, None, False, False, False, id="another fetch recorded")
+        param(lambda granule, subset: None, True, True, True, id="a fresh directory"),
+        param(holding, False, True, True, id="every pass held"),
+        param(recording, False, False, False, id="another fetch recorded")
     ]
 )
 def test_a_seed_fills_only_a_directory_holding_nothing_or_this_fetch(
-    data     : Store,
-    granules : list[Granule],
-    matched  : bool,
-    present  : bool,
-    read     : bool,
-    ready    : Callable[[Granule, Subset], None],
-    released : Releasing,
-    seeded   : Seeded | None,
-    tmp_path : Path
+    data        : Store,
+    granules    : list[Granule],
+    matched     : bool,
+    monkeypatch : MonkeyPatch,
+    present     : bool,
+    read        : bool,
+    ready       : Callable[[Granule, Subset], None],
+    released    : Releasing,
+    tmp_path    : Path
 ):
     """
     Asserts that a seed moves in a pass the release holds where the fetch's
@@ -2496,7 +2486,7 @@ def test_a_seed_fills_only_a_directory_holding_nothing_or_this_fetch(
     folder.mkdir(parents=True)
     Store.manifest(folder).write_text(subset.manifest)
     (folder / granules[0].name).write_bytes(b"part")
-    released(
+    snapshot = released.snapshot(
         carried = {
             Pack.SWOT_EXPERT: tarred(
                 Pack.SWOT_EXPERT,
@@ -2509,9 +2499,26 @@ def test_a_seed_fills_only_a_directory_holding_nothing_or_this_fetch(
 
     ready(granules[0], subset)
 
-    assert subset.seeded(granules[:1]) == seeded
+    layers = OciPuller.pull_layers
+    pulled = Mock()
+
+    def pull(
+        puller    : OciPuller,
+        *args     : object,
+        **options : object
+    ) -> tuple[dict[str, Path], int]:
+        pulled()
+        return layers(puller, *args, **options)
+
+    monkeypatch.setattr(OciPuller, "pull_layers", pull)
+    seeded = Seeded(
+        pack    = Pack.SWOT_EXPERT,
+        release = f"snapshot {snapshot.digest[:19]}",
+        taken   = 1
+    )
+    assert subset.seeded(granules[:1]) == (seeded if read else None)
     assert (subset.directory / granules[0].name).is_file() is present
-    assert bool(released.calls) is read
+    assert pulled.called is read
     assert Store.matches(subset.directory, subset) is matched
 
 

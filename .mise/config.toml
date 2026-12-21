@@ -85,6 +85,7 @@ timeout     = "10s"
 AUDIT_IGNORE                = "GHSA-fc5q-39xc-vjpf CVE-2026-147483 CVE-2026-19552" # A ReDoS in picomatch, reached only through the site's development tools, a response splitting in python 3.15.3's `http.client`, and an unchecked certificate identity in python 3.15.3's `ssl.get_server_certificate`, which the code never calls, each with no release that fixes it
 BUN_FEATURE_FLAG_NO_ORPHANS = "1"
 BUN_RELEASE_AGE             = "259200" # The seconds Bun holds a new release back through `--minimum-release-age`, three days like `exclude-newer` in `pyproject.toml`
+DOCKER_CONFIG               = "{{env.HOME}}/.config/oras"
 HK_CACHE_DIR                = "{{config_root}}/.cache/hk"
 HK_PKL_CACHE_DIR            = "{{config_root}}/.cache/pkl"
 NODE_COMPILE_CACHE          = "{{config_root}}/.cache/node"

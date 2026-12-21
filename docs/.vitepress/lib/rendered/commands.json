@@ -1560,6 +1560,19 @@
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
+                        "Verify private GHCR data for 2.0.0 only. Repeat --allow-private on every resume before publication.",
+                    "left"       : "Off",
+                    "name"       : "--allow-private",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
                         "Approve the `REVIEW` checkpoint for milestone release notes and carry-forward dispositions non-interactively.",
                     "left"       : "Off",
                     "name"       : "--approve-notes",

@@ -198,19 +198,28 @@ def altered(store: Store, tar: Tar, **fields: object):
     path.write_text(dumps(loads(path.read_text(encoding="utf-8")) | fields))
 
 
+LEVEL3 = PART.replace("SWOT_L2", "SWOT_L3").replace("PIC2_01.nc", "v3.0.nc")
+
+
 def carrying_the_parts(filled: Store, released: Releasing, tmp_path: Path):
     """
     Serves a release whose Level 3 tar holds the parts `filled` wrote.
     """
-    pack = Pack.SWOT_L3_UNSMOOTHED
+    pack   = Pack.SWOT_L3_UNSMOOTHED
+    source = AvisoSubset.over().directory
+    root   = tmp_path / "archive"
+    folder = root / source.relative_to(filled.root)
+    folder.mkdir(parents=True)
+    (source / PART).copy(folder / LEVEL3)
+    (source / "manifest.json").copy(folder / "manifest.json")
 
-    released(
+    released.snapshot(
         carried = {
             pack: tarred(
                 pack,
-                AvisoSubset.over().directory,
+                folder,
                 directory = tmp_path,
-                root      = filled.root
+                root      = root
             )
         }
     )
@@ -1021,7 +1030,7 @@ def test_the_bibliography_is_read_once_for_the_notice(
     ("named", "said"),
     [
         param("2020-01-01", "names no release to seed from", id="unread"),
-        param("0.4.0", "carries no whole", id="no-tar")
+        param("0.4.0", "no pinned OCI snapshot", id="no-tar")
     ]
 )
 def test_the_tar_of_an_earlier_release_refuses_a_release_it_cannot_read(
@@ -1132,8 +1141,7 @@ def test_repacking_resolves_the_snapshot_before_reading_release_assets(
     tmp_path    : Path
 ):
     """
-    Asserts that a cached Level 3 layer needs no release lookup and only an
-    unavailable catalog layer permits the original tars as a fallback.
+    Both tag and archive pins require OCI even if GitHub carries the tar.
     """
     pack  = Pack.SWOT_L3_UNSMOOTHED
     files = {
@@ -1161,7 +1169,6 @@ def test_repacking_resolves_the_snapshot_before_reading_release_assets(
                 snapshot.layers,
                 provenance = Provenance.PACKS
             )[0]
-            if available else "sha256:" + "0"*64
         )
     if not available:
         from tidemark.sources.storage.exceptions import Unseeded
@@ -1170,12 +1177,12 @@ def test_repacking_resolves_the_snapshot_before_reading_release_assets(
             "pull_layers",
             Mock(side_effect=Unseeded("denied"))
         )
-    carrying_the_parts(filled, released, tmp_path)
+    released(carried={pack: [OciLayout().blob(snapshot.pack_layers()[0].digest)]})
 
     result = invoke("pack", "--release", "0.4.0")
 
-    assert result.code == int(own and not available)
-    assert bool(released.calls) == (not own and not available)
+    assert result.code == int(not available)
+    assert not released.calls
     assert (Store.cache(
         "repacked"
     ) / "0.4.0" / pack.asset).is_file() == (result.code == 0)
@@ -1228,7 +1235,7 @@ def test_the_tar_of_an_earlier_release_is_written_again_as_the_modified_product(
 
     with opened(tar, "r:zst") as written:
         assert written.getnames() == [
-            f"swot/l3/unsmoothed/{PART}",
+            f"swot/l3/unsmoothed/{LEVEL3}",
             "swot/l3/unsmoothed/manifest.json"
         ]
         assert written.extractfile(
@@ -1270,4 +1277,4 @@ def test_the_tar_of_an_earlier_release_refuses_a_part_as_the_fetch_cut_it(
     result = invoke("pack", "--release", "0.4.0")
 
     assert result.code == 1
-    assert f"swot/l3/unsmoothed/{PART}" in "".join(result.errors.split())
+    assert f"swot/l3/unsmoothed/{LEVEL3}" in "".join(result.errors.split())

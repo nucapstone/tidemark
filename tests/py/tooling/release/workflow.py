@@ -13,10 +13,11 @@ from datetime             import UTC, datetime
 from json                 import loads
 from packaging.version    import Version
 from pathlib              import Path
+from pytest               import MonkeyPatch, mark
 from subprocess           import CalledProcessError, CompletedProcess
 
 from tidemark.sources.storage.exceptions import Unseeded
-from tidemark.sources.storage.oci        import OciLayout, SnapshotManifest
+from tidemark.sources.storage.oci        import Access, OciLayout, OciPuller, SnapshotManifest
 from tidemark.sources.storage.releases   import Milestone, Pack, Packed, Tar
 from tidemark.sources.storage.store      import Fingerprint
 from tidemark.tooling.release.hub        import (
@@ -37,8 +38,12 @@ TREE = "b" * 40
 
 class StubPuller:
 
-    def verify_public(self, reference: str, *, registry: str, repository: str) -> str:
-        return reference
+    def __init__(self, layout: OciLayout, snapshot: SnapshotManifest):
+        self.raw = layout.blob(snapshot.digest).read_bytes()
+
+    def manifest(self, reference: str, *, access: Access, **options: str) -> bytes:
+        assert access is Access.ANONYMOUS
+        return self.raw
 
 
 class WorkflowHub(StubHub):
@@ -96,11 +101,12 @@ class WorkflowHub(StubHub):
     def create_pull_request(
         self,
         *,
-        base   : str,
-        body   : str,
-        head   : str,
-        title  : str,
-        labels : Sequence[str] = ()
+        base      : str,
+        body      : str,
+        head      : str,
+        milestone : str,
+        title     : str,
+        labels    : Sequence[str] = ()
     ) -> str:
         self.prs.append((base, head))
         return f"https://example.invalid/pull/{head}"
@@ -299,6 +305,106 @@ def _setup_env(
     return checkout, layout, snapshot, packs_dir, {tar: packed}
 
 
+@mark.parametrize("version", ["2.0.1", "2.1", "3.0"])
+def test_private_flag_expires_after_initial_release(version: str, tmp_path: Path):
+    """
+    Reject the exception before fetching the candidate or writing state.
+    """
+    hub            = WorkflowHub()
+    hub.milestones = [Milestone(description=None, number=10, title=version)]
+    result         = ReleaseWorkflow(
+        checkout = tmp_path,
+        hub      = hub,
+        options  = ReleaseOptions(allow_private=True, publish=True)
+    ).run()
+    assert result.exit_code is ExitCode.USAGE
+    assert "--allow-private" in result.messages[0]
+    assert not hub.publish_calls
+
+
+@mark.parametrize("fault", ["redirect", "missing", "digest", "size", "tag", None])
+def test_private_resume_rechecks_the_digest_and_tag(
+    fault       : str | None,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    A successful push cannot authorize a later invocation or a changed tag.
+    """
+    from io            import BytesIO
+    from requests      import Response
+    from unittest.mock import Mock
+
+    checkout, layout, snapshot, packs_dir, records = _setup_env(tmp_path)
+    hub     = WorkflowHub()
+    shell   = WorkflowShell(checkout)
+    raw     = layout.blob(snapshot.digest).read_bytes()
+    session = Mock()
+    resumed = False
+    monkeypatch.setenv("GITHUB_TOKEN", "credential")
+
+    def get(url: str, **options: object) -> Response:
+        assert not options["allow_redirects"]
+        response             = Response()
+        response.status_code = 200
+        response.url         = url
+        body                 = raw
+        if url.endswith("/token"):
+            assert options["auth"] == ("x-access-token", "credential")
+            body = b'{"token":"private"}'
+        else:
+            assert options["headers"]["Authorization"] == "Bearer private"
+            if resumed:
+                if fault == "redirect":
+                    response.status_code         = 307
+                    response.headers["Location"] = "https://example.org/manifest"
+                if fault == "missing":
+                    response.status_code = 404
+                if fault == "digest":
+                    response.headers["Docker-Content-Digest"] = "sha256:" + "0"*64
+                if fault == "size":
+                    response.headers["Content-Length"] = str(len(raw) + 1)
+                if fault == "tag" and url.endswith("/2.0.0"):
+                    body = b"x" + raw[1:]
+        response.raw = BytesIO(body)
+        return response
+
+    session.get = get
+    workflow    = ReleaseWorkflow(
+        cache_root     = tmp_path / "cache",
+        checkout       = checkout,
+        hub            = hub,
+        journal_path   = tmp_path / "journal.json",
+        layout         = layout,
+        now_factory    = lambda: NOW,
+        options        = ReleaseOptions(allow_private=True, yes=True),
+        packed_records = records,
+        packs_dir      = packs_dir,
+        prover         = _passing_prover,
+        puller         = OciPuller(layout, session=session),
+        replay_runner  = _passing_replay,
+        shell          = shell,
+        snapshot       = snapshot
+    )
+    first = workflow.run()
+    assert first.stage is Stage.PUBLISH
+    assert first.state.private_snapshot
+    assert "Public" in " ".join(first.messages)
+    resumed = True
+    blocked = workflow.model_copy(
+        update = {"options": ReleaseOptions(publish=True, yes=True)}
+    ).run()
+    assert blocked.exit_code is ExitCode.BLOCKED
+    assert "--allow-private" in blocked.messages[0]
+    assert not hub.publish_calls
+    result = workflow.model_copy(
+        update = {"options": ReleaseOptions(allow_private=True, publish=True, yes=True)}
+    ).run()
+    assert len(shell.oras_calls) == 1
+    assert hub.publish_calls == int(fault is None)
+    assert result.exit_code is (ExitCode.BLOCKED if fault else ExitCode.OK)
+
+
 def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: Path):
     """
     Walks the state machine through `REVIEW` (exit 11), `--yes` stopping
@@ -333,7 +439,7 @@ def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: P
         packed_records = records,
         packs_dir      = packs_dir,
         prover         = _passing_prover,
-        puller         = StubPuller(),
+        puller         = StubPuller(layout, snapshot),
         replay_runner  = _passing_replay,
         shell          = shell,
         snapshot       = snapshot
@@ -354,7 +460,7 @@ def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: P
         packed_records = records,
         packs_dir      = packs_dir,
         prover         = _passing_prover,
-        puller         = StubPuller(),
+        puller         = StubPuller(layout, snapshot),
         replay_runner  = _passing_replay,
         shell          = shell,
         snapshot       = snapshot
@@ -380,7 +486,7 @@ def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: P
         packed_records = records,
         packs_dir      = packs_dir,
         prover         = _passing_prover,
-        puller         = StubPuller(),
+        puller         = StubPuller(layout, snapshot),
         replay_runner  = _passing_replay,
         shell          = shell,
         snapshot       = snapshot
@@ -404,7 +510,7 @@ def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: P
         packed_records = records,
         packs_dir      = packs_dir,
         prover         = _passing_prover,
-        puller         = StubPuller(),
+        puller         = StubPuller(layout, snapshot),
         replay_runner  = _passing_replay,
         shell          = shell,
         snapshot       = snapshot
@@ -530,7 +636,7 @@ def test_workflow_exit_codes_for_usage_blocked_drifted_waiting_and_error(
         packed_records = records,
         packs_dir      = packs_dir,
         prover         = _passing_prover,
-        puller         = StubPuller(),
+        puller         = StubPuller(layout, snapshot),
         replay_runner  = _passing_replay,
         shell          = WorkflowShell(checkout),
         snapshot       = snapshot
@@ -635,7 +741,7 @@ def test_workflow_interactive_prompts_drift_and_failure_branches(tmp_path: Path)
         packs_dir      = packs_dir,
         prompt         = interactive_yes,
         prover         = _passing_prover,
-        puller         = StubPuller(),
+        puller         = StubPuller(layout, snapshot),
         replay_runner  = _passing_replay,
         shell          = WorkflowShell(checkout),
         snapshot       = snapshot
@@ -705,7 +811,7 @@ def test_workflow_interactive_prompts_drift_and_failure_branches(tmp_path: Path)
             packed_records = records,
             packs_dir      = packs_dir,
             prover         = _passing_prover,
-            puller         = StubPuller(),
+            puller         = StubPuller(layout, snapshot),
             replay_runner  = _passing_replay,
             shell          = FailingPushShell(checkout),
             snapshot       = snapshot
@@ -732,7 +838,7 @@ def test_workflow_interactive_prompts_drift_and_failure_branches(tmp_path: Path)
         packed_records = records,
         packs_dir      = packs_dir,
         prover         = _passing_prover,
-        puller         = StubPuller(),
+        puller         = StubPuller(layout, snapshot),
         replay_runner  = _passing_replay,
         shell          = WorkflowShell(checkout),
         snapshot       = snapshot
@@ -756,7 +862,7 @@ def test_workflow_interactive_prompts_drift_and_failure_branches(tmp_path: Path)
             [],
             []
         ),
-        puller        = StubPuller(),
+        puller        = StubPuller(layout, snapshot),
         replay_runner = _passing_replay,
         shell         = WorkflowShell(checkout),
         snapshot      = snapshot
@@ -777,7 +883,7 @@ def test_workflow_interactive_prompts_drift_and_failure_branches(tmp_path: Path)
         packed_records = records,
         packs_dir      = packs_dir,
         prover         = _passing_prover,
-        puller         = StubPuller(),
+        puller         = StubPuller(layout, snapshot),
         replay_runner  = _passing_replay,
         shell          = WorkflowShell(checkout),
         snapshot       = snapshot
@@ -809,7 +915,7 @@ def test_workflow_interactive_prompts_drift_and_failure_branches(tmp_path: Path)
         packed_records = records,
         packs_dir      = packs_dir,
         prover         = _passing_prover,
-        puller         = StubPuller(),
+        puller         = StubPuller(layout, snapshot),
         replay_runner  = _passing_replay,
         shell          = DriftingShell(checkout),
         snapshot       = snapshot
@@ -842,7 +948,7 @@ def test_workflow_interactive_prompts_drift_and_failure_branches(tmp_path: Path)
         packed_records = records,
         packs_dir      = packs_dir,
         prover         = _passing_prover,
-        puller         = StubPuller(),
+        puller         = StubPuller(layout, snapshot),
         replay_runner  = _passing_replay,
         shell          = PublishDriftShell(checkout),
         snapshot       = snapshot

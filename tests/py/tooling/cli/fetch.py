@@ -52,6 +52,7 @@ from tidemark.sources.gauges.ranges      import Extent, Range
 from tidemark.sources.gauges.schemas     import UsgsLocation
 from tidemark.sources.gauges.series      import CoopsSeries, ErddapSeries, Fetch, Month, Series, UsgsSeries
 from tidemark.sources.services.schemas   import Fetched
+from tidemark.sources.storage.oci        import SnapshotManifest
 from tidemark.sources.storage.releases   import Credit, Pack
 from tidemark.sources.storage.store      import Evidence, Fingerprint, Replacements, Source, Store
 from tidemark.sources.swot.aviso         import AvisoPass, AvisoSubset
@@ -114,7 +115,7 @@ def carrying(monkeypatch: MonkeyPatch, released: Releasing, tmp_path: Path) -> C
         packed.mkdir(parents=True)
         (packed / "manifest.json").write_text(manifest, encoding="utf-8")
         (packed / download.path.name).write_text(MEYA, encoding="utf-8")
-        released(
+        released.snapshot(
             carried = {
                 download.pack: tarred(
                     download.pack,
@@ -325,16 +326,9 @@ def landed(series: Series, *, added: int = 1) -> Fetch:
     )
 
 
-def packing(
-    data     : Store,
-    released : Releasing,
-    tmp_path : Path,
-    newer    : tuple[str, ...] = ()
-) -> list[Subset]:
+def packing(data: Store, released: Releasing, tmp_path: Path) -> list[Subset]:
     """
-    Fetches both Level 2 files, then registers through `released` a release
-    carrying each file's tar of what the fetch kept, beside each newer
-    release `newer` names carrying the same tars.
+    Fetch both Level 2 files and pin their tars in a local OCI snapshot.
 
     Returns:
         The fetch of each Level 2 file.
@@ -350,9 +344,16 @@ def packing(
         )
         for subset in subsets
     }
-    released(carried=tars, others=tars if newer else {}, skipped=newer)
+    released.snapshot(tars)
 
     return subsets
+
+
+def source() -> str:
+    """
+    Name the snapshot as it appears in the fetch report.
+    """
+    return f"snapshot {SnapshotManifest.shipped().digest[:19]}"
 
 
 def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
@@ -392,25 +393,6 @@ def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
         ("NWLON_8418150", True),
         ("USGS_tide_Saco_ME", True)
     ]
-
-
-def test_fetch_refuses_a_name_the_station_catalog_does_not_list(
-    catalog  : Catalog,
-    fetching : list[Asked]
-):
-    """
-    Asserts that a name the station catalog does not list exits 1 on a
-    failure line naming it, over the gauges the catalog does list, and that
-    nothing is fetched, not even the names the catalog lists.
-    """
-    result = invoke("fetch", "gauges", "Hohonu_tide_Bath_ME", "NWLON_0000000")
-
-    assert result.code == 1
-    assert result.reported == (
-        "Failed ▌ NWLON_0000000 not in the station catalog · mise run "
-        f"data:fetch:gauges -- GAUGE Gauges {' '.join(catalog.stations[KEY])}"
-    )
-    assert fetching == []
 
 
 @mark.parametrize(
@@ -605,6 +587,25 @@ def test_fetch_counts_gauges_and_noaa_months_in_its_progress_bar(
     assert opened == steps
 
 
+def test_fetch_refuses_a_name_the_station_catalog_does_not_list(
+    catalog  : Catalog,
+    fetching : list[Asked]
+):
+    """
+    Asserts that a name the station catalog does not list exits 1 on a
+    failure line naming it, over the gauges the catalog does list, and that
+    nothing is fetched, not even the names the catalog lists.
+    """
+    result = invoke("fetch", "gauges", "Hohonu_tide_Bath_ME", "NWLON_0000000")
+
+    assert result.code == 1
+    assert result.reported == (
+        "Failed ▌ NWLON_0000000 not in the station catalog · mise run "
+        f"data:fetch:gauges -- GAUGE Gauges {' '.join(catalog.stations[KEY])}"
+    )
+    assert fetching == []
+
+
 def test_fetch_seeds_the_ranges_each_usgs_gauge_lacks_from_the_newest_release(
     answering : Answering,
     catalog   : Catalog,
@@ -631,28 +632,13 @@ def test_fetch_seeds_the_ranges_each_usgs_gauge_lacks_from_the_newest_release(
     )
     tar = tarred(Pack.USGS, saco.directory, directory=tmp_path, root=clone.root)
     rmtree(saco.directory)
-    released(carried={Pack.USGS: tar})
+    released.snapshot(carried={Pack.USGS: tar})
 
     assert estimate(invoke("fetch", "gauges", "USGS_tide_Saco_ME")) == (
-        "Seeded 1 USGS range from release 0.4.0, published 2 days ago"
+        f"Seeded 1 USGS range from {source()}"
     )
     assert saco.ranges.held == [covered]
     assert fetching == [("USGS_tide_Saco_ME", False)]
-
-
-def test_fetch_without_a_name_fetches_every_gauge_the_catalog_lists(
-    catalog  : Catalog,
-    fetching : list[Asked]
-):
-    """
-    Asserts that naming no gauge fetches every gauge the station catalog
-    lists, the NOAA stations among them, each without a refresh.
-    """
-    invoke("fetch", "gauges")
-
-    assert sorted(fetching) == [
-        (station, False) for station in sorted(catalog.stations[KEY])
-    ]
 
 
 @mark.usefixtures("shore")
@@ -1171,42 +1157,19 @@ def test_fetching_the_coast_closes_on_its_points_and_the_day_of_its_data(
     )
 
 
-def test_fetching_the_coast_seeds_its_cut_from_the_newest_release_carrying_it(
-    data     : Store,
-    released : Releasing,
-    tmp_path : Path
+def test_fetch_without_a_name_fetches_every_gauge_the_catalog_lists(
+    catalog  : Catalog,
+    fetching : list[Asked]
 ):
     """
-    Asserts that a fetch of the coastline into a directory holding none
-    moves the cut and its `manifest.json` out of the tar the newest release
-    carrying it holds, prints a line naming the release, and keeps the cut
-    without a request to osmdata, which no case answers.
+    Asserts that naming no gauge fetches every gauge the station catalog
+    lists, the NOAA stations among them, each without a refresh.
     """
-    held   = coasted()
-    packed = tmp_path / "packed" / "data"
-    (packed / "coast").mkdir(parents=True)
+    invoke("fetch", "gauges")
 
-    for path in held.files:
-        path.copy(packed / "coast" / path.name)
-
-    rmtree(held.directory)
-    released(
-        carried = {
-            Pack.COAST: tarred(
-                Pack.COAST,
-                packed / "coast",
-                directory = tmp_path / "tars",
-                root      = packed
-            )
-        }
-    )
-    seeded = invoke("fetch", "coast")
-
-    assert seeded.code == 0
-    assert seeded.unwrapped.startswith(
-        "Seeded 1 OpenStreetMap coastline from release 0.4.0, published 2 days ago Kept"
-    )
-    assert Coastline.recorded(data.directory(Source.COAST)) == held
+    assert sorted(fetching) == [
+        (station, False) for station in sorted(catalog.stations[KEY])
+    ]
 
 
 @mark.parametrize(
@@ -1274,8 +1237,7 @@ def test_fetching_the_geoid_closes_on_the_grid_it_fetched_then_kept(
 
     assert (fetched.code, kept.code) == (0, 0)
     assert fetched.unwrapped.startswith(
-        "Notice ▌ geoid.tar.zst no GEOID18 grid seeded, since no release the "
-        "repository has published carries geoid.tar.zst Fetched"
+        f"{unreleased(Pack.GEOID)} Fetched"
     )
     assert kept.output.split()[0] == "Kept"
     assert "data/geoid/" in "".join(kept.output.split())
@@ -1335,7 +1297,7 @@ def test_a_download_seeds_its_file_from_the_newest_release_carrying_it(
 
     assert seeded.code == 0
     assert seeded.unwrapped.startswith(
-        f"Seeded 1 {download.pack.named(1)} from release 0.4.0, published 2 days ago "
+        f"Seeded 1 {download.pack.named(1)} from {source()} "
         "Kept"
     )
     assert (data.directory(download.source) / download.path.name).read_text(
@@ -1662,19 +1624,56 @@ def test_a_release_recording_another_grid_seeds_nothing_and_the_grid_is_download
     answering(Fetched, reply(content=b"grid"))
 
     assert invoke("fetch", "geoid").unwrapped.startswith(
-        "Seeded 0 GEOID18 grids from release 0.4.0, published 2 days ago Fetched"
+        f"Seeded 0 GEOID18 grids from {source()} Fetched"
     )
     assert grid.path.read_bytes() == b"grid"
 
 
+def test_fetching_the_coast_seeds_its_cut_from_the_newest_release_carrying_it(
+    data     : Store,
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that a fetch of the coastline into a directory holding none
+    moves the cut and its `manifest.json` out of the tar the newest release
+    carrying it holds, prints a line naming the release, and keeps the cut
+    without a request to osmdata, which no case answers.
+    """
+    held   = coasted()
+    packed = tmp_path / "packed" / "data"
+    (packed / "coast").mkdir(parents=True)
+
+    for path in held.files:
+        path.copy(packed / "coast" / path.name)
+
+    rmtree(held.directory)
+    released.snapshot(
+        carried = {
+            Pack.COAST: tarred(
+                Pack.COAST,
+                packed / "coast",
+                directory = tmp_path / "tars",
+                root      = packed
+            )
+        }
+    )
+    seeded = invoke("fetch", "coast")
+
+    assert seeded.code == 0
+    assert seeded.unwrapped.startswith(
+        f"Seeded 1 OpenStreetMap coastline from {source()} Kept"
+    )
+    assert Coastline.recorded(data.directory(Source.COAST)) == held
+
+
 def unreleased(pack: Pack) -> str:
     """
-    Writes the notice a seed prints where no release the repository has
-    published carries the tar of `pack`.
+    Write the notice shown when the checkout has no OCI pin.
     """
     return (
-        f"Notice ▌ {pack.asset} no {pack.named(1)} seeded, since no release the "
-        f"repository has published carries {pack.asset}"
+        f"Notice ▌ {pack.asset} no {pack.named(1)} seeded, "
+        "since No pinned OCI snapshot in data.toml"
     )
 
 
@@ -2038,10 +2037,10 @@ def test_fetch_seeds_the_months_each_noaa_station_lacks_from_the_newest_release(
     )
     for series in stations:
         rmtree(series.directory)
-    released(carried={Pack.COOPS: tar})
+    released.snapshot(carried={Pack.COOPS: tar})
 
     assert estimate(invoke("fetch", "gauges", "NWLON_8413320", "NWLON_8418150")) == (
-        "Seeded 4 NOAA months from release 0.4.0, published 2 days ago Notice ▌ "
+        f"Seeded 4 NOAA months from {source()} Notice ▌ "
         "CO-OPS 2 months to fetch, about 0:01:00"
     )
     assert [series.ranges.held for series in stations] == [
@@ -2070,8 +2069,8 @@ def test_fetching_seeds_each_absent_pass_the_newest_release_holds(
     archive.asked.clear()
 
     assert invoke("fetch", "swot").unwrapped.startswith(
-        "Seeded 1 Level 2 Expert pass from release 0.4.0, published 2 days ago "
-        "Seeded 1 Level 2 Unsmoothed pass from release 0.4.0, published 2 days ago "
+        f"Seeded 1 Level 2 Expert pass from {source()} "
+        f"Seeded 1 Level 2 Unsmoothed pass from {source()} "
         "Fetched data/swot/"
     )
     assert archive.asked == []
@@ -2102,13 +2101,10 @@ def test_fetch_downloads_nothing_for_a_station_newer_than_the_release(
     time_machine.move_to(utc(2025, 6, 3), tick=False)
     tar = tmp_path / Pack.COOPS.asset
     tar.write_bytes(b"tar")
-    released(carried={Pack.COOPS: [tar]}, days=5)
+    released.snapshot(carried={Pack.COOPS: [tar]}, days=5)
 
     assert estimate(invoke("fetch", "gauges", "NWLON_8418150")) == ""
-    assert [command[:3] for command in released.calls] == [
-        ["gh", "release", "list"],
-        ["gh", "release", "view"]
-    ]
+    assert not released.fp.calls
 
 
 @mark.usefixtures("listing", "shore", "threaded")
@@ -2127,7 +2123,7 @@ def test_fetching_passes_newer_than_the_release_downloads_them_from_the_archive(
     tars = {pack: tmp_path / pack.asset for pack in Subset.packs.values()}
     for tar in tars.values():
         tar.write_bytes(b"tar")
-    released(carried={pack: [tar] for pack, tar in tars.items()}, days=1000)
+    released.snapshot(carried={pack: [tar] for pack, tar in tars.items()}, days=1000)
 
     assert search(fetches(seeded=()), invoke("fetch", "swot").unwrapped)
     assert sorted(archive.asked) == sorted(
@@ -2206,7 +2202,7 @@ def test_fetching_the_tides_seeds_each_station_s_years_from_the_newest_release(
 
         return False
 
-    released(carried={Pack.COOPS_PREDICTIONS: tar})
+    released.snapshot(carried={Pack.COOPS_PREDICTIONS: tar})
     asked = MagicMock()
     monkeypatch.setattr(CoopsPredictions, "save", asked)
     monkeypatch.setattr(GomofsNowcasts, "fetch", lambda self, looks: 0)
@@ -2244,7 +2240,6 @@ def test_fetching_under_release_seeds_from_that_release_alone(
     """
     subsets = packing(
         data     = data,
-        newer    = ("1.1.0",),
         released = released,
         tmp_path = tmp_path
     )
@@ -2278,8 +2273,8 @@ def test_fetching_under_release_seeds_from_that_release_alone(
     result = invoke("fetch", "swot", "--release", "0.4.0")
 
     assert result.unwrapped.startswith(
-        "Seeded 1 Level 2 Expert pass from release 0.4.0, published 2 days ago "
-        "Seeded 1 Level 2 Unsmoothed pass from release 0.4.0, published 2 days ago"
+        "Seeded 1 Level 2 Expert pass from release 0.4.0 "
+        "Seeded 1 Level 2 Unsmoothed pass from release 0.4.0"
     )
     assert (result.code, archive.asked, "absent.nc" in result.reported) == (
         int(lacking),
@@ -2315,7 +2310,7 @@ def test_a_named_release_restores_all_three_swot_products(
         (directory / names[pack]).write_bytes(pack.encode())
         tars[pack] = tarred(pack, directory, directory=tmp_path, root=packed)
 
-    released(others=tars, skipped=(tag,))
+    released.snapshot(tars, tag=tag)
     assert invoke("fetch", "swot", "l2", "l3", "--release", tag).code == 0
     for folder, pack in Origins.levels.items():
         assert (data.root / folder / names[pack]).read_bytes() == pack.encode()
@@ -2342,7 +2337,7 @@ def test_a_named_level_three_restoration_checks_the_revision(
     live     = subset.directory / Path(aviso_path(52, 270)).name
     archived = folder / live.name
     Dataset(attrs={"temporality": "reproc"}).to_netcdf(archived, engine="netcdf4")
-    released(
+    released.snapshot(
         carried = {
             subset.pack: tarred(subset.pack, folder, directory=tmp_path, root=packed)
         }
@@ -2350,8 +2345,8 @@ def test_a_named_level_three_restoration_checks_the_revision(
     forward  = Dataset(attrs={"temporality": "forward"})
     validate = Pack.validate_inventory
 
-    def change(pack: Pack, root: Path, *, tag: str):
-        validate(pack, root, tag=tag)
+    def change(pack: Pack, root: Path, **options: object):
+        validate(pack, root, **options)
         forward.to_netcdf(live, engine="netcdf4")
 
     if concurrent:
@@ -2383,7 +2378,7 @@ def test_a_named_level_three_restoration_requires_every_requested_part(
     folder = packed / subset.directory.relative_to(data.root)
     Store.prepare(folder, subset)
     (folder / Path(aviso_path(52, 270)).name).write_bytes(b"requested")
-    released(
+    released.snapshot(
         carried = {
             subset.pack: tarred(subset.pack, folder, directory=tmp_path, root=packed)
         }
@@ -2391,8 +2386,8 @@ def test_a_named_level_three_restoration_requires_every_requested_part(
     validate = Pack.validate_inventory
     other    = subset.directory / Path(aviso_path(52, 313)).name
 
-    def change(pack: Pack, root: Path, *, tag: str):
-        validate(pack, root, tag=tag)
+    def change(pack: Pack, root: Path, **options: object):
+        validate(pack, root, **options)
         other.write_bytes(b"newer")
 
     monkeypatch.setattr(Pack, "validate_inventory", change)
@@ -2415,8 +2410,8 @@ def test_a_named_restoration_refuses_a_concurrent_manifest_change(
     expert   = packing(data=data, released=released, tmp_path=tmp_path)[0]
     validate = Pack.validate_inventory
 
-    def change(pack: Pack, root: Path, *, tag: str):
-        validate(pack, root, tag=tag)
+    def change(pack: Pack, root: Path, **options: object):
+        validate(pack, root, **options)
         Store.manifest(expert.directory).write_text("{}")
 
     monkeypatch.setattr(Pack, "validate_inventory", change)
@@ -2446,7 +2441,7 @@ def test_fetching_under_a_release_whose_tar_fails_exits_1_over_another_manifest(
     broken = tmp_path / "broken" / expert.pack.asset
     broken.parent.mkdir()
     broken.write_bytes(b"not a tar")
-    released(carried={expert.pack: [broken]})
+    released.snapshot(carried={expert.pack: [broken]})
     Origins(
         schedule = frozendict(
             {
@@ -2461,7 +2456,7 @@ def test_fetching_under_a_release_whose_tar_fails_exits_1_over_another_manifest(
     result = invoke("fetch", "swot", "--release", "0.4.0", "--variant", "expert")
 
     assert result.code == 1
-    assert "carries no whole" in result.unwrapped
+    assert "not a whole tar.zst" in result.unwrapped
 
 
 @mark.usefixtures("listing", "recorded", "shore", "threaded")
@@ -2482,7 +2477,7 @@ def test_fetching_under_a_release_whose_tar_holds_no_manifest_moves_nothing(
     folder.mkdir(parents=True)
     older_name = granules[0].name.replace("_01.nc", "_02.nc")
     (folder / older_name).write_bytes(b"part")
-    released(
+    released.snapshot(
         carried = {
             expert.pack: tarred(
                 expert.pack,
@@ -2529,7 +2524,7 @@ def test_fetching_under_an_earlier_release_takes_its_tar_under_its_own_manifest(
     Store.manifest(folder).write_text(expert.manifest.replace("50000", "20000"))
     older_name = granules[0].name
     (folder / older_name).write_bytes(b"part")
-    released(
+    released.snapshot(
         carried = {
             expert.pack: tarred(
                 expert.pack,
@@ -2573,15 +2568,8 @@ def test_fetching_under_a_release_matching_no_release_refuses_once(
     fp      : FakeProcess
 ):
     """
-    Asserts that a fetch under `--release` naming a tag that matches no
-    published release prints one failure line naming the tag and why, and
-    exits 1 having asked `gh` for that release alone and read no part.
+    A missing pin fails before fetching a release asset.
     """
-    fp.register(
-        ["gh", "release", "view", "9.9.9", fp.any()],
-        returncode = 1,
-        stderr     = "release not found"
-    )
     result = invoke("fetch", command[0], "--release", "9.9.9", *command[1:])
 
     assert (
@@ -2589,10 +2577,10 @@ def test_fetching_under_a_release_matching_no_release_refuses_once(
         result.reported.count("Failed")
     ) == (1, "", 1)
     assert (
-        "9.9.9 names no release to seed from, since gh answered release not found "
+        "9.9.9 names no release to seed from, since 9.9.9 has no pinned OCI snapshot "
         "· gh release list"
     ) in result.reported
-    assert fp.call_count(["gh", fp.any()]) == 1
+    assert fp.call_count(["gh", fp.any()]) == 0
 
 
 @mark.parametrize("carried", [True, False], ids=["carried", "not carried"])
@@ -2621,7 +2609,7 @@ def test_fetching_gauges_under_release_seeds_the_noaa_months_and_fetches_nothing
     pack = Pack.COOPS if carried else Pack.ERDDAP
     tar  = tarred(pack, station.directory, directory=tmp_path, root=data.root)
     rmtree(station.directory)
-    released(carried={pack: tar}, others={pack: tar}, skipped=("1.1.0",))
+    released.snapshot({pack: tar})
     result = invoke("fetch", "gauges", "--release", "0.4.0", "NWLON_8418150")
 
     assert (
@@ -2662,7 +2650,7 @@ def test_fetching_the_tides_closes_on_the_database_and_each_station_s_years(
 
     assert (fetched.code, kept.code) == (0, 0)
     assert [
-        search(r"carries coops-predictions\.tar\.zst (\w+)", run.unwrapped)[1]
+        search(r"snapshot in data\.toml (\w+)", run.unwrapped)[1]
         for run in (fetched, kept)
     ] == ["Fetched", "Kept"]
     assert [each.args for each in asked.call_args_list] == [

@@ -3,13 +3,12 @@ Reads a release the project's repository has published through `gh` or
 GitHub's public REST API, as `Release`, beside `Asset`, one file it carries,
 `Milestone`, one milestone whose title names the release it ships, and
 `Pack`, the files one source or one SWOT file's fetch keeps, which seeds
-a store from a GHCR OCI `SnapshotManifest` or a historical 1.x release
-`Release.carrying` reads, printing what it seeded as `Seeded`. Each pack
-travels in one `Tar`, or one per SWOT segment (`calval`, settled 10-cycle
-decades, and active cycles), written again only where `Packed` reads
-otherwise. `Packs` reads legacy 1.x `packs.json` pins by `Pin`, and the
-`Credit` of each source travels in the release's `NOTICE.md`. `ago` names
-how many days before now an instant sits. `tidemark pack`, which the
+a store from a pinned OCI `SnapshotManifest`. `Seeded` records the result.
+Each pack travels in one `Tar`, or one per SWOT segment (`calval`, settled
+10-cycle decades, and active cycles), written again only where `Packed`
+reads otherwise. `Packs` reads legacy 1.x `packs.json` pins by `Pin`, and
+the `Credit` of each source travels in the release's `NOTICE.md`. `ago`
+names how many days before now an instant sits. `tidemark pack`, which the
 `data:pack` task runs, writes the tars and assembles the offline OCI Image
 Layout pinned in `data.toml`, and `tidemark fetch` seeds from them.
 """
@@ -474,20 +473,24 @@ class Pack(StrEnum):
         """
         return f"{self.unit[0]} {self.unit[1].counted(files)}"
 
-    def owns(self, path: Path, root: Path) -> bool:
+    @staticmethod
+    def owner(name: str, *, combined_gauges: bool) -> Pack | None:
         """
-        Check the archive member's owner using the same paths as replay.
+        Assign each archived path to the pack that carried it at release.
         """
         from tidemark.sources.swot.origins import Origins
 
-        return Origins._owner(path.relative_to(root).as_posix()) == self
+        if combined_gauges and name.startswith("gauges/USGS_tide_"):
+            return Pack.ERDDAP
+        return Origins._owner(name)
 
     @staticmethod
     def payloads(
-        names : Iterable[str],
-        root  : Path,
+        names           : Iterable[str],
+        root            : Path,
         *,
-        tag   : str | None = None
+        combined_gauges : bool       = False,
+        tag             : str | None = None
     ) -> set[Pack]:
         """
         Count data files across all layers of each pack. A SWOT base archive
@@ -508,7 +511,7 @@ class Pack(StrEnum):
         present = set()
         invalid = set()
         for name in names:
-            pack = Origins._owner(name)
+            pack = Pack.owner(name, combined_gauges=combined_gauges)
             if pack is None or pack in invalid:
                 continue
             if (
@@ -588,20 +591,16 @@ class Pack(StrEnum):
         release : Release | tuple[str, SnapshotManifest] | None = None
     ) -> Seeded | None:
         """
-        Seeds what a store lacks from the tar of this pack the release
-        `Release.carrying` reads holds, or the tar `release` carries,
-        downloading the tar only where `lagging` names any record given the
-        instant the release was published or the snapshot's data cutoff,
-        and handing `take` those records beside the directory the tar is
-        unpacked in under `data/`.
+        Seed missing records from the pinned OCI snapshot. Download layers
+        only when the release date or snapshot cutoff covers those records.
 
         Args:
             lagging: Names the records lacking what a release published at
                      the instant given could hold.
             take: Moves what each of those records lacks out of the unpacked
                   tar, returning how many files it moved.
-            release: The release to seed from, as `Release.chosen` reads it,
-                     or nothing for the newest release carrying the tar.
+            release: A release or tagged snapshot, defaulting to the pin
+                     shipped with this checkout.
 
         Returns:
             How many files it seeded beside the release, or, where `Unseeded`
@@ -620,33 +619,19 @@ class Pack(StrEnum):
                     if tag
                     else SnapshotManifest.shipped()
                 )
-                if snapshot is not None:
-                    named = (
-                        release.named if release else f"snapshot {snapshot.digest[:19]}"
-                    )
-                    instant = release.published if release else self._snapshot_cutoff()
-            if snapshot is not None:
-                if not (wanted := lagging(instant)):
-                    return None
-                with snapshot.unpacked(str(self), Store().root, tag=tag) as staged:
-                    taken = take(wanted, staged)
-                return Seeded(pack=self, release=named, taken=taken)
+                if snapshot is None:
+                    raise Unseeded("No pinned OCI snapshot in data.toml")
+                named = release.named if release else f"snapshot {snapshot.digest[:19]}"
+                instant = release.published if release else self._snapshot_cutoff()
 
-            if release is None:
-                release = Release.carrying(self)
-            elif not release.carries(self):
-                raise Unseeded(f"release {release.tag} carries no {self.asset}")
-
-            if not (wanted := lagging(release.published)):
+            if not (wanted := lagging(instant)):
                 return None
-
-            with release.unpacked(self, Store().root) as staged:
-                self.validate_inventory(staged, tag=release.tag)
+            with snapshot.unpacked(str(self), Store().root, tag=tag) as staged:
                 taken = take(wanted, staged)
         except Unseeded as why:
             return Seeded(pack=self, why=str(why))
 
-        return Seeded(pack=self, release=release.named, taken=taken)
+        return Seeded(pack=self, release=named, taken=taken)
 
     @classmethod
     def segment_for(cls, cycle: str, *, settled_through: int = 0) -> str:
@@ -705,7 +690,13 @@ class Pack(StrEnum):
             if tar.pieces(names)
         ]
 
-    def validate_inventory(self, root: Path, *, tag: str | None = None):
+    def validate_inventory(
+        self,
+        root            : Path,
+        *,
+        combined_gauges : bool       = False,
+        tag             : str | None = None
+    ):
         """
         Require a data payload and reject files belonging to other packs.
         """
@@ -716,32 +707,48 @@ class Pack(StrEnum):
         if not files:
             raise Unseeded(f"No files extracted for {self}")
         for path in files:
-            if not path.is_file(follow_symlinks=False) or not self.owns(path, root):
+            owner = self.owner(
+                path.relative_to(root).as_posix(),
+                combined_gauges = combined_gauges
+            )
+            if not path.is_file(follow_symlinks=False) or owner is not self:
                 raise Unseeded(f"Unexpected file for {self}: {path.relative_to(root)}")
-        names = (path.relative_to(root).as_posix() for path in files)
-        if self not in self.payloads(names, root, tag=tag):
+        if self not in self.payloads(
+            (path.relative_to(root).as_posix() for path in files),
+            root,
+            combined_gauges = combined_gauges,
+            tag             = tag
+        ):
             raise Unseeded(f"No data extracted for {self}")
 
     def validate_layer(
         self,
-        layer : LayerDescriptor,
-        paths : list[Path],
-        root  : Path,
+        layer           : LayerDescriptor,
+        paths           : list[Path],
+        root            : Path,
         *,
-        tag   : str | None = None
+        combined_gauges : bool       = False,
+        tag             : str | None = None
     ):
         """
         Check each segment separately. Only the base layer can contain
         metadata alone, and the combined pack must still contain data.
         """
+        names = [path.relative_to(root).as_posix() for path in paths]
         if (
             not paths
             or len(paths) != layer.files
-            or any(not self.owns(path, root) for path in paths)
+            or any(
+                self.owner(
+                    name,
+                    combined_gauges = combined_gauges
+                ) is not self for name in names
+            )
             or (layer.segment is not None and self not in self.payloads(
-                (path.relative_to(root).as_posix() for path in paths),
+                names,
                 root,
-                tag = tag
+                combined_gauges = combined_gauges,
+                tag             = tag
             ))
         ):
             raise Unseeded(f"Incorrect extracted inventory for {layer.title}")

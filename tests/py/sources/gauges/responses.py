@@ -215,7 +215,7 @@ def test_a_seed_takes_the_answers_the_tar_of_the_newest_release_holds(
     responses = written(held)
     taped(held, (ASKED, b"table"), (f"{ASKED}?more", b"more"))
     tar = tarred(Pack.CATALOG, held, directory=tmp_path / "tars", root=packed)
-    release(carried={Pack.CATALOG: tar})
+    release.snapshot(carried={Pack.CATALOG: tar})
     Store.prepare(responses.directory, responses)
     earlier = taped(responses.directory, (f"{ASKED}?gone", b"gone"))
 
@@ -244,7 +244,7 @@ def test_a_seed_leaves_out_a_tar_recording_other_hosts(
     held   = packed / "gauges" / "catalog"
     held.parent.mkdir(parents=True)
     written(held, Responses(hosts=("elsewhere.test",)))
-    release(
+    release.snapshot(
         carried = {
             Pack.CATALOG: tarred(
                 Pack.CATALOG,

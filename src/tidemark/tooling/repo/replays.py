@@ -14,7 +14,6 @@ from contextlib         import contextmanager
 from enum               import StrEnum, auto
 from errno              import EADDRINUSE
 from functools          import cached_property
-from itertools          import repeat
 from json               import dumps, loads
 from os                 import chmod, environ, pathsep
 from packaging.version  import InvalidVersion, Version
@@ -32,14 +31,13 @@ from tempfile           import TemporaryDirectory
 from threading          import Event
 from typing             import ClassVar, Literal, Self
 
-from tidemark.sources.services.schemas   import Fetched
 from tidemark.sources.storage.atomic     import refreshing, version
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci        import (
     ArchivedSnapshot, DataPins, LayerDescriptor, OciLayout, OciPuller, Provenance,
     SnapshotManifest
 )
-from tidemark.sources.storage.releases import Pack, Packs, Release
+from tidemark.sources.storage.releases import Pack, Release
 from tidemark.sources.storage.shipped  import Shipped
 from tidemark.sources.storage.store    import Fingerprint, Store
 from tidemark.sources.swot.origins     import Origins
@@ -142,7 +140,12 @@ class SeededRecord(
         except (Unseeded, OSError):
             return False
 
-    def matches(self, layers: Iterable[LayerDescriptor]) -> bool:
+    def matches(
+        self,
+        layers          : Iterable[LayerDescriptor],
+        *,
+        combined_gauges : bool
+    ) -> bool:
         """
         Check each pack's extracted file count against all its layers.
         """
@@ -150,7 +153,9 @@ class SeededRecord(
         for layer in layers:
             if layer.pack in self.packs:
                 expected[layer.pack] += layer.files
-        owners = Counter(map(Origins._owner, self.inventory))
+        owners = Counter(
+            Pack.owner(name, combined_gauges=combined_gauges) for name in self.inventory
+        )
         return set(owners) == set(self.packs) and owners == expected
 
     @classmethod
@@ -631,8 +636,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     oci: bool = False
     """
     Whether this replay seeds its data from an OCI snapshot alone
-    (`--from-oci`), failing where none resolves rather than restoring the
-    tars its GitHub release carries.
+    (`--from-oci`), excluding a staged data directory.
     """
 
     only: ReplayScope | None = None
@@ -948,14 +952,9 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         )
         staged = self.source / "data.toml" if self.source else None
         if self.tag is not None:
-            pinned = SnapshotManifest.resolved(
-                self.tag,
-                layout      = layout,
-                require_oci = self.oci or self.source is not None
-            )
+            pinned = SnapshotManifest.resolved(self.tag, layout=layout)
             if staged and staged.is_file():
-                pins = DataPins.parse(staged.read_bytes())
-                if not pinned or pinned.digest != pins.digest:
+                if pinned.digest != DataPins.parse(staged.read_bytes()).digest:
                     raise Unseeded(
                         f"Staged data disagrees with {self.tag}'s pinned snapshot"
                     )
@@ -1095,48 +1094,12 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             for path in parent.glob(f"{stem}*")
         )
 
-    @staticmethod
-    def _legacy_inputs(tag: str) -> set[Pack]:
-        """
-        Read the input folders recorded before pack pins existed. Catalog
-        paths were relative to gauges, and schedule and excerpt paths to
-        SWOT.
-        """
-        shipped = Shipped(checkout=Store.repository(), ref=tag)
-        raw     = shipped.read("parts.json")
-        if not raw:
-            if shipped.read("looks.parquet"):
-                return set(ReplayScope.SCHEDULE.packs)
-            return set()
-        try:
-            recorded = loads(raw)
-        except ValueError as error:
-            raise Unseeded(f"Invalid parts.json at {tag}") from error
-        if not isinstance(recorded, dict):
-            raise Unseeded(f"Invalid parts.json at {tag}")
-
-        required = set()
-        for command, prefix in (
-            ("catalog", "gauges/"),
-            ("schedule", "swot/"),
-            ("excerpt", "swot/"),
-            ("compare", ""),
-            ("measure", "")
-        ):
-            folders = recorded.get(command, {})
-            if not isinstance(folders, dict):
-                raise Unseeded(f"Invalid {command} inputs at {tag}")
-            for folder in folders:
-                owner = Origins._owner(f"{prefix}{folder}/")
-                if owner is None:
-                    raise Unseeded(f"Unknown {command} input at {tag}: {folder}")
-                required.add(owner)
-        return required
-
     def _prior_seed(
         self,
-        digest : str,
-        layers : Collection[LayerDescriptor] | None = None
+        digest          : str,
+        layers          : Collection[LayerDescriptor] | None = None,
+        *,
+        combined_gauges : bool = False
     ) -> SeededRecord:
         """
         Reuse only files still covered by the receipt and the requested
@@ -1150,9 +1113,13 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             and set(prior.packs) == Pack.payloads(
                 prior.inventory,
                 self.store,
-                tag = self._data_tag
+                combined_gauges = combined_gauges,
+                tag             = self._data_tag
             )
-            and (layers is None or prior.matches(layers))
+            and (layers is None or prior.matches(
+                layers,
+                combined_gauges = combined_gauges
+            ))
         ):
             return prior
         return SeededRecord(digest=digest)
@@ -1160,9 +1127,11 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     @contextmanager
     def _refresh_seed(
         self,
-        prior    : SeededRecord,
-        required : Collection[str],
-        layers   : Collection[LayerDescriptor] | None = None
+        prior           : SeededRecord,
+        required        : Collection[str],
+        layers          : Collection[LayerDescriptor] | None = None,
+        *,
+        combined_gauges : bool = False
     ) -> Iterator[Path]:
         """
         Publish the store and its receipt together after verifying every
@@ -1175,7 +1144,12 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             inventory = SeededRecord.inspect(unpacked)
             if not prior.inventory.items() <= inventory.items():
                 raise Unseeded("Previously seeded files changed during extraction")
-            present = Pack.payloads(inventory, unpacked, tag=self._data_tag)
+            present = Pack.payloads(
+                inventory,
+                unpacked,
+                combined_gauges = combined_gauges,
+                tag             = self._data_tag
+            )
             if missing := (set(prior.packs) | set(required)) - present:
                 raise Unseeded(f"Missing data for {', '.join(sorted(missing))}")
             record = SeededRecord(
@@ -1183,7 +1157,10 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 inventory = inventory,
                 packs     = tuple(sorted(present))
             )
-            if layers is not None and not record.matches(layers):
+            if (
+                layers is not None
+                and not record.matches(layers, combined_gauges=combined_gauges)
+            ):
                 raise Unseeded("Incomplete extracted inventory")
             record.write(staged / self.seeded_path.name)
 
@@ -1276,8 +1253,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     ) -> int:
         """
         Seeds `packs` from `snapshot` (either offline via `self.source` or
-        anonymously from GHCR via `OciPuller`), enforcing disk preflight and
-        incremental `seeded.json` tracking.
+        from GHCR via `OciPuller`), enforcing disk preflight and incremental
+        `seeded.json` tracking.
         """
         SnapshotManifest.unique_titles(snapshot.layers)
         available  = {layer.pack for layer in snapshot.pack_layers()}
@@ -1304,7 +1281,12 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         payloads = {layer.title: snapshot.payload(
             layer
         ) for layer in snapshot.pack_layers()}
-        prior        = self._prior_seed(snapshot.digest, payloads.values())
+        combined = snapshot.combined_gauges(self.tag)
+        prior    = self._prior_seed(
+            snapshot.digest,
+            payloads.values(),
+            combined_gauges = combined
+        )
         needed_packs = sorted(pack_names.difference(prior.packs))
         layers       = (
             list(snapshot.layers) if metadata else snapshot.pack_layers(needed_packs)
@@ -1330,7 +1312,12 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     repository = snapshot.repository
                 )
 
-            with self._refresh_seed(prior, pack_names, payloads.values()) as unpacked:
+            with self._refresh_seed(
+                prior,
+                pack_names,
+                payloads.values(),
+                combined_gauges = combined
+            ) as unpacked:
                 for layer in layers:
                     blob = blobs[layer.title]
                     if blob.stat().st_size != layer.size:
@@ -2024,16 +2011,9 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     def seed(self) -> int:
         """
-        Seeds the clone's `data/` with the packs required by `self.only`
-        from the snapshot `snapshot` resolves, its layers read from `--from
-        <staging>` or pulled anonymously from GHCR, then from a staged
-        `data/`, and then read-only from the tars a historical GitHub
-        release carries. A snapshot only the catalog of archived snapshots
-        pins falls back to those tars where its pull fails, since they
-        hold the same bytes, while `--from-oci` fails wherever no snapshot
-        resolves or its pull fails. Records seeded digest and packs in
-        `seeded.json` so a partial `--only` replay followed by a full replay
-        unpacks missing packs cleanly.
+        Seed the requested packs from the pinned OCI snapshot or an explicit
+        local staging directory. Record the digest and restored packs so a
+        later full replay can unpack the remaining layers.
 
         Returns:
             The exit status, 1 on failure after printing why, and 0 otherwise.
@@ -2096,68 +2076,10 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     f"staging directory {self.source} holds no data.toml or data/"
                 )
 
-            assert self.tag is not None
-            if self.archived and self.archived.provenance is Provenance.METADATA:
-                if self.only is not None:
-                    raise Unseeded(f"No data packs in {self.tag}")
-                with self._refresh_seed(SeededRecord(digest=self.archived.digest), ()):
-                    pass
-                self.lay()
-                return 0
-            release  = Release.tagged_public(self._data_tag)
-            required = self.selected_packs
-            if self._data_tag == self.tag and (
-                self.only is None or self.archived and self.only is ReplayScope.DATA
-            ):
-                pins   = Packs.at(self.tag)
-                assets = set(release.carried)
-                if pins is not None:
-                    assets.update(pins.assets)
-                else:
-                    assets.update(pack.asset for pack in self._legacy_inputs(self.tag))
-                required = tuple(pack for pack in required if pack.matching(assets))
-            packs = [pack for pack in required if release.carries(pack)]
-            if missing := set(required) - set(packs):
-                raise Unseeded(f"Missing requested packs: {', '.join(sorted(missing))}")
-            if not packs:
-                raise Unseeded(f"No data packs in {self.tag}")
-            prior  = self._prior_seed(f"legacy:{self.tag}")
-            needed = [pack for pack in packs if pack not in prior.packs]
-
-            if needed:
-                def _restore_pack(pack: Pack, target: Path):
-
-                    try:
-                        release.restored(pack, target)
-                    except Unseeded as gh_error:
-                        try:
-                            tars = release.spanned(pack)
-                            if not tars:
-                                raise gh_error
-                            for pieces in tars:
-                                for asset, piece_tag in pieces:
-                                    Release.download_anonymous(asset, piece_tag)
-                            release.restored(pack, target)
-                        except Unseeded:
-                            raise gh_error from None
-
-                with self._refresh_seed(prior, packs) as unpacked:
-                    with Fetched.pool(len(needed)) as threads:
-                        list(threads.map(_restore_pack, needed, repeat(unpacked)))
-            self.lay()
-            self.trim()
+            raise Unseeded(f"No pinned OCI snapshot for {self.tag}")
         except (Unseeded, ValueError, OSError) as why:
             print(f"{self.tag or self.source} seeded no store, since {why}", flush=True)
             return 1
-
-        if packs:
-            print(
-                f"Seeded {', '.join(each.asset for each in packs)} from "
-                f"{release.named}",
-                flush = True
-            )
-
-        return 0
 
     def serve(self) -> Sequence[str]:
         """

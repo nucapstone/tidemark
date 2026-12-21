@@ -5,12 +5,14 @@ external interaction injectable for fast unit tests without subprocess mock
 frameworks.
 """
 
+from base64          import b64encode
 from collections.abc import Mapping, Sequence
 from json            import dumps, loads
 from os              import environ
 from pathlib         import Path
 from pydantic        import BaseModel, Field
 from subprocess      import CompletedProcess, check_output, run
+from tempfile        import TemporaryDirectory
 from typing          import Any, Protocol, runtime_checkable
 
 from tidemark.sources.storage.releases import Milestone, Release
@@ -380,11 +382,12 @@ class ReleaseHub(Protocol):
     def create_pull_request(
         self,
         *,
-        base   : str,
-        body   : str,
-        head   : str,
-        title  : str,
-        labels : Sequence[str] = ()
+        base      : str,
+        body      : str,
+        head      : str,
+        milestone : str,
+        title     : str,
+        labels    : Sequence[str] = ()
     ) -> str:
         """
         Opens a pull request from `head` into `base` and returns its web
@@ -512,14 +515,34 @@ class DefaultShell(BaseModel, extra="forbid", frozen=True):
         Pushes the OCI image manifest `digest` from local `layout` to
         `destination` using `oras cp --from-oci-layout`.
         """
-        return check_output(
-            [
-                "oras", "cp", "--from-oci-layout",
-                f"{layout}@{digest}",
-                destination
-            ],
+        token = environ.get("GITHUB_TOKEN") or check_output(
+            ["gh", "auth", "token"],
             encoding = "utf-8"
         ).strip()
+        auth = b64encode(f"x-access-token:{token}".encode()).decode("ascii")
+        with TemporaryDirectory() as directory:
+            config = Path(directory, "config.json")
+            try:
+                config.touch(exist_ok=False, mode=0o600)
+                config.write_text(
+                    dumps({"auths": {"ghcr.io": {"auth": auth}}}),
+                    encoding = "utf-8"
+                )
+                return check_output(
+                    [
+                        "oras", "cp", "--from-oci-layout", "--to-registry-config",
+                        str(config),
+                        f"{layout}@{digest}",
+                        destination
+                    ],
+                    encoding = "utf-8",
+                    env      = {
+                        key: value for key, value in environ.items()
+                        if key not in {"GH_TOKEN", "GITHUB_TOKEN"}
+                    }
+                ).strip()
+            finally:
+                config.unlink(missing_ok=True)
 
     def run(
         self,
@@ -625,11 +648,12 @@ class GitHubHub(BaseModel, extra="forbid", frozen=True):
     def create_pull_request(
         self,
         *,
-        base   : str,
-        body   : str,
-        head   : str,
-        title  : str,
-        labels : Sequence[str] = ()
+        base      : str,
+        body      : str,
+        head      : str,
+        milestone : str,
+        title     : str,
+        labels    : Sequence[str] = ()
     ) -> str:
         """
         Opens a pull request from `head` into `base` via `gh pr create` and
@@ -637,7 +661,8 @@ class GitHubHub(BaseModel, extra="forbid", frozen=True):
         """
         args = [
             "pr", "create", "--repo", self.repository, "--base", base,
-            "--head", head, "--title", title, "--body", body
+            "--head", head, "--title", title, "--body", body,
+            "--assignee", "@me", "--draft", "--milestone", milestone
         ]
         for label in labels:
             args.extend(["--label", label])
