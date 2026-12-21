@@ -83,6 +83,68 @@ def test_a_different_decision_or_outlier_fails(
     assert result.verdict == "failed"
 
 
+def test_measurement_evidence_covers_only_the_observed_selection(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    A gauge can gain one observation even as another loses one. Neither the
+    total count nor a match on just one gauge identifies that change.
+    """
+    monkeypatch.setattr("tidemark.tooling.repo.verification.platform", "linux")
+    captured(tmp_path)
+    points = tmp_path / "points"
+    points.mkdir()
+    point = DataFrame({"cross_track": [12.0, 15.0], "time": [1, 2]})
+    point.write_parquet(points / "a.parquet")
+    other = points / "b.parquet"
+    point.write_parquet(other)
+    for side in ("shipped", "live"):
+        DataFrame(
+            {
+                "beyond"  : [0.0, 1.0] if side == "shipped" else [0.0, 0.5],
+                "samples" : [3, 1] if side == "shipped" else [2, 2],
+                "bin"     : ["a", "b"]
+            }
+        ).write_parquet(tmp_path / f"Findings.departures.{side}.parquet")
+    rules = Rules.read().model_dump()
+    rules["erratum"].update(
+        selections = {"measure": selection(points)},
+        reference  = {"departures": {"beyond": {1: 0.5}, "samples": {0: 2, 1: 2}}}
+    )
+    policy = Rules.model_validate(rules)
+
+    def verdict() -> str:
+        """
+        Verify the original nonzero measurement exit against the same rule.
+        """
+        return verify(
+            "measure",
+            tmp_path,
+            policy,
+            commit = policy.erratum.commit,
+            digest = policy.erratum.data_digest,
+            status = 1,
+            tag    = "1.3.0"
+        ).verdict
+
+    assert verdict() == "erratum"
+    point.with_columns(time=Series([1, 3])).write_parquet(other)
+    with raises(ValueError, match="selection"):
+        verdict()
+    point[[0, 0]].write_parquet(other)
+    with raises(ValueError, match="Repeated observation"):
+        verdict()
+    point.write_parquet(other)
+    DataFrame(
+        {"beyond": [0.0, 0.5000001], "bin": ["a", "b"], "samples": [2, 2]}
+    ).write_parquet(tmp_path / "Findings.departures.live.parquet")
+    assert verdict() == "failed"
+    monkeypatch.setattr("tidemark.tooling.repo.verification.platform", "darwin")
+    with raises(ValueError, match="source"):
+        verdict()
+
+
 def test_selection_is_independent_of_row_order_but_not_of_membership(tmp_path: Path):
     """
     A swap of observations preserves the count and changes the digest.
@@ -175,69 +237,6 @@ def test_the_correction_binds_the_source_and_the_actual_points(
     assert verdict(digest, commit) == "failed"
 
 
-def test_measurement_evidence_covers_only_the_observed_selection(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
-    """
-    A gauge can gain one observation even as another loses one. Neither
-    the total count nor a match on just one gauge identifies that change.
-    """
-    monkeypatch.setattr("tidemark.tooling.repo.verification.platform", "linux")
-    captured(tmp_path)
-    points = tmp_path / "points"
-    points.mkdir()
-    point = DataFrame({"time": [1, 2], "cross_track": [12.0, 15.0]})
-    point.write_parquet(points / "a.parquet")
-    other = points / "b.parquet"
-    point.write_parquet(other)
-    path = tmp_path / "Findings.departures.live.parquet"
-    for side in ("shipped", "live"):
-        DataFrame(
-            {
-                "bin"     : ["a", "b"],
-                "samples" : [3, 1] if side == "shipped" else [2, 2],
-                "beyond"  : [0.0, 1.0] if side == "shipped" else [0.0, 0.5]
-            }
-        ).write_parquet(tmp_path / f"Findings.departures.{side}.parquet")
-    rules = Rules.read().model_dump()
-    rules["erratum"].update(
-        selections = {"measure": selection(points)},
-        reference  = {"departures": {"samples": {0: 2, 1: 2}, "beyond": {1: 0.5}}}
-    )
-    policy = Rules.model_validate(rules)
-
-    def verdict() -> str:
-        """
-        Verify the original nonzero measurement exit against the same rule.
-        """
-        return verify(
-            "measure",
-            tmp_path,
-            policy,
-            commit = policy.erratum.commit,
-            digest = policy.erratum.data_digest,
-            status = 1,
-            tag    = "1.3.0"
-        ).verdict
-
-    assert verdict() == "erratum"
-    point.with_columns(time=Series([1, 3])).write_parquet(other)
-    with raises(ValueError, match="selection"):
-        verdict()
-    point[[0, 0]].write_parquet(other)
-    with raises(ValueError, match="Repeated observation"):
-        verdict()
-    point.write_parquet(other)
-    DataFrame(
-        {"bin": ["a", "b"], "samples": [2, 2], "beyond": [0.0, 0.5000001]}
-    ).write_parquet(path)
-    assert verdict() == "failed"
-    monkeypatch.setattr("tidemark.tooling.repo.verification.platform", "darwin")
-    with raises(ValueError, match="source"):
-        verdict()
-
-
 @mark.parametrize("invalid", [-0.1, float("nan"), float("inf")])
 def test_invalid_limits_are_rejected(invalid: float):
     """
@@ -255,8 +254,10 @@ def test_only_known_nonkey_measurements_can_be_listed_once(name: str):
     A count, a repeated quantity, and a misspelling must be rejected.
     """
     policy            = Rules.read().model_dump()
-    columns           = policy["limits"]["height"]["columns"]
-    columns["traces"] = (*columns["traces"], name)
+    height            = policy["limits"]["height"]
+    height["columns"] = height["columns"] | {
+        "traces": (*height["columns"]["traces"], name)
+    }
     with raises(ValueError):
         Rules.model_validate(policy)
 

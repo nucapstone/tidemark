@@ -20,7 +20,7 @@ from tidemark.analysis.tides.fitted       import Tides
 from tidemark.sources.storage.tables      import Tables
 
 OBSERVER = Path(__file__).with_name("observer.py")
-RULES    = Path(__file__).with_name("replay-rules.toml")
+RULES    = Path(__file__).parent / "manifests" / "replay-rules.toml"
 GROUPS   = {
     group.__name__: group for group in (
         Comparison, Findings, Tides, Accuracy, Temperature
@@ -35,7 +35,7 @@ class Completion(BaseModel, frozen=True, extra="forbid"):
     What returned inside a release's interpreter, before its process exited.
     """
 
-    calls    : dict[str, dict[str, list[str]]]
+    calls    : frozendict[str, frozendict[str, list[str]]]
     returned : Literal[0, 1]
 
     def validate_run(self, command: str, status: int, tag: str | None):
@@ -65,9 +65,9 @@ class Correction(BaseModel, frozen=True, extra="forbid"):
     sorted on their original unique keys, under the pinned release commit.
     """
 
-    original    : dict[Literal["compare", "measure"], Digest]
-    reference   : dict[str, dict[str, dict[int, int | float]]]
-    selections  : dict[Literal["compare", "measure"], Digest]
+    original    : frozendict[Literal["compare", "measure"], Digest]
+    reference   : frozendict[str, frozendict[str, frozendict[int, int | float]]]
+    selections  : frozendict[Literal["compare", "measure"], Digest]
     tag         : Literal["1.3.0"]
     commit      : str = Field(pattern="^[0-9a-f]{40}$")
     data_digest : str = Field(pattern="^sha256:[0-9a-f]{64}$")
@@ -79,7 +79,7 @@ class Limit(BaseModel, frozen=True, extra="forbid"):
     """
 
     absolute : Bound
-    columns  : dict[str, tuple[str, ...]]
+    columns  : frozendict[str, tuple[str, ...]]
     reason   : str   = Field(min_length=1)
     relative : Bound = 0.0
     unit     : str   = Field(min_length=1)
@@ -92,9 +92,9 @@ class Verification(BaseModel, frozen=True, extra="forbid"):
 
     exact_exit     : int
     verdict        : Literal["exact", "numerical", "erratum", "failed"]
-    errata_applied : tuple[str, ...]  = ()
-    max_deltas     : dict[str, float] = {}
-    reason         : str              = ""
+    errata_applied : tuple[str, ...]        = ()
+    max_deltas     : frozendict[str, float] = frozendict()
+    reason         : str = ""
 
 
 class Rules(BaseModel, frozen=True, extra="forbid"):
@@ -102,7 +102,7 @@ class Rules(BaseModel, frozen=True, extra="forbid"):
     The complete comparison policy for a replay.
     """
 
-    limits  : dict[str, Limit]
+    limits  : frozendict[str, Limit]
     version : Literal[1]
     erratum : Correction | None = None
 
@@ -155,7 +155,10 @@ class Rules(BaseModel, frozen=True, extra="forbid"):
                 }:
                     raise ValueError(f"Invalid historical result for {name}.{column}")
                 if column == "samples" and any(
-                    not isinstance(value, int) or value < 0 for value in changes.values()
+                    not isinstance(
+                        value,
+                        int
+                    ) or value < 0 for value in changes.values()
                 ):
                     raise ValueError(f"Invalid sample count for {name}")
         return self
@@ -235,12 +238,12 @@ def verify(
         if command not in selected:
             raise ValueError(f"No audited correction for {command} on {tag}")
         if (
-            commit != correction.commit
+            commit    != correction.commit
             or digest != correction.data_digest
             or (adjusted and platform != "linux")
         ):
             raise ValueError("Historical correction does not cover this source")
-        traces   = (
+        traces = (
             folder / "Comparison.traces.live.parquet" if command == "compare" else None
         )
         if selection(folder / "points", traces=traces) != selected[command]:

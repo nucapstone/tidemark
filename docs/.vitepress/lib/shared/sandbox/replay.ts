@@ -28,6 +28,12 @@ interface Differing {
 }
 
 /**
+ * How the rebuilt tables of one data check stand against the ones the release
+ * ships, as `site:replay` judges them.
+ */
+type Verdict = 'erratum' | 'exact' | 'failed' | 'numerical'
+
+/**
  * The file `site:replay` writes what a replay found into beside the rebuild,
  * which the sandbox reads at the same address beneath the site's base.
  */
@@ -37,9 +43,10 @@ export const REPLAY = 'replay.json'
  * What one replay found, as `site:replay` writes it into `REPLAY` beside the
  * rebuild: the tag it replayed, or none for the working tree, the commit it
  * built, the release whose site it compared the rebuild with, each check, or
- * the update of the samples table alone where that update failed, and how the
- * rebuild's files compared with that site's, the release and the comparison
- * both none where it has no release's site to compare with.
+ * the update of the samples table alone where that update failed, the verdict
+ * on each data check it verified, and how the rebuild's files compared with
+ * that site's, the release and the comparison both none where it has no
+ * release's site to compare with.
  */
 export interface Replayed {
   checks: Readonly<Partial<Record<CheckName, Check>> & { catalog?: Check; samples?: Check }>
@@ -47,9 +54,7 @@ export interface Replayed {
   compared: { differ: readonly Differing[]; same: number } | null
   release: string | null
   tag: string | null
-  verification?: {
-    checks: Partial<Record<CheckName, { verdict: 'erratum' | 'exact' | 'failed' | 'numerical' }>>
-  }
+  verification?: { checks: Readonly<Partial<Record<CheckName, { verdict: Verdict }>>> }
 }
 
 /**
@@ -65,8 +70,9 @@ export interface Found {
 /**
  * What the replay found for a visual's data: whether the release's parts
  * rebuilt the tables behind the file it reads and matched the ones the package
- * ships, that a failed update of the samples table left them unchecked, or that
- * the file is drawn from the station catalog the release's package ships, which
+ * ships, exactly, within the numerical limits, or with the audited correction,
+ * that a failed update of the samples table left them unchecked, or that the
+ * file is drawn from the station catalog the release's package ships, which
  * the replay reads as the release holds it.
  *
  * Args:
@@ -100,20 +106,7 @@ export function dataFound(visual: Stamped, replayed: Replayed | null): Found {
   }
   const { lines, passed } = check
   const verdict = replayed.verification?.checks[command as CheckName]?.verdict
-  if (passed && verdict === 'erratum') {
-    return {
-      mark: 'matched',
-      says: 'The original check differed. The rebuilt tables agree with the audited correction for the coastal samples in 1.3.0 that Linux and macOS select differently.',
-      word: 'With correction'
-    }
-  }
-  if (passed && verdict === 'numerical') {
-    return {
-      mark: 'matched',
-      says: 'The original check differed only within the numerical limits for these measurements.',
-      word: 'Within limits'
-    }
-  }
+  if (passed && (verdict === 'erratum' || verdict === 'numerical')) return VERIFIED[verdict]
   return passed
     ? {
         mark: 'matched',
@@ -140,6 +133,25 @@ const none = (datum: Datum): Found => ({
     'which `tidemark replay <tag>` does for a release.',
   word: 'Not replayed'
 })
+
+/**
+ * What the sandbox says for a visual's data where its check passed on the
+ * replay's verdict rather than on an exact match.
+ */
+const VERIFIED: Readonly<Record<'erratum' | 'numerical', Found>> = {
+  erratum: {
+    mark: 'matched',
+    says:
+      'The original check differed. The rebuilt tables agree with the audited correction for the coastal ' +
+      'samples in 1.3.0 that Linux and macOS select differently.',
+    word: 'With correction'
+  },
+  numerical: {
+    mark: 'matched',
+    says: 'The original check differed only within the numerical limits for these measurements.',
+    word: 'Within limits'
+  }
+}
 
 /**
  * How a sentence says a file differs, by the sites holding it, for one file
