@@ -215,7 +215,6 @@ def make_snapshot(
             files             = 1,
             media_type        = PACK_LAYER_MEDIA_TYPE,
             pack              = "gnss",
-            role              = "pack",
             size              = tar_s,
             title             = "gnss.tar.zst",
             uncompressed_size = tar_s
@@ -224,7 +223,6 @@ def make_snapshot(
             digest            = not_d,
             files             = 1,
             media_type        = NOTICE_LAYER_MEDIA_TYPE,
-            role              = "notice",
             size              = not_s,
             title             = "NOTICE.md",
             uncompressed_size = not_s
@@ -233,18 +231,10 @@ def make_snapshot(
             digest            = prt_d,
             files             = 1,
             media_type        = PARTS_LAYER_MEDIA_TYPE,
-            role              = "parts",
             size              = prt_s,
             title             = "parts.json",
             uncompressed_size = prt_s
         )
     )
-    idx_d, _ = layout.assemble(layers, parts_sha256=prt_d.removeprefix("sha256:"))
-    return layout, SnapshotManifest(
-        compressed_bytes   = tar_s + not_s + prt_s,
-        digest             = idx_d,
-        layers             = layers,
-        notice             = layers[1],
-        parts_sha256       = prt_d.removeprefix("sha256:"),
-        uncompressed_bytes = tar_s + not_s + prt_s
-    )
+    digest, _ = layout.assemble(layers)
+    return layout, SnapshotManifest.read(digest, layout=layout)

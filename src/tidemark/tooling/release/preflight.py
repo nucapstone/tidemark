@@ -1,7 +1,7 @@
 """
 Runs head-pinned release preflight checks: `pyproject.toml` version
 alignment, earliest open milestone, single-draft uniqueness, checkout
-cleanliness, `snapshot.json` and local `data/`/`OciLayout` integrity,
+cleanliness, `data.toml` and local `data/`/`OciLayout` integrity,
 `licenses.toml` coverage (including first-class `talk-*.webm` media),
 fail-closed handling of unrecognized draft assets, tree-matched `🌊
 CI` reuse keyed by `head^{tree}`, `🌊 Draft`/`🌊 Pages` status, and
@@ -319,17 +319,15 @@ def classify_draft_assets(
     Classifies every asset currently attached to `draft` into first-class
     non-pack media (`talk-*.webm`) and unrecognized assets that fail closed.
 
-    Recognized anchor assets (`site.tar`, `NOTICE.md`, `snapshot.json`)
-    are always allowed. Media matching `talk-*.webm` are first-class when
-    covered by `licenses.toml`. Any other asset is unrecognized unless
-    explicitly adopted (and covered by `licenses.toml`) or scheduled for
+    Recognized anchor assets (`site.tar`, `NOTICE.md`) are always
+    allowed. Media matching `talk-*.webm` are first-class when covered by
+    `licenses.toml`. Any other asset is unrecognized unless scheduled for
     removal via `--drop-asset`.
 
     Returns:
         `(media_assets, unrecognized_assets)` as sorted tuples.
     """
-    anchor              = {Release.notice, Release.site, Release.snapshot}
-    adopted             = set(adopted_assets)
+    anchor              = {Release.notice, Release.site}
     dropped             = set(drop_assets)
     media   : list[str] = []
     unknown : list[str] = []
@@ -344,9 +342,6 @@ def classify_draft_assets(
             else:
                 media.append(name)
             continue
-        if name in adopted and not licensing.lacking(assets=[name], files=()):
-            media.append(name)
-            continue
         unknown.append(name)
 
     return tuple(sorted(media)), tuple(sorted(unknown))
@@ -357,7 +352,10 @@ def is_media_asset(name: str) -> bool:
     Checks whether `name` matches the first-class non-pack media pattern
     (`talk-*.webm`).
     """
-    return PurePosixPath(name).full_match(Release.media)
+    return (
+        PurePosixPath(name).name == name
+        and PurePosixPath(name).full_match(Release.media)
+    )
 
 
 def read_pyproject_version(checkout: Path) -> str:
@@ -422,6 +420,10 @@ def verify_pre_publish(
         errors.append(f"expected 1 draft for {version}, found {len(drafts)}")
     else:
         carried = drafts[0].by_name
+        if extra := sorted(carried.keys() - manifest_assets.keys()):
+            errors.append(
+                f"draft {version} holds unexpected assets: {', '.join(extra)}"
+            )
         missing = [
             name
             for name, hexdigest in manifest_assets.items()
@@ -584,26 +586,21 @@ def run_preflight(
         conditions.append(
             Condition(
                 code     = "snapshot",
-                found    = f"{head} carries no snapshot.json",
-                remedy   = "Run mise run data:pack and merge snapshot.json to main.",
+                found    = f"{head} carries no data.toml",
+                remedy   = "Run mise run data:pack and merge data.toml to main.",
                 standing = Standing.REFUSED
             )
         )
     else:
-        oci_store = layout or OciLayout()
-        missing   = [
-            layer.title
-            for layer in snapshot.layers
-            if not oci_store.has_blob(layer.hexdigest)
-        ]
+        missing = snapshot.problems(layout or OciLayout())
         conditions.append(
             Condition(
                 code  = "snapshot",
                 found = (
                     f"local OCI layout lacks {', '.join(missing)} pinned by "
-                    "snapshot.json"
+                    "data.toml"
                     if missing
-                    else f"snapshot.json at {head} pins {len(snapshot.layers)} "
+                    else f"data.toml at {head} pins {len(snapshot.layers)} "
                     "verified layers"
                 ),
                 remedy   = "Run mise run data:pack on the checkout holding data/.",
@@ -618,10 +615,10 @@ def run_preflight(
                 Condition(
                     code  = "data",
                     found = (
-                        f"data/ differs from snapshot.json in {', '.join(unmatched)}"
+                        f"data/ differs from data.toml in {', '.join(unmatched)}"
                         if unmatched
                         else "data/ matches all tars and NOTICE.md pinned by "
-                        "snapshot.json"
+                        "data.toml"
                     ),
                     remedy = "Run mise run data:pack from the checkout matching main.",
                     standing = Standing.of(unmatched)

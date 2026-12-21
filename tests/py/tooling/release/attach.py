@@ -271,7 +271,7 @@ def test_push_stage_and_attach_release_assets(tmp_path: Path):
     )
     assert S_IMODE(manifest_path.stat().st_mode) == 0o444
     assert manifest.asset_names == frozenset(
-        {"NOTICE.md", "site.tar", "snapshot.json", "talk-2.0.webm"}
+        {"NOTICE.md", "site.tar", "talk-2.0.webm"}
     )
     assert (stage_dir / "staging" / "gnss.tar.zst").is_file()
 
@@ -312,7 +312,7 @@ def test_push_stage_and_attach_release_assets(tmp_path: Path):
         staging     = stage_dir / "staging"
     )
     assert deleted == ["rogue.bin"]
-    assert sorted(uploaded) == ["site.tar", "snapshot.json", "talk-2.0.webm"]
+    assert sorted(uploaded) == ["site.tar", "talk-2.0.webm"]
 
 
 def test_stage_draft_media_notice_verification_adopted_preservation_and_workflows(
@@ -392,7 +392,7 @@ def test_stage_draft_media_notice_verification_adopted_preservation_and_workflow
     manifest, _ = stage_release(
         checkout    = tmp_path,
         draft       = draft,
-        draft_media = ("gnss.tar.zst", "talk-2.0.webm"),
+        draft_media = ("talk-2.0.webm",),
         head        = HEAD,
         hub         = media_hub,
         layout      = layout,
@@ -404,15 +404,15 @@ def test_stage_draft_media_notice_verification_adopted_preservation_and_workflow
         tree        = TREE,
         version     = "2.0.0"
     )
-    assert {"gnss.tar.zst", "talk-2.0.webm"} <= manifest.asset_names
-    assert sorted(media_hub.downloads) == ["gnss.tar.zst", "talk-2.0.webm"]
+    assert manifest.asset_names == {"NOTICE.md", "site.tar", "talk-2.0.webm"}
+    assert sorted(media_hub.downloads) == ["talk-2.0.webm"]
 
     # Re-staging reuses verified files in staging/ without re-downloading, and
     # local media_files take precedence over draft_media with the same name.
     stage_release(
         checkout    = tmp_path,
         draft       = draft,
-        draft_media = ("gnss.tar.zst", "talk-2.0.webm"),
+        draft_media = ("talk-2.0.webm",),
         head        = HEAD,
         hub         = media_hub,
         layout      = layout,
@@ -425,7 +425,7 @@ def test_stage_draft_media_notice_verification_adopted_preservation_and_workflow
         tree        = TREE,
         version     = "2.0.0"
     )
-    assert len(media_hub.downloads) == 2
+    assert len(media_hub.downloads) == 1
 
     # Missing hub/draft, missing downloaded file, and digest mismatch fail closed.
     with raises(AttachmentError, match="without hub and draft"):
@@ -472,21 +472,15 @@ def test_stage_draft_media_notice_verification_adopted_preservation_and_workflow
             version     = "2.0.0"
         )
 
-    # attach_release_assets never deletes an adopted asset even if not in manifest.
-    stripped = manifest.model_copy(
-        update = {
-            "assets": tuple(a for a in manifest.assets if a.name != "gnss.tar.zst")
-        }
-    )
-    deleted, _ = attach_release_assets(
-        adopted_assets = ("gnss.tar.zst",),
-        draft          = draft,
-        hub            = AttachHub(),
-        licensing      = Licensing.shipped(),
-        manifest       = stripped,
-        staging        = stage_dir / "staging"
-    )
-    assert "gnss.tar.zst" not in deleted
+    with raises(AttachmentError, match="unrecognized"):
+        attach_release_assets(
+            adopted_assets = ("gnss.tar.zst",),
+            draft          = draft,
+            hub            = AttachHub(),
+            licensing      = Licensing.shipped(),
+            manifest       = manifest,
+            staging        = stage_dir / "staging"
+        )
 
     # wait_for_workflows polls in-progress CI & Draft to completion.
     class PollWorkflowsHub(StubHub):

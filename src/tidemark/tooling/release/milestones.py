@@ -21,11 +21,12 @@ from typing            import ClassVar, Self
 from yaml              import safe_load
 
 from tidemark.site.docs.outputs         import Document
-from tidemark.sources.storage.releases  import Milestone
+from tidemark.sources.storage.oci       import SnapshotManifest
+from tidemark.sources.storage.releases  import Milestone, Release
 from tidemark.sources.storage.store     import Store
-from tidemark.tooling.release.hub       import MilestoneItem, ReleaseHub, ReleaseShell
+from tidemark.tooling.release.hub       import DraftAsset, MilestoneItem, ReleaseHub, ReleaseShell
 from tidemark.tooling.release.preflight import Condition, Standing, read_pyproject_version
-from tidemark.tooling.release.state     import RolloverState
+from tidemark.tooling.release.state     import AssetEntry, RolloverState
 from tidemark.tooling.repo.drafts       import Body
 
 RELEASES_JSON = Path("docs/.vitepress/lib/rendered/releases.json")
@@ -327,6 +328,20 @@ def next_milestone_title(released: Milestone, successor: Version | None) -> str:
         )
 
     return ".".join(map(str, successor.release[: 3 if successor.micro else 2]))
+
+
+def release_bytes(
+    assets   : Sequence[AssetEntry | DraftAsset],
+    snapshot : SnapshotManifest | None
+) -> int:
+    """
+    Count the notice once, even though both GitHub and OCI carry it.
+    """
+    if snapshot is None:
+        return sum(asset.size for asset in assets)
+    return snapshot.compressed_bytes + sum(
+        asset.size for asset in assets if asset.name != Release.notice
+    )
 
 
 def rollover_milestones(

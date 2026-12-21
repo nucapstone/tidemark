@@ -343,8 +343,8 @@ class ReleaseShell(Protocol):
 
     def oras_copy(self, *, destination: str, digest: str, layout: Path) -> str:
         """
-        Pushes the OCI Image Index at `digest` from `layout` to
-        `destination` via `oras copy --from-oci-layout`.
+        Pushes the OCI image manifest at `digest` from `layout` to
+        `destination` via `oras cp --from-oci-layout`.
         """
 
     def run(
@@ -509,12 +509,12 @@ class DefaultShell(BaseModel, extra="forbid", frozen=True):
 
     def oras_copy(self, *, destination: str, digest: str, layout: Path) -> str:
         """
-        Pushes the OCI Image Index `digest` from local `layout` to
-        `destination` using `oras copy --from-oci-layout`.
+        Pushes the OCI image manifest `digest` from local `layout` to
+        `destination` using `oras cp --from-oci-layout`.
         """
         return check_output(
             [
-                "oras", "copy", "--from-oci-layout",
+                "oras", "cp", "--from-oci-layout",
                 f"{layout}@{digest}",
                 destination
             ],

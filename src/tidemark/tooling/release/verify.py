@@ -20,14 +20,15 @@ from rich.console    import Console
 from tempfile        import TemporaryDirectory
 from typing          import Any, ClassVar, Literal, Self
 
-from tidemark.site.citations.licenses import Licensing
-from tidemark.site.identity.terminal  import Screen
-from tidemark.sources.storage.atomic  import locked, published, version
-from tidemark.sources.storage.oci     import OciLayout, SnapshotManifest
-from tidemark.sources.storage.store   import Fingerprint, Store
-from tidemark.tooling.release.hub     import ReleaseShell
-from tidemark.tooling.release.state   import ReleaseManifest
-from tidemark.tooling.repo.replays    import Check
+from tidemark.site.citations.licenses   import Licensing
+from tidemark.site.identity.terminal    import Screen
+from tidemark.sources.storage.atomic    import locked, published, version
+from tidemark.sources.storage.oci       import OciLayout, SnapshotManifest
+from tidemark.sources.storage.store     import Fingerprint, Store
+from tidemark.tooling.release.hub       import ReleaseShell
+from tidemark.tooling.release.preflight import is_media_asset
+from tidemark.tooling.release.state     import ReleaseManifest
+from tidemark.tooling.repo.replays      import Check
 
 SAMPLED_PARTS = 8
 """
@@ -77,7 +78,7 @@ class CoveredTree(
         if self.tree != other.tree:
             diff.append("tree")
         if self.snapshot_digest != other.snapshot_digest:
-            diff.append("snapshot.json")
+            diff.append("data.toml")
         changed_locks = sorted(
             {name for name, _ in self.locks.items() ^ other.locks.items()}
         )
@@ -536,10 +537,9 @@ def verify_staging_manifest(
 ) -> list[str]:
     """
     Verifies that `staging` holds every anchor asset listed in `manifest`
-    (`site.tar`, `NOTICE.md`, `snapshot.json`, and any first-class
-    `talk-*.webm` media) with matching SHA-256 and byte size, that
-    `licenses.toml` covers every asset, and that `layout` holds every pack
-    layer pinned by `snapshot`.
+    (`site.tar`, `NOTICE.md`, and any first-class `talk-*.webm` media) with
+    matching SHA-256 and byte size, that `licenses.toml` covers every asset,
+    and that `layout` holds every pack layer pinned by `snapshot`.
 
     Returns:
         Sorted list of verification errors (empty when valid).
@@ -549,14 +549,20 @@ def verify_staging_manifest(
     if manifest.snapshot_digest != snapshot.digest:
         errors.append(
             f"manifest snapshot_digest {manifest.snapshot_digest} does not match "
-            f"snapshot.json digest {snapshot.digest}"
+            f"data.toml digest {snapshot.digest}"
         )
 
     present_roles = {asset.role for asset in manifest.assets}
-    for missing_role in sorted({"notice", "site", "snapshot"} - present_roles):
+    for missing_role in sorted({"notice", "site"} - present_roles):
         errors.append(f"manifest lacks required {missing_role} asset")
 
     for asset in manifest.assets:
+        if (
+            {"NOTICE.md": "notice", "site.tar": "site"}.get(asset.name) != asset.role
+            and not (asset.role == "media" and is_media_asset(asset.name))
+        ):
+            errors.append(f"Invalid release asset {asset.name}")
+            continue
         if licensing.lacking(assets=[asset.name], files=()):
             errors.append(f"{asset.name} is not covered by {Licensing.file}")
 
@@ -581,14 +587,11 @@ def verify_staging_manifest(
         if asset.role == "notice" and asset.sha256 != snapshot.notice.hexdigest:
             errors.append(
                 f"{asset.name} sha256:{asset.sha256} does not match "
-                f"snapshot.json notice {snapshot.notice.digest}"
+                f"data.toml notice {snapshot.notice.digest}"
             )
 
-    for layer in snapshot.pack_layers():
-        if not layout.has_blob(layer.hexdigest, verify=True):
-            errors.append(
-                f"OCI layout lacks verified pack layer {layer.title} ({layer.digest})"
-            )
+    for missing in snapshot.problems(layout):
+        errors.append(f"OCI layout lacks verified layer or manifest {missing}")
 
     return sorted(errors)
 

@@ -70,7 +70,6 @@ def _build_staged_fixture(
     staging.mkdir()
     (staging / "site.tar").write_bytes(b"site-archive")
     (staging / "NOTICE.md").write_bytes(b"NOTICE text")
-    snapshot.write(staging / "snapshot.json")
     (staging / "talk-2.0.webm").write_bytes(b"webm-video")
 
     assets = tuple(
@@ -83,7 +82,6 @@ def _build_staged_fixture(
         for name, role in (
             ("NOTICE.md", "notice"),
             ("site.tar", "site"),
-            ("snapshot.json", "snapshot"),
             ("talk-2.0.webm", "media")
         )
     )
@@ -165,7 +163,7 @@ def test_covered_tree_and_proof_record_cache_reuse(tmp_path: Path):
         snapshot_digest = "sha256:" + "0" * 64,
         tree            = "c" * 40
     )
-    assert c1.differing(c2) == ["tree", "snapshot.json", "uv.lock"]
+    assert c1.differing(c2) == ["tree", "data.toml", "uv.lock"]
     assert "tree" in ProofRecord.read(proof_path).summary
     assert StagedParts.read(tmp_path / "missing.json") == StagedParts()
 
@@ -505,7 +503,7 @@ def test_verify_staging_manifest_catches_tampering_missing_and_unlicensed(
         snapshot  = snapshot,
         staging   = staging
     )
-    assert any("does not match snapshot.json notice" in err for err in notice_errs)
+    assert any("does not match data.toml notice" in err for err in notice_errs)
     (staging / "NOTICE.md").write_bytes(b"NOTICE text")
 
     # Tamper site.tar content (same size, wrong digest) and remove talk-2.0.webm
@@ -532,10 +530,10 @@ def test_verify_staging_manifest_catches_tampering_missing_and_unlicensed(
         snapshot  = snapshot,
         staging   = staging
     )
-    assert any("does not match snapshot.json" in err for err in errors)
+    assert any("does not match data.toml" in err for err in errors)
     assert any("site.tar" in err for err in errors)
     assert any("rogue.bin" in err for err in errors)
-    assert any("OCI layout lacks verified pack layer" in err for err in errors)
+    assert any("OCI layout lacks verified layer" in err for err in errors)
 
     # Failed prove returns manifest errors directly without executing prover.
     failed = prove(

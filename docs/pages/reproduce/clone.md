@@ -76,7 +76,7 @@ A bare `tidemark` is found only in a shell running [`mise activate`](https://mis
 
 `uv` is held to the same standard as `mise`, in that it never downloads an interpreter of its own and refuses a `uv.lock` that lags `pyproject.toml`, rather than rewriting it, while `--exact` removes any package the lockfile no longer names. A clone therefore runs on the versions the lockfiles name, or stops with an error that says which file is behind.
 
-A clone's first fetch seeds from the newest release, whose data can span several releases, because a release carries only the tars no earlier release carries and names the release carrying each of the rest in the `packs.json` its tag holds. `git clone` fetches every tag, so the clone reads that record, and `gh` downloads each tar from the release it names. Each of those releases stays reachable, since a published release is never deleted. A clone made with `--no-tags` runs `git fetch --tags` before its first fetch.
+The first fetch reads the OCI manifest pinned by the checkout's `data.toml` from the shared cache or anonymously from GitHub Container Registry. It verifies the digest of the manifest and the size and digest of each layer before unpacking it. Fetch tags with `git fetch --tags` when replaying older releases in a clone made with `--no-tags`.
 
 ### On Windows
 

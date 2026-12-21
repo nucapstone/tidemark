@@ -10,7 +10,6 @@ prints.
 
 from collections.abc   import Callable, Iterator
 from common.clock      import NOON
-from common.clones     import tagging
 from common.releases   import Releasing, tarred, uploaded, viewed
 from compression.zstd  import CompressionParameter
 from hashlib           import sha256
@@ -229,67 +228,6 @@ def test_a_release_gh_refuses_names_the_first_line_it_answered(
     assert str(stopped.value) == line
 
 
-def test_a_cache_keeps_each_pinned_file_under_its_digest_once(
-    pinned   : Packs,
-    released : Releasing,
-    tmp_path : Path
-):
-    """
-    Asserts that a record misses every pinned file before it caches
-    them, that caching links each under its digest in `.cache/releases/`,
-    replacing a file cut short there, and that it then misses none.
-    """
-    names = list(pinned.assets)
-    short = pinned.assets["coops.tar.zst"].kept
-    short.parent.mkdir(parents=True)
-    short.write_bytes(b"coo")
-    assert pinned.missing(names) == names
-
-    (tmp_path / "packs" / "coops.tar.zst").chmod(0o444)
-    pinned.cache(tmp_path / "packs")
-
-    assert pinned.missing(names) == []
-    assert short.read_bytes() == b"coops"
-    assert short.samefile(tmp_path / "packs" / "coops.tar.zst")
-
-
-@mark.parametrize(
-    "read, carrying, expected",
-    [
-        param("differing", False, "the rest", id="a bare draft lacks the rest"),
-        param("stale", True, "earlier", id="a draft holds the earlier file stale"),
-        param("differing", True, "none", id="a whole draft lacks nothing")
-    ]
-)
-def test_a_draft_takes_only_the_files_no_earlier_release_carries(
-    carrying : bool,
-    expected : str,
-    pinned   : Packs,
-    read     : str
-):
-    """
-    Asserts that a file pinned to an earlier release is one a draft lacks
-    nothing for and one it carries only as a stale file, while every other
-    pinned file is one a draft lacks until it carries it.
-    """
-    record = pinned.model_copy(
-        update = {
-            "assets": pinned.assets | {
-                "coops.tar.zst": pinned.assets["coops.tar.zst"].model_copy(
-                    update = {"release": "0.4.0"}
-                )
-            }
-        }
-    )
-    carried = {name: pin.asset(name) for name, pin in record.assets.items()}
-
-    assert getattr(record, read)(carried if carrying else {}) == {
-        "earlier"  : ["coops.tar.zst"],
-        "none"     : [],
-        "the rest" : [name for name in pinned.assets if name != "coops.tar.zst"]
-    }[expected]
-
-
 @mark.parametrize(
     "names, pieces",
     [
@@ -359,21 +297,6 @@ def test_a_tar_is_whole_alone_or_in_pieces_ending_short_of_a_release_file(
     holding a short one ahead of the last leave the tar missing a piece.
     """
     assert Pack.COOPS.tar.held(sizes) is held
-
-
-def test_a_draft_s_stale_files_are_the_tar_files_the_record_does_not_pin():
-    """
-    Asserts that a file of any tar a draft carries that the record does not
-    pin is stale, a piece past the pinned count and another tar's file among
-    them, in the order of the packs, and that a pinned piece and a file of
-    no tar are not.
-    """
-    assert PINS.stale(
-        [
-            "erddap.tar.zst", "coops.tar.zst.3", "notes.txt",
-            "coops.tar.zst.1", "coops.tar.zst"
-        ]
-    ) == ["coops.tar.zst.3", "coops.tar.zst", "erddap.tar.zst"]
 
 
 def test_a_joined_stream_reads_each_file_in_turn_and_leaves_each_in_place(
@@ -500,134 +423,6 @@ def test_unpacking_a_release_stages_its_tar_under_the_root_and_removes_it_after(
     ] == [path.name for path in written]
 
 
-def test_a_pack_links_into_the_shared_cache_only_what_no_cache_holds(
-    tmp_path  : Path,
-    worktrees : dict[str, Path]
-):
-    """
-    Asserts that a pack links each file no cache holds into the shared one,
-    and leaves a file a worktree's own cache holds where it stands, linked
-    to nothing the pack wrote.
-    """
-    packed = tmp_path / "packs"
-    packed.mkdir()
-    pins = {}
-    for name, held in (("coops.tar.zst", b"one"), ("erddap.tar.zst", b"two")):
-        (packed / name).write_bytes(held)
-        pins[name] = Pin(digest=f"sha256:{sha256(held).hexdigest()}", size=3)
-    (kept := worktrees["main"] / pins["coops.tar.zst"].hexdigest).write_bytes(b"one")
-
-    Packs(assets=frozendict(pins), parts="0" * 64).cache(packed)
-
-    assert (
-        sorted(path.name for path in worktrees["shared"].iterdir()),
-        kept.stat().st_nlink
-    ) == ([pins["erddap.tar.zst"].hexdigest], 1)
-
-
-@mark.parametrize("shared", [param(False, id="own"), param(True, id="shared")])
-def test_pruning_keeps_only_the_pinned_files_of_a_cache_no_clone_shares(
-    pinned   : Packs,
-    shared   : bool,
-    tmp_path : Path
-):
-    """
-    Asserts that pruning removes from the download cache each file the
-    record does not pin, leaving each pinned file and each download still
-    landing, and leaves a cache that is a link to another checkout's as
-    it stands.
-    """
-    held = tmp_path / ("shared" if shared else "downloads")
-    held.mkdir()
-
-    if shared:
-        Release.cache().symlink_to(held, target_is_directory=True)
-
-    pinned.cache(tmp_path / "packs")
-    (held / ("0" * 64)).write_bytes(b"earlier")
-    (held / ".download-x").mkdir()
-
-    pinned.prune()
-
-    assert sorted(path.name for path in held.iterdir()) == sorted(
-        [
-            ".download-x",
-            *(pin.hexdigest for pin in pinned.assets.values()),
-            *(["0" * 64] if shared else [])
-        ]
-    )
-
-
-@mark.usefixtures("data")
-def test_pruning_keeps_the_files_the_record_of_each_tag_a_replay_seeded_pins(
-    monkeypatch : MonkeyPatch,
-    pinned      : Packs,
-    tmp_path    : Path
-):
-    """
-    Asserts that pruning keeps each file the record of a tag a replay keeps
-    a folder for pins, beside each the record itself pins, and removes one
-    only a tag no replay seeded pins, the working tree's folder naming no
-    tag.
-    """
-    records = {
-        tag: Packs(
-            assets = frozendict(
-                {Pack.COOPS.asset: Pin(digest=f"sha256:{digit * 64}", size=3)}
-            ),
-            parts = "0" * 64
-        )
-        for tag, digit in (("1.2.0", "2"), ("1.3.0", "1"))
-    }
-    monkeypatch.setattr(Packs, "at", classmethod(lambda cls, ref: records.get(ref)))
-
-    for folder in ("1.3.0", "working"):
-        (Release.replays() / folder).mkdir(parents=True)
-
-    pinned.cache(tmp_path / "packs")
-
-    for digit in "12":
-        (Release.cache() / (digit * 64)).write_bytes(b"tar")
-
-    pinned.prune()
-
-    assert sorted(path.name for path in Release.cache().iterdir()) == sorted(
-        ["1" * 64, *(pin.hexdigest for pin in pinned.assets.values())]
-    )
-
-
-def test_a_pack_pins_each_piece_and_the_notice_by_digest_and_size(
-    pinned   : Packs,
-    tmp_path : Path
-):
-    """
-    Asserts that the record pins each tar or piece in the order of the
-    packs, then the notice, each by the SHA-256 GitHub lists and its size,
-    leaving out a tar's record and a file of no tar, beside the digest of
-    `parts.json`, which agrees with that file alone.
-    """
-    parts = tmp_path / "parts.json"
-
-    assert {name: (pin.digest, pin.size) for name, pin in pinned.assets.items()} == {
-        name: (f"sha256:{sha256(held).hexdigest()}", len(held))
-        for name, held in (
-            ("coops.tar.zst", b"coops"),
-            ("swot-unsmoothed.tar.zst.1", b"first"),
-            ("swot-unsmoothed.tar.zst.2", b"2nd"),
-            (Release.notice, b"notice")
-        )
-    }
-    assert list(pinned.assets) == [
-        "coops.tar.zst", "swot-unsmoothed.tar.zst.1",
-        "swot-unsmoothed.tar.zst.2", Release.notice
-    ]
-    assert pinned.agrees(parts)
-
-    parts.write_bytes(b"other parts")
-
-    assert not pinned.agrees(parts)
-
-
 @mark.parametrize(
     "carried, digest, kept, largest, refusal",
     [
@@ -742,18 +537,6 @@ def test_a_piece_gh_fails_to_stream_stops_the_seed_naming_why(
             raise AssertionError("the block ran")
 
     assert list(Release.cache().iterdir()) == []
-
-
-def test_a_record_reads_back_as_written_and_as_none_before(pinned: Packs):
-    """
-    Asserts that a package shipping no `packs.json` reads as pinning
-    nothing, and that a record written reads back as the same record.
-    """
-    assert Packs.shipped() is None
-
-    pinned.write()
-
-    assert Packs.shipped() == pinned
 
 
 def test_a_release_carrying_a_cycle_s_tar_beside_no_record_seeds_nothing(
@@ -1323,129 +1106,6 @@ def test_an_asset_holds_a_digest_only_uploaded_and_listing_it(
     assert Asset(digest=digest, name="coops.tar.zst", state=state).holds("ab") is holds
 
 
-PINS = Packs(
-    assets = frozendict(
-        {
-            "coops.tar.zst.1" : Pin(digest="sha256:aa", size=4),
-            "coops.tar.zst.2" : Pin(digest="sha256:bb", size=2),
-            Release.notice    : Pin(digest="sha256:nn", size=6)
-        }
-    ),
-    parts = "pp"
-)
-"""
-A record pinning the NOAA stations' tar in two pieces beside the notice.
-"""
-
-
-@mark.parametrize(
-    ("packs", "assets"),
-    [
-        param(
-            [Pack.COOPS],
-            {
-                "coops.tar.zst.1" : Pin(digest="sha256:aa", size=4),
-                "coops.tar.zst.2" : Pin(digest="sha256:bb", size=2),
-                "geoid.tar.zst"   : Pin(digest="sha256:gg", size=3),
-                Release.notice    : Pin(digest="sha256:mm", size=7)
-            },
-            id = "held"
-        ),
-        param(
-            [Pack.GEOID],
-            {
-                "coops.tar.zst" : Pin(digest="sha256:cc", size=5),
-                Release.notice  : Pin(digest="sha256:mm", size=7)
-            },
-            id = "pinned by neither"
-        ),
-        param(
-            [],
-            {
-                "coops.tar.zst" : Pin(digest="sha256:cc", size=5),
-                "geoid.tar.zst" : Pin(digest="sha256:gg", size=3),
-                Release.notice  : Pin(digest="sha256:mm", size=7)
-            },
-            id = "none held"
-        )
-    ]
-)
-def test_keeping_restores_the_earlier_pins_of_the_tars_held(
-    assets : dict[str, Pin],
-    packs  : list[Pack]
-):
-    """
-    Asserts that a record keeping the pins an earlier one holds for `packs`
-    takes each of those tars' files from the earlier record, whole or in
-    pieces, and every other tar's and the notice from its own, in the order
-    of the packs.
-    """
-    later = Packs(
-        assets = frozendict(
-            {
-                "coops.tar.zst" : Pin(digest="sha256:cc", size=5),
-                "geoid.tar.zst" : Pin(digest="sha256:gg", size=3),
-                Release.notice  : Pin(digest="sha256:mm", size=7)
-            }
-        ),
-        parts = "qq"
-    )
-    kept = later.keeping(PINS, packs, [])
-
-    assert (list(kept.assets.items()), kept.parts) == (list(assets.items()), "qq")
-
-
-@mark.parametrize(
-    ("held", "packed"),
-    [
-        param(
-            (),
-            {
-                "gauges/NWLON_8418150/a.parquet" : "ab",
-                "swot/l3/unsmoothed/058_035.nc"  : "91"
-            },
-            id = "none held"
-        ),
-        param(
-            (Pack.COOPS,),
-            {"swot/l3/unsmoothed/058_035.nc": "91"},
-            id = "the stations held"
-        )
-    ]
-)
-def test_a_record_reads_each_file_its_tars_packed_but_a_held_tars(
-    held     : tuple[Pack, ...],
-    packed   : dict[str, str],
-    tmp_path : Path
-):
-    """
-    Asserts that a record reads the digest of each file each tar it pins
-    holds, as the `Packed` record beside the tar fingerprints it, under the
-    file's path below `data/`, passing over each tar of a pack held and each
-    tar no record sits beside.
-    """
-    level3 = Tar(cycle="058", pack=Pack.SWOT_L3_UNSMOOTHED)
-    for tar, folder, name, digest in [
-        (Pack.COOPS.tar, "gauges/NWLON_8418150", "a.parquet", "ab"),
-        (level3, "swot/l3/unsmoothed", "058_035.nc", "91")
-    ]:
-        Packed(
-            fingerprints = {folder: Fingerprint(digests={name: digest}, manifest=None)}
-        ).write(tmp_path, tar)
-
-    record = Packs(
-        assets = frozendict(
-            {
-                tar.asset: Pin(digest="sha256:0a", size=1)
-                for tar in [Pack.COOPS.tar, Pack.GEOID.tar, level3]
-            }
-        ),
-        parts = "a"
-    )
-
-    assert record.packed(tmp_path, held) == packed
-
-
 def test_a_restored_file_keeps_the_time_it_was_unpacked_while_its_tar_keeps_time_zero(
     released : Releasing,
     station  : Path,
@@ -1472,56 +1132,6 @@ def test_a_restored_file_keeps_the_time_it_was_unpacked_while_its_tar_keeps_time
         path.stat().st_mtime_ns >= before.stat().st_mtime_ns
         for path in clone.rglob("*")
     )
-
-
-@mark.parametrize(
-    "carried, differing",
-    [
-        param({}, ("coops.tar.zst.1", "coops.tar.zst.2", Release.notice), id="fresh"),
-        param(
-            {
-                "coops.tar.zst.1" : ("sha256:aa", "uploaded"),
-                "coops.tar.zst.2" : ("sha256:bb", "uploaded"),
-                Release.notice    : ("sha256:nn", "uploaded")
-            },
-            (),
-            id = "every file pinned"
-        ),
-        param(
-            {
-                "coops.tar.zst.1" : ("sha256:aa", "uploaded"),
-                "coops.tar.zst.2" : ("sha256:cc", "uploaded"),
-                Release.notice    : ("sha256:nn", "uploaded")
-            },
-            ("coops.tar.zst.2",),
-            id = "another digest"
-        ),
-        param(
-            {
-                "coops.tar.zst.1" : (None, "uploaded"),
-                "coops.tar.zst.2" : ("sha256:bb", "open"),
-                Release.notice    : ("sha256:nn", "uploaded")
-            },
-            ("coops.tar.zst.1", "coops.tar.zst.2"),
-            id = "no digest listed and another state"
-        )
-    ]
-)
-def test_a_draft_differs_by_each_pinned_file_it_lacks_whole_under_its_digest(
-    carried   : dict[str, tuple[str | None, str]],
-    differing : tuple[str, ...]
-):
-    """
-    Asserts that a pinned file differs where the draft lacks it, lists
-    it under another digest or none, or holds it in a state other than
-    `uploaded`, in the order the record pins them.
-    """
-    assert PINS.differing(
-        {
-            name: Asset(digest=digest, name=name, state=state)
-            for name, (digest, state) in carried.items()
-        }
-    ) == list(differing)
 
 
 @mark.parametrize(
@@ -1636,35 +1246,6 @@ def test_a_tar_matches_bytes_repeated_past_the_window_zstd_keeps_by_default(
     assert tar.stat().st_size < 7_000_000
 
 
-@fixture
-def pinned(pins: Path, tmp_path: Path) -> Packs:
-    """
-    Writes the Unsmoothed tar in two pieces, the NOAA stations' tar whole,
-    the notice, the record of what the NOAA tar was packed from, and a file
-    of no tar into `tmp_path / "packs"`, beside a `parts.json`, and pins
-    them, pointing the record at `pins`.
-
-    Returns:
-        The record pinning them.
-    """
-    packs = tmp_path / "packs"
-    packs.mkdir()
-
-    for name, held in {
-        "coops.json"                : b"{}",
-        "coops.tar.zst"             : b"coops",
-        "notes.txt"                 : b"notes",
-        "swot-unsmoothed.tar.zst.1" : b"first",
-        "swot-unsmoothed.tar.zst.2" : b"2nd",
-        Release.notice              : b"notice"
-    }.items():
-        (packs / name).write_bytes(held)
-
-    (tmp_path / "parts.json").write_bytes(b"parts")
-
-    return Packs.pinned(packs, [], tmp_path / "parts.json")
-
-
 def test_a_tar_no_published_release_carries_is_named(released: Releasing):
     """
     Asserts that a tar no release the repository has published carries
@@ -1727,23 +1308,6 @@ def test_a_tar_uses_level_3_clamped_window_and_ldm_only_above_16_mib():
     assert huge[CompressionParameter.enable_long_distance_matching] is True
 
 
-@mark.usefixtures("data")
-def test_a_commit_reads_as_the_record_it_holds_or_none(pinned: Packs):
-    """
-    Asserts that the record a commit holds is read from that commit, and
-    that a commit holding none reads as none.
-    """
-    manifests = "src/tidemark/sources/swot/manifests"
-    tagging(Store.repository(), {f"{manifests}/parts.json": b"{}"}, "0.0.1")
-    tagging(
-        Store.repository(),
-        {f"{manifests}/packs.json": pinned.model_dump_json().encode()},
-        "0.0.2"
-    )
-
-    assert (Packs.at("0.0.1"), Packs.at("0.0.2")) == (None, pinned)
-
-
 def test_an_asset_reading_as_its_listed_digest_passes():
     """
     Asserts that a downloaded file whose SHA-256 digest is the one GitHub
@@ -1770,33 +1334,6 @@ def test_pin_held_verifies_sha256_not_size_alone(tmp_path: Path):
     assert not pin.held
     pin.kept.write_bytes(content)
     assert pin.held
-
-
-def test_caching_a_pinned_file_leaves_a_worktree_copy_of_another_size(
-    tmp_path  : Path,
-    worktrees : dict[str, Path]
-):
-    """
-    Asserts that caching a pinned file a worktree's own cache keeps at
-    another size copies the writable file into the shared cache and leaves
-    the worktree's copy as it was.
-    """
-    (directory := tmp_path / "packs").mkdir()
-    (directory / Pack.COOPS.asset).write_bytes(b"tar")
-    (stale := worktrees["main"] / ("1" * 64)).write_bytes(b"other")
-
-    Packs(
-        assets = frozendict(
-            {Pack.COOPS.asset: Pin(digest=f"sha256:{'1' * 64}", size=3)}
-        ),
-        parts = "0" * 64
-    ).cache(directory)
-
-    cached = worktrees["shared"] / ("1" * 64)
-    assert not cached.samefile(directory / Pack.COOPS.asset)
-    assert cached.stat().st_mode & 0o777 == 0o444
-    assert cached.read_bytes() == b"tar"
-    assert stale.read_bytes() == b"other"
 
 
 @fixture
@@ -1879,79 +1416,6 @@ def test_a_tar_is_written_again_without_its_record_or_short_of_a_piece(
     altered(tmp_path)
 
     assert recorded.kept(tmp_path, Pack.COOPS.tar) == []
-
-
-@mark.parametrize(
-    "altered, unmatched",
-    [
-        param(lambda packs, _: None, [], id="matching"),
-        param(
-            lambda packs, _: (packs / "coops.tar.zst").write_bytes(b"other"),
-            ["coops.tar.zst"],
-            id = "a tar rewritten"
-        ),
-        param(
-            lambda packs, _: (packs / "swot-unsmoothed.tar.zst.2").unlink(),
-            ["swot-unsmoothed.tar.zst"],
-            id = "a piece missing"
-        ),
-        param(
-            lambda packs, _: (packs / "coops.json").unlink(),
-            ["coops.tar.zst"],
-            id = "no record beside the tar"
-        ),
-        param(
-            lambda _, records: records.pop(Pack.COOPS.tar),
-            ["coops.tar.zst"],
-            id = "a tar the data no longer packs"
-        ),
-        param(
-            lambda _, records: records.update(
-                {
-                    Pack.COOPS.tar: Packed(
-                        fingerprints = {
-                            "gauges/other": Fingerprint(digests={}, manifest="{}")
-                        }
-                    )
-                }
-            ),
-            ["coops.tar.zst"],
-            id = "data packing otherwise"
-        ),
-        param(
-            lambda packs, records: (
-                records.update({Pack.GNSS.tar: Packed(fingerprints={})}),
-                Packed(fingerprints={}).write(packs, Pack.GNSS.tar)
-            ),
-            ["gnss.tar.zst"],
-            id = "a tar the record does not pin"
-        )
-    ]
-)
-def test_a_tar_is_unmatched_where_data_or_its_record_or_its_pieces_read_otherwise(
-    altered   : Callable[[Path, dict[Tar, Packed]], object],
-    pinned    : Packs,
-    tmp_path  : Path,
-    unmatched : list[str]
-):
-    """
-    Asserts that the tars the record pins match `data/` where the record
-    a pack wrote beside each reads as the one the data gives now and each
-    piece hashes to the digest pinned, and that a tar is named where its
-    bytes or a piece differ or are missing, where no record sits beside it,
-    where the data packs no such tar or packs it otherwise, or where the
-    data packs a tar the record does not pin.
-    """
-    packs   = tmp_path / "packs"
-    records = {tar: Packed(fingerprints={}) for tar in (
-        Pack.COOPS.tar, Pack.SWOT_UNSMOOTHED.tar
-    )}
-    for tar, record in records.items():
-        record.write(packs, tar)
-
-    altered(packs, records)
-
-    assert pinned.unmatched(packs, records) == unmatched
 
 
 @mark.parametrize(
@@ -2038,44 +1502,6 @@ def test_a_seed_reads_no_release_later_than_the_code_running(
         assert Release.carrying(Pack.COOPS).tag == read
 
 
-def test_keeping_pins_a_restored_tar_to_the_release_carrying_it():
-    """
-    Asserts that a restored pin naming no release, as the record a published
-    release ships holds, is pinned to that release, so the draft uploads no
-    file of the tar again.
-    """
-    published = Release.model_validate(
-        {
-            "assets"      : [
-                uploaded(name, digest=pin.digest)
-                for name, pin in PINS.assets.items()
-            ],
-            "publishedAt" : "2026-10-10T00:00:00Z",
-            "tagName"     : "0.4.0"
-        }
-    )
-
-    later = Packs(
-        assets = frozendict(
-            {
-                "coops.tar.zst" : Pin(digest="sha256:cc", size=5),
-                "geoid.tar.zst" : Pin(digest="sha256:gg", release="0.3.0", size=3),
-                Release.notice  : Pin(digest="sha256:mm", size=7)
-            }
-        ),
-        parts = "qq"
-    )
-
-    kept = later.keeping(PINS, [Pack.COOPS], [published])
-
-    assert {name: pin.release for name, pin in kept.assets.items()} == {
-        "coops.tar.zst.1" : "0.4.0",
-        "coops.tar.zst.2" : "0.4.0",
-        "geoid.tar.zst"   : "0.3.0",
-        Release.notice    : None
-    }
-
-
 def test_pack_segment_for_and_settled_through_bucket_calval_and_decades():
     """
     Asserts that `Pack.settled_through` and `Pack.segment_for` bundle
@@ -2106,171 +1532,6 @@ def test_pack_segment_for_bundles_calval_cycles_400_and_above():
     assert Pack.segment_for("399") == "399"
     assert Pack.segment_for("400") == "calval"
     assert Pack.segment_for("578") == "calval"
-
-
-@mark.parametrize(
-    ("unreadable", "kept"),
-    [
-        param((), ["1" * 64, "2" * 64, "3" * 64], id="readable"),
-        param(("worktree",), ["1" * 64, "3" * 64], id="a worktree unreadable"),
-        param(
-            ("origin/main",),
-            ["1" * 64, "2" * 64, "3" * 64, "5" * 64],
-            id = "origin/main unreadable"
-        )
-    ]
-)
-def test_pruning_keeps_what_any_worktree_pins_and_leaves_their_own_caches(
-    kept        : list[str],
-    monkeypatch : MonkeyPatch,
-    unreadable  : tuple[str, ...],
-    worktrees   : dict[str, Path]
-):
-    """
-    Asserts that pruning the shared cache keeps each file the record, the
-    working tree of any worktree, committed or not, or `origin/main` pins,
-    removes the rest, passing over a worktree whose `packs.json` this record
-    cannot read, removing nothing where it cannot read `origin/main`'s, and
-    leaves each worktree's own cache as it stands.
-    """
-    records = {
-        digit: Packs(
-            assets = frozendict(
-                {Pack.COOPS.asset: Pin(digest=f"sha256:{digit * 64}", size=3)}
-            ),
-            parts = "0" * 64
-        )
-        for digit in "123"
-    }
-    monkeypatch.setattr(
-        Packs,
-        "at",
-        classmethod(
-            lambda cls, ref: None
-            if ref != "origin/main"
-            else cls.model_validate_json('{"tars": []}')
-            if ref in unreadable
-            else records["3"]
-        )
-    )
-    (worktrees["7-update"].parents[1] / "packs.json").write_text(
-        '{"tars": []}' if "worktree" in unreadable else records["2"].model_dump_json(),
-        encoding = "utf-8"
-    )
-    for digit in "1235":
-        (worktrees["shared"] / (digit * 64)).write_bytes(b"tar")
-    (worktrees["main"] / ("4" * 64)).write_bytes(b"tar")
-
-    records["1"].prune()
-
-    assert (
-        sorted(path.name for path in worktrees["shared"].iterdir()),
-        [path.name for path in worktrees["main"].iterdir()]
-    ) == (kept, ["4" * 64])
-
-
-def test_packs_unmatched_verifies_notice_md(tmp_path: Path):
-    """
-    Asserts that `Packs.unmatched` flags missing or altered `NOTICE.md`.
-    """
-    packs = tmp_path / "packs"
-    packs.mkdir()
-    (packs / Pack.COOPS.asset).write_bytes(b"tar")
-    notice = packs / Release.notice
-    notice.write_bytes(b"notice")
-    parts = tmp_path / "parts.json"
-    parts.write_bytes(b"{}")
-
-    record = Packed(fingerprints=frozendict())
-    record.write(packs, Pack.COOPS.tar)
-    pins = Packs.pinned(packs, [], parts)
-
-    assert pins.unmatched(packs, {Pack.COOPS.tar: record}) == []
-
-    notice.write_bytes(b"tampered")
-    assert pins.unmatched(packs, {Pack.COOPS.tar: record}) == [Release.notice]
-
-
-@mark.parametrize(
-    ("fields", "pinned_to"),
-    [
-        param({}, "0.4.0", id="the earliest release"),
-        param({"digest": f"sha256:{'0' * 64}"}, None, id="another digest"),
-        param({"name": "usgs.tar.zst"}, None, id="another name"),
-        param({"state": "starter"}, None, id="partly uploaded")
-    ]
-)
-def test_a_file_an_earlier_release_carries_is_pinned_to_the_first_carrying_it(
-    fields    : dict[str, str],
-    pinned    : Packs,
-    pinned_to : str | None,
-    tmp_path  : Path
-):
-    """
-    Asserts that a file two earlier releases carry whole under its name and
-    digest is pinned to the one published first, whatever order they are
-    given in, and that a file no earlier release carries so is pinned to
-    none, leaving the release the record ships in to carry it, as it carries
-    the notice whatever an earlier release carries.
-    """
-    held    = {"digest": f"sha256:{sha256(b'coops').hexdigest()}"} | fields
-    notice  = uploaded(Release.notice, digest=f"sha256:{sha256(b'notice').hexdigest()}")
-    earlier = [
-        Release.model_validate(
-            {
-                "assets"      : [uploaded(**{"name": "coops.tar.zst"} | held), notice],
-                "publishedAt" : f"2026-10-{day}T00:00:00Z",
-                "tagName"     : tag
-            }
-        )
-        for tag, day in [("0.5.0", 20), ("0.4.0", 10)]
-    ]
-
-    repinned = Packs.pinned(tmp_path / "packs", earlier, tmp_path / "parts.json")
-
-    assert {name: pin.release for name, pin in repinned.assets.items()} == {
-        name: pinned_to if name == "coops.tar.zst" else None for name in pinned.assets
-    }
-
-
-def test_pruning_passes_over_a_file_another_prune_removed_first(
-    monkeypatch : MonkeyPatch,
-    pinned      : Packs,
-    tmp_path    : Path
-):
-    """
-    Asserts that pruning passes over a file another prune removed between
-    finding it and removing it, leaving each pinned file.
-    """
-    pinned.cache(tmp_path / "packs")
-    earlier = Release.cache() / ("0" * 64)
-    earlier.write_bytes(b"earlier")
-    found = Path.is_file
-
-    def raced(path: Path) -> bool:
-
-        if path == earlier:
-            earlier.unlink()
-            return True
-
-        return found(path)
-
-    monkeypatch.setattr(Path, "is_file", raced)
-
-    pinned.prune()
-
-    assert sorted(path.name for path in Release.cache().iterdir()) == sorted(
-        pin.hexdigest for pin in pinned.assets.values()
-    )
-
-
-def test_the_record_of_a_release_s_files_sits_beside_the_parts_it_was_packed_with():
-    """
-    Asserts that the package's `packs.json` sits beside its `parts.json`,
-    so a commit pins its release files beside the parts its tars were packed
-    from.
-    """
-    assert Packs.destination() == Origins.destination().with_name("packs.json")
 
 
 def test_unpacking_a_pack_the_release_spans_no_tar_of_is_refused(
@@ -2356,7 +1617,7 @@ def test_unpacking_a_release_removes_no_file_from_the_cache(
         ),
         parts = "0" * 64
     )
-    record.write()
+    Packs.destination().write_text(record.model_dump_json())
 
     Release.cache().mkdir(parents=True)
     (Release.cache() / ("0" * 64)).write_bytes(b"earlier")
@@ -2392,7 +1653,6 @@ def worktrees(monkeypatch: MonkeyPatch, tmp_path: Path) -> dict[str, Path]:
         "destination",
         classmethod(lambda cls: paths[0] / "packs.json")
     )
-    monkeypatch.setattr(Packs, "replayed", classmethod(lambda cls: []))
 
     folders = {"shared": tmp_path / ".cache" / "releases"} | {
         path.name: path / ".cache" / "releases" for path in paths
@@ -2691,7 +1951,7 @@ def test_pack_seed_with_snapshot_manifest_computes_cutoff_from_origins(
     """
     from datetime                      import UTC, datetime, timedelta
     from tidemark.sources.storage.oci  import (
-        LayerDescriptor, NOTICE_LAYER_MEDIA_TYPE, OciLayout, OciPuller,
+        LayerDescriptor, OciLayout, OciPuller,
         PACK_LAYER_MEDIA_TYPE, SnapshotManifest
     )
     from tidemark.sources.storage.store import Pinned
@@ -2716,7 +1976,6 @@ def test_pack_seed_with_snapshot_manifest_computes_cutoff_from_origins(
         files             = 1,
         media_type        = PACK_LAYER_MEDIA_TYPE,
         pack              = str(Pack.SWOT_EXPERT),
-        role              = "pack",
         size              = size,
         title             = Pack.SWOT_EXPERT.asset,
         uncompressed_size = size
@@ -2726,7 +1985,6 @@ def test_pack_seed_with_snapshot_manifest_computes_cutoff_from_origins(
         files             = 2,
         media_type        = PACK_LAYER_MEDIA_TYPE,
         pack              = str(Pack.COOPS),
-        role              = "pack",
         size              = size,
         title             = Pack.COOPS.asset,
         uncompressed_size = size
@@ -2736,26 +1994,20 @@ def test_pack_seed_with_snapshot_manifest_computes_cutoff_from_origins(
         files             = 1,
         media_type        = PACK_LAYER_MEDIA_TYPE,
         pack              = str(Pack.GNSS),
-        role              = "pack",
         size              = size,
         title             = Pack.GNSS.asset,
         uncompressed_size = size
     )
-    notice = LayerDescriptor(
-        digest            = "sha256:" + "1" * 64,
-        media_type        = NOTICE_LAYER_MEDIA_TYPE,
-        role              = "notice",
-        size              = 1,
-        title             = Release.notice,
-        uncompressed_size = 1
-    )
-    snapshot = SnapshotManifest(
-        compressed_bytes   = size * 3 + 1,
-        digest             = "sha256:" + "2" * 64,
-        layers             = (coops_layer, gnss_layer, swot_layer, notice),
-        notice             = notice,
-        parts_sha256       = "3" * 64,
-        uncompressed_bytes = size * 3 + 1
+    notice = tmp_path / "NOTICE.md"
+    notice.write_bytes(b"notice")
+    parts = tmp_path / "parts.json"
+    parts.write_bytes(b"{}")
+    monkeypatch.setenv("ORAS_CACHE", str(layout.root))
+    snapshot = SnapshotManifest.assembled(
+        [coops_layer, gnss_layer, swot_layer],
+        layout      = layout,
+        notice_path = notice,
+        parts_path  = parts
     )
     snapshot.write()
 
@@ -2862,7 +2114,7 @@ def test_pack_seed_with_snapshot_manifest_computes_cutoff_from_origins(
     )
     assert empty_seen == [datetime.min.replace(tzinfo=UTC)]
 
-    # Explicit release uses SnapshotManifest.at(release.tag) and release.published.
+    # An explicit release uses its own pin and publication date.
     explicit = Release(
         assets      = [],
         publishedAt = datetime(2026, 7, 1, tzinfo=UTC),
@@ -2870,7 +2122,7 @@ def test_pack_seed_with_snapshot_manifest_computes_cutoff_from_origins(
     )
     monkeypatch.setattr(
         SnapshotManifest,
-        "at",
+        "resolved",
         classmethod(lambda cls, ref: snapshot if ref == "2.0.0" else None)
     )
     rel_seen: list[datetime] = []

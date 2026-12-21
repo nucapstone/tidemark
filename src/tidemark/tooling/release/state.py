@@ -29,10 +29,10 @@ class AssetEntry(
     name: str
     """
     Filename of the release asset (such as `site.tar`, `NOTICE.md`,
-    `snapshot.json`, or `talk-2.0.webm`).
+    or `talk-2.0.webm`).
     """
 
-    role: Literal["media", "notice", "site", "snapshot"]
+    role: Literal["media", "notice", "site"]
     """
     Classification of the release anchor asset.
     """

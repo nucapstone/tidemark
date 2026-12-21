@@ -72,7 +72,7 @@ from tidemark.sources.services.pacing     import Pace
 from tidemark.sources.services.schemas    import Fetched
 from tidemark.sources.storage             import store
 from tidemark.sources.storage.oci         import (
-    ArchivedSnapshot, OciPuller, SnapshotCatalog, SnapshotManifest
+    ArchivedSnapshot, DataPins, OciPuller, SnapshotManifest
 )
 from tidemark.sources.storage.releases import Packs, Release
 from tidemark.sources.storage.shipped  import Worktrees
@@ -571,16 +571,17 @@ def released(
     dated       : None,
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
+    pins        : Path,
     unshared    : None
 ) -> Iterator[Releasing]:
     """
     Answers the `gh release list`, `gh release view`, and `gh release
-    download` a seed runs through `fp`, letting every other command run, so
-    no case reaches GitHub, keeps each download under a cache of the case's
-    own inside `tmp_path`, as `unshared` keeps it, and reads no `packs.json`
-    or `snapshot.json` at any tag and no entry of the catalog of archived
-    snapshots, as for a release published before a release could span
-    another's files.
+    download` a seed runs through `fp`, letting every other command run,
+    so no case reaches GitHub, keeps each download under a cache of the
+    case's own inside `tmp_path`, as `unshared` keeps it, and reads no
+    `packs.json` or `data.toml` at any tag and no entry of the catalog of
+    archived snapshots, as for a release published before a release could
+    span another's files.
 
     Yields:
         The stand-in registering the releases a case names, as `Releasing`
@@ -588,8 +589,17 @@ def released(
     """
     fp.allow_unregistered(True)
     monkeypatch.setattr(Packs, "at", classmethod(lambda cls, ref: None))
-    monkeypatch.setattr(SnapshotManifest, "at", classmethod(lambda cls, ref: None))
-
+    resolve = SnapshotManifest.resolved
+    monkeypatch.setattr(
+        SnapshotManifest,
+        "resolved",
+        classmethod(
+            lambda cls, tag, **options: resolve(
+                tag,
+                **options
+            ) if tag in cataloged else None
+        )
+    )
     with ExitStack() as stack:
         yield Releasing(fp=fp, stack=stack)
 
@@ -865,7 +875,7 @@ def pins(monkeypatch: MonkeyPatch, tmp_path: Path, unshared: None) -> Path:
     monkeypatch.setattr(
         SnapshotManifest,
         "destination",
-        classmethod(lambda cls: tmp_path / "snapshot.json")
+        classmethod(lambda cls: tmp_path / "data.toml")
     )
 
     return path
@@ -1017,10 +1027,22 @@ def cataloged(monkeypatch: MonkeyPatch) -> dict[str, ArchivedSnapshot]:
         The mapping, each entry under its tag.
     """
     entries: dict[str, ArchivedSnapshot] = {}
+    read = DataPins.shipped
+    monkeypatch.setattr(DataPins, "at", classmethod(lambda cls, ref: None))
     monkeypatch.setattr(
-        SnapshotCatalog,
+        DataPins,
         "shipped",
-        classmethod(lambda cls: SnapshotCatalog(releases=frozendict(entries)))
+        classmethod(
+            lambda cls: (
+                DataPins(
+                    archive    = entries,
+                    digest     = "sha256:" + "0"*64,
+                    parts      = "sha256:" + "0"*64,
+                    repository = "ghcr.io/nucapstone/tidemark-data"
+                )
+                if entries else read()
+            )
+        )
     )
 
     return entries

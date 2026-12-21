@@ -28,7 +28,7 @@ from tidemark.sources.credentials.exceptions import Refused
 from tidemark.sources.credentials.logins     import UsgsLogin
 from tidemark.sources.storage.exceptions     import Unseeded
 from tidemark.sources.storage.oci        import (
-    LayerDescriptor, NOTICE_LAYER_MEDIA_TYPE, PACK_LAYER_MEDIA_TYPE, SnapshotManifest
+    LayerDescriptor, NOTICE_LAYER_MEDIA_TYPE, PACK_LAYER_MEDIA_TYPE, PARTS_LAYER_MEDIA_TYPE, SnapshotManifest
 )
 from tidemark.sources.storage.releases import Pack, Packed, Rebuild, Release, Tar
 from tidemark.sources.storage.store    import Fingerprint, Store
@@ -378,7 +378,6 @@ def _snapshot_for(tar: Tar) -> SnapshotManifest:
         files             = 1,
         media_type        = NOTICE_LAYER_MEDIA_TYPE,
         pack              = None,
-        role              = "notice",
         size              = 1,
         title             = Release.notice,
         uncompressed_size = 1
@@ -388,19 +387,19 @@ def _snapshot_for(tar: Tar) -> SnapshotManifest:
         files             = 1,
         media_type        = PACK_LAYER_MEDIA_TYPE,
         pack              = str(tar.pack),
-        role              = "pack",
         segment           = tar.segment,
         size              = 1,
         title             = tar.asset,
         uncompressed_size = 1
     )
     return SnapshotManifest(
-        compressed_bytes   = 2,
-        digest             = "sha256:" + "b" * 64,
-        layers             = (layer, notice),
-        notice             = notice,
-        parts_sha256       = "a" * 64,
-        uncompressed_bytes = 2
+        digest = "sha256:" + "b" * 64,
+        layers = (
+            layer, notice,
+            notice.model_copy(
+                update = {"media_type": PARTS_LAYER_MEDIA_TYPE,"title": "parts.json"}
+            )
+        )
     )
 
 
@@ -925,7 +924,7 @@ def test_a_failed_fetch_holds_its_packs_on_data_pack(
             False,
             [*FETCH, *checked(), "mise run data:pack", "git fetch"],
             Report(),
-            id = "no snapshot.json"
+            id = "no data.toml"
         ),
         param(
             "59ed",
@@ -959,7 +958,7 @@ def test_a_part_packed_other_than_recorded_stops_the_update_at_the_pack(
     other than the one `parts.json` records for it, the update stops at
     the pack before it renders or commits anything, naming the part once
     and each rebuild recording it again ahead of the update, and carries on
-    where the two agree or the checkout holds no `snapshot.json`.
+    where the two agree or the checkout holds no `data.toml`.
     """
     level3 = Tar(cycle="058", pack=Pack.SWOT_L3_UNSMOOTHED)
     part   = {"058_035.nc": "912f"}

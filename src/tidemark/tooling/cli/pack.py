@@ -2,9 +2,9 @@
 Packs what each source's fetch keeps under `data/` into deterministic
 Zstandard tars in `data/packs/`, assembles an offline OCI Image Layout under
 `.cache/oci/` (or `ORAS_CACHE`) in canonical JSON, pins the pre-commit data
-digest and layer metadata in `snapshot.json`, and writes the Level 3 tar an
-earlier release carries as the modified product every release carries. The
-`data:pack` task runs `tidemark pack`.
+digest in `data.toml`, and writes the Level 3 tar an earlier release carries
+as the modified product every release carries. The `data:pack` task runs
+`tidemark pack`.
 
 The help for `--check`, `--hold`, and `--release` sits in each
 one's annotation rather than in an `Args` block, for the reason
@@ -39,10 +39,10 @@ from tidemark.sources.gauges.series      import CoopsSeries, ErddapSeries, Serie
 from tidemark.sources.storage.atomic     import locked, published as published_tables, refreshing
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci        import (
-    DEFAULT_REGISTRY, LayerDescriptor, OciLayout, PACK_LAYER_MEDIA_TYPE,
+    DEFAULT_REGISTRY, DataPins, LayerDescriptor, OciLayout, PACK_LAYER_MEDIA_TYPE,
     SnapshotManifest, file_lock
 )
-from tidemark.sources.storage.releases import Pack, Packed, Packs, Release, Tar, WrittenTar
+from tidemark.sources.storage.releases import Pack, Packed, Release, Tar, WrittenTar
 from tidemark.sources.storage.store    import Fingerprint, Source, Store
 from tidemark.sources.swot.aviso       import AvisoSubset
 from tidemark.sources.swot.origins     import Origins
@@ -175,10 +175,10 @@ def pack(
         bool,
         Parameter(
             help = (
-                "Packs nothing, and compares the SHA-256 `snapshot.json` records for "
+                "Packs nothing, and compares the SHA-256 `data.toml` records for "
                 "`parts.json` with the digest of the `parts.json` the package ships, "
                 "printing a failure line and exiting 1 where they differ or the "
-                "package ships no `snapshot.json`, and printing nothing otherwise. It "
+                "package ships no `data.toml`, and printing nothing otherwise. It "
                 "reads no data and no release."
             )
         )
@@ -187,7 +187,7 @@ def pack(
         tuple[Pack, ...],
         Parameter(
             help = (
-                "Pack to carry forward unchanged from the prior `snapshot.json`, "
+                "Pack to carry forward unchanged from the prior manifest, "
                 "repeatable when a partial update holds packs whose fetches failed."
             )
         )
@@ -256,11 +256,11 @@ def pack(
 
     Once every tar is written, it ingests each blob sealed read-only
     at `0o444` into `.cache/oci/` (or `ORAS_CACHE`), assembles the
-    deterministic pre-commit OCI Image Index offline in canonical JSON
-    (without invoking `gh` or `oras`), and writes `snapshot.json` beside
+    deterministic pre-commit OCI image manifest offline in canonical
+    JSON (without invoking `gh` or `oras`), and writes `data.toml` beside
     `parts.json`. Under `--hold`, held packs are skipped and their layer
-    descriptors from the prior `snapshot.json` are carried forward into the
-    recomputed canonical index.
+    descriptors from the prior manifest are carried forward into the new
+    OCI manifest.
 
     Under `--release`, it packs nothing under `data/packs/`,
     and instead writes the Level 3 tar that release carries into
@@ -282,7 +282,7 @@ def pack(
         mise run data:pack -- --release 1.1.0
         ```
 
-        Check that `snapshot.json` pins the snapshot packed beside `parts.json`:
+        Check that `data.toml` pins the snapshot packed beside `parts.json`:
 
         ```bash
         mise run data:pack -- --check
@@ -317,7 +317,7 @@ def pack(
                 link    = documented("reproduce/commands#tidemark-pack"),
                 problem = (
                     f"cannot hold {', '.join(missing)} without prior "
-                    "snapshot.json layers"
+                    "data.toml layers"
                 ),
                 remedy = "mise run data:pack"
             )
@@ -500,7 +500,6 @@ def pack(
                         files             = count,
                         media_type        = PACK_LAYER_MEDIA_TYPE,
                         pack              = str(each),
-                        role              = "pack",
                         segment           = tar.segment,
                         size              = size,
                         title             = tar.asset,
@@ -553,51 +552,27 @@ def pack(
 
 def pinned(shown: Screen) -> int:
     """
-    Compares the SHA-256 the package's `snapshot.json` records for
-    `parts.json` with the digest of the package's `parts.json`, falling
-    back to `packs.json` where the package ships no `snapshot.json` yet, and
-    printing a failure line where they differ or neither is shipped.
-
-    Returns:
-        The exit status, 1 after a failure line and 0 otherwise.
+    Check the packaged parts pin offline, without fetching a manifest.
     """
-    parts = Origins.destination()
-
-    if (snapshot := SnapshotManifest.shipped()) is not None:
-        if snapshot.agrees(parts):
+    try:
+        pins = DataPins.shipped()
+        if pins and pins.parts == f"sha256:{Fingerprint.digest(Origins.destination())}":
             return 0
-        shown.errors.print(
-            Failure(
-                item    = relative(SnapshotManifest.destination()),
-                link    = documented("reproduce/commands#tidemark-pack"),
-                problem = "pins the snapshot packed beside another parts.json",
-                remedy  = "mise run data:pack, then commit snapshot.json"
-            )
+        problem = (
+            "pins the snapshot packed beside another parts.json"
+            if pins
+            else "pins no snapshot"
         )
-        return 1
-
-    if (legacy := Packs.shipped()) is not None:
-        if legacy.agrees(parts):
-            return 0
-        shown.errors.print(
-            Failure(
-                item    = relative(Packs.destination()),
-                link    = documented("reproduce/commands#tidemark-pack"),
-                problem = "pins the tars packed beside another parts.json",
-                remedy  = "mise run data:pack, then commit snapshot.json"
-            )
-        )
-        return 1
-
+    except ValueError as error:
+        problem = str(error)
     shown.errors.print(
         Failure(
             item    = relative(SnapshotManifest.destination()),
             link    = documented("reproduce/commands#tidemark-pack"),
-            problem = "pins no snapshot",
-            remedy  = "mise run data:pack, then commit snapshot.json"
+            problem = problem,
+            remedy  = "mise run data:pack, then commit data.toml"
         )
     )
-
     return 1
 
 
@@ -776,16 +751,9 @@ def tarred(
 
 def unpacked(each: Pack, root: Path, stack: ExitStack, tag: str) -> Path:
     """
-    Stages one pack on `stack`. A tag's own snapshot is authoritative.
-    Until a catalog snapshot is available, its original release tars remain
-    usable.
+    Stage one verified pack, falling back only for unpublished archives.
     """
     snapshot = SnapshotManifest.resolved(tag)
     if snapshot is not None:
-        try:
-            return stack.enter_context(snapshot.unpacked(str(each), root))
-        except Unseeded:
-            if SnapshotManifest.at(tag) is not None:
-                raise
-
-    return stack.enter_context(Release.tagged(tag).unpacked(each, root))
+        return stack.enter_context(snapshot.unpacked(str(each), root, tag=tag))
+    return stack.enter_context(Release.tagged_public(tag).unpacked(each, root))

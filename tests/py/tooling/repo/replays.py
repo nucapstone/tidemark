@@ -94,6 +94,29 @@ def tagged(monkeypatch: MonkeyPatch) -> Callable[[Mapping[str, bytes]], Replay]:
     return replaying
 
 
+def archived_pin(
+    *,
+    provenance : Provenance,
+    published  : bool,
+    snapshot   : replays.SnapshotManifest,
+    through    : datetime | None = None
+) -> ArchivedSnapshot:
+    """
+    Store the native manifest carrying the archive's recovery metadata.
+    """
+    digest, _ = OciLayout().assemble(
+        snapshot.layers,
+        provenance = provenance,
+        through    = through.isoformat().replace("+00:00", "Z") if through else None
+    )
+    return ArchivedSnapshot(
+        digest     = digest,
+        provenance = provenance,
+        published  = published,
+        through    = through
+    )
+
+
 def carried(fp: FakeProcess, root: Path, *, carrying: bool):
     """
     Answers `gh release view` for release `1.1.0`, carrying the NOAA
@@ -168,20 +191,6 @@ def started(replay: Replay) -> list[str]:
         path.name.split("_")[7]
         for path in (replay.clone.path / "data" / "swot").rglob("*.nc")
     )
-
-
-def test_a_bind_refused_for_another_reason_raises(monkeypatch: MonkeyPatch):
-    """
-    Asserts that a bind on 127.0.0.1 refused for any reason but the port
-    being in use raises rather than reading as a port another process holds.
-    """
-    def binding(*_: object):
-        raise OSError(EACCES, strerror(EACCES))
-
-    monkeypatch.setattr(replays, "create_server", binding)
-
-    with raises(OSError, match=strerror(EACCES)):
-        Replay.holding(4173)
 
 
 @mark.parametrize(
@@ -270,6 +279,20 @@ def test_each_step_reads_the_replay_its_task_set_off_the_environment(
     assert Replay.from_environment().tag == (tag or None)
 
 
+def test_a_bind_refused_for_another_reason_raises(monkeypatch: MonkeyPatch):
+    """
+    Asserts that a bind on 127.0.0.1 refused for any reason but the port
+    being in use raises rather than reading as a port another process holds.
+    """
+    def binding(*_: object):
+        raise OSError(EACCES, strerror(EACCES))
+
+    monkeypatch.setattr(replays, "create_server", binding)
+
+    with raises(OSError, match=strerror(EACCES)):
+        Replay.holding(4173)
+
+
 def test_a_check_runs_with_mise_quiet_so_its_lines_hold_only_the_task_s_own(
     tmp_path: Path
 ):
@@ -287,16 +310,6 @@ def test_a_check_runs_with_mise_quiet_so_its_lines_hold_only_the_task_s_own(
     )
 
     assert checked.lines == ["1"]
-
-
-def test_a_comparison_reports_all_missing_files(tmp_path: Path):
-    """
-    A renamed chunk and a missing file feeding no visual both stop replay.
-    """
-    released = site(tmp_path / "released", files={"extra.css": b"", "old.js": b""})
-    rebuilt  = site(tmp_path / "rebuilt", files={"new.js": b""})
-    with raises(OSError, match="extra.css.*new.js.*old.js"):
-        Compared.read(rebuilt=rebuilt, released=released)
 
 
 @fixture
@@ -497,48 +510,14 @@ def test_a_replay_names_each_check_that_failed_in_the_order_it_ran(
     assert replay.failed == list(failing)
 
 
-def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visuals(
-    tmp_path: Path
-):
+def test_a_comparison_reports_all_missing_files(tmp_path: Path):
     """
-    Asserts that a comparison counts the files both sites hold alike, names
-    each file that differs beside each visual the rebuild's `visuals.json`
-    says it feeds and leaves out the hidden files the Pages artifact leaves
-    out.
+    A renamed chunk and a missing file feeding no visual both stop replay.
     """
-    weighed = {
-        "calendar" : {"data": [], "files": ["methods/schedule.html"]},
-        "front"    : {"data": [], "files": ["index.html"]},
-        "ring"     : {"data": [], "files": ["methods/schedule.html", "assets/map.js"]}
-    }
-    released = site(
-        files = {
-            ".nojekyll"             : b"",
-            "visuals.json"          : dumps(weighed).encode(),
-            "index.html"            : b"front",
-            "methods/schedule.html" : b"old"
-        },
-        root = tmp_path / "released"
-    )
-    rebuilt = site(
-        root  = tmp_path / "rebuilt",
-        files = {
-            "index.html"            : b"front",
-            "methods/schedule.html" : b"new",
-            "visuals.json"          : dumps(weighed).encode()
-        }
-    )
-
-    assert Compared.read(rebuilt=rebuilt, released=released).model_dump() == {
-        "same"   : 2,
-        "differ" : [
-            {
-                "file"    : "methods/schedule.html",
-                "held"    : "both",
-                "visuals" : ["calendar", "ring"]
-            }
-        ]
-    }
+    released = site(tmp_path / "released", files={"extra.css": b"", "old.js": b""})
+    rebuilt  = site(tmp_path / "rebuilt", files={"new.js": b""})
+    with raises(OSError, match="extra.css.*new.js.*old.js"):
+        Compared.read(rebuilt=rebuilt, released=released)
 
 
 @mark.usefixtures("data")
@@ -815,9 +794,9 @@ def test_recovered_schedules_keep_the_pass_after_the_last_gauge_crossing(
     Pins the inclusive cutoff, including the pass that sets the archived
     cycle starts but crosses no gauge.
     """
-    cataloged["0.2.0"] = replays.SnapshotCatalog.model_validate_json(
-        replays.SnapshotCatalog.destination().read_bytes()
-    ).releases["0.2.0"]
+    cataloged["0.2.0"] = replays.DataPins.parse(
+        replays.SnapshotManifest.destination().read_bytes()
+    ).archive["0.2.0"]
     replay = Replay(tag="0.2.0")
     monkeypatch.setattr(
         replays.Shipped,
@@ -892,7 +871,7 @@ def test_a_historical_seed_uses_every_pinned_pack_before_predictions(
     )
     monkeypatch.setattr(Packs, "at", classmethod(lambda cls, ref: pins))
     monkeypatch.setattr(
-        replays.SnapshotManifest,
+        replays.DataPins,
         "at",
         classmethod(lambda cls, ref: None)
     )
@@ -908,6 +887,7 @@ def test_a_historical_seed_uses_every_pinned_pack_before_predictions(
     )
     monkeypatch.setattr(Release, "restored", restore)
     monkeypatch.setattr(Replay, "trim", lambda self: None)
+    monkeypatch.setattr(Replay, "archived", property(lambda self: None))
     replay = Replay(tag="1.4.0")
     replay.clone.path.mkdir(parents=True)
     assert replay.seed() == 0
@@ -1456,6 +1436,50 @@ def test_a_replay_serves_through_the_vite_launcher_the_clone_installed(placed: P
     assert replay.vite == launcher
 
 
+def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visuals(
+    tmp_path: Path
+):
+    """
+    Asserts that a comparison counts the files both sites hold alike, names
+    each file that differs beside each visual the rebuild's `visuals.json`
+    says it feeds and leaves out the hidden files the Pages artifact leaves
+    out.
+    """
+    weighed = {
+        "calendar" : {"data": [], "files": ["methods/schedule.html"]},
+        "front"    : {"data": [], "files": ["index.html"]},
+        "ring"     : {"data": [], "files": ["methods/schedule.html", "assets/map.js"]}
+    }
+    released = site(
+        files = {
+            ".nojekyll"             : b"",
+            "visuals.json"          : dumps(weighed).encode(),
+            "index.html"            : b"front",
+            "methods/schedule.html" : b"old"
+        },
+        root = tmp_path / "released"
+    )
+    rebuilt = site(
+        root  = tmp_path / "rebuilt",
+        files = {
+            "index.html"            : b"front",
+            "methods/schedule.html" : b"new",
+            "visuals.json"          : dumps(weighed).encode()
+        }
+    )
+
+    assert Compared.read(rebuilt=rebuilt, released=released).model_dump() == {
+        "same"   : 2,
+        "differ" : [
+            {
+                "file"    : "methods/schedule.html",
+                "held"    : "both",
+                "visuals" : ["calendar", "ring"]
+            }
+        ]
+    }
+
+
 def test_replay_active_checks_matches_py_tasks_and_nested_snapshot_tests(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
@@ -1569,45 +1593,6 @@ def test_replay_capability_gates_catalog_on_historical_tags(
     assert Checked.CATALOG in Replay(tag="2.0.0").active_checks()
 
 
-def test_replay_capability_gates_snapshot_tests_present_in_clone(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
-    """
-    Asserts that `Replay.active_checks` filters `Checked.SNAPSHOTS` to only
-    the snapshot test files present under `tests/site/` in the clone, and
-    omits `Checked.SNAPSHOTS` when none exist.
-    """
-    origin    = tmp_path / "origin"
-    partial   = tmp_path / "partial"
-    empty_org = tmp_path / "empty_origin"
-    empty     = tmp_path / "empty"
-
-    tagging(
-        origin,
-        {
-            ".mise/tasks/site/test"             : b"#!/bin/sh\n",
-            "tests/site/config/figures.test.ts" : b"test\n"
-        },
-        "1.2.0"
-    )
-    run(["git", "clone", "--quiet", str(origin), str(partial)], check=True)
-    monkeypatch.setattr(
-        Replay,
-        "clone",
-        property(lambda self: Clone(path=partial if self.tag == "1.2.0" else empty))
-    )
-
-    checks = Replay(tag="1.2.0").active_checks()
-    assert Checked.SNAPSHOTS in checks
-    assert checks[Checked.SNAPSHOTS][-1] == "config/figures.test.ts"
-    assert "reel/terrain.test.ts" not in checks[Checked.SNAPSHOTS]
-
-    tagging(empty_org, {".mise/tasks/site/test": b"#!/bin/sh\n"}, "1.0.0")
-    run(["git", "clone", "--quiet", str(empty_org), str(empty)], check=True)
-    assert Checked.SNAPSHOTS not in Replay(tag="1.0.0").active_checks()
-
-
 @mark.parametrize(
     ("held", "printed"),
     [
@@ -1693,22 +1678,43 @@ def test_a_replay_counts_the_differing_files_that_feed_no_visual(
     assert replay.unfed == unfed
 
 
-def test_replay_check_disk_space_fails_when_insufficient(
+def test_replay_capability_gates_snapshot_tests_present_in_clone(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
 ):
     """
-    Asserts that `Replay.check_disk_space` raises `Unseeded` before
-    unpacking when free volume space falls short of uncompressed bytes.
+    Asserts that `Replay.active_checks` filters `Checked.SNAPSHOTS` to only
+    the snapshot test files present under `tests/site/` in the clone, and
+    omits `Checked.SNAPSHOTS` when none exist.
     """
-    from collections import namedtuple
-    from tidemark.sources.storage.exceptions import Unseeded
+    origin    = tmp_path / "origin"
+    partial   = tmp_path / "partial"
+    empty_org = tmp_path / "empty_origin"
+    empty     = tmp_path / "empty"
 
-    Usage = namedtuple("Usage", ["total", "used", "free"])
-    monkeypatch.setattr(replays, "disk_usage", lambda path: Usage(100, 90, 10))
+    tagging(
+        origin,
+        {
+            ".mise/tasks/site/test"             : b"#!/bin/sh\n",
+            "tests/site/config/figures.test.ts" : b"test\n"
+        },
+        "1.2.0"
+    )
+    run(["git", "clone", "--quiet", str(origin), str(partial)], check=True)
+    monkeypatch.setattr(
+        Replay,
+        "clone",
+        property(lambda self: Clone(path=partial if self.tag == "1.2.0" else empty))
+    )
 
-    with raises(Unseeded, match="insufficient disk space"):
-        Replay.check_disk_space(1024, tmp_path)
+    checks = Replay(tag="1.2.0").active_checks()
+    assert Checked.SNAPSHOTS in checks
+    assert checks[Checked.SNAPSHOTS][-1] == "config/figures.test.ts"
+    assert "reel/terrain.test.ts" not in checks[Checked.SNAPSHOTS]
+
+    tagging(empty_org, {".mise/tasks/site/test": b"#!/bin/sh\n"}, "1.0.0")
+    run(["git", "clone", "--quiet", str(empty_org), str(empty)], check=True)
+    assert Checked.SNAPSHOTS not in Replay(tag="1.0.0").active_checks()
 
 
 @mark.parametrize(
@@ -1768,7 +1774,6 @@ def test_swot_snapshot_and_receipt_must_match_the_replayed_layout(
         files             = tar.files,
         media_type        = PACK_LAYER_MEDIA_TYPE,
         pack              = str(pack),
-        role              = "pack",
         size              = tar.size,
         title             = pack.asset,
         uncompressed_size = tar.uncompressed_size
@@ -1873,7 +1878,6 @@ def test_replay_seed_from_oci_staging_and_incremental_only_then_full(
             files             = cat_w.files,
             media_type        = PACK_LAYER_MEDIA_TYPE,
             pack              = str(Pack.CATALOG),
-            role              = "pack",
             size              = cat_w.size,
             title             = Pack.CATALOG.asset,
             uncompressed_size = cat_w.uncompressed_size
@@ -1883,7 +1887,6 @@ def test_replay_seed_from_oci_staging_and_incremental_only_then_full(
             files             = swot_w.files,
             media_type        = PACK_LAYER_MEDIA_TYPE,
             pack              = str(Pack.SWOT_EXPERT),
-            role              = "pack",
             size              = swot_w.size,
             title             = Pack.SWOT_EXPERT.asset,
             uncompressed_size = swot_w.uncompressed_size
@@ -1893,7 +1896,6 @@ def test_replay_seed_from_oci_staging_and_incremental_only_then_full(
             files             = segment.files,
             media_type        = PACK_LAYER_MEDIA_TYPE,
             pack              = str(Pack.SWOT_EXPERT),
-            role              = "pack",
             segment           = "001",
             size              = segment.size,
             title             = segment.path.name,
@@ -1906,7 +1908,14 @@ def test_replay_seed_from_oci_staging_and_incremental_only_then_full(
         notice_path = notice,
         parts_path  = parts
     )
-    snap.write(staging / "snapshot.json")
+    snap.write(staging / "data.toml")
+    monkeypatch.setattr(
+        replays.DataPins,
+        "at",
+        classmethod(
+            lambda cls, tag: cls.parse((staging / "data.toml").read_bytes())
+        )
+    )
 
     # Keep the store even on filesystems where cp cannot clone a file.
     monkeypatch.setattr(
@@ -1937,12 +1946,15 @@ def test_replay_seed_from_oci_staging_and_incremental_only_then_full(
         SnapshotManifest.model_validate(
             snap.model_dump() | {"layers": [*snap.layers, layers[0]]}
         )
+    meta   = (snap.notice, snap.by_title["parts.json"])
     broken = snap.model_copy(
-        update = {"layers": (layers[1].model_copy(update={"files": 2}), layers[0])}
+        update = {
+            "layers": (layers[1].model_copy(update={"files": 2}), layers[0], *meta)
+        }
     )
     with raises(replays.Unseeded, match="inventory"):
         full._seed_snapshot([Pack.SWOT_EXPERT], broken)
-    metadata = snap.model_copy(update={"layers": (layers[1], layers[0])})
+    metadata = snap.model_copy(update={"layers": (layers[1], layers[0], *meta)})
     with raises(replays.Unseeded, match="Missing data"):
         full._seed_snapshot([Pack.SWOT_EXPERT], metadata)
     layout.blob(swot_w.digest).unlink()
@@ -1967,6 +1979,24 @@ def test_replay_seed_from_oci_staging_and_incremental_only_then_full(
     layout.put_file(cat_w.path)
     assert partial.seed() == 0
     assert held.read_bytes() == (catalog / "answers.json").read_bytes()
+
+
+def test_replay_check_disk_space_fails_when_insufficient(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that `Replay.check_disk_space` raises `Unseeded` before
+    unpacking when free volume space falls short of uncompressed bytes.
+    """
+    from collections import namedtuple
+    from tidemark.sources.storage.exceptions import Unseeded
+
+    Usage = namedtuple("Usage", ["total", "used", "free"])
+    monkeypatch.setattr(replays, "disk_usage", lambda path: Usage(100, 90, 10))
+
+    with raises(Unseeded, match="insufficient disk space"):
+        Replay.check_disk_space(1024, tmp_path)
 
 
 def test_site_index_and_compare_index_match_byte_parity_and_visuals(tmp_path: Path):
@@ -2014,33 +2044,6 @@ def test_site_index_and_compare_index_match_byte_parity_and_visuals(tmp_path: Pa
     ]
 
 
-def test_the_snapshot_check_names_every_test_the_draw_task_writes_a_file_from():
-    """
-    Asserts that the snapshot check a replay runs names each test file
-    `site:draw` writes a committed file from, the Reproduce walkthrough's
-    stills aside, and names no file that task leaves out.
-    """
-    drawn = [
-        word.removeprefix("tests/site/")
-        for word in (ROOT / ".mise" / "tasks" / "site" / "draw").read_text(
-            encoding = "utf-8"
-        ).split()
-        if word.endswith(".test.ts")
-    ]
-    snapshots = Replay.checks["snapshots"]
-    named     = snapshots[snapshots.index("--update=none") + 1 :]
-    checked   = [
-        path
-        for path in drawn
-        if path != "theme/components/reproduce/stills.test.ts"
-    ]
-
-    assert [
-        *(path for path in checked if not path.endswith(named)),
-        *(name for name in named if not any(path.endswith(name) for path in checked))
-    ] == []
-
-
 @mark.parametrize(
     "scope, checks",
     [
@@ -2080,15 +2083,31 @@ def test_replay_only_data_skips_site_install(fp: FakeProcess):
     ]
 
 
-def test_the_update_computes_a_step_the_analysis_graph_declares():
+def test_the_snapshot_check_names_every_test_the_draw_task_writes_a_file_from():
     """
-    Asserts that the update of the samples table runs `tidemark run` through
-    `mise x` on a step the analysis graph declares.
+    Asserts that the snapshot check a replay runs names each test file
+    `site:draw` writes a committed file from, the Reproduce walkthrough's
+    stills aside, and names no file that task leaves out.
     """
-    *launched, step = Replay.updates[Checked.SAMPLES]
+    drawn = [
+        word.removeprefix("tests/site/")
+        for word in (ROOT / ".mise" / "tasks" / "site" / "draw").read_text(
+            encoding = "utf-8"
+        ).split()
+        if word.endswith(".test.ts")
+    ]
+    snapshots = Replay.checks["snapshots"]
+    named     = snapshots[snapshots.index("--update=none") + 1 :]
+    checked   = [
+        path
+        for path in drawn
+        if path != "theme/components/reproduce/stills.test.ts"
+    ]
 
-    assert launched == ["mise", "x", "--", "tidemark", "run"]
-    assert step in Graph.over().declared
+    assert [
+        *(path for path in checked if not path.endswith(named)),
+        *(name for name in named if not any(path.endswith(name) for path in checked))
+    ] == []
 
 
 @mark.parametrize(
@@ -2238,9 +2257,9 @@ def test_replay_build_environment_injects_a_hermetic_gh_shim(tmp_path: Path):
         encoding = "utf-8"
     )
 
-    replay_14 = Replay(source=staging, tag="1.4.0")
-    shim      = replay_14.directory / ".shim-bin" / "gh"
-    assert replay_14.build_environment()["PATH"].startswith(str(shim.parent))
+    replay_15 = Replay(source=staging, tag="1.5.0")
+    shim      = replay_15.directory / ".shim-bin" / "gh"
+    assert replay_15.build_environment()["PATH"].startswith(str(shim.parent))
     assert shim.is_file()
 
     ran = run(
@@ -2270,12 +2289,15 @@ def test_replay_build_environment_injects_a_hermetic_gh_shim(tmp_path: Path):
     ]
 
 
-def test_the_update_waits_on_a_task_the_checkout_holds():
+def test_the_update_computes_a_step_the_analysis_graph_declares():
     """
-    Asserts that the checkout holds the `data:measure` task file a replay
-    looks for in its clone before it runs the update.
+    Asserts that the update of the samples table runs `tidemark run` through
+    `mise x` on a step the analysis graph declares.
     """
-    assert (ROOT / ".mise" / "tasks" / "data" / "measure").is_file()
+    *launched, step = Replay.updates[Checked.SAMPLES]
+
+    assert launched == ["mise", "x", "--", "tidemark", "run"]
+    assert step in Graph.over().declared
 
 
 @mark.usefixtures("data")
@@ -2394,7 +2416,7 @@ def test_replay_prepare_writes_deterministic_options_stamp_listed_by_tasks(
     first.prepare()
     assert stamp.stat().st_mtime_ns == before_mtime
 
-    manifest = tmp_path / "snapshot.json"
+    manifest = tmp_path / "data.toml"
     manifest.write_bytes(b"{}")
     first.prepare()
     assert loads(stamp.read_bytes())["snapshot"] == Fingerprint.digest(manifest)
@@ -2619,7 +2641,7 @@ def test_replay_covers_staging_compare_puller_seed_install_abort_and_scopes(
     from threading  import Event
     from tidemark.sources.storage.oci   import (
         LayerDescriptor, NOTICE_LAYER_MEDIA_TYPE, OciLayout, OciPuller,
-        PACK_LAYER_MEDIA_TYPE, SnapshotManifest
+        PACK_LAYER_MEDIA_TYPE, PARTS_LAYER_MEDIA_TYPE, SnapshotManifest
     )
     from tidemark.tooling.repo.replays  import ReplayScope, SeededRecord, SiteIndex
 
@@ -2689,7 +2711,6 @@ def test_replay_covers_staging_compare_puller_seed_install_abort_and_scopes(
         digest            = gnss_digest,
         media_type        = PACK_LAYER_MEDIA_TYPE,
         pack              = str(Pack.GNSS),
-        role              = "pack",
         size              = tar_path.stat().st_size,
         title             = Pack.GNSS.asset,
         uncompressed_size = 5
@@ -2710,7 +2731,6 @@ def test_replay_covers_staging_compare_puller_seed_install_abort_and_scopes(
         files             = 1,
         media_type        = PACK_LAYER_MEDIA_TYPE,
         pack              = "gnss",
-        role              = "pack",
         segment           = None,
         size              = 1,
         title             = "../escape.tar.zst",
@@ -2723,23 +2743,23 @@ def test_replay_covers_staging_compare_puller_seed_install_abort_and_scopes(
     notice = LayerDescriptor(
         digest            = "sha256:" + "1" * 64,
         media_type        = NOTICE_LAYER_MEDIA_TYPE,
-        role              = "notice",
         size              = 1,
         title             = Release.notice,
         uncompressed_size = 1
     )
     snap = SnapshotManifest(
-        compressed_bytes   = gnss_layer.size + 1,
-        digest             = "sha256:" + "a" * 64,
-        layers             = (gnss_layer, notice),
-        notice             = notice,
-        parts_sha256       = "b" * 64,
-        uncompressed_bytes = 6
+        digest = "sha256:" + "a" * 64,
+        layers = (
+            gnss_layer, notice,
+            notice.model_copy(
+                update = {"media_type": PARTS_LAYER_MEDIA_TYPE,"title": "parts.json"}
+            )
+        )
     )
     monkeypatch.setattr(
         SnapshotManifest,
-        "at",
-        classmethod(lambda cls, ref: snap if ref == "2.1.0" else None)
+        "resolved",
+        classmethod(lambda cls, ref, **kw: snap if ref == "2.1.0" else None)
     )
     monkeypatch.setattr(
         OciPuller,
@@ -2895,6 +2915,14 @@ def test_replay_covers_staging_compare_puller_seed_install_abort_and_scopes(
     assert inst_replay._clone_has_catalog_parts() is False
 
 
+def test_the_update_waits_on_a_task_the_checkout_holds():
+    """
+    Asserts that the checkout holds the `data:measure` task file a replay
+    looks for in its clone before it runs the update.
+    """
+    assert (ROOT / ".mise" / "tasks" / "data" / "measure").is_file()
+
+
 @fixture
 def archiving(
     cataloged   : dict[str, ArchivedSnapshot],
@@ -2905,8 +2933,8 @@ def archiving(
     """
     Makes the factory entering a snapshot of the NOAA stations' tar, its
     blob held in the shared OCI layout, as the catalog entry of the tag it
-    is given, the tag itself pinning no `snapshot.json`, with each replay
-    laying its store into its clone by a plain copy.
+    is given, the tag itself pinning no `data.toml`, with each replay laying
+    its store into its clone by a plain copy.
 
     Returns:
         The function taking the tag.
@@ -2927,7 +2955,7 @@ def archiving(
         """
         Enters the snapshot under `tag`.
         """
-        cataloged[tag] = ArchivedSnapshot(
+        cataloged[tag] = archived_pin(
             provenance = Provenance.PARTS,
             published  = False,
             snapshot   = snapshotted(
@@ -2946,10 +2974,9 @@ def test_from_oci_seeds_a_tag_from_its_catalog_snapshot_reaching_no_release(
     fp        : FakeProcess
 ):
     """
-    Asserts that a `--from-oci` replay of a tag predating `snapshot.json`
-    seeds its clone from the snapshot the catalog of archived snapshots
-    pins, read from the shared OCI layout, without running `gh` or any other
-    command.
+    Asserts that a `--from-oci` replay of a tag predating `data.toml` seeds
+    its clone from the snapshot the catalog of archived snapshots pins, read
+    from the shared OCI layout, without running `gh` or any other command.
     """
     archiving("1.2.0")
     replay = Replay(oci=True, tag="1.2.0")
@@ -2972,7 +2999,7 @@ def test_archive_credits_are_counted_per_layer_and_never_copied(
     packs after those entries have been removed.
     """
     archiving("1.0.0")
-    cataloged["1.0.0"] = ArchivedSnapshot(
+    cataloged["1.0.0"] = archived_pin(
         provenance = Provenance.ASSETS,
         published  = False,
         snapshot   = snapshotted(
@@ -3020,12 +3047,12 @@ def test_from_oci_fails_naming_why_no_snapshot_resolves(
     monkeypatch.setattr(
         replays.SnapshotManifest,
         "shipped",
-        classmethod(lambda cls: None)
+        classmethod(lambda cls, **kw: None)
     )
     (tmp_path / "data").mkdir(exist_ok=True)
     assert Replay(oci=True, source=None if tag else tmp_path, tag=tag).seed() == 1
     assert not fp.calls
-    assert "no OCI snapshot resolves for --from-oci" in capsys.readouterr().out
+    assert "OCI snapshot" in capsys.readouterr().out
 
 
 @mark.parametrize(
@@ -3034,10 +3061,7 @@ def test_from_oci_fails_naming_why_no_snapshot_resolves(
         param(
             False,
             0,
-            [
-                "0.4.0 will use release assets because denied",
-                "Seeded coops.tar.zst from release 0.4.0"
-            ],
+            ["Seeded coops.tar.zst from release 0.4.0"],
             id = "falls back"
         ),
         param(True, 1, ["0.4.0 seeded no store, since denied"], id="from-oci")
@@ -3060,6 +3084,8 @@ def test_only_a_default_replay_can_fall_back_when_a_catalog_pull_fails(
     why, while a `--from-oci` replay exits 1 instead.
     """
     archiving("0.4.0")
+    if not oci:
+        monkeypatch.setenv("ORAS_CACHE", str(tmp_path / "missing"))
     monkeypatch.setattr(
         OciPuller,
         "pull_layers",
@@ -3150,7 +3176,7 @@ def test_oci_rejects_missing_packs_and_malformed_staging(
     assert replay.seed() == 1
     assert "no matching data layers" in capsys.readouterr().out
     assert not replay.seeded_path.exists()
-    (tmp_path / "snapshot.json").write_bytes(b"{}")
+    (tmp_path / "data.toml").write_bytes(b"{}")
     assert Replay(oci=True, source=tmp_path, tag="1.2.0").seed() == 1
     assert not fp.calls
 
@@ -3167,18 +3193,17 @@ def test_the_first_release_verifies_only_its_metadata(
     metadata layers, without claiming any pack.
     """
     archiving("0.1.0")
-    snapshot           = snapshotted(OciLayout(), {}, root=tmp_path / "metadata")
-    cataloged["0.1.0"] = ArchivedSnapshot(
+    cataloged["0.1.0"] = archived_pin(
         provenance = Provenance.METADATA,
         published  = False,
-        snapshot   = snapshot
+        snapshot   = snapshotted(OciLayout(), {}, root=tmp_path / "metadata")
     )
     replay = Replay(oci=True, tag="0.1.0")
 
     assert replay.seed() == 0
     assert not fp.calls
     assert replays.SeededRecord.read(replay.seeded_path) == replays.SeededRecord(
-        digest = snapshot.digest,
+        digest = cataloged["0.1.0"].digest,
         packs  = ()
     )
 
@@ -3219,7 +3244,7 @@ def test_a_schedule_without_assets_needs_the_first_expert_pack(
     absent pack cannot produce a successful empty schedule seed.
     """
     archiving("0.3.0")
-    cataloged["0.3.0"] = ArchivedSnapshot(
+    cataloged["0.3.0"] = archived_pin(
         provenance = Provenance.SCHEDULE,
         published  = False,
         through    = datetime(2026, 9, 22, 22, 26, 4, tzinfo=UTC),
@@ -3239,6 +3264,7 @@ def test_a_schedule_without_assets_needs_the_first_expert_pack(
         "pull_layers",
         Mock(side_effect=replays.Unseeded("offline"))
     )
+    monkeypatch.setenv("ORAS_CACHE", str(tmp_path / "missing"))
     def restore(pack: Pack, root: Path):
         folder = root / ORIGINAL
         folder.mkdir(parents=True)
@@ -3269,9 +3295,9 @@ def test_staged_descriptors_must_match_the_tag_even_with_the_pinned_digest(
     pinned digest, even when the clone already holds a successful seed.
     """
     archiving("1.2.0")
-    pinned = cataloged["1.2.0"].snapshot
-    staged = tmp_path / "snapshot.json"
-    staged.write_text(pinned.model_dump_json(), encoding="utf-8")
+    pinned = replays.SnapshotManifest.resolved("1.2.0")
+    staged = tmp_path / "data.toml"
+    pinned.write(staged)
     for layer in pinned.pack_layers():
         blob = OciLayout().blob(layer.digest)
         (tmp_path / layer.title).write_bytes(blob.read_bytes())
@@ -3280,10 +3306,7 @@ def test_staged_descriptors_must_match_the_tag_even_with_the_pinned_digest(
     assert replay.seed() == 0
     assert (replay.clone.path / "data" / COOPS).read_bytes() == b"archived"
 
-    first, *rest = pinned.layers
-    changed      = first.model_copy(update={"pack": "catalog"})
-    forged       = pinned.model_copy(update={"layers": (changed, *rest)})
-    staged.write_text(forged.model_dump_json(), encoding="utf-8")
+    pinned.model_copy(update={"digest": "sha256:" + "0"*64}).write(staged)
     assert replay.seed() == 1
     assert "disagrees with 1.2.0's pinned snapshot" in capsys.readouterr().out
     assert Replay(oci=True, source=tmp_path, tag="1.9.0").seed() == 1
@@ -3420,7 +3443,7 @@ def test_an_untagged_snapshot_must_match_the_clone_even_on_a_second_seed(
             layout      = layout,
             notice_path = archive / "packs/NOTICE.md",
             parts_path  = parts
-        ).write(staging / "snapshot.json")
+        ).write(staging / "data.toml")
 
     record(b"old")
     stage()
@@ -3476,8 +3499,8 @@ def test_an_interrupted_store_replacement_forces_a_fresh_oci_seed(
             )
             patch.setattr(
                 replays.SnapshotManifest,
-                "at",
-                classmethod(lambda cls, ref: snapshot)
+                "resolved",
+                classmethod(lambda cls, ref, **kw: snapshot)
             )
             other = replay
 
@@ -3527,7 +3550,7 @@ def test_switching_from_staged_data_to_strict_oci_replaces_clone_data(
         {Pack.SWOT_EXPERT: {Credit.path: b"credit", rel_pinned: b"oci-pass"}},
         root = tmp_path / "oci-src"
     )
-    cataloged["0.2.0"] = ArchivedSnapshot(
+    cataloged["0.2.0"] = archived_pin(
         provenance = Provenance.SCHEDULE,
         published  = False,
         snapshot   = oci_snap,

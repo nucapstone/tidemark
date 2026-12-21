@@ -78,9 +78,9 @@ def update(
        check them, and rebuilds each record whose check fails, leaving as
        shipped each record reading a tar a failed fetch fills
     4. Packs again each tar whose files changed and pins every layer a
-       snapshot spans in `snapshot.json` through `mise run data:pack`,
+       snapshot spans in `data.toml` through `mise run data:pack`,
        passing `--hold` for each tar a failed fetch fills so its prior layer
-       descriptors carry forward into a valid spliced OCI index, and stops
+       descriptors carry forward into a new OCI manifest, and stops
        where any other tar it pins packed a part under a SHA-256 other than
        the one `parts.json` records, naming each such part and the rebuild
        recording it again

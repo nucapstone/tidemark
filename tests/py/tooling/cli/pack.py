@@ -41,10 +41,10 @@ from tidemark.sources.gauges.frames      import KEY
 from tidemark.sources.gauges.predictions import CoopsPredictions
 from tidemark.sources.gauges.responses   import Responses
 from tidemark.sources.storage.oci        import (
-    ArchivedSnapshot, LayerDescriptor, NOTICE_LAYER_MEDIA_TYPE, OciLayout,
+    ArchivedSnapshot, OciLayout,
     OciPuller, Provenance, SnapshotManifest
 )
-from tidemark.sources.storage.releases import Pack, Packed, Packs, Release, Tar, WrittenTar
+from tidemark.sources.storage.releases import Pack, Packed, Release, Tar, WrittenTar
 from tidemark.sources.storage.store    import Fingerprint, Store
 from tidemark.sources.swot.aviso       import AvisoSubset
 from tidemark.sources.swot.origins     import Origins
@@ -376,9 +376,9 @@ def test_a_pack_pins_every_file_it_leaves_and_keeps_each_in_the_cache(
     pins   : Path
 ):
     """
-    Asserts that a pack assembles `.cache/oci/` offline, writes
-    `snapshot.json` beside `parts.json`, seals every blob in the OCI layout,
-    and passes `tidemark pack --check`.
+    Asserts that a pack assembles `.cache/oci/` offline, writes `data.toml`
+    beside `parts.json`, seals every blob in the OCI layout, and passes
+    `tidemark pack --check`.
     """
     assert invoke("pack").code == 0
 
@@ -812,8 +812,8 @@ def test_pack_with_hold_carries_forward_prior_layers_and_refuses_missing_prior(
 ):
     """
     Asserts that `tidemark pack --hold <pack>` fails when no prior
-    `snapshot.json` holds that pack, and once packed, carries forward the
-    held pack's prior layer descriptors while repacking other changed packs.
+    `data.toml` holds that pack, and once packed, carries forward the held
+    pack's prior layer descriptors while repacking other changed packs.
     """
     refused = invoke("pack", "--hold", "gnss")
     assert refused.code == 1
@@ -1094,8 +1094,8 @@ def test_a_check_of_the_pins_compares_them_with_parts_json_alone(
     written  : bytes | None
 ):
     """
-    Asserts that `--check` exits 1 naming `snapshot.json` where the
-    package ships none or one pinning the snapshot packed beside another
+    Asserts that `--check` exits 1 naming `data.toml` where the package
+    ships none or one pinning the snapshot packed beside another
     `parts.json`, and exits 0 printing nothing where the digest it records
     is that of `parts.json`, reading no data.
     """
@@ -1103,69 +1103,21 @@ def test_a_check_of_the_pins_compares_them_with_parts_json_alone(
 
     if written is not None:
         recorded.with_name("other").write_bytes(written)
-        notice = LayerDescriptor(
-            digest            = "sha256:" + "0" * 64,
-            files             = 1,
-            media_type        = NOTICE_LAYER_MEDIA_TYPE,
-            pack              = None,
-            role              = "notice",
-            size              = 1,
-            title             = Release.notice,
-            uncompressed_size = 1
+        snap  = snapshotted(OciLayout(), {}, root=recorded.parent / "case")
+        layer = snap.by_title["parts.json"].model_copy(
+            update = {
+                "digest": f"sha256:{Fingerprint.digest(recorded.with_name('other'))}"
+            }
         )
-        SnapshotManifest(
-            compressed_bytes   = 1,
-            digest             = "sha256:" + "1" * 64,
-            layers             = (notice,),
-            notice             = notice,
-            parts_sha256       = Fingerprint.digest(recorded.with_name("other")),
-            uncompressed_bytes = 1
-        ).write()
+        snap.model_copy(update={"layers": (snap.notice, layer)}).write()
 
     result = invoke("pack", "--check")
 
     assert (
         result.code,
         problem and problem in result.refused,
-        "mise run data:pack, then commit snapshot.json" in result.refused
+        "mise run data:pack, then commit data.toml" in result.refused
     ) == (int(problem is not None), problem and True, problem is not None)
-
-
-@mark.parametrize(
-    "written, expected_code, problem",
-    [
-        param(b"parts", 0, None, id="legacy-packs-agrees"),
-        param(
-            b"other parts",
-            1,
-            "pins the tars packed beside another parts.json",
-            id = "legacy-packs-differs"
-        )
-    ]
-)
-@mark.usefixtures("pins")
-def test_a_check_falls_back_to_packs_json_when_snapshot_json_is_absent(
-    expected_code : int,
-    problem       : str | None,
-    recorded      : Path,
-    written       : bytes
-):
-    """
-    Asserts that `--check` falls back to `packs.json` when no
-    `snapshot.json` is shipped yet, exiting 0 where `packs.json` agrees with
-    `parts.json` and exiting 1 naming the mismatch otherwise.
-    """
-    recorded.write_bytes(b"parts")
-    other = recorded.with_name("other")
-    other.write_bytes(written)
-    Packs(assets=frozendict(), parts=Fingerprint.digest(other)).write()
-
-    result = invoke("pack", "--check")
-
-    assert result.code == expected_code
-    if problem is not None:
-        assert problem in result.refused
-        assert "mise run data:pack, then commit snapshot.json" in result.refused
 
 
 @mark.parametrize("own", [True, False])
@@ -1185,7 +1137,12 @@ def test_repacking_resolves_the_snapshot_before_reading_release_assets(
     """
     pack  = Pack.SWOT_L3_UNSMOOTHED
     files = {
-        path.relative_to(filled.root).as_posix(): path.read_bytes()
+        (
+            path.relative_to(filled.root)
+                .as_posix()
+                .replace("SWOT_L2", "SWOT_L3")
+                .replace("PIC2_01.nc", "v3.0.nc")
+        ): path.read_bytes()
         for path in AvisoSubset.over().directory.iterdir()
         if path.is_file()
     }
@@ -1193,14 +1150,18 @@ def test_repacking_resolves_the_snapshot_before_reading_release_assets(
     if own:
         monkeypatch.setattr(
             SnapshotManifest,
-            "at",
+            "resolved",
             classmethod(lambda cls, ref: snapshot)
         )
     else:
         cataloged["0.4.0"] = ArchivedSnapshot(
-            provenance = Provenance.PARTS,
+            provenance = Provenance.PACKS,
             published  = False,
-            snapshot   = snapshot
+            digest     = OciLayout().assemble(
+                snapshot.layers,
+                provenance = Provenance.PACKS
+            )[0]
+            if available else "sha256:" + "0"*64
         )
     if not available:
         from tidemark.sources.storage.exceptions import Unseeded
