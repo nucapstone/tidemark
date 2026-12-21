@@ -5,14 +5,14 @@ evaluation in `prove_in_process`, manifest/staging verification, and
 `tidemark replay --from <staging> --check` parity.
 """
 
-from collections.abc      import Mapping, Sequence
+from collections.abc      import Callable, Mapping, Sequence
 from common.release_stubs import StubShell, make_snapshot
 from contextlib           import nullcontext
 from datetime             import UTC, datetime
 from io                import StringIO
 from json              import loads
 from pathlib           import Path
-from polars            import col
+from polars            import DataFrame, col, concat, lit
 from pytest            import CaptureFixture, MonkeyPatch, mark, param
 from pytest_subprocess import FakeProcess
 from rich.console      import Console
@@ -427,20 +427,68 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
 
 
 @mark.parametrize(
-    ("column", "delta", "verdict"),
+    ("ship", "rebuild", "verdict"),
     [
-        param("mad", 5e-7, "numerical", id="within-the-limit"),
-        param("mad", 2e-6, "failed", id="past-the-limit"),
-        param("samples", 1, "failed", id="a-changed-count")
+        param(
+            DataFrame.clone,
+            lambda rows: rows.with_columns(col("mad") + 5e-7),
+            "numerical",
+            id = "within-the-limit"
+        ),
+        param(
+            DataFrame.clone,
+            lambda rows: rows.with_columns(col("mad") + 2e-6),
+            "failed",
+            id = "past-the-limit"
+        ),
+        param(
+            DataFrame.clone,
+            lambda rows: rows.with_columns(col("samples") + 1),
+            "failed",
+            id = "a-changed-count"
+        ),
+        param(
+            DataFrame.clone,
+            lambda rows: rows.slice(1),
+            "failed",
+            id = "a-missing-row"
+        ),
+        param(
+            DataFrame.clone,
+            lambda rows: concat(
+                [rows, rows.head(1).with_columns(lit("added").alias("bin"))]
+            ),
+            "failed",
+            id = "an-added-row"
+        ),
+        param(
+            DataFrame.clone,
+            lambda rows: rows.with_columns(col("bin") + " changed"),
+            "failed",
+            id = "changed-text"
+        ),
+        param(
+            DataFrame.clone,
+            lambda rows: rows.with_columns(col("mad") * float("nan")),
+            "failed",
+            id = "nan-against-a-number"
+        ),
+        param(
+            lambda rows: rows.with_columns(col("mad") * 0.0),
+            lambda rows: rows.with_columns(col("mad") * -1.0),
+            "exact",
+            id = "negative-zero-against-zero"
+        ),
+        param(DataFrame.clone, DataFrame.reverse, "exact", id="reordered-rows")
     ]
 )
 @mark.usefixtures("data")
 def test_one_rebuilt_measurement_reads_alike_in_a_replay_and_a_release_proof(
     capsys      : CaptureFixture[str],
-    column      : str,
-    delta       : float,
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
+    rebuild     : Callable[[DataFrame], DataFrame],
+    ship        : Callable[[DataFrame], DataFrame],
     tmp_path    : Path,
     verdict     : str
 ):
@@ -449,10 +497,10 @@ def test_one_rebuilt_measurement_reads_alike_in_a_replay_and_a_release_proof(
     proof reach the same verdict on the same rebuilt tables, and that the
     proof keeps the lines of the exact check beside it.
     """
-    shipped = Findings.shipped()
-    live    = shipped.model_copy(
-        update = {"spreads": shipped.spreads.with_columns(col(column) + delta)}
-    )
+    packaged = Findings.shipped()
+    shipped  = packaged.model_copy(update={"spreads": ship(packaged.spreads)})
+    live     = shipped.model_copy(update={"spreads": rebuild(shipped.spreads)})
+    monkeypatch.setattr(Findings, "shipped", classmethod(lambda cls: shipped))
     replayed = Replay(checking=True, only=ReplayScope.DATA, tag=None)
     replayed.directory.mkdir(parents=True)
     replayed.rebuilt.mkdir(parents=True)
@@ -498,10 +546,13 @@ def test_one_rebuilt_measurement_reads_alike_in_a_replay_and_a_release_proof(
         fp.register(["mise", "run", f"site:replay:{step}"])
 
     failed = verdict == "failed"
+    said   = {
+        "exact"     : "passed every check",
+        "failed"    : "failed: measure",
+        "numerical" : "passed within numerical limits"
+    }
     assert replay(None, check=True, only=ReplayScope.DATA) == int(failed)
-    assert (
-        "failed: measure" if failed else "passed within numerical limits"
-    ) in capsys.readouterr().out
+    assert said[verdict] in capsys.readouterr().out
 
     replayed.compare()
     report   = loads(replayed.found.read_bytes())
@@ -547,7 +598,7 @@ def test_one_rebuilt_measurement_reads_alike_in_a_replay_and_a_release_proof(
 
     assert proved.verification.model_dump(mode="json") == reported
     assert proved.passed is not failed
-    assert proved.verification.exact_exit == 1
+    assert proved.verification.exact_exit == int(verdict != "exact")
     assert proved.lines[:len(shipped.drift(live))] == shipped.drift(live)
 
 

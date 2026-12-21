@@ -13,9 +13,11 @@ from datetime             import UTC, datetime
 from json                 import loads
 from packaging.version    import Version
 from pathlib              import Path
-from pytest               import MonkeyPatch, mark
+from polars               import col
+from pytest               import MonkeyPatch, mark, param
 from subprocess           import CalledProcessError, CompletedProcess
 
+from tidemark.analysis.matchup.findings  import Findings
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci        import Access, OciLayout, OciPuller, SnapshotManifest
 from tidemark.sources.storage.releases   import Milestone, Pack, Packed, Tar
@@ -305,6 +307,69 @@ def _setup_env(
     packed = Packed(fingerprints={})
     packed.write(packs_dir, tar)
     return checkout, layout, snapshot, packs_dir, {tar: packed}
+
+
+@mark.parametrize(
+    ("delta", "replayed", "noted"),
+    [
+        param(5e-7, True, True, id="within-the-limit"),
+        param(5e-7, False, True, id="within-the-limit-beside-a-failed-replay"),
+        param(0.0, True, False, id="exact")
+    ]
+)
+def test_release_names_the_lines_of_a_table_that_passed_within_its_limits(
+    delta    : float,
+    noted    : bool,
+    replayed : bool,
+    tmp_path : Path
+):
+    """
+    Asserts that a release names each line a rebuilt table drifts by where
+    the drift stays within the numerical limits, on the run that proves it
+    and on the rerun, and says nothing of an exact rebuild.
+    """
+    checkout, layout, snapshot, packs_dir, records = _setup_env(tmp_path)
+    shipped = Findings.shipped()
+    live    = shipped.model_copy(
+        update = {"spreads": shipped.spreads.with_columns(col("mad") + delta)}
+    )
+    command  = "tidemark measure --check (unified)"
+    workflow = ReleaseWorkflow(
+        cache_root     = tmp_path / "cache",
+        checkout       = checkout,
+        hub            = WorkflowHub(),
+        journal_path   = tmp_path / "journal.json",
+        layout         = layout,
+        now_factory    = lambda: NOW,
+        options        = ReleaseOptions(dry_run=True),
+        packed_records = records,
+        packs_dir      = packs_dir,
+        prover         = lambda co, *, checked_keys, shell: (
+            [Check.verified(command, [(shipped, live)])],
+            [],
+            []
+        ),
+        puller        = StubPuller(layout, snapshot),
+        replay_runner = lambda co, sh, staging: Check(
+            command = "replay",
+            lines   = [],
+            passed  = replayed
+        ),
+        shell    = WorkflowShell(checkout),
+        snapshot = snapshot
+    )
+    note = "\n".join(
+        (f"{command} passed within numerical limits:", *shipped.drift(live))
+    )
+    assert ("\nspreads holds " in note) is noted
+
+    for result in (workflow.run(), workflow.run()):
+        assert result.exit_code is (
+            ExitCode.WAITING if replayed else ExitCode.BLOCKED
+        )
+        assert [line for line in result.messages if "numerical" in line] == (
+            [note] if noted else []
+        )
 
 
 @mark.parametrize("version", ["2.0.1", "2.1", "3.0"])

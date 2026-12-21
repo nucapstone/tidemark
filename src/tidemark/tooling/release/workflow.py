@@ -624,6 +624,14 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             staged_path       = staged_path,
             staging           = staging_dir
         )
+        messages.extend(
+            "\n".join(
+                (f"{check.command} passed within numerical limits:", *check.lines)
+            )
+            for check in proof_result.checks
+            if check.verification          is not None
+            and check.verification.verdict     == "numerical"
+        )
         if not proof_result.passed:
             messages.extend(proof_result.errors)
             return ReleaseResult(
