@@ -1647,7 +1647,7 @@ class SnapshotManifest(
         target.parent.mkdir(exist_ok=True, parents=True)
         prior = DataPins.parse(target.read_bytes()) if target.is_file() else None
         pins  = DataPins(
-            archive    = prior.archive if prior else {},
+            archive    = prior.archive if prior else frozendict(),
             digest     = self.digest,
             parts      = f"sha256:{self.parts_sha256}",
             repository = f"{self.registry}/{self.repository}"
@@ -1723,7 +1723,7 @@ class DataPins(BaseModel, frozen=True, extra="forbid"):
     Compact packaged pins. Reading pins alone never contacts the registry.
     """
 
-    archive    : dict[str, ArchivedSnapshot] = Field(default_factory=dict)
+    archive    : frozendict[str, ArchivedSnapshot] = frozendict()
     digest     : str = Field(pattern=SHA256_DIGEST_PATTERN)
     parts      : str = Field(pattern=SHA256_DIGEST_PATTERN)
     repository : str = Field(pattern=r"^[a-z0-9.-]+/[a-z0-9._-]+/[a-z0-9._-]+$")
