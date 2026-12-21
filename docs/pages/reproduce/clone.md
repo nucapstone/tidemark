@@ -38,6 +38,7 @@ Each version in the table below is written from `[tools]` in `.mise/config.toml`
 | `gh` | `2.104.0` | The GitHub CLI the `gha` tasks and `lock:lift` call, from a laptop and in the jobs running `gha:cut` and `gha:prune` |
 | `node` | `26.13.1` | The runtime VitePress, Vitest, and the site's other tools start on, pinned because each launcher under `node_modules/.bin` names `node` and Vitest needs 22.12 or newer |
 | `python` | `3.15.3` | The one interpreter, which uv uses because `[tool.uv]` in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never` |
+| `ripgrep` | `16.0.0` | The search tool that finds task scripts with dependencies and Vue components in the site |
 | `taplo` | `0.10.0` | The TOML validator `repo:style` runs |
 | `uv` | `0.13.13` | Environment, lockfile, and script runner, which `required-version` in `[tool.uv]` holds every machine to |
 | `zizmor` | `1.32.0` | The workflow auditor `gha:lint` runs over `.github/` |

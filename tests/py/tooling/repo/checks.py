@@ -728,7 +728,7 @@ def test_site_changes_run_repository_checks_once_and_skip_package_ci():
             "mise run py:cover", "mise run repo:audit", "mise run repo:style"
         }
     ) == [
-        ("mise run py:cover", ci, "aqua:jqlang/jq bun node python uv"),
+        ("mise run py:cover", ci, "aqua:jqlang/jq bun node python ripgrep uv"),
         ("mise run repo:audit", repo, "python uv"),
         ("mise run repo:style", repo, None)
     ]

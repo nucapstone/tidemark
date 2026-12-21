@@ -50,15 +50,16 @@ def test_hk_installs_only_where_available_and_keeps_both_caches_in_the_checkout(
     assert MISE["env"]["HK_PKL_CACHE_DIR"] == "{{config_root}}/.cache/pkl"
 
 
-def test_jq_is_pinned_and_locked_for_each_platform_the_lockfile_records():
+@mark.parametrize("tool", ["aqua:jqlang/jq", "ripgrep"])
+def test_each_lock_check_tool_is_pinned_and_locked_on_every_platform(tool: str):
     """
-    Pins that `.mise/config.toml` pins `jq` and that the lockfile records it
-    for every platform it records for `gh`.
+    Checks that each tool has its pinned version on every platform the
+    lockfile records for `gh`.
     """
     locked = Tree().parsed(".mise/mise.lock")["tools"]
 
-    assert "aqua:jqlang/jq" in MISE["tools"]
-    assert locked["aqua:jqlang/jq"][0].keys() == locked["gh"][0].keys()
+    assert locked[tool][0]["version"] == MISE["tools"][tool]
+    assert locked[tool][0].keys() == locked["gh"][0].keys()
 
 
 @mark.parametrize(
@@ -103,18 +104,16 @@ def test_only_the_venv_check_guards_itself_with_a_test_of_the_venv():
             id = "suite"
         ),
         param(
-            Tree().jobs[Path(".github/workflows/site.yml")]["build"].env["TOOLS"],
+            Tree().jobs[Path(".github/workflows/site.yml")]["check"].env["TOOLS"],
             id = "site"
         )
     ]
 )
-def test_each_row_whose_tests_or_provisioning_start_jq_installs_it(tools: str):
+def test_the_suite_and_site_jobs_install_jq_and_ripgrep(tools: str):
     """
-    Pins that the tool subset of the `🤿 Suite` row, whose `lock:check`
-    tests start `jq`, and of the `🌊 Site` rows, whose provisioning reads
-    `package.json` through it, names the pinned `jq`.
+    Checks the tools that the lock tests, site setup, and Vue scan use.
     """
-    assert "aqua:jqlang/jq" in tools.split()
+    assert {"aqua:jqlang/jq", "ripgrep"} <= set(tools.split())
 
 
 def test_the_prose_row_syncs_without_installing_the_project():

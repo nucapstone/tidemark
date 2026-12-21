@@ -48,7 +48,7 @@ jobs:
             command : mise run py:cover
             name    : 🤿 Suite
             report  : python-coverage
-            tools   : aqua:jqlang/jq bun node python uv
+            tools   : aqua:jqlang/jq bun node python ripgrep uv
           - command : mise run gha:lint
             name    : 🗝️ Workflows
             tools   : zizmor

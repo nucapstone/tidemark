@@ -201,6 +201,8 @@ Moving a pin to its newest release starts from `mise lift`, which prints every p
 
 On Linux and Apple silicon Macs, run `mise x -- hk check` to check formatting or `mise x -- hk install --mise` to enable the pre-commit hook. The installed hook runs through mise so Git uses the pinned hk executable and the checkout’s hk and Pkl caches even without shell activation. On Intel Macs, run `mise run repo:style` to check formatting without hk. TypeScript changes are measured from the merge base with `origin/main`, or from `HEAD` in a checkout without that remote branch.
 
+Locally, `mise run site:lint` runs `repo:style` before Oxlint and Stylelint. In CI, the `🖋️ Formatting` job runs `repo:style` separately so that each changed TypeScript file is checked once.
+
 Bun and uv reuse downloads across checkouts through their default caches. Frozen installs give each checkout its own `node_modules` and `.venv`. Each checkout also keeps its own Vitest module cache and site output. Playwright installs the pinned revision under `.cache/playwright/` by platform. Worktrees can link that directory to a shared store. A standalone clone uses the same path locally.
 
 `mise proof` checks the served pages on each run. The build runs again when a source changes, the commit advances, or a page goes missing. A CI job that downloads a built site sets `SITE_BUILT` to check its commit, file names, and file sizes before using it.
