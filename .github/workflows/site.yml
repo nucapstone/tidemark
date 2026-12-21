@@ -51,12 +51,16 @@ jobs:
 
       - &provision
         name : Provision the tools and caches the job reads
+        id   : provision
         uses : $/.github/actions/provision
         with : { caches: "${{ matrix.caches || !matrix.tools && env.CACHES || '' }}", tools: "${{ matrix.tools || env.TOOLS }}" }
 
       - &command
         name : ${{ matrix.command }}
-        env  : { COMMAND: "${{ matrix.command }}", REPORT: "${{ runner.temp }}/report.json" }
+        env  :
+          AGENT_BROWSER_EXECUTABLE_PATH : ${{ steps.provision.outputs.chrome }}
+          COMMAND                       : ${{ matrix.command }}
+          REPORT                        : ${{ runner.temp }}/report.json
         run  : mise run -c --report-file "$REPORT" ${COMMAND#mise run }
 
       - &report

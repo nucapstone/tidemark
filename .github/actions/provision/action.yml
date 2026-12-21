@@ -14,6 +14,11 @@ inputs:
     default     : ''
     description : A space-separated subset of the tools `.mise/config.toml` pins, or nothing to install them all. The mise action hashes the names into its cache key, so each subset is a cache entry of its own, which `🌊 Warm` saves.
 
+outputs:
+  chrome:
+    description : Path to the verified Chrome headless shell when Chromium was requested.
+    value       : ${{ steps.unpack.outputs.chrome }}
+
 runs:
   using: composite
 
@@ -126,6 +131,7 @@ runs:
         path : ${{ steps.chromium.outputs.path }}
 
     - name  : Verify and unpack Chrome for Testing
+      id    : unpack
       if    : ${{ steps.chromium.outputs.key != '' }}
       shell : bash
       env   :
@@ -139,7 +145,7 @@ runs:
         fi
         echo "$SHA256  $ARCHIVE" | sha256sum --check
         unzip -q "$ARCHIVE" -d "$RUNNER_TEMP"
-        echo "AGENT_BROWSER_EXECUTABLE_PATH=$RUNNER_TEMP/chrome-headless-shell-linux64/chrome-headless-shell" >> "$GITHUB_ENV"
+        echo "chrome=$RUNNER_TEMP/chrome-headless-shell-linux64/chrome-headless-shell" >> "$GITHUB_OUTPUT"
 
     - name  : Install Chrome's system dependencies
       if    : ${{ steps.chromium.outputs.key != '' && inputs.save != 'true' }}
