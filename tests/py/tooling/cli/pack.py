@@ -45,6 +45,7 @@ from tidemark.sources.storage.oci        import (
     OciPuller, Provenance, SnapshotManifest
 )
 from tidemark.sources.storage.releases import Pack, Packed, Release, Tar, WrittenTar
+from tidemark.sources.storage.shipped  import Worktrees
 from tidemark.sources.storage.store    import Fingerprint, Store
 from tidemark.sources.swot.aviso       import AvisoSubset
 from tidemark.sources.swot.origins     import Origins
@@ -977,9 +978,11 @@ def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store
     )
 
 
+@mark.parametrize("shared", [False, True])
 def test_packing_and_verification_lock_data_before_the_repository(
     filled      : Store,
-    monkeypatch : MonkeyPatch
+    monkeypatch : MonkeyPatch,
+    shared      : bool
 ):
     """
     Observe the data lock at the instant each command requests publication.
@@ -988,13 +991,23 @@ def test_packing_and_verification_lock_data_before_the_repository(
     from tidemark.sources.storage import atomic
     from tidemark.tooling.release.verify import prove_in_process
 
+    root = filled.root
+    if shared:
+        checkout = Store.repository()
+        trees    = Worktrees(paths=(checkout,), root=checkout)
+        monkeypatch.setattr(Worktrees, "read", classmethod(lambda cls, checkout: trees))
+        root = checkout / ".store" / "data"
+        root.parent.mkdir()
+        filled.root.rename(root)
+        filled.root.symlink_to(".store/data")
+
     locked = atomic.locked
     order  = []
 
     def observed(directory: Path) -> AbstractContextManager[None]:
 
         if directory == Store.repository():
-            order.append(filled.root in getattr(atomic.HELD, "directories", set()))
+            order.append(root in getattr(atomic.HELD, "directories", set()))
         return locked(directory)
 
     monkeypatch.setattr(atomic, "locked", observed)

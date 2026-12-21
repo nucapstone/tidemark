@@ -13,7 +13,7 @@ from packaging          import requirements
 from pathlib            import Path
 from re                 import findall, search
 from typing             import ClassVar
-from urllib.parse       import urljoin
+from urllib.parse       import urljoin, urlsplit
 
 from tidemark.site.citations.licenses  import Licensing
 from tidemark.site.citations.schemas   import Bibliography
@@ -536,7 +536,7 @@ class ParityCheck(Check):
             for home, repeat in rest
         ]
 
-    @property
+    @cached_property
     def shipped(self) -> list[str]:
         """
         Lists each file below the folders the wheel and the site ship from,
@@ -577,6 +577,30 @@ class ParityCheck(Check):
         strings that compare equal.
         """
         return match[1] if (match := search(pattern, text)) else message
+
+    def images(self) -> Iterator[Finding]:
+        """
+        Checks the README's Markdown images and HTML sources against the raw
+        addresses of files under `docs/assets/` on `main`. GitHub Packages
+        needs absolute addresses, and shields.io serves the badge values.
+        """
+        repository = urlsplit(self.tree.pyproject["project"]["urls"]["Repository"])
+        base       = f"https://raw.githubusercontent.com{repository.path}/main/"
+        assets     = {
+            base + file for file in self.shipped if file.startswith("docs/assets/")
+        }
+        sources = [
+            *findall(r"!\[[^\]]*\]\(([^)]*)\)", self.landing),
+            *findall(r"""\bsrc(?:set)?\s*=\s*["']([^"']*)["']""", self.landing)
+        ]
+        yield from self.listed(
+            {
+                source for source in sources
+                if not source.startswith("https://img.shields.io/")
+            } - assets,
+            "README images without a raw address for a file under docs/assets/",
+            file = Path(self.readme)
+        )
 
     @staticmethod
     def major_minor(value: str) -> str:
@@ -620,9 +644,10 @@ class ParityCheck(Check):
 
     def scan(self) -> Iterator[Finding]:
         """
-        Names each pair whose two sides differ, after each specifier
-        `ranges` finds too loose and before what `undeclared` names.
+        Names each broken image address, loose specifier, and pair whose two
+        sides differ, before what `undeclared` names.
         """
+        yield from self.images()
         yield from self.ranges()
         for pair in self.pairs:
             yield from pair.findings

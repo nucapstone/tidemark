@@ -5,10 +5,12 @@ changed inputs.
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime           import UTC, datetime, timedelta, timezone
+from fcntl              import LOCK_EX, LOCK_NB, flock
 from hashlib            import sha256
+from os                 import O_DIRECTORY, O_RDONLY, close, open as os_open
 from pathlib            import Path
 from pytest             import MonkeyPatch, mark, raises
-from subprocess         import PIPE, Popen
+from subprocess         import PIPE, Popen, run
 from sys                import executable
 from threading          import Barrier
 from typing             import IO
@@ -33,6 +35,48 @@ from tidemark.tooling.cli.clean              import clean
 from tidemark.tooling.repo import replays
 
 pytestmark = mark.reads()
+
+
+@mark.parametrize(
+    ("link", "target"),
+    [
+        ("data", "outside"),
+        ("data", "other/.store/data"),
+        ("other/data", ".store/data"),
+        ("packs", ".store/data")
+    ]
+)
+def test_locks_refuse_unverified_links(data: Store, link: str, target: str):
+    """
+    Both the link and its destination must belong to this checkout.
+    """
+    root   = Store.repository() / link
+    folder = Store.repository() / target
+    folder.parent.mkdir(exist_ok=True, parents=True)
+    data.root.rename(folder)
+    root.parent.mkdir(exist_ok=True, parents=True)
+    root.symlink_to(folder)
+
+    with raises(OSError), atomic.locked(root):
+        pass
+
+
+@mark.parametrize("link", [".store", ".store/data"])
+def test_locks_refuse_a_redirected_store(data: Store, link: str):
+    """
+    Neither component of the expected destination may point elsewhere.
+    """
+    project = Store.repository()
+    outside = project / "other" / ".store" / "data"
+    outside.parent.mkdir(parents=True)
+    data.root.rename(outside)
+    redirect = project / link
+    redirect.parent.mkdir(exist_ok=True)
+    redirect.symlink_to(project / "other" / link)
+    data.root.symlink_to(".store/data")
+    assert data.root.samefile(outside)
+    with raises(OSError), atomic.locked(data.root):
+        pass
 
 
 @mark.parametrize("entry", ["cli", "store"])
@@ -797,6 +841,60 @@ def test_same_size_blob_repair(tmp_path: Path):
     assert blob.read_bytes() == b"fake"
     layout.put_file(source, verified_digest=digest)
     assert blob.read_bytes() == b"good"
+
+
+def test_shared_data_can_be_locked_but_never_cleaned(
+    clone       : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    A worktree holds the shared inode exclusively, even through a relative
+    link. Neither the link nor the real directory authorizes cleanup.
+    """
+    project  = clone.repository()
+    checkout = project / "worktrees" / "main"
+    run(
+        ["git", "worktree", "add", "--quiet", "--detach", checkout],
+        check = True,
+        cwd   = project
+    )
+    monkeypatch.setattr(Store, "repository", classmethod(lambda cls: checkout))
+    shared = project / ".store" / "data"
+    shared.mkdir(parents=True)
+    linked = Store()
+    linked.root.symlink_to("../../.store/data")
+
+    descriptor = os_open(shared, O_RDONLY | O_DIRECTORY)
+    try:
+        with atomic.locked(linked.root), raises(BlockingIOError):
+            flock(descriptor, LOCK_EX | LOCK_NB)
+        flock(descriptor, LOCK_EX | LOCK_NB)
+    finally:
+        close(descriptor)
+
+    with raises(ValueError, match="linked"):
+        linked.clean(yes=True)
+    with raises(ValueError, match="substituted"):
+        Store(root=shared).clean(yes=True)
+
+
+def test_shared_data_replaced_while_locking(data: Store, monkeypatch: MonkeyPatch):
+    """
+    A lock on the previous directory cannot protect its replacement.
+    """
+    shared = Store.repository() / ".store" / "data"
+    shared.parent.mkdir()
+    data.root.rename(shared)
+    data.root.symlink_to(".store/data")
+
+    def replace(descriptor: int, operation: int):
+        flock(descriptor, operation)
+        shared.rename(shared.with_name("previous"))
+        shared.mkdir()
+
+    monkeypatch.setattr(atomic, "flock", replace)
+    with raises(PermissionError, match="changed"), atomic.locked(data.root):
+        pass
 
 
 def test_stopped_tape_and_table_commit_restores_both(

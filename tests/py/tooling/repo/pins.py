@@ -591,6 +591,32 @@ def test_a_file_or_an_asset_the_declaration_leaves_out_is_named(
     assert altered.message in altered.reported(audited)
 
 
+@mark.parametrize(
+    ("pattern", "replacement"),
+    [
+        param(r"badges/docs\.svg", "badges/missing.svg", id="markdown"),
+        param(r"main/docs/assets/reel\.gif", "other/docs/assets/reel.gif", id="branch"),
+        param(r"seals/dark\.svg", "seals/missing.svg", id="srcset"),
+        param(
+            r'https://[^"]+/docs/assets/identity/title\.svg',
+            "../docs/assets/identity/title.svg",
+            id = "relative"
+        )
+    ]
+)
+def test_the_readme_names_a_raw_address_for_each_image_in_the_checkout(
+    audited     : Copy,
+    pattern     : str,
+    replacement : str
+):
+    """
+    Asserts that the audit names a relative image, one on another branch,
+    and a missing image in a Markdown badge or an HTML source.
+    """
+    audited.drift(".github/README.md", pattern, replacement)
+    assert replacement in audited.scanned(ParityCheck)
+
+
 def test_a_pattern_matching_nothing_reads_as_its_message():
     """
     Asserts that a pattern matching nothing reads back the message it was

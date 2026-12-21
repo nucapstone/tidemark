@@ -1,14 +1,14 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
 import { expect, it } from 'vitest'
 
-import { projectFacts }       from '../../../../docs/.vitepress/lib/shared/site/manifest.ts'
-import { pagesDir }           from '../../../../docs/.vitepress/lib/shared/site/paths.ts'
-import { SECTIONS }           from '../../../../docs/.vitepress/lib/shared/site/registries.ts'
-import * as routes            from '../../../../docs/.vitepress/lib/shared/site/routes.ts'
-import { README, markdownOf } from '../../common/site/pages.ts'
-import { SIDEBAR }            from '../../common/site/sidebar.ts'
+import { projectFacts } from '../../../../docs/.vitepress/lib/shared/site/manifest.ts'
+import { pagesDir } from '../../../../docs/.vitepress/lib/shared/site/paths.ts'
+import { SECTIONS } from '../../../../docs/.vitepress/lib/shared/site/registries.ts'
+import * as routes from '../../../../docs/.vitepress/lib/shared/site/routes.ts'
+import { RAW, README, markdownOf } from '../../common/site/pages.ts'
+import { SIDEBAR } from '../../common/site/sidebar.ts'
 
 const { homepage } = projectFacts(import.meta.url)
 
@@ -36,15 +36,21 @@ it.each(SECTIONS)('titles the $slug overview with the name $label, which the nav
  * the title the navigation shows.
  */
 const LISTED = SECTIONS.flatMap(({ label, slug }) =>
-  routes.pagesOf(SIDEBAR, slug).toSpliced(0, 0, { link: routes.sectionRoute(slug), title: label }))
+  routes.pagesOf(SIDEBAR, slug).toSpliced(0, 0, { link: routes.sectionRoute(slug), title: label })
+)
 
 it.each([
   { link: '/background/network', pane: 'understand' },
   { link: '/data/', pane: 'check' },
   { link: '/reproduce/clone', pane: 'run' }
-])('opens $link from the $pane pane of Where to Start, and names it by its title in the bullet beneath', ({ link, pane }) => {
-  const { title } = LISTED.find(page => page.link === link)!
-  const address   = new URL(link, homepage).href
-  expect([README.includes(`<a href="${address}"><img src="../docs/assets/start/${pane}.svg"`),
-    README.includes(`- **[${title.replaceAll('’', "'")}](${address})** `)]).toStrictEqual([true, true])
-})
+])(
+  'opens $link from the $pane pane of Where to Start, and names it by its title in the bullet beneath',
+  ({ link, pane }) => {
+    const { title } = LISTED.find(page => page.link === link)!
+    const address = new URL(link, homepage).href
+    expect([
+      README.includes(`<a href="${address}"><img src="${RAW}docs/assets/start/${pane}.svg"`),
+      README.includes(`- **[${title.replaceAll('’', "'")}](${address})** `)
+    ]).toStrictEqual([true, true])
+  }
+)

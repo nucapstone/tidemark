@@ -9,13 +9,17 @@ from contextvars     import ContextVar
 from ctypes          import CDLL, get_errno
 from fcntl           import LOCK_EX, flock
 from json            import dumps, loads
-from os              import O_DIRECTORY, O_NOFOLLOW, O_RDONLY, close, fsencode, fsync, open as os_open, stat_result
-from os              import strerror
+from os              import O_DIRECTORY, O_NOFOLLOW, O_RDONLY, close, fsencode, fstat, fsync, open as os_open
+from os              import stat_result, strerror
+from os.path         import samestat
 from pathlib         import Path
 from shutil          import copytree, rmtree
 from sys             import platform
 from tempfile        import NamedTemporaryFile, TemporaryDirectory, mkdtemp
 from threading       import local
+
+from tidemark.sources.storage.shipped import Worktrees
+from tidemark.sources.storage.store   import Store
 
 type Stage = Callable[[Path], Path]
 
@@ -28,14 +32,25 @@ def locked(directory: Path) -> Iterator[None]:
     """
     Hold the directory inode, including while files inside it are replaced.
     """
+    target      = lock_target(directory)
     directories = getattr(HELD, "directories", set())
-    if directory in directories:
+    if target in directories:
         yield
         return
-    descriptor = os_open(directory, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+    flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW
+    if target == directory:
+        descriptor = os_open(directory, flags)
+    else:
+        parent = os_open(target.parent, flags)
+        try:
+            descriptor = os_open(target.name, flags, dir_fd=parent)
+        finally:
+            close(parent)
     try:
         flock(descriptor, LOCK_EX)
-        HELD.directories = directories | {directory}
+        if target != directory and not samestat(directory.stat(), fstat(descriptor)):
+            raise PermissionError(f"Data root changed while locking {directory}")
+        HELD.directories = directories | {target}
         yield
     finally:
         HELD.directories = directories
@@ -65,6 +80,26 @@ def inventory(directory: Path) -> dict[Path, tuple[int, ...]]:
     if not directory.exists(follow_symlinks=False):
         return {}
     return {path: version(path.lstat()) for path in (directory, *directory.rglob("*"))}
+
+
+def lock_target(directory: Path) -> Path:
+    """
+    Only the installed worktree's data link may name the clone's shared
+    directory. Keep the expected path literal so a redirected store fails.
+    """
+    if directory.name != "data" or not directory.is_symlink():
+        return directory
+
+    checkout = Store.repository()
+    trees    = Worktrees.read(checkout)
+    shared   = trees.root / ".store" / "data"
+    if (
+        directory       != checkout / "data"
+        or checkout not in trees.paths
+        or directory.resolve(strict=True) != shared
+    ):
+        raise PermissionError(f"Refusing linked data root {directory}")
+    return shared
 
 
 def publish(live: Path, staged: Path):
@@ -187,8 +222,6 @@ def published() -> Iterator[Path]:
     Serialize readers with commits across the checkout's tables, manifests,
     and recordings. Repair an interrupted commit before exposing any file.
     """
-    from tidemark.sources.storage.store import Store
-
     journal = Store.cache("publications") / "pending.json"
     with locked(Store.repository()):
         recover(journal)

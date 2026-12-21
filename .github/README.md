@@ -1,9 +1,9 @@
 <div align="center">
-<img src="../docs/assets/identity/title.svg" alt="tidemark" width="640">
+<img src="https://raw.githubusercontent.com/nucapstone/tidemark/main/docs/assets/identity/title.svg" alt="tidemark" width="640">
 
-[![Python](../docs/assets/badges/python.svg)![3.15+](https://img.shields.io/badge/3.15+-5069ad?style=for-the-badge)](https://www.python.org/)
-[![Coverage](../docs/assets/badges/coverage.svg)![percent](https://img.shields.io/badge/dynamic/json?url=https://tidemark.fyi/coverage.json&query=%24&suffix=%25&style=for-the-badge&label=&color=5069ad)](https://github.com/nucapstone/tidemark/actions/workflows/pages.yml?query=branch%3Amain)
-[![Docs](../docs/assets/badges/docs.svg)![Docs](https://img.shields.io/badge/Docs-5069ad?style=for-the-badge)](https://tidemark.fyi/)
+[![Python](https://raw.githubusercontent.com/nucapstone/tidemark/main/docs/assets/badges/python.svg)![3.15+](https://img.shields.io/badge/3.15+-5069ad?style=for-the-badge)](https://www.python.org/)
+[![Coverage](https://raw.githubusercontent.com/nucapstone/tidemark/main/docs/assets/badges/coverage.svg)![percent](https://img.shields.io/badge/dynamic/json?url=https://tidemark.fyi/coverage.json&query=%24&suffix=%25&style=for-the-badge&label=&color=5069ad)](https://github.com/nucapstone/tidemark/actions/workflows/pages.yml?query=branch%3Amain)
+[![Docs](https://raw.githubusercontent.com/nucapstone/tidemark/main/docs/assets/badges/docs.svg)![Docs](https://img.shields.io/badge/Docs-5069ad?style=for-the-badge)](https://tidemark.fyi/)
 
 </div>
 
@@ -13,7 +13,7 @@
 
 ***Tidemark*** checks the sea surface heights the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) satellite measures along the Maine coast against the water surface elevations the coast's tide gauges record. The NOAA stations and the USGS gauges are its anchors, since an agency has already established the vertical reference of each. A low-cost gauge in the network the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate measures only the distance from its sensor down to the water, so its readings become elevations once a survey has set the sensor's own. *Tidemark* estimates that elevation for each low-cost gauge from the passes over it, judges each estimate against the gauge's own survey wherever it has one, and tests whether enough passes settle on an answer inside the **five centimeters** of vertical uncertainty the network's survey protocol is designed to stay under[^baranes2026]. **[Background](https://tidemark.fyi/background/)** sets out the rest.
 
-<img src="../docs/assets/reel.gif" alt="Every gauge on the Maine coast, ringed once for each pass whose swath covers it, beneath the satellite flying along the cycle’s days, each pass’s two half swaths unrolled along the track as light over the water alone, over tinted steps of depth and height, a line running from each pass’s pin to each gauge it covers and going on to draw that gauge’s ring, each pin hollow until the satellite reaches its pass" width="100%">
+<img src="https://raw.githubusercontent.com/nucapstone/tidemark/main/docs/assets/reel.gif" alt="Every gauge on the Maine coast, ringed once for each pass whose swath covers it, beneath the satellite flying along the cycle’s days, each pass’s two half swaths unrolled along the track as light over the water alone, over tinted steps of depth and height, a line running from each pass’s pin to each gauge it covers and going on to draw that gauge’s ring, each pin hollow until the satellite reaches its pass" width="100%">
 
 ---
 
@@ -26,9 +26,9 @@ curl -fsSL https://tidemark.fyi/start | sh
 ```
 
 <div align="center">
-<a href="https://tidemark.fyi/background/network"><img src="../docs/assets/start/understand.svg" alt="Understand" width="260"></a>
-<a href="https://tidemark.fyi/data/"><img src="../docs/assets/start/check.svg" alt="Check" width="260"></a>
-<a href="https://tidemark.fyi/reproduce/clone"><img src="../docs/assets/start/run.svg" alt="Run" width="260"></a>
+<a href="https://tidemark.fyi/background/network"><img src="https://raw.githubusercontent.com/nucapstone/tidemark/main/docs/assets/start/understand.svg" alt="Understand" width="260"></a>
+<a href="https://tidemark.fyi/data/"><img src="https://raw.githubusercontent.com/nucapstone/tidemark/main/docs/assets/start/check.svg" alt="Check" width="260"></a>
+<a href="https://tidemark.fyi/reproduce/clone"><img src="https://raw.githubusercontent.com/nucapstone/tidemark/main/docs/assets/start/run.svg" alt="Run" width="260"></a>
 </div>
 
 - **[The Unsurveyed Gauge](https://tidemark.fyi/background/network)** shows how far Maine's flood forecasts reach, how a survey sets a gauge's sensor elevation, and how a height from orbit could stand in for it.
@@ -57,8 +57,8 @@ The licenses are MIT, OFL-1.1, [ODbL-1.0](https://opendatacommons.org/licenses/o
 
 <div align="center">
 <a href="https://tidemark.fyi/data/#credits"><picture>
-<source media="(prefers-color-scheme: dark)" srcset="../docs/assets/seals/dark.svg">
-<img src="../docs/assets/seals/light.svg" alt="The seals crediting AVISO, OpenStreetMap, GMRT, and Statistics Canada, each naming its creators and year over the top and its license along the bottom" width="608">
+<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/nucapstone/tidemark/main/docs/assets/seals/dark.svg">
+<img src="https://raw.githubusercontent.com/nucapstone/tidemark/main/docs/assets/seals/light.svg" alt="The seals crediting AVISO, OpenStreetMap, GMRT, and Statistics Canada, each naming its creators and year over the top and its license along the bottom" width="608">
 </picture></a>
 </div>
 
