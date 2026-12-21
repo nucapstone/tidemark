@@ -33,9 +33,8 @@ export type Listing = (manifestPath: string) => string
 export type Themed = DefaultTheme.Config & { provenance: Provenance; replayable: Replayable[] }
 
 /**
- * Each published release whose replay fails `data:compare --check` and
- * `data:measure --check` at its own tag, since its tars hold readings a source
- * revised after the tag pinned them, which no reader is offered.
+ * Each published release the replay picker leaves out, since no clean replay of
+ * it has passed on both macOS and Linux.
  */
 export const FAILING: ReadonlySet<string> = new Set(['1.3.0'])
 
