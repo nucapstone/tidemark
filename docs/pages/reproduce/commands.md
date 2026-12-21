@@ -727,7 +727,7 @@ Ahead of packing, it adds `coastline_distance`, the distance to the OpenStreetMa
 
 Beside each tar it writes the record of what the tar was packed from, such as `coops.json`, recording the fingerprint of its files beside its compressed and uncompressed byte sizes and SHA-256 digest. A tar whose record matches on the next pack and whose SHA-256 verifies is kept as it stands without decompressing, and dirty tars are written in parallel across CPU cores.
 
-Once every tar is written, it ingests each blob sealed read-only at `0o444` into `.cache/oci/` (or `ORAS_CACHE`), assembles the deterministic pre-commit OCI Image Index offline in canonical JSON (without invoking `gh` or `oras`), and writes `snapshot.json` beside `parts.json`. Under `--hold`, held packs are skipped and their layer descriptors from the prior `snapshot.json` are carried forward into the recomputed canonical index.
+Once every tar is written, it ingests each blob sealed read-only at `0o444` into `.cache/oci/` (or `ORAS_CACHE`), assembles the deterministic pre-commit OCI image manifest offline in canonical JSON (without invoking `gh` or `oras`), and writes `data.toml` beside `parts.json`. Under `--hold`, held packs are skipped and their layer descriptors from the prior manifest are carried forward into the new OCI manifest.
 
 Under `--release`, it packs nothing under `data/packs/`, and instead writes the Level 3 tar that release carries into `.cache/repacked/<tag>/` as a tar of parts holding those additions, measured from the coastline `data/coast/` holds, keeping that tar's manifest and every variable, so the tag's own code reads the new tar's parts as it read the old tar's.
 
@@ -737,8 +737,8 @@ tidemark pack [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Packs nothing, and compares the SHA-256 `snapshot.json` records for `parts.json` with the digest of the `parts.json` the package ships, printing a failure line and exiting 1 where they differ or the package ships no `snapshot.json`, and printing nothing otherwise. It reads no data and no release* |
-| `--hold` | One of `catalog`, `coast`, `coops`, `coops-predictions`, `erddap`, `geoid`, `gnss`, `swot-expert`, `swot-l3-unsmoothed`, `swot-unsmoothed`, `usgs` | Default `()` | *Pack to carry forward unchanged from the prior `snapshot.json`, repeatable when a partial update holds packs whose fetches failed* |
+| `--check` | No value | Off | *Packs nothing, and compares the SHA-256 `data.toml` records for `parts.json` with the digest of the `parts.json` the package ships, printing a failure line and exiting 1 where they differ or the package ships no `data.toml`, and printing nothing otherwise. It reads no data and no release* |
+| `--hold` | One of `catalog`, `coast`, `coops`, `coops-predictions`, `erddap`, `geoid`, `gnss`, `swot-expert`, `swot-l3-unsmoothed`, `swot-unsmoothed`, `usgs` | Default `()` | *Pack to carry forward unchanged from the prior manifest, repeatable when a partial update holds packs whose fetches failed* |
 | `--release` | Text | Optional | *The release whose Level 3 tar to write again, by its tag or by a day written as `2026-10-29`* |
 
 Pack every source's files into `data/packs/` and assemble `.cache/oci/`:
@@ -753,7 +753,7 @@ Write the Level 3 tar release 1.1.0 carries as a modified product:
 mise run data:pack -- --release 1.1.0
 ```
 
-Check that `snapshot.json` pins the snapshot packed beside `parts.json`:
+Check that `data.toml` pins the snapshot packed beside `parts.json`:
 
 ```bash
 mise run data:pack -- --check
@@ -1048,7 +1048,7 @@ Updates the data and the tables the package ships for the open issue `--issue` n
 1. Confirms that the issue is open and that the run starts in its worktree, a folder named for its branch with the slash as a hyphen, such as `worktrees/455-update-issue-worktree` for the branch `455/update-issue-worktree` that `gh issue develop` links to it or the open pull request closing it comes from, then the Earthdata, AVISO+, and USGS logins, the last two optional, and that the checkout holds nothing uncommitted
 2. Runs every fetch, every one at once but the two SWOT fetches, which run after them one at a time, leaving the rest to finish where one fails
 3. Checks each record of shipped tables against the store in turn, the station catalog first, as `mise run data:catalog -- --check` and the same check of `data:schedule`, `data:compare`, and `data:measure` check them, and rebuilds each record whose check fails, leaving as shipped each record reading a tar a failed fetch fills
-4. Packs again each tar whose files changed and pins every layer a snapshot spans in `snapshot.json` through `mise run data:pack`, passing `--hold` for each tar a failed fetch fills so its prior layer descriptors carry forward into a valid spliced OCI index, and stops where any other tar it pins packed a part under a SHA-256 other than the one `parts.json` records, naming each such part and the rebuild recording it again
+4. Packs again each tar whose files changed and pins every layer a snapshot spans in `data.toml` through `mise run data:pack`, passing `--hold` for each tar a failed fetch fills so its prior layer descriptors carry forward into a new OCI manifest, and stops where any other tar it pins packed a part under a SHA-256 other than the one `parts.json` records, naming each such part and the rebuild recording it again
 5. Where a record was rebuilt, renders the page regions through `mise run docs:render` and runs the tests the changed tables reach through `mise run py:affected` and `mise run site:affected`, recording again the values the tests marked `data` pin where any test fails
 6. Commits the files that changed on the issue's branch and pushes it, commenting on the open pull request closing the issue, or opening a draft one titled `[<issue>] <title>` that closes it, with its labels and its milestone, where no CI runs until it is marked ready
 

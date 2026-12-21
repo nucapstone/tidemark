@@ -1,9 +1,5 @@
 """
-Assembles and reads deterministic OCI Image Layouts for Tidemark data
-snapshots, pinning each release's pre-commit data digest and layer metadata
-in `snapshot.json` and pulling layers anonymously over OCI Distribution v2
-through `requests.Session` into the shared `.cache/oci/` (or `ORAS_CACHE`)
-store without invoking `oras` during `pack`, `fetch`, or `replay`.
+Build and verify OCI 1.1 image manifests pinned by the packaged data.toml.
 """
 
 from collections.abc     import Callable, Collection, Iterable, Iterator, Mapping, Sequence
@@ -28,38 +24,44 @@ from rich.progress      import (
     BarColumn, DownloadColumn, Progress, TextColumn, TimeRemainingColumn,
     TransferSpeedColumn
 )
-from shutil     import copyfile
-from subprocess import run
-from tarfile    import ReadError, TarInfo, data_filter, open as opened
-from tempfile   import TemporaryDirectory, mkstemp
-from tenacity   import Retrying, retry_if_exception, stop_after_attempt, stop_any
-from threading  import Lock
-from time       import monotonic
-from typing     import Annotated, ClassVar, Literal, Self
+from shutil    import copyfile
+from tarfile   import ReadError, TarInfo, data_filter, open as opened
+from tempfile  import TemporaryDirectory, mkstemp
+from tenacity  import Retrying, retry_if_exception, stop_after_attempt, stop_any
+from threading import Lock
+from time      import monotonic
+from tomlkit   import dumps as format_toml
+from tomllib   import loads as parse_toml
+from typing    import Annotated, ClassVar, Self
 
-from tidemark.site.docs.outputs          import Document
 from tidemark.sources.services.pacing    import Deadline, Pace
 from tidemark.sources.services.schemas   import Fetched, causes
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.shipped    import Shipped, Worktrees
 from tidemark.sources.storage.store      import Fingerprint, Store
 
-CHUNK_SIZE                 = 1024 * 1024
-DEFAULT_REGISTRY           = "ghcr.io"
-DEFAULT_REPOSITORY         = "nucapstone/tidemark-data"
-IMAGE_INDEX_MEDIA_TYPE     = "application/vnd.oci.image.index.v1+json"
-IMAGE_MANIFEST_MEDIA_TYPE  = "application/vnd.oci.image.manifest.v1+json"
-NOTICE_LAYER_MEDIA_TYPE    = "application/vnd.tidemark.notice.v1+markdown"
-OCI_LAYOUT_VERSION         = "1.0.0"
-PACK_ARTIFACT_TYPE         = "application/vnd.tidemark.pack.v1"
-PACK_LAYER_MEDIA_TYPE      = "application/vnd.tidemark.pack.v1.tar+zstd"
-PARTS_LAYER_MEDIA_TYPE     = "application/vnd.tidemark.parts.v1+json"
-SNAPSHOT_CONFIG_MEDIA_TYPE = "application/vnd.tidemark.snapshot.config.v1+json"
-SOURCE_URL                 = "https://github.com/nucapstone/tidemark"
-COPY_FALLBACK_ERRNOS       = frozenset({EACCES, ENOTSUP, EPERM, EXDEV})
-RETRY_STATUSES             = frozenset({429, 500, 502, 503, 504})
-SHA256_DIGEST_PATTERN      = r"^sha256:[0-9a-f]{64}$"
-SHA256_HEX_PATTERN         = r"^[0-9a-f]{64}$"
+CHUNK_SIZE                = 1024 * 1024
+DATA_ARTIFACT_TYPE        = "application/vnd.tidemark.data.v1"
+DEFAULT_REGISTRY          = "ghcr.io"
+DEFAULT_REPOSITORY        = "nucapstone/tidemark-data"
+IMAGE_INDEX_MEDIA_TYPE    = "application/vnd.oci.image.index.v1+json"
+IMAGE_MANIFEST_MEDIA_TYPE = "application/vnd.oci.image.manifest.v1+json"
+NOTICE_LAYER_MEDIA_TYPE   = "application/vnd.tidemark.notice.v1+markdown"
+OCI_LAYOUT_VERSION        = "1.0.0"
+PACK_LAYER_MEDIA_TYPE     = "application/vnd.tidemark.pack.v1.tar+zstd"
+PARTS_LAYER_MEDIA_TYPE    = "application/vnd.tidemark.parts.v1+json"
+EMPTY_CONFIG              = {
+    "digest"    : f"sha256:{sha256(b'{}').hexdigest()}",
+    "mediaType" : "application/vnd.oci.empty.v1+json",
+    "size"      : 2
+}
+SOURCE                = "org.opencontainers.image.source"
+SOURCE_URL            = "https://github.com/nucapstone/tidemark"
+TITLE                 = "org.opencontainers.image.title"
+COPY_FALLBACK_ERRNOS  = frozenset({EACCES, ENOTSUP, EPERM, EXDEV})
+RETRY_STATUSES        = frozenset({429, 500, 502, 503, 504})
+SHA256_DIGEST_PATTERN = r"^sha256:[0-9a-f]{64}$"
+SHA256_HEX_PATTERN    = r"^[0-9a-f]{64}$"
 
 
 class LayerDescriptor(
@@ -79,49 +81,90 @@ class LayerDescriptor(
     OCI media type for the layer blob.
     """
 
-    size: int
-    """
-    Compressed size of the layer blob in bytes.
-    """
-
     title: str
     """
-    Filename of the layer, such as `coops.tar.zst`, `swot-expert-calval.tar.zst`,
-    `NOTICE.md`, or `parts.json`.
-    """
-
-    uncompressed_size: int
-    """
-    Uncompressed size in bytes, used for offline disk-space preflight before
-    unpacking without downloading or decompressing the archive.
+    Filename from the standard OCI title annotation.
     """
 
     digest: str = Field(pattern=SHA256_DIGEST_PATTERN)
     """
-    SHA-256 digest of the compressed blob, prefixed with `sha256:`.
+    SHA-256 digest of the stored bytes, prefixed with `sha256:`.
     """
 
-    files: int = 1
+    files: int = Field(default=1, ge=0)
     """
-    Number of files carried inside the layer.
+    Number of files in the layer, including historical credits.
     """
 
     pack: str | None = None
     """
-    Pack identifier owning the layer (open string rather than closed enum),
-    or none for snapshot-wide metadata layers such as `NOTICE.md` or `parts.json`.
-    """
-
-    role: Literal["notice", "pack", "parts"] = "pack"
-    """
-    Role of the layer inside the snapshot: `pack`, `notice`, or `parts`.
+    Pack name, absent on the notice and parts layers.
     """
 
     segment: str | None = None
     """
-    Bucket-agnostic segment label for multi-layer packs (such as `calval`,
-    `012`, or `001-010`), or none for a pack's base manifest archive.
+    Cycle, range of cycles, or CalVal label for a segmented pack.
     """
+
+    size: int = Field(ge=0)
+    """
+    Stored size of the layer in bytes.
+    """
+
+    uncompressed_size: int = Field(ge=0)
+    """
+    Expanded size in bytes for the disk space check before extraction.
+    """
+
+    @classmethod
+    def descriptor(cls, raw: dict) -> Self:
+        """
+        Decode a native descriptor, deriving metadata sizes from the blob.
+        """
+        labels = raw["annotations"]
+        if (
+            not isinstance(labels, dict)
+            or not all(isinstance(v, str) for v in labels.values())
+        ):
+            raise ValueError("Invalid OCI annotations")
+        if type(raw["size"]) is not int:
+            raise ValueError("Invalid OCI descriptor size")
+        packed = raw["mediaType"] == PACK_LAYER_MEDIA_TYPE
+        return cls(
+            digest            = raw["digest"],
+            files             = labels["vnd.tidemark.files"] if packed else 1,
+            media_type        = raw["mediaType"],
+            pack              = labels.get("vnd.tidemark.pack"),
+            segment           = labels.get("vnd.tidemark.segment"),
+            size              = raw["size"],
+            title             = labels[TITLE],
+            uncompressed_size =
+                labels["vnd.tidemark.uncompressed.size"] if packed else raw["size"]
+        )
+
+    @model_validator(mode="after")
+    def _kind(self) -> Self:
+        """
+        Only pack layers carry pack and segment identifiers.
+        """
+        metadata = {
+            "NOTICE.md"  : NOTICE_LAYER_MEDIA_TYPE,
+            "parts.json" : PARTS_LAYER_MEDIA_TYPE
+        }
+        if self.title in metadata:
+            if (
+                self.media_type     != metadata[self.title]
+                or self.pack    is not None
+                or self.segment is not None
+            ):
+                raise ValueError("Invalid metadata descriptor")
+        elif (
+            self.media_type != PACK_LAYER_MEDIA_TYPE
+            or not self.pack
+            or self.segment == ""
+        ):
+            raise ValueError("Invalid pack descriptor")
+        return self
 
     @field_validator("title")
     @classmethod
@@ -150,12 +193,10 @@ class LayerDescriptor(
         Formats this layer as a deterministic OCI content descriptor with
         canonical annotations.
         """
-        annotations: dict[str, str] = {
-            "org.opencontainers.image.title" : self.title,
-            "vnd.tidemark.files"             : str(self.files),
-            "vnd.tidemark.role"              : self.role,
-            "vnd.tidemark.uncompressed.size" : str(self.uncompressed_size)
-        }
+        annotations = {TITLE: self.title}
+        if self.media_type == PACK_LAYER_MEDIA_TYPE:
+            annotations["vnd.tidemark.files"]             = str(self.files)
+            annotations["vnd.tidemark.uncompressed.size"] = str(self.uncompressed_size)
         if self.pack is not None:
             annotations["vnd.tidemark.pack"] = self.pack
         if self.segment is not None:
@@ -235,7 +276,7 @@ def canonical_json(payload: object) -> bytes:
 class Provenance(StrEnum):
     """
     Names where the layers of an archived release's snapshot come from, for
-    a release whose tag predates `snapshot.json`:
+    a release whose tag predates `data.toml`:
 
     - `ASSETS`: the tars its GitHub release carries, its tag shipping
       neither `parts.json` nor a notice, so the parts layer holds the empty
@@ -292,139 +333,58 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
 
     def assemble(
         self,
-        layers       : Sequence[LayerDescriptor],
+        layers     : Sequence[LayerDescriptor],
         *,
-        parts_sha256 : str,
-        ref_name     : str | None = None,
-        source_url   : str        = SOURCE_URL
+        provenance : Provenance | None = None,
+        ref_name   : str | None        = None,
+        through    : str | None        = None
     ) -> tuple[str, int]:
         """
-        Assembles the pre-commit deterministic `data` OCI Image Index
-        and per-pack child manifests offline in canonical JSON with zero
-        wall-clock timestamps and zero `oras` subprocesses.
-
-        Args:
-            layers: All data pack, notice, and parts layer descriptors.
-            parts_sha256: Hexadecimal SHA-256 of `parts.json`.
-            ref_name: Optional OCI ref annotation placed in `index.json`.
-            source_url: Repository URL for
-                        `org.opencontainers.image.source`.
-
-        Returns:
-            A `(digest, size)` tuple for the top-level pre-commit OCI Image Index.
+        Store one canonical manifest. Only the layout index carries a tag.
         """
         SnapshotManifest.unique_titles(tuple(layers))
-        self.ensure()
-        config_bytes = canonical_json(
-            payload = {
-                "parts_sha256"   : parts_sha256,
-                "schema_version" : 1,
-                "source"         : source_url
-            }
-        )
-        config_digest, config_size = self.put_bytes(config_bytes)
-        config_descriptor          = {
-            "digest"    : config_digest,
-            "mediaType" : SNAPSHOT_CONFIG_MEDIA_TYPE,
-            "size"      : config_size
-        }
+        self.put_bytes(b"{}")
+        labels = {SOURCE: SOURCE_URL}
+        if provenance is not None:
+            labels["vnd.tidemark.provenance"] = str(provenance)
+        if through is not None:
+            labels["vnd.tidemark.through"] = through
 
-        grouped : dict[str, list[LayerDescriptor]] = {}
-        meta    : list[LayerDescriptor]            = []
-
-        for layer in layers:
-            if layer.role == "pack" and layer.pack is not None:
-                grouped.setdefault(layer.pack, []).append(layer)
-            else:
-                meta.append(layer)
-
-        child_descriptors: list[dict[str, object]] = []
-
-        for pack_name in sorted(grouped):
-            pack_layers    = sorted(grouped[pack_name], key=lambda item: item.title)
-            manifest_bytes = canonical_json(
+        digest, size = self.put_bytes(
+            canonical_json(
                 payload = {
-                    "artifactType"  : PACK_ARTIFACT_TYPE,
-                    "config"        : config_descriptor,
+                    "annotations"   : labels,
+                    "artifactType"  : DATA_ARTIFACT_TYPE,
+                    "config"        : EMPTY_CONFIG,
+                    "layers"        : [
+                        item.oci_descriptor for item in sorted(
+                            layers,
+                            key = lambda item: item.title
+                        )
+                    ],
                     "mediaType"     : IMAGE_MANIFEST_MEDIA_TYPE,
-                    "layers"        : [item.oci_descriptor for item in pack_layers],
-                    "schemaVersion" : 2,
-                    "annotations"   : {
-                        "org.opencontainers.image.source" : source_url,
-                        "vnd.tidemark.pack"               : pack_name
-                    }
+                    "schemaVersion" : 2
                 }
             )
-            manifest_digest, manifest_size = self.put_bytes(manifest_bytes)
-            child_descriptors.append(
-                {
-                    "digest"      : manifest_digest,
-                    "mediaType"   : IMAGE_MANIFEST_MEDIA_TYPE,
-                    "size"        : manifest_size,
-                    "annotations" : {"vnd.tidemark.pack": pack_name}
-                }
-            )
-
-        if meta:
-            sorted_meta = sorted(meta, key=lambda item: (item.role, item.title))
-            meta_bytes  = canonical_json(
-                payload = {
-                    "artifactType"  : PACK_ARTIFACT_TYPE,
-                    "config"        : config_descriptor,
-                    "mediaType"     : IMAGE_MANIFEST_MEDIA_TYPE,
-                    "layers"        : [item.oci_descriptor for item in sorted_meta],
-                    "schemaVersion" : 2,
-                    "annotations"   : {
-                        "org.opencontainers.image.source" : source_url,
-                        "vnd.tidemark.pack"               : "meta"
-                    }
-                }
-            )
-            meta_digest, meta_size = self.put_bytes(meta_bytes)
-            child_descriptors.append(
-                {
-                    "digest"      : meta_digest,
-                    "mediaType"   : IMAGE_MANIFEST_MEDIA_TYPE,
-                    "size"        : meta_size,
-                    "annotations" : {"vnd.tidemark.pack": "meta"}
-                }
-            )
-
-        index_bytes = canonical_json(
-            payload = {
-                "manifests"     : child_descriptors,
-                "mediaType"     : IMAGE_INDEX_MEDIA_TYPE,
-                "schemaVersion" : 2,
-                "annotations"   : {
-                    "org.opencontainers.image.source" : source_url,
-                    "vnd.tidemark.parts.sha256"       : parts_sha256,
-                    "vnd.tidemark.schema"             : "1"
-                }
-            }
         )
-        index_digest, index_size = self.put_bytes(index_bytes)
-
-        root_descriptor: dict[str, object] = {
-            "digest"    : index_digest,
-            "mediaType" : IMAGE_INDEX_MEDIA_TYPE,
-            "size"      : index_size
+        descriptor: dict[str, object] = {
+            "digest"    : digest,
+            "mediaType" : IMAGE_MANIFEST_MEDIA_TYPE,
+            "size"      : size
         }
         if ref_name:
-            root_descriptor["annotations"] = {
-                "org.opencontainers.image.ref.name": ref_name
-            }
-
-        layout_index = canonical_json(
-            payload = {
-                "mediaType"     : IMAGE_INDEX_MEDIA_TYPE,
-                "schemaVersion" : 2,
-                "manifests"     : [root_descriptor]
-            }
-        )
+            descriptor["annotations"] = {"org.opencontainers.image.ref.name": ref_name}
         with Store.replacing(self.index_path) as partial:
-            partial.write_bytes(layout_index)
-
-        return index_digest, index_size
+            partial.write_bytes(
+                canonical_json(
+                    payload = {
+                        "mediaType"     : IMAGE_INDEX_MEDIA_TYPE,
+                        "schemaVersion" : 2,
+                        "manifests"     : [descriptor]
+                    }
+                )
+            )
+        return digest, size
 
     def blob(self, digest: str) -> Path:
         """
@@ -514,8 +474,7 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         active worktrees, and `.cache/replay/*` snapshots.
 
         Args:
-            retain_digests: Extra root digests (snapshot index or layer)
-                            to keep.
+            retain_digests: Extra root digests (manifest or layer) to keep.
 
         Returns:
             Number of unreferenced blob files deleted.
@@ -528,26 +487,13 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         ):
             return 0
 
-        snapshots: list[SnapshotManifest] = []
-        if (shipped := SnapshotManifest.shipped()) is not None:
-            snapshots.append(shipped)
-        if (head := SnapshotManifest.at("HEAD")) is not None:
-            snapshots.append(head)
-        snapshots.extend(SnapshotManifest.checked_out())
-        snapshots.extend(SnapshotManifest.replayed())
-
+        roots = set(retain_digests)
         try:
-            if (origin_main := SnapshotManifest.at("origin/main")) is not None:
-                snapshots.append(origin_main)
-        except ValidationError:
+            for pins in DataPins.retained():
+                roots.add(pins.digest)
+                roots.update(entry.digest for entry in pins.archive.values())
+        except (ValidationError, ValueError, OSError):
             return 0
-
-        roots: set[str] = {d.removeprefix("sha256:") for d in retain_digests if d}
-        for snapshot in snapshots:
-            roots.add(snapshot.digest.removeprefix("sha256:"))
-            roots.add(snapshot.notice.hexdigest)
-            for layer in snapshot.layers:
-                roots.add(layer.hexdigest)
 
         marked  = self.reachable(roots)
         removed = 0
@@ -560,51 +506,6 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
                         removed += 1
 
         return removed
-
-    def push(self, reference: str, *, digest: str | None = None):
-        """
-        Pushes this OCI layout to `reference` through `oras cp -r`.
-
-        Args:
-            reference: Destination OCI reference.
-            digest: Optional snapshot index digest (`sha256:<hex>`).
-
-        Raises:
-            Unseeded: When `oras` cannot run or exits nonzero.
-        """
-        argv = self.push_command(reference, digest=digest)
-        try:
-            ran = run(argv, capture_output=True, encoding="utf-8")
-        except OSError as error:
-            raise Unseeded(f"oras could not run ({error})") from error
-
-        if ran.returncode:
-            first = (
-                ran.stderr.strip() or f"exit status {ran.returncode}"
-            ).splitlines()[0]
-            raise Unseeded(f"oras answered {first}")
-
-    def push_command(
-        self,
-        reference : str,
-        *,
-        digest    : str | None = None
-    ) -> list[str]:
-        """
-        Builds the `oras cp -r --from-oci-layout` command line that pushes
-        this offline OCI layout to `reference` (used by release automation).
-
-        Args:
-            reference: Destination OCI reference such as
-                       `ghcr.io/nucapstone/tidemark-data:2.0.0`.
-            digest: Optional snapshot index digest (`sha256:<hex>`) to copy
-                    specifically instead of the layout's default ref.
-
-        Returns:
-            The argv list ready for `subprocess.run`.
-        """
-        source = f"{self.root}@{digest}" if digest else str(self.root)
-        return ["oras", "cp", "-r", "--from-oci-layout", source, reference]
 
     def put_bytes(self, data: bytes) -> tuple[str, int]:
         """
@@ -728,6 +629,15 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
 
         return marked
 
+    def verified(self, layer: LayerDescriptor) -> bool:
+        """
+        Verify both fields even for an existing cache entry.
+        """
+        return (
+            self.has_blob(layer.digest)
+            and self.blob(layer.digest).stat().st_size == layer.size
+        )
+
 
 class OciPuller:
     """
@@ -789,6 +699,8 @@ class OciPuller:
         target = self.layout.blob(layer.hexdigest)
 
         if self.layout.has_blob(layer.hexdigest, verify=True):
+            if target.stat().st_size != layer.size:
+                raise Unseeded(f"Incorrect size for {layer.title}")
             if on_bytes is not None:
                 on_bytes(layer.size)
             return target, True
@@ -893,6 +805,8 @@ class OciPuller:
                     f"{layer.digest}"
                 )
 
+            if part.stat().st_size != layer.size:
+                raise Unseeded(f"Incorrect size for {layer.title}")
             chmod(part, 0o444)
             replace(part, target)
             replaced = True
@@ -1170,7 +1084,7 @@ class OciPuller:
                       `Docker-Content-Digest` header.
         """
         url    = f"https://{registry}/v2/{repository}/manifests/{reference}"
-        accept = f"{IMAGE_INDEX_MEDIA_TYPE}, {IMAGE_MANIFEST_MEDIA_TYPE}"
+        accept = IMAGE_MANIFEST_MEDIA_TYPE
         pace   = Pace.of(registry)
 
         try:
@@ -1241,64 +1155,36 @@ class OciPuller:
 
 class SnapshotManifest(
     BaseModel,
-    extra                    = "ignore",
+    extra                    = "forbid",
     frozen                   = True,
     use_attribute_docstrings = True
 ):
     """
-    Tracked manifest (`src/tidemark/sources/swot/manifests/snapshot.json`)
-    pinning the deterministic pre-commit OCI data index digest and every
-    layer's metadata so offline disk preflight, selective `--only` replay,
-    and `--from <staging>` work without network access.
+    Verified in-memory view of a native OCI image manifest.
     """
 
-    compressed_bytes: int
-    """
-    Total compressed size in bytes across all layers in `layers`.
-    """
+    digest     : Annotated[str, Field(pattern=SHA256_DIGEST_PATTERN)]
+    layers     : tuple[LayerDescriptor, ...]
+    provenance : Provenance | None = None
+    registry   : str               = DEFAULT_REGISTRY
+    repository : str               = DEFAULT_REPOSITORY
+    through    : AwareDatetime | None = None
 
-    digest: Annotated[str, Field(pattern=SHA256_DIGEST_PATTERN)]
-    """
-    Deterministic SHA-256 digest of the pre-commit `data` OCI Image Index
-    (`sha256:<64hex>`). Never includes post-commit `site.tar` or talk videos.
-    """
+    @property
+    def notice(self) -> LayerDescriptor:
+        return self.by_title["NOTICE.md"]
 
-    layers: tuple[LayerDescriptor, ...]
-    """
-    Ordered descriptors of every layer in the snapshot (pack archives,
-    `NOTICE.md`, and `parts.json`).
-    """
+    @property
+    def parts_sha256(self) -> str:
+        return self.by_title["parts.json"].hexdigest
 
-    notice: LayerDescriptor
-    """
-    Descriptor for `NOTICE.md` carried alongside the data packs.
-    """
+    @property
+    def compressed_bytes(self) -> int:
+        return sum(layer.size for layer in self.layers)
 
-    parts_sha256: Annotated[str, Field(pattern=SHA256_HEX_PATTERN)]
-    """
-    Hexadecimal SHA-256 digest of `parts.json` packed alongside this snapshot.
-    """
-
-    uncompressed_bytes: int
-    """
-    Total uncompressed size in bytes across all layers in `layers`.
-    """
-
-    registry: str = DEFAULT_REGISTRY
-    """
-    OCI registry host, defaulting to `ghcr.io`.
-    """
-
-    repository: str = DEFAULT_REPOSITORY
-    """
-    OCI repository path beneath `registry`, defaulting to
-    `nucapstone/tidemark-data`.
-    """
-
-    schema_version: int = 1
-    """
-    Snapshot schema version, currently `1`.
-    """
+    @property
+    def uncompressed_bytes(self) -> int:
+        return sum(layer.uncompressed_size for layer in self.layers)
 
     @field_validator("layers")
     @classmethod
@@ -1308,6 +1194,11 @@ class SnapshotManifest(
         """
         if len({layer.title for layer in layers}) != len(layers):
             raise ValueError("Duplicate layer title")
+        pairs = [(item.pack, item.segment) for item in layers if item.pack]
+        if len(set(pairs)) != len(pairs):
+            raise ValueError("Duplicate pack segment")
+        if not {"NOTICE.md", "parts.json"} <= {layer.title for layer in layers}:
+            raise ValueError("Missing metadata layer")
         return layers
 
     @property
@@ -1353,7 +1244,7 @@ class SnapshotManifest(
         """
         Splices any `held` packs' descriptors from `earlier`, ingests
         `notice_path` and `parts_path` into `layout`, assembles the
-        deterministic pre-commit OCI Image Index, and returns the resulting
+        deterministic OCI image manifest, and returns the resulting
         `SnapshotManifest`.
 
         Args:
@@ -1383,7 +1274,6 @@ class SnapshotManifest(
             files             = 1,
             media_type        = NOTICE_LAYER_MEDIA_TYPE,
             pack              = None,
-            role              = "notice",
             segment           = None,
             size              = notice_size,
             title             = notice_path.name,
@@ -1396,82 +1286,107 @@ class SnapshotManifest(
             files             = 1,
             media_type        = PARTS_LAYER_MEDIA_TYPE,
             pack              = None,
-            role              = "parts",
             segment           = None,
             size              = parts_size,
             title             = parts_path.name,
             uncompressed_size = parts_size
         )
 
-        all_layers      = (*selected, notice_layer, parts_layer)
-        parts_hex       = parts_digest.removeprefix("sha256:")
-        index_digest, _ = layout.assemble(all_layers, parts_sha256=parts_hex)
-
-        return cls(
-            compressed_bytes   = sum(layer.size for layer in all_layers),
-            digest             = index_digest,
-            layers             = all_layers,
-            notice             = notice_layer,
-            parts_sha256       = parts_hex,
-            registry           = registry,
-            repository         = repository,
-            uncompressed_bytes = sum(layer.uncompressed_size for layer in all_layers)
-        )
+        digest, _ = layout.assemble((*selected, notice_layer, parts_layer))
+        return cls.read(digest, layout=layout, registry=registry, repository=repository)
 
     @classmethod
-    def at(cls, ref: str) -> Self | None:
+    def read(
+        cls,
+        digest     : str,
+        *,
+        layout     : OciLayout,
+        registry   : str  = DEFAULT_REGISTRY,
+        remote     : bool = False,
+        repository : str  = DEFAULT_REPOSITORY
+    ) -> Self:
         """
-        Reads `snapshot.json` at git commit/tag `ref` through `Shipped`,
-        returning `None` where `ref` holds none, and leaving a tag that
-        predates `snapshot.json` to `resolved`.
-
-        Args:
-            ref: Git ref (tag, branch, or commit SHA).
-
-        Returns:
-            The parsed `SnapshotManifest`, or `None` if absent.
+        Authenticate the original bytes before interpreting any descriptor.
         """
-        held = Shipped(checkout=Store.repository(), ref=ref).read(
-            cls.destination().name
-        )
-        return cls.model_validate_json(held) if held else None
+        layout.ensure()
+        path = layout.blob(digest)
+        try:
+            if path.is_file(follow_symlinks=False):
+                raw = path.read_bytes()
+            elif remote:
+                puller = OciPuller(layout=layout)
+                with puller._session.get(
+                    f"https://{registry}/v2/{repository}/manifests/{digest}",
+                    headers = {
+                        "Accept"        : IMAGE_MANIFEST_MEDIA_TYPE,
+                        "Authorization" : f"Bearer {puller.token(registry, repository)}"
+                    },
+                    timeout = 60
+                ) as response:
+                    response.raise_for_status()
+                    raw = response.content
+            else:
+                raise Unseeded(f"Missing local manifest {digest}")
+            if f"sha256:{sha256(raw).hexdigest()}" != digest:
+                raise Unseeded(f"Incorrect manifest digest for {digest}")
+            doc    = loads(raw)
+            labels = doc["annotations"]
+            if (
+                doc["schemaVersion"]   != 2
+                or doc["mediaType"]    != IMAGE_MANIFEST_MEDIA_TYPE
+                or doc["artifactType"] != DATA_ARTIFACT_TYPE
+                or labels[SOURCE]      != SOURCE_URL
+                or doc["config"]       != EMPTY_CONFIG
+            ):
+                raise ValueError("Invalid OCI data manifest")
+            snapshot = cls(
+                digest = digest,
+                layers = tuple(
+                    LayerDescriptor.descriptor(item) for item in doc["layers"]
+                ),
+                registry   = registry,
+                repository = repository,
+                provenance = labels.get("vnd.tidemark.provenance"),
+                through    = labels.get("vnd.tidemark.through")
+            )
+            config = layout.blob(EMPTY_CONFIG["digest"])
+            if remote and not config.exists():
+                layout.put_bytes(b"{}")
+            if (
+                not config.is_file(follow_symlinks=False)
+                or config.read_bytes() != b"{}"
+            ):
+                raise Unseeded("Missing or corrupt empty OCI config")
+            if not path.exists():
+                layout.put_bytes(raw)
+            return snapshot
+        except (KeyError, ValueError, TypeError, AttributeError, OSError) as error:
+            raise Unseeded(f"Invalid OCI manifest {digest} ({error})") from error
 
     @classmethod
-    def checked_out(cls) -> list[Self]:
+    def at(cls, ref: str, *, layout: OciLayout | None = None) -> Self | None:
         """
-        Reads `snapshot.json` from the working tree of every worktree of the
-        clone, skipping worktrees that lack one or hold an unreadable one.
+        Read a release candidate from the checkout's local OCI layout.
         """
-        shipped = cls.destination()
-        if not shipped.is_relative_to(repository := Store.repository()):
-            return []
-
-        records: list[Self] = []
-        for worktree in Worktrees.read(repository).paths:
-            with suppress(FileNotFoundError, ValidationError):
-                records.append(
-                    cls.model_validate_json(
-                        (worktree / shipped.relative_to(repository)).read_bytes()
-                    )
-                )
-
-        return records
+        pins = DataPins.at(ref)
+        if pins is None:
+            return None
+        parts = Shipped(checkout=Store.repository(), ref=ref).read("parts.json")
+        if pins.parts != f"sha256:{sha256(parts).hexdigest()}":
+            raise Unseeded(f"data.toml disagrees with parts.json at {ref}")
+        return pins.resolve(layout=layout, remote=False)
 
     @classmethod
     def destination(cls) -> Path:
-        """
-        Locates `snapshot.json` beside `parts.json` inside the installed
-        package.
-        """
-        return files("tidemark.sources.swot") / "manifests" / "snapshot.json"
+        return files("tidemark.sources.swot") / "manifests" / "data.toml"
 
     def pack_layers(
         self,
         packs: Collection[str] | None = None
     ) -> list[LayerDescriptor]:
         """
-        Selects data pack layers (`role == "pack"`), optionally filtered to
-        packs named in `packs`.
+        Selects data pack layers, optionally filtered to packs named in
+        `packs`.
 
         Args:
             packs: Optional collection of pack names to include; `None`
@@ -1484,7 +1399,7 @@ class SnapshotManifest(
         return [
             layer
             for layer in self.layers
-            if layer.role == "pack" and (allowed is None or layer.pack in allowed)
+            if layer.pack is not None and (allowed is None or layer.pack in allowed)
         ]
 
     def packed(
@@ -1511,7 +1426,7 @@ class SnapshotManifest(
         digests: dict[str, str] = {}
 
         for layer in self.layers:
-            if layer.role != "pack" or layer.pack in held_set:
+            if layer.pack is None or layer.pack in held_set:
                 continue
 
             sidecar = directory / f"{layer.title.removesuffix('.tar.zst')}.json"
@@ -1527,43 +1442,33 @@ class SnapshotManifest(
         return digests
 
     @classmethod
-    def replayed(cls) -> list[Self]:
+    def resolved(
+        cls, tag: str, *, layout: OciLayout | None = None, require_oci: bool = False
+    ) -> Self | None:
         """
-        Reads the `snapshot.json` of each tag directory kept under
-        `.cache/replay/`.
+        Use a tag's own immutable pin or its historical archive entry. Only
+        unpublished archives may still need the original release assets.
         """
-        replays = Store.cache("replay")
-
-        return [
-            record
-            for folder in (replays.iterdir() if replays.is_dir() else ())
-            if folder.is_dir() and (record := cls.resolved(folder.name)) is not None
-        ]
-
-    @classmethod
-    def resolved(cls, tag: str) -> Self | None:
-        """
-        Reads the snapshot of the release `tag` names, from the tag's own
-        `snapshot.json` as `at` reads it, and otherwise from the entry
-        `SnapshotCatalog` holds for a tag predating `snapshot.json`.
-
-        Returns:
-            The snapshot, or `None` where neither pins one.
-        """
-        if (own := cls.at(tag)) is not None:
-            return own
-
-        archived = SnapshotCatalog.shipped().releases.get(tag)
-
-        return None if archived is None else archived.snapshot
+        if pins := DataPins.at(tag):
+            return pins.resolve(layout=layout, remote=layout is None)
+        pins = DataPins.shipped()
+        if pins is None or tag not in pins.archive:
+            raise Unseeded(f"{tag} has no pinned OCI snapshot")
+        entry = pins.archive[tag]
+        store = layout or OciLayout()
+        if not entry.published and not require_oci and layout is None:
+            if not store.blob(entry.digest).exists():
+                return None
+            snapshot = pins.resolve(entry, layout=store, remote=False)
+            if any(not store.blob(layer.digest).exists() for layer in snapshot.layers):
+                return None
+            return snapshot
+        return pins.resolve(entry, layout=store, remote=layout is None)
 
     @classmethod
-    def shipped(cls) -> Self | None:
-        """
-        Reads the `snapshot.json` the package ships, or `None` if absent.
-        """
-        path = cls.destination()
-        return cls.model_validate_json(path.read_bytes()) if path.is_file() else None
+    def shipped(cls, *, layout: OciLayout | None = None) -> Self | None:
+        pins = DataPins.shipped()
+        return pins.resolve(layout=layout, remote=layout is None) if pins else None
 
     def uncompressed_for(self, packs: Collection[str] | None = None) -> int:
         """
@@ -1577,6 +1482,23 @@ class SnapshotManifest(
             Total uncompressed byte count.
         """
         return sum(layer.uncompressed_size for layer in self.pack_layers(packs))
+
+    def problems(self, layout: OciLayout) -> list[str]:
+        """
+        Reopen the pinned local manifest and check every referenced blob.
+        """
+        try:
+            native = self.read(
+                self.digest,
+                layout     = layout,
+                registry   = self.registry,
+                repository = self.repository
+            )
+        except Unseeded as error:
+            return [str(error)]
+        if native != self:
+            return ["Descriptors differ from the pinned OCI manifest"]
+        return [layer.title for layer in self.layers if not layout.verified(layer)]
 
     def unmatched(
         self,
@@ -1629,8 +1551,43 @@ class SnapshotManifest(
 
         return sorted(bad)
 
+    def payload(self, layer: LayerDescriptor) -> LayerDescriptor:
+        """
+        Archives through 1.2.0 count a root CREDITS.md in each tar.
+        """
+        if self.provenance in {
+            Provenance.ASSETS, Provenance.PARTS, Provenance.SCHEDULE
+        }:
+            return layer.model_copy(update={"files": layer.files - 1})
+        return layer
+
+    def extract(
+        self,
+        blob  : Path,
+        layer : LayerDescriptor,
+        root  : Path,
+        *,
+        tag   : str | None
+    ):
+        """
+        Check each verified tar's inventory before committing staged data.
+        """
+        from tidemark.sources.storage.releases import Credit, Pack
+
+        paths   = OciPuller.unpack_layer(blob, root)
+        payload = self.payload(layer)
+        if payload is not layer:
+            credit = root / Credit.path
+            if credit not in paths:
+                raise Unseeded(f"{layer.title} lacks {Credit.path}")
+            paths.remove(credit)
+            with TemporaryDirectory(dir=root.parent) as omitted:
+                credit.replace(Path(omitted, credit.name))
+        data_tag = "1.0.0" if self.provenance is Provenance.SCHEDULE else tag
+        Pack(layer.pack).validate_layer(payload, paths, root, tag=data_tag)
+
     @contextmanager
-    def unpacked(self, pack: str, root: Path) -> Iterator[Path]:
+    def unpacked(self, pack: str, root: Path, *, tag: str | None = None) -> Iterator[Path]:
         """
         Pulls each layer of `pack` this snapshot pins into the shared OCI
         layout where it lacks one, as `OciPuller.pull_layers` pulls them,
@@ -1657,13 +1614,17 @@ class SnapshotManifest(
         with TemporaryDirectory(dir=root, prefix=".staged-") as landing:
             staged = Path(landing)
             for layer in layers:
-                OciPuller.unpack_layer(blobs[layer.title], staged)
+                self.extract(blobs[layer.title], layer, staged, tag=tag)
+            from tidemark.sources.storage.releases import Pack
+
+            data_tag = "1.0.0" if self.provenance is Provenance.SCHEDULE else tag
+            Pack(pack).validate_inventory(staged, tag=data_tag)
             yield staged
 
     def verify_public(self, puller: OciPuller | None = None) -> str:
         """
         Verifies via an unauthenticated anonymous OCI `HEAD` request that
-        this snapshot's pinned OCI Image Index is publicly reachable on
+        this snapshot's pinned OCI image manifest is publicly reachable on
         `registry`/`repository`.
 
         Args:
@@ -1680,18 +1641,22 @@ class SnapshotManifest(
 
     def write(self, path: Path | None = None):
         """
-        Writes this manifest as formatted JSON to `path` (or
-        `destination()`).
-
-        Args:
-            path: Target path, defaulting to `destination()`.
+        Replace the current pin without changing the historical entries.
         """
         target = path or self.destination()
         target.parent.mkdir(exist_ok=True, parents=True)
-        target.write_text(
-            Document.laid(f"{self.model_dump_json()}\n"),
-            encoding = "utf-8"
+        prior = DataPins.parse(target.read_bytes()) if target.is_file() else None
+        pins  = DataPins(
+            archive    = prior.archive if prior else frozendict(),
+            digest     = self.digest,
+            parts      = f"sha256:{self.parts_sha256}",
+            repository = f"{self.registry}/{self.repository}"
         )
+        with Store.replacing(target) as staged:
+            staged.write_text(
+                format_toml(pins.model_dump(exclude_none=True, mode="json")),
+                encoding = "utf-8"
+            )
 
 
 def link_or_copy(source: Path, target: Path, *, mode: int = 0o444) -> Path:
@@ -1735,90 +1700,94 @@ def link_or_copy(source: Path, target: Path, *, mode: int = 0o444) -> Path:
     return target
 
 
-class ArchivedSnapshot(
-    BaseModel,
-    extra                    = "forbid",
-    frozen                   = True,
-    use_attribute_docstrings = True
-):
+class ArchivedSnapshot(BaseModel, frozen=True, extra="forbid"):
     """
-    One release's entry in the catalog of archived snapshots.
+    Historical release pin and recovery instructions.
     """
 
-    provenance: Provenance
-    """
-    Where the layers of the snapshot come from.
-    """
-
-    published: bool
-    """
-    Whether the release's archived site was built with `PUBLISHED` naming
-    its tag.
-    """
-
-    snapshot: SnapshotManifest
-    """
-    The immutable index and the layer descriptors needed for this tag.
-    """
-
-    through: AwareDatetime | None = None
-    """
-    Last Level 2 pass start included in a recovered schedule, including
-    passes that set cycle timing without crossing a gauge.
-    """
+    provenance : Provenance
+    published  : bool
+    digest     : str = Field(pattern=SHA256_DIGEST_PATTERN)
+    through    : AwareDatetime | None = None
 
     @model_validator(mode="after")
     def _pinned(self) -> Self:
-        """
-        Checks the metadata and byte totals before replay uses them.
-        """
+
         if (self.through is not None) != (self.provenance is Provenance.SCHEDULE):
             raise ValueError("only recovered schedules require a pass cutoff")
-
-        snapshot = self.snapshot
-        layers   = snapshot.by_title
-        if (
-            len(layers)                    != len(snapshot.layers)
-            or layers.get("NOTICE.md")     != snapshot.notice
-            or "parts.json"            not in layers
-            or layers["parts.json"].digest != f"sha256:{snapshot.parts_sha256}"
-            or sum(layer.size for layer in snapshot.layers) != snapshot.compressed_bytes
-            or sum(layer.uncompressed_size for layer in snapshot.layers)
-                != snapshot.uncompressed_bytes
-        ):
-            raise ValueError("inconsistent archived snapshot descriptors")
-
         return self
 
 
-class SnapshotCatalog(
-    BaseModel,
-    extra                    = "forbid",
-    frozen                   = True,
-    use_attribute_docstrings = True
-):
+class DataPins(BaseModel, frozen=True, extra="forbid"):
     """
-    The tracked catalog (`archived.json` beside `snapshot.json`) of each
-    release whose tag predates `snapshot.json`. The index digests are
-    assembled offline, independently of publication.
+    Compact packaged pins. Reading pins alone never contacts the registry.
     """
 
-    releases: frozendict[str, ArchivedSnapshot]
-    """
-    Each archived release's entry under its tag.
-    """
+    archive    : frozendict[str, ArchivedSnapshot] = frozendict()
+    digest     : str = Field(pattern=SHA256_DIGEST_PATTERN)
+    parts      : str = Field(pattern=SHA256_DIGEST_PATTERN)
+    repository : str = Field(pattern=r"^[a-z0-9.-]+/[a-z0-9._-]+/[a-z0-9._-]+$")
 
     @classmethod
-    def destination(cls) -> Path:
-        """
-        Locates `archived.json` beside `snapshot.json` inside the installed
-        package.
-        """
-        return files("tidemark.sources.swot") / "manifests" / "archived.json"
+    def at(cls, ref: str) -> Self | None:
+        raw = Shipped(checkout=Store.repository(), ref=ref).read("data.toml")
+        return cls.parse(raw) if raw else None
 
     @classmethod
-    def shipped(cls) -> Self:
+    def parse(cls, raw: bytes) -> Self:
+        return cls.model_validate(parse_toml(raw.decode()))
+
+    def resolve(
+        self,
+        entry  : ArchivedSnapshot | None = None,
+        *,
+        layout : OciLayout | None = None,
+        remote : bool             = True
+    ) -> SnapshotManifest:
+        registry, repository = self.repository.split("/", 1)
+        snapshot             = SnapshotManifest.read(
+            entry.digest if entry else self.digest,
+            layout     = layout or OciLayout(),
+            registry   = registry,
+            remote     = remote,
+            repository = repository
+        )
+        if entry:
+            if (
+                snapshot.provenance, snapshot.through
+            ) != (entry.provenance, entry.through):
+                raise Unseeded("Historical metadata disagrees with data.toml")
+        elif (
+            snapshot.provenance
+            or snapshot.through
+            or snapshot.by_title["parts.json"].digest != self.parts
+        ):
+            raise Unseeded("Manifest parts.json disagrees with data.toml")
+        return snapshot
+
+    @classmethod
+    def retained(cls) -> Iterator[Self]:
         """
-        Reads the catalog the package ships.
+        Keep shared cache roots offline, including pins in other worktrees.
         """
-        return cls.model_validate_json(cls.destination().read_bytes())
+        if pins := cls.shipped():
+            yield pins
+        for ref in ("HEAD", "origin/main"):
+            if pins := cls.at(ref):
+                yield pins
+        path = SnapshotManifest.destination()
+        repo = Store.repository()
+        if path.is_relative_to(repo):
+            for tree in Worktrees.read(repo).paths:
+                if (target := tree / path.relative_to(repo)).is_file():
+                    yield cls.parse(target.read_bytes())
+        replays = Store.cache("replay")
+        if replays.is_dir():
+            for folder in replays.iterdir():
+                if folder.is_dir() and (pins := cls.at(folder.name)):
+                    yield pins
+
+    @classmethod
+    def shipped(cls) -> Self | None:
+        path = SnapshotManifest.destination()
+        return cls.parse(path.read_bytes()) if path.is_file() else None

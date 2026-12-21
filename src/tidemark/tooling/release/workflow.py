@@ -28,7 +28,7 @@ from tidemark.tooling.release.hub        import (
     DefaultShell, GitHubHub, ReleaseHub, ReleaseShell
 )
 from tidemark.tooling.release.milestones import (
-    Description, Tidings, next_milestone_title, rollover_milestones
+    Description, Tidings, next_milestone_title, release_bytes, rollover_milestones
 )
 from tidemark.tooling.release.preflight  import (
     PreflightReport, run_preflight, verify_pre_publish
@@ -332,9 +332,16 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             state.write(state_path)
 
         # PREFLIGHT
-        layout         = self.layout or OciLayout()
-        licensing      = self.licensing or Licensing.shipped()
-        snapshot       = self.snapshot or SnapshotManifest.at(state.head)
+        layout    = self.layout or OciLayout()
+        licensing = self.licensing or Licensing.shipped()
+        try:
+            snapshot = self.snapshot or SnapshotManifest.at(state.head, layout=layout)
+        except (Unseeded, ValueError, OSError) as error:
+            return ReleaseResult(
+                exit_code = ExitCode.BLOCKED,
+                messages  = (str(error),),
+                stage     = Stage.PREFLIGHT
+            )
         packs_dir      = self.packs_dir or Store().packs
         packed_records = (
             self.packed_records
@@ -375,11 +382,10 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                         .replace("+00:00", "Z")
                 )
             )
-            total_bytes = (
-                sum(asset.size for asset in published_rel.assets)
-                if published_rel
-                else 0
-            ) + (snapshot.compressed_bytes if snapshot is not None else 0)
+            total_bytes = release_bytes(
+                published_rel.assets if published_rel else (),
+                snapshot
+            )
             if self.options.dry_run:
                 state = state.advance(
                     Stage.ROLLOVER,
@@ -767,9 +773,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             rollover     = state.rollover,
             shell        = self.shell,
             successor    = successor,
-            total_bytes  =
-                sum(asset.size for asset in manifest.assets)
-                + snapshot.compressed_bytes
+            total_bytes  = release_bytes(manifest.assets, snapshot)
         )
         state = state.advance(
             Stage.DONE,

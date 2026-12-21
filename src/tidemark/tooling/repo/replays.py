@@ -36,10 +36,10 @@ from tidemark.sources.services.schemas   import Fetched
 from tidemark.sources.storage.atomic     import refreshing, version
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci        import (
-    ArchivedSnapshot, LayerDescriptor, OciLayout, OciPuller, Provenance, SnapshotCatalog,
+    ArchivedSnapshot, DataPins, LayerDescriptor, OciLayout, OciPuller, Provenance,
     SnapshotManifest
 )
-from tidemark.sources.storage.releases import Credit, Pack, Packs, Release
+from tidemark.sources.storage.releases import Pack, Packs, Release
 from tidemark.sources.storage.shipped  import Shipped
 from tidemark.sources.storage.store    import Fingerprint, Store
 from tidemark.sources.swot.origins     import Origins
@@ -675,10 +675,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Reads the entry the catalog of archived snapshots holds for the tag
         replayed, or `None` for the working tree or a tag it lacks.
         """
-        return (
-            None if self.tag is None
-            else SnapshotCatalog.shipped().releases.get(self.tag)
-        )
+        pins = DataPins.shipped() if self.tag else None
+        return pins.archive.get(self.tag) if pins else None
 
     @property
     def caches(self) -> dict[str, Path]:
@@ -908,8 +906,11 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             return self.only.packs
         if self.archived is None:
             return tuple(Pack)
-        available = {layer.pack for layer in self.archived.snapshot.pack_layers()}
-        return tuple(pack for pack in Pack if pack in available)
+        if self.archived.provenance is Provenance.METADATA:
+            return ()
+        if self.archived.provenance is Provenance.SCHEDULE:
+            return (Pack.SWOT_EXPERT,)
+        return tuple(Pack)
 
     @property
     def sites(self) -> dict[int, Path]:
@@ -930,31 +931,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     @property
     def snapshot(self) -> SnapshotManifest | None:
         """
-        Resolves the snapshot a seed reads: the `snapshot.json` staged
-        under `source` (validated against the tag's resolved pin whenever
-        a tag is replayed), then for a tag its own `snapshot.json` or its
-        catalog entry, as `SnapshotManifest.resolved` reads them, then for
-        an untagged `--from` replay the one the package ships.
-
-        Returns:
-            The snapshot, or `None` where none resolves.
+        Resolve the checkout or tag pin against staged or shared OCI blobs.
         """
-        pinned = SnapshotManifest.resolved(self.tag) if self.tag is not None else None
-
-        if (
-            self.source is not None
-            and (staged_path := self.source / "snapshot.json").is_file()
-        ):
-            staged = SnapshotManifest.model_validate_json(staged_path.read_bytes())
-            if pinned is not None and staged != pinned:
-                raise Unseeded(
-                    f"staged snapshot {staged_path} disagrees with "
-                    f"{self.tag}'s pinned snapshot ({pinned.digest})"
-                )
-            if self.oci and self.tag is not None and pinned is None:
-                raise Unseeded(f"{self.tag} has no pinned OCI snapshot")
-            return staged
-
         if (
             self.source is not None
             and not self.oci
@@ -964,10 +942,32 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         ):
             return None
 
+        layout = (
+            OciLayout(root=self.source)
+            if self.source and (self.source / "oci-layout").is_file() else None
+        )
+        staged = self.source / "data.toml" if self.source else None
         if self.tag is not None:
+            pinned = SnapshotManifest.resolved(
+                self.tag,
+                layout      = layout,
+                require_oci = self.oci or self.source is not None
+            )
+            if staged and staged.is_file():
+                pins = DataPins.parse(staged.read_bytes())
+                if not pinned or pinned.digest != pins.digest:
+                    raise Unseeded(
+                        f"Staged data disagrees with {self.tag}'s pinned snapshot"
+                    )
             return pinned
-
-        return SnapshotManifest.shipped() if self.source is not None else None
+        if staged and staged.is_file():
+            return (
+                DataPins.parse(staged.read_bytes())
+                        .resolve(layout=layout, remote=False)
+            )
+        if self.source:
+            return SnapshotManifest.shipped(layout=layout or OciLayout())
+        return None
 
     @property
     def store(self) -> Path:
@@ -1273,12 +1273,11 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         self,
         packs    : Sequence[Pack],
         snapshot : SnapshotManifest
-    ) -> int | None:
+    ) -> int:
         """
         Seeds `packs` from `snapshot` (either offline via `self.source` or
-        anonymously from GHCR via `OciPuller`), enforcing disk preflight
-        and incremental `seeded.json` tracking. Returns `None` only when the
-        registry pull failed and the original release can supply the data.
+        anonymously from GHCR via `OciPuller`), enforcing disk preflight and
+        incremental `seeded.json` tracking.
         """
         SnapshotManifest.unique_titles(snapshot.layers)
         available  = {layer.pack for layer in snapshot.pack_layers()}
@@ -1287,7 +1286,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             not available
             and self.archived            is not None
             and self.archived.provenance     is Provenance.METADATA
-            and snapshot                     == self.archived.snapshot
+            and snapshot.digest              == self.archived.digest
         )
         if not pack_names & available and not (metadata and self.only is None):
             raise Unseeded(f"{snapshot.reference} has no matching data layers")
@@ -1302,20 +1301,9 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             raise Unseeded(
                 f"{snapshot.reference} disagrees with the checkout's parts.json"
             )
-        credited = (
-            self.archived                is not None
-            and self.archived.snapshot       == snapshot
-            and self.archived.provenance     in {
-                Provenance.ASSETS, Provenance.PARTS, Provenance.SCHEDULE
-            }
-        )
-        payloads = {
-            layer.title: (
-                layer.model_copy(update={"files": layer.files - 1})
-                if credited else layer
-            )
-            for layer in snapshot.pack_layers()
-        }
+        payloads = {layer.title: snapshot.payload(
+            layer
+        ) for layer in snapshot.pack_layers()}
         prior        = self._prior_seed(snapshot.digest, payloads.values())
         needed_packs = sorted(pack_names.difference(prior.packs))
         layers       = (
@@ -1335,46 +1323,20 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     layer.title: self._resolve_staging_blob(layer) for layer in layers
                 }
             else:
-                try:
-                    blobs, _ = OciPuller().pull_layers(
-                        layers,
-                        progress   = True,
-                        registry   = snapshot.registry,
-                        repository = snapshot.repository
-                    )
-                except Unseeded as why:
-                    if (
-                        self.oci
-                        or self.tag is None
-                        or SnapshotManifest.at(self.tag) is not None
-                    ):
-                        raise
-                    print(
-                        f"{self.tag} will use release assets because {why}",
-                        flush = True
-                    )
-                    return None
+                blobs, _ = OciPuller().pull_layers(
+                    layers,
+                    progress   = True,
+                    registry   = snapshot.registry,
+                    repository = snapshot.repository
+                )
 
             with self._refresh_seed(prior, pack_names, payloads.values()) as unpacked:
                 for layer in layers:
                     blob = blobs[layer.title]
                     if blob.stat().st_size != layer.size:
                         raise Unseeded(f"Incorrect size for {layer.title}")
-                    if layer.role == "pack":
-                        paths = OciPuller.unpack_layer(blob, unpacked)
-                        if credited:
-                            credit = unpacked / Credit.path
-                            if credit not in paths:
-                                raise Unseeded(f"{layer.title} lacks {Credit.path}")
-                            paths.remove(credit)
-                            with TemporaryDirectory(dir=unpacked.parent) as omitted:
-                                credit.replace(Path(omitted, credit.name))
-                        Pack(layer.pack).validate_layer(
-                            payloads[layer.title],
-                            paths,
-                            unpacked,
-                            tag = self._data_tag
-                        )
+                    if layer.pack is not None:
+                        snapshot.extract(blob, layer, unpacked, tag=self._data_tag)
                 if verify_catalog:
                     self._verify_catalog(parts, unpacked)
         elif verify_catalog:
@@ -1396,6 +1358,13 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             )
 
         return 0
+
+    def _snapshot_packs(self, snapshot: SnapshotManifest) -> tuple[Pack, ...]:
+
+        if self.archived and self.only in (None, ReplayScope.DATA):
+            available = {layer.pack for layer in snapshot.pack_layers()}
+            return tuple(pack for pack in self.selected_packs if pack in available)
+        return self.selected_packs
 
     def _snapshot_test_paths(self) -> tuple[str, ...]:
         """
@@ -1960,7 +1929,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         }
         if (
             self.source is not None
-            and (manifest := self.source / "snapshot.json").is_file()
+            and (manifest := self.source / "data.toml").is_file()
         ):
             options["snapshot"] = Fingerprint.digest(manifest)
         self._write_inputs(self._archive_identity(), self.archive_path)
@@ -2091,22 +2060,28 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
         try:
             if (snapshot := self.snapshot) is not None:
-                if (status := self._seed_snapshot(
-                    self.selected_packs,
-                    snapshot
-                )) is not None:
-                    return status
+                return self._seed_snapshot(self._snapshot_packs(snapshot), snapshot)
             elif self.oci:
                 raise Unseeded(
                     "no OCI snapshot resolves for --from-oci. Supply a verified "
-                    "snapshot.json and its layers with --from"
+                    "data.toml and its layers with --from"
                 )
 
             if self.source is not None:
                 if (staged_data := self.source / "data").is_dir():
                     self.directory.mkdir(exist_ok=True, parents=True)
                     prior = SeededRecord(digest=f"staging:{self.source}")
-                    with self._refresh_seed(prior, self.selected_packs) as unpacked:
+                    packs = self.selected_packs
+                    if (
+                        self.archived
+                        and OciLayout().blob(self.archived.digest).is_file()
+                    ):
+                        pins = DataPins.shipped()
+                        assert pins is not None
+                        packs = self._snapshot_packs(
+                            pins.resolve(self.archived, remote=False)
+                        )
+                    with self._refresh_seed(prior, packs) as unpacked:
                         copytree(
                             staged_data,
                             unpacked,
@@ -2118,13 +2093,22 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     return 0
 
                 raise Unseeded(
-                    f"staging directory {self.source} holds no snapshot.json or data/"
+                    f"staging directory {self.source} holds no data.toml or data/"
                 )
 
             assert self.tag is not None
+            if self.archived and self.archived.provenance is Provenance.METADATA:
+                if self.only is not None:
+                    raise Unseeded(f"No data packs in {self.tag}")
+                with self._refresh_seed(SeededRecord(digest=self.archived.digest), ()):
+                    pass
+                self.lay()
+                return 0
             release  = Release.tagged_public(self._data_tag)
             required = self.selected_packs
-            if self.archived is None and self.only is None:
+            if self._data_tag == self.tag and (
+                self.only is None or self.archived and self.only is ReplayScope.DATA
+            ):
                 pins   = Packs.at(self.tag)
                 assets = set(release.carried)
                 if pins is not None:
@@ -2162,7 +2146,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                         list(threads.map(_restore_pack, needed, repeat(unpacked)))
             self.lay()
             self.trim()
-        except (Unseeded, ValidationError, OSError) as why:
+        except (Unseeded, ValueError, OSError) as why:
             print(f"{self.tag or self.source} seeded no store, since {why}", flush=True)
             return 1
 

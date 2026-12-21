@@ -151,7 +151,7 @@ def test_preflight_additional_branches_and_pre_publish_states(tmp_path: Path):
     (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
     milestone = Milestone(description=None, number=10, title="2.0")
 
-    # Adopted licensed asset is accepted; unlicensed media is rejected
+    # Only declared talk media may accompany the notice and site
     draft = DraftRelease(
         assets = (
             DraftAsset(name="gnss.tar.zst", size=10),
@@ -166,7 +166,7 @@ def test_preflight_additional_branches_and_pre_publish_states(tmp_path: Path):
         Licensing.shipped(),
         adopted_assets = ("gnss.tar.zst",)
     )
-    assert media == ("gnss.tar.zst", "talk-2.0.webm") and unknown == ()
+    assert media == ("talk-2.0.webm",) and unknown == ("gnss.tar.zst",)
 
     # Waived open milestone item
     items = [MilestoneItem(

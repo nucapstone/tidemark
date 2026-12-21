@@ -640,7 +640,7 @@ class ParityCheck(Check):
         """
         assets = [
             *(each.asset for each in Pack),
-            Release.site, Release.notice, Release.snapshot, Release.media
+            Release.site, Release.notice, Release.media
         ]
         cited   = Bibliography.read(Bibliography.file)
         shipped = self.shipped

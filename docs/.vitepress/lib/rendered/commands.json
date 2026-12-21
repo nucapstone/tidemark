@@ -1456,7 +1456,7 @@
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
-                        "Packs nothing, and compares the SHA-256 `snapshot.json` records for `parts.json` with the digest of the `parts.json` the package ships, printing a failure line and exiting 1 where they differ or the package ships no `snapshot.json`, and printing nothing otherwise. It reads no data and no release.",
+                        "Packs nothing, and compares the SHA-256 `data.toml` records for `parts.json` with the digest of the `parts.json` the package ships, printing a failure line and exiting 1 where they differ or the package ships no `data.toml`, and printing nothing otherwise. It reads no data and no release.",
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,
@@ -1472,7 +1472,7 @@
                     "flag"    : false,
 
                     "help":
-                        "Pack to carry forward unchanged from the prior `snapshot.json`, repeatable when a partial update holds packs whose fetches failed.",
+                        "Pack to carry forward unchanged from the prior manifest, repeatable when a partial update holds packs whose fetches failed.",
 
                     "left"       : "Default `()`",
                     "name"       : "--hold",

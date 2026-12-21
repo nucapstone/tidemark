@@ -45,6 +45,7 @@ from tidemark.sources.gauges.ranges       import Range
 from tidemark.sources.gauges.series       import CoopsSeries, ErddapSeries, Fetch, RequestedSeries, UsgsSeries
 from tidemark.sources.services.schemas    import Fetched
 from tidemark.sources.storage.exceptions  import Unseeded
+from tidemark.sources.storage.oci         import SnapshotManifest
 from tidemark.sources.storage.releases    import Release, Seeded
 from tidemark.sources.storage.store       import Source, Store
 from tidemark.sources.swot.aviso          import AvisoPass, AvisoSubset, tracks
@@ -763,7 +764,10 @@ def level3(
     )
 
 
-def published(named: str, shown: Screen) -> Release | None:
+def published(
+    named : str,
+    shown : Screen
+) -> Release | tuple[str, SnapshotManifest] | None:
     """
     Reads the release `named` names, by its tag or by a day, as
     `Release.chosen` reads it, printing one failure line on `shown` that
@@ -774,7 +778,11 @@ def published(named: str, shown: Screen) -> Release | None:
         The release, or `None` once the failure line is printed.
     """
     try:
-        return Release.chosen(named)
+        tag      = Release.chosen_tag(named)
+        snapshot = SnapshotManifest.resolved(tag)
+        if snapshot is not None:
+            return tag, snapshot
+        return Release.tagged_public(tag)
     except Unseeded as why:
         shown.errors.print(
             Failure(
@@ -845,7 +853,7 @@ def restored(
 
 def seeded(
     series  : Sequence[CoopsPredictions | RequestedSeries],
-    release : Release | None = None
+    release : Release | tuple[str, SnapshotManifest] | None = None
 ) -> Callable[[], Seeded | None]:
     """
     Writes the seed of `series`, every one a series or the predicted tide

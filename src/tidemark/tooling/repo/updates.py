@@ -871,7 +871,7 @@ class Update(BaseModel, extra="forbid", frozen=True):
 
     def packed(self, progress: Progress) -> Progress:
         """
-        Packs the store's tars again and updates `snapshot.json`, passing
+        Packs the store's tars again and updates `data.toml`, passing
         `--hold` for each pack a failed fetch fills so its prior layer
         descriptors are carried forward into a valid spliced OCI index,
         then compares each part `parts.json` records with the files packed,

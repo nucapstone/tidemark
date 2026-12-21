@@ -39,7 +39,7 @@ class WaitingError(RuntimeError):
     """
 
 
-def _asset_role(name: str) -> Literal["media", "notice", "site", "snapshot"]:
+def _asset_role(name: str) -> Literal["media", "notice", "site"]:
     """
     Classifies a recognized anchor asset filename into its manifest role.
     """
@@ -47,8 +47,8 @@ def _asset_role(name: str) -> Literal["media", "notice", "site", "snapshot"]:
         return "site"
     if name == Release.notice:
         return "notice"
-    if name == Release.snapshot:
-        return "snapshot"
+    if not is_media_asset(name):
+        raise AttachmentError(f"Invalid release asset {name}")
     return "media"
 
 
@@ -64,9 +64,8 @@ def attach_release_assets(
 ) -> tuple[list[str], list[str]]:
     """
     Synchronizes the draft release's assets to `manifest` (`site.tar`,
-    `NOTICE.md`, `snapshot.json`, and declared `talk-*.webm` media),
-    failing closed on any unrecognized draft asset unless adopted or named
-    in `drop_assets`.
+    `NOTICE.md`, and declared `talk-*.webm` media), failing closed on any
+    unrecognized draft asset unless named in `drop_assets`.
 
     Returns:
         `(deleted_names, uploaded_names)`.
@@ -75,6 +74,12 @@ def attach_release_assets(
         AttachmentError: When an unrecognized draft asset is present or a
                          manifest file is missing from `staging`.
     """
+    for entry in manifest.assets:
+        if (
+            _asset_role(entry.name) != entry.role
+            or licensing.lacking(assets=[entry.name], files=())
+        ):
+            raise AttachmentError(f"Invalid release asset {entry.name}")
     _, unrecognized = classify_draft_assets(
         draft,
         licensing,
@@ -84,10 +89,9 @@ def attach_release_assets(
     if unrecognized:
         raise AttachmentError(
             f"refusing to attach with unrecognized draft assets: "
-            f"{', '.join(unrecognized)} (adopt in licenses.toml or pass --drop-asset)"
+            f"{', '.join(unrecognized)} (pass --drop-asset)"
         )
 
-    adopted_set          = set(adopted_assets)
     carried              = draft.by_name
     allowed_names        = manifest.asset_names
     drop_set             = set(drop_assets)
@@ -97,7 +101,6 @@ def attach_release_assets(
     for name in sorted(carried):
         if name in drop_set or (
             name     not in allowed_names
-            and name not in adopted_set
             and not is_media_asset(name)
         ):
             hub.delete_asset(draft.tag_name, name=name)
@@ -127,8 +130,8 @@ def push_snapshot(
     puller   : OciPuller | None = None
 ) -> str:
     """
-    Pushes the local OCI layout for `snapshot` to GHCR tagged with `version`
-    via `oras copy --from-oci-layout` and verifies anonymous public
+    Pushes the local OCI layout for `snapshot` to GHCR tagged with
+    `version` via `oras cp --from-oci-layout` and verifies anonymous public
     reachability via `snapshot.verify_public()`.
 
     Returns:
@@ -160,12 +163,11 @@ def stage_release(
     now         : datetime | None     = None
 ) -> tuple[ReleaseManifest, Path]:
     """
-    Populates `stage_dir / 'staging'` with verified `site.tar`,
-    `NOTICE.md`, `snapshot.json`, pack archives (linked/copied from
-    `layout` for offline `tidemark replay --from <staging>`), and local or
-    draft-carried first-class non-pack media (`talk-*.webm`) and adopted
-    assets, then seals an immutable `0o444` `manifest.json` at `stage_dir
-    / 'manifest.json'`.
+    Populates `stage_dir / 'staging'` with verified `site.tar`, `NOTICE.md`,
+    pack archives (linked/copied from `layout` for offline `tidemark replay
+    --from <staging>`), and local or draft-carried media (`talk-*.webm`),
+    then seals an immutable `0o444` `manifest.json` at `stage_dir /
+    'manifest.json'`.
 
     Returns:
         `(manifest, manifest_path)`.
@@ -181,7 +183,7 @@ def stage_release(
     # Place NOTICE.md verified against snapshot.notice.hexdigest
     staged_notice = staging / Release.notice
     notice_source = packs_dir / Release.notice
-    if layout.has_blob(snapshot.notice.hexdigest, verify=True):
+    if layout.verified(snapshot.notice):
         copyfile(layout.blob(snapshot.notice.hexdigest), staged_notice)
     elif notice_source.is_file():
         if Fingerprint.digest(notice_source) != snapshot.notice.hexdigest:
@@ -195,26 +197,27 @@ def stage_release(
             f"cannot stage {Release.notice}: missing from {packs_dir} and {layout.root}"
         )
 
-    # Place snapshot.json
-    staged_snapshot = staging / Release.snapshot
-    snapshot.write(staged_snapshot)
-
     # Link pack archives into staging for offline `tidemark replay --from`.
     for layer in snapshot.pack_layers():
-        if not layout.has_blob(layer.hexdigest, verify=True):
+        if not layout.verified(layer):
             raise AttachmentError(
                 f"OCI layout {layout.root} lacks verified blob for {layer.title}"
             )
         target = staging / layer.title
-        if not target.exists():
+        if (
+            not target.is_file(follow_symlinks=False)
+            or Fingerprint.digest(target) != layer.hexdigest
+        ):
             link_or_copy(layout.blob(layer.hexdigest), target, mode=0o444)
 
-    # Stage local and draft-carried media (`talk-*.webm`) and adopted assets.
+    # Stage local and draft-carried media (`talk-*.webm`).
     staged_by_name: dict[str, Path] = {
-        staged_notice.name   : staged_notice,
-        staged_site.name     : staged_site,
-        staged_snapshot.name : staged_snapshot
+        staged_notice.name : staged_notice,
+        staged_site.name   : staged_site
     }
+    for name in [*draft_media, *(path.name for path in media_files)]:
+        if not is_media_asset(name):
+            raise AttachmentError(f"Invalid release media {name}")
     for media in sorted(media_files, key=lambda path: path.name):
         target = staging / media.name
         if media.resolve() != target.resolve():

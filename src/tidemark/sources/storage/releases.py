@@ -11,7 +11,7 @@ otherwise. `Packs` reads legacy 1.x `packs.json` pins by `Pin`, and the
 `Credit` of each source travels in the release's `NOTICE.md`. `ago` names
 how many days before now an instant sits. `tidemark pack`, which the
 `data:pack` task runs, writes the tars and assembles the offline OCI Image
-Layout pinned in `snapshot.json`, and `tidemark fetch` seeds from them.
+Layout pinned in `data.toml`, and `tidemark fetch` seeds from them.
 """
 
 from collections.abc     import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
@@ -43,13 +43,12 @@ from threading         import Event, Thread, Timer
 from typing            import BinaryIO, ClassVar, IO, Self
 from urllib.parse      import urlparse
 
-from tidemark.site.docs.outputs          import Document
 from tidemark.site.identity.terminal     import Status, Unit, indented
 from tidemark.sources.services.pacing    import Deadline
 from tidemark.sources.services.schemas   import Fetched
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci        import (
-    LayerDescriptor, OciPuller, SnapshotManifest, link_or_copy
+    LayerDescriptor, SnapshotManifest
 )
 from tidemark.sources.storage.shipped import Shipped, Worktrees
 from tidemark.sources.storage.store   import Fingerprint, Store
@@ -586,7 +585,7 @@ class Pack(StrEnum):
         *,
         lagging : Callable[[datetime], Sequence[T]],
         take    : Callable[[Sequence[T], Path], int],
-        release : Release | None = None
+        release : Release | tuple[str, SnapshotManifest] | None = None
     ) -> Seeded | None:
         """
         Seeds what a store lacks from the tar of this pack the release
@@ -610,42 +609,27 @@ class Pack(StrEnum):
             names no record.
         """
         try:
-            snapshot = (
-                SnapshotManifest.shipped()
-                if release is None
-                else SnapshotManifest.at(release.tag)
-            )
-            if snapshot is not None and (layers := snapshot.pack_layers([self])):
-                instant = (
-                    self._snapshot_cutoff()
-                    if release is None
-                    else release.published
+            if isinstance(release, tuple):
+                tag, snapshot = release
+                named         = f"release {tag}"
+                instant       = self._snapshot_cutoff()
+            else:
+                tag      = release.tag if release else None
+                snapshot = (
+                    SnapshotManifest.resolved(tag)
+                    if tag
+                    else SnapshotManifest.shipped()
                 )
+                if snapshot is not None:
+                    named = (
+                        release.named if release else f"snapshot {snapshot.digest[:19]}"
+                    )
+                    instant = release.published if release else self._snapshot_cutoff()
+            if snapshot is not None:
                 if not (wanted := lagging(instant)):
                     return None
-
-                puller   = OciPuller()
-                blobs, _ = puller.pull_layers(
-                    layers,
-                    registry   = snapshot.registry,
-                    repository = snapshot.repository
-                )
-                root = Store().root
-                root.mkdir(exist_ok=True, parents=True)
-                with TemporaryDirectory(dir=root, prefix=".seed-") as staging:
-                    staged = Path(staging)
-                    tag    = release.tag if release is not None else None
-                    for layer in layers:
-                        paths = puller.unpack_layer(blobs[layer.title], staged)
-                        self.validate_layer(layer, paths, staged, tag=tag)
-                    self.validate_inventory(staged, tag=tag)
+                with snapshot.unpacked(str(self), Store().root, tag=tag) as staged:
                     taken = take(wanted, staged)
-
-                named = (
-                    f"snapshot {snapshot.digest[:19]}"
-                    if release is None
-                    else release.named
-                )
                 return Seeded(pack=self, release=named, taken=taken)
 
             if release is None:
@@ -1296,41 +1280,10 @@ class Pin(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
         """
         return Asset(digest=self.digest, name=name, state="uploaded")
 
-    def located(self, name: str, releases: Iterable[Release]) -> Self:
-        """
-        Pins the file to the first of `releases` published carrying it whole
-        under `name` and the pinned digest, leaving a pin that already names
-        a release, or one no release carries so, as it stands.
-        """
-        if self.release is not None:
-            return self
-
-        return self.model_copy(
-            update = {
-                "release": next(
-                    (
-                        release.tag
-                        for release in sorted(releases, key=attrgetter("published"))
-                        if (asset := release.carried.get(name))
-                        and asset.holds(self.hexdigest)
-                    ),
-                    None
-                )
-            }
-        )
-
 
 class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    Every file a release spans but its site, as `tidemark pack` pins them
-    in the `packs.json` beside `parts.json`, meaning each tar or each of
-    its pieces and the notice, beside the SHA-256 of the `parts.json` the
-    pack ran beside, which `tidemark pack --check` compares with the one
-    the package ships. A tar or piece an earlier release carries under the
-    same name and digest is pinned to that release, and `gha:attach` uploads
-    every other file a draft lacks from `Release.cache`, where the pack
-    keeps each under its digest, and `gha:roll` publishes the draft once it
-    carries every one.
+    Read-only file locations for releases predating native OCI pins.
     """
 
     assets: frozendict[str, Pin]
@@ -1345,21 +1298,6 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     hexadecimal.
     """
 
-    @property
-    def uploaded(self) -> dict[str, Pin]:
-        """
-        Picks out each file the record pins that no earlier release carries,
-        which the release the record ships in uploads itself.
-        """
-        return {name: pin for name, pin in self.assets.items() if pin.release is None}
-
-    def agrees(self, parts: Path) -> bool:
-        """
-        Reads whether the file at `parts` hashes to the digest the record
-        holds for `parts.json`.
-        """
-        return Fingerprint.digest(parts) == self.parts
-
     @classmethod
     def at(cls, ref: str) -> Self | None:
         """
@@ -1373,236 +1311,9 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
         return cls.model_validate_json(held) if held else None
 
-    def cache(self, directory: Path):
-        """
-        Links or copies each file the record pins from `directory` into
-        `Release.cache`, under its digest in hexadecimal, sealed read-only
-        at `0o444`, wherever the cache holds no verified file of that
-        digest.
-        """
-        cache = Release.cache()
-        cache.mkdir(exist_ok=True, parents=True)
-
-        for name, pin in self.assets.items():
-            if not pin.held:
-                link_or_copy(directory / name, cache / pin.hexdigest, mode=0o444)
-
-    @classmethod
-    def checked_out(cls) -> list[Self]:
-        """
-        Reads the record the working tree of each worktree of the clone
-        holds, as `Worktrees.read` lists them, committed or not, leaving out
-        each worktree holding none or one this record cannot read.
-        """
-        shipped = cls.destination()
-        if not shipped.is_relative_to(repository := Store.repository()):
-            return []
-
-        records = []
-        for worktree in Worktrees.read(repository).paths:
-            with suppress(FileNotFoundError, ValidationError):
-                records.append(
-                    cls.model_validate_json(
-                        (worktree / shipped.relative_to(repository)).read_bytes()
-                    )
-                )
-
-        return records
-
     @classmethod
     def destination(cls) -> Path:
-        """
-        Locates the `packs.json` the package ships beside `parts.json`,
-        resolving it through the installed package.
-        """
         return files("tidemark.sources.swot") / "manifests" / "packs.json"
-
-    def differing(self, carried: Mapping[str, Asset]) -> list[str]:
-        """
-        Names each file of `uploaded` that `carried`, the files a draft
-        carries under their names, lacks whole under the pinned digest, in
-        the record's order.
-        """
-        return [
-            name
-            for name, pin in self.uploaded.items()
-            if not ((asset := carried.get(name)) and asset.holds(pin.hexdigest))
-        ]
-
-    def keeping(
-        self,
-        earlier  : Self,
-        packs    : Collection[Pack],
-        releases : Collection[Release]
-    ) -> Self:
-        """
-        Restores the pins `earlier` holds for each tar of `packs`, such as
-        the tars a failed fetch left as they were, keeping every other pin
-        the record holds, in the order of the packs with the notice last.
-        A tar's pin naming no release is pinned to the first of `releases`
-        carrying the file, as `Pin.located` pins it.
-
-        Returns:
-            The record with those pins in place of its own.
-        """
-        held = {pack: earlier if pack in packs else self for pack in Pack}
-
-        return self.model_copy(
-            update = {
-                "assets": frozendict(
-                    {
-                        name: held[pack].assets[name].located(name, releases)
-                        for pack in Pack
-                        for name in pack.matching(held[pack].assets)
-                    }
-                    | {Release.notice: self.assets[Release.notice]}
-                )
-            }
-        )
-
-    def missing(self, names: Iterable[str]) -> list[str]:
-        """
-        Names each of `names` whose pinned file no cache holds, or one holds
-        at another size, as `Pin.held` reads it, in the order given.
-        """
-        return [name for name in names if not self.assets[name].held]
-
-    def packed(self, directory: Path, held: Collection[Pack]) -> dict[str, str]:
-        """
-        Reads the SHA-256 of each file each tar the record pins holds,
-        as the `Packed` record `tidemark pack` wrote beside the tar in
-        `directory` fingerprints it, under the file's path below `data/`,
-        such as `swot/l3/unsmoothed/<part>.nc`, passing over each tar of
-        `held`, whose pins name a tar an earlier pack wrote.
-
-        Returns:
-            Each file's digest in hexadecimal, and none for a tar `directory`
-            holds no record of.
-        """
-        return {
-            f"{folder}/{name}": digest
-            for pack in Pack
-            if pack not in held
-            for tar in pack.tars(self.assets)
-            if (record := Packed.recorded(directory, tar))
-            for folder, fingerprint in record.fingerprints.items()
-            for name, digest in fingerprint.digests.items()
-        }
-
-    @classmethod
-    def pinned(cls, directory: Path, earlier: Collection[Release], parts: Path) -> Self:
-        """
-        Pins each file of a release `directory` holds, as `tidemark pack`
-        leaves `data/packs/`, meaning each piece of each tar, as `Pack.tars`
-        picks them out, and the notice, beside the digest of the file at
-        `parts`. A piece one of `earlier` carries whole under its name
-        and digest is pinned to the first published of them that does, as
-        `Pin.located` pins it, whereas the notice is pinned to the release
-        the record ships in. Each file is hashed on a pool of threads, as
-        `Fingerprint.read` hashes.
-        """
-        names = {path.name for path in directory.iterdir()}
-        paths = [
-            directory / name
-            for name in [
-                *(
-                    piece
-                    for pack in Pack
-                    for tar in pack.tars(names)
-                    for piece in tar.pieces(names)
-                ),
-                Release.notice
-            ]
-        ]
-        digests = Fingerprint.read(directory, paths).digests
-        pins    = {
-            path.name: Pin(
-                digest = f"sha256:{digests[path.name]}",
-                size   = path.stat().st_size
-            )
-            for path in paths
-        }
-
-        return cls(
-            assets = frozendict(
-                {
-                    name: pin if name == Release.notice else pin.located(name, earlier)
-                    for name, pin in pins.items()
-                }
-            ),
-            parts = Fingerprint.digest(parts)
-        )
-
-    def prune(self):
-        """
-        Removes from `Release.cache` each file that neither the record,
-        nor the record of a tag a replay in this checkout seeded, nor the
-        record in the working tree of a worktree of the clone, nor the
-        record `origin/main` holds as the clone last fetched it pins, as
-        `replayed`, `checked_out`, and `at` read them, such as a tar an
-        earlier `packs.json` pinned, once `gha:roll` has fetched `main` and
-        published the release, the one run that prunes. It passes over a
-        worktree whose record this one cannot read and removes nothing where
-        it cannot read `origin/main`'s, so the tars of an update merged
-        from a worktree since removed stay, and leaves a cache that a clone
-        links to another checkout's as it stands, since that checkout's own
-        `packs.json` decides what it keeps. A file another prune removed
-        first is passed over.
-        """
-        cache = Release.cache()
-
-        if cache.is_symlink() or not cache.is_dir():
-            return
-
-        records = [self, *self.replayed(), *self.checked_out()]
-        try:
-            records.extend(filter(None, [self.at("origin/main")]))
-        except ValidationError:
-            return
-
-        pinned = {pin.hexdigest for record in records for pin in record.assets.values()}
-
-        for path in cache.iterdir():
-            if path.is_file() and path.name not in pinned:
-                path.unlink(missing_ok=True)
-
-    @classmethod
-    def replayed(cls) -> list[Self]:
-        """
-        Reads the record each tag a replay seeded holds, as `at` reads it,
-        one for each folder `Release.replays` holds, leaving out each tag
-        holding none and the working tree's folder, which names no tag.
-        """
-        replays = Release.replays()
-
-        return [
-            record
-            for folder in (replays.iterdir() if replays.is_dir() else ())
-            if folder.is_dir() and (record := cls.at(folder.name)) is not None
-        ]
-
-    @classmethod
-    def shipped(cls) -> Self | None:
-        """
-        Reads the record the package ships, or `None` where it ships none.
-        """
-        path = cls.destination()
-
-        return cls.model_validate_json(path.read_bytes()) if path.is_file() else None
-
-    def stale(self, carried: Iterable[str]) -> list[str]:
-        """
-        Names each file of a tar among `carried`, the files a draft carries,
-        that `uploaded` does not name, such as a piece past a count that
-        shrank or a tar an earlier release carries, in the order of the
-        packs.
-        """
-        return [
-            name
-            for pack in Pack
-            for name in pack.matching(carried)
-            if name not in self.uploaded
-        ]
 
     def tars(self, pack: Pack, tag: str) -> list[list[tuple[Asset, str]]]:
         """
@@ -1620,67 +1331,6 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             ]
             for tar in pack.tars(self.assets)
         ]
-
-    def unmatched(self, directory: Path, records: Mapping[Tar, Packed]) -> list[str]:
-        """
-        Names each tar the record pins or `records` gives whose `Packed`
-        record in `directory` has differing fingerprints, whose files there
-        hash to other digests than the record pins, or that one of the
-        two lacks, plus `NOTICE.md` when missing or mismatched against its
-        pinned digest.
-
-        Returns:
-            Each unmatched asset name in sorted order.
-        """
-        pieces = {
-            tar: tar.pieces(self.assets) for pack in Pack for tar in pack.tars(
-                self.assets
-            )
-        }
-        paths = [
-            path
-            for names in pieces.values()
-            for name in names
-            if (path := directory / name).is_file()
-        ]
-        if (
-            Release.notice in self.assets
-            and (notice_path := directory / Release.notice).is_file()
-        ):
-            paths.append(notice_path)
-
-        digests = Fingerprint.read(directory, paths).digests
-        bad     = {
-            tar.asset
-            for tar in pieces.keys() | records.keys()
-            if tar not in pieces
-            or tar not in records
-            or (
-                (recorded := Packed.recorded(directory, tar)) is None
-                or recorded.fingerprints != records[tar].fingerprints
-            )
-            or any(
-                digests.get(name) != self.assets[name].hexdigest for name in pieces[tar]
-            )
-        }
-
-        if (
-            Release.notice in self.assets
-            and digests.get(Release.notice) != self.assets[Release.notice].hexdigest
-        ):
-            bad.add(Release.notice)
-
-        return sorted(bad)
-
-    def write(self):
-        """
-        Writes the record to the `packs.json` the package ships, laid out as
-        `docs:render` lays out every JSON file git tracks.
-        """
-        self.destination().write_text(
-            Document.laid(f"{self.model_dump_json()}\n"),
-            encoding = "utf-8"
-        )
 
 
 class Release(BaseModel, extra="ignore", frozen=True):
@@ -1709,11 +1359,6 @@ class Release(BaseModel, extra="ignore", frozen=True):
     """
     The file a release carries the site in, as the `🌊 Pages` workflow
     built it from the commit the release's tag is written at.
-    """
-
-    snapshot: ClassVar[str] = "snapshot.json"
-    """
-    The tracked OCI data snapshot manifest attached to each immutable release.
     """
 
     assets    : list[Asset]   = []
@@ -1883,7 +1528,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
                       published by the end of the day named, or the release
                       is unpublished.
         """
-        return cls.tagged(cls.chosen_tag(named))
+        return cls.tagged_public(cls.chosen_tag(named))
 
     @classmethod
     def chosen_tag(cls, named: str) -> str:
@@ -2390,7 +2035,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
         as `spanned` names them and `staged` unpacks them, removing from
         `Release.cache` only a kept piece that differs from its listed
         digest, as `TarPiece.end` sets out, and leaving every other file
-        there to `Packs.prune`.
+        there for future replays.
 
         Yields:
             The staging directory, holding each file of the tar under its

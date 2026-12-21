@@ -388,7 +388,7 @@ def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: P
     assert yes_only.exit_code is ExitCode.CHECKPOINT
     assert yes_only.stage is Stage.PUBLISH
     assert hub.publish_calls == 0
-    assert {"NOTICE.md", "site.tar", "snapshot.json", "talk-2.0.webm"} <= set(
+    assert {"NOTICE.md", "site.tar", "talk-2.0.webm"} <= set(
         hub.draft_assets
     )
 
@@ -424,7 +424,8 @@ def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: P
     # releases.json records anchor asset sizes + snapshot.compressed_bytes.
     rel_entries    = loads((checkout / RELEASES_JSON).read_text(encoding="utf-8"))
     expected_bytes = (
-        sum(asset.size for asset in sealed.assets) + snapshot.compressed_bytes
+        sum(asset.size for asset in sealed.assets if asset.name != "NOTICE.md")
+        + snapshot.compressed_bytes
     )
     assert rel_entries[0]["bytes"] == expected_bytes
 

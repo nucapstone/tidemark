@@ -20,14 +20,14 @@ def test_default_shell_runs_git_oras_and_subprocesses(
     tmp_path : Path
 ):
     """
-    Asserts `DefaultShell` executes `git`, `oras copy --from-oci-layout`,
-    and arbitrary commands cleanly.
+    Asserts `DefaultShell` executes `git`, `oras cp --from-oci-layout`, and
+    arbitrary commands cleanly.
     """
     shell = DefaultShell()
     fp.register(["git", "rev-parse", "HEAD"], stdout="abc123\n")
     fp.register(
         [
-            "oras", "copy", "--from-oci-layout",
+            "oras", "cp", "--from-oci-layout",
             f"{tmp_path}@sha256:{'a' * 64}",
             "ghcr.io/nucapstone/tidemark-data:2.0.0"
         ],

@@ -43,6 +43,7 @@ from tidemark.sources.gauges.catalog     import Catalog
 from tidemark.sources.services.schemas   import Fetched, Retrieved
 from tidemark.sources.storage.atomic     import inventory, mutation, refreshing
 from tidemark.sources.storage.exceptions import Unseeded
+from tidemark.sources.storage.oci        import SnapshotManifest
 from tidemark.sources.storage.releases   import Credit, Pack, Release, Seeded, ago
 from tidemark.sources.storage.store      import Evidence, Fingerprint, Replacement, Replacements, Request, Source, Store
 from tidemark.sources.swot.exceptions    import Unattributed, Unserved
@@ -1547,7 +1548,10 @@ class Parts(Request):
             finally:
                 downloads.shutdown(cancel_futures=True)
 
-    def restored(self, release: Release) -> Seeded | None:
+    def restored(
+        self,
+        release: Release | tuple[str, SnapshotManifest]
+    ) -> Seeded | None:
         """
         Restore the requested revisions without listing passes. Preserve a
         concurrent update and report any revision it left unrestored.
