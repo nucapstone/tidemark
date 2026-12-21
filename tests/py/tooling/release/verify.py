@@ -10,7 +10,7 @@ from common.release_stubs import StubShell, make_snapshot
 from contextlib           import nullcontext
 from datetime             import UTC, datetime
 from pathlib              import Path
-from pytest               import MonkeyPatch
+from pytest               import MonkeyPatch, mark
 from subprocess           import CompletedProcess
 from typing               import Any
 from unittest.mock        import MagicMock
@@ -25,6 +25,8 @@ from tidemark.tooling.release.verify   import (
     run_staged_replay, verify_staging_manifest
 )
 from tidemark.tooling.repo.replays     import Check
+
+pytestmark = mark.reads()
 
 NOW  = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 HEAD = "a" * 40

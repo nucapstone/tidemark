@@ -513,32 +513,28 @@ class Compared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         Returns:
             `Compared` summary identical in semantics to `Compared.read`.
         """
-        names = {
-            path.relative_to(rebuilt).as_posix()
-            for path in SiteIndex._visible_files(rebuilt)
-        }
-        missing = names ^ index.files.keys()
-        try:
-            rebuilt_index = SiteIndex.build(rebuilt)
-        except OSError as error:
-            if missing:
-                raise OSError(
-                    f"{error}. Missing: {', '.join(sorted(missing))}"
-                ) from error
-            raise
-        missing |= rebuilt_index.files.keys() ^ index.files.keys()
-        if missing:
-            raise OSError(f"Missing files: {', '.join(sorted(missing))}")
-        differ = {
-            file for file in names
-            if rebuilt_index.files[file].sha256 != index.files[file].sha256
-        }
-        return cls.report(
-            differ,
-            len(names) - len(differ),
-            rebuilt_index.visuals,
-            index.visuals
-        )
+        local  = SiteIndex.build(rebuilt)
+        names  = local.files.keys() | index.files.keys()
+        differ = []
+        for file in sorted(names):
+            if local.files.get(file) == index.files.get(file):
+                continue
+            if file not in local.files:
+                held = "released"
+            elif file not in index.files:
+                held = "rebuilt"
+            else:
+                held = "both"
+            visuals = set()
+            for site in (local, index):
+                if file in site.files:
+                    visuals.update(
+                        key for key, kept in site.visuals.items()
+                        if file in kept.get("files", ())
+                    )
+            differ.append(Differing(file=file, held=held, visuals=sorted(visuals)))
+
+        return cls(differ=differ, same=len(names) - len(differ))
 
     @classmethod
     def read(cls, *, rebuilt: Path, released: Path) -> Self:
@@ -548,35 +544,6 @@ class Compared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         of each site holding it names them.
         """
         return cls.compare_index(index=SiteIndex.build(released), rebuilt=rebuilt)
-
-    @classmethod
-    def report(
-        cls,
-        differ   : Iterable[str],
-        same     : int,
-        *visuals : Mapping[str, dict[str, object]]
-    ) -> Self:
-        """
-        Collect visual references from both complete inventories.
-        """
-        return cls(
-            same   = same,
-            differ = [
-                Differing(
-                    file    = file,
-                    held    = "both",
-                    visuals = sorted(
-                        {
-                            key
-                            for names in visuals
-                            for key, kept in names.items()
-                            if file in kept.get("files", ())
-                        }
-                    )
-                )
-                for file in sorted(differ)
-            ]
-        )
 
 
 class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -989,12 +956,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
         if compared is None:
             return 0
-        report = Compared.model_validate(compared)
-        if missing := sorted(
-            item.file for item in report.differ if item.held != "both"
-        ):
-            raise OSError(f"Missing files: {', '.join(missing)}")
-        return report.unfed
+        return Compared.model_validate(compared).unfed
 
     @property
     def version(self) -> Version | None:

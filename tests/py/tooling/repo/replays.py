@@ -510,13 +510,47 @@ def test_a_replay_names_each_check_that_failed_in_the_order_it_ran(
     assert replay.failed == list(failing)
 
 
-def test_a_comparison_reports_all_missing_files(tmp_path: Path):
+def test_a_comparison_reports_the_files_each_site_holds_alone(tmp_path: Path):
     """
-    A renamed chunk and a missing file feeding no visual both stop replay.
+    The Pages reports, recording, and both names of a hashed chunk differ.
     """
-    released = site(tmp_path / "released", files={"extra.css": b"", "old.js": b""})
-    rebuilt  = site(tmp_path / "rebuilt", files={"new.js": b""})
-    with raises(OSError, match="extra.css.*new.js.*old.js"):
+    released = site(
+        files = {
+            "assets/theme.aaaa1111.js" : b"theme",
+            "coverage-history.json"    : b"[]",
+            "coverage.json"            : b"{}",
+            "recording/talk-2.0.webm"  : b"talk",
+            "suite.json"               : b"{}"
+        },
+        root = tmp_path / "released"
+    )
+    rebuilt  = site(tmp_path / "rebuilt", files={"assets/theme.bbbb2222.js": b"theme"})
+    compared = Compared.read(rebuilt=rebuilt, released=released)
+
+    assert compared.same == 0
+    assert [(item.file, item.held) for item in compared.differ] == [
+        ("assets/theme.aaaa1111.js", "released"),
+        ("assets/theme.bbbb2222.js", "rebuilt"),
+        ("coverage-history.json", "released"),
+        ("coverage.json", "released"),
+        ("recording/talk-2.0.webm", "released"),
+        ("suite.json", "released")
+    ]
+
+
+def test_a_comparison_stops_on_an_unreadable_chunk(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    A chunk listed by one site alone must still be readable.
+    """
+    released = tmp_path / "released"
+    released.mkdir()
+    rebuilt = site(tmp_path / "rebuilt", files={"new.js": b"theme"})
+    monkeypatch.setattr(Fingerprint, "digest", Mock(side_effect=PermissionError))
+
+    with raises(OSError, match="Unreadable or vanished files: new.js"):
         Compared.read(rebuilt=rebuilt, released=released)
 
 
@@ -1594,8 +1628,8 @@ def test_a_replay_serves_neither_site_where_a_port_is_taken(
                 "same"   : 9,
                 "differ" : [
                     {"file": "a.js", "held": "both", "visuals": []},
-                    {"file": "b.js", "held": "both", "visuals": ["heights"]},
-                    {"file": "c.json", "held": "both", "visuals": []}
+                    {"file": "b.js", "held": "rebuilt", "visuals": ["heights"]},
+                    {"file": "c.json", "held": "released", "visuals": []}
                 ]
             },
             2,
@@ -1958,7 +1992,7 @@ def test_site_index_and_compare_index_match_byte_parity_and_visuals(tmp_path: Pa
     (released / "old.js").write_bytes(b"only-released")
     (released / ".hidden").write_bytes(b"ignored")
     (released / "visuals.json").write_text(
-        dumps({"old_vis": {"files": ["old.js", "changed.js"]}}),
+        dumps({"old_vis": {"files": ["old.js", "changed.js", "new.js"]}}),
         encoding = "utf-8"
     )
 
@@ -1973,14 +2007,12 @@ def test_site_index_and_compare_index_match_byte_parity_and_visuals(tmp_path: Pa
     idx_path = tmp_path / SiteIndex.filename
     SiteIndex.build(released).write(idx_path)
 
-    with raises(OSError, match="new.js.*old.js"):
-        Compared.compare_index(index=SiteIndex.read(idx_path), rebuilt=rebuilt)
-    (rebuilt / "new.js").rename(rebuilt / "old.js")
     compared = Compared.compare_index(index=SiteIndex.read(idx_path), rebuilt=rebuilt)
     assert compared.same == 1
     assert [(d.file, d.held, d.visuals) for d in compared.differ] == [
         ("changed.js", "both", ["new_vis", "old_vis"]),
-        ("old.js", "both", ["old_vis"]),
+        ("new.js", "rebuilt", ["new_vis"]),
+        ("old.js", "released", ["old_vis"]),
         ("visuals.json", "both", [])
     ]
 
