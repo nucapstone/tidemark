@@ -40,8 +40,8 @@ def tides() -> Tides:
 
 def test_drift_pairs_each_gap_by_length_when_trial_counts_coincide(tides: Tides):
     """
-    Two lengths with the same counts give two pairs even in reverse order.
-    Only the error changes, by the same amount at both lengths.
+    Pins that two gap lengths with the same trial counts pair by length, in
+    reverse order too, so a drift names only the error that moved.
     """
     gaps = (
         tides.gaps.head(2)

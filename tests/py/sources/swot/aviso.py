@@ -578,12 +578,13 @@ def test_the_samples_manifest_names_every_definition_a_read_of_any_level_runs(
     shore  : Coastline
 ):
     """
-    Checks the definitions that build the coastline segments and stage a
-    Level 2 Expert part, a Level 2 Unsmoothed part with its Expert part,
-    and a Level 3 part. The first read caches the segments, so the trace
-    covers their construction separately. The manifest also records each
+    Asserts that `Sampling.definitions` names exactly the definitions that
+    build the coastline segments and stage a Level 2 Expert part, a Level
+    2 Unsmoothed part with its Expert part, and a Level 3 part, beside each
     method's class, the classes the samples and fetches inherit from, and
-    the functions a reach calls on its first read or near its boundary.
+    the functions a reach calls on its first read or near its boundary. The
+    first read caches the segments, so the trace covers their construction
+    separately.
     """
     found                 = AvisoPass.named(aviso_path(52, 270))
     served[found.address] = remote([43.63, 43.65, 43.67])

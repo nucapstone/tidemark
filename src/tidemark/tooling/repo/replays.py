@@ -60,6 +60,14 @@ class Checked(StrEnum):
     SCHEDULE  = auto()
     SNAPSHOTS = auto()
 
+    @property
+    def tabulated(self) -> bool:
+        """
+        Whether the check computes analysis tables and compares them with
+        the shipped ones.
+        """
+        return self in (Checked.COMPARE, Checked.MEASURE)
+
 
 class Differing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
@@ -264,7 +272,7 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                 """
                 Keep the shared cache under one writer at a time.
                 """
-                if shared and name in (Checked.COMPARE, Checked.MEASURE):
+                if shared and name.tabulated:
                     async with guard:
                         return await cls.ran(
                             caches / name,
@@ -803,6 +811,14 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Reads whether this replay installs, builds, and compares the site.
         """
         return self.only is None or self.only.needs_site
+
+    @property
+    def observable(self) -> bool:
+        """
+        Whether the observer runs the table checks of the replayed tree, so
+        each gets a verdict beside its exit.
+        """
+        return self.tag in (None, "1.3.0", "1.4.0", "1.5.0", "2.0.0")
 
     @property
     def options_path(self) -> Path:
@@ -1692,10 +1708,9 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             if all(each.passed for each in checked.values())
             else {}
         )
-        observed = [name for name in commands if name in (
-            Checked.COMPARE, Checked.MEASURE
+        observed = (
+            [name for name in commands if name.tabulated] if self.observable else []
         )
-                    and self.tag in (None, "1.3.0", "1.4.0", "1.5.0", "2.0.0")]
         report = {}
         with TemporaryDirectory(dir=self.directory) as scratch:
             folder = Path(scratch)
@@ -2021,9 +2036,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             and (manifest := self.source / "data.toml").is_file()
         ):
             options["snapshot"] = Fingerprint.digest(manifest)
-        if (self.only is None or self.only is ReplayScope.DATA) and self.tag in (
-            None, "1.3.0", "1.4.0", "1.5.0", "2.0.0"
-        ):
+        if (self.only is None or self.only is ReplayScope.DATA) and self.observable:
             options["verifier"] = [
                 Fingerprint.digest(path)
                 for path in (

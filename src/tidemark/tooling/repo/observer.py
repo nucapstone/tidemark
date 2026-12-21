@@ -10,10 +10,14 @@ from pathlib import Path
 from polars  import DataFrame, Series, concat
 from sys     import argv
 
-from tidemark.site.identity.terminal import Screen
-from tidemark.sources.storage.tables import Tables
-from tidemark.tooling.cli.compare    import compare
-from tidemark.tooling.cli.measure    import measure
+from tidemark.analysis.matchup.measures import Measure
+from tidemark.analysis.pipeline.config  import Reduction, Reference
+from tidemark.analysis.pipeline.graph   import Graph
+from tidemark.site.identity.terminal    import Screen
+from tidemark.sources.storage.tables    import Tables
+from tidemark.sources.swot.heights      import Gathered
+from tidemark.tooling.cli.compare       import compare
+from tidemark.tooling.cli.measure       import measure
 
 
 def observe(command: str, folder: Path, historical: bool) -> int:
@@ -80,11 +84,6 @@ def selections(folder: Path) -> list[DataFrame]:
     Record the rows used by the 1.3.0 reduction and by its separate
     measurement screen. All wrapped calls return their original result.
     """
-    from tidemark.analysis.matchup.measures import Measure
-    from tidemark.analysis.pipeline.config  import Reduction, Reference
-    from tidemark.analysis.pipeline.graph   import Graph
-    from tidemark.sources.swot.heights      import Gathered
-
     read        = Gathered.read
     kept        = Reduction.kept
     differences = Measure.differences.func

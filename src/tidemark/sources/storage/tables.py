@@ -5,7 +5,6 @@ analysis graph and compares with the files the package carries.
 """
 
 from collections.abc     import Mapping, Sequence
-from dataclasses         import dataclass
 from importlib.resources import files
 from pathlib             import Path
 from polars              import DataFrame, col, read_parquet
@@ -18,16 +17,15 @@ from tidemark.sources.gauges.frames   import TableSchema
 from tidemark.sources.storage.atomic  import publication, published
 
 
-@dataclass(frozen=True)
-class Agreement:
+class Agreement(BaseModel, extra="forbid", frozen=True):
     """
     Whether every row agrees, whether it agrees exactly, and the greatest
     finite difference in each floating-point column that changed.
     """
 
     exact      : bool
-    max_deltas : dict[str, float]
     passed     : bool
+    max_deltas : frozendict[str, float] = frozendict()
 
 
 class Tables(BaseModel, extra="forbid"):
@@ -51,7 +49,7 @@ class Tables(BaseModel, extra="forbid"):
         key must agree exactly, counting repeated rows.
         """
         shipped, rebuilt = left, right
-        failed           = Agreement(False, {}, False)
+        failed           = Agreement(exact=False, passed=False)
         if shipped.schema != rebuilt.schema or len(shipped) != len(rebuilt):
             return failed
         if not unique:
@@ -65,7 +63,7 @@ class Tables(BaseModel, extra="forbid"):
                     ) for side in (shipped, rebuilt)
                 )
             )
-            return Agreement(exact, {}, exact)
+            return Agreement(exact=exact, passed=exact)
         if not set(unique).issubset(shipped.columns) or any(
             side.n_unique(unique) != len(side) for side in (shipped, rebuilt)
         ):
@@ -107,7 +105,7 @@ class Tables(BaseModel, extra="forbid"):
             if not (equal | (finite & close).fill_null(False)).all():
                 passed = False
 
-        return Agreement(exact, deltas, passed)
+        return Agreement(exact=exact, max_deltas=deltas, passed=passed)
 
     @classmethod
     def computed(

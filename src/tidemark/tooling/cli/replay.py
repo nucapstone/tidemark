@@ -90,11 +90,14 @@ def execute(replayed: Replay) -> int:
     except (OSError, ValueError) as error:
         Console(highlight=False, stderr=True).print(str(error))
         return 1
+    passed = (
+        "with the audited correction" if "erratum" in methods
+        else "within numerical limits" if "numerical" in methods
+        else "every check"
+    )
     verdict = (
         f"Replay of {named} failed: {', '.join(failed)}" if failed
-        else f"{named} passed with the audited correction" if "erratum" in methods
-        else f"{named} passed within numerical limits" if "numerical" in methods
-        else f"Replay of {named} passed every check"
+        else f"Replay of {named} passed {passed}"
     )
     print(
         f"{verdict}, and {unfed:,} files that differ feed no visual" if unfed

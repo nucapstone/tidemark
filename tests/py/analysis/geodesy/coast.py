@@ -329,9 +329,10 @@ def test_a_short_shore_keeps_the_seaward_distance_to_the_millimeter(
     expected : float
 ):
     """
-    Places a point due east of a short shoreline running south. Its foot
-    lies `along` meters past the corner, where the preceding line gives the
-    opposite sign and the corner can be only micrometers farther away.
+    Pins the signed distance, to the millimeter, of a point due east of a
+    short shoreline running south, `along` meters past the corner, where
+    the preceding line gives the opposite sign and the corner can be only
+    micrometers farther away.
     """
     west, north = CORNER
     shore       = cornered(

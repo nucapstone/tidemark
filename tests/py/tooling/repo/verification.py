@@ -38,7 +38,7 @@ def captured(folder: Path):
 
 def test_drift_without_completion_is_not_evidence(tmp_path: Path):
     """
-    Frames left behind by a crash cannot authorize an exception.
+    Asserts that frames a crash leaves behind authorize no exception.
     """
     DataFrame({"value": [1]}).write_parquet(tmp_path / "Comparison.traces.live.parquet")
     with raises(FileNotFoundError):
@@ -65,7 +65,8 @@ def test_a_different_decision_or_outlier_fails(
     value    : float | str
 ):
     """
-    A bin label, a count, and a large change cannot use the float budget.
+    Asserts that a bin label, a count, and a large change cannot use the
+    float limit.
     """
     captured(tmp_path)
     data           = {"bin": ["low", "high"], "mad": [0.1, 0.2], "samples": [3, 2]}
@@ -88,8 +89,9 @@ def test_measurement_evidence_covers_only_the_observed_selection(
     tmp_path    : Path
 ):
     """
-    A gauge can gain one observation even as another loses one. Neither the
-    total count nor a match on just one gauge identifies that change.
+    Asserts that the correction covers only the observed selection, since a
+    gauge can gain one observation as another loses one, which neither the
+    total count nor a match on one gauge identifies.
     """
     monkeypatch.setattr("tidemark.tooling.repo.verification.platform", "linux")
     captured(tmp_path)
@@ -147,7 +149,8 @@ def test_measurement_evidence_covers_only_the_observed_selection(
 
 def test_selection_is_independent_of_row_order_but_not_of_membership(tmp_path: Path):
     """
-    A swap of observations preserves the count and changes the digest.
+    Pins that row order leaves the selection digest unchanged, whereas a
+    swap of observations, which keeps the count, changes it.
     """
     path  = tmp_path / "passes.parquet"
     frame = DataFrame({"kept": [True, False], "latitude": [43.0, 44.0], "time": [1, 2]})
@@ -166,8 +169,9 @@ def test_the_correction_binds_the_source_and_the_actual_points(
     tmp_path    : Path
 ):
     """
-    A matching count does not rescue the wrong point, an extra omission, or
-    another snapshot. A fourth pass stays outside the correction.
+    Asserts that the correction binds the commit, the data digest, and the
+    selected points, so a matching count does not rescue the wrong point, an
+    extra omission, or another snapshot, and a fourth pass stays outside it.
     """
     monkeypatch.setattr("tidemark.tooling.repo.verification.platform", "linux")
     frame = DataFrame(
@@ -240,7 +244,7 @@ def test_the_correction_binds_the_source_and_the_actual_points(
 @mark.parametrize("invalid", [-0.1, float("nan"), float("inf")])
 def test_invalid_limits_are_rejected(invalid: float):
     """
-    No infinite, negative, or undefined budget is meaningful.
+    Asserts that a negative, infinite, or undefined limit is rejected.
     """
     policy = Rules.read().model_dump()
     policy["limits"]["height"]["absolute"] = invalid
@@ -251,7 +255,8 @@ def test_invalid_limits_are_rejected(invalid: float):
 @mark.parametrize("name", ["samples", "mad", "unknown"])
 def test_only_known_nonkey_measurements_can_be_listed_once(name: str):
     """
-    A count, a repeated quantity, and a misspelling must be rejected.
+    Asserts that the rules reject a count column, a repeated column, and a
+    misspelled column.
     """
     policy            = Rules.read().model_dump()
     height            = policy["limits"]["height"]
@@ -264,7 +269,8 @@ def test_only_known_nonkey_measurements_can_be_listed_once(name: str):
 
 def test_the_tag_exit_is_distinct_from_a_verified_numeric_result(tmp_path: Path):
     """
-    The raw result stays nonzero even where the physical bounds hold.
+    Pins that a numerical verdict keeps the check's nonzero exit beside it,
+    and that a run without its correction or its completion is refused.
     """
     captured(tmp_path)
     rules  = Rules.read()

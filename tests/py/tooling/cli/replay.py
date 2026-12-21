@@ -283,6 +283,49 @@ def test_the_replay_prints_its_verdict_before_serving_and_exits_1_on_a_failed_ch
 
 
 @mark.parametrize(
+    "verdicts, said",
+    [
+        param(("exact", "numerical"), "within numerical limits", id="within limits"),
+        param(
+            ("numerical", "erratum"),
+            "with the audited correction",
+            id = "correction"
+        )
+    ]
+)
+@mark.usefixtures("asked")
+def test_the_replay_names_how_its_tables_passed(
+    capsys      : CaptureFixture[str],
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    said        : str,
+    verdicts    : tuple[str, str]
+):
+    """
+    Asserts that a replay whose tables pass short of an exact match
+    says whether they passed within numerical limits or with the audited
+    correction, naming the correction where both apply.
+    """
+    checks = {
+        name: {"verdict": verdict}
+        for name, verdict in zip(
+            (Checked.COMPARE, Checked.MEASURE),
+            verdicts,
+            strict = True
+        )
+    }
+    monkeypatch.setattr(
+        Replay,
+        "verification",
+        property(lambda replayed: {"checks": checks})
+    )
+    stepping(fp)
+
+    assert replay("1.1.0") == 0
+    assert capsys.readouterr().out.splitlines() == [f"Replay of 1.1.0 passed {said}"]
+
+
+@mark.parametrize(
     "asked, status",
     [param(SERVED, 0, id="ports free"), param([], EX_TEMPFAIL, id="port taken")],
     indirect = ["asked"]

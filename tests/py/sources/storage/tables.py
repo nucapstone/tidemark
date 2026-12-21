@@ -21,8 +21,8 @@ SHIPPED = DataFrame(
 
 def test_only_the_named_quantity_can_move_within_its_limit():
     """
-    A quarter in the first row is exactly the inclusive limit. The reversed
-    order leaves the same three station keys.
+    Asserts that only the column a limit names may differ, up to the limit
+    inclusive, with rows paired by key in any order.
     """
     first  = SHIPPED.with_columns(residual=Series([0.0, 0.2, 0.3]))
     live   = first.with_columns(residual=Series([0.25, 0.2, 0.3])).reverse()
@@ -63,7 +63,8 @@ def test_only_the_named_quantity_can_move_within_its_limit():
 )
 def test_a_bound_cannot_excuse_a_structural_change(rebuilt: DataFrame):
     """
-    A duplicated key fails even where both sides carry the duplicate.
+    Asserts that no limit passes a change of keys, types, columns, or rows,
+    and that a duplicated key fails even where both sides carry it.
     """
     for left, right in [(SHIPPED, rebuilt), (rebuilt, SHIPPED)]:
         assert not Tables.compare(
@@ -92,7 +93,9 @@ def test_a_bound_preserves_missingness_and_signs(
     after  : float | None
 ):
     """
-    The second row keeps a floating column even where the first is empty.
+    Asserts that no limit passes a change of sign, infinity, or missing
+    value, with a second row keeping the column floating-point where the
+    first is empty.
     """
     left, right = (
         DataFrame({"id": [1, 2], "value": [value, 2.0]}) for value in (before, after)

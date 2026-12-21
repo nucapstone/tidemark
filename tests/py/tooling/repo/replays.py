@@ -36,17 +36,18 @@ from tarfile            import ReadError, open as opened
 from tempfile           import TemporaryDirectory
 from unittest.mock      import Mock
 
-from tidemark.analysis.pipeline.graph  import Graph
-from tidemark.sources.storage.oci      import (
+from tidemark.analysis.pipeline.graph   import Graph
+from tidemark.sources.storage.oci       import (
     ArchivedSnapshot, OciLayout, OciPuller, Provenance
 )
-from tidemark.sources.storage.releases import Credit, Pack, Release
-from tidemark.sources.storage.shipped  import Worktrees
-from tidemark.sources.storage.store    import Fingerprint, Store
-from tidemark.sources.swot.origins     import Origins
-from tidemark.tooling.repo             import replays
-from tidemark.tooling.repo.clones      import Clone
-from tidemark.tooling.repo.replays     import Checked, Compared, Replay
+from tidemark.sources.storage.releases  import Credit, Pack, Release
+from tidemark.sources.storage.shipped   import Worktrees
+from tidemark.sources.storage.store     import Fingerprint, Store
+from tidemark.sources.swot.origins      import Origins
+from tidemark.tooling.repo              import replays
+from tidemark.tooling.repo.clones       import Clone
+from tidemark.tooling.repo.replays      import Checked, Compared, Replay
+from tidemark.tooling.repo.verification import OBSERVER, RULES
 
 pytestmark = [mark.reads(), mark.usefixtures("cataloged")]
 EXPERT     = "SWOT_L2_LR_SSH_Expert_001_009_20250601T000000_20250601T005112_PIC2_01.nc"
@@ -508,6 +509,77 @@ def test_a_replay_names_each_check_that_failed_in_the_order_it_ran(
     )
 
     assert replay.failed == list(failing)
+
+
+@mark.parametrize(
+    "evidence, passed, added",
+    [
+        param(
+            {"compare": {"exact_exit": 1, "verdict": "numerical"}},
+            True,
+            [],
+            id = "within limits"
+        ),
+        param(
+            {
+                "compare": {
+                    "exact_exit" : 1,
+                    "reason"     : "Unexplained differences in traces",
+                    "verdict"    : "failed"
+                }
+            },
+            False,
+            ["Unexplained differences in traces"],
+            id = "unexplained"
+        ),
+        param({}, False, ["Missing verification"], id="no verdict")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_replay_reads_each_observed_check_by_its_verdict(
+    added    : list[str],
+    evidence : dict[str, dict],
+    fp       : FakeProcess,
+    passed   : bool
+):
+    """
+    Asserts that an observed check passes where its verdict does, whatever
+    it exited with, fails where the replay holds no verdict for it, and
+    refuses a verdict written for other check results.
+    """
+    replay = Replay(tag="1.4.0")
+    replay.directory.mkdir(parents=True)
+    check = {"command": "python observer.py", "passed": False, "lines": ["drifted"]}
+    replay.results.write_text(dumps({"compare": check}), encoding="utf-8")
+    fp.register(
+        ["git", "-C", str(replay.clone.path), "rev-parse", "HEAD"],
+        occurrences = 2,
+        stdout      = "abc123\n"
+    )
+    if evidence:
+        (replay.directory / "verification.json").write_text(
+            dumps(
+                {
+                    "checks"          : evidence,
+                    "checks_sha256"   : Fingerprint.digest(replay.results),
+                    "commit"          : "abc123",
+                    "observer_sha256" : Fingerprint.digest(OBSERVER),
+                    "rules_sha256"    : Fingerprint.digest(RULES),
+                    "tag"             : "1.4.0"
+                }
+            ),
+            encoding = "utf-8"
+        )
+
+    assert replay.effective_checks()["compare"] == check | {
+        "passed" : passed,
+        "lines"  : ["drifted", *added]
+    }
+
+    if evidence:
+        replay.results.write_text(dumps({}), encoding="utf-8")
+        with raises(ValueError, match="Stale"):
+            replay.effective_checks()
 
 
 def test_a_comparison_reports_the_files_each_site_holds_alone(tmp_path: Path):
