@@ -1561,6 +1561,12 @@ class SnapshotManifest(
             return layer.model_copy(update={"files": layer.files - 1})
         return layer
 
+    def combined_gauges(self, tag: str | None) -> bool:
+        """
+        Only the 1.0.0 release assets stored USGS tide gauges in ERDDAP.
+        """
+        return self.provenance is Provenance.ASSETS and tag == "1.0.0"
+
     def extract(
         self,
         blob  : Path,
@@ -1583,8 +1589,13 @@ class SnapshotManifest(
             paths.remove(credit)
             with TemporaryDirectory(dir=root.parent) as omitted:
                 credit.replace(Path(omitted, credit.name))
-        data_tag = "1.0.0" if self.provenance is Provenance.SCHEDULE else tag
-        Pack(layer.pack).validate_layer(payload, paths, root, tag=data_tag)
+        Pack(layer.pack).validate_layer(
+            payload,
+            paths,
+            root,
+            combined_gauges = self.combined_gauges(tag),
+            tag             = "1.0.0" if self.provenance is Provenance.SCHEDULE else tag
+        )
 
     @contextmanager
     def unpacked(self, pack: str, root: Path, *, tag: str | None = None) -> Iterator[Path]:
@@ -1617,8 +1628,11 @@ class SnapshotManifest(
                 self.extract(blobs[layer.title], layer, staged, tag=tag)
             from tidemark.sources.storage.releases import Pack
 
-            data_tag = "1.0.0" if self.provenance is Provenance.SCHEDULE else tag
-            Pack(pack).validate_inventory(staged, tag=data_tag)
+            Pack(pack).validate_inventory(
+                staged,
+                combined_gauges = self.combined_gauges(tag),
+                tag = "1.0.0" if self.provenance is Provenance.SCHEDULE else tag
+            )
             yield staged
 
     def verify_public(self, puller: OciPuller | None = None) -> str:

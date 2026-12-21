@@ -142,7 +142,12 @@ class SeededRecord(
         except (Unseeded, OSError):
             return False
 
-    def matches(self, layers: Iterable[LayerDescriptor]) -> bool:
+    def matches(
+        self,
+        layers          : Iterable[LayerDescriptor],
+        *,
+        combined_gauges : bool
+    ) -> bool:
         """
         Check each pack's extracted file count against all its layers.
         """
@@ -150,7 +155,9 @@ class SeededRecord(
         for layer in layers:
             if layer.pack in self.packs:
                 expected[layer.pack] += layer.files
-        owners = Counter(map(Origins._owner, self.inventory))
+        owners = Counter(
+            Pack.owner(name, combined_gauges=combined_gauges) for name in self.inventory
+        )
         return set(owners) == set(self.packs) and owners == expected
 
     @classmethod
@@ -1135,8 +1142,10 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     def _prior_seed(
         self,
-        digest : str,
-        layers : Collection[LayerDescriptor] | None = None
+        digest          : str,
+        layers          : Collection[LayerDescriptor] | None = None,
+        *,
+        combined_gauges : bool = False
     ) -> SeededRecord:
         """
         Reuse only files still covered by the receipt and the requested
@@ -1150,9 +1159,13 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             and set(prior.packs) == Pack.payloads(
                 prior.inventory,
                 self.store,
-                tag = self._data_tag
+                combined_gauges = combined_gauges,
+                tag             = self._data_tag
             )
-            and (layers is None or prior.matches(layers))
+            and (layers is None or prior.matches(
+                layers,
+                combined_gauges = combined_gauges
+            ))
         ):
             return prior
         return SeededRecord(digest=digest)
@@ -1160,9 +1173,11 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     @contextmanager
     def _refresh_seed(
         self,
-        prior    : SeededRecord,
-        required : Collection[str],
-        layers   : Collection[LayerDescriptor] | None = None
+        prior           : SeededRecord,
+        required        : Collection[str],
+        layers          : Collection[LayerDescriptor] | None = None,
+        *,
+        combined_gauges : bool = False
     ) -> Iterator[Path]:
         """
         Publish the store and its receipt together after verifying every
@@ -1175,7 +1190,12 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             inventory = SeededRecord.inspect(unpacked)
             if not prior.inventory.items() <= inventory.items():
                 raise Unseeded("Previously seeded files changed during extraction")
-            present = Pack.payloads(inventory, unpacked, tag=self._data_tag)
+            present = Pack.payloads(
+                inventory,
+                unpacked,
+                combined_gauges = combined_gauges,
+                tag             = self._data_tag
+            )
             if missing := (set(prior.packs) | set(required)) - present:
                 raise Unseeded(f"Missing data for {', '.join(sorted(missing))}")
             record = SeededRecord(
@@ -1183,7 +1203,10 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 inventory = inventory,
                 packs     = tuple(sorted(present))
             )
-            if layers is not None and not record.matches(layers):
+            if (
+                layers is not None
+                and not record.matches(layers, combined_gauges=combined_gauges)
+            ):
                 raise Unseeded("Incomplete extracted inventory")
             record.write(staged / self.seeded_path.name)
 
@@ -1304,7 +1327,12 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         payloads = {layer.title: snapshot.payload(
             layer
         ) for layer in snapshot.pack_layers()}
-        prior        = self._prior_seed(snapshot.digest, payloads.values())
+        combined = snapshot.combined_gauges(self.tag)
+        prior    = self._prior_seed(
+            snapshot.digest,
+            payloads.values(),
+            combined_gauges = combined
+        )
         needed_packs = sorted(pack_names.difference(prior.packs))
         layers       = (
             list(snapshot.layers) if metadata else snapshot.pack_layers(needed_packs)
@@ -1330,7 +1358,12 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     repository = snapshot.repository
                 )
 
-            with self._refresh_seed(prior, pack_names, payloads.values()) as unpacked:
+            with self._refresh_seed(
+                prior,
+                pack_names,
+                payloads.values(),
+                combined_gauges = combined
+            ) as unpacked:
                 for layer in layers:
                     blob = blobs[layer.title]
                     if blob.stat().st_size != layer.size:

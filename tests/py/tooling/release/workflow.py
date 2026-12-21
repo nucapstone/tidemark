@@ -96,11 +96,12 @@ class WorkflowHub(StubHub):
     def create_pull_request(
         self,
         *,
-        base   : str,
-        body   : str,
-        head   : str,
-        title  : str,
-        labels : Sequence[str] = ()
+        base      : str,
+        body      : str,
+        head      : str,
+        milestone : str,
+        title     : str,
+        labels    : Sequence[str] = ()
     ) -> str:
         self.prs.append((base, head))
         return f"https://example.invalid/pull/{head}"

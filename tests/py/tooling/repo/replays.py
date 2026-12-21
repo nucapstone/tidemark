@@ -827,7 +827,20 @@ def test_a_replay_of_a_tag_shipping_no_schedule_keeps_every_part(
     assert started(replay) == ["20261010T000000", "20261011T000000"]
 
 
-@mark.usefixtures("data")
+@fixture
+def unpublished(cataloged: dict[str, ArchivedSnapshot]):
+    """
+    Keep the original release assets available for legacy replay cases.
+    """
+    cataloged.update(
+        {
+            tag: entry.model_copy(update={"published": False})
+            for tag, entry in replays.DataPins.shipped().archive.items()
+        }
+    )
+
+
+@mark.usefixtures("data", "unpublished")
 def test_a_historical_seed_uses_every_pinned_pack_before_predictions(
     monkeypatch: MonkeyPatch
 ):
@@ -896,7 +909,7 @@ def test_a_historical_seed_uses_every_pinned_pack_before_predictions(
 
 
 @mark.parametrize("tag", ["1.0.0", "1.1.0", "1.2.0"])
-@mark.usefixtures("data")
+@mark.usefixtures("data", "unpublished")
 def test_unpinned_replay_requires_the_tags_declared_inputs(
     capsys      : CaptureFixture[str],
     monkeypatch : MonkeyPatch,
@@ -2469,7 +2482,7 @@ def test_unpack_site_tar_removes_stale_sibling_released_directories(tmp_path: Pa
     assert replay._unpack_site_tar(tar, digest="0" * 64, tag="2.0.0") == dest
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "unpublished")
 def test_replay_compare_and_historical_seed_work_anonymously_without_gh(
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
@@ -2995,10 +3008,11 @@ def test_archive_credits_are_counted_per_layer_and_never_copied(
     tmp_path    : Path
 ):
     """
-    Each old tar opens with its own credits. A second seed can reuse both
-    packs after those entries have been removed.
+    A second seed can reuse the combined ERDDAP pack and the other packs
+    once each layer's credits have been removed.
     """
     archiving("1.0.0")
+    gauge              = f"gauges/USGS_tide_Saco_ME/{MONTH}"
     cataloged["1.0.0"] = archived_pin(
         provenance = Provenance.ASSETS,
         published  = False,
@@ -3006,6 +3020,7 @@ def test_archive_credits_are_counted_per_layer_and_never_copied(
             OciLayout(),
             {
                 Pack.COOPS       : {COOPS: b"levels", Credit.path: b"gauge"},
+                Pack.ERDDAP      : {Credit.path: b"credit", gauge: b"levels"},
                 Pack.SWOT_EXPERT : {
                     Credit.path            : b"pass",
                     f"{ORIGINAL}/{EXPERT}" : b"part"
@@ -3017,13 +3032,26 @@ def test_archive_credits_are_counted_per_layer_and_never_copied(
     replay = Replay(oci=True, tag="1.0.0")
     assert replay.seed() == 0
     record = replays.SeededRecord.read(replay.seeded_path)
-    assert set(record.inventory) == {COOPS, f"{ORIGINAL}/{EXPERT}"}
+    assert set(record.inventory) == {COOPS, f"{ORIGINAL}/{EXPERT}", gauge}
+    assert Pack.ERDDAP in record.packs and Pack.USGS not in record.packs
     assert record.intact(replay.store)
     assert not (replay.clone.path / "data" / Credit.path).exists()
     pull = Mock(side_effect=replays.Unseeded("offline"))
     monkeypatch.setattr(OciPuller, "pull_layers", pull)
     assert replay.seed() == 0
     pull.assert_not_called()
+
+    snapshot = replay.snapshot
+    layers   = [snapshot.payload(layer) for layer in snapshot.pack_layers()]
+    with raises(replays.Unseeded, match="Incomplete extracted inventory"):
+        with replay._refresh_seed(
+            record,
+            record.packs,
+            layers,
+            combined_gauges = True
+        ) as staged:
+            (staged / gauge).with_name("manifest.json").write_bytes(b"{}")
+    assert record.intact(replay.store)
 
 
 @mark.parametrize("tag", ["1.9.0", None])

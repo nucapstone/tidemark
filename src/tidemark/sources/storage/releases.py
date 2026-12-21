@@ -474,20 +474,24 @@ class Pack(StrEnum):
         """
         return f"{self.unit[0]} {self.unit[1].counted(files)}"
 
-    def owns(self, path: Path, root: Path) -> bool:
+    @staticmethod
+    def owner(name: str, *, combined_gauges: bool) -> Pack | None:
         """
-        Check the archive member's owner using the same paths as replay.
+        Assign each archived path to the pack that carried it at release.
         """
         from tidemark.sources.swot.origins import Origins
 
-        return Origins._owner(path.relative_to(root).as_posix()) == self
+        if combined_gauges and name.startswith("gauges/USGS_tide_"):
+            return Pack.ERDDAP
+        return Origins._owner(name)
 
     @staticmethod
     def payloads(
-        names : Iterable[str],
-        root  : Path,
+        names           : Iterable[str],
+        root            : Path,
         *,
-        tag   : str | None = None
+        combined_gauges : bool       = False,
+        tag             : str | None = None
     ) -> set[Pack]:
         """
         Count data files across all layers of each pack. A SWOT base archive
@@ -508,7 +512,7 @@ class Pack(StrEnum):
         present = set()
         invalid = set()
         for name in names:
-            pack = Origins._owner(name)
+            pack = Pack.owner(name, combined_gauges=combined_gauges)
             if pack is None or pack in invalid:
                 continue
             if (
@@ -705,7 +709,13 @@ class Pack(StrEnum):
             if tar.pieces(names)
         ]
 
-    def validate_inventory(self, root: Path, *, tag: str | None = None):
+    def validate_inventory(
+        self,
+        root            : Path,
+        *,
+        combined_gauges : bool       = False,
+        tag             : str | None = None
+    ):
         """
         Require a data payload and reject files belonging to other packs.
         """
@@ -716,32 +726,48 @@ class Pack(StrEnum):
         if not files:
             raise Unseeded(f"No files extracted for {self}")
         for path in files:
-            if not path.is_file(follow_symlinks=False) or not self.owns(path, root):
+            owner = self.owner(
+                path.relative_to(root).as_posix(),
+                combined_gauges = combined_gauges
+            )
+            if not path.is_file(follow_symlinks=False) or owner is not self:
                 raise Unseeded(f"Unexpected file for {self}: {path.relative_to(root)}")
-        names = (path.relative_to(root).as_posix() for path in files)
-        if self not in self.payloads(names, root, tag=tag):
+        if self not in self.payloads(
+            (path.relative_to(root).as_posix() for path in files),
+            root,
+            combined_gauges = combined_gauges,
+            tag             = tag
+        ):
             raise Unseeded(f"No data extracted for {self}")
 
     def validate_layer(
         self,
-        layer : LayerDescriptor,
-        paths : list[Path],
-        root  : Path,
+        layer           : LayerDescriptor,
+        paths           : list[Path],
+        root            : Path,
         *,
-        tag   : str | None = None
+        combined_gauges : bool       = False,
+        tag             : str | None = None
     ):
         """
         Check each segment separately. Only the base layer can contain
         metadata alone, and the combined pack must still contain data.
         """
+        names = [path.relative_to(root).as_posix() for path in paths]
         if (
             not paths
             or len(paths) != layer.files
-            or any(not self.owns(path, root) for path in paths)
+            or any(
+                self.owner(
+                    name,
+                    combined_gauges = combined_gauges
+                ) is not self for name in names
+            )
             or (layer.segment is not None and self not in self.payloads(
-                (path.relative_to(root).as_posix() for path in paths),
+                names,
                 root,
-                tag = tag
+                combined_gauges = combined_gauges,
+                tag             = tag
             ))
         ):
             raise Unseeded(f"Incorrect extracted inventory for {layer.title}")

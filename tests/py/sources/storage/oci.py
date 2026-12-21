@@ -28,7 +28,7 @@ from tidemark.sources.storage.oci      import (
     LayerDescriptor, OciLayout, OciPuller, PACK_LAYER_MEDIA_TYPE, Provenance,
     DataPins, SnapshotManifest, canonical_json, file_lock, link_or_copy
 )
-from tidemark.sources.storage.releases import Pack, Packed
+from tidemark.sources.storage.releases import Credit, Pack, Packed
 from tidemark.sources.storage.shipped  import Worktrees
 from tidemark.sources.storage.store    import Fingerprint
 
@@ -166,18 +166,58 @@ def test_anonymous_manifest_by_digest(monkeypatch: MonkeyPatch, tmp_path: Path):
 
 def test_archived_pins():
     """
-    Every historical release has a compact, initially unpublished pin.
+    Every historical release pins a published manifest in the data
+    repository.
     """
     pins = DataPins.shipped()
+    assert pins.repository == "ghcr.io/nucapstone/tidemark-data"
     assert set(pins.archive) == {
         "0.1.0", "0.2.0", "0.3.0", "0.4.0", "1.0.0",
         "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"
     }
     for tag, entry in pins.archive.items():
-        assert not entry.published
+        assert entry.published
         if tag in {"0.2.0", "0.3.0", "0.4.0"}:
             assert entry.provenance is Provenance.SCHEDULE
             assert entry.through.isoformat() == "2026-09-22T22:26:04+00:00"
+
+
+@mark.parametrize(
+    "tag, provenance",
+    [
+        ("1.0.0", Provenance.ASSETS),
+        ("1.0.0", Provenance.PARTS),
+        ("1.1.0", Provenance.ASSETS),
+        ("1.2.0", Provenance.PARTS),
+        ("2.0.0", None)
+    ]
+)
+def test_only_the_original_erddap_archive_includes_usgs_tide_gauges(
+    provenance : Provenance | None,
+    tag        : str,
+    tmp_path   : Path
+):
+    """
+    Check both layer validation and the inventory of a standalone pack.
+    """
+    month = "19700101T000000Z--20261022T125445Z.parquet"
+    gauge = f"gauges/USGS_tide_Saco_ME/{month}"
+    files = {f"gauges/Greenstream_tide_ME_BKS/{month}": b"levels", gauge: b"usgs"}
+    if provenance:
+        files[Credit.path] = b"credit"
+    snapshot = snapshotted(
+        OciLayout(),
+        {Pack.ERDDAP: files},
+        root = tmp_path / "built"
+    ).model_copy(update={"provenance": provenance})
+
+    if tag == "1.0.0" and provenance is Provenance.ASSETS:
+        with snapshot.unpacked(Pack.ERDDAP, tmp_path, tag=tag) as staged:
+            assert (staged / gauge).read_bytes() == b"usgs"
+    else:
+        with raises(Unseeded, match="Incorrect extracted inventory for erddap.tar.zst"):
+            with snapshot.unpacked(Pack.ERDDAP, tmp_path, tag=tag):
+                pass
 
 
 def test_canonical_json_is_sorted_compact_and_ascii():
