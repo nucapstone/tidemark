@@ -47,7 +47,7 @@ For 0.1.0 through 1.1.0, the tags have no `parts.json`. The OCI parts layer cont
 | 0.2.0, 0.3.0, 0.4.0 | These releases have no assets. All five schedule tables matched for each tag using 879 passes from the 1.0.0 Expert layer through cycle 56, pass 341. That pass began on September 22, 2026, after the last gauge crossing, and sets the cycle timing. |
 | 1.0.0, 1.1.0 | The release tars supply the layers. Replay drops Level 2 passes starting after the last observed look. Both schedule checks passed. |
 | 1.2.0 | The release tars and notice accompany the tag's `parts.json`. The archived stamp reads **UNRELEASED**. The catalog, schedule, and snapshot checks passed. |
-| 1.3.0 | The archive matches the release asset pins. Three revised Hohonu series still fail the measurement and comparison checks. |
+| 1.3.0 | The snapshot replaces three revised Hohonu series in the release assets with the readings the tag pinned, and leaves out five satellite files the release did not use. The comparison and measurement checks match exactly on macOS and pass under the documented correction on Linux. |
 | 1.4.0 | The tag's `packs.json` identifies the release supplying each asset. |
 | 1.5.0 | The snapshot supplements the assets in `packs.json` with NOAA tide predictions. All five data checks passed on macOS. |
 
@@ -62,9 +62,9 @@ Each site rebuilt from its tag matched the corresponding `site.tar` byte for byt
 | 1.4.0   |                665 |                   0 |
 | 1.5.0   |                691 |                   0 |
 
-The 1.3.0 site uses the tables shipped with the tag. The measurement and comparison checks rebuild those tables from the archived readings, where three Hohonu series differ from their pins at the same cutoff times. The following SHA-256 prefixes identify those discrepancies. The Reproduce overview excludes this release until the original readings can be recovered. Repacking the revised readings preserves the mismatch.
+The 1.3.0 site uses the tables shipped with the tag, and the measurement and comparison checks rebuild those tables from the gauge readings. The release assets hold three Hohonu series revised after the tag pinned them, at the same cutoff times, so the 1.3.0 snapshot holds the pinned readings in their place. The following SHA-256 prefixes identify both versions.
 
-| **Hohonu Gauge** | **Pinned** | **Archived** |
+| **Hohonu Gauge** | **Pinned** | **Release Asset** |
 |---|---|---|
 | Bath | `2b734c0ab84d` | `430eb21f6769` |
 | Chebeague Island | `ce0e4444fe6a` | `8f83ef14a8b3` |

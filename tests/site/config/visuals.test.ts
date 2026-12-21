@@ -192,14 +192,6 @@ describe('the releases a replay can rebuild', () => {
     const manifest = JSON.stringify({ releases: [{ bytes: 2e9, published: PUBLISHED_AT, tag: '1.4.0' }] })
     expect(visuals.replayable(import.meta.url, () => manifest)).toStrictEqual([kept('1.4.0')])
   })
-
-  it.each(['1.3.0'])('leaves out %s, whose replay fails', tag => {
-    const manifest = JSON.stringify([
-      { bytes: 2e9, published: PUBLISHED_AT, tag },
-      { bytes: 2e9, published: PUBLISHED_AT, tag: '1.2.0' }
-    ])
-    expect(visuals.replayable(import.meta.url, () => manifest)).toStrictEqual([kept('1.2.0')])
-  })
 })
 
 describe('reading the release manifest', () => {
@@ -226,7 +218,6 @@ describe('reading the release manifest', () => {
 
   it('reads the tracked static releases.json with zero gh subprocess calls', () => {
     const entries = visuals.replayable(import.meta.url)
-    expect(entries.map(entry => entry.tag)).toContain('1.5.0')
-    expect(entries.map(entry => entry.tag)).not.toContain('1.3.0')
+    expect(entries.map(entry => entry.tag)).toEqual(expect.arrayContaining(['1.3.0', '1.5.0']))
   })
 })
