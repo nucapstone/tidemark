@@ -119,17 +119,22 @@ def test_each_task_hands_its_tag_to_the_command(
                 Differing(file="a.js", held="both", visuals=[]),
                 Differing(file="b.js", held="rebuilt", visuals=["heights", "tides"])
             ],
-            "b.js differs, feeding heights, tides\n",
+            "b.js appears only in the rebuild, feeding heights, tides\n",
             id = "one feeding visuals"
         ),
         param(
             [Differing(file="c.json", held="released", visuals=[])],
-            "",
-            id = "none feeding"
+            "c.json appears only in the release\n",
+            id = "release alone"
+        ),
+        param(
+            [Differing(file="d.js", held="both", visuals=["tides"])],
+            "d.js differs, feeding tides\n",
+            id = "both sites"
         )
     ]
 )
-def test_the_compare_step_names_only_the_differing_files_that_feed_a_visual(
+def test_the_compare_step_names_files_unique_to_a_site_and_those_feeding_visuals(
     capsys      : CaptureFixture[str],
     differ      : list[Differing] | None,
     load_task   : TaskLoader,
@@ -138,9 +143,9 @@ def test_the_compare_step_names_only_the_differing_files_that_feed_a_visual(
 ):
     """
     Asserts that the `site:replay:compare` step prints one line for each
-    differing file that feeds a visual, beside the visuals it feeds, and
-    none for a file feeding no visual, which the verdict counts instead, or
-    where the replay compared with no release.
+    file unique to either site or feeding a visual that changed, naming the
+    site and the visuals where applicable. Shared files that differ but feed
+    no visual appear only in the verdict's count.
     """
     compared = None if differ is None else Compared(differ=differ, same=9)
     monkeypatch.setattr(
