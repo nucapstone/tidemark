@@ -1,21 +1,21 @@
-import path                         from 'node:path'
+import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 
 import { SANDBOX_PAGE, SANDBOX_ROUTE } from '../../../../docs/.vitepress/lib/shared/sandbox/cabinet.ts'
-import { PAGES_DIR }                   from '../../../../docs/.vitepress/lib/shared/site/constants.ts'
+import { PAGES_DIR } from '../../../../docs/.vitepress/lib/shared/site/constants.ts'
 
 interface Rule {
-  help    : string
-  id      : string
-  impact? : string | null
-  nodes   : { target: unknown[] }[]
+  help: string
+  id: string
+  impact?: string | null
+  nodes: { target: unknown[] }[]
 }
 
-/**
- * The type a test records a violation's annotation under, which the reporter
- * reads back.
- */
-export const ANNOTATION = 'axe'
+declare module 'vitest' {
+  interface TaskMeta {
+    violations?: string[]
+  }
+}
 
 /**
  * Forms the property of a workflow command that names the Markdown source of a
@@ -45,8 +45,8 @@ export function failureLine(page: string, scheme: string, status: string, messag
  */
 export function violationLine(page: string, scheme: string, rule: Rule): string {
   const where = rule.nodes.map(node => node.target.join(' ')).join(', ')
-  const said  = `${rule.help} in the ${scheme} scheme, at ${where}`
+  const said = `${rule.help} in the ${scheme} scheme, at ${where}`
   return process.env.GITHUB_ACTIONS
-       ? `::error ${sourceOf(page)}title=${rule.id}::${said}`
-       : `${page} ${rule.id} (${rule.impact}): ${said}`
+    ? `::error ${sourceOf(page)}title=${rule.id}::${said}`
+    : `${page} ${rule.id} (${rule.impact}): ${said}`
 }

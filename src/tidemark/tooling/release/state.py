@@ -194,30 +194,29 @@ class RolloverState(
 ):
     """
     Idempotent checkpoint fields for post-publish milestone rollover and
-    `.dev0` version bump, preventing duplicate dispatches or API calls on
-    retry.
+    version bump, preventing duplicate dispatches or API calls on retry.
     """
 
     bumped_branch: str | None = None
     """
-    Remote branch name carrying the post-publish `.dev0` and `releases.json`
+    Remote branch name carrying the post-publish version and `releases.json`
     bump commit.
     """
 
     bumped_commit: str | None = None
     """
-    Commit SHA that bumped the repository to the next `.dev0` version.
+    Commit SHA that bumped the repository to the next version.
     """
 
     bumped_pr_url: str | None = None
     """
-    Pull request URL proposing the post-publish `.dev0` and `releases.json`
+    Pull request URL proposing the post-publish version and `releases.json`
     bump against `main`, once opened.
     """
 
     bumped_version: str | None = None
     """
-    Next PEP 440 `.dev0` version applied after publishing.
+    Next version applied after publishing.
     """
 
     milestone_closed: bool = False

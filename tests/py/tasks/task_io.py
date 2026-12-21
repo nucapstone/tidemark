@@ -401,13 +401,11 @@ def test_the_manifest_reads_the_version_and_the_precision(manifest: ManifestWrit
     `[tool.coverage.report]` sets.
     """
     manifest(
-        '[project]\nversion = "0.4.0.dev0"\n\n[tool.coverage.report]\nprecision = 2\n'
+        '[project]\nversion = "0.4.0"\n\n[tool.coverage.report]\nprecision = 2\n'
     )
     read = Manifest.read()
 
-    assert (read.version, read.release_version, read.precision) == (
-        "0.4.0.dev0", "0.4.0", 2
-    )
+    assert (read.version, read.precision) == ("0.4.0", 2)
 
 
 def test_the_module_carries_no_execute_bit(pytestconfig: Config):

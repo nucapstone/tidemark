@@ -1,4 +1,4 @@
-import type { Mark }                                      from '../drawing/paint.ts'
+import type { Mark } from '../drawing/paint.ts'
 import { DATA, type Datum, type Provenance, type Stamped } from './schemas.ts'
 
 /**
@@ -6,10 +6,10 @@ import { DATA, type Datum, type Provenance, type Stamped } from './schemas.ts'
  * where the value can be read on GitHub.
  */
 export interface Field {
-  href  : string
-  label : string
-  title : string
-  word  : 'Commit' | 'Data' | 'Release' | 'Unreleased'
+  href: string
+  label: string
+  title: string
+  word: 'Commit' | 'Data' | 'Release' | 'Unreleased'
 }
 
 /**
@@ -50,7 +50,7 @@ export const fedBy = (visual: Stamped): Datum =>
  * for a file a release's parts rebuild and an anchor gauge for the station
  * catalog, each painted in its source's slot.
  */
-export const markOf = (datum: Datum): Mark => partsOf(datum) > 0 ? 'pass-ring' : 'gauge-anchor'
+export const markOf = (datum: Datum): Mark => (partsOf(datum) > 0 ? 'pass-ring' : 'gauge-anchor')
 
 /**
  * How many SWOT parts the release's tars carry that `datum` is rebuilt from,
@@ -60,11 +60,9 @@ export const partsOf = (datum: Datum): number =>
   Object.values<number>(DATA[datum].parts).reduce((sum, count) => sum + count, 0)
 
 /**
- * The milestone the release of `version` ships from, stripping any PEP 440
- * `.devN` suffix and leaving out a trailing `.0` patch, as `mise release`
- * opens each one.
+ * The milestone the release of `version` ships from, omitting a zero patch.
  */
-export const milestoneOf = (version: string): string => version.replace(/\.dev\d+$/u, '').replace(/\.0$/u, '')
+export const milestoneOf = (version: string): string => version.replace(/\.0$/u, '')
 
 /**
  * What a release's tars carry that `datum` is rebuilt from, as a sentence names
@@ -90,34 +88,36 @@ const carriedFor = (datum: Datum): string => {
  *   visual : The visual the stamp stands beneath.
  */
 export function fieldsOf(built: Provenance, visual: Stamped): Field[] {
-  const short  = built.commit.slice(0, 7)
+  const short = built.commit.slice(0, 7)
   const commit = {
-    href  : `${built.repository}/tree/${built.commit}`,
-    label : short,
-    title : `The repository at commit ${built.commit}`,
-    word  : 'Commit'
+    href: `${built.repository}/tree/${built.commit}`,
+    label: short,
+    title: `The repository at commit ${built.commit}`,
+    word: 'Commit'
   } as const
-  const fed  = fedBy(visual)
+  const fed = fedBy(visual)
   const data = {
-    href  : blobOf(built, fed),
-    label : fed,
-    title : `${RENDERED}/${fed} as commit ${short} holds it`,
-    word  : 'Data'
+    href: blobOf(built, fed),
+    label: fed,
+    title: `${RENDERED}/${fed} as commit ${short} holds it`,
+    word: 'Data'
   } as const
   const { release } = built
-  const carried     = LISTED.format(visual.data.map(carriedFor))
-  const milestone   = milestoneOf(release)
-  const released    = built.published ? {
-    href  : `${built.repository}/releases/tag/${release}`,
-    label : release,
-    title : `Release ${release}, whose tars carry ${carried}`,
-    word  : 'Release'
-  } as const : {
-    href  : `${built.repository}/issues?q=${encodeURIComponent(`milestone:"${milestone}"`)}`,
-    label : release,
-    title : `Milestone ${milestone}, whose release ${release} is not yet published and will carry ${carried}`,
-    word  : 'Unreleased'
-  } as const
+  const carried = LISTED.format(visual.data.map(carriedFor))
+  const milestone = milestoneOf(release)
+  const released = built.published
+    ? ({
+        href: `${built.repository}/releases/tag/${release}`,
+        label: release,
+        title: `Release ${release}, whose tars carry ${carried}`,
+        word: 'Release'
+      } as const)
+    : ({
+        href: `${built.repository}/issues?q=${encodeURIComponent(`milestone:"${milestone}"`)}`,
+        label: release,
+        title: `Milestone ${milestone}, whose release ${release} is not yet published and will carry ${carried}`,
+        word: 'Unreleased'
+      } as const)
   return [commit, data, released]
 }
 
@@ -129,5 +129,6 @@ export function fieldsOf(built: Provenance, visual: Stamped): Field[] {
  *   built  : Where the site's build stands.
  *   visual : The visual the stamp stands beneath.
  */
-export const worded = (built: Provenance, visual: Stamped): [Field['word'], Field[]][] =>
-  [...Map.groupBy(fieldsOf(built, visual), each => each.word)]
+export const worded = (built: Provenance, visual: Stamped): [Field['word'], Field[]][] => [
+  ...Map.groupBy(fieldsOf(built, visual), each => each.word)
+]

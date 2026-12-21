@@ -64,6 +64,6 @@ The fit sets 16 of the 17 targets' elevations, 15 of them with the ends of the 9
 - A single gauge's offset mixes the error in its survey with SWOT's error, and no number of passes at one gauge separates the two, which only the held-out check of [Held-Out Accuracy at the Anchors](accuracy.md) does
 - A target whose published level pulls its residuals far from zero, as [Statistics and Biases](statistics.md) traces, measures that level rather than SWOT
 - A gauge no pass covers, as [Passes Over the Network](coverage.md) lists, has no answer
-- The division of the spread among its sources is the budget [the decomposition of the disagreement](https://github.com/nucapstone/tidemark/issues/180) sets out
+- How much each source of error contributes to the spread remains an open question, tracked in [the proposed decomposition of the disagreement](https://github.com/nucapstone/tidemark/issues/180)
 
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>

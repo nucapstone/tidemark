@@ -1,8 +1,35 @@
-import { type Locator, type Page, expect } from '@playwright/test'
+import { expect } from 'vitest'
 
 import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { heldIn } from '../../../../docs/.vitepress/lib/shared/talk/recording.ts'
-import { played, seekKey } from './talk.ts'
+import type { Locator, Page } from './page.ts'
+import { moment, timelineScope, played, seekKey } from './talk.ts'
+
+async function accessibleNodes(page: Page, selector: string) {
+  const { root } = await page.command<{ root: { nodeId: number } }>('DOM.getDocument')
+  const { nodeId } = await page.command<{ nodeId: number }>('DOM.querySelector', {
+    nodeId: root.nodeId,
+    selector
+  })
+  const { nodes } = await page.command<{
+    nodes: { role: { value: string }; name?: { value: string }; ignored: boolean }[]
+  }>('Accessibility.queryAXTree', { nodeId })
+  return nodes.filter(node => !node.ignored)
+}
+
+export async function buttonName(page: Page, selector: string) {
+  const nodes = await accessibleNodes(page, selector)
+  return nodes.find(node => node.role.value === 'button')?.name?.value
+}
+
+export async function narration(page: Page) {
+  const exposed = await accessibleNodes(page, '.tm-talk-voice')
+  expect(exposed.filter(node => node.role.value === 'image')).toHaveLength(0)
+  const lines = await page.locator('.tm-talk-voice .tm-talk-line').count()
+  expect(lines).toBeGreaterThan(0)
+  expect(
+    exposed.filter(node => node.role.value === 'button' && /^Seek to \d+:\d\d$/u.test(node.name?.value ?? ''))
+  ).toHaveLength(lines)
+}
 
 /** Each beat stays on the recording's time axis, regardless of the size of its button. */
 async function beatMarkers(blocks: Locator): Promise<void> {
@@ -29,7 +56,7 @@ async function beatMarkers(blocks: Locator): Promise<void> {
 
 /** Each slide number stays visible in a separate pointer target on either timeline. */
 export async function chapterTargets(blocks: Locator): Promise<void> {
-  await expect(blocks).toHaveCount(RECORDING.slides.length)
+  await expect.poll(blocks.count).toBe(RECORDING.slides.length)
   await beatMarkers(blocks)
   const targets = await blocks.evaluateAll(buttons =>
     buttons.map(button => {
@@ -99,43 +126,52 @@ async function railGeometry(rail: Locator, at: number): Promise<void> {
 }
 
 /** The active tick meets the playhead at the second beat of slide 03, clear of its number. */
-export async function railBeat(page: Page): Promise<void> {
+export async function railBeat(page: Page, width: number): Promise<void> {
   const at = RECORDING.slides[2]![1]!
-  const rail = page.locator('.tm-talk-tfield:visible, .tm-talk-vfield:visible')
-  const slider = rail.getByRole('slider')
-  await expect(slider.locator('img')).toHaveCSS('width', '24px')
-  await expect(slider.locator('img')).toHaveCSS('height', '24px')
+  const scope = timelineScope(width)
+  const rail = page.locator(scope)
+  const slider = page.locator(`${scope} [role="slider"]`)
+  const portrait = page.locator(`${scope} [role="slider"] img`)
+  await expect.poll(() => portrait.css('width')).toBe('24px')
+  await expect.poll(() => portrait.css('height')).toBe('24px')
   await slider.focus()
-  await seekKey(page, ']', RECORDING.slides[1]![0]!)
-  await seekKey(page, ']', RECORDING.slides[2]![0]!)
-  await seekKey(page, '2', at)
-  await expect(slider).toHaveAttribute('aria-valuenow', String(at))
-  await expect(rail.locator('[aria-current]')).toHaveAccessibleName(/^Slide 03:/u)
-  await expect(page.locator('.tm-talk-counter')).toContainText('PLATE 03 / 13')
-  const indices = page.locator('.tm-talk-index-step:visible')
-  const verticalRail = (await slider.getAttribute('aria-orientation')) === 'vertical'
+  await seekKey(page, 'BracketRight', RECORDING.slides[1]![0]!)
+  await seekKey(page, 'BracketRight', RECORDING.slides[2]![0]!)
+  await seekKey(page, 'Digit2', at)
+  await expect.poll(() => slider.attribute('aria-valuenow')).toBe(String(at))
+  await expect.poll(() => buttonName(page, `${scope} [aria-current]`)).toMatch(/^Slide 03:/u)
+  await expect.poll(page.locator('.tm-talk-counter').text).toContain('PLATE 03 / 13')
+  const visibleText = (selector: string) =>
+    page
+      .locator(selector)
+      .evaluateAll(nodes =>
+        nodes.filter(node => node.checkVisibility({ visibilityProperty: true })).map(node => node.textContent?.trim())
+      )
+  const verticalRail = (await slider.attribute('aria-orientation')) === 'vertical'
   const numbers = RECORDING.slides.map((_, index) => String(index + 1).padStart(2, '0'))
-  await expect(indices).toHaveText(verticalRail ? numbers : numbers.filter((_, index) => index % 3 === 0))
-  await expect(page.locator('.tm-talk-mark:visible')).toHaveText(['0:00', '2:30', '5:00', '7:30', '9:59'])
-  await expect(rail.locator('.tm-talk-ttick-on, .tm-talk-vtick-on')).toBeVisible()
+  await expect
+    .poll(() => visibleText('.tm-talk-index-step'))
+    .toEqual(verticalRail ? numbers : numbers.filter((_, index) => index % 3 === 0))
+  await expect.poll(() => visibleText('.tm-talk-mark')).toEqual(['0:00', '2:30', '5:00', '7:30', '9:59'])
+  await expect.poll(page.locator(`${scope} :is(.tm-talk-ttick-on, .tm-talk-vtick-on)`).visible).toBe(true)
   await railGeometry(rail, at)
 }
 
 /** The desktop staff leaves the full plate width available beside it. */
 export async function wideStage(page: Page): Promise<void> {
-  await expect(page.locator('.VPDoc .aside')).toHaveCount(0)
-  await expect(page.locator('.tm-talk-tape')).toBeHidden()
-  const rail = (await page.locator('.tm-talk-rail').boundingBox())!
-  const stage = (await page.locator('.tm-talk-stage').boundingBox())!
+  await expect.poll(page.locator('.VPDoc .aside').count).toBe(0)
+  await expect.poll(page.locator('.tm-talk-tape').visible).toBe(false)
+  const rail = await page.locator('.tm-talk-rail').boundingBox()
+  const stage = await page.locator('.tm-talk-stage').boundingBox()
   expect(rail.x + rail.width).toBeLessThanOrEqual(stage.x)
   expect(rail.y).toBeLessThan(stage.y + stage.height)
-  const field = (await page.locator('.tm-talk-vfield').boundingBox())!
+  const field = await page.locator('.tm-talk-vfield').boundingBox()
   expect(stage.width).toBeGreaterThan(field.width * 5)
   expect(stage.width).toBeGreaterThanOrEqual(
-    Math.min(916, (await page.locator('.tm-talk-instrument').boundingBox())!.width - rail.width - 26)
+    Math.min(916, (await page.locator('.tm-talk-instrument').boundingBox()).width - rail.width - 26)
   )
-  await expect(page.locator('.tm-talk-meridian')).toHaveCount(3)
-  await expect(page.locator('.tm-talk-handoff')).toHaveCount(10)
+  await expect.poll(page.locator('.tm-talk-meridian').count).toBe(3)
+  await expect.poll(page.locator('.tm-talk-handoff').count).toBe(10)
 }
 
 /** A caption change during a drag must leave the original time axis in place. */
@@ -144,31 +180,29 @@ export async function dragToClosing(page: Page): Promise<void> {
   await page.evaluate(async () => {
     await document.fonts.ready
   })
-  await field.scrollIntoViewIfNeeded()
-  const box = (await field.boundingBox())!
+  await field.scroll()
+  const box = await field.boundingBox()
   const x = box.x + box.width / 2
   const y = box.y + (box.height * 571) / RECORDING.duration
-  await page.mouse.move(x, box.y + 1)
-  await page.mouse.down()
-  await page.mouse.move(x, y, { steps: 8 })
-  await expect(page.locator('.tm-talk-counter')).toContainText('PLATE 13')
+  const release = await page.drag({ x, y: box.y + 1 }, { x, y })
+  await expect.poll(page.locator('.tm-talk-counter').text).toContain('PLATE 13')
   expect(await field.boundingBox()).toEqual(box)
-  await page.mouse.up()
-  await expect.poll(() => heldIn(new URL(page.url()).hash)).toBeCloseTo(571, 0)
-  const head = (await field.getByRole('slider').boundingBox())!
+  await release()
+  await expect.poll(() => moment(page)).toBeCloseTo(571, 0)
+  const head = await page.locator('.tm-talk-vfield [role="slider"]').boundingBox()
   expect(Math.abs(head.y + head.height / 2 - y)).toBeLessThan(1)
 }
 
 /** Pause at the original pointer position after the datum callouts appear. */
 export async function pauseAcrossBeat(page: Page): Promise<void> {
   const play = page.locator('.tm-talk-play')
-  await expect(page.locator('.tm-talk-stage-head .tm-talk-mono')).toHaveText('BEAT 02 / 05')
-  await play.hover()
+  await expect.poll(page.locator('.tm-talk-stage-head .tm-talk-mono').text).toBe('BEAT 02 / 05')
+  const pointer = await play.center()
+  await page.command('Input.dispatchMouseEvent', { ...pointer, type: 'mouseMoved' })
   const before = await play.boundingBox()
   await played(page)
-  await expect(page.locator('.tm-talk-stage-head .tm-talk-mono')).toHaveText('BEAT 03 / 05')
+  await expect.poll(page.locator('.tm-talk-stage-head .tm-talk-mono').text).toBe('BEAT 03 / 05')
   expect(await play.boundingBox()).toEqual(before)
-  await page.mouse.down()
-  await page.mouse.up()
-  await expect(play).toHaveAttribute('aria-pressed', 'false')
+  await page.clickAt(pointer)
+  await expect.poll(() => play.attribute('aria-pressed')).toBe('false')
 }

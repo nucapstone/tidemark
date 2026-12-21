@@ -13,7 +13,6 @@ from collections.abc import Callable, Collection, Mapping
 from enum            import StrEnum, auto
 from pathlib         import Path, PurePosixPath
 from pydantic        import BaseModel
-from re              import sub
 from tomllib         import loads as parse_toml
 
 from tidemark.site.citations.licenses  import Licensing
@@ -148,7 +147,7 @@ class PreflightReport(
 
     version: str
     """
-    Finalized release version targeted by `milestone`.
+    Release version targeted by `milestone`.
     """
 
     ci_run: WorkflowRunInfo | None = None
@@ -252,13 +251,6 @@ def _pages_build_completed(
     if build_job is None:
         return pages_run.passed and PAGES_ARTIFACT in hub.run_artifacts(pages_run.id)
     return build_job.passed and PAGES_ARTIFACT in hub.run_artifacts(pages_run.id)
-
-
-def base_version(version: str) -> str:
-    """
-    Strips any PEP 440 `.devN` suffix from `version`.
-    """
-    return sub(r"\.dev\d+$", "", version)
 
 
 def build_dispositions(
@@ -412,7 +404,7 @@ def verify_pre_publish(
     declared = read_pyproject_version(checkout)
     if declared != version:
         errors.append(
-            f"pyproject.toml declares {declared}, expected finalized {version}"
+            f"pyproject.toml declares {declared}, expected {version}"
         )
 
     opened = Milestone.earliest(hub.open_milestones())
@@ -548,21 +540,9 @@ def run_preflight(
         conditions.append(
             Condition(
                 code     = "version",
-                found    = f"pyproject.toml declares finalized version {version}",
+                found    = f"pyproject.toml declares version {version}",
                 remedy   = "",
                 standing = Standing.READY
-            )
-        )
-    elif base_version(declared_version) == version:
-        conditions.append(
-            Condition(
-                code  = "version",
-                found = (
-                    f"pyproject.toml still declares development version "
-                    f"{declared_version} instead of finalized {version}"
-                ),
-                remedy   = "Run mise run repo:bump -- --release and merge to main.",
-                standing = Standing.REFUSED
             )
         )
     else:

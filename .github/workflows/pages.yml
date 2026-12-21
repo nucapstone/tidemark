@@ -71,7 +71,7 @@ jobs:
 
       - name : Run the site's suite under coverage
         if   : ${{ !cancelled() && !steps.reused.outputs.site-coverage }}
-        run  : mise run site:cover
+        run  : mise run site:cover -- --maxWorkers=100%
 
       - name : Attach the Python coverage report
         id   : python

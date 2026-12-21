@@ -82,9 +82,9 @@ class Draft:
     def declared(cls) -> Self:
         """
         Reads the release version `pyproject.toml` declares under
-        `[project]`, stripping any PEP 440 `.devN` development suffix.
+        `[project]`.
         """
-        return cls(Manifest.read().release_version)
+        return cls(Manifest.read().version)
 
     def emit(self, *, state: Cut, url: str):
         """

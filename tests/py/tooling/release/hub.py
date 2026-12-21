@@ -222,7 +222,7 @@ def test_github_hub_api_methods_and_graphql_batching(
             "api",
             (
                 "repos/nucapstone/tidemark/pulls?state=open&"
-                "head=nucapstone:release/bump-2.1.0.dev0&base=main"
+                "head=nucapstone:release/bump-2.1.0&base=main"
             )
         ],
         stdout = dumps([{"html_url": "https://ex/pull/710"}])
@@ -233,7 +233,7 @@ def test_github_hub_api_methods_and_graphql_batching(
             "api",
             (
                 "repos/nucapstone/tidemark/pulls?state=open&"
-                "head=nucapstone:release/bump-2.2.0.dev0&base=main"
+                "head=nucapstone:release/bump-2.2.0&base=main"
             )
         ],
         stdout = dumps([])
@@ -241,7 +241,7 @@ def test_github_hub_api_methods_and_graphql_batching(
     fp.register(
         [
             "gh", "pr", "create", "--repo", "nucapstone/tidemark",
-            "--base", "main", "--head", "release/bump-2.1.0.dev0", "--title",
+            "--base", "main", "--head", "release/bump-2.1.0", "--title",
             "chore(build): bump", "--body", "body", "--label", "⛵ tooling"
         ],
         stdout = "https://ex/pull/711\n"
@@ -321,15 +321,14 @@ def test_github_hub_api_methods_and_graphql_batching(
         == tmp_path / "assets" / "talk-2.0.webm"
     )
     assert (
-        hub.find_open_pull_request(head="release/bump-2.1.0.dev0")
-        == "https://ex/pull/710"
+        hub.find_open_pull_request(head="release/bump-2.1.0") == "https://ex/pull/710"
     )
-    assert hub.find_open_pull_request(head="release/bump-2.2.0.dev0") is None
+    assert hub.find_open_pull_request(head="release/bump-2.2.0") is None
     assert (
         hub.create_pull_request(
             base   = "main",
             body   = "body",
-            head   = "release/bump-2.1.0.dev0",
+            head   = "release/bump-2.1.0",
             labels = ("⛵ tooling",),
             title  = "chore(build): bump"
         )

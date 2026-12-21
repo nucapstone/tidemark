@@ -35,8 +35,8 @@ jobs:
         uses : $/.github/actions/provision
         with : { caches: bun chromium uv, save: 'true' }
 
-      - name : Install the site's packages and Chromium so each cache holds them
-        run  : mise run site:chromium
+      - name : Install the site's packages
+        run  : mise run site:install
 
       - name : Build the package's environment and keep only the wheels built from source in uv's cache
         run  : |
@@ -60,7 +60,7 @@ jobs:
           - name  : 🎒 Suite Kit
             tools : aqua:jqlang/jq bun node python ripgrep uv
           - name  : 🎒 Site Kit
-            tools : aqua:jqlang/jq aqua:lycheeverse/lychee bun gh node ripgrep
+            tools : agent-browser aqua:jqlang/jq aqua:lycheeverse/lychee bun gh node ripgrep
           - name  : 🎒 Workflow Kit
             tools : zizmor
 

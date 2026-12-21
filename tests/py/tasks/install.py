@@ -21,9 +21,9 @@ pytestmark = mark.reads(".mise")
 INSTALLED = [
     (
         "install --cwd docs --minimum-release-age=259200 --frozen-lockfile "
-        "--ignore-scripts --silent"
+        "--ignore-scripts --no-orphans --silent"
     ),
-    "prune --cwd docs --silent"
+    "prune --no-orphans --cwd docs --silent"
 ]
 SOURCES = (
     "docs/bun.lock", "docs/kit/package.json",

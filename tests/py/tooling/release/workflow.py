@@ -301,11 +301,11 @@ def _setup_env(
 
 def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: Path):
     """
-    Walks the state machine through `REVIEW` (exit 11), `--yes` stopping at
-    `PUBLISH` (exit 11 — `--yes` alone NEVER publishes!), and `--publish`
-    completing `PUBLISH -> ROLLOVER -> DONE` (exit 0) with Sigstore
-    verification, branch-based `.dev0` rollover PR, draft-carried media
-    staging, and `total_bytes` including `snapshot.compressed_bytes`.
+    Walks the state machine through `REVIEW` (exit 11), `--yes` stopping
+    at `PUBLISH` (exit 11 — `--yes` alone NEVER publishes!), and
+    `--publish` completing `PUBLISH -> ROLLOVER -> DONE` (exit 0) with
+    Sigstore verification, rollover PR, draft-carried media staging, and
+    `total_bytes` including `snapshot.compressed_bytes`.
     """
     checkout, layout, snapshot, packs_dir, records = _setup_env(tmp_path)
     hub        = WorkflowHub()
@@ -414,12 +414,12 @@ def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: P
     assert done.state is not None
     assert done.state.published is True
     assert done.state.verified_attestation is True
-    assert done.state.rollover.bumped_version == "2.1.0.dev0"
+    assert done.state.rollover.bumped_version == "2.1.0"
     assert done.state.rollover.bumped_pr_url is not None
     assert done.state.rollover.milestone_closed is True
     assert hub.publish_calls == 1
     assert hub.closed_milestones == [10]
-    assert hub.prs == [("main", "release/bump-2.1.0.dev0")]
+    assert hub.prs == [("main", "release/bump-2.1.0")]
 
     # releases.json records anchor asset sizes + snapshot.compressed_bytes.
     rel_entries    = loads((checkout / RELEASES_JSON).read_text(encoding="utf-8"))
@@ -642,7 +642,7 @@ def test_workflow_interactive_prompts_drift_and_failure_branches(tmp_path: Path)
     assert res.exit_code is ExitCode.OK
     assert len(answers) == 2
 
-    # Reset pyproject.toml back to 2.0.0 after rollover bumped it to 2.1.0.dev0.
+    # Reset pyproject.toml back to 2.0.0 after rollover bumped it to 2.1.0.
     (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
 
     # Dry-run on already-published release exits WAITING (75)

@@ -1,4 +1,4 @@
-import lineage    from '../../rendered/lineage.json' with { type: 'json' }
+import lineage from '../../rendered/lineage.json' with { type: 'json' }
 import { PLATE } from '../drawing/schemas.ts'
 
 /**
@@ -19,19 +19,18 @@ export type Lineal = (typeof lineage)[Datum]
  * release that carries the commit's data.
  */
 export interface Provenance {
-  commit     : string
+  commit: string
   /**
-   * Whether the build comes from a finalized release version rather than a
-   * PEP 440 `.devN` development version on `main`.
+   * Whether the tracked release manifest lists the build's version.
    */
-  published  : boolean
+  published: boolean
   /**
    * The version `[project].version` records, which names the release that
    * carries the commit's data.
    */
-  release    : string
-  repository : string
-  visuals    : readonly Visual[]
+  release: string
+  repository: string
+  visuals: readonly Visual[]
 }
 
 /**
@@ -40,9 +39,9 @@ export interface Provenance {
  * published it, as an ISO 8601 time in UTC.
  */
 export interface Replayable {
-  bytes     : number
-  published : string
-  tag       : string
+  bytes: number
+  published: string
+  tag: string
 }
 
 /**
@@ -54,41 +53,41 @@ export interface Visual {
    * Each file of `DATA` the modules drawing it import, in the order of their
    * names.
    */
-  data     : readonly Datum[]
+  data: readonly Datum[]
   /**
    * The opening's name or the drawing's file name.
    */
-  key      : string
-  kind     : 'drawing' | 'widget'
+  key: string
+  kind: 'drawing' | 'widget'
   /**
    * The page it stands on, as VitePress names the file.
    */
-  page     : string
+  page: string
   /**
    * Whether it sets a table folded shut beneath it, one of its own or the
    * region's own where it wraps its section, whose line the stamp then stands
    * at the end of.
    */
-  valued   : boolean
+  valued: boolean
   /**
    * Whether it takes its section's own words in, which the sandbox draws it
    * without.
    */
-  wraps    : boolean
+  wraps: boolean
   /**
    * The id of the heading the visual stands under, which a link to it on its
    * page names, absent where it stands under none.
    */
-  anchor?  : string
+  anchor?: string
   /**
    * What the visual is of where one drawing stands in several sections, as a
    * table's plate does, as its placement names it.
    */
-  of?      : string
+  of?: string
   /**
    * The words of the heading it stands under.
    */
-  section? : string
+  section?: string
 }
 
 /**

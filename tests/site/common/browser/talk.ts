@@ -1,14 +1,45 @@
+import { hash } from 'node:crypto'
+import { constants, copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { AxeBuilder } from '@axe-core/playwright'
-import { type Locator, type Page, expect } from '@playwright/test'
+import { expect } from 'vitest'
 
-import { docsDir } from '../../../../docs/.vitepress/lib/shared/site/paths.ts'
+import * as paths from '../../../../docs/.vitepress/lib/shared/site/paths.ts'
 import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { heldIn } from '../../../../docs/.vitepress/lib/shared/talk/recording.ts'
 import { FOLDER, TRACKS } from '../../../../docs/.vitepress/lib/shared/talk/tracks.ts'
+import { audit } from './fixtures.ts'
+import type { Locator, Page } from './page.ts'
 
-export const FILE = path.join(docsDir(import.meta.url), '.vitepress/dist', FOLDER, RECORDING.file)
+/**
+ * Pages puts the release asset in the build. In a checkout the same master
+ * can sit in the cache shared by its worktrees. Verify the recording before playback.
+ */
+export function stageRecording(): boolean {
+  const file = path.join(paths.siteDir(import.meta.url), 'dist', FOLDER, RECORDING.file)
+  const root = paths.repoRoot(import.meta.url)
+  const cache = path.join('.cache', `talk-${RECORDING.talk}`, RECORDING.file)
+  const parent = path.dirname(root)
+  const files = [path.join(paths.publicDir(import.meta.url), FOLDER, RECORDING.file), path.join(root, cache)]
+  if (path.basename(parent) === 'worktrees') files.push(path.join(path.dirname(parent), cache))
+  const source = existsSync(file)
+    ? file
+    : (process.env.TIDEMARK_TALK_MASTER ?? files.find(candidate => existsSync(candidate)))
+  if (!source) return false
+  if (hash('sha256', readFileSync(source)) !== RECORDING.sha256) {
+    throw new Error(`The talk master does not match the SHA-256 pinned for ${RECORDING.file}`)
+  }
+  if (source !== file) {
+    mkdirSync(path.dirname(file), { recursive: true })
+    copyFileSync(source, file, constants.COPYFILE_EXCL)
+  }
+  return true
+}
+
+export const moment = async (page: Page) => heldIn(await page.evaluate(() => location.hash))
+
+export const chapterButton = (page: Page, width: number, slide: number) =>
+  page.locator(`${timelineScope(width)} button[aria-label^="Slide ${String(slide).padStart(2, '0')}:"]`)
 
 /** Reads the recording's playhead and whether it plays. */
 export const playhead = (page: Page) =>
@@ -31,11 +62,7 @@ export async function chosen(page: Page, slide: number, width: number): Promise<
   await page.locator('audio').evaluate(player => {
     ;(player as HTMLAudioElement).muted = true
   })
-  const num = String(slide).padStart(2, '0')
-  await page
-    .locator(timelineScope(width))
-    .getByRole('button', { name: new RegExp(`^Slide ${num}:`, 'u') })
-    .click()
+  await chapterButton(page, width, slide).click()
   await expect.poll(async () => (await playhead(page)).paused).toBe(false)
 }
 
@@ -48,43 +75,43 @@ export const played = (page: Page) =>
     return { duration: audio.duration, src: audio.currentSrc }
   })
 
-/** macOS WebKit uses Option+Tab for buttons without Full Keyboard Access. */
-const nextFocus = (browser: string): string =>
-  browser === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
-
-export async function seekKey(page: Page, key: string, expected: number): Promise<void> {
-  await page.keyboard.press(key)
-  await expect.poll(() => heldIn(new URL(page.url()).hash)).toBe(expected)
-  // currentTime can report the requested value before WebKit completes the seek.
-  await expect(page.locator('audio')).toHaveJSProperty('seeking', false)
+export async function seekKey(
+  page: Page,
+  key: Parameters<Page['press']>[0],
+  expected: number,
+  shift = false
+): Promise<void> {
+  await page.press(key, shift)
+  await expect.poll(() => moment(page)).toBe(expected)
+  // currentTime can report the requested value before the browser completes the seek.
+  await expect.poll(() => page.evaluate(() => document.querySelector('audio')!.seeking)).toBe(false)
   await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(expected, 2)
 }
 
-export async function keyboardChapter(page: Page, width: number, browserName: string, start: number): Promise<void> {
+export async function keyboardChapter(page: Page, width: number, start: number): Promise<void> {
   const audio = page.locator('audio')
   await audio.evaluate(player => {
     ;(player as HTMLAudioElement).muted = true
   })
-  const chapters = page.locator(timelineScope(width)).getByRole('button', { name: /^Slide /u })
-  await chapters.first().focus()
-  await page.keyboard.press(nextFocus(browserName))
-  const second = chapters.nth(1)
-  await expect(second).toBeFocused()
-  await page.keyboard.press('Enter')
+  await chapterButton(page, width, 1).focus()
+  await page.press('Tab')
+  const second = chapterButton(page, width, 2)
+  await expect.poll(second.focused).toBe(true)
+  await page.press('Enter')
   await expect.poll(async () => (await playhead(page)).paused).toBe(false)
-  await expect.poll(() => heldIn(new URL(page.url()).hash)).toBe(start)
+  await expect.poll(() => moment(page)).toBe(start)
   const end = RECORDING.voices![1]![1]!
   await audio.evaluate((player, at) => {
     ;(player as HTMLAudioElement).currentTime = at
   }, end - 0.75)
   await expect.poll(async () => (await playhead(page)).paused).toBe(true)
   await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(end, 2)
-  await expect(second).toHaveAttribute('aria-current', 'true')
-  await expect.poll(() => heldIn(new URL(page.url()).hash)).toBe(end)
+  await expect.poll(() => second.attribute('aria-current')).toBe('true')
+  await expect.poll(() => moment(page)).toBe(end)
 }
 
-export async function sliderKeys(page: Page): Promise<void> {
-  const slider = page.getByRole('slider', { name: 'Seek recording' })
+export async function sliderKeys(page: Page, width: number): Promise<void> {
+  const slider = page.locator(`${timelineScope(width)} [role="slider"][aria-label="Seek recording"]`)
   await slider.focus()
   await seekKey(page, 'End', RECORDING.duration)
   await seekKey(page, 'Home', 0)
@@ -93,27 +120,28 @@ export async function sliderKeys(page: Page): Promise<void> {
   await seekKey(page, 'ArrowUp', 12)
   await seekKey(page, 'ArrowDown', 11)
   await seekKey(page, 'PageDown', 1)
-  await seekKey(page, 'Shift+ArrowLeft', 0.9)
-  await expect(slider).toHaveAttribute('aria-valuenow', '0.9')
-  await expect(slider).toHaveAttribute('aria-valuetext', /of 9:59/u)
+  await seekKey(page, 'ArrowLeft', 0.9, true)
+  await expect.poll(() => slider.attribute('aria-valuenow')).toBe('0.9')
+  await expect.poll(() => slider.attribute('aria-valuetext')).toMatch(/of 9:59/u)
 }
 
 /** Outside controls and held keys leave playback alone. */
 export async function playbackKeys(page: Page): Promise<void> {
-  const link = page.locator('.VPSidebar a').first()
+  const link = page.locator('.VPSidebar a')
   await link.focus()
-  await page.keyboard.press('ArrowRight')
-  await page.keyboard.press('m')
-  await page.keyboard.press('t')
-  await expect(link).toBeFocused()
+  await page.press('ArrowRight')
+  await page.press('KeyM')
+  await page.press('KeyT')
+  await expect.poll(link.focused).toBe(true)
   expect((await playhead(page)).time).toBe(0)
   const play = page.locator('.tm-talk-play')
   await play.focus()
-  await play.dispatchEvent('keydown', { key: 'm', repeat: true })
-  await play.dispatchEvent('keydown', { key: 't', repeat: true })
-  await play.dispatchEvent('keydown', { key: ' ', repeat: true })
-  await expect(page.getByRole('button', { name: 'Mute audio', exact: true })).toBeVisible()
-  await expect(play).toBeFocused()
+  await play.evaluate(button => {
+    for (const key of ['m', 't', ' '])
+      button.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key, repeat: true }))
+  })
+  await expect.poll(page.locator('button[aria-label="Mute audio"]').visible).toBe(true)
+  await expect.poll(play.focused).toBe(true)
   await play.evaluate(button => {
     const player = document.querySelector('audio')!
     player.muted = true
@@ -122,115 +150,131 @@ export async function playbackKeys(page: Page): Promise<void> {
     control.click()
   })
   expect((await playhead(page)).paused).toBe(true)
-  await expect(play).toHaveAttribute('aria-pressed', 'false')
+  await expect.poll(() => play.attribute('aria-pressed')).toBe('false')
 }
 
 /** Zoom hands the arrows to the slide immediately and returns focus when the slide fits. */
-export async function panSlide(page: Page, browser: string): Promise<void> {
-  const slide = page.getByRole('region', { exact: true, name: 'Slide' })
-  const zoom = page.getByRole('button', { name: 'Zoom slide' })
+export async function panSlide(page: Page): Promise<void> {
+  const slide = page.locator('[role="region"][aria-label="Slide"]')
+  const zoom = page.locator('button[aria-label="Zoom slide"]')
   expect(await slide.evaluate(frame => frame.scrollWidth)).toBeLessThanOrEqual(390)
-  await zoom.press('Enter')
-  await expect(slide).toBeFocused()
-  await page.keyboard.press('ArrowRight')
+  await zoom.focus()
+  await page.press('Enter')
+  await expect.poll(slide.focused).toBe(true)
+  await page.press('ArrowRight')
   await expect.poll(() => slide.evaluate(frame => frame.scrollLeft)).toBeGreaterThan(0)
-  await page.keyboard.press(nextFocus(browser))
-  await expect(zoom).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(slide).not.toHaveAttribute('tabindex')
-  await expect(zoom).toBeFocused()
+  await page.press('Tab')
+  await expect.poll(zoom.focused).toBe(true)
+  await page.press('Enter')
+  await expect.poll(() => slide.attribute('tabindex')).toBeNull()
+  await expect.poll(zoom.focused).toBe(true)
 }
 
 async function edgeTip(page: Page, tape: Locator, x: number): Promise<void> {
-  await tape.hover({ position: { x, y: 8 } })
+  await tape.scroll()
+  const box = await tape.boundingBox()
+  await page.command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x + x, y: box.y + 8 })
   const tip = page.locator('.tm-talk-ttip')
-  await expect(tip).toBeVisible()
-  const bounds = (await tip.boundingBox())!
+  await expect.poll(tip.visible).toBe(true)
+  const bounds = await tip.boundingBox()
   expect(bounds.x).toBeGreaterThanOrEqual(0)
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(390)
 }
 
 export async function tapeEdges(page: Page): Promise<void> {
   const tape = page.locator('.tm-talk-tfield')
-  const box = (await tape.boundingBox())!
+  const box = await tape.boundingBox()
   await edgeTip(page, tape, 1)
   await edgeTip(page, tape, box.width - 1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 }
 
 /** Drag past the lane but halfway along the original time axis. */
-export async function dragOutside(page: Page, chapter: Locator, width: number): Promise<void> {
+export async function dragOutside(page: Page, chapter: Locator, width: number) {
   const field = page.locator(timelineScope(width))
   // Let late web fonts settle before taking the same geometry snapshot as the player.
   await page.evaluate(async () => {
     await document.fonts.ready
   })
-  // Firefox reports off-window pointer moves as (0, -85). Keep the full drag on screen.
-  await field.scrollIntoViewIfNeeded()
-  await chapter.hover()
-  const box = (await field.boundingBox())!
-  await page.mouse.down()
+  await field.scroll()
+  const from = await chapter.center()
+  const box = await field.boundingBox()
   const x = width < 1280 ? box.x + box.width / 2 : box.x + box.width + 15
   const y = width < 1280 ? box.y + box.height + 15 : box.y + box.height / 2
-  await page.mouse.move(x, y, { steps: 8 })
+  return page.drag(from, { x, y })
 }
 
 /** Inspect the live third beat of the method slide in both page themes. */
-export async function datumChain(page: Page, width: number, scheme: 'dark' | 'light'): Promise<void> {
-  await page.locator('html').evaluate((html, dark) => html.classList.toggle('dark', dark), scheme === 'dark')
-  await page.getByRole('button', { name: /^Jump to slide 07:/u }).click()
-  await expect(page.locator('audio')).toHaveJSProperty('seeking', false)
-  await page.keyboard.press('3')
-  await expect(page.locator('.tm-talk-counter')).toHaveText('PLATE 07 / 13 · PART II · THE METHOD')
-  await expect(page.locator('.tm-talk-stage-head .tm-talk-mono')).toHaveText('BEAT 03 / 05')
-  await expect(page.locator('.tm-talk-fkey')).toHaveText(['DATUM', 'CHAIN', 'VARIABLE'])
-  const chain = page.locator('.tm-talk-fact').nth(1)
-  const token = page.locator('.tm-talk-caption').getByText("geoid's height", { exact: true })
+export async function datumChain(page: Page, width: number, check: typeof expect): Promise<void> {
+  const staff = width >= 1280 ? '.tm-talk-rail' : '.tm-talk-tape'
+  await page.locator(`${staff} button[aria-label^="Jump to slide 07:"]`).click()
+  await check.poll(() => page.evaluate(() => document.querySelector('audio')!.seeking)).toBe(false)
+  await page.press('Digit3')
+  await check.poll(page.locator('.tm-talk-counter').text).toBe('PLATE 07 / 13 · PART II · THE METHOD')
+  await check.poll(page.locator('.tm-talk-stage-head .tm-talk-mono').text).toBe('BEAT 03 / 05')
+  await check
+    .poll(() => page.locator('.tm-talk-fkey').evaluateAll(nodes => nodes.map(node => node.textContent)))
+    .toEqual(['DATUM', 'CHAIN', 'VARIABLE'])
+  const chain = page.locator('.tm-talk-fact', 1)
+  const tokens = '.tm-talk-caption [role="button"]'
+  const index = await page
+    .locator(tokens)
+    .evaluateAll(nodes => nodes.findIndex(node => node.textContent === "geoid's height"))
+  check(index).toBeGreaterThanOrEqual(0)
+  const token = page.locator(tokens, index)
   await token.hover()
-  await expect(chain).toHaveClass(/tm-talk-fact-on/u)
-  await token.press('Enter')
-  await expect(chain).toHaveAttribute('aria-pressed', 'true')
-  const clear = page.getByRole('button', { name: 'CLEAR' })
-  await clear.press('Enter')
-  await expect(token).toBeFocused()
-  await chain.scrollIntoViewIfNeeded()
+  await check.poll(() => chain.evaluate(node => node.className)).toMatch(/tm-talk-fact-on/u)
+  await token.focus()
+  await page.press('Enter')
+  await check.poll(() => chain.attribute('aria-pressed')).toBe('true')
+  const clear = page.locator('.tm-talk-linked button')
+  await check.poll(clear.text).toBe('CLEAR')
+  await clear.focus()
+  await page.press('Enter')
+  await check.poll(token.focused).toBe(true)
+  await chain.scroll()
   const before = await chain.boundingBox()
   await chain.click()
-  await expect(clear).toBeVisible()
-  expect(await chain.boundingBox()).toEqual(before)
-  await page.locator('.tm-talk-fact').first().hover()
-  await expect(page.locator('.tm-talk-fact-on .tm-talk-fkey')).toHaveText('CHAIN')
-  await expect(token).toHaveClass(/tm-talk-highlight/u)
-  await clear.press('Enter')
-  await expect(chain).toBeFocused()
-  await page.keyboard.press('Space')
-  await expect(chain).toHaveAttribute('aria-pressed', 'true')
-  expect((await playhead(page)).paused).toBe(true)
-  const facts = (await page.locator('.tm-talk-facts').boundingBox())!
-  const voice = (await page.locator('.tm-talk-voice').boundingBox())!
-  if (width < 768) expect(voice.y + voice.height).toBeLessThanOrEqual(facts.y)
-  if (width >= 1280) expect(facts.y + facts.height).toBeLessThanOrEqual(voice.y)
+  await check.poll(clear.visible).toBe(true)
+  check(await chain.boundingBox()).toEqual(before)
+  await page.locator('.tm-talk-fact').hover()
+  await check.poll(page.locator('.tm-talk-fact-on .tm-talk-fkey').text).toBe('CHAIN')
+  await check.poll(() => token.evaluate(node => node.className)).toMatch(/tm-talk-highlight/u)
+  await clear.focus()
+  await page.press('Enter')
+  await check.poll(chain.focused).toBe(true)
+  await page.press('Space')
+  await check.poll(() => chain.attribute('aria-pressed')).toBe('true')
+  check((await playhead(page)).paused).toBe(true)
+  await factLayout(page, chain, width, check)
+  const violations = await audit(page)
+  check(violations.map(rule => rule.id)).toEqual([])
+}
+
+async function factLayout(page: Page, chain: Locator, width: number, check: typeof expect) {
+  const facts = await page.locator('.tm-talk-facts').boundingBox()
+  const voice = await page.locator('.tm-talk-voice').boundingBox()
+  if (width < 768) check(voice.y + voice.height).toBeLessThanOrEqual(facts.y)
+  if (width >= 1280) check(facts.y + facts.height).toBeLessThanOrEqual(voice.y)
   const leader = await chain.evaluate(button => {
     const line = getComputedStyle(button, '::before')
     return { content: line.content, style: line.borderLeftStyle, width: Number(line.borderLeftWidth.replace('px', '')) }
   })
   if (width >= 1280) {
-    expect(leader.content).not.toBe('none')
-    expect(leader.style).toBe('dotted')
-    expect(leader.width).toBeGreaterThan(0)
+    check(leader.content).not.toBe('none')
+    check(leader.style).toBe('dotted')
+    check(leader.width).toBeGreaterThan(0)
   } else {
-    expect(leader.content).toBe('none')
-    expect(leader.width).toBe(0)
+    check(leader.content).toBe('none')
+    check(leader.width).toBe(0)
   }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-  const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze()
-  expect(violations.map(rule => rule.id)).toEqual([])
+  check(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
 }
 
 /** Both text tracks and the recording use the page's own origin. */
 export async function recordingTracks(page: Page, baseURL: string): Promise<void> {
   const audio = page.locator('audio')
-  await expect(audio.locator('source')).toHaveAttribute('type', 'audio/webm')
+  await expect.poll(() => page.locator('audio source').attribute('type')).toBe('audio/webm')
   const [src, captions, chapters] = await audio.evaluate(player => [
     player.querySelector('source')!.src,
     ...[...player.querySelectorAll('track')].map(track => track.src)
@@ -241,8 +285,8 @@ export async function recordingTracks(page: Page, baseURL: string): Promise<void
   expect(src).toContain(`/${FOLDER}/${RECORDING.file}`)
   expect(captions).toContain(TRACKS.captions)
   expect(chapters).toContain(TRACKS.chapters)
-  const transcript = await page.request.get(captions!)
-  const headings = await page.request.get(chapters!)
+  const transcript = await fetch(captions!)
+  const headings = await fetch(chapters!)
   expect((await transcript.text()).match(/-->/gu)).toHaveLength(RECORDING.lines.length)
   expect((await headings.text()).match(/-->/gu)).toHaveLength(13)
 }
