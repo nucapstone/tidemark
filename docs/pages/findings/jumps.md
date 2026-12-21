@@ -50,7 +50,7 @@ With each product's last correction applied, no switch from reprocessed to forwa
 
 <!-- tidemark-jumps-raised -->
 
-The change named *Both sensors raised* left zero inside each gauge's 95% interval with the crossover correction applied, the residual at Machias, radar on Level 2 Unsmoothed moving by 5.7 cm and the residual at Machias, ultrasonic on Level 2 Unsmoothed moving by −8.8 cm over 5 to 7 passes a side, whereas Level 3 Unsmoothed holds too few passes to reach `min-passes` on at least one side.
+The change named *Both sensors raised* left zero inside each gauge's 95% interval with the crossover correction applied, the residual at Machias, radar on Level 2 Unsmoothed moving by 6.0 cm and the residual at Machias, ultrasonic on Level 2 Unsmoothed moving by −8.7 cm over 5 to 7 passes a side, whereas Level 3 Unsmoothed holds too few passes to reach `min-passes` on at least one side.
 
 The change named *Level dropped, cause unknown* left zero outside its gauge's 95% interval with the crossover correction applied, the residual at Town Pier, Jonesport on Level 2 Unsmoothed moving by 40.9 cm and the residual at Town Pier, Jonesport on Level 3 Unsmoothed moving by 43.2 cm over 9 to 12 passes a side.
 
@@ -73,8 +73,8 @@ The switches agree with placing that step in the gauge, since each falls months 
 
 | **Change** | **Gauge** | **Product** | **From** | **To** | **Window** | **Passes** | **Applied** | **Left Out** |
 |---|---|---|---|---|---|---|---|---|
-| Both sensors raised | Machias, radar | Level 2 Unsmoothed | 2024-09-27 | 2024-10-02 | 84 days | 7 and 6 | 5.7 (−14.2 to 18.6) | 30.7 (−8.5 to 93.0) |
-| Both sensors raised | Machias, ultrasonic | Level 2 Unsmoothed | 2024-09-27 | 2024-10-02 | 84 days | 7 and 5 | −8.8 (−23.7 to 0.6) | 12.2 (−21.2 to 64.6) |
+| Both sensors raised | Machias, radar | Level 2 Unsmoothed | 2024-09-27 | 2024-10-02 | 84 days | 7 and 6 | 6.0 (−13.5 to 18.9) | 30.8 (−8.5 to 93.8) |
+| Both sensors raised | Machias, ultrasonic | Level 2 Unsmoothed | 2024-09-27 | 2024-10-02 | 84 days | 7 and 5 | −8.7 (−23.7 to 0.8) | 12.2 (−21.2 to 64.7) |
 | Level dropped, cause unknown | Town Pier, Jonesport | Level 3 Unsmoothed | 2025-10-20 | 2025-10-20 | 84 days | 10 and 12 | 43.2 (36.1 to 48.9) | 72.9 (−47.7 to 122.3) |
 | Level dropped, cause unknown | Town Pier, Jonesport | Level 2 Unsmoothed | 2025-10-20 | 2025-10-20 | 84 days | 9 and 10 | 40.9 (35.8 to 46.0) | 62.6 (−32.6 to 120.0) |
 

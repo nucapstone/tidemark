@@ -5,10 +5,10 @@ and how far the values moved, beside `unmatched` across the columns two
 frames share.
 """
 
-from polars import DataFrame, Series
+from polars import DataFrame, Float32, Series, col
 from pytest import mark, param
 
-from tidemark.sources.storage.tables import moved, unmatched
+from tidemark.sources.storage.tables import Tables, moved, unmatched
 
 SHIPPED = DataFrame(
     {
@@ -17,6 +17,93 @@ SHIPPED = DataFrame(
         "station"  : ["a", "b", "c"]
     }
 )
+
+
+def test_only_the_named_quantity_can_move_within_its_limit():
+    """
+    A quarter in the first row is exactly the inclusive limit. The reversed
+    order leaves the same three station keys.
+    """
+    first  = SHIPPED.with_columns(residual=Series([0.0, 0.2, 0.3]))
+    live   = first.with_columns(residual=Series([0.25, 0.2, 0.3])).reverse()
+    result = Tables.compare(
+        first,
+        live,
+        limits = {"residual": (0.25, 0.0)},
+        unique = ["station"]
+    )
+    assert result.passed
+    assert not result.exact
+    assert result.max_deltas == {"residual": 0.25}
+    assert not Tables.compare(first, live, unique=["station"]).passed
+    assert not Tables.compare(
+        first,
+        live,
+        limits = {"spread": (0.25, 0.0)},
+        unique = ["station"]
+    ).passed
+    assert not Tables.compare(
+        first,
+        live,
+        limits = {"residual": (0.249, 0.0)},
+        unique = ["station"]
+    ).passed
+    assert not Tables.compare(first, live, limits={"residual": (0.25, 0.0)}).passed
+
+
+@mark.parametrize(
+    "rebuilt",
+    [
+        param(SHIPPED.with_columns(station=Series(["a", "a", "c"])), id="duplicate"),
+        param(SHIPPED.with_columns(station=Series(["a", "b", "d"])), id="other-key"),
+        param(SHIPPED.with_columns(col("residual").cast(Float32)), id="dtype"),
+        param(SHIPPED.drop("spread"), id="missing-column"),
+        param(SHIPPED.head(2), id="missing-row")
+    ]
+)
+def test_a_bound_cannot_excuse_a_structural_change(rebuilt: DataFrame):
+    """
+    A duplicated key fails even where both sides carry the duplicate.
+    """
+    for left, right in [(SHIPPED, rebuilt), (rebuilt, SHIPPED)]:
+        assert not Tables.compare(
+            left,
+            right,
+            limits = {"residual": (1.0, 0.0)},
+            unique = ["station"]
+        ).passed
+    if rebuilt["station"].n_unique() < len(rebuilt):
+        assert not Tables.compare(rebuilt, rebuilt, unique=["station"]).passed
+
+
+@mark.parametrize(
+    ("before", "after"),
+    [
+        param(-0.0, 0.0, id="coastline-side"),
+        param(float("inf"), -float("inf"), id="infinity-sign"),
+        param(float("inf"), 0.0, id="infinity"),
+        param(float("nan"), 0.0, id="not-a-number"),
+        param(None, 0.0, id="missing"),
+        param(None, float("nan"), id="missing-versus-nan")
+    ]
+)
+def test_a_bound_preserves_missingness_and_signs(
+    before : float | None,
+    after  : float | None
+):
+    """
+    The second row keeps a floating column even where the first is empty.
+    """
+    left, right = (
+        DataFrame({"id": [1, 2], "value": [value, 2.0]}) for value in (before, after)
+    )
+    assert Tables.compare(left, left.reverse(), unique=["id"]).exact
+    assert not Tables.compare(
+        left,
+        right,
+        limits = {"value": (1.0, 1.0)},
+        unique = ["id"]
+    ).passed
 
 
 @mark.parametrize(

@@ -6,7 +6,7 @@ the `site:replay` task and each step it runs read, the clone kept under
 run.
 """
 
-from asyncio            import create_subprocess_exec, gather, run as awaited
+from asyncio            import Lock, create_subprocess_exec, gather, run as awaited
 from collections        import Counter
 from collections.abc    import Collection, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -19,7 +19,7 @@ from os                 import chmod, environ, pathsep
 from packaging.version  import InvalidVersion, Version
 from pathlib            import Path
 from polars             import read_parquet
-from pydantic           import BaseModel, ValidationError
+from pydantic           import BaseModel, Field, ValidationError
 from re                 import MULTILINE, findall
 from shlex              import join
 from shutil             import copyfile, copytree, disk_usage, rmtree, which
@@ -37,12 +37,13 @@ from tidemark.sources.storage.oci        import (
     ArchivedSnapshot, DataPins, LayerDescriptor, OciLayout, OciPuller, Provenance,
     SnapshotManifest
 )
-from tidemark.sources.storage.releases import Pack, Release
-from tidemark.sources.storage.shipped  import Shipped
-from tidemark.sources.storage.store    import Fingerprint, Store
-from tidemark.sources.swot.origins     import Origins
-from tidemark.sources.swot.schemas     import Parts
-from tidemark.tooling.repo.clones      import Clone
+from tidemark.sources.storage.releases  import Pack, Release
+from tidemark.sources.storage.shipped   import Shipped
+from tidemark.sources.storage.store     import Fingerprint, Store
+from tidemark.sources.swot.origins      import Origins
+from tidemark.sources.swot.schemas      import Parts
+from tidemark.tooling.repo.clones       import Clone
+from tidemark.tooling.repo.verification import OBSERVER, RULES, Rules, Verification, verify
 
 
 class Checked(StrEnum):
@@ -212,17 +213,22 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     command: str
     """
-    The command the check runs, joined as a shell would read it.
+    The child exit, also retained in the verification for observed checks.
     """
 
     lines: list[str]
+    """
+    The command the check runs, joined as a shell would read it.
+    """
+
+    passed: bool
     """
     Each line the command printed to stdout or stderr, in the order it
     printed them, which names what a rebuild reads differently where a
     check fails, and why the update stopped where it fails.
     """
 
-    passed: bool
+    status: int | None = Field(default=None, exclude=True)
     """
     Whether the command exited 0.
     """
@@ -234,12 +240,12 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         commands    : Mapping[Checked, Sequence[str]],
         *,
         caches      : Path,
-        environment : Mapping[str, str]
+        environment : Mapping[str, str],
+        shared      : bool = False
     ) -> dict[Checked, Self]:
         """
-        Runs every one of `commands` inside `clone` at once under
-        `environment`, as `ran` runs each, each computing into a cache of
-        its own at `caches/<check>/`, and waits until each has ended.
+        Runs independent checks together. With a shared analysis cache, only
+        the two table computations must wait for one another.
 
         Returns:
             What each check found under its name, in the order `commands`
@@ -252,12 +258,23 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             Returns:
                 What each check found, in the order `commands` names them.
             """
-            return await gather(
-                *(
-                    cls.ran(caches / name, clone, argv, environment)
-                    for name, argv in commands.items()
-                )
-            )
+            guard = Lock()
+
+            async def check(name: Checked) -> Self:
+                """
+                Keep the shared cache under one writer at a time.
+                """
+                if shared and name in (Checked.COMPARE, Checked.MEASURE):
+                    async with guard:
+                        return await cls.ran(
+                            caches / name,
+                            clone,
+                            commands[name],
+                            environment
+                        )
+                return await cls.ran(caches / name, clone, commands[name], environment)
+
+            return await gather(*(check(name) for name in commands))
 
         return dict(zip(commands, awaited(checking()), strict=True))
 
@@ -293,7 +310,8 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             lines   = [
                 line for line in printed.decode("utf-8").splitlines() if line.strip()
             ],
-            passed = ran.returncode == 0
+            passed = ran.returncode == 0,
+            status = ran.returncode
         )
 
 
@@ -756,13 +774,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Reads the update and each check `checks.json` records as failing, in
         the order `Checked` names them.
         """
-        checked = loads(self.results.read_text(encoding="utf-8"))
-
-        return [
-            name
-            for name in Checked
-            if name in checked and not checked[name]["passed"]
-        ]
+        return list(self.failed_checks)
 
     @property
     def failed_checks(self) -> dict[Checked, Check]:
@@ -770,7 +782,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Reads each failing `Check` record from `checks.json` in `Checked`
         order so callers can print failing `Check.lines` directly.
         """
-        checked = loads(self.results.read_text(encoding="utf-8"))
+        checked = self.effective_checks()
 
         return {
             name: Check.model_validate(checked[name])
@@ -957,6 +969,28 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         if compared is None:
             return 0
         return Compared.model_validate(compared).unfed
+
+    @property
+    def verification(self) -> dict[str, object]:
+        """
+        Read only the verdict for this exact run and rule set. Older replays
+        have no independent verdict and retain their original exit.
+        """
+        path = self.directory / "verification.json"
+        if not path.is_file():
+            return {}
+        report = loads(path.read_bytes())
+        if not report:
+            return {}
+        if (
+            report["checks_sha256"]      != Fingerprint.digest(self.results)
+            or report["rules_sha256"]    != Fingerprint.digest(RULES)
+            or report["observer_sha256"] != Fingerprint.digest(OBSERVER)
+            or report["commit"]          != self.clone.head
+            or report["tag"]             != self.tag
+        ):
+            raise ValueError("Stale replay evidence")
+        return report
 
     @property
     def version(self) -> Version | None:
@@ -1632,8 +1666,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Brings the samples table up to date inside the clone through
         `updates`, wherever the clone holds the `data:measure` task reading
         that table and the active scope needs samples, and starts no check
-        where that fails. It otherwise runs every capability-gated check in
-        `active_checks()` at once, writing results into `checks.json`.
+        where that fails. It otherwise runs the available checks and writes
+        their original results into `checks.json`.
 
         Returns:
             The update and each check, under its name.
@@ -1653,18 +1687,103 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             environment = environment
         )
 
-        if all(each.passed for each in checked.values()):
+        commands = (
+            self.active_checks()
+            if all(each.passed for each in checked.values())
+            else {}
+        )
+        observed = [name for name in commands if name in (
+            Checked.COMPARE, Checked.MEASURE
+        )
+                    and self.tag in (None, "1.3.0", "1.4.0", "1.5.0", "2.0.0")]
+        report = {}
+        with TemporaryDirectory(dir=self.directory) as scratch:
+            folder = Path(scratch)
+            if observed:
+                rules  = Rules.read()
+                script = folder / "observer.py"
+                copyfile(OBSERVER, script)
+                script.chmod(0o444)
+                commit = self.clone.head
+                for name in observed:
+                    (folder / name).mkdir()
+                    commands[name] = (
+                        "mise", "x", "--", ".venv/bin/python", "-B",
+                        str(script),
+                        str(name),
+                        str(folder / name),
+                        self.tag or "checkout"
+                    )
             checked |= Check.every(
                 self.clone,
-                self.active_checks(),
+                commands,
                 caches      = caches,
-                environment = environment
+                environment = environment,
+                shared      = self.tag == "1.3.0"
             )
+            if observed:
+                digest = None
+                if self.tag == "1.3.0":
+                    seed = SeededRecord.read(self.seeded_path)
+                    if seed is None or not seed.inventory:
+                        raise ValueError("Missing historical input receipt")
+                    data = self.clone.path / "data"
+                    for relative, value in seed.inventory.items():
+                        if Fingerprint.digest(data / relative) != value:
+                            raise ValueError(f"Replay input changed: {relative}")
+                    digest = seed.digest
+                if (
+                    self.clone.head               != commit
+                    or Fingerprint.digest(script) != Fingerprint.digest(OBSERVER)
+                ):
+                    raise ValueError("The observed source changed during replay")
+                if self.tag:
+                    run(
+                        ["git", "diff", "--quiet", "HEAD", "--"],
+                        check = True,
+                        cwd   = self.clone.path
+                    )
+                for name in observed:
+                    status = checked[name].status
+                    try:
+                        result = verify(
+                            name,
+                            folder / name,
+                            rules,
+                            commit = commit,
+                            digest = digest,
+                            status = status,
+                            tag    = self.tag
+                        )
+                    except (OSError, ValueError) as error:
+                        result = Verification(
+                            exact_exit = status,
+                            reason     = str(error),
+                            verdict    = "failed"
+                        )
+                    report[name] = result.model_dump(mode="json")
 
         self.results.write_text(
             dumps({name: each.model_dump() for name, each in checked.items()}),
             encoding = "utf-8"
         )
+        path = self.directory / "verification.json"
+        if report:
+            self._write_inputs(
+                {
+                    "checks"          : report,
+                    "checks_sha256"   : Fingerprint.digest(self.results),
+                    "commit"          : commit,
+                    "data_digest"     : digest,
+                    "observer_sha256" : Fingerprint.digest(OBSERVER),
+                    "rules_sha256"    : Fingerprint.digest(RULES),
+                    "rules_version"   : rules.version,
+                    "tag"             : self.tag
+                },
+                path
+            )
+        elif path.exists():
+            self._write_inputs({}, path)
         return checked
 
     @staticmethod
@@ -1727,7 +1846,10 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         self.found.write_text(
             dumps(
                 {
-                    "checks"   : loads(self.results.read_text("utf-8")),
+                    "checks"   : self.effective_checks(),
+                    **({
+                        "verification": self.verification
+                    } if self.verification else {}),
                     "commit"   : self.clone.head,
                     "compared" : compared and compared.model_dump(),
                     "release"  : release_tag,
@@ -1738,6 +1860,24 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             encoding = "utf-8"
         )
         return compared
+
+    def effective_checks(self) -> dict[str, dict]:
+        """
+        Use one interpretation of the raw checks for the site and CLI. The
+        original command output and exit stay available for inspection.
+        """
+        checked  = loads(self.results.read_bytes())
+        evidence = self.verification.get("checks", {})
+        for name, check in checked.items():
+            if name in evidence:
+                result          = Verification.model_validate(evidence[name])
+                check["passed"] = result.verdict != "failed"
+                if result.reason:
+                    check["lines"].append(result.reason)
+            elif "observer.py" in check["command"]:
+                check["passed"] = False
+                check["lines"].append("Missing verification")
+        return checked
 
     @classmethod
     def from_environment(cls) -> Self:
@@ -1881,6 +2021,16 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             and (manifest := self.source / "data.toml").is_file()
         ):
             options["snapshot"] = Fingerprint.digest(manifest)
+        if (self.only is None or self.only is ReplayScope.DATA) and self.tag in (
+            None, "1.3.0", "1.4.0", "1.5.0", "2.0.0"
+        ):
+            options["verifier"] = [
+                Fingerprint.digest(path)
+                for path in (
+                    RULES, OBSERVER,
+                    Path(__file__).with_name("verification.py")
+                )
+            ]
         self._write_inputs(self._archive_identity(), self.archive_path)
 
         if self.tag is not None:

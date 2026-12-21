@@ -1,0 +1,87 @@
+version = 1
+
+[limits.height]
+unit = "meter"
+absolute = 1e-7
+reason = "A tenth of a micrometer is one thousandth of the 0.1 mm reported precision."
+columns.traces = [
+  "cross_track_distance", "frame_shift", "geoid_height", "height_ellipsoid",
+  "height_navd88", "height_navd88_2010", "land_shift", "mad", "mean_distance",
+  "spread_excess", "uncertainty", "uncertainty_analytic", "uncertainty_bootstrap",
+  "uncertainty_swot", "tide_error", "tide_level_navd88", "level_navd88", "residual", "tide_navd88",
+]
+columns.constituents = ["amplitude", "amplitude_ci"]
+columns.references = ["amplitude", "amplitude_difference"]
+columns.shortened = ["amplitude_rmsd"]
+columns.gaps = ["line_rmsd", "rmsd"]
+columns.modeled = ["deviation", "offset"]
+columns.outages = ["height_navd88_2010", "tide_error", "tide_level_navd88", "residual"]
+columns.baseline = ["high", "low", "median"]
+columns.curves = ["estimate", "high", "low"]
+columns.fits = ["elevation", "high", "low"]
+columns.folds = ["baseline_difference", "difference", "elevation", "high", "low"]
+columns.sizes = ["daily", "offset", "rmsd", "seasonal"]
+columns.correction = ["corrected_rmsd", "rmsd"]
+columns.sensitivity = ["residual_rmsd"]
+
+[limits.motion]
+unit = "meter per year"
+absolute = 1e-8
+reason = "One hundredth of the one micrometer per year increment of the input rates."
+columns.traces = ["rate_up_nad83"]
+
+[limits.angle]
+unit = "degree"
+absolute = 1e-7
+reason = "One ten-millionth of a degree is below a millisecond even for a daily tide."
+columns.constituents = ["phase", "phase_ci"]
+columns.references = ["phase", "phase_difference"]
+columns.shortened = ["phase_rmsd"]
+
+[limits.terms]
+unit = "meter per unit of the fitted term"
+absolute = 1e-10
+reason = "Even a change of 100 units contributes less than a tenth of a micrometer."
+columns.sensitivity = ["coefficient", "coefficient_high", "coefficient_low"]
+
+[limits.ratio]
+unit = "fraction"
+absolute = 1e-8
+reason = "One part in a hundred million is below a single-precision step near unity."
+columns.departures = ["correlation", "slope"]
+columns.correction = ["fitted_share", "fitted_share_high", "fitted_share_low", "share", "share_high", "share_low"]
+columns.sensitivity = ["explained"]
+
+[limits.summary]
+unit = "meter"
+absolute = 1e-6
+reason = "Single-precision departures carry one hundredth of the reported 0.1 mm as an absolute budget."
+columns.departures = ["mad"]
+columns.spreads = ["mad"]
+columns.jumps = ["high", "jump", "low"]
+
+[erratum]
+tag = "1.3.0"
+commit = "3b4dd01d0aee52a5aa09158737a80394c6c9cbed"
+data_digest = "sha256:bf480b1dccb0c41d5c80d278c21fdef84b6efbd4c7ef9df6d918dceae0aa619b"
+original.compare = "644d80a1da91d00f8c0f2a740acf42c47069900ded67c3731a2f505d94756e2a"
+selections.compare = "f193ae1d9d10009ec3fe2b5d02c251495ae782fd9dff45e3c1f6b4d225a96222"
+
+[erratum.reference.residuals]
+rmsd = { 6 = 0.1555 }
+
+[erratum.reference.traces]
+frame_shift = { 523 = 1.1591848532550042, 857 = 1.1720711186341983, 1175 = 1.1591901174589978 }
+geoid_height = { 523 = -25.47147767363171, 857 = -26.337834074931052, 1175 = -25.21813245337865 }
+height_ellipsoid = { 523 = -28.1932, 1175 = -26.84985 }
+height_navd88 = { 523 = -1.5589671979808362, 857 = -1.0540909708278665, 1175 = -0.47021701884704825 }
+height_navd88_2010 = { 523 = -1.5563550398656487, 857 = -1.038184719966435, 1175 = -0.44920676235271234 }
+mad = { 523 = 0.030494707637931384, 857 = 0.01225951711955986, 1175 = 0.01825058875329688 }
+mean_distance = { 523 = 3449.633584909666, 857 = 3489.7807607527448, 1175 = 3551.0659766998306 }
+samples = { 523 = 418, 857 = 682, 1175 = 652 }
+spread_excess = { 857 = 0.0157339287393858 }
+uncertainty = { 523 = 0.005105745544775848, 857 = 0.0013517149010794124, 1175 = 0.0029083855130353333 }
+uncertainty_analytic = { 523 = 0.005543077018273556, 857 = 0.00174459955327809, 1175 = 0.0026562421325030646 }
+uncertainty_bootstrap = { 523 = 0.005105745544775848, 857 = 0.0013517149010794124, 1175 = 0.0029083855130353333 }
+uncertainty_swot = { 857 = 0.0008734521922195682 }
+residual = { 523 = 0.2166594825343513, 857 = 0.025471352833565053, 1175 = 0.03887547971395433 }

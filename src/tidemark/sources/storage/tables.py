@@ -4,7 +4,8 @@ files in its `tables` folder, which a subcommand computes again through the
 analysis graph and compares with the files the package carries.
 """
 
-from collections.abc     import Mapping
+from collections.abc     import Mapping, Sequence
+from dataclasses         import dataclass
 from importlib.resources import files
 from pathlib             import Path
 from polars              import DataFrame, col, read_parquet
@@ -17,12 +18,96 @@ from tidemark.sources.gauges.frames   import TableSchema
 from tidemark.sources.storage.atomic  import publication, published
 
 
+@dataclass(frozen=True)
+class Agreement:
+    """
+    Whether every row agrees, whether it agrees exactly, and the greatest
+    finite difference in each floating-point column that changed.
+    """
+
+    exact      : bool
+    max_deltas : dict[str, float]
+    passed     : bool
+
+
 class Tables(BaseModel, extra="forbid"):
     """
     The tables a subpackage ships, one field under the name of each step
     that computes a table, each annotated with the frame of the schema that
     checks it, so constructing one validates every table.
     """
+
+    @staticmethod
+    def compare(
+        left   : DataFrame,
+        right  : DataFrame,
+        *,
+        limits : Mapping[str, tuple[float, float]] | None = None,
+        unique : Sequence[str] = ()
+    ) -> Agreement:
+        """
+        Pairs rows on their declared identity. Only finite measurements
+        named in `limits` admit absolute and relative error. Tables with no
+        key must agree exactly, counting repeated rows.
+        """
+        shipped, rebuilt = left, right
+        failed           = Agreement(False, {}, False)
+        if shipped.schema != rebuilt.schema or len(shipped) != len(rebuilt):
+            return failed
+        if not unique:
+            exact = same_rows(
+                *(
+                    side.with_columns(
+                        ((col(name) == 0) & (1 / col(name) < 0)).alias(
+                            f"{name}_negative_zero"
+                        )
+                        for name, dtype in side.schema.items() if dtype.is_float()
+                    ) for side in (shipped, rebuilt)
+                )
+            )
+            return Agreement(exact, {}, exact)
+        if not set(unique).issubset(shipped.columns) or any(
+            side.n_unique(unique) != len(side) for side in (shipped, rebuilt)
+        ):
+            return failed
+
+        paired = pairs(unique, shipped, rebuilt)
+        if len(paired) != len(shipped):
+            return failed
+
+        exact = passed = True
+        deltas = {}
+        for name, dtype in shipped.schema.items():
+            left, right = paired[name], paired[f"{name}_rebuilt"]
+            equal       = left.eq_missing(right)
+            if not dtype.is_float():
+                if not equal.all():
+                    exact = passed = False
+                continue
+
+            if ((left == 0) & (right == 0) & (1 / left != 1 / right)).any():
+                exact = passed = False
+            if equal.all():
+                continue
+            exact  = False
+            finite = left.is_finite() & right.is_finite()
+            delta  = (
+                (left - right).abs()
+                              .filter(finite)
+                              .max()
+            )
+            if delta:
+                deltas[name] = delta
+            absolute, relative = (limits or {}).get(name, (0.0, 0.0))
+            close              = left.is_close(
+                right,
+                abs_tol = absolute,
+                rel_tol = relative
+            )
+            if not (equal | (finite & close).fill_null(False)).all():
+                passed = False
+
+        return Agreement(exact, deltas, passed)
 
     @classmethod
     def computed(
@@ -85,7 +170,13 @@ class Tables(BaseModel, extra="forbid"):
             for line in [
                 f"{table} holds {len(mine)} rows in the package and {len(theirs)} in a "
                 f"rebuild, the two sharing {len(mine) - len(unmatched(mine, theirs))}",
-                *(f"  {each}" for each in moved(rebuilt=theirs, shipped=mine))
+                *(
+                    f"  {each}" for each in moved(
+                        rebuilt = theirs,
+                        shipped = mine,
+                        unique  = type(self).schemas()[table].to_schema().unique or ()
+                    )
+                )
             ]
         ]
 
@@ -150,39 +241,38 @@ class Tables(BaseModel, extra="forbid"):
                 getattr(self, table).write_parquet(stage(self.destination(table)))
 
 
-def moved(*, rebuilt: DataFrame, shipped: DataFrame) -> list[str]:
+def moved(
+    *,
+    rebuilt : DataFrame,
+    shipped : DataFrame,
+    unique  : Sequence[str] = ()
+) -> list[str]:
     """
     Names what differs between the rows of `shipped` and of `rebuilt` that
     the other does not hold, as `unmatched` separates them out. Two such
-    rows pair up where every column the two share outside the floating-point
-    ones reads alike, and each floating-point column is named beside the
-    largest absolute change across the pairs. A row pairing with none is
-    counted on its side, and a column one side alone holds is named.
+    rows pair up where the schema's unique key and every other nonnumeric or
+    integer column agree. A floating-point key, such as the length of a tide
+    gap, identifies a row even where several lengths have the same trial
+    count. Each remaining floating-point column is named beside the largest
+    absolute change across the pairs.
 
     Returns:
         A line for the columns that moved, one for the rows that paired with
         none, and one for each side's own columns, each where it has any.
     """
-    shared  = [name for name in shipped.columns if name in rebuilt.columns]
-    floats  = [name for name in shared if shipped.schema[name].is_float()]
-    keys    = [name for name in shared if name not in floats]
+    schema = shipped.schema
+    shared = [name for name in schema if name in rebuilt.columns]
+    floats = [name for name in shared if name not in unique and schema[name].is_float()]
+    keys   = [name for name in shared if name not in floats]
     package = unmatched(shipped.select(shared), rebuilt.select(shared))
     rebuild = unmatched(rebuilt.select(shared), shipped.select(shared))
-    paired  = package.join(
-        rebuild,
-        how         = "inner",
-        nulls_equal = True,
-        on          = keys,
-        suffix      = "_rebuilt"
-    ) if keys else package.clear()
+    paired  = pairs(keys, package, rebuild) if keys and all(
+        side.n_unique(keys) == len(side) for side in (package, rebuild)
+    ) else package.clear()
     changes = paired.select(
         (col(name) - col(f"{name}_rebuilt")).abs().max() for name in floats
     ).row(0, named=True) if floats and not paired.is_empty() else {}
-    alone = [
-        len(side) - len(side.join(other, how="semi", nulls_equal=True, on=keys))
-        if keys else len(side)
-        for side, other in ((package, rebuild), (rebuild, package))
-    ]
+    alone   = [len(side) - len(paired) for side in (package, rebuild)]
     columns = {
         "the package" : [name for name in shipped.columns if name not in shared],
         "a rebuild"   : [name for name in rebuilt.columns if name not in shared]
@@ -212,6 +302,20 @@ def moved(*, rebuilt: DataFrame, shipped: DataFrame) -> list[str]:
             if names
         )
     ]
+
+
+def pairs(keys: Sequence[str], left: DataFrame, right: DataFrame) -> DataFrame:
+    """
+    Pairs each row with at most one row under the same key.
+    """
+    return left.join(
+        right,
+        coalesce    = False,
+        nulls_equal = True,
+        on          = keys,
+        suffix      = "_rebuilt",
+        validate    = "1:1"
+    )
 
 
 def same_rows(frame: DataFrame, other: DataFrame) -> bool:

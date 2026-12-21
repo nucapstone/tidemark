@@ -79,15 +79,21 @@ def execute(replayed: Replay) -> int:
         if run(["mise", "run", f"site:replay:{step}"], env=stepping).returncode:
             return 1
 
-    named  = tag or "the working tree"
-    failed = replayed.failed
+    named = tag or "the working tree"
     try:
+        failed  = replayed.failed
+        methods = {
+            result["verdict"]
+            for result in replayed.verification.get("checks", {}).values()
+        }
         unfed = replayed.unfed if replayed.needs_site else 0
-    except OSError as error:
+    except (OSError, ValueError) as error:
         Console(highlight=False, stderr=True).print(str(error))
         return 1
     verdict = (
         f"Replay of {named} failed: {', '.join(failed)}" if failed
+        else f"{named} passed with the audited correction" if "erratum" in methods
+        else f"{named} passed within numerical limits" if "numerical" in methods
         else f"Replay of {named} passed every check"
     )
     print(
