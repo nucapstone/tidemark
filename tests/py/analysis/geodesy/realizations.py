@@ -236,3 +236,18 @@ def test_the_drift_of_itrf2020_through_nad83_matches_htdp_at_portland():
         latitude  = array([43.658054]),
         longitude = array([-70.24416])
     ).item() == approx(-0.0006, abs=0.0002)
+
+
+def test_the_drift_rounds_the_change_in_height_to_a_micrometer_a_year():
+    """
+    Pins the drift at Boothbay Harbor, Kennebunkport, and Port Clyde, where
+    the transformed heights differ by nanometers across machines. Rounding
+    each height before subtracting would give a different rate at Boothbay
+    Harbor.
+    """
+    drift = FrameChange(source="EPSG:9989").drift(
+        latitude  = array([43.8423, 43.3496, 43.9286]),
+        longitude = array([-69.64, -70.4733, -69.2603])
+    )
+
+    assert drift.tolist() == [-0.000667, -0.000658, -0.000667]
