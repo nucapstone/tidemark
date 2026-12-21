@@ -35,7 +35,23 @@ The command output and original pass or fail result stay in `checks.json`. For t
 
 Replay pairs rows by the release's declared keys. A table without a key must contain exactly the same rows, including repeats. A missing row, changed label, or different sample count fails verification. Only the continuous quantities named in `replay-rules.toml` have numerical limits. For example, a water level may differ by at most 0.0000001 m, a thousandth of the 0.1 mm reported precision. Missing inputs, incomplete calculations, and changes to the site checks have no numerical allowance.
 
-The 1.3.0 comparison and measurement checks have one documented exception. The original coastline calculation takes the side of a coastline segment from a normal that is unstable where its endpoints are nearly parallel, so nine observations fall on different sides of the coast on Linux and macOS. Eight are selected on macOS and omitted on Linux, at Greenstream (Level 2, cycle 50, pass 313), Chebague Island (Level 2, 14, 313), East Boothbay (Level 2, 41, 313, Level 2, 48, 313, and Level 3, 42, 313), Kennebunkport (Level 2, 58, 313), and Port Clyde (Level 2, 11, 313, and Level 3, 22, 242), and one is selected on Linux and omitted on macOS, at NWLON 8418150 (Level 2, 4, 548). The Kennebunkport distance rounds to 0.999 m instead of 1.000 m. Under the stabilized normals, each observation's distance agrees across both platforms and with a 55-digit reference to within a nanometer. The correction requires the recorded commit, data digest, and exact selection of observations across all 2,232 passes of the comparison and all 23 gauges of the measurement. It covers the resulting change in East Boothbay's root-mean-square difference from 0.1554 m to 0.1555 m and the pinned rows of the measurement tables, so any other difference fails the replay.
+The 1.3.0 comparison and measurement checks make one documented exception, for nine satellite observations near the shore that Linux and macOS treat differently. Both checks use an observation only if it falls on the water side of the coastline. To find that side, the release works out which way the nearest stretch of coast faces, and on very short stretches this arithmetic loses so much precision that the two systems can reach opposite answers. A more stable form of the same arithmetic gives each of the nine the same distance from the coast on both systems, matching a 55-digit reference calculation to within a nanometer.
+
+Each observation is identified below by its gauge, its SWOT product level, and the satellite's cycle and pass numbers.
+
+| **Gauge** | **Level** | **Cycle** | **Pass** | **Used On** |
+|---|---:|---:|---:|---|
+| Greenstream | 2 | 50 | 313 | macOS only |
+| Chebeague Island | 2 | 14 | 313 | macOS only |
+| East Boothbay | 2 | 41 | 313 | macOS only |
+| East Boothbay | 2 | 48 | 313 | macOS only |
+| East Boothbay | 3 | 42 | 313 | macOS only |
+| Kennebunkport | 2 | 58 | 313 | macOS only |
+| Port Clyde | 2 | 11 | 313 | macOS only |
+| Port Clyde | 3 | 22 | 242 | macOS only |
+| NOAA 8418150, Portland | 2 | 4 | 548 | Linux only |
+
+The distance for the Kennebunkport observation also rounds to 0.999 m instead of 1.000 m. The exception applies only to a replay on Linux of the release's own commit and data, and only where exactly these observations differ across every pass of the comparison and every gauge of the measurement. It allows what follows from them, meaning a change in East Boothbay's root-mean-square difference from 0.1554 m to 0.1555 m and the recorded rows of the measurement tables, so any other difference fails the replay.
 
 ### Historical Inputs and Agreement
 
@@ -47,7 +63,7 @@ For 0.1.0 through 1.1.0, the tags have no `parts.json`. The OCI parts layer cont
 | 0.2.0, 0.3.0, 0.4.0 | These releases have no assets. All five schedule tables matched for each tag using 879 passes from the 1.0.0 Expert layer through cycle 56, pass 341. That pass began on September 22, 2026, after the last gauge crossing, and sets the cycle timing. |
 | 1.0.0, 1.1.0 | The release tars supply the layers. Replay drops Level 2 passes starting after the last observed look. Both schedule checks passed. |
 | 1.2.0 | The release tars and notice accompany the tag's `parts.json`. The archived stamp reads **UNRELEASED**. The catalog, schedule, and snapshot checks passed. |
-| 1.3.0 | The snapshot replaces three revised Hohonu series in the release assets with the readings the tag pinned, and leaves out five satellite files the release did not use. The comparison and measurement checks match exactly on macOS and pass under the documented correction on Linux. |
+| 1.3.0 | The snapshot replaces three revised Hohonu series in the release assets with the readings the tag pinned, and leaves out five satellite files the release did not use. |
 | 1.4.0 | The tag's `packs.json` identifies the release supplying each asset. |
 | 1.5.0 | The snapshot supplements the assets in `packs.json` with NOAA tide predictions. All five data checks passed on macOS. |
 
@@ -62,7 +78,7 @@ Each site rebuilt from its tag matched the corresponding `site.tar` byte for byt
 | 1.4.0   |                665 |                   0 |
 | 1.5.0   |                691 |                   0 |
 
-The 1.3.0 site uses the tables shipped with the tag, and the measurement and comparison checks rebuild those tables from the gauge readings. The release assets hold three Hohonu series revised after the tag pinned them, at the same cutoff times, so the 1.3.0 snapshot holds the pinned readings in their place. The following SHA-256 prefixes identify both versions.
+The 1.3.0 site uses the tables shipped with the tag, and the measurement and comparison checks rebuild those tables from the gauge readings. The release assets hold three Hohonu series revised after the tag pinned them, at the same cutoff times, so the 1.3.0 snapshot holds the pinned readings in their place. The following SHA-256 prefixes identify both versions. The Reproduce overview leaves this release out of the ones it offers to replay.
 
 | **Hohonu Gauge** | **Pinned** | **Release Asset** |
 |---|---|---|
