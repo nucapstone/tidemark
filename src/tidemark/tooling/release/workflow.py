@@ -21,8 +21,8 @@ from tidemark.sources.storage.oci        import OciLayout, SnapshotManifest
 from tidemark.sources.storage.releases   import Milestone, Packed, Tar
 from tidemark.sources.storage.store      import Store
 from tidemark.tooling.release.attach     import (
-    AttachmentError, WaitingError, attach_release_assets, push_snapshot,
-    stage_release, wait_for_pages_site, wait_for_workflows
+    AttachmentError, PRIVATE_VERSION, WaitingError, attach_release_assets,
+    push_snapshot, stage_release, verify_snapshot, wait_for_pages_site, wait_for_workflows
 )
 from tidemark.tooling.release.hub        import (
     DefaultShell, GitHubHub, ReleaseHub, ReleaseShell
@@ -54,6 +54,11 @@ class ReleaseOptions(
     adopted_assets: tuple[str, ...] = ()
     """
     Draft asset names explicitly adopted into the release manifest.
+    """
+
+    allow_private: bool = False
+    """
+    Permit authenticated registry verification for 2.0.0 on this run.
     """
 
     approve_notes: bool = False
@@ -244,11 +249,26 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 stage     = Stage.INIT
             )
 
-        version    = released.version
+        version = released.version
+        if self.options.allow_private and version != PRIVATE_VERSION:
+            return ReleaseResult(
+                exit_code = ExitCode.USAGE,
+                messages  = (f"--allow-private applies only to {PRIVATE_VERSION}",),
+                stage     = Stage.INIT
+            )
         head, tree = self._fetch_head_and_tree()
         stage_dir  = ReleaseState.directory(version, root=self.cache_root)
         state_path = stage_dir / "state.json"
         prior      = ReleaseState.read(state_path)
+        if prior and prior.private_snapshot and not (
+            prior.published or self.options.allow_private
+        ):
+            return ReleaseResult(
+                exit_code = ExitCode.BLOCKED,
+                messages  = (f"Resume private release {version} with --allow-private",),
+                stage     = prior.stage,
+                state     = prior
+            )
 
         # Pin head at INIT; fail with ExitCode.DRIFTED (12) if origin/main moved
         if prior is not None and prior.head != head and not prior.published:
@@ -270,6 +290,12 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             updated_at = now,
             version    = version
         )
+        if self.options.allow_private and not state.published:
+            state = state.model_copy(update={"private_snapshot": True})
+            messages.append(
+                "The GHCR data package is private. An organization administrator "
+                "must change its visibility to Public."
+            )
         state = state.with_waivers(self.options.waivers, now=now)
         if self.options.defer_open and not state.defer_open:
             state = state.model_copy(update={"defer_open": True, "updated_at": now})
@@ -511,18 +537,17 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                     no_wait = self.options.no_wait,
                     staging = staging_dir
                 )
-                push_future = (
-                    pool.submit(
+                push_future = None
+                if not self.options.dry_run and not state.pushed_snapshot:
+                    push_future = pool.submit(
                         push_snapshot,
-                        layout   = layout,
-                        puller   = self.puller,
-                        shell    = self.shell,
-                        snapshot = snapshot,
-                        version  = version
+                        allow_private = self.options.allow_private,
+                        layout        = layout,
+                        puller        = self.puller,
+                        shell         = self.shell,
+                        snapshot      = snapshot,
+                        version       = version
                     )
-                    if not self.options.dry_run and not state.pushed_snapshot
-                    else None
-                )
                 prove_future = (
                     pool.submit(
                         self.prover or prove_in_process,
@@ -564,7 +589,9 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 stage     = Stage.STAGE,
                 state     = state
             )
-        except (AttachmentError, CalledProcessError, RuntimeError, Unseeded) as error:
+        except (
+            AttachmentError, CalledProcessError, OSError, RuntimeError, Unseeded
+        ) as error:
             messages.append(str(error))
             return ReleaseResult(
                 exit_code = ExitCode.BLOCKED,
@@ -722,6 +749,22 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             return ReleaseResult(
                 exit_code = ExitCode.CHECKPOINT,
                 messages  = tuple(messages),
+                stage     = Stage.PUBLISH,
+                state     = state
+            )
+
+        try:
+            verify_snapshot(
+                allow_private = self.options.allow_private,
+                layout        = layout,
+                puller        = self.puller,
+                snapshot      = snapshot,
+                version       = version
+            )
+        except (AttachmentError, OSError, Unseeded) as error:
+            return ReleaseResult(
+                exit_code = ExitCode.BLOCKED,
+                messages  = (*messages, str(error)),
                 stage     = Stage.PUBLISH,
                 state     = state
             )

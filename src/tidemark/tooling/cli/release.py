@@ -49,6 +49,15 @@ def release(
             name = "--adopt-asset"
         )
     ] = None,
+    allow_private : Annotated[
+        bool,
+        Parameter(
+            help = (
+                "Verify private GHCR data for 2.0.0 only. Repeat --allow-private "
+                "on every resume before publication."
+            )
+        )
+    ] = False,
     approve_notes : Annotated[
         bool,
         Parameter(
@@ -223,6 +232,7 @@ def release(
 
     options = ReleaseOptions(
         adopted_assets = tuple(adopt_asset or ()),
+        allow_private  = allow_private,
         approve_notes  = approve_notes,
         closing        = closing,
         defer_open     = defer_open,

@@ -558,7 +558,7 @@ def test_a_release_carrying_a_cycle_s_tar_beside_no_record_seeds_nothing(
         take    = lambda lacking, staged: len(lacking)
     )
 
-    assert "git fetch --tags" in seeded.why
+    assert "no pinned OCI snapshot" in seeded.why
 
 
 @mark.parametrize(
@@ -1081,7 +1081,7 @@ def test_a_seed_from_a_chosen_release_lacking_the_tar_seeds_nothing(
         lagging = lambda instant: [instant],
         release = Release.chosen("0.4.0"),
         take    = lambda lacking, staged: len(lacking)
-    ) == Seeded(pack=Pack.ERDDAP, why=f"release 0.4.0 carries no {Pack.ERDDAP.asset}")
+    ) == Seeded(pack=Pack.ERDDAP, why="0.4.0 has no pinned OCI snapshot")
 
 
 @mark.parametrize(

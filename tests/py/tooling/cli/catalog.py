@@ -254,7 +254,7 @@ def test_a_check_seeds_the_answers_it_lacks_and_reads_them_back(
         root      = Store().root
     )
     responses.directory.rename(tmp_path / "moved")
-    release(carried={Pack.CATALOG: tar}, skipped=())
+    release.snapshot({Pack.CATALOG: tar})
 
     assert invoke("catalog", "--check").code == 0
     assert Origins.shipped().lacking("catalog") == {}

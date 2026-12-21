@@ -57,6 +57,7 @@ def test_release_cli_forwards_options_and_returns_workflow_exit_code(
 
     status = release(
         adopt_asset   = ["talk-2.0.webm"],
+        allow_private = True,
         approve_notes = True,
         defer_open    = True,
         drop_asset    = ["stale.bin"],
@@ -73,6 +74,7 @@ def test_release_cli_forwards_options_and_returns_workflow_exit_code(
     assert captured["media_files"] == (local_talk,)
     opts = captured["options"]
     assert opts.adopted_assets == ("talk-2.0.webm",)
+    assert opts.allow_private is True
     assert opts.approve_notes is True
     assert opts.defer_open is True
     assert opts.drop_assets == ("stale.bin",)

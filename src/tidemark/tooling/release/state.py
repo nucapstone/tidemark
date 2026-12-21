@@ -563,6 +563,11 @@ class ReleaseState(
     `--approve-notes` or interactive confirmation.
     """
 
+    private_snapshot: bool = False
+    """
+    Require fresh consent for private verification on each unpublished resume.
+    """
+
     published: bool = False
     """
     Whether the GitHub Release has been published and locked immutably.
@@ -570,8 +575,7 @@ class ReleaseState(
 
     pushed_snapshot: bool = False
     """
-    Whether the OCI data snapshot has been pushed to GHCR and verified
-    anonymously reachable.
+    Whether the push and initial registry check completed.
     """
 
     rollover: RolloverState = RolloverState()

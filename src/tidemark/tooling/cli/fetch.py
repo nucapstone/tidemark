@@ -764,10 +764,7 @@ def level3(
     )
 
 
-def published(
-    named : str,
-    shown : Screen
-) -> Release | tuple[str, SnapshotManifest] | None:
+def published(named: str, shown: Screen) -> tuple[str, SnapshotManifest] | None:
     """
     Reads the release `named` names, by its tag or by a day, as
     `Release.chosen` reads it, printing one failure line on `shown` that
@@ -778,11 +775,8 @@ def published(
         The release, or `None` once the failure line is printed.
     """
     try:
-        tag      = Release.chosen_tag(named)
-        snapshot = SnapshotManifest.resolved(tag)
-        if snapshot is not None:
-            return tag, snapshot
-        return Release.tagged_public(tag)
+        tag = Release.chosen_tag(named)
+        return tag, SnapshotManifest.resolved(tag)
     except Unseeded as why:
         shown.errors.print(
             Failure(

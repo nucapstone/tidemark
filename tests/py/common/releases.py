@@ -18,10 +18,15 @@ from datetime          import UTC, datetime, timedelta
 from hashlib           import sha256
 from json              import dumps
 from pathlib           import Path
+from pytest            import MonkeyPatch
 from pytest_subprocess import FakeProcess
 from pytest_subprocess.fake_popen import FakePopen
-from shutil import copyfile
+from shutil  import copyfile
+from tarfile import ReadError, open as opened
 
+from tidemark.sources.storage.oci import (
+    DataPins, LayerDescriptor, OciLayout, PACK_LAYER_MEDIA_TYPE, SnapshotManifest
+)
 from tidemark.sources.storage.releases import Milestone, Pack, Release
 from tidemark.sources.storage.store    import Store
 
@@ -49,6 +54,7 @@ class Releasing:
     """
 
     fp       : FakeProcess
+    patch    : MonkeyPatch
     stack    : ExitStack
     contexts : list[FakeProcess] = field(default_factory=list)
 
@@ -152,6 +158,57 @@ class Releasing:
         order they were run.
         """
         return self.contexts[-1].calls
+
+    def snapshot(
+        self,
+        carried : Mapping[Pack, Sequence[Path]],
+        *,
+        days    : int = 2,
+        tag     : str = "0.4.0"
+    ) -> SnapshotManifest:
+        """
+        Pin local test archives in an OCI layout for a checkout and tag.
+        """
+        layout = OciLayout()
+        layers = []
+        for pack, (path,) in carried.items():
+            digest, size = layout.put_file(path)
+            try:
+                with opened(path, "r:zst") as archive:
+                    files = [entry.size for entry in archive if entry.isfile()]
+            except ReadError:
+                files = [size]
+            layers.append(
+                LayerDescriptor(
+                    digest            = digest,
+                    files             = len(files),
+                    media_type        = PACK_LAYER_MEDIA_TYPE,
+                    pack              = str(pack),
+                    size              = size,
+                    title             = pack.asset,
+                    uncompressed_size = sum(files)
+                )
+            )
+        notice = layout.root / "NOTICE.md"
+        parts  = layout.root / "parts.json"
+        notice.write_bytes(b"notice")
+        parts.write_bytes(b"{}")
+        snapshot = SnapshotManifest.assembled(
+            layers,
+            layout      = layout,
+            notice_path = notice,
+            parts_path  = parts
+        )
+        snapshot.write()
+        pins = DataPins.shipped()
+        self.patch.setattr(
+            DataPins,
+            "at",
+            classmethod(lambda cls, ref: pins if ref == tag else None)
+        )
+        cutoff = datetime.now(UTC) - timedelta(days=days)
+        self.patch.setattr(Pack, "_snapshot_cutoff", lambda self: cutoff)
+        return snapshot
 
 
 def downloaded(run: FakePopen, *, files: Mapping[str, Path]):

@@ -11,6 +11,9 @@ checkpoint needed (REVIEW or PUBLISH), 12 drifted head, and 75 waiting
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --adopt-asset STR...  Adopt a licensed draft release asset into              │
 │                       manifest.json (repeatable).                            │
+│ --allow-private       Verify private GHCR data for 2.0.0 only. Repeat        │
+│                       --allow-private on every resume before publication.    │
+│                       [default: False]                                       │
 │ --approve-notes       Approve the REVIEW checkpoint for milestone release    │
 │                       notes and carry-forward dispositions                   │
 │                       non-interactively. [default: False]                    │

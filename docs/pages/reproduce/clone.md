@@ -76,7 +76,9 @@ A bare `tidemark` is found only in a shell running [`mise activate`](https://mis
 
 `uv` is held to the same standard as `mise`, in that it never downloads an interpreter of its own and refuses a `uv.lock` that lags `pyproject.toml`, rather than rewriting it, while `--exact` removes any package the lockfile no longer names. A clone therefore runs on the versions the lockfiles name, or stops with an error that says which file is behind.
 
-The first fetch reads the OCI manifest pinned by the checkout's `data.toml` from the shared cache or anonymously from GitHub Container Registry. It verifies the digest of the manifest and the size and digest of each layer before unpacking it. Fetch tags with `git fetch --tags` when replaying older releases in a clone made with `--no-tags`.
+The first fetch reads the OCI manifest pinned by the checkout's `data.toml` from the shared cache or from GitHub Container Registry. While `ghcr.io/nucapstone/tidemark-data` is private, team and classroom members can authenticate once with `gh auth refresh -h github.com -s read:packages`. Once the package is public, pulls work anonymously without any configuration.
+
+The fetch verifies the digest of the manifest and the size and digest of each layer before unpacking it. Fetch tags with `git fetch --tags` when replaying older releases in a clone made with `--no-tags`.
 
 ### On Windows
 

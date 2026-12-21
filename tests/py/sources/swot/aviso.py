@@ -811,8 +811,8 @@ def test_a_fetch_seeds_each_absent_pass_the_newest_release_holds_without_a_login
     subset                = AvisoSubset.over()
     catalogued.return_value = [found]
     invoke("fetch", "swot", "l3")
-    part = (subset.directory / found.name).read_bytes()
-    released(
+    part     = (subset.directory / found.name).read_bytes()
+    snapshot = released.snapshot(
         carried = {
             Pack.SWOT_L3_UNSMOOTHED: tarred(
                 Pack.SWOT_L3_UNSMOOTHED,
@@ -830,7 +830,7 @@ def test_a_fetch_seeds_each_absent_pass_the_newest_release_holds_without_a_login
 
     assert result.code == 0
     assert result.unwrapped.startswith(
-        "Seeded 1 Level 3 Unsmoothed pass from release 0.4.0, published 2 days ago "
+        f"Seeded 1 Level 3 Unsmoothed pass from snapshot {snapshot.digest[:19]} "
         "Fetched "
     )
     assert (subset.directory / found.name).read_bytes() == part
@@ -907,8 +907,7 @@ def test_the_fetch_keeps_the_samples_and_closes_on_its_ledger(
     assert result.code == 0
     assert result.unwrapped.startswith(
         "Notice ▌ swot-l3-unsmoothed.tar.zst no Level 3 Unsmoothed pass seeded, "
-        "since no release the repository has published carries "
-        "swot-l3-unsmoothed.tar.zst"
+        "since No pinned OCI snapshot in data.toml"
     )
     assert result.unwrapped.endswith(
         f"{ledger(fetched=1, listed=1, reach_km=10, samples=9)} "

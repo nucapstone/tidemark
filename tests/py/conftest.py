@@ -589,19 +589,8 @@ def released(
     """
     fp.allow_unregistered(True)
     monkeypatch.setattr(Packs, "at", classmethod(lambda cls, ref: None))
-    resolve = SnapshotManifest.resolved
-    monkeypatch.setattr(
-        SnapshotManifest,
-        "resolved",
-        classmethod(
-            lambda cls, tag, **options: resolve(
-                tag,
-                **options
-            ) if tag in cataloged else None
-        )
-    )
     with ExitStack() as stack:
-        yield Releasing(fp=fp, stack=stack)
+        yield Releasing(fp=fp, patch=monkeypatch, stack=stack)
 
 
 @fixture

@@ -152,7 +152,7 @@ def test_anonymous_manifest_by_digest(monkeypatch: MonkeyPatch, tmp_path: Path):
     monkeypatch.setattr(
         OciPuller,
         "token",
-        lambda self, registry, repository: "anonymous"
+        lambda self, registry, repository, **kwargs: "anonymous"
     )
     assert SnapshotManifest.read(snapshot.digest, layout=local, remote=True) == snapshot
     assert SnapshotManifest.read(snapshot.digest, layout=local) == snapshot
@@ -176,7 +176,7 @@ def test_archived_pins():
         "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"
     }
     for tag, entry in pins.archive.items():
-        assert entry.published
+        assert not entry.published
         if tag in {"0.2.0", "0.3.0", "0.4.0"}:
             assert entry.provenance is Provenance.SCHEDULE
             assert entry.through.isoformat() == "2026-09-22T22:26:04+00:00"
@@ -220,6 +220,55 @@ def test_only_the_original_erddap_archive_includes_usgs_tide_gauges(
                 pass
 
 
+def test_blob_redirect_and_foreign_registry_receive_no_authorization(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Exercise requests' actual redirect handling through the HTTPS adapter.
+    """
+    from requests import PreparedRequest
+
+    layout  = OciLayout(root=tmp_path / "source")
+    layer   = snapshotted(layout, {}, root=tmp_path).by_title["parts.json"]
+    session = oci.Session()
+    session.headers["Authorization"] = "stale"
+    monkeypatch.setenv("GITHUB_TOKEN", "secret")
+    sent = []
+
+    def send(request: PreparedRequest, **options: object) -> Response:
+        url  = request.url
+        auth = request.headers.get("Authorization")
+        sent.append((url, auth))
+        if url.startswith("https://ghcr.io/token"):
+            if auth is None:
+                return _fake_response(401, url=url)
+            assert auth.startswith("Basic ")
+            return _fake_response(200, b'{"token":"private"}', url=url)
+        if url.startswith("https://ghcr.io/"):
+            assert auth == "Bearer private"
+            response = _fake_response(
+                headers = {
+                    "Location": "https://pkg-containers.githubusercontent.com/data"
+                },
+                status = 307,
+                url    = url
+            )
+            response.request = request
+            return response
+        assert auth is None
+        return _fake_response(200, layout.blob(layer.digest).read_bytes(), url=url)
+
+    monkeypatch.setattr(session.get_adapter("https://ghcr.io"), "send", send)
+    for host in ("ghcr.io", "ghcr.io.example.org"):
+        puller    = OciPuller(OciLayout(root=tmp_path / host), session=session)
+        path, hit = puller.pull_blob(layer, registry=host, repository="a/b")
+        assert not hit and path.read_bytes() == layout.blob(layer.digest).read_bytes()
+    assert len(sent) == 5
+    assert sent[-2] == ("https://pkg-containers.githubusercontent.com/data", None)
+    assert sent[-1][0].startswith("https://ghcr.io.example.org/v2/")
+
+
 def test_canonical_json_is_sorted_compact_and_ascii():
     """
     Asserts that `canonical_json` sorts keys, omits spaces, and escapes
@@ -239,40 +288,6 @@ def test_file_lock_creates_parent_and_acquires_exclusively(tmp_path: Path):
     lock_path = tmp_path / "nested" / ".lock"
     with file_lock(lock_path):
         assert lock_path.is_file()
-
-
-def test_gzip_deadline_checks_each_encoded_read(monkeypatch: MonkeyPatch):
-    """
-    A decoder can consume the entire header before returning its first byte.
-    """
-    from gzip    import compress
-    from urllib3 import HTTPResponse
-    from tidemark.sources.services import pacing
-
-    clock = 0
-    monkeypatch.setattr(pacing, "monotonic", lambda: clock)
-
-    class Slow(BytesIO):
-
-        def read1(self, size: int = -1) -> bytes:
-            nonlocal clock
-            clock += 1
-            return super().read1(1)
-
-    response = RawResponse()
-    for budget in (3, 100):
-        response.raw = HTTPResponse(
-            body            = Slow(compress(b"body")),
-            headers         = {"content-encoding": "gzip"},
-            preload_content = False
-        )
-        chunks = pacing.Deadline(budget).chunks(response, 1024)
-        if budget == 3:
-            with raises(TimeoutError, match="Timed out"):
-                next(chunks)
-            assert clock == 3
-        else:
-            assert b"".join(chunks) == b"body"
 
 
 @mark.usefixtures("data")
@@ -363,6 +378,40 @@ def test_oci_layout_prune_and_hold_splicing(
 
     monkeypatch.setattr(DataPins, "at", classmethod(_bad_origin))
     assert layout.prune() == 0
+
+
+def test_gzip_deadline_checks_each_encoded_read(monkeypatch: MonkeyPatch):
+    """
+    A decoder can consume the entire header before returning its first byte.
+    """
+    from gzip    import compress
+    from urllib3 import HTTPResponse
+    from tidemark.sources.services import pacing
+
+    clock = 0
+    monkeypatch.setattr(pacing, "monotonic", lambda: clock)
+
+    class Slow(BytesIO):
+
+        def read1(self, size: int = -1) -> bytes:
+            nonlocal clock
+            clock += 1
+            return super().read1(1)
+
+    response = RawResponse()
+    for budget in (3, 100):
+        response.raw = HTTPResponse(
+            body            = Slow(compress(b"body")),
+            headers         = {"content-encoding": "gzip"},
+            preload_content = False
+        )
+        chunks = pacing.Deadline(budget).chunks(response, 1024)
+        if budget == 3:
+            with raises(TimeoutError, match="Timed out"):
+                next(chunks)
+            assert clock == 3
+        else:
+            assert b"".join(chunks) == b"body"
 
 
 def test_layer_descriptor_and_blob_validate_digests_and_reject_traversal(
@@ -690,7 +739,10 @@ def test_oci_layout_put_file_verified_digest_and_edge_branches(
         OciPuller(layout=layout, session=bad_session).token("ghcr.io", "a/b")
 
 
-def test_oci_puller_anonymous_token_resume_401_cache_and_unpack(tmp_path: Path):
+def test_oci_puller_anonymous_token_resume_401_cache_and_unpack(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
     """
     Asserts that `OciPuller` obtains anonymous pull tokens without an
     `Authorization` header, resumes partial downloads via HTTP `Range:`,
@@ -698,6 +750,7 @@ def test_oci_puller_anonymous_token_resume_401_cache_and_unpack(tmp_path: Path):
     at `0o444`, hits cache on second pull, and unpacks `.tar.zst` blobs
     cleanly.
     """
+    monkeypatch.setenv("GITHUB_TOKEN", "private")
     data_root = tmp_path / "src"
     (data_root / "coops").mkdir(parents=True)
     (data_root / "coops" / "sample.txt").write_bytes(b"water level 1.23m")
@@ -734,13 +787,14 @@ def test_oci_puller_anonymous_token_resume_401_cache_and_unpack(tmp_path: Path):
             raise ChunkedEncodingError("mid-stream drop")
 
     def fake_get(
-        url     : str,
+        url       : str,
         *,
-        headers : dict[str, str] | None = None,
-        hooks   : dict | None           = None,
-        params  : dict[str, str] | None = None,
-        stream  : bool = False,
-        timeout : int  = 60
+        headers   : dict[str, str] | None = None,
+        hooks     : dict | None           = None,
+        params    : dict[str, str] | None = None,
+        stream    : bool = False,
+        timeout   : int  = 60,
+        **options : object
     ) -> Response:
         nonlocal blob_calls, token_calls
         calls.append((url, dict(headers) if headers else None))
@@ -835,13 +889,14 @@ def test_oci_puller_digest_mismatch_and_416_reset(tmp_path: Path):
             raise ChunkedEncodingError("drop")
 
     def fake_get(
-        url     : str,
+        url       : str,
         *,
-        headers : dict[str, str] | None = None,
-        hooks   : dict | None           = None,
-        params  : dict[str, str] | None = None,
-        stream  : bool = False,
-        timeout : int  = 60
+        headers   : dict[str, str] | None = None,
+        hooks     : dict | None           = None,
+        params    : dict[str, str] | None = None,
+        stream    : bool = False,
+        timeout   : int  = 60,
+        **options : object
     ) -> Response:
         nonlocal attempts
         if url.endswith("/token"):
@@ -872,15 +927,116 @@ def test_oci_puller_digest_mismatch_and_416_reset(tmp_path: Path):
     assert list(layout.blobs_dir.glob("*.part")) == []
 
 
+@mark.parametrize("denied", [401, 403])
+@mark.parametrize("credential", ["missing", "empty", "unscoped"])
+def test_denied_pull_names_the_scope_fix(
+    credential  : str,
+    denied      : int,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Only an anonymous denial permits looking up a GitHub credential.
+    """
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    gh = MagicMock(return_value="" if credential == "empty" else "unscoped")
+    if credential == "missing":
+        gh.side_effect = FileNotFoundError
+    monkeypatch.setattr(oci, "check_output", gh)
+    session                 = MagicMock()
+    session.get.side_effect = [_fake_response(denied), _fake_response(403)]
+    puller = OciPuller(OciLayout(root=tmp_path), session=session)
+    with raises(Unseeded, match="gh auth refresh -h github.com -s read:packages"):
+        puller.manifest("tag", registry="ghcr.io", repository="a/b")
+    gh.assert_called_once()
+    assert "auth" not in session.get.call_args_list[0].kwargs
+    if credential == "unscoped":
+        assert session.get.call_args.kwargs["auth"] == ("x-access-token", "unscoped")
+
+
+@mark.parametrize("denied", [None, 401, 403])
+def test_pull_and_public_verification_use_separate_credentials(
+    denied      : int | None,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    A public manifest needs no login. A private pull cannot authorize
+    anonymous release verification, even on the same puller.
+    """
+    layout = OciLayout(root=tmp_path / "oci")
+    snap   = snapshotted(layout, {}, root=tmp_path)
+    raw    = layout.blob(snap.digest).read_bytes()
+    gh     = MagicMock(return_value="secret")
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    monkeypatch.setattr(oci, "check_output", gh)
+
+    def get(url: str, **options: object) -> Response:
+
+        if url.endswith("/token"):
+            name = "private" if options.get("auth") else "public"
+            return _fake_response(200, canonical_json({"token": name}))
+        if denied and options["headers"]["Authorization"] == "Bearer public":
+            return _fake_response(denied)
+        return _fake_response(200, raw)
+
+    session     = MagicMock()
+    session.get = get
+    puller      = OciPuller(layout, session=session)
+    assert puller.manifest(
+        snap.digest,
+        registry   = snap.registry,
+        repository = snap.repository
+    ) == raw
+    if denied:
+        with raises(Unseeded, match=str(denied)):
+            snap.verify_public(puller)
+        gh.assert_called_once()
+    else:
+        assert snap.verify_public(puller) == snap.digest
+        gh.assert_not_called()
+
+
+@mark.parametrize("status", [307, 404])
+@mark.parametrize("endpoint", ["manifest", "token"])
+def test_registry_errors_do_not_trigger_login(
+    endpoint    : str,
+    monkeypatch : MonkeyPatch,
+    status      : int,
+    tmp_path    : Path
+):
+    """
+    Reject redirects and missing resources without escalating access.
+    """
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    gh = MagicMock()
+    monkeypatch.setattr(oci, "check_output", gh)
+    session = MagicMock()
+
+    def get(url: str, **options: object) -> Response:
+        assert not options["allow_redirects"]
+        if endpoint == "manifest" and url.endswith("/token"):
+            return _fake_response(200, b'{"token":"public"}')
+        return _fake_response(status, headers={"Location": "https://example.org/"})
+
+    session.get = get
+    puller      = OciPuller(OciLayout(root=tmp_path), session=session)
+    with raises(Unseeded):
+        puller.manifest("tag", registry="ghcr.io", repository="a/b")
+    gh.assert_not_called()
+
+
 def test_oci_puller_handles_200_fallback_per_attempt_401_and_closes_on_error(
-    tmp_path: Path
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
 ):
     """
     Asserts that `pull_blob` reports non-negative exact bytes when a retry
-    receives a 200 full-body fallback, resets `refreshed = False` on each
-    retry attempt so a subsequent 401 refreshes again, and closes responses
-    even when `raise_for_status` raises `HTTPError`.
+    receives a 200 full-body fallback, retries anonymously before using the
+    cached private token on each attempt, and closes responses even when
+    `raise_for_status` raises `HTTPError`.
     """
+    monkeypatch.setenv("GITHUB_TOKEN", "private")
     payload = b"0123456789abcdef"
     layer   = LayerDescriptor(
         digest            = "sha256:" + sha256(payload).hexdigest(),
@@ -925,13 +1081,14 @@ def test_oci_puller_handles_200_fallback_per_attempt_401_and_closes_on_error(
                 raise ChunkedEncodingError("stream cut")
 
     def fake_get(
-        url     : str,
+        url       : str,
         *,
-        headers : dict[str, str] | None = None,
-        hooks   : dict | None           = None,
-        params  : dict[str, str] | None = None,
-        stream  : bool = False,
-        timeout : int  = 60
+        headers   : dict[str, str] | None = None,
+        hooks     : dict | None           = None,
+        params    : dict[str, str] | None = None,
+        stream    : bool = False,
+        timeout   : int  = 60,
+        **options : object
     ) -> Response:
         nonlocal blob_calls, token_calls
         if url.endswith("/token"):
@@ -942,12 +1099,10 @@ def test_oci_puller_handles_200_fallback_per_attempt_401_and_closes_on_error(
                 url    = url
             )
         blob_calls += 1
-        # Attempt 1: 401 -> refresh tok-2 -> 200 partial stream then drop.
         if blob_calls == 1:
             return _TrackedResponse([b""], 401)
         if blob_calls == 2:
             return _TrackedResponse([payload[:10]], 200, fail_after=True)
-        # Attempt 2: 401 again (must refresh again -> tok-3!) -> 200 full-body fallback.
         if blob_calls == 3:
             return _TrackedResponse([b""], 401)
         return _TrackedResponse([b"", payload[:8], payload[8:]], 200)
@@ -964,7 +1119,7 @@ def test_oci_puller_handles_200_fallback_per_attempt_401_and_closes_on_error(
     )
     assert hit is False
     assert path.read_bytes() == payload
-    assert token_calls == 3
+    assert token_calls == 2
     assert all(delta >= 0 for delta in deltas)
     assert sum(deltas) == len(payload)
     assert closed >= 4
@@ -992,87 +1147,6 @@ def test_oci_puller_handles_200_fallback_per_attempt_401_and_closes_on_error(
         )
     assert closed > closed_before
     assert list(layout.blobs_dir.glob("*.part")) == []
-
-
-def test_oci_puller_verify_public_anonymous_head_401_refresh_and_failures(
-    tmp_path: Path
-):
-    """
-    Asserts that `OciPuller.verify_public` checks manifest reachability
-    anonymously via `HEAD /v2/<repo>/manifests/<ref>` without credentials,
-    refreshes once on HTTP 401, rejects private/missing manifests
-    (403/404) and digest mismatches with `Unseeded`, and works via
-    `SnapshotManifest.verify_public`.
-    """
-    pinned_digest = "sha256:" + "b" * 64
-    token_calls   = 0
-    head_calls    = 0
-    mode          = "ok"
-
-    def fake_get(
-        url     : str,
-        *,
-        headers : dict[str, str] | None = None,
-        hooks   : dict | None           = None,
-        params  : dict[str, str] | None = None,
-        stream  : bool = False,
-        timeout : int  = 60
-    ) -> Response:
-        nonlocal token_calls
-        assert url.endswith("/token")
-        assert headers is None or "Authorization" not in headers
-        token_calls += 1
-        return _fake_response(
-            status = 200,
-            body   = f'{{"token":"tok-{token_calls}","expires_in":300}}'.encode(),
-            url    = url
-        )
-
-    def fake_head(
-        url     : str,
-        *,
-        headers : dict[str, str] | None = None,
-        timeout : int = 60
-    ) -> Response:
-        nonlocal head_calls
-        head_calls += 1
-        if mode == "ok":
-            if headers and headers.get("Authorization") == "Bearer tok-1":
-                return _fake_response(401, b"expired", url=url)
-            return _fake_response(
-                headers = {"Docker-Content-Digest": pinned_digest},
-                status  = 200,
-                url     = url
-            )
-        if mode == "private":
-            return _fake_response(403, b"forbidden", url=url)
-        return _fake_response(
-            headers = {"Docker-Content-Digest": "sha256:" + "c" * 64},
-            status  = 200,
-            url     = url
-        )
-
-    session      = MagicMock()
-    session.get  = fake_get
-    session.head = fake_head
-    puller       = OciPuller(layout=OciLayout(root=tmp_path / "oci"), session=session)
-
-    assert puller.verify_public(pinned_digest) == pinned_digest
-    assert token_calls == 2
-    assert head_calls == 2
-
-    snap = snapshotted(puller.layout, {}, root=tmp_path).model_copy(
-        update = {"digest": pinned_digest}
-    )
-    assert snap.verify_public(puller) == pinned_digest
-
-    mode = "private"
-    with raises(Unseeded, match="not anonymously reachable"):
-        snap.verify_public(puller)
-
-    mode = "mismatch"
-    with raises(Unseeded, match="answered digest"):
-        snap.verify_public(puller)
 
 
 def test_progress_does_not_extend_the_transfer_deadline(
@@ -1120,7 +1194,7 @@ def test_progress_does_not_extend_the_transfer_deadline(
     puller          = OciPuller(layout=OciLayout(root=tmp_path), session=session)
     puller.deadline = 3
     with raises(Unseeded, match="Timed out"):
-        puller.pull_blob(layer, registry="registry.test", repository="test")
+        puller.pull_blob(layer, registry="ghcr.io", repository="test")
     assert clock == 3
     assert not puller.layout.blob(layer.hexdigest).exists()
 

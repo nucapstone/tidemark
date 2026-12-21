@@ -1,20 +1,21 @@
 """
 Stages release assets under `.cache/release/<version>/staging/`, seals an
 immutable `0o444` `manifest.json`, pushes the OCI data snapshot to GHCR and
-verifies public anonymous reachability, retrieves `site.tar` as soon as `🌊
+verifies the digest and version tag, retrieves `site.tar` as soon as `🌊
 Pages` `build` completes, and attaches verified anchor assets to the draft
 release while failing closed on unrecognized draft assets.
 """
 
 from collections.abc import Callable, Collection
 from datetime        import UTC, datetime
+from hashlib         import sha256
 from pathlib         import Path
 from shutil          import copyfile
 from time            import sleep
 from typing          import Literal
 
 from tidemark.site.citations.licenses  import Licensing
-from tidemark.sources.storage.oci      import OciLayout, OciPuller, SnapshotManifest, link_or_copy
+from tidemark.sources.storage.oci      import Access, OciLayout, OciPuller, SnapshotManifest, link_or_copy
 from tidemark.sources.storage.releases import Release
 from tidemark.sources.storage.store    import Fingerprint
 from tidemark.tooling.release.hub      import DraftRelease, ReleaseHub, ReleaseShell
@@ -23,6 +24,8 @@ from tidemark.tooling.release.preflight import (
     classify_draft_assets, is_media_asset, select_run
 )
 from tidemark.tooling.release.state    import AssetEntry, ReleaseManifest
+
+PRIVATE_VERSION = "2.0.0"
 
 
 class AttachmentError(RuntimeError):
@@ -123,26 +126,30 @@ def attach_release_assets(
 
 def push_snapshot(
     *,
-    layout   : OciLayout,
-    shell    : ReleaseShell,
-    snapshot : SnapshotManifest,
-    version  : str,
-    puller   : OciPuller | None = None
+    layout        : OciLayout,
+    shell         : ReleaseShell,
+    snapshot      : SnapshotManifest,
+    version       : str,
+    allow_private : bool             = False,
+    puller        : OciPuller | None = None
 ) -> str:
     """
-    Pushes the local OCI layout for `snapshot` to GHCR tagged with
-    `version` via `oras cp --from-oci-layout` and verifies anonymous public
-    reachability via `snapshot.verify_public()`.
-
-    Returns:
-        The verified `sha256:...` digest reported by GHCR.
+    Push a versioned snapshot and verify both references at the registry.
     """
+    if allow_private and version != PRIVATE_VERSION:
+        raise AttachmentError(f"--allow-private applies only to {PRIVATE_VERSION}")
     shell.oras_copy(
         destination = f"{snapshot.registry}/{snapshot.repository}:{version}",
         digest      = snapshot.digest,
         layout      = layout.root
     )
-    return snapshot.verify_public(puller=puller)
+    return verify_snapshot(
+        allow_private = allow_private,
+        layout        = layout,
+        puller        = puller,
+        snapshot      = snapshot,
+        version       = version
+    )
 
 
 def stage_release(
@@ -288,6 +295,35 @@ def stage_release(
         manifest.write_immutable(staged_manifest)
 
     return manifest, manifest_path
+
+
+def verify_snapshot(
+    *,
+    layout        : OciLayout,
+    snapshot      : SnapshotManifest,
+    version       : str,
+    allow_private : bool             = False,
+    puller        : OciPuller | None = None
+) -> str:
+    """
+    Read both registry references without consulting cached manifests.
+    Require the original byte count and SHA-256 under each reference.
+    """
+    if allow_private and version != PRIVATE_VERSION:
+        raise AttachmentError(f"--allow-private applies only to {PRIVATE_VERSION}")
+    client = puller or OciPuller(layout)
+    size   = layout.blob(snapshot.digest).stat().st_size
+    access = Access.AUTHENTICATED if allow_private else Access.ANONYMOUS
+    for reference in (snapshot.digest, version):
+        raw = client.manifest(
+            reference,
+            access     = access,
+            registry   = snapshot.registry,
+            repository = snapshot.repository
+        )
+        if len(raw) != size or f"sha256:{sha256(raw).hexdigest()}" != snapshot.digest:
+            raise AttachmentError(f"GHCR manifest mismatch for {reference}")
+    return snapshot.digest
 
 
 def wait_for_pages_site(

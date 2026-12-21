@@ -24,15 +24,16 @@ from rich.progress      import (
     BarColumn, DownloadColumn, Progress, TextColumn, TimeRemainingColumn,
     TransferSpeedColumn
 )
-from shutil    import copyfile
-from tarfile   import ReadError, TarInfo, data_filter, open as opened
-from tempfile  import TemporaryDirectory, mkstemp
-from tenacity  import Retrying, retry_if_exception, stop_after_attempt, stop_any
-from threading import Lock
-from time      import monotonic
-from tomlkit   import dumps as format_toml
-from tomllib   import loads as parse_toml
-from typing    import Annotated, ClassVar, Self
+from shutil     import copyfile
+from subprocess import DEVNULL, SubprocessError, check_output
+from tarfile    import ReadError, TarInfo, data_filter, open as opened
+from tempfile   import TemporaryDirectory, mkstemp
+from tenacity   import Retrying, retry_if_exception, stop_after_attempt, stop_any
+from threading  import Lock
+from time       import monotonic
+from tomlkit    import dumps as format_toml
+from tomllib    import loads as parse_toml
+from typing     import Annotated, ClassVar, Self
 
 from tidemark.sources.services.pacing    import Deadline, Pace
 from tidemark.sources.services.schemas   import Fetched, causes
@@ -62,6 +63,79 @@ COPY_FALLBACK_ERRNOS  = frozenset({EACCES, ENOTSUP, EPERM, EXDEV})
 RETRY_STATUSES        = frozenset({429, 500, 502, 503, 504})
 SHA256_DIGEST_PATTERN = r"^sha256:[0-9a-f]{64}$"
 SHA256_HEX_PATTERN    = r"^[0-9a-f]{64}$"
+
+
+class Access(StrEnum):
+    """
+    Choose whether a registry request can use GitHub credentials.
+    """
+
+    ANONYMOUS     = auto()
+    AUTHENTICATED = auto()
+    AUTOMATIC     = auto()
+
+
+@contextmanager
+def file_lock(path: Path) -> Iterator[None]:
+    """
+    Guards a critical section over `path` (a directory or file) with an
+    exclusive advisory `fcntl.flock` lock, creating parent directories as
+    needed.
+
+    Args:
+        path: The directory or lockfile path to acquire exclusively.
+
+    Yields:
+        Nothing, holding the exclusive lock for the duration of the block.
+    """
+    if path.is_dir():
+        fd = os_open(path, O_RDONLY)
+        try:
+            flock(fd, LOCK_EX)
+            try:
+                yield
+            finally:
+                flock(fd, LOCK_UN)
+        finally:
+            close(fd)
+        return
+
+    path.parent.mkdir(exist_ok=True, parents=True)
+
+    with path.open("a+b") as handle:
+        flock(handle.fileno(), LOCK_EX)
+        try:
+            yield
+        finally:
+            flock(handle.fileno(), LOCK_UN)
+
+
+def _dated_filter(entry: TarInfo, staged: str) -> TarInfo:
+    """
+    Applies tar's `data` filter while clearing packed epoch timestamps so
+    extracted files keep the wall-clock mtime of extraction.
+    """
+    return data_filter(entry, staged).replace(deep=False, mtime=None)
+
+
+def canonical_json(payload: object) -> bytes:
+    """
+    Serializes `payload` as canonical, deterministic UTF-8 JSON with sorted
+    keys, compact separators, and ASCII escaping so identical structures
+    always hash to the same SHA-256 digest.
+
+    Args:
+        payload: The JSON-serializable object to encode.
+
+    Returns:
+        The canonical JSON bytes.
+    """
+    return dumps(
+        payload,
+        ensure_ascii = True,
+        separators   = (",", ":"),
+        sort_keys    = True
+    ).encode("utf-8")
 
 
 class LayerDescriptor(
@@ -210,69 +284,6 @@ class LayerDescriptor(
         }
 
 
-@contextmanager
-def file_lock(path: Path) -> Iterator[None]:
-    """
-    Guards a critical section over `path` (a directory or file) with an
-    exclusive advisory `fcntl.flock` lock, creating parent directories as
-    needed.
-
-    Args:
-        path: The directory or lockfile path to acquire exclusively.
-
-    Yields:
-        Nothing, holding the exclusive lock for the duration of the block.
-    """
-    if path.is_dir():
-        fd = os_open(path, O_RDONLY)
-        try:
-            flock(fd, LOCK_EX)
-            try:
-                yield
-            finally:
-                flock(fd, LOCK_UN)
-        finally:
-            close(fd)
-        return
-
-    path.parent.mkdir(exist_ok=True, parents=True)
-
-    with path.open("a+b") as handle:
-        flock(handle.fileno(), LOCK_EX)
-        try:
-            yield
-        finally:
-            flock(handle.fileno(), LOCK_UN)
-
-
-def _dated_filter(entry: TarInfo, staged: str) -> TarInfo:
-    """
-    Applies tar's `data` filter while clearing packed epoch timestamps so
-    extracted files keep the wall-clock mtime of extraction.
-    """
-    return data_filter(entry, staged).replace(deep=False, mtime=None)
-
-
-def canonical_json(payload: object) -> bytes:
-    """
-    Serializes `payload` as canonical, deterministic UTF-8 JSON with sorted
-    keys, compact separators, and ASCII escaping so identical structures
-    always hash to the same SHA-256 digest.
-
-    Args:
-        payload: The JSON-serializable object to encode.
-
-    Returns:
-        The canonical JSON bytes.
-    """
-    return dumps(
-        payload,
-        ensure_ascii = True,
-        separators   = (",", ":"),
-        sort_keys    = True
-    ).encode("utf-8")
-
-
 class Provenance(StrEnum):
     """
     Names where the layers of an archived release's snapshot come from, for
@@ -296,6 +307,12 @@ class Provenance(StrEnum):
     PACKS    = auto()
     PARTS    = auto()
     SCHEDULE = auto()
+
+
+class _Denied(Unseeded):
+    """
+    The registry refused a token exchange with HTTP 401 or 403.
+    """
 
 
 class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -641,15 +658,14 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
 
 class OciPuller:
     """
-    Anonymous OCI Distribution v2 puller over `requests.Session`, fetching
-    anonymous pull tokens without any `Authorization` header (immune to
-    stale Docker credentials), streaming missing blobs concurrently into
-    `OciLayout` with HTTP `Range:` resume, SHA-256 verification, `0o444`
-    sealing, `Pace`/tenacity retries, and Rich progress bars.
+    Pull anonymous layers first. Only GHCR can request GitHub credentials,
+    and only after an access denial or for a private release check.
     """
 
-    deadline : ClassVar[float]    = 900
-    patience : ClassVar[Retrying] = Retrying(reraise=True)
+    deadline: ClassVar[float] = 900
+
+    patience: ClassVar[Retrying] = Retrying(reraise=True)
+    remedy = "GHCR access denied. Run gh auth refresh -h github.com -s read:packages"
 
     def __init__(
         self,
@@ -667,11 +683,98 @@ class OciPuller:
             session: Optional `requests.Session` (for testing or custom
                      pooling).
         """
-        self.concurrency = max(concurrency, 1)
-        self.layout      = layout or OciLayout()
-        self._lock       = Lock()
-        self._session    = session or self._new_session()
-        self._tokens: dict[tuple[str, str], tuple[str, float]] = {}
+        self.concurrency        = max(concurrency, 1)
+        self.layout             = layout or OciLayout()
+        self._lock              = Lock()
+        self._session           = session or self._new_session()
+        self._session.trust_env = False
+        self._session.auth      = None
+        self._session.headers.pop("Authorization", None)
+        self._tokens: dict[tuple[str, str, bool], tuple[str, float]] = {}
+
+    @classmethod
+    def _credentials(cls) -> tuple[str, str]:
+        """
+        Read GitHub credentials only for a GHCR token exchange.
+        """
+        token = environ.get("GITHUB_TOKEN", "").strip()
+        if not token:
+            try:
+                token = check_output(
+                    ["gh", "auth", "token", "--hostname", "github.com"],
+                    stderr  = DEVNULL,
+                    text    = True,
+                    timeout = 30
+                ).strip()
+            except (OSError, SubprocessError) as error:
+                raise Unseeded(cls.remedy) from error
+        if not token:
+            raise Unseeded(cls.remedy)
+        return "x-access-token", token
+
+    @contextmanager
+    def _get(
+        self,
+        reference  : str,
+        *,
+        deadline   : Deadline,
+        headers    : dict[str, str],
+        registry   : str,
+        repository : str,
+        access     : Access = Access.AUTOMATIC,
+        blob       : bool   = False
+    ) -> Iterator[Response]:
+        """
+        Retry only a registry denial. Requests strips the bearer on a blob
+        redirect to another origin, and trust_env disables netrc there.
+        """
+        if not fullmatch(r"[a-zA-Z0-9.-]+(?::[0-9]+)?", registry):
+            raise Unseeded("Invalid OCI registry host")
+        resource = "blobs" if blob else "manifests"
+        url      = f"https://{registry}/v2/{repository}/{resource}/{reference}"
+        if registry != DEFAULT_REGISTRY and access is Access.AUTHENTICATED:
+            raise Unseeded("Private verification requires ghcr.io")
+        attempts = (
+            (False, True)
+            if registry == DEFAULT_REGISTRY and access is Access.AUTOMATIC
+            else (access is Access.AUTHENTICATED,)
+        )
+        for authenticated in attempts:
+            if registry == DEFAULT_REGISTRY:
+                try:
+                    token = self.token(
+                        registry,
+                        repository,
+                        authenticated = authenticated,
+                        deadline      = deadline
+                    )
+                except _Denied:
+                    if authenticated or access is Access.ANONYMOUS:
+                        raise
+                    continue
+                headers["Authorization"] = f"Bearer {token}"
+
+            with Pace.of(registry).sending(self.refused, deadline):
+                response = deadline.get(
+                    self._session,
+                    url,
+                    allow_redirects = blob,
+                    headers         = headers.copy()
+                )
+                try:
+                    if response.status_code in {401, 403} and not response.history:
+                        if authenticated:
+                            raise Unseeded(self.remedy)
+                        if registry == DEFAULT_REGISTRY and access is Access.AUTOMATIC:
+                            continue
+                    if 300 <= response.status_code < 400:
+                        raise Unseeded(f"Unexpected OCI redirect from {registry}")
+                    yield response
+                    return
+                finally:
+                    with suppress(AttributeError):
+                        response.close()
+        raise Unseeded(self.remedy)
 
     @staticmethod
     def _new_session() -> Session:
@@ -679,8 +782,7 @@ class OciPuller:
         Opens a clean anonymous `requests.Session` carrying no `.netrc` or
         Docker credentials.
         """
-        session           = Session()
-        session.trust_env = False
+        session = Session()
         session.headers["User-Agent"] = "tidemark (+{Repository})".format_map(
             Fetched.addresses()
         )
@@ -706,7 +808,6 @@ class OciPuller:
             return target, True
 
         deadline     = Deadline(self.deadline)
-        url          = f"https://{registry}/v2/{repository}/blobs/{layer.digest}"
         pace         = Pace.of(registry)
         fd, raw_part = mkstemp(
             dir    = self.layout.blobs_dir,
@@ -725,76 +826,30 @@ class OciPuller:
                 wait  = lambda state: deadline.limit(pace.waiting)
             ):
                 with attempt:
-                    refreshed = False
-                    bearer    = self.token(registry, repository, deadline=deadline)
-
+                    offset = part.stat().st_size
                     while True:
-                        need_refresh = False
-                        with pace.sending(self.refused, deadline):
-                            offset  = part.stat().st_size if part.is_file() else 0
-                            headers = {"Authorization": f"Bearer {bearer}"}
-                            if offset > 0:
-                                headers["Range"] = f"bytes={offset}-"
-
-                            response: Response = deadline.get(
-                                self._session,
-                                url,
-                                headers = headers
-                            )
-                            if response.status_code == 401 and not refreshed:
-                                with suppress(AttributeError):
-                                    response.close()
-                                need_refresh = True
-                            else:
-                                if response.status_code == 416 and offset > 0:
-                                    with suppress(AttributeError):
-                                        response.close()
-                                    part.write_bytes(b"")
-                                    offset = 0
-                                    headers.pop("Range", None)
-                                    response = deadline.get(
-                                        self._session,
-                                        url,
-                                        headers = headers
-                                    )
-
-                                try:
-                                    response.raise_for_status()
-
-                                    if offset > 0 and response.status_code == 206:
-                                        mode    = "ab"
-                                        written = offset
-                                    else:
-                                        mode    = "wb"
-                                        written = 0
-
-                                    with part.open(mode) as handle:
-                                        for chunk in deadline.chunks(
-                                            response,
-                                            CHUNK_SIZE
-                                        ):
-                                            if chunk:
-                                                handle.write(chunk)
-                                                written += len(chunk)
-                                                if (
-                                                    on_bytes    is not None
-                                                    and written      > reported
-                                                ):
-                                                    on_bytes(written - reported)
-                                                    reported = written
-                                finally:
-                                    with suppress(AttributeError):
-                                        response.close()
-
-                        if need_refresh:
-                            refreshed = True
-                            bearer    = self.token(
-                                registry,
-                                repository,
-                                deadline = deadline,
-                                refresh  = True
-                            )
-                            continue
+                        headers = {"Range": f"bytes={offset}-"} if offset else {}
+                        with self._get(
+                            layer.digest,
+                            blob       = True,
+                            deadline   = deadline,
+                            headers    = headers,
+                            registry   = registry,
+                            repository = repository
+                        ) as response:
+                            if response.status_code == 416 and offset:
+                                part.write_bytes(b"")
+                                offset = 0
+                                continue
+                            response.raise_for_status()
+                            written = offset if response.status_code == 206 else 0
+                            with part.open("ab" if written else "wb") as handle:
+                                for chunk in deadline.chunks(response, CHUNK_SIZE):
+                                    handle.write(chunk)
+                                    written += len(chunk)
+                                    if on_bytes is not None and written > reported:
+                                        on_bytes(written - reported)
+                                        reported = written
                         break
 
             deadline.limit()
@@ -820,6 +875,55 @@ class OciPuller:
         finally:
             if not replaced:
                 part.unlink(missing_ok=True)
+
+    def manifest(
+        self,
+        reference  : str,
+        *,
+        registry   : str,
+        repository : str,
+        access     : Access = Access.AUTOMATIC
+    ) -> bytes:
+        """
+        Read the original manifest bytes directly from the registry.
+        """
+        deadline = Deadline(self.deadline)
+        pace     = Pace.of(registry)
+        try:
+            for attempt in self.patience.copy(
+                retry = retry_if_exception(self.refused),
+                stop  = stop_any(lambda state: pace.silent, stop_after_attempt(10)),
+                wait  = lambda state: deadline.limit(pace.waiting)
+            ):
+                with attempt, self._get(
+                    reference,
+                    access     = access,
+                    deadline   = deadline,
+                    headers    = {"Accept": IMAGE_MANIFEST_MEDIA_TYPE},
+                    registry   = registry,
+                    repository = repository
+                ) as response:
+                    response.raise_for_status()
+                    if response.status_code != 200:
+                        raise Unseeded(
+                            f"Unexpected manifest status {response.status_code}"
+                        )
+                    raw  = b"".join(deadline.chunks(response, CHUNK_SIZE))
+                    size = response.headers.get("Content-Length")
+                    if size is not None and size != str(len(raw)):
+                        raise Unseeded(f"Incorrect manifest size for {reference}")
+                    digest = f"sha256:{sha256(raw).hexdigest()}"
+                    if response.headers.get("Docker-Content-Digest", digest) != digest:
+                        raise Unseeded(f"Incorrect registry digest for {reference}")
+                    if reference.startswith("sha256:") and digest != reference:
+                        raise Unseeded(f"Incorrect manifest digest for {reference}")
+                    return raw
+        except (
+            HTTPError, Unreachable, Timeout, ChunkedEncodingError, TimeoutError
+        ) as error:
+            raise Unseeded(
+                f"Cannot read {registry}/{repository}@{reference} ({error})"
+            ) from error
 
     def pull_blob(
         self,
@@ -952,38 +1056,29 @@ class OciPuller:
 
     def token(
         self,
-        registry   : str,
-        repository : str,
+        registry      : str,
+        repository    : str,
         *,
-        deadline   : Deadline | None = None,
-        refresh    : bool            = False
+        authenticated : bool            = False,
+        deadline      : Deadline | None = None
     ) -> str:
         """
-        Fetches an anonymous pull Bearer token from the registry `/token`
-        endpoint for `repository:pull` without sending any `Authorization`
-        header.
-
-        Args:
-            registry: Registry host such as `ghcr.io`.
-            repository: Repository path such as `nucapstone/tidemark-data`.
-            refresh: Forces fetching a fresh token even if cached.
-
-        Returns:
-            The anonymous Bearer token string.
-
-        Raises:
-            Unseeded: When the registry refuses or returns no token.
+        Exchange anonymous or GitHub credentials for a pull-only bearer.
+        Cache each kind separately for the lifetime of this puller.
         """
+        if registry != DEFAULT_REGISTRY:
+            raise Unseeded("Token exchange requires ghcr.io")
         deadline = deadline or Deadline(self.deadline)
-        key      = (registry, repository)
+        key      = (registry, repository, authenticated)
         with self._lock:
             cached = self._tokens.get(key)
-            if not refresh and cached is not None and monotonic() < cached[1]:
+            if cached is not None and monotonic() < cached[1]:
                 return cached[0]
 
-        url  = f"https://{registry}/token"
-        pace = Pace.of(registry)
-
+        url     = f"https://{registry}/token"
+        pace    = Pace.of(registry)
+        kind    = "authenticated" if authenticated else "anonymous"
+        options = {"auth": self._credentials()} if authenticated else {}
         try:
             for attempt in self.patience.copy(
                 retry = retry_if_exception(self.refused),
@@ -994,28 +1089,43 @@ class OciPuller:
                     response = deadline.get(
                         self._session,
                         url,
-                        params = {
+                        allow_redirects = False,
+                        params          = {
                             "scope"   : f"repository:{repository}:pull",
                             "service" : registry
-                        }
+                        },
+                        **options
                     )
                     with response:
+                        if response.status_code in {401, 403}:
+                            raise _Denied(
+                                self.remedy if authenticated
+                                else "Anonymous GHCR pull token denied"
+                            )
                         response.raise_for_status()
+                        if response.status_code != 200:
+                            raise Unseeded(
+                                f"Unexpected token status {response.status_code}"
+                            )
                         payload = loads(b"".join(deadline.chunks(response, CHUNK_SIZE)))
                     deadline.limit()
+        except Unseeded:
+            raise
         except Exception as error:
             raise Unseeded(
-                f"could not obtain anonymous OCI pull token from {registry} ({error})"
+                f"could not obtain {kind} OCI pull token from {registry} ({error})"
             ) from error
 
         value = payload.get("token") or payload.get("access_token")
         if not isinstance(value, str) or not value:
-            raise Unseeded(f"{registry} returned no anonymous OCI pull token")
+            raise Unseeded(
+                self.remedy if authenticated
+                else f"{registry} returned no {kind} OCI pull token"
+            )
 
         ttl = max(int(payload.get("expires_in", 300)) - 30, 30)
         with self._lock:
             self._tokens[key] = (value, monotonic() + ttl)
-
         return value
 
     @staticmethod
@@ -1062,95 +1172,15 @@ class OciPuller:
         repository : str = DEFAULT_REPOSITORY
     ) -> str:
         """
-        Verifies via an unauthenticated anonymous OCI Distribution v2 `HEAD
-        /v2/<repository>/manifests/<reference>` request that the manifest is
-        publicly reachable without GitHub credentials, preventing a release
-        from locking onto a private GHCR package.
-
-        Args:
-            reference: Manifest digest (`sha256:...`) or tag (such as
-                       `2.0.0`).
-            registry: OCI registry host.
-            repository: OCI repository path.
-
-        Returns:
-            The `Docker-Content-Digest` header returned by the registry, or
-            `reference` when the header is omitted.
-
-        Raises:
-            Unseeded: When anonymous token retrieval fails, the manifest is
-                      unreachable anonymously (for example HTTP 401, 403,
-                      or 404), or a pinned digest mismatches the registry's
-                      `Docker-Content-Digest` header.
+        Compute the manifest digest using anonymous registry access alone.
         """
-        url    = f"https://{registry}/v2/{repository}/manifests/{reference}"
-        accept = IMAGE_MANIFEST_MEDIA_TYPE
-        pace   = Pace.of(registry)
-
-        try:
-            returned = None
-            for attempt in self.patience.copy(
-                retry = retry_if_exception(self.refused),
-                stop  = stop_any(lambda state: pace.silent, stop_after_attempt(10)),
-                wait  = lambda state: pace.waiting
-            ):
-                with attempt:
-                    refreshed = False
-                    bearer    = self.token(registry, repository, refresh=False)
-
-                    while True:
-                        need_refresh = False
-                        with pace.sending(self.refused):
-                            headers = {
-                                "Accept"        : accept,
-                                "Authorization" : f"Bearer {bearer}"
-                            }
-                            response: Response = self._session.head(
-                                url,
-                                headers = headers,
-                                timeout = 60
-                            )
-                            if response.status_code == 401 and not refreshed:
-                                with suppress(AttributeError):
-                                    response.close()
-                                need_refresh = True
-                            else:
-                                try:
-                                    response.raise_for_status()
-                                    returned = response.headers.get(
-                                        "Docker-Content-Digest"
-                                    )
-                                finally:
-                                    with suppress(AttributeError):
-                                        response.close()
-
-                        if need_refresh:
-                            refreshed = True
-                            bearer    = self.token(
-                                registry,
-                                repository,
-                                refresh = True
-                            )
-                            continue
-                        break
-        except Unseeded:
-            raise
-        except Exception as error:
-            raise Unseeded(
-                f"{registry}/{repository}@{reference} is not anonymously reachable "
-                f"({error})"
-            ) from error
-
-        if (
-            returned is not None
-            and reference.startswith("sha256:")
-            and returned != reference
-        ):
-            raise Unseeded(
-                f"{registry}/{repository}@{reference} answered digest {returned}"
-            )
-
-        return returned or reference
+        raw = self.manifest(
+            reference,
+            access     = Access.ANONYMOUS,
+            registry   = registry,
+            repository = repository
+        )
+        return f"sha256:{sha256(raw).hexdigest()}"
 
 
 class SnapshotManifest(
@@ -1314,17 +1344,11 @@ class SnapshotManifest(
             if path.is_file(follow_symlinks=False):
                 raw = path.read_bytes()
             elif remote:
-                puller = OciPuller(layout=layout)
-                with puller._session.get(
-                    f"https://{registry}/v2/{repository}/manifests/{digest}",
-                    headers = {
-                        "Accept"        : IMAGE_MANIFEST_MEDIA_TYPE,
-                        "Authorization" : f"Bearer {puller.token(registry, repository)}"
-                    },
-                    timeout = 60
-                ) as response:
-                    response.raise_for_status()
-                    raw = response.content
+                raw = OciPuller(layout=layout).manifest(
+                    digest,
+                    registry   = registry,
+                    repository = repository
+                )
             else:
                 raise Unseeded(f"Missing local manifest {digest}")
             if f"sha256:{sha256(raw).hexdigest()}" != digest:
@@ -1443,27 +1467,17 @@ class SnapshotManifest(
 
     @classmethod
     def resolved(
-        cls, tag: str, *, layout: OciLayout | None = None, require_oci: bool = False
-    ) -> Self | None:
+        cls, tag: str, *, layout: OciLayout | None = None
+    ) -> Self:
         """
-        Use a tag's own immutable pin or its historical archive entry. Only
-        unpublished archives may still need the original release assets.
+        Resolve the tag's pin or its historical OCI snapshot.
         """
         if pins := DataPins.at(tag):
             return pins.resolve(layout=layout, remote=layout is None)
         pins = DataPins.shipped()
         if pins is None or tag not in pins.archive:
             raise Unseeded(f"{tag} has no pinned OCI snapshot")
-        entry = pins.archive[tag]
-        store = layout or OciLayout()
-        if not entry.published and not require_oci and layout is None:
-            if not store.blob(entry.digest).exists():
-                return None
-            snapshot = pins.resolve(entry, layout=store, remote=False)
-            if any(not store.blob(layer.digest).exists() for layer in snapshot.layers):
-                return None
-            return snapshot
-        return pins.resolve(entry, layout=store, remote=layout is None)
+        return pins.resolve(pins.archive[tag], layout=layout, remote=layout is None)
 
     @classmethod
     def shipped(cls, *, layout: OciLayout | None = None) -> Self | None:
@@ -1637,15 +1651,7 @@ class SnapshotManifest(
 
     def verify_public(self, puller: OciPuller | None = None) -> str:
         """
-        Verifies via an unauthenticated anonymous OCI `HEAD` request that
-        this snapshot's pinned OCI image manifest is publicly reachable on
-        `registry`/`repository`.
-
-        Args:
-            puller: Optional `OciPuller` instance to use.
-
-        Returns:
-            The verified `sha256:...` digest string.
+        Verify the pinned bytes without any GitHub credentials.
         """
         return (puller or OciPuller()).verify_public(
             self.digest,
@@ -1716,7 +1722,8 @@ def link_or_copy(source: Path, target: Path, *, mode: int = 0o444) -> Path:
 
 class ArchivedSnapshot(BaseModel, frozen=True, extra="forbid"):
     """
-    Historical release pin and recovery instructions.
+    Historical OCI pin. Only the original site build's PUBLISHED setting
+    determines `published`. Every archive has a registry manifest.
     """
 
     provenance : Provenance
