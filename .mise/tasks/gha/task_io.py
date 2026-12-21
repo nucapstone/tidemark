@@ -23,7 +23,6 @@ from itertools       import chain
 from json            import dumps, loads
 from os              import environ
 from pathlib         import Path
-from re              import sub
 from subprocess      import CompletedProcess, check_output, run
 from tomllib         import loads as from_toml
 from typing          import Any, ClassVar, IO, Self
@@ -277,14 +276,6 @@ class Manifest:
         `[tool.coverage.report]`.
         """
         return self.table["tool"]["coverage"]["report"]["precision"]
-
-    @property
-    def release_version(self) -> str:
-        """
-        Reads the release tag `[project].version` targets by stripping any
-        PEP 440 `.devN` development suffix.
-        """
-        return sub(r"\.dev\d+$", "", self.version)
 
     @property
     def version(self) -> str:

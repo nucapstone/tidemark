@@ -169,28 +169,6 @@ def test_a_denial_names_the_version_bump_as_the_fix(
     assert "mise bump" in annotation
 
 
-def test_a_dev0_manifest_maintains_the_final_release_draft(
-    capsys    : CaptureFixture[str],
-    fp        : FakeProcess,
-    listed    : Lister,
-    load_task : TaskLoader,
-    manifest  : ManifestWriter
-):
-    """
-    Asserts that `Draft.declared()` strips any PEP 440 `.devN` suffix from
-    `[project].version` so `2.0.0.dev0` maintains the `2.0.0` draft.
-    """
-    manifest('[project]\nversion = "2.0.0.dev0"\n')
-    listed("releases", [])
-    fp.register(["gh", "release", fp.any()], stdout="https://example.invalid/2.0.0\n")
-
-    draft = load_task(".mise/tasks/gha/cut.py").Draft.declared()
-
-    assert draft.version == "2.0.0"
-    assert draft.maintain() == Cut.CREATED.status
-    assert "version=2.0.0" in capsys.readouterr().out
-
-
 def test_a_failed_listing_read_stops_the_run(cut: DraftLoader):
     """
     Asserts that a failed read of the release listing raises rather than
@@ -199,6 +177,27 @@ def test_a_failed_listing_read_stops_the_run(cut: DraftLoader):
     """
     with raises(CalledProcessError):
         cut([], returncode=1).maintain()
+
+
+def test_the_declared_version_names_the_draft(
+    capsys    : CaptureFixture[str],
+    fp        : FakeProcess,
+    listed    : Lister,
+    load_task : TaskLoader,
+    manifest  : ManifestWriter
+):
+    """
+    Asserts that the draft tag matches `[project].version` exactly.
+    """
+    manifest('[project]\nversion = "2.0.0"\n')
+    listed("releases", [])
+    fp.register(["gh", "release", fp.any()], stdout="https://example.invalid/2.0.0\n")
+
+    draft = load_task(".mise/tasks/gha/cut.py").Draft.declared()
+
+    assert draft.version == "2.0.0"
+    assert draft.maintain() == Cut.CREATED.status
+    assert "version=2.0.0" in capsys.readouterr().out
 
 
 def test_the_outputs_land_in_the_file_the_runner_names(

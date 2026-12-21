@@ -106,14 +106,14 @@ The `py:` group is the inner loop, covering the Python test suite and the format
 
 ### Repository
 
-The `repo:` group holds the gates, the coverage total, the release workflow, and the version bump that opens or finalizes each release, where `repo:audit` checks [the invariants no other gate covers](gates.md#the-declarations-agree) and `repo:verify` runs locally what GitHub Actions runs on a pull request. `repo:check` runs the lints, the type check, and only the tests a change reaches before a commit, which `py:affected` selects through the record `pytest-testmon` keeps of the Python each test runs and a record of the files each test module reads from disk, and `site:affected` through `vitest --changed`, leaving the full suite to GitHub Actions. `repo:bump` moves `pyproject.toml` and `uv.lock` through [`uv version`](https://docs.astral.sh/uv/reference/cli/#uv-version) to the next minor `.dev0` release (*`2.0.0.dev0` to `2.1.0.dev0`*), to the next major `.dev0` release under `--major`, to the next patch `.dev0` release under `--patch`, or drops `.dev0` to finalize the release commit under `--release`. `mise release` (`repo:release`) runs the resumable, head-pinned release state machine under `.cache/release/<version>/`.
+The `repo:` group holds the gates, the coverage total, the release workflow, and the version bump that opens each release, where `repo:audit` checks [the invariants no other gate covers](gates.md#the-declarations-agree) and `repo:verify` runs locally what GitHub Actions runs on a pull request. `repo:check` runs the lints, the type check, and only the tests a change reaches before a commit, which `py:affected` selects through the record `pytest-testmon` keeps of the Python each test runs and a record of the files each test module reads from disk, and `site:affected` through `vitest --changed`, leaving the full suite to GitHub Actions. `repo:bump` moves `pyproject.toml` and `uv.lock` through [`uv version`](https://docs.astral.sh/uv/reference/cli/#uv-version) to the next minor release (*`2.0.0` to `2.1.0`*), the next major release under `--major`, or the next patch release under `--patch`. `mise release` (`repo:release`) runs the resumable, head-pinned release state machine under `.cache/release/<version>/`.
 
 <!-- tidemark-tasks-repo -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
 | `mise vet` | `repo:audit` | *Audit the pins, the registries, the gates, and the task tree* |
-| `mise bump` | `repo:bump` | *Move the version to the next development release or finalize the current release* |
+| `mise bump` | `repo:bump` | *Move the version to the next minor release* |
 | `mise check` | `repo:check` | *Run the lints, the type check, and the tests a change reaches, the check before each commit, leaving the full suite to CI and `mise verify`* |
 | `mise merges` | `repo:merges` | *Report how a commit merges with each open pull request* |
 | `mise release` | `repo:release` | *Verify, stage, attach, publish, and roll over a release* |

@@ -23,8 +23,7 @@ pytestmark = mark.reads(".mise")
         param([], 1, id="refused"),
         param(["--major"], 0, id="major"),
         param(["--patch"], 0, id="patch"),
-        param(["--patch", "--major"], 0, id="later-flag"),
-        param(["--release"], 0, id="release")
+        param(["--patch", "--major"], 0, id="later-flag")
     ]
 )
 def test_the_bump_runs_the_commands_its_snapshot_holds(

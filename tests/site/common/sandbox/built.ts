@@ -1,9 +1,9 @@
 import path from 'node:path'
 
-import { closure }     from '../../../../docs/.vitepress/lib/config/lineage.ts'
-import { provenance }  from '../../../../docs/.vitepress/lib/config/visuals.ts'
+import { closure } from '../../../../docs/.vitepress/lib/config/lineage.ts'
+import { provenance } from '../../../../docs/.vitepress/lib/config/visuals.ts'
 import { readingData } from '../../../../docs/.vitepress/lib/shared/sandbox/schemas.ts'
-import { sidebar }     from '../front/front.ts'
+import { sidebar } from '../front/front.ts'
 
 /**
  * Where the site's build stands, every visual it places among it, the module
@@ -18,11 +18,11 @@ export const { built, scan, weighed } = await provenance(import.meta.url, sideba
  */
 export const listed = readingData(built.visuals)
 /**
- * A build at a commit whose `.dev0` version names an unreleased milestone.
+ * A build at a commit whose version names an unreleased milestone.
  */
 export const DRAFTING = { ...built, published: false }
 /**
- * A build at a finalized release commit whose version carries no `.devN` suffix.
+ * A build whose version the release manifest lists.
  */
 export const PUBLISHED = { ...built, published: true }
 /**
@@ -32,7 +32,16 @@ export const PUBLISHED = { ...built, published: true }
  * that module.
  */
 export const staticData = (end: string): string[] => {
-  const statically = new Map([...scan.graph].map(([id, info]) => [id, { dynamicallyImportedIds: [], importedIds: info.importedIds }]))
-  return [...closure(statically, [...scan.graph.keys()].filter(id => id.endsWith(end)))]
-    .filter(id => /\/lib\/(?:rendered|data)\/[^/]+\.json$/u.test(id)).map(id => path.basename(id)).toSorted()
+  const statically = new Map(
+    [...scan.graph].map(([id, info]) => [id, { dynamicallyImportedIds: [], importedIds: info.importedIds }])
+  )
+  return [
+    ...closure(
+      statically,
+      [...scan.graph.keys()].filter(id => id.endsWith(end))
+    )
+  ]
+    .filter(id => /\/lib\/(?:rendered|data)\/[^/]+\.json$/u.test(id))
+    .map(id => path.basename(id))
+    .toSorted()
 }

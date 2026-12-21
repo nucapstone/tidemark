@@ -3,7 +3,7 @@ Drafts and lints milestone release descriptions (`Tidings`, `Description`),
 validates successor versions, updates static `releases.json`, and executes
 idempotent post-publish milestone rollover: batched GraphQL issue/PR moves,
 closing the released milestone, recording `pages_run_id`, and bumping `main`
-to the next PEP 440 `.dev0` version without double-dispatching on retry.
+to the next version without double-dispatching on retry.
 """
 
 from collections.abc   import Callable, Sequence
@@ -261,20 +261,20 @@ class Tidings(
         ) + "\n"
 
 
-def _bump_pr_body(released_version: str, target_dev: str) -> str:
+def _bump_pr_body(released_version: str, target: str) -> str:
     """
-    Formats the pull request body for a post-publish `.dev0` and
-    `releases.json` rollover bump.
+    Formats the pull request body for a post-publish version bump and the
+    update to `releases.json`.
     """
     return (
         "### 🌊 Quick Summary\n\n"
         f"Records `{released_version}` in `{RELEASES_JSON}` and moves "
-        f"`pyproject.toml` and `uv.lock` to `{target_dev}` after publishing.\n\n"
+        f"`pyproject.toml` and `uv.lock` to `{target}` after publishing.\n\n"
         "---\n\n"
         "### 🗺️ Key Changes\n\n"
         f"- Updates `{RELEASES_JSON}` with published release `{released_version}`\n\n"
         f"- Moves `[project].version` in `pyproject.toml` and `uv.lock` to "
-        f"`{target_dev}`\n"
+        f"`{target}`\n"
     )
 
 
@@ -299,15 +299,6 @@ def _remote_main_version(checkout: Path, shell: ReleaseShell) -> str | None:
         if isinstance(project, dict) and "version" in project
         else None
     )
-
-
-def next_dev_version(milestone_title: str) -> str:
-    """
-    Computes the PEP 440 `.dev0` version corresponding to `milestone_title`
-    (for example `2.1` -> `2.1.0.dev0`, `2.0.1` -> `2.0.1.dev0`).
-    """
-    parsed = Version(milestone_title)
-    return f"{parsed.major}.{parsed.minor}.{parsed.micro}.dev0"
 
 
 def next_milestone_title(released: Milestone, successor: Version | None) -> str:
@@ -360,8 +351,8 @@ def rollover_milestones(
     2. Opens or reuses the successor milestone (`next_milestone`).
     3. Batches open issue & PR moves via GraphQL, skipping already-moved items.
     4. Closes the released milestone with `closing_text`.
-    5. Updates `releases.json` and bumps the repository to the next `.dev0`
-       version on a branch (`release/bump-<next_dev>`) with a pull request
+    5. Updates `releases.json` and bumps the repository to the next
+       version on a branch (`release/bump-<version>`) with a pull request
        against protected `main`, reusing remote `origin/main` or an open
        bump PR on retries.
     """
@@ -418,12 +409,11 @@ def rollover_milestones(
         hub.close_milestone(released.number, description=closing_text)
         updated = _save(updated.model_copy(update={"milestone_closed": True}))
 
-    # Update releases.json & open a branch-based bump PR for the next .dev0.
-    target_dev = next_dev_version(successor)
-    branch     = f"release/bump-{target_dev}"
-    if updated.bumped_version != target_dev:
+    target = Milestone(description=None, number=next_number, title=successor).version
+    branch = f"release/bump-{target}"
+    if updated.bumped_version != target:
         shell.git("fetch", "--quiet", "origin", "main", cwd=checkout)
-        if _remote_main_version(checkout, shell) == target_dev:
+        if _remote_main_version(checkout, shell) == target:
             commit_sha = shell.git("rev-parse", "origin/main", cwd=checkout)
             updated    = _save(
                 updated.model_copy(
@@ -431,7 +421,7 @@ def rollover_milestones(
                         "bumped_branch"  : None,
                         "bumped_commit"  : commit_sha or updated.bumped_commit,
                         "bumped_pr_url"  : None,
-                        "bumped_version" : target_dev
+                        "bumped_version" : target
                     }
                 )
             )
@@ -454,7 +444,7 @@ def rollover_milestones(
                         "bumped_branch"  : branch,
                         "bumped_commit"  : commit_sha,
                         "bumped_pr_url"  : existing_pr,
-                        "bumped_version" : target_dev
+                        "bumped_version" : target
                     }
                 )
             )
@@ -471,7 +461,7 @@ def rollover_milestones(
             else:
                 already_committed = (
                     shell.git("branch", "--show-current", cwd=checkout) == branch
-                    and read_pyproject_version(checkout)                == target_dev
+                    and read_pyproject_version(checkout)                == target
                     and not shell.git("status", "--porcelain", cwd=checkout)
                 )
                 if not already_committed:
@@ -482,9 +472,9 @@ def rollover_milestones(
                         tag         = released.version,
                         total_bytes = total_bytes
                     )
-                    if read_pyproject_version(checkout) != target_dev:
+                    if read_pyproject_version(checkout) != target:
                         shell.run(
-                            ["uv", "version", target_dev, "--no-locked", "--no-sync"],
+                            ["uv", "version", target, "--no-locked", "--no-sync"],
                             check = True,
                             cwd   = checkout
                         )
@@ -501,7 +491,7 @@ def rollover_milestones(
                             "commit",
                             "--quiet",
                             "--message",
-                            f"chore(build): bump version to {target_dev} after "
+                            f"chore(build): bump version to {target} after "
                             f"{released.version}",
                             cwd = checkout
                         )
@@ -516,11 +506,11 @@ def rollover_milestones(
 
             pr_url = hub.create_pull_request(
                 base   = "main",
-                body   = _bump_pr_body(released.version, target_dev),
+                body   = _bump_pr_body(released.version, target),
                 head   = branch,
                 labels = ("⛵ tooling",),
                 title  = (
-                    f"chore(build): bump version to {target_dev} after "
+                    f"chore(build): bump version to {target} after "
                     f"{released.version}"
                 )
             )
@@ -530,7 +520,7 @@ def rollover_milestones(
                         "bumped_branch"  : branch,
                         "bumped_commit"  : commit_sha,
                         "bumped_pr_url"  : pr_url,
-                        "bumped_version" : target_dev
+                        "bumped_version" : target
                     }
                 )
             )

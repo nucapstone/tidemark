@@ -18,7 +18,7 @@ from tidemark.tooling.release.hub       import (
     DraftAsset, DraftRelease, JobInfo, MilestoneItem, WorkflowRunInfo
 )
 from tidemark.tooling.release.preflight import (
-    base_version, build_dispositions, classify_draft_assets,
+    build_dispositions, classify_draft_assets,
     is_media_asset, run_preflight, verify_pre_publish
 )
 from tidemark.tooling.release.state     import Journal, Waiver
@@ -271,21 +271,20 @@ def test_preflight_additional_branches_and_pre_publish_states(tmp_path: Path):
     )
 
 
-def test_preflight_blocks_dev0_mismatch_dirty_tree_unrecognized_assets_and_dispositions(
+def test_preflight_blocks_version_drift_dirty_tree_unknown_assets_and_open_items(
     tmp_path: Path
 ):
     """
-    Asserts preflight fails closed on `.dev0` version, dirty tree,
+    Asserts preflight fails closed on a version mismatch, dirty tree,
     missing snapshot, unrecognized draft assets, missing workflows, and
     unresolved journal + open milestone items, and clears dispositions with
     `--defer-open` and `--waive`.
     """
-    assert base_version("2.0.0.dev0") == "2.0.0"
     assert is_media_asset("talk-2.0.webm") and not is_media_asset("random.bin")
 
     checkout = tmp_path / "repo"
     checkout.mkdir()
-    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.0.dev0"\n')
+    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.1"\n')
 
     hub = FakeHub(
         ci_runs     = [],
@@ -355,7 +354,7 @@ def test_preflight_passes_when_pages_build_done_even_while_deploy_runs(tmp_path:
     Asserts preflight passes when `🌊 Pages` `build` job completed with
     `github-pages` artifact (without waiting for `deploy`), tree-matched
     `🌊 CI` passed, `talk-2.0.webm` is recognized as licensed media, and
-    `pyproject.toml` holds finalized `2.0.0`.
+    `pyproject.toml` holds `2.0.0`.
     """
     checkout = tmp_path / "repo"
     checkout.mkdir()
@@ -610,7 +609,7 @@ def test_verify_pre_publish_checks_version_milestone_draft_assets_and_head(
     ) == []
 
     # Catch drift + missing asset + version mismatch + milestone shift + CI/Draft
-    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.0.dev0"\n')
+    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.1"\n')
     bad_hub = FakeHub(
         ci_runs     = [],
         commit_runs = [],

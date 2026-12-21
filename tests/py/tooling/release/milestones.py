@@ -2,7 +2,7 @@
 Tests `tidemark.tooling.release.milestones`, covering `Tidings` &
 `Description` drafting and linting, successor validation, static
 `releases.json` updates, and idempotent post-publish rollover with batched
-GraphQL moves and next `.dev0` bumping.
+GraphQL moves and version bumps.
 """
 
 from collections.abc      import Mapping, Sequence
@@ -16,7 +16,7 @@ from subprocess           import CalledProcessError, CompletedProcess
 from tidemark.sources.storage.releases import Milestone
 from tidemark.tooling.release.hub      import MilestoneItem
 from tidemark.tooling.release.milestones import (
-    Description, RELEASES_JSON, Tidings, next_dev_version,
+    Description, RELEASES_JSON, Tidings,
     next_milestone_title, rollover_milestones, update_releases_manifest
 )
 from tidemark.tooling.release.state      import RolloverState
@@ -184,7 +184,7 @@ def test_description_edge_cases_and_reusing_existing_successor_milestone(
     # Reuse already-open successor milestone and clean git checkout
     checkout = tmp_path / "repo"
     checkout.mkdir()
-    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.1.0.dev0"\n')
+    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.1.0"\n')
     existing_next = Milestone(description="already", number=30, title="2.1")
     hub           = RolloverHub(milestones=[existing_next], open_items=[])
     shell         = BumpShell(checkout)
@@ -205,7 +205,7 @@ def test_description_edge_cases_and_reusing_existing_successor_milestone(
     )
     assert state.next_milestone_number == 30
     assert hub.created == []
-    assert state.bumped_version == "2.1.0.dev0"
+    assert state.bumped_version == "2.1.0"
 
 
 def test_rollover_bump_pr_idempotency_across_remote_and_local_retry_states(
@@ -218,7 +218,7 @@ def test_rollover_bump_pr_idempotency_across_remote_and_local_retry_states(
     """
     checkout = tmp_path / "repo"
     checkout.mkdir()
-    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.1.0.dev0"\n')
+    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.1.0"\n')
     released      = Milestone(description=None, number=10, title="2.0")
     base_rollover = RolloverState(
         milestone_closed      = True,
@@ -232,7 +232,7 @@ def test_rollover_bump_pr_idempotency_across_remote_and_local_retry_states(
     main_shell = BumpShell(
         checkout,
         remote_main = "e" * 40,
-        remote_toml = '[project]\nversion = "2.1.0.dev0"\n'
+        remote_toml = '[project]\nversion = "2.1.0"\n'
     )
     main_hub   = RolloverHub()
     main_state = rollover_milestones(
@@ -248,17 +248,17 @@ def test_rollover_bump_pr_idempotency_across_remote_and_local_retry_states(
         successor    = "2.1",
         total_bytes  = 100
     )
-    assert main_state.bumped_version == "2.1.0.dev0"
+    assert main_state.bumped_version == "2.1.0"
     assert main_state.bumped_commit == "e" * 40
     assert main_state.bumped_pr_url is None and main_hub.prs == []
 
     # Existing open bump PR -> record URL without pushing or creating a second PR.
     pr_hub = RolloverHub(
-        open_prs = {"release/bump-2.1.0.dev0": "https://ex/pull/709"}
+        open_prs = {"release/bump-2.1.0": "https://ex/pull/709"}
     )
     pr_shell = BumpShell(
         checkout,
-        remote_branch = f"{'f' * 40}\trefs/heads/release/bump-2.1.0.dev0",
+        remote_branch = f"{'f' * 40}\trefs/heads/release/bump-2.1.0",
         remote_toml   = "not valid toml [[["
     )
     pr_state = rollover_milestones(
@@ -282,7 +282,7 @@ def test_rollover_bump_pr_idempotency_across_remote_and_local_retry_states(
     pushed_hub   = RolloverHub()
     pushed_shell = BumpShell(
         checkout,
-        remote_branch = f"{'d' * 40}\trefs/heads/release/bump-2.1.0.dev0",
+        remote_branch = f"{'d' * 40}\trefs/heads/release/bump-2.1.0",
         remote_toml   = ""
     )
     pushed_state = rollover_milestones(
@@ -306,7 +306,7 @@ def test_rollover_bump_pr_idempotency_across_remote_and_local_retry_states(
     local_hub   = RolloverHub()
     local_shell = BumpShell(
         checkout,
-        current_branch = "release/bump-2.1.0.dev0",
+        current_branch = "release/bump-2.1.0",
         remote_toml    = '[project]\nversion = "2.0.0"\n'
     )
     local_shell.dirty = False
@@ -333,8 +333,8 @@ def test_rollover_milestones_is_idempotent_across_retries(tmp_path: Path):
     """
     Asserts `rollover_milestones` opens the next milestone, moves open
     issues and PRs via GraphQL, closes the released milestone, records
-    `pages_run_id`, updates `releases.json`, bumps `main` to `2.1.0.dev0`,
-    and performs zero duplicate API calls or pushes when retried.
+    `pages_run_id`, updates `releases.json`, bumps `main` to `2.1.0`, and
+    performs zero duplicate API calls or pushes when retried.
     """
     checkout = tmp_path / "repo"
     checkout.mkdir()
@@ -373,15 +373,15 @@ def test_rollover_milestones_is_idempotent_across_retries(tmp_path: Path):
     assert first.next_milestone_number == 21
     assert first.moved_items == (50, 51)
     assert first.milestone_closed is True
-    assert first.bumped_version == "2.1.0.dev0"
-    assert first.bumped_branch == "release/bump-2.1.0.dev0"
+    assert first.bumped_version == "2.1.0"
+    assert first.bumped_branch == "release/bump-2.1.0"
     assert first.bumped_commit == "c" * 40
-    assert first.bumped_pr_url == "https://example.invalid/pull/release/bump-2.1.0.dev0"
+    assert first.bumped_pr_url == "https://example.invalid/pull/release/bump-2.1.0"
     assert len(snapshots) == 5
     assert (checkout / RELEASES_JSON).is_file()
     assert not any("HEAD:main" in args for args in shell.git_calls)
     assert any(
-        "HEAD:refs/heads/release/bump-2.1.0.dev0" in args for args in shell.git_calls
+        "HEAD:refs/heads/release/bump-2.1.0" in args for args in shell.git_calls
     )
     assert len(hub.prs) == 1
 
@@ -407,18 +407,15 @@ def test_rollover_milestones_is_idempotent_across_retries(tmp_path: Path):
     assert len(shell.run_calls) == 1
 
 
-def test_successor_validation_next_dev_and_releases_manifest(tmp_path: Path):
+def test_successor_validation_and_releases_manifest(tmp_path: Path):
     """
-    Asserts successor validation rejects bad or non-increasing
-    versions, `next_dev_version` formats PEP 440 `.dev0`, and
+    Asserts successor validation rejects bad or non-increasing versions and
     `update_releases_manifest` sorts newest-first idempotently.
     """
     released = Milestone(description=None, number=10, title="2.0")
     assert next_milestone_title(released, None) == "2.1"
     assert next_milestone_title(released, Version("2.0.1")) == "2.0.1"
     assert next_milestone_title(released, Version("3.0.0")) == "3.0"
-    assert next_dev_version("2.1") == "2.1.0.dev0"
-    assert next_dev_version("2.0.1") == "2.0.1.dev0"
 
     with raises(ValueError, match="major.minor"):
         next_milestone_title(released, Version("2.1.0a1"))
