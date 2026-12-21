@@ -21,13 +21,8 @@ from tidemark.analysis.temperature.fitted import Temperature
 from tidemark.analysis.tides.fitted       import Tides
 from tidemark.sources.storage.tables      import Tables
 
-OBSERVER = Path(__file__).with_name("observer.py")
-RULES    = Path(__file__).parent / "manifests" / "replay-rules.toml"
-GROUPS   = {
-    group.__name__: group for group in (
-        Comparison, Findings, Tides, Accuracy, Temperature
-    )
-}
+OBSERVER    = Path(__file__).with_name("observer.py")
+RULES       = Path(__file__).parent / "manifests" / "replay-rules.toml"
 type Bound  = Annotated[float, Field(allow_inf_nan=False, ge=0, strict=True)]
 type Digest = Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
 
@@ -39,6 +34,18 @@ class Completion(BaseModel, frozen=True, extra="forbid"):
 
     calls    : frozendict[str, frozendict[str, list[str]]]
     returned : Literal[0, 1]
+
+    @classmethod
+    def groups(cls) -> dict[str, type[Tables]]:
+        """
+        Names each record of tables a completion record can list, reading
+        the analysis modules only once a check asks for them.
+        """
+        return {
+            group.__name__: group for group in (
+                Comparison, Findings, Tides, Accuracy, Temperature
+            )
+        }
 
     def validate_run(self, command: str, status: int, tag: str | None):
         """
@@ -54,7 +61,7 @@ class Completion(BaseModel, frozen=True, extra="forbid"):
         if self.returned != status or list(self.calls) != expected:
             raise ValueError(f"Incomplete {command} comparison")
         for name, tables in self.calls.items():
-            names = set(GROUPS[name].model_fields)
+            names = set(self.groups()[name].model_fields)
             if name == "Tides" and tag in ("1.4.0", "1.5.0"):
                 names.discard("modeled")
             if set(tables) != names:
@@ -124,7 +131,9 @@ class Rules(BaseModel, frozen=True, extra="forbid"):
         Reject misspelled, repeated, discrete, and identifying columns.
         """
         available = {
-            name: group for group in GROUPS.values() for name in group.model_fields
+            name: group
+            for group in Completion.groups().values()
+            for name in group.model_fields
         }
         seen = set()
         for rule in self.limits.values():
