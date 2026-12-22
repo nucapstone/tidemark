@@ -206,3 +206,41 @@ export async function pauseAcrossBeat(page: Page): Promise<void> {
   await page.clickAt(pointer)
   await expect.poll(() => play.attribute('aria-pressed')).toBe('false')
 }
+
+/**
+ * Names each pair of shown controls and readouts whose boxes intersect, and each
+ * one that reaches past a side of the talk.
+ */
+export const collisions = (page: Page) =>
+  page.locator('.tm-talk').evaluate(talk => {
+    const marks =
+      'button, input, [role="button"], .tm-talk-mark, .tm-talk-time, .tm-talk-mono, .tm-talk-counter, ' +
+      '.tm-talk-linked-tag, .tm-talk-caption'
+    const shown = [...talk.querySelectorAll(marks)].filter(
+      node => node.checkVisibility() && !node.closest('.tm-talk-frame') && !node.matches('.tm-talk-sr')
+    )
+    const name = (node: Element) => node.getAttribute('aria-label') ?? node.textContent?.trim().slice(0, 24)
+    const meets = (a: DOMRect, b: DOMRect) =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
+    const sides = talk.getBoundingClientRect()
+    return [
+      ...shown.flatMap((a, index) =>
+        shown
+          .slice(index + 1)
+          .filter(
+            b =>
+              !a.contains(b) &&
+              !b.contains(a) &&
+              [...a.getClientRects()].some(p => [...b.getClientRects()].some(q => meets(p, q)))
+          )
+          .map(b => `${name(a)} meets ${name(b)}`)
+      ),
+      ...shown
+        .filter(node => {
+          const box = node.getBoundingClientRect()
+          return box.left < sides.left - 0.5 || box.right > sides.right + 0.5
+        })
+        .map(node => `${name(node)} leaves the talk`)
+    ]
+  })

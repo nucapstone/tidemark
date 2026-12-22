@@ -3,6 +3,7 @@ import { describe, expect, inject } from 'vitest'
 import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { lineAt } from '../../../docs/.vitepress/lib/shared/talk/recording.ts'
 import { audit, opened, test } from '../common/browser/fixtures.ts'
+import { inkOffset } from '../common/browser/ink.ts'
 import {
   chapterButton,
   chosen,
@@ -23,6 +24,7 @@ import {
 import {
   buttonName,
   chapterTargets,
+  collisions,
   dragToClosing,
   narration,
   pauseAcrossBeat,
@@ -40,6 +42,22 @@ const MEASURE = RECORDING.slides[2]![0]!
 const CLOSING = RECORDING.slides[12]![0]!
 const FIGURE = 'figure .tk-layer:not([aria-hidden]) svg.tk-slide'
 const SPEAKER = 'figure .tk-corner .tk-label text'
+const CHIPS = [
+  { chip: '.tm-talk-fact', text: '.tm-talk-fkey' },
+  { chip: '.tm-talk-fact', text: '.tm-talk-fval' },
+  { chip: '.tm-talk-linked-tag', text: 'span:not(.tm-talk-fdot)' },
+  { chip: '.tm-talk-linked button', text: 'span' },
+  { chip: '.tm-talk-bar-transcript', text: 'span' },
+  { chip: '.tm-talk-step:not(:disabled)', text: 'span' },
+  { chip: '.tm-talk-index-step', text: 'span' },
+  { chip: '.vp-doc table code' },
+  { chip: '.tm-talk-sheet-head button', text: 'span' }
+]
+const ZOOM = { chip: '.tm-talk-zoom', text: 'span' }
+const TIPS = [
+  { field: '.tm-talk-tfield', tip: '.tm-talk-ttip', width: 390 },
+  { field: '.tm-talk-vfield', tip: '.tm-talk-vtip', width: 1440 }
+]
 
 if (!AVAILABLE) {
   console.warn(
@@ -121,6 +139,38 @@ test('keeps the rail under a drag to 571 seconds as captions change', async ({ p
   await opened(page, PAGE, 1280)
   await dragToClosing(page)
 })
+
+for (const { field, tip, width } of TIPS) {
+  test(`centers the capitals of each kind of chip at ${width} px`, async ({ page }) => {
+    await opened(page, PAGE, width)
+    await page.command('Emulation.setDeviceMetricsOverride', {
+      deviceScaleFactor: 4,
+      height: 900,
+      mobile: false,
+      width
+    })
+    await page.locator('.tm-talk-fk-place').click()
+    await page.locator(OPEN).click()
+    const offsets: [string, number][] = []
+    for (const chip of width < 768 ? [...CHIPS, ZOOM] : CHIPS) {
+      offsets.push([`${chip.chip} ${chip.text ?? ''}`, await inkOffset(page, chip)])
+    }
+    await page.locator(field).scroll()
+    await page.locator(field).hover()
+    offsets.push([tip, await inkOffset(page, { chip: tip, text: '.tm-talk-ttip-tc' })])
+    expect(offsets.filter(([, offset]) => Math.abs(offset) > 0.5)).toEqual([])
+  })
+}
+
+for (const width of [390, 768, 1024, 1440, 1920]) {
+  test(`keeps the talk's controls apart and inside it at ${width} px`, async ({ page }) => {
+    await opened(page, PAGE, width)
+    await expect.poll(() => collisions(page)).toEqual([])
+    await page.locator('.tm-talk-fk-place').click()
+    await expect.poll(page.locator('.tm-talk-linked-tag').visible).toBe(true)
+    await expect.poll(() => collisions(page)).toEqual([])
+  })
+}
 
 test('exposes the speaker and narration once alongside timestamp controls', async ({ page }) => {
   await opened(page, PAGE, 390)
