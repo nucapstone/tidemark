@@ -227,7 +227,7 @@ class LayerDescriptor(
             "NOTICE.md"  : NOTICE_LAYER_MEDIA_TYPE,
             "parts.json" : PARTS_LAYER_MEDIA_TYPE,
 
-            SAMPLES_LAYER_TITLE : SAMPLES_LAYER_MEDIA_TYPE
+            SAMPLES_LAYER_TITLE: SAMPLES_LAYER_MEDIA_TYPE
         }
         if self.title in metadata:
             if (

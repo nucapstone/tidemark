@@ -1161,6 +1161,35 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             for path in parent.glob(f"{stem}*")
         )
 
+    def _lay_samples(self, layer: LayerDescriptor, snapshot: SnapshotManifest):
+        """
+        Unpacks the samples table `snapshot` carries into the clone's
+        `data/`, so the tag reads each distance to the coast its release was
+        published with, where measuring it again places some positions on
+        the other side of the coastline on another platform. The tag stages
+        again each part whose file records another digest.
+
+        Raises:
+            Unseeded: When the layer holds a file outside `swot/samples/`,
+                      or does not verify.
+        """
+        if self.source is not None:
+            blob = self._resolve_staging_blob(layer)
+        else:
+            blob = OciPuller().pull_layers(
+                [layer],
+                progress   = True,
+                registry   = snapshot.registry,
+                repository = snapshot.repository
+            )[0][layer.title]
+
+        data = self.clone.path / "data"
+        for path in OciPuller.unpack_layer(blob, data):
+            if path.parent != data / "swot" / "samples":
+                raise Unseeded(f"{layer.title} holds a file outside swot/samples")
+
+        print(f"Seeded {layer.title} into the clone", flush=True)
+
     def _prior_seed(
         self,
         digest          : str,
@@ -1403,7 +1432,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             (samples := snapshot.by_title.get(SAMPLES_LAYER_TITLE))
             and self.only in (None, ReplayScope.DATA)
         ):
-            self._lay_samples(snapshot, samples)
+            self._lay_samples(samples, snapshot)
 
         if needed_packs:
             source_label = (
@@ -1418,35 +1447,6 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             )
 
         return 0
-
-    def _lay_samples(self, snapshot: SnapshotManifest, layer: LayerDescriptor):
-        """
-        Unpacks the samples table `snapshot` carries into the clone's
-        `data/`, so the tag reads each distance to the coast its release was
-        published with, where measuring it again places some positions on
-        the other side of the coastline on another platform. The tag stages
-        again each part whose file records another digest.
-
-        Raises:
-            Unseeded: When the layer holds a file outside `swot/samples/`, or
-                      does not verify.
-        """
-        if self.source is not None:
-            blob = self._resolve_staging_blob(layer)
-        else:
-            blob = OciPuller().pull_layers(
-                [layer],
-                progress   = True,
-                registry   = snapshot.registry,
-                repository = snapshot.repository
-            )[0][layer.title]
-
-        data = self.clone.path / "data"
-        for path in OciPuller.unpack_layer(blob, data):
-            if path.parent != data / "swot" / "samples":
-                raise Unseeded(f"{layer.title} holds a file outside swot/samples")
-
-        print(f"Seeded {layer.title} into the clone", flush=True)
 
     def _snapshot_packs(self, snapshot: SnapshotManifest) -> tuple[Pack, ...]:
 
