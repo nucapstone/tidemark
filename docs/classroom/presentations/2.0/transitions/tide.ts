@@ -5,7 +5,7 @@
 import { clamp, lerp, node } from '@tidemark/kit/drawing'
 
 import * as schemas from '../../stage/schemas.ts'
-import { down, opacityOf, ramp, uid } from '../../stage/svg.ts'
+import { opacityOf, ramp, uid } from '../../stage/svg.ts'
 import { away, type Reading } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
 import { LOCATOR, SCENE } from '../slides/casebook-data.ts'
@@ -49,20 +49,6 @@ function block(part: SVGRectElement, left: number, top: number, width: number, b
   part.setAttribute('y', fx(top))
   part.setAttribute('width', fx(width))
   part.setAttribute('height', fx(Math.max(0, bottom - top)))
-}
-
-/**
- * One crest and its echo lines, sampled at five stage units across the sea.
- * The water flattens as the staff gives way to the ledger.
- */
-function crest(x: number, y: number, width: number, amplitude: number): string {
-  if (amplitude === 0) return `M${fx(x)} ${fx(y)}h${fx(width)}`
-  let d = ''
-  for (let i = 0; i <= 192; i++) {
-    const at = x + (width * i) / 192
-    d += `${i ? 'L' : 'M'}${fx(at)} ${fx(y + amplitude * Math.sin((at * Math.PI) / 40))}`
-  }
-  return d
 }
 
 /**
