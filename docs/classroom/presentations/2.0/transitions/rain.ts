@@ -9,7 +9,7 @@ import { opacityOf } from '../../stage/svg.ts'
 import { away, type Reading } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
 import { fx } from '../slides/motion.ts'
-import { TARGETS, view } from '../slides/targets-data.ts'
+import { REGIONS, TARGETS, view } from '../slides/targets-data.ts'
 import { RADIUS } from '../slides/yardstick-data.ts'
 import * as frame from './frame.ts'
 
@@ -91,21 +91,29 @@ export function rain({ from, incoming, layer, outgoing, to }: Reading): Moment {
  * The chart drops its marks from the top down. Assign each the same note on
  * the run, then sort across the page to keep flights from crossing.
  */
-export function stream({ from, layer, outgoing }: Reading): Moment {
+export function stream({ from, layer, outgoing, to }: Reading): Moment {
+  const shown = (part: Element): boolean => {
+    for (let at: Element | null = part; at && at !== from; at = at.parentElement) {
+      if (Number(getComputedStyle(at).opacity) < 0.5) return false
+    }
+    return true
+  }
   const first = view(0)
   const marks = TARGETS.filter(target => !target.far)
-    .map(target => ({ x: first.sx(target.off), y: first.sy(target.mad) }))
+    .map(target => ({ region: target.region, x: first.sx(target.off), y: first.sy(target.mad) }))
     .toSorted((a, b) => a.y - b.y || a.x - b.x)
   const sites = marks
-    .map(({ x, y }, i) => ({
-      at: RUN[Math.round((i * (RUN.length - 1)) / (marks.length - 1))]!,
-      mark: node('circle', { cx: fx(x), cy: fx(y), fill: frame.PAPER, stroke: frame.APRICOT }, layer),
-      x,
-      y
-    }))
+    .map(({ region, x, y }, i) => {
+      const { hue } = REGIONS[region]
+      const sample = to.querySelector(`.tk-tg-touch[stroke-width="1.8"][style*="${hue}"]`)!.parentElement!
+      const mark = sample.cloneNode(true) as SVGGElement
+      for (const part of mark.querySelectorAll('.tk-tg-disc, .tk-tg-wash, .tk-tg-miss')) part.remove()
+      layer.append(mark)
+      return { at: RUN[Math.round((i * (RUN.length - 1)) / (marks.length - 1))]!, mark, x, y }
+    })
     .toSorted((a, b) => a.x - b.x)
   const dots = [...from.querySelectorAll('circle.tk-ys-fill')]
-    .filter(el => Number(el.getAttribute('opacity')) > 0)
+    .filter(el => shown(el))
     .map(el => Object.assign(frame.bounds(el, outgoing), { el }))
     .filter(d => d.w > 0 && d.cx >= 386 && d.cx <= 1512)
     .toSorted((a, b) => a.cx - b.cx)
@@ -126,11 +134,11 @@ export function stream({ from, layer, outgoing }: Reading): Moment {
     last.style.opacity = opacityOf(1 - frame.move(ms, 250, 725))
     next.style.opacity = opacityOf(frame.move(ms, 890, 2065))
     for (const paint of draw) paint(ms)
-    for (const { at, mark } of sites) {
+    for (const { at, mark, x, y } of sites) {
       const growth = frame.move(ms, at - 170, at + 130)
       const pulse = Math.sin(Math.PI * clamp((ms - 1900) / 330))
-      mark.setAttribute('r', fx(9 * growth * (1 + pulse * 0.3)))
-      mark.setAttribute('stroke-width', '3')
+      const size = growth * (1 + pulse * 0.3)
+      mark.setAttribute('transform', `translate(${fx(x)} ${fx(y)}) scale(${size.toFixed(3)})`)
       mark.style.opacity = opacityOf(growth * (1 - frame.move(ms, 2210, 2400)))
     }
   }

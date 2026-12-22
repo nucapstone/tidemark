@@ -47,6 +47,15 @@ function crest(x: number, y: number, width: number, amplitude: number): string {
 }
 
 /**
+ * The inks of the casebook's sea on `slide`: its body and the line on top.
+ */
+function waterOf(slide: SVGSVGElement): { body: string, ink: string } {
+  const pen = slide.querySelector('.tk-cb-pen')!
+  const body = pen.parentElement!.querySelector('path[style*="color-mix"]')!
+  return { body: getComputedStyle(body).fill, ink: getComputedStyle(pen).stroke }
+}
+
+/**
  * The four misses leave their labels on the map and arrive as pins on the
  * casebook tile. The plate keeps the definitions on its original slide.
  */
@@ -90,10 +99,13 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
  * The three water lines fan out into the ledger's dividers in groups of
  * three, with two left for the last strike.
  */
-export function bar({ layer }: Reading): Moment {
+export function bar({ from, layer }: Reading): Moment {
+  const water = waterOf(from)
+  const full = 'var(--tk-toronto)'
   const { bar: top, cell, left, width } = ledger.LAY
   const foot = top + COUNT * cell
-  const sea = node('path', { fill: frame.BLUE }, layer)
+  const sea = node('path', {}, layer)
+  const edge = node('path', { fill: 'none', 'stroke-width': 4 }, layer)
   const lines = Array.from({ length: COUNT - 1 }, (_, i) => ({
     at: LAND[Math.floor(i / 3)]!,
     rule: node('path', { fill: 'none', stroke: frame.PAPER, 'stroke-width': 1.5 }, layer),
@@ -111,7 +123,9 @@ export function bar({ layer }: Reading): Moment {
     const wave = 1 - frame.move(ms, 1500, 2061)
     const surface = crest(x, level, span, 4 * wave)
     sea.setAttribute('d', `${surface}V${fx(base)}H${fx(x)}Z`)
-    sea.style.opacity = opacityOf(lerp(0.3, 1, pinch))
+    sea.style.fill = `color-mix(in srgb, ${full} ${fx(100 * rise)}%, ${water.body})`
+    edge.setAttribute('d', surface)
+    edge.style.stroke = `color-mix(in srgb, ${full} ${fx(100 * rise)}%, ${water.ink})`
     for (const { at, echo, rule, start, y } of lines) {
       const f = frame.move(ms, at - 320, at)
       const h = lerp(start, ((base - level) * y) / (COUNT * cell), f)
