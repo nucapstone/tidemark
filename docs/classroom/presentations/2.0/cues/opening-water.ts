@@ -13,10 +13,10 @@ import { MARKS } from './staff.ts'
  * Where the banner the water gathers into stands.
  */
 interface Band {
-  foot : number
-  left : number
-  top  : number
-  wide : number
+  foot: number
+  left: number
+  top: number
+  wide: number
 }
 
 /**
@@ -165,10 +165,10 @@ export function flood(svg: SVGSVGElement, water: SVGGElement): (ms: number) => v
   const left = Number(rect?.getAttribute('x') ?? 36)
   const top = Number(rect?.getAttribute('y') ?? 36)
   const band = {
-    foot : top + Number(rect?.getAttribute('height') ?? 264),
-    left : left,
-    top  : top,
-    wide : Number(rect?.getAttribute('width') ?? W - 2 * left)
+    foot: top + Number(rect?.getAttribute('height') ?? 264),
+    left: left,
+    top: top,
+    wide: Number(rect?.getAttribute('width') ?? W - 2 * left)
   }
   const crests = {
     bed: height(surface(1, 0, LIFT + 400, true, 0, W)),

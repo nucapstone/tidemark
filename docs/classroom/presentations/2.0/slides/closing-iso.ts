@@ -24,7 +24,12 @@ interface Segment {
 /** A sample on the rim lies outside every contour, so each one closes. */
 const OUTSIDE = 1e6
 
-const NEIGHBORS = [[-1, 0], [-1, -1], [0, -1], [1, -1]] as const
+const NEIGHBORS = [
+  [-1, 0],
+  [-1, -1],
+  [0, -1],
+  [1, -1]
+] as const
 
 function distance({ x0, x1, y0, y1 }: Segment, x: number, y: number): number {
   const dx = x1 - x0
@@ -37,7 +42,7 @@ function distance({ x0, x1, y0, y1 }: Segment, x: number, y: number): number {
  * The segments a stroke of `shore` follows, and those closing its open
  * subpaths, which only a fill reads.
  */
-function segments(shore: string): { drawn: Segment[], filled: Segment[] } {
+function segments(shore: string): { drawn: Segment[]; filled: Segment[] } {
   const drawn: Segment[] = []
   const filled: Segment[] = []
   for (const part of shore.split('M').filter(Boolean)) {

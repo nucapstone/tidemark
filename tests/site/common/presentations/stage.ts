@@ -37,7 +37,7 @@ const BOXES: Readonly<Record<string, (part: Element) => readonly number[]>> = {
     const [x, y] = ['x', 'y'].map(name => Number(part.getAttribute(name) ?? 0))
     return [x!, y! - 16, x! + 10 * (part.textContent?.length ?? 0), y! + 4]
   },
-  tspan    : part => [...BOXES['text']!(part.parentElement!)]
+  tspan: part => [...BOXES['text']!(part.parentElement!)]
 }
 /**
  * The value a browser computes for an opacity and a visibility no sheet sets.

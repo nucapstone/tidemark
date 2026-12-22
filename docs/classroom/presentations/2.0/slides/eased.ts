@@ -12,8 +12,7 @@ import type { Ease } from './timeline.ts'
  * (`x2`, `y2`), solved for the share of time by halving.
  */
 function bezier(x1: number, y1: number, x2: number, y2: number): Ease {
-  const at = (t: number, a: number, b: number): number =>
-    (((1 - 3 * b + 3 * a) * t + (3 * b - 6 * a)) * t + 3 * a) * t
+  const at = (t: number, a: number, b: number): number => (((1 - 3 * b + 3 * a) * t + (3 * b - 6 * a)) * t + 3 * a) * t
   return share => {
     const x = clamp(share)
     if (x === 0 || x === 1) return x

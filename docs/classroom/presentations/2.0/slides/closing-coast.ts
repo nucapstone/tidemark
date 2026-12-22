@@ -21,7 +21,14 @@ const DEPTHS = [
   [424, 0.11]
 ] as const
 // How far each box of a label's soft edge grows past the label's own, and its opacity.
-const EDGE = [[14, 0.085], [8, 0.18], [3, 0.333], [-3, 0.5], [-8, 0.66], [-13, 1]] as const
+const EDGE = [
+  [14, 0.085],
+  [8, 0.18],
+  [3, 0.333],
+  [-3, 0.5],
+  [-8, 0.66],
+  [-13, 1]
+] as const
 const INK = 'var(--tk-toronto)'
 // Past the frame by more than the farthest line stands off the shore, 212 units.
 const LATTICE = { height: H + 520, step: 4, width: W + 520, x: -260, y: -260 } as const

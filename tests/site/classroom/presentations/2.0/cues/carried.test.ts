@@ -11,7 +11,12 @@ const letter = (d: number, ux: number, uy: number) => ({ d, ux, uy, x: 800 + d *
 
 describe('the letters the last drop carries', () => {
   test('each holds the nearest letter ahead on its line from the impact, whatever its row', () => {
-    const [near, mid, far, aside] = [letter(100, 0.6, 0.8), letter(160, 0.6, 0.8), letter(300, 0.6, 0.8), letter(200, 1, 0)]
+    const [near, mid, far, aside] = [
+      letter(100, 0.6, 0.8),
+      letter(160, 0.6, 0.8),
+      letter(300, 0.6, 0.8),
+      letter(200, 1, 0)
+    ]
     ordered<typeof near & { next?: typeof near }>([near, far, aside, mid])
     expect([near, mid, far, aside].map(p => (p as { next?: object }).next)).toEqual([mid, far, undefined, undefined])
   })

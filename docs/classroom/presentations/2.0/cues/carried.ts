@@ -67,7 +67,7 @@ function copyOf(part: SVGElement): SVGElement {
  * The letters farthest out first, each holding the nearest letter ahead of it
  * on its line out from the impact, which limits how far it can move.
  */
-export function ordered<P extends { d: number, next?: P, ux: number, uy: number, x: number, y: number }>(
+export function ordered<P extends { d: number; next?: P; ux: number; uy: number; x: number; y: number }>(
   unordered: readonly P[]
 ): P[] {
   const out = unordered.toSorted((a, b) => b.d - a.d)

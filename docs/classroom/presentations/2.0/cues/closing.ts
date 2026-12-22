@@ -72,7 +72,11 @@ function endCard(layer: SVGGElement): (ms: number) => void {
  */
 function splash(layer: SVGGElement): (ms: number) => void {
   const drop = node('ellipse', { cx: X, fill: BLUE, rx: 9, ry: 15 }, layer)
-  const crown = node('g', { style: `stroke:light-dark(${WHITE},${SPUME})`, 'stroke-linecap': 'round', 'stroke-opacity': 0.9 }, layer)
+  const crown = node(
+    'g',
+    { style: `stroke:light-dark(${WHITE},${SPUME})`, 'stroke-linecap': 'round', 'stroke-opacity': 0.9 },
+    layer
+  )
   const spray = Array.from({ length: 22 }, (_, k) => {
     const a = -Math.PI * (0.06 + (0.88 * k) / 21)
     const up = -Math.sin(a)

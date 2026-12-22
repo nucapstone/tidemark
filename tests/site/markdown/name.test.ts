@@ -3,23 +3,21 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { NAME_MARK, nameMark, titleMark } from '../../../docs/.vitepress/lib/markdown/name.ts'
-import { SITE_TITLE }                     from '../../../docs/.vitepress/lib/shared/site/constants.ts'
-import { pageTitle }                      from '../../../docs/.vitepress/lib/shared/site/content-page.ts'
-import { pagesDir }                       from '../../../docs/.vitepress/lib/shared/site/paths.ts'
-import * as markup                        from '../common/harness/markup.ts'
-import { renderer }                       from '../common/site/renderer.ts'
+import { SITE_TITLE } from '../../../docs/.vitepress/lib/shared/site/constants.ts'
+import { pageTitle } from '../../../docs/.vitepress/lib/shared/site/content-page.ts'
+import { pagesDir } from '../../../docs/.vitepress/lib/shared/site/paths.ts'
+import * as markup from '../common/harness/markup.ts'
+import { renderer } from '../common/site/renderer.ts'
 
-const md     = await renderer(nameMark)
+const md = await renderer(nameMark)
 const titled = await renderer(titleMark)
-const PAGES  = pagesDir(import.meta.url)
+const PAGES = pagesDir(import.meta.url)
 const SOURCE = path.join(PAGES, 'background', 'index.md')
-const TITLE  = pageTitle(path.join(PAGES, 'background', 'talk.md'), titled)
+const TITLE = pageTitle(path.join(PAGES, 'background', 'talk.md'), titled)
 
-const linked = (words: string, source?: string): string =>
-  titled.render(words, source ? { path: source } : {})
+const linked = (words: string, source?: string): string => titled.render(words, source ? { path: source } : {})
 
-const painted = (source: string): markup.Held[] =>
-  markup.marked(markup.elementsIn(md.render(source)), NAME_MARK)
+const painted = (source: string): markup.Held[] => markup.marked(markup.elementsIn(md.render(source)), NAME_MARK)
 
 describe('painting the project name', () => {
   it('wraps each mention a page makes in its own span', () => {
@@ -27,8 +25,7 @@ describe('painting the project name', () => {
   })
 
   it('keeps the name itself as the words inside the span, and the sentence around it', () => {
-    expect(md.render(`by ${SITE_TITLE}.`))
-      .toBe(`<p>by <span class="${NAME_MARK}">${SITE_TITLE}</span>.</p>\n`)
+    expect(md.render(`by ${SITE_TITLE}.`)).toBe(`<p>by <span class="${NAME_MARK}">${SITE_TITLE}</span>.</p>\n`)
   })
 
   it.each([`${SITE_TITLE}s`, `pre-${SITE_TITLE}`, `${SITE_TITLE}_run`, SITE_TITLE.toLowerCase()])(

@@ -6,9 +6,9 @@
 import { CURVE, clamp, lerp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { bezier }    from '../../transition/geometry.ts'
+import { bezier } from '../../transition/geometry.ts'
 import { RECORDING } from './measurement-said.ts'
-import { clock }     from './timeline.ts'
+import { clock } from './timeline.ts'
 
 /**
  * How far a motion has come `t` seconds after it starts: none before, and all

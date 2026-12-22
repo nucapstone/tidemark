@@ -21,9 +21,23 @@ const MALLETS = [430, 710, 990, 1270]
 const SHOWN_APRICOT = 'var(--tm-apricot-shown)'
 /** The parts of an element's look a copy in the veil carries with it. */
 const LOOK = [
-  'display', 'fill', 'fill-opacity', 'font-family', 'font-size', 'font-style', 'font-weight', 'letter-spacing',
-  'opacity', 'paint-order', 'stroke', 'stroke-dasharray', 'stroke-linejoin', 'stroke-opacity', 'stroke-width',
-  'text-anchor', 'visibility'
+  'display',
+  'fill',
+  'fill-opacity',
+  'font-family',
+  'font-size',
+  'font-style',
+  'font-weight',
+  'letter-spacing',
+  'opacity',
+  'paint-order',
+  'stroke',
+  'stroke-dasharray',
+  'stroke-linejoin',
+  'stroke-opacity',
+  'stroke-width',
+  'text-anchor',
+  'visibility'
 ]
 /** The dividers that land short, by place from the floor, and the sound that opens each. */
 const OPENS: Partial<Record<number, number>> = {
@@ -37,7 +51,12 @@ const OPENS: Partial<Record<number, number>> = {
   25: 1891
 }
 /** The stops that fade the casebook sea's west and east edges, as offsets and opacities. */
-const SHORE = [[0, 0], [0.09, 1], [0.9, 1], [1, 0]] as const
+const SHORE = [
+  [0, 0],
+  [0.09, 1],
+  [0.9, 1],
+  [1, 0]
+] as const
 /** The casebook sea's still lines, each its depth under the surface and its opacity. */
 const SWELLS = [
   [30, 0.35],
@@ -108,7 +127,10 @@ function missed(parent: Element): SVGGElement {
 function charted(pins: readonly Element[]): { cx: number; cy: number; h: number; w: number } {
   const { at } = plotted()
   const [west, east] = [at(PLACES[3]), at(PLACES[2])]
-  const [p, q] = [pins[3]!, pins[2]!].map(pin => ({ x: Number(pin.getAttribute('cx')), y: Number(pin.getAttribute('cy')) }))
+  const [p, q] = [pins[3]!, pins[2]!].map(pin => ({
+    x: Number(pin.getAttribute('cx')),
+    y: Number(pin.getAttribute('cy'))
+  }))
   const k = Math.hypot(q!.x - p!.x, q!.y - p!.y) / Math.hypot(east[0] - west[0], east[1] - west[1])
   return {
     cx: west[0] + (LOCATOR.x + LOCATOR.width / 2 - p!.x) / k,
@@ -151,14 +173,18 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
     const sx = reach.cx > cx ? reach.x + reach.w : reach.x
     const sy = reach.cy > cy ? reach.y + reach.h : reach.y
     label.append(inked(lead), inked(tag))
-    const ring = node('circle', {
-      cx: Number(spot.getAttribute('cx')),
-      cy: Number(spot.getAttribute('cy')),
-      r: 7,
-      fill: frame.PAPER,
-      stroke: SHOWN_APRICOT,
-      'stroke-width': 3
-    }, cover)
+    const ring = node(
+      'circle',
+      {
+        cx: Number(spot.getAttribute('cx')),
+        cy: Number(spot.getAttribute('cy')),
+        r: 7,
+        fill: frame.PAPER,
+        stroke: SHOWN_APRICOT,
+        'stroke-width': 3
+      },
+      cover
+    )
     const mark = missed(cover)
     return (ms: number): void => {
       const u = frame.move(ms, 400 + 70 * i, 2250 + 70 * i)
@@ -177,7 +203,10 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
     const ky = (LOCATOR.height / chart.h) ** f
     const x = lerp(chart.cx, LOCATOR.x + LOCATOR.width / 2, f)
     const y = lerp(chart.cy, LOCATOR.y + LOCATOR.height / 2, f)
-    map.setAttribute('transform', `translate(${fx(x)} ${fx(y)}) scale(${kx} ${ky}) translate(${-chart.cx} ${-chart.cy})`)
+    map.setAttribute(
+      'transform',
+      `translate(${fx(x)} ${fx(y)}) scale(${kx} ${ky}) translate(${-chart.cx} ${-chart.cy})`
+    )
     clip.setAttribute('x', fx(lerp(0, LOCATOR.x, f)))
     clip.setAttribute('y', fx(lerp(0, LOCATOR.y, f)))
     clip.setAttribute('width', fx(lerp(schemas.W, LOCATOR.width, f)))
@@ -441,8 +470,16 @@ export function staff(parts: Reading): Moment {
   const face = numeral && getComputedStyle(numeral)
   for (let n = 1; n <= 13; n++) {
     const y = bed + 7 - SCENE.cm * 10 * n
-    node('path', { d: `M${left + 8} ${fx(y - 7)}v14m0-13h26m-26 6h26m-26 6h26`, stroke: frame.INK, 'stroke-width': 3 }, scale)
-    const text = node('text', { x: left + 75, y, 'dominant-baseline': 'central', 'text-anchor': 'end', text: `${n}` }, scale)
+    node(
+      'path',
+      { d: `M${left + 8} ${fx(y - 7)}v14m0-13h26m-26 6h26m-26 6h26`, stroke: frame.INK, 'stroke-width': 3 },
+      scale
+    )
+    const text = node(
+      'text',
+      { x: left + 75, y, 'dominant-baseline': 'central', 'text-anchor': 'end', text: `${n}` },
+      scale
+    )
     text.style.fontFamily = face?.fontFamily ?? ''
     text.style.fontSize = face?.fontSize ?? ''
     text.style.fontWeight = face?.fontWeight ?? ''

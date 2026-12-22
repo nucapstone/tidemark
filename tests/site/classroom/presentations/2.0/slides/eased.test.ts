@@ -36,6 +36,9 @@ describe('the curves slide 8 moves on', () => {
       eased.lift(part, now, 1, 12)
       return [part.getAttribute('opacity'), part.getAttribute('transform')]
     }
-    expect([read(1), read(9)]).toStrictEqual([['0.00', 'translate(0 12.0)'], ['1.00', 'translate(0 0.0)']])
+    expect([read(1), read(9)]).toStrictEqual([
+      ['0.00', 'translate(0 12.0)'],
+      ['1.00', 'translate(0 0.0)']
+    ])
   })
 })

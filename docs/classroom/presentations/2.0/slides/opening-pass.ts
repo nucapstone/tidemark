@@ -25,12 +25,12 @@ const PASS = { foot: 900, from: 108, inner: 24 * 0.72, outer: 150 * 0.72, slope:
  * craft, flying from `departs` to `lands` at `height`, comes level with it.
  */
 function crossings(
-  departs : number,
-  height  : (ms: number) => number,
-  lands   : number,
-  sc      : Scene,
-  targets : Targets,
-  track   : (y: number) => number
+  departs: number,
+  height: (ms: number) => number,
+  lands: number,
+  sc: Scene,
+  targets: Targets,
+  track: (y: number) => number
 ) {
   return targets
     .filter(({ x, y }) => {
