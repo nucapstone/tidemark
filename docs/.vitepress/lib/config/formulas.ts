@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import type { Plugin, ResolvedConfig } from 'vite'
+import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite'
 import type { HeadConfig, TransformContext } from 'vitepress'
 
 import { legacy } from './layer.ts'
@@ -69,6 +69,14 @@ export class Formulas {
   }
 
   /**
+   * The rule opening a sheet served at `sheet`, from the site's base, that
+   * imports KaTeX's, so a drawing setting its own math letters has the faces.
+   */
+  importedBy(sheet: string): string {
+    return `@import url('${path.posix.relative(path.posix.dirname(sheet), this.href)}');\n`
+  }
+
+  /**
    * Links the sheet from the head of a page that sets a formula, so the page's
    * first paint sets each formula in KaTeX's faces.
    *
@@ -94,6 +102,16 @@ export class Formulas {
       ...virtualModules({ [FORMULAS]: () => (serving ? development : built) }, 'tidemark-formulas'),
       configResolved: (config: Pick<ResolvedConfig, 'command'>) => {
         serving = config.command === 'serve'
+      },
+      configureServer(server: ViteDevServer) {
+        server.middlewares.use((request, response, next) => {
+          const file = request.url?.slice(server.config.base.length) ?? ''
+          const face = path.join(faces, path.basename(file))
+          if (file === href) response.setHeader('Content-Type', 'text/css; charset=utf-8').end(sheet)
+          else if (file === `${FOLDER}/fonts/${path.basename(face)}` && fs.existsSync(face))
+            response.setHeader('Content-Type', `font/${path.extname(face).slice(1)}`).end(fs.readFileSync(face))
+          else next()
+        })
       },
       writeBundle(options) {
         if (this.environment.name !== 'client') return

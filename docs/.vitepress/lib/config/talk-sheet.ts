@@ -7,6 +7,7 @@ import type { HeadConfig, TransformContext } from 'vitepress'
 import { LIFTED } from '../shared/sandbox/cabinet.ts'
 import { sectionPage } from '../shared/site/routes.ts'
 import { TALK_SHEET } from '../shared/talk/tracks.ts'
+import { KATEX } from './formulas.ts'
 import { legacy } from './layer.ts'
 
 const TALK_PAGE = sectionPage('background', 'talk')
@@ -65,5 +66,6 @@ export async function compileTalkSheet(docs: string): Promise<string> {
     onDependency: () => {}
   })
   const marks = fs.readFileSync(path.join(docs, MARKS), 'utf8')
-  return legacy(optimize(compiled.build([...candidates])).code) + optimize(marks).code
+  const rules = legacy(optimize(compiled.build([...candidates])).code) + optimize(marks).code
+  return KATEX.importedBy(TALK_SHEET) + rules
 }

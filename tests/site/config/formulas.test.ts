@@ -74,3 +74,32 @@ describe('the files the build writes beside the site', () => {
     expect(fs.existsSync(server)).toBe(false)
   })
 })
+
+describe('a sheet reading KaTeX’s beside it', () => {
+  it('imports it by a path from its own folder', () => {
+    expect(KATEX.importedBy('recording/talk.css')).toBe(`@import url('../${KATEX.href}');\n`)
+  })
+
+  it.each([
+    ['the sheet', () => KATEX.href, 'text/css; charset=utf-8'],
+    ['a face', () => 'assets/katex/fonts/KaTeX_Math-Italic.woff2', 'font/woff2'],
+    ['anything else', () => 'assets/katex/fonts/missing.woff2', undefined]
+  ] as const)('is served %s while the site is edited', (_, file, type) => {
+    let handle: ((request: { url: string }, response: object, next: () => void) => void) | undefined
+    const use = (middleware: typeof handle): void => {
+      handle = middleware
+    }
+    const server = { config: { base: '/tidemark/' }, middlewares: { use } }
+    ;(KATEX.plugin().configureServer as (given: typeof server) => void)(server)
+    const sent: { type?: string } = {}
+    const response = {
+      end: () => {},
+      setHeader: (_name: string, value: string) => {
+        sent.type = value
+        return response
+      }
+    }
+    handle!({ url: `/tidemark/${file()}` }, response, () => {})
+    expect(sent.type).toBe(type)
+  })
+})
