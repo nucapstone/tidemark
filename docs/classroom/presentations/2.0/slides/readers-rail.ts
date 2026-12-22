@@ -91,8 +91,8 @@ export function opening(sc: Scene): (t: number) => void {
   const stage = sc.g()
   const part = block(sc, stage, 102, 'ink', ['20 km', 'Two gauges, one coast', 'Machias, and the federal gauge east of it'])
   return t => {
-    arrive(part, t, 0.2, 0.4)
-    part.figure.textContent = `${Math.round(20 * m.run(t, 0.4, 0.9, u => m.out(u, 3)))} km`
+    arrive(part, t, 0.1, 0.3)
+    part.figure.textContent = `${Math.round(20 * m.run(t, 0.3, 0.9, u => m.out(u, 3)))} km`
     leave(stage, t, m.CUE.sixteen - 1.5, 0.6)
   }
 }

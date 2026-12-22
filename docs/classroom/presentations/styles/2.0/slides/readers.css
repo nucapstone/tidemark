@@ -21,7 +21,11 @@
   & .tk-hue-toronto { --hue: light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale)); }
   & .tk-hue-celadon { --hue: light-dark(var(--tm-celadon-deep), var(--tm-celadon)); }
   & .tk-hue-apricot { --hue: light-dark(var(--tm-apricot-deep), var(--tm-apricot)); }
-  & .tk-big { fill: var(--hue); }
+
+  & .tk-big {
+    fill                 : var(--hue);
+    font-variant-numeric : tabular-nums;
+  }
 
   & .tk-rule {
     fill           : none;
@@ -165,14 +169,15 @@
   & .tk-crest {
     fill             : none;
     stroke           : var(--tm-ink);
-    stroke-dasharray : 12 8;
+    stroke-dasharray : 3.96 2.64;
     stroke-width     : 2.5;
   }
 
   & .tk-datum {
-    fill         : none;
-    stroke       : var(--tm-quiet);
-    stroke-width : 2;
+    fill             : none;
+    stroke           : var(--tm-quiet);
+    stroke-dasharray : 0.008 0.006; /* Shares of the `pathLength` of 1 that drawing the stroke sets. */
+    stroke-width     : 2;
   }
 
   & .tk-cone { fill: color-mix(in srgb, var(--tk-apricot) 22%, transparent); }
@@ -184,9 +189,8 @@
   }
 
   & .tk-level {
-    fill             : none;
-    stroke           : var(--tm-quiet);
-    stroke-dasharray : 4 5;
-    stroke-width     : 1.5;
+    fill         : none;
+    stroke       : var(--tm-quiet);
+    stroke-width : 1.5;
   }
 }
