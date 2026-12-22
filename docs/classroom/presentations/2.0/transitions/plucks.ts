@@ -20,6 +20,21 @@ const PLUCKS = [130, 160, 189, 219, 249, 279, 308, 338, 368, 397, 427, 457, 487,
  */
 const scale = (ms: number): number => 1 - 0.1 * frame.move(ms, 130, 1430)
 
+/**
+ * Colors `mark` on its way from the fill and stroke of `own` to the fill of
+ * `head`.
+ */
+function tinting(head: Element, mark: SVGElement, own: Element): (share: number) => void {
+  const { fill, stroke } = getComputedStyle(own)
+  const ink = getComputedStyle(head).fill
+  const blend = (color: string, share: number): string =>
+    `color-mix(in srgb, ${ink} ${(share * 100).toFixed(1)}%, ${color})`
+  return share => {
+    mark.style.fill = blend(fill, share)
+    mark.style.stroke = blend(stroke, share)
+  }
+}
+
 export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment {
   const lab = to.querySelector('.tk-head-lab')!
   const fed = to.querySelector('.tk-head-federal')!
@@ -46,15 +61,15 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
     const end = g.anchor ? BLIPS[i]! : lerp(360, 1310, k / Math.max(labs.length - 1, 1))
     const start = g.anchor ? end - 520 : at
     const target = g.anchor ? b : a
-    const color = getComputedStyle(g.anchor ? fed : lab).fill
-    const mark = node('circle', { fill: color, stroke: color, 'stroke-width': 2.4 }, layer)
+    const mark = node('circle', { 'stroke-width': 2.4 }, layer)
+    const tint = tinting(g.anchor ? fed : lab, mark, g.el)
     return (ms: number): void => {
       const f = frame.move(ms, start, end)
       const z = scale(g.anchor ? at : Math.max(ms, start))
       const x = lerp(a.cx + (g.cx - a.cx) * z, target.cx, f)
       const y = lerp(a.cy + (g.cy - a.cy) * z, target.cy, f)
       frame.dot(mark, x, y + Math.sin(Math.PI * f) * Math.min(140, g.d * 0.22), lerp(g.w, target.w, f) / 2)
-      mark.style.fillOpacity = opacityOf(g.anchor ? 1 : f)
+      tint(f)
       mark.style.opacity = opacityOf(ms < at ? 0 : g.anchor ? 1 - frame.move(ms, 2236, 2496) : 1)
       away(g.el, ms >= at)
     }

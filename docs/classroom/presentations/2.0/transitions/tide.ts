@@ -135,7 +135,7 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
   const cut = uid('inset')
   const clip = node('rect', { rx: 14 }, node('clipPath', { clipPathUnits: 'userSpaceOnUse', id: cut }, cover))
   const map = node('g', {}, node('g', { 'clip-path': `url(#${cut})` }, cover))
-  map.append(inked(from.querySelector('.tk-tg-coast > g')!))
+  map.append(inked(from.querySelector('.tk-tg-shore')!.closest('g[transform]')!))
   const card = node('rect', { fill: 'none', rx: 14, stroke: frame.INK, 'stroke-opacity': 0.2 }, cover)
   for (const [key, value] of Object.entries(LOCATOR)) card.setAttribute(key, String(value))
   const source = [...from.querySelectorAll('.tk-is-apricot')].findLast(part => part.textContent === '4')!

@@ -88,7 +88,7 @@ function shore(sc: Scene) {
   const { at, dx, dy, fit, scale } = plotted()
   const id = sc.id('coast')
   const names = { clip: `${id}k`, edge: `${id}e`, fade: `${id}f`, shore: `${id}s` }
-  const group = sc.g({ class: 'tk-tg-coast', mask: `url(#${id}m)`, opacity: 0 })
+  const group = sc.g({ mask: `url(#${id}m)`, opacity: 0 })
   group.insertAdjacentHTML(
     'afterbegin',
     `<defs><filter id="${id}b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="12"/></filter><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900"><path d="${CLEAR}" fill="#fff" filter="url(#${id}b)"/></mask>${fit.defined(names, { height: PLATE[3], top: 0 })}</defs>`

@@ -1,6 +1,9 @@
 /* Slide 1 of the 2.0 talk, the opening: a nautical chart under a banner, in the chart's double neatline. */
 
 @utility tk-chart-opening {
+  /* The chart's blue, which the dark page lifts a step. */
+  --tk-op-blue : light-dark(var(--tm-toronto), var(--tm-toronto-mid));
+
   & .tk-neat {
     fill            : none;
     stroke          : var(--tm-ink);
@@ -74,7 +77,7 @@
   }
 
   & .tk-quote-mark {
-    fill        : var(--tm-toronto);
+    fill        : var(--tk-op-blue);
     font-family : var(--tm-font-display);
     font-size   : 160px;
   }
@@ -93,7 +96,7 @@
 
   & .tk-op-shallow {
     fill            : none;
-    stroke          : var(--tm-toronto);
+    stroke          : var(--tk-op-blue);
     stroke-linejoin : round;
   }
 
@@ -112,7 +115,7 @@
 
   & .tk-op-graticule {
     fill         : none;
-    stroke       : color-mix(in srgb, var(--tm-toronto) 18%, transparent);
+    stroke       : color-mix(in srgb, var(--tk-op-blue) 18%, transparent);
     stroke-width : 1;
   }
 
@@ -123,7 +126,7 @@
 
   & .tk-op-ping {
     fill         : none;
-    stroke       : var(--tm-toronto);
+    stroke       : var(--tk-op-blue);
     stroke-width : 3;
   }
 
@@ -134,7 +137,7 @@
     stroke-width     : 2;
   }
 
-  & .tk-op-swath { fill: color-mix(in srgb, var(--tm-toronto) 22%, transparent); }
+  & .tk-op-swath { fill: color-mix(in srgb, var(--tk-op-blue) 22%, transparent); }
 
   & .tk-op-swot {
     fill      : var(--tm-deep);
@@ -153,7 +156,7 @@
     stroke : light-dark(var(--tm-apricot-ink), var(--tm-apricot));
   }
 
-  & .gauge circle.tk-op-crossed { fill: var(--tm-toronto); }
+  & .gauge circle.tk-op-crossed { fill: var(--tk-op-blue); }
 
   & .tk-op-sheen { stop-color: var(--tm-ground-lift); }
 

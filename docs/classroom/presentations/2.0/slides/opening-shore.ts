@@ -1,0 +1,136 @@
+/**
+ * Slide 1's shore: the land, the shallows and the tide's fringe along it, the
+ * clip and fade that hold the chart, and the wipe that uncovers it.
+ */
+import { geoPath } from 'd3-geo'
+
+import { SETTLING } from '../../../../.vitepress/lib/shared/front/cycle/schemas.ts'
+import { COASTLINE, SHORE, thinning } from '../../../../.vitepress/lib/shared/gauges/map/coast.ts'
+import type { Scene } from '../../beats/scene.ts'
+import { opacityOf, ramp } from '../../stage/svg.ts'
+import * as map from './opening-map.ts'
+import { glide, inOut, since } from './opening-motion.ts'
+import { SAID } from './opening-said.ts'
+
+/**
+ * The wipe that uncovers the coast: its direction in degrees, its soft edge,
+ * and how long it takes.
+ */
+const WIPE = { angle: -34, length: 2400, soft: 220 } as const
+/**
+ * The strokes of the shore's standing shallows and of the tide's fringe over
+ * them, each a width and an opacity.
+ */
+const SHOALS = [
+  [110, 0.07],
+  [64, 0.08],
+  [26, 0.1]
+] as const
+const FRINGE = [
+  [260, 0.12],
+  [170, 0.16],
+  [96, 0.22],
+  [40, 0.34]
+] as const
+/**
+ * The spacing of the shore's points under those strokes. WebKit leaves the
+ * whole drawing blank under a wide stroke of the fully detailed shore, about
+ * 7,500 points, and draws it at this spacing, about 1,200.
+ */
+const SOFT_GAP = 6
+
+const shoreline = (gap: number): string => {
+  const thin = thinning(gap)
+  return geoPath({ stream: out => map.projection.stream(thin.stream(out)) }).digits(1)(SHORE)!
+}
+
+/**
+ * Strokes of the shoreline at each width and opacity of `strokes`.
+ */
+function shallows(sc: Scene, href: string, parent: Element, strokes: readonly (readonly [number, number])[]): void {
+  for (const [width, opacity] of strokes) {
+    sc.el('use', { class: 'tk-op-shallow', href, 'stroke-opacity': opacity, 'stroke-width': width }, parent)
+  }
+}
+
+/**
+ * The clip holding the chart under the banner's strip, and the mask fading it
+ * in from the page over the coast's cut western edge.
+ */
+export function bounds(sc: Scene): { clip: string; fade: string } {
+  const west = Math.min(...COASTLINE.flat().map(([longitude]) => longitude))
+  const from = Math.max(300, map.at(west, 44)[0] + SHOALS[0][0] / 2)
+  const clip = sc.id('chart')
+  sc.el(
+    'rect',
+    {
+      height: map.AREA.foot - map.AREA.top,
+      width: map.AREA.right - map.AREA.left,
+      x: map.AREA.left,
+      y: map.AREA.top
+    },
+    sc.el('clipPath', { id: clip }, sc.defs)
+  )
+  const gradient = ramp(
+    'linearGradient',
+    { gradientUnits: 'userSpaceOnUse', id: sc.id('west'), x1: from, x2: 640, y1: 0, y2: 0 },
+    [
+      [0, 1, 'tk-mask-out'],
+      [1, 1, 'tk-mask-in']
+    ],
+    sc.defs
+  )
+  const fade = sc.id('fade')
+  const mask = sc.el('mask', { height: 900, id: fade, maskUnits: 'userSpaceOnUse', width: 1600, x: 0, y: 0 }, sc.defs)
+  sc.el('rect', { fill: `url(#${gradient.id})`, height: 900, width: 1600 }, mask)
+  return { clip: `url(#${clip})`, fade: `url(#${fade})` }
+}
+
+/**
+ * The tide's fringe, the shallows, and the land, wiped in from the west on
+ * "Tidemark" by a curtain of the page sliding off them.
+ */
+export function coast(sc: Scene, clip: string, fade: string): (ms: number) => void {
+  const id = sc.id('shore')
+  sc.el('path', { d: shoreline(SETTLING.plate.thin), id }, sc.defs)
+  const soft = sc.id('soft-shore')
+  sc.el('path', { d: shoreline(SOFT_GAP), id: soft }, sc.defs)
+  const held = (): SVGGElement => sc.g({ mask: fade }, sc.g({ 'clip-path': clip }))
+  const fringe = held()
+  shallows(sc, `#${soft}`, fringe, FRINGE)
+  const still = held()
+  shallows(sc, `#${soft}`, still, SHOALS)
+  sc.el('use', { class: 'tk-op-land', 'fill-rule': 'evenodd', href: `#${id}` }, held())
+  const edge = ramp(
+    'linearGradient',
+    { gradientUnits: 'objectBoundingBox', id: sc.id('wipe'), x1: 0, x2: 1, y1: 0, y2: 0 },
+    [
+      [0, 0, 'tk-op-curtain'],
+      [WIPE.soft / 4000, 1, 'tk-op-curtain'],
+      [1, 1, 'tk-op-curtain']
+    ],
+    sc.defs
+  )
+  const curtain = sc.g({}, sc.g({ 'clip-path': clip }))
+  sc.el('rect', { fill: `url(#${edge.id})`, height: 6000, width: 4000, x: 0, y: -3000 }, curtain)
+  const radians = (WIPE.angle * Math.PI) / 180
+  const [ux, uy] = [Math.cos(radians), Math.sin(radians)]
+  const reaches = [
+    [0, 0],
+    [1600, 0],
+    [0, 900],
+    [1600, 900]
+  ].map(([x, y]) => x! * ux + y! * uy)
+  const start = Math.min(...reaches) - WIPE.soft
+  const travel = Math.max(...reaches) - start
+
+  return ms => {
+    const share = since(ms, SAID.tidemark * 1000 + 300, WIPE.length)
+    const along = start + travel * inOut(share, 1.6)
+    curtain.style.display = share < 1 ? '' : 'none'
+    curtain.setAttribute('transform', `translate(${ux * along} ${uy * along}) rotate(${WIPE.angle})`)
+    const low = SAID.tidemark * 1000 + 900
+    const level = ms < low ? 0 : (1 - Math.cos((2 * Math.PI * (ms - low)) / map.TIDE)) / 2
+    fringe.setAttribute('opacity', opacityOf((0.35 + 0.65 * level) * glide(since(ms, low, 1500))))
+  }
+}
