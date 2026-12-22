@@ -300,14 +300,19 @@ describe('navigation during a transition', () => {
 /** A slide whose one part waits for its first beat. */
 const waiting = (name: string): Slide => ({
   ...slide(name, 2),
-  draw: sc => { sc.at(0, sc.el('rect', { id: name })) }
+  draw: sc => {
+    sc.at(0, sc.el('rect', { id: name }))
+  }
 })
 
 const HOLDING: Talk = {
   ...TALK,
   gaps: [GAP],
   holds: true,
-  slides: [{ slide: waiting('one'), speaker: 'kaylee' }, { slide: waiting('two'), speaker: 'emma' }]
+  slides: [
+    { slide: waiting('one'), speaker: 'kaylee' },
+    { slide: waiting('two'), speaker: 'emma' }
+  ]
 }
 
 /** Whether the part of slide `name` has begun its beat. */
@@ -316,7 +321,12 @@ const begun = (host: HTMLElement, name: string): boolean => host.querySelector(`
 describe('a talk that holds its slides', () => {
   it('holds the next slide on its first frame until the transition ends, then plays its first beat', async () => {
     let carried = (): void => {}
-    vi.mocked(run).mockImplementationOnce(() => new Promise<void>(resolve => { carried = resolve }))
+    vi.mocked(run).mockImplementationOnce(
+      () =>
+        new Promise<void>(resolve => {
+          carried = resolve
+        })
+    )
     const host = await started('#1.2', HOLDING)
     press('ArrowRight')
     expect(begun(host, 'two')).toBe(false)
@@ -338,7 +348,7 @@ describe('a talk that holds its slides', () => {
   })
 
   it('holds the first slide through the opening and plays its first beat after it', async () => {
-    const host = await started('', { ...HOLDING, opening: { ...TALK.opening, duration: 60 } })
+    const host = await started('', { ...HOLDING, opening: { ...TALK.opening, reveal: 60 } })
     press('ArrowRight')
     expect(begun(host, 'one')).toBe(false)
     await expect.poll(() => begun(host, 'one')).toBe(true)

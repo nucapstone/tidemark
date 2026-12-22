@@ -35,11 +35,12 @@ export type Layer = ReturnType<typeof layerIn>
 
 /**
  * The second of the recording at which a slide's first beat begins, once the
- * transition or opening cue into it has ended and its voice has started.
+ * transition into it has ended, or the opening cue has started to uncover it,
+ * and its voice has started.
  */
 export function firstBeatAt(index: number): number {
   const start = RECORDING.slides[index]![0]!
-  const lead = GAPS[index - 1]?.duration ?? OPENING_CUE.duration
+  const lead = GAPS[index - 1]?.duration ?? OPENING_CUE.reveal
   return Math.max(RECORDING.voices?.[index]?.[0] ?? start, start + lead / 1000)
 }
 
