@@ -1,13 +1,17 @@
 import * as svg from '@tidemark/kit/drawing'
-import { type PropType, type Ref, type VNode, defineComponent } from 'vue'
+import { withBase } from 'vitepress'
+import { type PropType, type Ref, type VNode, computed, defineComponent, onMounted, shallowRef } from 'vue'
 
+import { FOLDER } from '../../../lib/shared/talk/tracks.ts'
 import { SpeakerDot } from './icons.tsx'
 import type { Playback } from './playback.ts'
+import { loudness } from './recorded-voice.ts'
 import { useScrub } from './scrub.ts'
 import {
   CHAPTERS,
   type Chapter,
   DURATION,
+  FILE,
   PEOPLE,
   PORTRAITS,
   SPEAKERS,
@@ -19,7 +23,17 @@ import {
   ratio
 } from './stops.ts'
 
-const across = (seconds: number): number => Number(svg.fixed((seconds / DURATION) * 1000, 1))
+interface Slice {
+  readonly at: number
+  readonly height: number
+  readonly speaker: Speaker
+}
+
+/** Loudness readings per second, and the bars the whole recording is drawn in. */
+const PER_SECOND = 20
+const SLICES = 260
+
+const across =(seconds: number): number => Number(svg.fixed((seconds / DURATION) * 1000, 1))
 
 /** The middle of a speaker's track in the drawing, 24 units to a track. */
 const trackAt = (speaker: Speaker): number => 12 + 24 * SPEAKERS.indexOf(speaker)
@@ -66,8 +80,32 @@ function playhead(playback: Playback): VNode {
   )
 }
 
-/** One track per speaker: a hairline ahead of the playhead and a solid one behind it. */
-function tracks(time: number): VNode {
+/** Each slice's speaker, middle second, and height as a share of the loudest slice. */
+function slicesOf(levels: Float32Array): Slice[] {
+  const size = levels.length / SLICES
+  const heights = Array.from({ length: SLICES }, (_, index) => {
+    const span = levels.subarray(Math.floor(index * size), Math.floor((index + 1) * size))
+    return Math.sqrt(span.reduce((sum, level) => sum + level ** 2, 0) / Math.max(1, span.length))
+  })
+  const loudest = Math.max(...heights) || 1
+  return heights.map((height, index) => {
+    const at = ((index + 0.5) * DURATION) / SLICES
+    return { at, height: height / loudest, speaker: positionAtTime(at).chapter.speaker }
+  })
+}
+
+/** A speaker's bars for the slices already sounded. */
+const bars = (slices: readonly Slice[], speaker: Speaker, time: number): string =>
+  slices
+    .filter(slice => slice.speaker === speaker && slice.at <= time)
+    .map(slice => {
+      const half = svg.fixed(Math.max(1, slice.height * 11), 1)
+      return `M${across(slice.at)} ${trackAt(speaker)}m0-${half}v${Number(half) * 2}`
+    })
+    .join('')
+
+/** One track per speaker: a hairline ahead of the playhead and the voice drawn behind it. */
+function tracks(slices: readonly Slice[], time: number): VNode {
   return (
     <svg aria-hidden='true' class='tm-talk-lines' preserveAspectRatio='none' viewBox='0 0 1000 72'>
       {CHAPTERS.map(each => (
@@ -110,15 +148,8 @@ function tracks(time: number): VNode {
           />
         )
       })}
-      {CHAPTERS.filter(each => each.at < time).map(each => (
-        <line
-          class={['tm-talk-sounded', hueClass(each.speaker)]}
-          key={each.n}
-          x1={across(each.at) + 1.5}
-          x2={Math.max(across(each.at) + 1.5, across(Math.min(time, each.end)) - 1.5)}
-          y1={trackAt(each.speaker)}
-          y2={trackAt(each.speaker)}
-        />
+      {SPEAKERS.map(each => (
+        <path class={['tm-talk-voiced', hueClass(each)]} d={bars(slices, each, time)} key={each} />
       ))}
     </svg>
   )
@@ -223,11 +254,26 @@ export const VoiceTracks = defineComponent({
   setup(props) {
     const { playback, scrubbing } = props
     const scrub = useScrub('x', playback, scrubbing)
+    const levels = shallowRef<Float32Array>()
+    const slices = computed(() => (levels.value ? slicesOf(levels.value) : []))
+    onMounted(() => {
+      // A recording that will not decode leaves the hairlines, and the player reports its own failure.
+      void loudness(PER_SECOND, withBase(`/${FOLDER}/${FILE}`)).then(
+        read => {
+          levels.value = read
+        },
+        () => {}
+      )
+    })
     return (): VNode => {
       const shown = playback.shown.value
       const instant = scrubbing.value || playback.playing.value
+      const heard = playback.playing.value ? levels.value?.[Math.floor(playback.time.value * PER_SECOND)] : 0
       return (
-        <div class={['tm-talk-tracks', instant && 'tm-talk-tracks-instant']}>
+        <div
+          class={['tm-talk-tracks', instant && 'tm-talk-tracks-instant']}
+          style={{ '--tm-level': ratio(Math.min(1, (heard ?? 0) * 5)) }}
+        >
           {faces(CHAPTERS[shown.slide]!.speaker, playback.go)}
           <div
             aria-label='Three-speaker talk timeline'
@@ -235,7 +281,7 @@ export const VoiceTracks = defineComponent({
             {...scrub.listeners}
             role='group'
           >
-            {tracks(playback.time.value)}
+            {tracks(slices.value, playback.time.value)}
             {playhead(playback)}
             {CHAPTERS.map((each, k) => segment(each, k, k === shown.slide, scrub.pressBlock))}
             {hoverTip(scrub.hoverTime.value)}

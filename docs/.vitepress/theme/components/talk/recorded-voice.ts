@@ -54,6 +54,22 @@ async function decode(source: string): Promise<Float32Array> {
 }
 
 /**
+ * The root mean square of each `1 / perSecond` seconds of the recording at
+ * `source`, or `undefined` where the browser has no decoder.
+ */
+export async function loudness(perSecond: number, source: string): Promise<Float32Array | undefined> {
+  if (typeof OfflineAudioContext === 'undefined') return undefined
+  const samples = await decode(source)
+  const width = DECODED_RATE / perSecond
+  return Float32Array.from({ length: Math.ceil(samples.length / width) }, (_, index) => {
+    const span = samples.subarray(index * width, (index + 1) * width)
+    let power = 0
+    for (const sample of span) power += sample ** 2
+    return Math.sqrt(power / span.length)
+  })
+}
+
+/**
  * Reads a decoded copy of the player's file at its playhead, for a browser that
  * cannot copy the player's stream. The player keeps its own output, since
  * WebKit hands Web Audio only silence for a WebM element and ignores the mute

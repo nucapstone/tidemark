@@ -418,9 +418,9 @@
   stroke-width : 1.5;
 }
 
-.tm-talk-sounded {
+.tm-talk-voiced {
   stroke         : var(--tm-talk-hue-text);
-  stroke-width   : 4;
+  stroke-width   : 1.6;
   stroke-linecap : round;
 }
 
@@ -486,6 +486,11 @@
   background    : var(--tm-page);
   object-fit    : cover;
   transform     : translate(-50%, -50%);
+}
+
+/* The speaking face is pushed by the voice. */
+.tm-talk .tm-talk-tnow .tm-talk-medallion {
+  box-shadow : 0 0 0 calc(var(--tm-space-2) + var(--tm-level) * var(--tm-space-8)) color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-45), transparent);
 }
 
 .tm-talk-tracks-instant .tm-talk-tnow {
