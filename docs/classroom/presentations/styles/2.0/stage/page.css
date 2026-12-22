@@ -876,6 +876,33 @@
   min-width     : calc(var(--tm-beats) * var(--tm-space-26) + 2 * var(--tm-space-30));
 }
 
+@media (width < 48rem) {
+  .tm-talk-bar {
+    grid-template-columns : auto minmax(0, 1fr) auto;
+    row-gap               : var(--tm-space-6);
+    column-gap            : var(--tm-space-6);
+  }
+
+  .tm-talk-clock {
+    justify-self : center;
+  }
+
+  .tm-talk-tracks {
+    grid-column : 1 / -1;
+    grid-row    : 2;
+    column-gap  : var(--tm-space-10);
+  }
+
+  .tm-talk .tm-talk-index-minor {
+    display : none;
+  }
+
+  .tm-talk .tm-talk-medallion {
+    width  : var(--tm-space-18);
+    height : var(--tm-space-18);
+  }
+}
+
 @media (width >= 80rem) {
   .tm-talk-tracks {
     --tm-row : var(--tm-space-36);

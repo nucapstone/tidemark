@@ -1,5 +1,5 @@
 import { Collapsible } from '@tidemark/kit/controls'
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { type Ref, type VNode, defineComponent, onMounted, ref, useId, watch } from 'vue'
 
 import { linked } from '../../../lib/shared/site/sheets.ts'
@@ -174,6 +174,7 @@ export const RecordedTalk = defineComponent({
       fold.setOpen(!open.value)
     }
     const more = { id: useId(), open: ref(false) }
+    const narrow = useMediaQuery('(width < 48rem)')
     onMounted(() => {
       void linked(`/${TALK_SHEET}`)
     })
@@ -198,9 +199,9 @@ export const RecordedTalk = defineComponent({
                 {linkedFact(selected)}
                 {captionFoot(playback, selected)}
               </div>
-              {controlRow(playback, <VoiceTracks playback={playback} scrubbing={scrubbing} />, tools, more)}
+              {controlRow(playback, <VoiceTracks playback={playback} scrubbing={scrubbing} />, narrow.value ? null : tools, more)}
             </div>
-            {morePanel(playback, null, more)}
+            {morePanel(playback, narrow.value ? tools : null, more)}
             {transcript(playback, fold, open.value, sheetRef, toggle)}
           </div>
         </section>
