@@ -1,15 +1,15 @@
 import type { MarkdownRenderer } from 'vitepress'
 
 import { captionMark, citeMark, listMark, runMark } from './citing.ts'
-import { embedDrawings, embedSandbox }              from './embedding.ts'
-import { formulaMark }                              from './formula.ts'
-import { glossaryMark }                             from './glossary.ts'
-import { lengthMark }                               from './length.ts'
-import { nameMark }                                 from './name.ts'
-import { placeFigures, scrolledMark }               from './placing.ts'
-import { joinMark, swatchMark }                     from './swatch.ts'
-import { titleMark }                                from './titled.ts'
-import { wholeMark }                                from './whole.ts'
+import { embedDrawings, embedSandbox } from './embedding.ts'
+import { formulaMark } from './formula.ts'
+import { glossaryMark } from './glossary.ts'
+import { lengthMark } from './length.ts'
+import { nameMark } from './name.ts'
+import { placeFigures, scrolledMark } from './placing.ts'
+import { joinMark, swatchMark } from './swatch.ts'
+import { titleMark } from './titled.ts'
+import { wholeMark } from './whole.ts'
 
 /**
  * Every rule the site adds to VitePress's renderer, beginning with the formula

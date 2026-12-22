@@ -1,11 +1,11 @@
 import type { MarkdownEnv, MarkdownRenderer } from 'vitepress'
 
-import { DEFERRED, type Deferred }      from '../config/deferred.ts'
-import { PLACED }                       from '../config/placements.ts'
-import { FIGURE }                       from '../shared/site/constants.ts'
-import { DEFERS, type Placement }       from '../shared/site/content-schemas.ts'
-import { CAPTION }                      from './citing.ts'
-import { drawingOf }                    from './embedding.ts'
+import { DEFERRED, type Deferred } from '../config/deferred.ts'
+import { PLACED } from '../config/placements.ts'
+import { FIGURE } from '../shared/site/constants.ts'
+import { DEFERS, type Placement } from '../shared/site/content-schemas.ts'
+import { CAPTION } from './citing.ts'
+import { drawingOf } from './embedding.ts'
 import { type Core, htmlBlock, marker } from './tokens.ts'
 
 type Tokens = Core['tokens']
@@ -36,14 +36,18 @@ const closes = (tokens: Tokens, opens: number): number => {
  * empty block naming where the site serves it.
  */
 function place(state: Core, placement: Placement, defer: (region: string, words: Tokens) => string): void {
-  const tag     = (content: string): Tokens[number] => htmlBlock(state, content)
+  const tag = (content: string): Tokens[number] => htmlBlock(state, content)
   const resting = placement.rests === undefined ? -1 : restingAt(state.tokens, placement.rests)
   if (resting !== -1) state.tokens.splice(resting, 3)
   const caption = resting === -1 ? [] : captionOf(state.tokens, placement.rests!)
   const { ends: spanned, from, wraps } = spanOf(state.tokens, placement, resting)
   const deferring = placement.defers && !state.env?.[INDEXED]
   if (deferring) {
-    state.tokens.splice(from, 0, tag(`<div ${DEFERS}="${defer(placement.region, state.tokens.splice(from, spanned - from))}"></div>\n`))
+    state.tokens.splice(
+      from,
+      0,
+      tag(`<div ${DEFERS}="${defer(placement.region, state.tokens.splice(from, spanned - from))}"></div>\n`)
+    )
   }
   const ends = deferring ? from + 1 : spanned
   const named = placement.of === undefined ? '' : ` of="${placement.of}"`
@@ -62,8 +66,10 @@ function place(state: Core, placement: Placement, defer: (region: string, words:
  * carries no caption for it.
  */
 function captionOf(tokens: Tokens, drawing: string): Tokens {
-  const at = (closing: boolean): number => tokens.findIndex(token =>
-    token.type === 'html_block' && token.content === `${marker(`${CAPTION}${drawing}`, closing)} -->\n`)
+  const at = (closing: boolean): number =>
+    tokens.findIndex(
+      token => token.type === 'html_block' && token.content === `${marker(`${CAPTION}${drawing}`, closing)} -->\n`
+    )
   const [start, end] = [at(false), at(true)]
   return start === -1 ? [] : tokens.splice(start, end - start + 1)
 }
@@ -72,9 +78,14 @@ function captionOf(tokens: Tokens, drawing: string): Tokens {
  * Where the paragraph holding nothing but an image of `drawing` opens among
  * `tokens`, or -1 where the page embeds no such image.
  */
-const restingAt = (tokens: Tokens, drawing: string): number => tokens.findIndex((token, at) =>
-  token.type === 'paragraph_open' && tokens[at + 1]?.children?.length === 1
-  && tokens[at + 1]!.children![0]!.type === 'image' && drawingOf(tokens[at + 1]!.children![0]!) === drawing)
+const restingAt = (tokens: Tokens, drawing: string): number =>
+  tokens.findIndex(
+    (token, at) =>
+      token.type === 'paragraph_open' &&
+      tokens[at + 1]?.children?.length === 1 &&
+      tokens[at + 1]!.children![0]!.type === 'image' &&
+      drawingOf(tokens[at + 1]!.children![0]!) === drawing
+  )
 
 /**
  * Where a placement's drawing goes among `tokens`, as the first token it takes
@@ -84,10 +95,10 @@ const restingAt = (tokens: Tokens, drawing: string): number => tokens.findIndex(
  * the section embedded stands where that frame stood, at `resting`.
  */
 function spanOf(
-  tokens                                                  : Tokens,
-  { after, draw, opens: opening, region, wraps = false } : Placement,
-  resting                                                 : number
-): { ends: number, from: number, wraps: boolean } {
+  tokens: Tokens,
+  { after, draw, opens: opening, region, wraps = false }: Placement,
+  resting: number
+): { ends: number; from: number; wraps: boolean } {
   if (region !== undefined) {
     const at = (closing: boolean): number =>
       tokens.findIndex(token => token.type === 'html_block' && token.content === `${marker(region, closing)} -->\n`)
@@ -97,8 +108,11 @@ function spanOf(
     }
     return { ends, from: opens + 1, wraps: true }
   }
-  const heading = tokens.findIndex((token, index) => token.type === 'heading_open'
-    && (after === undefined ? token.tag === 'h1' : tokens[index + 1]?.content.trim() === after))
+  const heading = tokens.findIndex(
+    (token, index) =>
+      token.type === 'heading_open' &&
+      (after === undefined ? token.tag === 'h1' : tokens[index + 1]?.content.trim() === after)
+  )
   if (heading === -1) {
     throw new Error(`no ${after === undefined ? 'title' : `section named ${after}`} to place the ${draw} drawing in`)
   }
@@ -113,7 +127,10 @@ function spanOf(
  */
 const sourceOf = (state: Core, words: Tokens): string => {
   const lines = words.flatMap(word => word.map ?? [])
-  return state.src.split('\n').slice(Math.min(...lines), Math.max(...lines)).join('\n')
+  return state.src
+    .split('\n')
+    .slice(Math.min(...lines), Math.max(...lines))
+    .join('\n')
 }
 
 /**
@@ -142,7 +159,9 @@ const sourceOf = (state: Core, words: Tokens): string => {
 export function placeFigures(md: MarkdownRenderer, placed = PLACED, deferred: Deferred = DEFERRED): void {
   md.core.ruler.push('tidemark-figures', state => {
     for (const placement of placed[state.env?.relativePath as string] ?? []) {
-      place(state, placement, (region, words) => deferred.hold(region, () => md.renderAsync(sourceOf(state, words), { path: state.env.path })))
+      place(state, placement, (region, words) =>
+        deferred.hold(region, () => md.renderAsync(sourceOf(state, words), { path: state.env.path }))
+      )
     }
     return true
   })
@@ -173,6 +192,6 @@ export function scrolledMark(md: MarkdownRenderer): void {
   const written = (rule: typeof opening): NonNullable<typeof opening> =>
     rule ?? ((tokens, index, options, _env, self) => self.renderToken(tokens, index, options))
 
-  md.renderer.rules.table_open  = (...args) => `<div class="${SCROLLED_MARK}">${written(opening)(...args)}`
+  md.renderer.rules.table_open = (...args) => `<div class="${SCROLLED_MARK}">${written(opening)(...args)}`
   md.renderer.rules.table_close = (...args) => `${written(closing)(...args)}</div>`
 }
