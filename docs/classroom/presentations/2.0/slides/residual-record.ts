@@ -120,7 +120,7 @@ function residualAxis(sc: Scene, group: Element) {
   }
   const zeroLine = sc.el(
     'path',
-    { class: 'tk-rs-ink-s tk-rs-pen', d: `M${fx(value(0))} ${FLAT}V${OFFSET_Y - 22}` },
+    { class: 'tk-rs-ink-s tk-rs-pen tk-rs-thin', d: `M${fx(value(0))} ${FLAT}V${OFFSET_Y - 22}` },
     axis
   )
   return { axis, shelf, ticks, zeroLine }

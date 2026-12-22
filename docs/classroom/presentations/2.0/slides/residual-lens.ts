@@ -85,7 +85,7 @@ function lines(): readonly (readonly (readonly [number, number])[][])[] {
  * closes, and the tilt group that lays the whole lens flat.
  */
 function plate(sc: Scene) {
-  const ch = site.plate(sc, [0, 0, 1600, 900], 26)
+  const ch = site.plate(sc, [0, 0, 1600, 900], 26, undefined, { land: 'tk-rs-shore', bare: true })
   const [px, py] = ch.local(BAR_HARBOR)
   const tilt = sc.g({})
   sc.svg.insertBefore(tilt, sc.svg.firstChild)

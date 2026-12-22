@@ -104,6 +104,14 @@
     stroke-width : 3;
   }
 
+  & .tk-rs-shore {
+    fill            : light-dark(color-mix(in oklab, var(--tm-toronto-pale) 22%, var(--tm-ground-lift)), color-mix(in oklab, var(--tm-toronto) 16%, var(--tm-dark-lift)));
+    stroke          : light-dark(var(--tm-cashmere-ink), var(--tm-cashmere));
+    stroke-linejoin : round;
+    stroke-width    : 1.1;
+    vector-effect   : non-scaling-stroke;
+  }
+
   & .tk-rs-h {
     fill        : var(--tm-ink);
     font-family : var(--tm-font-display);
@@ -113,9 +121,9 @@
 
   & .tk-rs-mean {
     fill             : none;
-    stroke           : var(--tm-apricot-text);
-    stroke-dasharray : 8 6;
-    stroke-width     : 4;
+    stroke           : var(--tm-quiet);
+    stroke-dasharray : 7 6;
+    stroke-width     : 3;
   }
 
   & .tk-rs-median {

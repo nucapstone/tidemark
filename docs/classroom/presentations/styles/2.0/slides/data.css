@@ -87,5 +87,15 @@
     stroke-width : 1.5;
   }
 
+  & .tk-dt-shore {
+    fill            : light-dark(color-mix(in oklab, var(--tm-toronto-pale) 22%, var(--tm-ground-lift)), color-mix(in oklab, var(--tm-toronto) 16%, var(--tm-dark-lift)));
+    stroke          : light-dark(var(--tm-cashmere-ink), var(--tm-cashmere));
+    stroke-linejoin : round;
+    stroke-width    : 1.1;
+    vector-effect   : non-scaling-stroke;
+  }
+
+  & .tk-dt-swath { fill: color-mix(in srgb, var(--tk-toronto) 11%, transparent); }
+
   & .tk-dt-shade { fill: light-dark(rgb(26 26 26 / 0.3), rgb(0 0 0 / 0.62)); }
 }

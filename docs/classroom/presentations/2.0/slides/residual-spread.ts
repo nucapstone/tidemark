@@ -108,7 +108,7 @@ function parts(sc: Scene, tape: Element) {
   const meant = sc.g({}, group)
   sc.text(0, HEAD + 180, 'MEAN', 'tk-label tk-mid', {}, meant)
   const { nodes, over } = bars(sc, group, kept, strays)
-  const axis = pen(sc, `M${FROM} ${BASE}H${TO}`, 'tk-rs-ink-s', group)
+  const axis = pen(sc, `M${FROM} ${BASE}H${TO}`, 'tk-rs-axis', group)
   const line = pen(sc, `M${fx(middle)} ${BASE + 6}V${HEAD + 106}`, 'tk-rs-ink-s', group)
   line.setAttribute('stroke-width', '4')
   const meanLine = sc.el('path', { class: 'tk-rs-mean', d: `M0 ${BASE + 6}V${HEAD + 194}` }, group)

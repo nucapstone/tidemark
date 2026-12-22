@@ -14,10 +14,12 @@ import { fx, ping, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
 /**
- * The map's box on the stage, right of the column, and the passes in a cycle
- * and the seconds a pass takes to lay its swaths.
+ * The box the gauges are fitted to on the stage, the panel the map shows right
+ * of the column and below the title, and the passes in a cycle and the seconds
+ * a pass takes to lay its swaths.
  */
-const BOX: Box = [500, 170, 1100, 730]
+const BOX: Box = [551.6, 191.1, 921.2, 612.9]
+const PANEL: Box = [500, 160, 1100, 740]
 const CYCLE = { passes: 584, swath: 0.9 } as const
 
 /**
@@ -104,12 +106,149 @@ function shadeOf(sc: Scene, ch: site.Plated, numbers: readonly number[]): SVGRec
       site.SWATH_OF.get(number)!.map(outline => `<path d="${polygon(outline.map(ch.degrees))}" fill="#000"/>`)
     )
     .join('')
-  const [, , width, height] = BOX
+  const [x, y] = [PANEL[0] - BOX[0], PANEL[1] - BOX[1]]
+  const [, , width, height] = PANEL
+  const area = `x="${fx(x)}" y="${fx(y)}" width="${width}" height="${height}"`
   ch.defs.insertAdjacentHTML(
     'beforeend',
-    `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#fff"/>${holes}</mask>`
+    `<mask id="${id}" maskUnits="userSpaceOnUse" ${area}><rect ${area} fill="#fff"/>${holes}</mask>`
   )
-  return sc.el('rect', { class: 'tk-dt-shade', height, mask: `url(#${id})`, opacity: 0, width }, ch.world)
+  return sc.el('rect', { class: 'tk-dt-shade', height, mask: `url(#${id})`, opacity: 0, width, x, y }, ch.world)
+}
+
+/**
+ * A mask over `[x, y, width, height]` filled once by each of `ramps`, a
+ * gradient from its first point to its second, black to white unless it fades
+ * the black already there away.
+ */
+function masked(
+  ch    : site.Plated,
+  id    : string,
+  [x, y, width, height]: Box,
+  ramps : readonly (readonly [x1: number, y1: number, x2: number, y2: number, clearing?: boolean])[]
+): string {
+  const area = `x="${fx(x)}" y="${fx(y)}" width="${width}" height="${height}"`
+  const fills = ramps.map(([x1, y1, x2, y2, clearing], at) => {
+    const end = clearing ? 'stop-color="#000" stop-opacity="0"' : 'stop-color="#fff"'
+    ch.defs.insertAdjacentHTML(
+      'beforeend',
+      `<linearGradient id="${id}${at}" gradientUnits="userSpaceOnUse" x1="${fx(x1)}" y1="${fx(y1)}" x2="${fx(x2)}" y2="${fx(y2)}"><stop offset="0" stop-color="#000"/><stop offset="1" ${end}/></linearGradient>`
+    )
+    return `<rect ${area} fill="url(#${id}${at})"/>`
+  })
+  ch.defs.insertAdjacentHTML(
+    'beforeend',
+    `<mask id="${id}" maskUnits="userSpaceOnUse" ${area}>${fills.join('')}</mask>`
+  )
+  return `url(#${id})`
+}
+
+/**
+ * Fades the map in from the column and the title, and the coast's north edge
+ * out, so no side of the panel shows a cut.
+ */
+function fade(sc: Scene, ch: site.Plated, land: Element): void {
+  const [x, y] = PANEL
+  ch.group.setAttribute(
+    'mask',
+    masked(ch, sc.id('panel'), PANEL, [
+      [x, 0, x + 60, 0],
+      [0, y, 0, y + 45, true]
+    ])
+  )
+  const local: Box = [x - BOX[0], y - BOX[1], PANEL[2], PANEL[3]]
+  land.setAttribute('mask', masked(ch, sc.id('north'), local, [[0, 20, 0, 159]]))
+}
+
+/**
+ * The veil's lit band along the shore and round each gauge, the softness of
+ * their edges, and how strongly the veil lies on the land beyond, in stage
+ * units.
+ */
+const VEIL = { band: 44, gauge: 46, soft: 14, strength: 0.88 } as const
+
+/**
+ * The share of the veil left `past` stage units beyond a cut's edge, close to a
+ * normal distribution's share under it.
+ */
+const left = (past: number): number => 0.5 + 0.5 * Math.tanh((1.2 * past) / VEIL.soft)
+
+/**
+ * Cuts `path`, grown by `edge`, out of what `ink` holds, its rim softened by
+ * strokes each narrower than the last.
+ */
+function cut(ink: CanvasRenderingContext2D, edge: number, path: Path2D): void {
+  const step = 6
+  for (let past = 24; past >= -24; past -= step) {
+    ink.globalAlpha = 1 - left(past - step / 2) / left(past + step / 2)
+    ink.lineWidth = 2 * (edge + past)
+    ink.stroke(path)
+  }
+  ink.globalAlpha = 1
+}
+
+/**
+ * The paths the veil is cut round: a disc on each gauge, and the Kennebec's as
+ * one box, so the shade in its capsule reads whole.
+ */
+function litOf(marks: readonly Mark[]): readonly Path2D[] {
+  const discs = new Path2D()
+  for (const mark of marks) {
+    const [x, y] = [mark.x - BOX[0], mark.y - BOX[1]]
+    discs.moveTo(x + VEIL.gauge - 24, y)
+    discs.arc(x, y, VEIL.gauge - 24, 0, 2 * Math.PI)
+  }
+  const xs = marks.filter(mark => mark.gap).map(mark => mark.x - BOX[0])
+  const ys = marks.filter(mark => mark.gap).map(mark => mark.y - BOX[1])
+  const gap = new Path2D()
+  gap.roundRect(
+    Math.min(...xs) - 30,
+    Math.min(...ys) - 30,
+    Math.max(...xs) - Math.min(...xs) + 60,
+    Math.max(...ys) - Math.min(...ys) + 60,
+    30
+  )
+  return [discs, gap]
+}
+
+/**
+ * The land's own ground laid over the swaths inland, drawn once for each
+ * scheme as a still, since a blurred mask over the whole coast would be painted
+ * again on every frame a swath lands.
+ */
+function veilOf(sc: Scene, ch: site.Plated, land: Element, marks: readonly Mark[]): () => void {
+  const [x, y, width, height] = PANEL
+  const still = sc.el(
+    'image',
+    { height, preserveAspectRatio: 'none', width, x: x - BOX[0], y: y - BOX[1] },
+    ch.world
+  )
+  still.setAttribute('mask', land.getAttribute('mask')!)
+  let drawn = ''
+  return () => {
+    const color = getComputedStyle(land).fill
+    if (!color || color === drawn) return
+    const canvas = document.createElement('canvas')
+    canvas.width = 2 * width
+    canvas.height = 2 * height
+    const ink = canvas.getContext('2d')
+    if (!ink) return
+    drawn = color
+    const shore = new Path2D(ch.fit.shore)
+    ink.setTransform(2, 0, 0, 2, 2 * (BOX[0] - x), 2 * (BOX[1] - y))
+    ink.fillStyle = color
+    ink.globalAlpha = VEIL.strength
+    ink.fill(shore, 'evenodd')
+    ink.globalCompositeOperation = 'destination-out'
+    ink.fillStyle = ink.strokeStyle = '#000'
+    ink.lineJoin = 'round'
+    cut(ink, VEIL.band, shore)
+    for (const path of litOf(marks)) {
+      ink.fill(path)
+      cut(ink, 24, path)
+    }
+    still.setAttribute('href', canvas.toDataURL())
+  }
 }
 
 /**
@@ -121,14 +260,13 @@ const ringsOf = (sc: Scene, marks: readonly Mark[], parent: Element): SVGCircleE
     return [0, 1].map(() => sc.el('circle', { class: 'tk-dt-ping', cx: mark.x, cy: mark.y, opacity: 0, r }, parent))
   })
 
-function passesOf(sc: Scene, ch: site.Plated, from: number, to: number) {
-  const numbers = [...new Set(ACTIVE.flatMap(gauge => gauge.numbers))].toSorted((a, b) => a - b)
-  const passes = numbers.map(number => {
-    const group = site.halves(sc, ch, number)
-    group.setAttribute('opacity', '0')
+function passesOf(sc: Scene, ch: site.Plated, from: number, numbers: readonly number[], to: number) {
+  return numbers.map(number => {
+    const group = sc.g({ opacity: '0' }, ch.world)
+    for (const outline of site.SWATH_OF.get(number)!)
+      sc.el('path', { class: 'tk-dt-swath', d: polygon(outline.map(ch.degrees)) }, group)
     return { group, number, start: from + ((to - from) * (number - 1)) / CYCLE.passes }
   })
-  return { numbers, passes }
 }
 
 /**
@@ -136,9 +274,12 @@ function passesOf(sc: Scene, ch: site.Plated, from: number, to: number) {
  * landing from `from` to `to`.
  */
 export function map(sc: Scene, from: number, to: number) {
-  const ch = site.plate(sc, BOX, 26)
-  const { numbers, passes } = passesOf(sc, ch, from, to)
+  const ch = site.plate(sc, BOX, 0, undefined, { land: 'tk-dt-shore', bare: true, shown: PANEL })
+  const land = ch.world.querySelector('.tk-dt-shore')!
+  fade(sc, ch, land)
+  const numbers = [...new Set(ACTIVE.flatMap(gauge => gauge.numbers))].toSorted((a, b) => a - b)
   const shade = shadeOf(sc, ch, numbers)
+  const passes = passesOf(sc, ch, from, numbers, to)
   const marks: Mark[] = ACTIVE.map(gauge => {
     const [x, y] = ch.P(gauge)
     const { gap, node } = dot(sc, gauge, ch.top, x, y)
@@ -150,6 +291,7 @@ export function map(sc: Scene, from: number, to: number) {
   const gaps = marks.filter(mark => mark.gap)
   const capsule = capsuleOf(sc, gaps, ch.top)
   const rings = ringsOf(sc, marks, ch.top)
+  const veil = veilOf(sc, ch, land, marks)
   const craft = site.craft(ch.top, 0.5)
   const tracks = passes.map(pass => site.endsOf(ch, pass.number))
   return {
@@ -158,6 +300,7 @@ export function map(sc: Scene, from: number, to: number) {
     group: ch.group,
     marks,
     paint(now: number): void {
+      veil()
       let flying = -1
       passes.forEach((pass, index) => {
         const share = run(now, pass.start, CYCLE.swath, EASE.inOut)

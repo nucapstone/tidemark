@@ -45,6 +45,18 @@ export interface Plated {
   world: SVGGElement
 }
 
+/**
+ * The classroom board's map, for a plate that asks for it: the class its land
+ * and thin coast take in place of the site's wash and pen, whether its sea is
+ * the page, and the box it shows, which may run past the box its places are
+ * fitted to.
+ */
+export interface Penned {
+  land   : string
+  bare?  : boolean
+  shown? : Box
+}
+
 const MARKS = SETTLING.marks
 /**
  * Where each half swath begins and ends off the nadir track, in kilometers, as
@@ -125,23 +137,35 @@ export function kilometer(fit: Plate, place: Located): number {
  * The coast on the site's plate fitted to every gauge, or to the places `view`
  * frames, `pad` inside `box` on the stage: the sea, the land laid over whatever is drawn under it so swaths
  * show on water alone, the land's wash and the shore's pen line, and a top for
- * marks in the stage's own units.
+ * marks in the stage's own units. A `penned` plate draws the board's map
+ * instead.
  */
-export function plate(sc: Drawn, box: Box, pad: number, view: readonly Located[] = GAUGES): Plated {
+export function plate(
+  sc      : Drawn,
+  box     : Box,
+  pad     : number,
+  view    : readonly Located[] = GAUGES,
+  penned? : Penned
+): Plated {
   const [bx, by, bw, bh] = box
+  const [sx, sy, sw, sh] = penned?.shown ?? box
   const fit = fitOf(box, view, pad)
   const id = sc.id('p')
   const names = { clip: `${id}k`, edge: `${id}e`, fade: `${id}f`, shore: `${id}s` }
   const group = sc.g({ class: 'plate' })
-  const clip = `<clipPath id="${id}c"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}"/></clipPath>`
+  const clip = `<clipPath id="${id}c"><rect x="${sx}" y="${sy}" width="${sw}" height="${sh}"/></clipPath>`
   const defined = fit.defined(names, { height: bh, top: 0 })
   const defs = inserted(`<defs>${clip}${defined}</defs>`, group) as SVGDefsElement
   const inner = sc.g({ 'clip-path': `url(#${id}c)` }, group)
-  node('rect', { class: 'tk-sea', height: bh, width: bw, x: bx, y: by }, inner)
+  if (!penned?.bare) node('rect', { class: 'tk-sea', height: bh, width: bw, x: bx, y: by }, inner)
   const world = sc.g({ transform: `translate(${bx} ${by})` }, inner)
   const under = sc.g({}, world)
-  node('use', { class: 'tk-land', 'fill-rule': 'evenodd', href: `#${names.shore}` }, world)
-  inserted(fit.coast(names), world)
+  if (penned) {
+    node('path', { class: penned.land, d: fit.shore, 'fill-rule': 'evenodd' }, world)
+  } else {
+    node('use', { class: 'tk-land', 'fill-rule': 'evenodd', href: `#${names.shore}` }, world)
+    inserted(fit.coast(names), world)
+  }
   const top = sc.g({}, inner)
   let swaths: SVGGElement | undefined
   return {
