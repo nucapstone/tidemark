@@ -98,6 +98,6 @@ function tide(svg: SVGSVGElement): Drawing {
  */
 export const OPENING_CUE = {
   ...timed('s01StaffFrame', START + 950, tide),
-  lead   : START / 1000 + ENTRANCE.lead,
-  reveal : START
+  lead: START / 1000 + ENTRANCE.lead,
+  reveal: START
 }
