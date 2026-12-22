@@ -930,9 +930,11 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 version       = version
             )
         except (AttachmentError, OSError, Unseeded) as error:
+            state = state.model_copy(update={"pushed_snapshot": False})
+            state.write(state_path)
             return ReleaseResult(
                 exit_code = ExitCode.BLOCKED,
-                messages  = (*messages, str(error)),
+                messages  = (*messages, f"{error}. Rerun to push the snapshot again."),
                 stage     = Stage.PUBLISH,
                 state     = state
             )
