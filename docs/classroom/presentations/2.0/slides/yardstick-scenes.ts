@@ -4,10 +4,9 @@
  * whose beam lands above the water, each by the same gap, which the brackets
  * beside them measure.
  */
-import { lerp } from '@tidemark/kit/drawing'
-
 import type { Scene } from '../../beats/scene.ts'
-import { fx, keyed, rise, scaled, show } from './motion.ts'
+import { cubicIn, glide, lift, quadIn, quadInOut, sprung, through } from './eased.ts'
+import { fx, scaled, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 import { SAID } from './yardstick-said.ts'
 
@@ -54,6 +53,7 @@ function ripples(sc: Scene, parent: Element, cx: number, at: readonly number[]) 
       const p = run(now, at[k]!, 0.9)
       ring.setAttribute('rx', fx(10 * (1 + 3.2 * p)))
       ring.setAttribute('ry', fx(3 * (1 + 3.2 * p)))
+      ring.setAttribute('stroke-width', fx(2 * (1 + 3.2 * p)))
       ring.setAttribute('opacity', fx(p > 0 && p < 1 ? 0.9 * (1 - p) : 0))
     })
 }
@@ -93,7 +93,7 @@ function gaugeStaff(sc: Scene, parent: Element) {
 function gauge(sc: Scene, parent: Element) {
   const sea = ground(sc, STAFF, parent)
   const { ghost, planted, staff, zero } = gaugeStaff(sc, sea.group)
-  const lift = sc.el(
+  const arrow = sc.el(
     'path',
     {
       class: 'tk-ys-ink',
@@ -112,19 +112,19 @@ function gauge(sc: Scene, parent: Element) {
     group: sea.group,
     paint(now: number, phase: number): void {
       const at = SAID.misplaced
-      const drop = run(now, at - 0.65, 0.65, EASE.in)
+      const drop = run(now, at - 0.65, 0.65, cubicIn)
       planted.setAttribute('transform', `translate(0 ${fx(-120 * (1 - drop))})`)
-      show(planted, drop * 3)
-      zero.setAttribute('stroke-width', fx(4 + 5 * Math.sin(Math.PI * run(now, at + 0.15, 0.5, EASE.inOut))))
-      const up = run(now, at + 0.35, 0.9, EASE.spring)
-      const tilt = keyed([0, -4, 3, -1.5, 0], run(now, at + 0.35, 1.1, EASE.inOut))
+      show(planted, drop)
+      zero.setAttribute('stroke-width', fx(through(now, at + 0.15, 0.5, [4, 9, 4], quadInOut)))
+      const up = sprung(now, at + 0.35, 0.45, 0.9)
+      const tilt = through(now, at + 0.35, 1.1, [0, -4, 3, -1.5, 0], quadInOut)
       staff.setAttribute('transform', `translate(0 ${fx(-GAP * up)}) rotate(${fx(tilt)} ${STAFF} 530)`)
-      show(ghost, run(now, at + 0.35, 0.2) * 0.7)
-      const arrow = run(now, at + 0.5, 0.9)
-      lift.setAttribute('opacity', fx(arrow < 0.34 ? arrow * 3 : lerp(1, 0.5, (arrow - 0.34) / 0.66)))
-      lift.setAttribute('transform', `translate(0 ${fx(8 * (1 - arrow))})`)
-      scaled(bracket, 1, run(now, at + 0.8, 0.5, EASE.spring), 1184, WATER - GAP / 2)
-      bracket.setAttribute('opacity', fx(run(now, at + 0.8, 0.2)))
+      show(ghost, run(now, at + 0.35, 0.2, glide) * 0.7)
+      show(arrow, through(now, at + 0.5, 0.9, [0, 1, 1, 0.5], EASE.out))
+      arrow.setAttribute('transform', `translate(0 ${fx(8 * (1 - run(now, at + 0.5, 0.9)))})`)
+      const marked = sprung(now, at + 0.8, 0.3, 0.5)
+      scaled(bracket, 1, marked, 1184, WATER - GAP / 2)
+      show(bracket, marked)
       rings(now)
       sea.paint(phase)
     }
@@ -145,7 +145,7 @@ function satellite(sc: Scene, parent: Element) {
     sc.el('rect', { class: 'tk-ys-wing', height: 14, rx: 2, width: 26, x, y: 359 }, body)
   )
   sc.el('rect', { class: 'tk-ys-staff', height: 24, rx: 4, width: 28, x: 1376, y: 354 }, body)
-  const beam = sc.el('path', { class: 'tk-ys-water', d: '', 'stroke-dasharray': '5 6', 'stroke-width': 2 }, sea.group)
+  const beam = sc.el('path', { class: 'tk-ys-water', d: '', 'stroke-width': 2 }, sea.group)
   const ping = sc.el(
     'circle',
     { class: 'tk-ys-fill', cx: SAT, cy: 382, opacity: 0, r: 6, style: '--ys:var(--tm-toronto)' },
@@ -169,18 +169,19 @@ function satellite(sc: Scene, parent: Element) {
         'transform',
         `translate(${fx(-300 * (1 - flight))} ${fx(-70 * (1 - flight))}) rotate(${fx(-14 * (1 - flight))} ${SAT} 366)`
       )
-      show(craft, flight * 3)
+      show(craft, flight)
       const open = run(now, at - 0.9, 1.3, EASE.inOut)
       wings.forEach((wing, k) => scaled(wing, 0.1 + 0.9 * open, 1, k ? 1420 : 1360, 366))
-      const ray = run(now, at, 0.4)
-      beam.setAttribute('d', `M${SAT} 382V${fx(382 + (WATER - 382) * ray)}`)
-      beam.setAttribute('stroke-dashoffset', fx(-25 * (now - at)))
-      show(beam, ray * 10)
-      const fall = run(now, at + 0.25, 0.45, EASE.in)
-      ping.setAttribute('cy', fx(382 + (WATER - GAP - 382) * fall))
-      ping.setAttribute('opacity', fx(fall > 0 && fall < 1 ? keyed([0, 1, 1, 0], fall) : 0))
-      scaled(reading, run(now, at + 0.65, 0.6, EASE.spring), 1, SAT, WATER - GAP)
-      scaled(bracket, 1, run(now, at + 1, 0.5, EASE.spring), 1436, WATER - GAP / 2)
+      beam.setAttribute('d', `M${SAT} 382V${fx(382 + (WATER - 382) * run(now, at, 0.4, glide))}`)
+      show(beam, run(now, at, 0.1, glide))
+      ping.setAttribute('cy', fx(382 + (WATER - GAP - 382) * run(now, at + 0.25, 0.45, quadIn)))
+      ping.setAttribute('opacity', fx(through(now, at + 0.25, 0.45, [0, 1, 1, 0], quadIn)))
+      const landed = sprung(now, at + 0.65, 0.3, 0.6)
+      scaled(reading, landed, 1, SAT, WATER - GAP)
+      show(reading, landed)
+      const marked = sprung(now, at + 1, 0.3, 0.5)
+      scaled(bracket, 1, marked, 1436, WATER - GAP / 2)
+      show(bracket, marked)
       rings(now)
       sea.paint(phase)
     }
@@ -203,18 +204,16 @@ export function scenes(sc: Scene, parent: Element, brace: { at: readonly [number
   return {
     paint(now: number, from: number, until: number): void {
       const phase = (-Math.min(Math.max(now - from, 0), until - from) / 0.9) * 2 * Math.PI
-      rise(staff.group, run(now, SAID.misplaced - 0.7, 0.6), 10)
-      rise(craft.group, run(now, SAID.biased - 0.9, 0.6), 10)
-      rise(either, run(now, SAID.from, 0.6), 8)
+      lift(staff.group, now, SAID.misplaced - 0.7, 10)
+      lift(craft.group, now, SAID.biased - 0.9, 10)
+      lift(either, now, SAID.from, 8)
       staff.paint(now, phase)
       craft.paint(now, phase)
       pulsed.forEach(([node, ox, oy], k) => {
-        const u = run(now, SAID.satellite + 0.7 + 0.14 * k, 0.7, EASE.line)
-        if (u > 0)
-          node.setAttribute(
-            'transform',
-            `translate(${fx(ox)} ${fx(oy)}) scale(${(1 + 0.18 * Math.sin(Math.PI * u)).toFixed(3)}) translate(${fx(-ox)} ${fx(-oy)})`
-          )
+        const from = SAID.satellite + 0.7 + 0.14 * k
+        const size = through(now, from, 0.7, [1, 1.18, 1], quadInOut).toFixed(3)
+        if (now > from)
+          node.setAttribute('transform', `translate(${fx(ox)} ${fx(oy)}) scale(${size}) translate(${fx(-ox)} ${fx(-oy)})`)
       })
     }
   }
