@@ -162,7 +162,7 @@ function figures(sc: Scene, world: SVGGElement): void {
       gone: 2,
       hue: 'tk-is-celadon',
       sub: 'tracking sea level to the millimeter',
-      x: 1000 + 980
+      x: 1000 + 1080
     },
     {
       beat: 2,
