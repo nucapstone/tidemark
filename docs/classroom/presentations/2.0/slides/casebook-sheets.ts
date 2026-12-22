@@ -112,7 +112,7 @@ function flag(sc: Scene, parent: Element) {
       {
         height: 42,
         rx: 21,
-        style: 'fill:var(--tm-toronto)',
+        style: 'fill:var(--cb-toronto)',
         width: 80 + widthOf(FLAG_WORDS.length),
         x: 80,
         y: COLUMN.flag
