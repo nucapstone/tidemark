@@ -3,14 +3,7 @@ import { useEventListener, useTimeoutFn } from '@vueuse/core'
 import { type ComputedRef, type Ref, computed, ref, shallowRef, watch } from 'vue'
 
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
-import {
-  FIRST_SOUND,
-  type Stop,
-  addressOf,
-  heldIn,
-  lineAt,
-  stopAt
-} from '../../../lib/shared/talk/recording.ts'
+import { FIRST_SOUND, type Stop, addressOf, heldIn, lineAt, stopAt } from '../../../lib/shared/talk/recording.ts'
 import { followAudio } from './audio.ts'
 import { STOPS, indexOfStop } from './stops.ts'
 
