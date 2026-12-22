@@ -81,9 +81,9 @@ describe('a sheet reading KaTeX’s beside it', () => {
   })
 
   it.each([
-    ['the sheet', () => KATEX.href, 'text/css; charset=utf-8'],
-    ['a face', () => 'assets/katex/fonts/KaTeX_Math-Italic.woff2', 'font/woff2'],
-    ['anything else', () => 'assets/katex/fonts/missing.woff2', undefined]
+    ['the sheet', KATEX.href, 'text/css; charset=utf-8'],
+    ['a face', 'assets/katex/fonts/KaTeX_Math-Italic.woff2', 'font/woff2'],
+    ['anything else', 'assets/katex/fonts/missing.woff2', undefined]
   ] as const)('is served %s while the site is edited', (_, file, type) => {
     let handle: ((request: { url: string }, response: object, next: () => void) => void) | undefined
     const use = (middleware: typeof handle): void => {
@@ -99,7 +99,7 @@ describe('a sheet reading KaTeX’s beside it', () => {
         return response
       }
     }
-    handle!({ url: `/tidemark/${file()}` }, response, () => {})
+    handle!({ url: `/tidemark/${file}` }, response, () => {})
     expect(sent.type).toBe(type)
   })
 })
