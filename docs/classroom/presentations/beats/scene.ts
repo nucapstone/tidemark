@@ -185,9 +185,10 @@ export class Scene implements loop.Framed {
   go(beat: number, instant = false, now = performance.now()): void {
     const to = Math.round(clamp(beat, 0, this.last))
     this.now = now
+    const whole = instant || to < this.beat
     this.#started.forEach((started, b) => {
       if (b > to) this.#started[b] = null
-      else if (started === null) this.#started[b] = instant || b < to ? this.now - 1e6 : this.now
+      else if (started === null || whole) this.#started[b] = whole || b < to ? this.now - 1e6 : this.now
     })
     if (instant) {
       this.svg.classList.add('tk-instant')

@@ -2,23 +2,22 @@
 import { describe, expect } from 'vitest'
 
 import { Scene, type Slide } from '../../../../../docs/classroom/presentations/beats/scene.ts'
-import { after, holding }    from '../../../common/harness/mounting.ts'
-import { test }              from '../../../common/presentations/stage.ts'
+import { after, holding } from '../../../common/harness/mounting.ts'
+import { test } from '../../../common/presentations/stage.ts'
 
 /**
  * How many times each of a scene's ticks has run, by what it reads.
  */
 interface Runs {
-  clock   : number
-  motion  : number
-  seconds : number
+  clock: number
+  motion: number
+  seconds: number
 }
 
 /**
  * Which of the scene's waiting parts show, by id.
  */
-const shown = (scene: Scene): string[] =>
-  [...scene.svg.querySelectorAll('.tk-bt.on')].map(part => part.id).toSorted()
+const shown = (scene: Scene): string[] => [...scene.svg.querySelectorAll('.tk-bt.on')].map(part => part.id).toSorted()
 
 /**
  * A slide of three beats holding a part for each way a part waits on a beat,
@@ -27,16 +26,18 @@ const shown = (scene: Scene): string[] =>
  */
 function slideOf(hooked: [number, boolean][], runs: Runs): Slide {
   return {
-    beats : ['one', 'two', 'three'],
-    cls   : 'tk-test',
-    name  : 'Test',
+    beats: ['one', 'two', 'three'],
+    cls: 'tk-test',
+    name: 'Test',
 
     draw(sc) {
       sc.at(1, sc.el('circle', { id: 'at' }), 'draw')
       sc.until(1, sc.el('rect', { id: 'until' }))
       sc.dim(2, sc.el('path', { id: 'dim' }))
       sc.lines(10, 20, ['first', 'second'], 'tk-small', 30)
-      sc.on((beat, instant) => { hooked.push([beat, instant]) })
+      sc.on((beat, instant) => {
+        hooked.push([beat, instant])
+      })
       sc.tick(s => {
         runs.motion += 1
         s.p(1, 0.5)
@@ -57,10 +58,10 @@ function slideOf(hooked: [number, boolean][], runs: Runs): Slide {
  * A scene drawn in a fresh host on the page, beside the runs its ticks count
  * and the beats its hook was called with.
  */
-function staged(folio: number | null = null): { hooked: [number, boolean][], runs: Runs, scene: Scene } {
-  const runs   = { clock: 0, motion: 0, seconds: 0 }
+function staged(folio: number | null = null): { hooked: [number, boolean][]; runs: Runs; scene: Scene } {
+  const runs = { clock: 0, motion: 0, seconds: 0 }
   const hooked = [] as [number, boolean][]
-  const host   = document.createElement('div')
+  const host = document.createElement('div')
   document.body.append(host)
   return { hooked, runs, scene: new Scene(host, slideOf(hooked, runs), { folio }) }
 }
@@ -68,7 +69,7 @@ function staged(folio: number | null = null): { hooked: [number, boolean][], run
 describe('a scene’s beats', () => {
   test('shows each part from the beat that brings it in, and until the beat it lasts until', () => {
     const { scene } = staged()
-    const steps     = [0, 1, 2].map(beat => {
+    const steps = [0, 1, 2].map(beat => {
       scene.go(beat)
       return shown(scene)
     })
@@ -84,12 +85,28 @@ describe('a scene’s beats', () => {
     expect([ahead, past]).toStrictEqual([0, 1])
   })
 
+  test.for([
+    ['a step back', 0, false],
+    ['a step at once to the beat still playing', 1, true]
+  ] as const)('brings a beat in whole after %s', ([, beat, instant]) => {
+    const { scene } = staged()
+    scene.go(0, false, 1000)
+    scene.go(1, false, 1000)
+    scene.go(beat, instant, 1000)
+    const share = scene.p(beat)
+    scene.dispose()
+    expect(share).toBe(1)
+  })
+
   test('runs its hooks on each beat it steps to, and whether it skips the parts’ own easing', () => {
     const { hooked, scene } = staged()
     scene.go(9, true)
     scene.go(-3)
     scene.dispose()
-    expect(hooked).toStrictEqual([[2, true], [0, false]])
+    expect(hooked).toStrictEqual([
+      [2, true],
+      [0, false]
+    ])
   })
 
   test('skips the parts’ own easing for two frames when it steps at once', async () => {
@@ -97,7 +114,7 @@ describe('a scene’s beats', () => {
     scene.go(1, true)
     const easing = scene.svg.classList.contains('tk-instant')
     await after(40)
-    const eased  = scene.svg.classList.contains('tk-instant')
+    const eased = scene.svg.classList.contains('tk-instant')
     scene.dispose()
     expect([easing, eased]).toStrictEqual([true, false])
   })
@@ -142,24 +159,29 @@ describe('a scene’s drawing', () => {
     { folio: null, numbered: [] }
   ])('numbers its slide at the top right as $numbered', ({ folio, numbered }) => {
     const { scene } = staged(folio)
-    const number    = [...scene.svg.querySelectorAll('.tk-halo')].map(halo => halo.textContent)
+    const number = [...scene.svg.querySelectorAll('.tk-halo')].map(halo => halo.textContent)
     scene.dispose()
     expect(number).toStrictEqual(numbered)
   })
 
   test('sets several lines from one baseline, each a span the step apart, and takes itself off the page', () => {
     const { scene } = staged()
-    const spans     = [...scene.svg.querySelectorAll('tspan')].map(span =>
-      [span.textContent, span.getAttribute('dy')])
-    const host      = scene.svg.parentElement!
+    const spans = [...scene.svg.querySelectorAll('tspan')].map(span => [span.textContent, span.getAttribute('dy')])
+    const host = scene.svg.parentElement!
     scene.dispose()
-    expect([spans, host.children.length]).toStrictEqual([[['first', '0'], ['second', '30']], 0])
+    expect([spans, host.children.length]).toStrictEqual([
+      [
+        ['first', '0'],
+        ['second', '30']
+      ],
+      0
+    ])
   })
 
   test('makes its definitions once and gives every id once', () => {
-    const { scene }  = staged()
+    const { scene } = staged()
     const [one, two] = [scene.defs, scene.defs]
-    const [a, b]     = [scene.id('a'), scene.id('a')]
+    const [a, b] = [scene.id('a'), scene.id('a')]
     scene.dispose()
     expect([one === two, a === b]).toStrictEqual([true, false])
   })
