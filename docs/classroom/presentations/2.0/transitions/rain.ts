@@ -4,8 +4,10 @@
  * every visible anchor pass streams to a mark on the first chart scale.
  */
 import { clamp, lerp, node } from '@tidemark/kit/drawing'
+import { bisector, group }   from 'd3-array'
 
 import { opacityOf } from '../../stage/svg.ts'
+import { matrixOf } from '../../transition/geometry.ts'
 import { away, type Reading } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
 import { fx } from '../slides/motion.ts'
@@ -76,21 +78,41 @@ function splashing(end: ReturnType<typeof frame.bounds>, fill: string, hit: numb
 }
 
 /**
- * The passes stacked into columns one dot wide, ranked to lift tops first.
+ * The height of `curve` at any distance across `svg`, read off points spaced
+ * evenly along it and held level past its ends.
+ */
+function profile(curve: SVGPathElement, svg: SVGSVGElement): (x: number) => number {
+  const matrix = matrixOf(curve, svg)
+  const length = curve.getTotalLength()
+  const points = Array.from({ length: 240 }, (_, k) =>
+    matrix.transformPoint(curve.getPointAtLength((length * k) / 239))
+  ).toSorted((a, b) => a.x - b.x)
+  return x => {
+    const k = clamp(bisector((point: DOMPoint) => point.x).left(points, x), 1, points.length - 1)
+    const [a, b] = [points[k - 1]!, points[k]!]
+    return lerp(a.y, b.y, clamp((x - a.x) / Math.max(1e-6, b.x - a.x)))
+  }
+}
+
+/**
+ * The passes stacked into columns one dot wide, ranked to lift tops first. A
+ * column too tall for the room under `ceiling` closes its spacing to fit.
  */
 function stacks<T extends { cx: number; cy: number; w: number }>(
-  passes: T[]
+  ceiling : (x: number) => number,
+  passes  : T[]
 ): (T & { k: number; rank: number; x: number; y: number })[] {
   const width = passes[0]!.w
-  const stacked = new Map<number, number>()
-  const column = passes
-    .toSorted((a, b) => a.cx - b.cx)
-    .map(pass => {
-      const x = Math.round(pass.cx / width) * width
-      const level = stacked.get(x) ?? 0
-      stacked.set(x, level + 1)
-      return Object.assign(pass, { x: x, y: pass.cy - level * width })
-    })
+  const columns = group(
+    passes.toSorted((a, b) => a.cx - b.cx),
+    pass => Math.round(pass.cx / width) * width
+  )
+  const column = [...columns].flatMap(([x, list]) => {
+    const base = list[0]!.cy
+    const room = base - Math.min(base, ceiling(x) + width / 2 + 2)
+    const gap = Math.min(width, room / Math.max(1, list.length - 1))
+    return list.map((pass, level) => Object.assign(pass, { x: x, y: base - level * gap }))
+  })
   const low = Math.max(...column.map(d => d.y))
   const tall = Math.max(1, low - Math.min(...column.map(d => d.y)))
   return column
@@ -107,7 +129,7 @@ export function rain({ from, incoming, layer, outgoing, to }: Reading): Moment {
     Object.assign(frame.bounds(el, outgoing), { el, fill: getComputedStyle(el).fill })
   )
   const drops = [...to.querySelectorAll('circle.tk-ys-fill[cx]')].filter(el => Number(el.getAttribute('r')) === RADIUS)
-  const vapor = stacks(passes)
+  const vapor = stacks(profile(from.querySelector<SVGPathElement>('.tk-rs-curve')!, from), passes)
   const draw = vapor.map(({ el, fill, k, w, x, y }, i) => {
     const note = NOTES[Math.floor((i * NOTES.length) / vapor.length)]!
     const off = note - 600 * 0.897
