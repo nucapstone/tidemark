@@ -61,7 +61,7 @@ function ghost(part: SVGGraphicsElement, svg: SVGSVGElement, parent: Element): v
 function headings({ defs, from, incoming, layer, outgoing, to }: Reading): (ms: number) => void {
   const sides = [from, to].map(svg => {
     const title = svg.querySelector<SVGTextElement>('.tk-title')!
-    const number = svg.querySelector<SVGTextElement>(':scope > text.tk-end')!
+    const number = svg.querySelector<SVGTextElement>(':scope > text.tk-label.tk-end')!
     return [title.previousElementSibling as SVGTextElement, title, number] as const
   })
   const boxes = sides.map((lines, side) => lines.map(line => frame.bounds(line, side ? incoming : outgoing)))

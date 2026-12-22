@@ -36,7 +36,7 @@ function player() {
  * A layer on `frame` holding 2.0 slide `index` drawn at its first or last beat.
  */
 function layered(frame: HTMLElement, beat: 'first' | 'last', index: number): HTMLElement {
-  const scene = staged(SLIDES[index]!.slide, frame)
+  const scene = staged(SLIDES[index]!.slide, frame, index + 1)
   scene.go(beat === 'first' ? 0 : scene.last, true)
   return scene.svg.parentElement!
 }
@@ -53,7 +53,7 @@ function stacked(gap: number): { frame: HTMLElement; incoming: HTMLElement; outg
 
 /**
  * The veil of the 2.0 transition from slide `gap`, with `paint` drawing it at
- * a share of the way through.
+ * a share of the way through. A share of one hides the veil and draws nothing.
  */
 function moving(gap: number) {
   const { frame, incoming, outgoing } = stacked(gap)
@@ -73,8 +73,8 @@ function moving(gap: number) {
 describe('the columns of slide 11 stacking into slide 12’s bar', () => {
   test('rolls each line of the heading over in a window holding both lines whole', () => {
     const { incoming, outgoing, paint, veil } = moving(11)
-    paint(1)
-    const rolls = [...veil.querySelectorAll('g[clip-path]')]
+    paint(0.999)
+    const rolls = [...veil.querySelectorAll('g[clip-path^="url(#tkroll"]')]
     const titles = [outgoing, incoming].map(layer => layer.querySelector<SVGTextElement>('.tk-title')!)
     const edges = veil.querySelectorAll('clipPath rect')[1]!
     const top = Number(edges.getAttribute('y'))
@@ -96,7 +96,7 @@ describe('the columns of slide 11 stacking into slide 12’s bar', () => {
 
   test('lands the three shaded areas as the two-color bar, one on another', () => {
     const { paint, veil } = moving(11)
-    paint(1)
+    paint(0.999)
     const shades = [...veil.querySelectorAll('path[fill^="url"]')]
     const paths = shades.map(shade => shade.getAttribute('d')!)
     expect([
@@ -125,7 +125,7 @@ describe('slide 12’s rail bending into the coast', () => {
 
   test('ends bent off the straight line, every bead gone and the slide settled', () => {
     const { incoming, paint, veil } = moving(12)
-    paint(1)
+    paint(0.999)
     const { points } = veil.querySelector('polyline')!
     const line = Array.from({ length: points.numberOfItems }, (_, i) => points.getItem(i))
     const [first, last] = [line[0]!, line.at(-1)!]
@@ -134,8 +134,8 @@ describe('slide 12’s rail bending into the coast', () => {
     expect([
       Math.max(...off) > 20,
       [...veil.querySelectorAll('circle')].filter(bead => bead.style.display !== 'none'),
-      [incoming.style.opacity, incoming.style.transform]
-    ]).toStrictEqual([true, [], ['1', '']])
+      [Number(incoming.style.opacity), incoming.style.transform.startsWith('scale(1.0000')]
+    ]).toStrictEqual([true, [], [1, true]])
   })
 })
 

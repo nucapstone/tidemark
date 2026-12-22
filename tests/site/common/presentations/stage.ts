@@ -139,13 +139,14 @@ export function laying(): void {
 }
 
 /**
- * `slide` drawn on a scene in a layer of its own on `parent`, as the
- * step-through stands each slide, taken down once the test ends.
+ * `slide` drawn on a scene in a layer of its own on `parent`, numbered with
+ * the `printed` folio where one is given, as the step-through stands each
+ * slide, taken down once the test ends.
  */
-export function staged(slide: Slide, parent: Element = document.body): Scene {
+export function staged(slide: Slide, parent: Element = document.body, printed?: number): Scene {
   const host  = Object.assign(document.createElement('div'), { className: 'tk-layer' })
   parent.append(host)
-  const scene = new Scene(host, slide)
+  const scene = new Scene(host, slide, { folio: printed })
   onTestFinished(() => { scene.dispose() })
   return scene
 }
