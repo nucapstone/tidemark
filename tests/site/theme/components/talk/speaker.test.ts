@@ -2,7 +2,7 @@
 import { describe, expect, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { recordedVoice } from '../../../../../docs/.vitepress/theme/components/talk/recorded-voice.ts'
+import { loudness, recordedVoice } from'../../../../../docs/.vitepress/theme/components/talk/recorded-voice.ts'
 import { speaker } from '../../../../../docs/.vitepress/theme/components/talk/speaker.ts'
 import { Corner } from '../../../../../docs/classroom/presentations/corner/corner.ts'
 import { holding } from '../../../common/harness/mounting.ts'
@@ -162,7 +162,7 @@ describe('the voice of a player that cannot be copied', () => {
   })
 
   test('rests where the file cannot be fetched and tries again on the next play', async () => {
-    const { audio, fetched } = uncopied()
+    const { audio, fetched } = uncopied('/offline.webm')
     fetched.mockRejectedValue(new TypeError('offline'))
     const first = recordedVoice(audio)!
     first.voice.read()
@@ -171,6 +171,14 @@ describe('the voice of a player that cannot be copied', () => {
       recordedVoice(audio)
       expect(fetched).toHaveBeenCalledTimes(2)
     })
+  })
+
+  test('shares one fetch and decode with the loudness the tracks are drawn from', async () => {
+    const { audio, fetched } = uncopied('/shared.webm')
+    const tracks = loudness(1, new URL('/shared.webm', location.href).href)
+    recordedVoice(audio)!.close()
+    expect(await tracks).toHaveLength(2)
+    expect(fetched).toHaveBeenCalledTimes(1)
   })
 
   test('has no voice before the player has chosen its source', () => {

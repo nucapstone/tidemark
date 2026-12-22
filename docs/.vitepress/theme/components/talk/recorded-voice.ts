@@ -13,8 +13,11 @@ interface Player extends HTMLAudioElement {
 /** Samples per second of a decoded copy, holding ten minutes in about 20 MB. */
 const DECODED_RATE = 8000
 
-/** Each player's recording, decoded once. */
-const decoded = new WeakMap<HTMLAudioElement, Promise<Float32Array>>()
+/**
+ * Each recording by its address, fetched and decoded once for every reader of
+ * its samples.
+ */
+const copies = new Map<string, Promise<Float32Array>>()
 
 /**
  * Reads the previous 2048 samples of the recording at 48 kHz, or the same span
@@ -53,13 +56,25 @@ async function decode(source: string): Promise<Float32Array> {
   return buffer.getChannelData(0)
 }
 
+/** The copy of the recording at `source`, a failed one dropped for the next reader. */
+function decoded(source: string): Promise<Float32Array> {
+  const address = new URL(source, location.href).href
+  let copy = copies.get(address)
+  if (!copy) {
+    copy = decode(source)
+    copies.set(address, copy)
+    copy.catch(() => copies.delete(address))
+  }
+  return copy
+}
+
 /**
  * The root mean square of each `1 / perSecond` seconds of the recording at
  * `source`, or `undefined` where the browser has no decoder.
  */
 export async function loudness(perSecond: number, source: string): Promise<Float32Array | undefined> {
   if (typeof OfflineAudioContext === 'undefined') return undefined
-  const samples = await decode(source)
+  const samples = await decoded(source)
   const width = DECODED_RATE / perSecond
   return Float32Array.from({ length: Math.ceil(samples.length / width) }, (_, index) => {
     const span = samples.subarray(index * width, (index + 1) * width)
@@ -78,17 +93,12 @@ export async function loudness(perSecond: number, source: string): Promise<Float
 function decodedVoice(audio: HTMLAudioElement): { close: () => void; voice: Voice } | undefined {
   const source = audio.currentSrc
   if (!source) return undefined
-  let copy = decoded.get(audio)
-  if (!copy) {
-    copy = decode(source)
-    decoded.set(audio, copy)
-  }
   let recording: Float32Array | undefined
-  void copy.then(
+  void decoded(source).then(
     samples => {
       recording = samples
     },
-    () => decoded.delete(audio)
+    () => {}
   )
   const fill = (samples: Float32Array): void => {
     const from = Math.round(audio.currentTime * DECODED_RATE) - samples.length
