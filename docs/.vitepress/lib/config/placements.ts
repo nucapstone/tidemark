@@ -30,7 +30,7 @@ export const IDENTITY = [
  * and each page setting out a table ends on the plates opening their sections.
  */
 const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
-  [sectionPage('background', 'talk')]: [{ after: 'The Talk as of `2.0.0`', draw: 'talk' }],
+  [sectionPage('background', 'talk')]: [{ after: 'Tidemark in Ten Minutes', draw: 'talk' }],
   [sectionPage('identity', 'index')]: IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
   [sectionPage('identity', 'kit')]: [{ defers: true, draw: 'kit', region: 'kit-sources' }],
   [sectionPage('methods', 'heights')]: [

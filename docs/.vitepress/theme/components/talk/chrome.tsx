@@ -70,10 +70,12 @@ export function plateHeader(playback: Playback, selected: Ref<LinkedFact | undef
       <span class='tm-talk-counter'>{`PLATE ${numbered(now.n)} / ${CHAPTERS.length} · PART ${part}`}</span>
       {selected.value && (
         <div class={['tm-talk-linked', `tm-talk-fk-${selected.value.fact.kind}`]} role='status'>
-          <span aria-hidden='true' class='tm-talk-fdot' />
-          <span>LINKED · {selected.value.fact.label}</span>
-          <button onClick={clear} type='button'>
-            CLEAR
+          <span class='tm-talk-linked-tag'>
+            <span aria-hidden='true' class='tm-talk-fdot' />
+            <span>LINKED · {selected.value.fact.label}</span>
+          </span>
+          <button class='tm-talk-zbtn' onClick={clear} type='button'>
+            <span>CLEAR</span>
           </button>
         </div>
       )}
@@ -136,7 +138,7 @@ function slideButton(playback: Playback, delta: -1 | 1): VNode {
       type='button'
     >
       {prev && <icons.IconPrev />}
-      {number}
+      <span>{number}</span>
       {!prev && <icons.IconNext />}
     </button>
   )
@@ -152,7 +154,7 @@ function footActions(
     <div class='tm-talk-foot-actions'>
       <div aria-label='Slide navigation' class='tm-talk-steps' role='group'>
         {slideButton(playback, -1)}
-        <span aria-hidden='true'>·</span>
+        <span aria-hidden='true' class='tm-talk-steps-sep' />
         {slideButton(playback, 1)}
       </div>
       <button

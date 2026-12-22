@@ -1,6 +1,8 @@
 import { useEventListener } from '@vueuse/core'
 import { type Ref, onScopeDispose, shallowRef, watch } from 'vue'
 
+import { primeVoice } from './recorded-voice.ts'
+
 /** A failed media source and a rejected play request both release the transport. */
 function audioStart(audio: Ref<HTMLAudioElement | undefined>, stopped: () => void) {
   const error = shallowRef('')
@@ -27,6 +29,7 @@ function audioStart(audio: Ref<HTMLAudioElement | undefined>, stopped: () => voi
       player.currentTime = at
     }
     error.value = ''
+    primeVoice(player)
     void player.play().catch((reason: unknown) => {
       if (reason instanceof DOMException && reason.name === 'AbortError') return
       if (audio.value === player) failed()

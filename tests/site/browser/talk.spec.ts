@@ -25,14 +25,14 @@ import {
   chapterTargets,
   dragToClosing,
   narration,
+  OPEN,
+  PAGE,
   pauseAcrossBeat,
   railBeat,
   wideStage
 } from '../common/browser/talk-layout.ts'
 
-const PAGE = '/background/talk'
 const AVAILABLE = stageRecording()
-const OPEN = 'button[aria-label="Open transcript"]'
 const SHEET = 'section[aria-label="Transcript"]'
 const LINES = `${SHEET} button.tm-talk-tbeat`
 const READERS = RECORDING.slides[1]![0]!
@@ -40,7 +40,6 @@ const MEASURE = RECORDING.slides[2]![0]!
 const CLOSING = RECORDING.slides[12]![0]!
 const FIGURE = 'figure .tk-layer:not([aria-hidden]) svg.tk-slide'
 const SPEAKER = 'figure .tk-corner .tk-label text'
-
 if (!AVAILABLE) {
   console.warn(
     `${process.env.GITHUB_ACTIONS ? '::warning title=Talk playback untested::' : ''}Skipping talk playback and seeking. Set TIDEMARK_TALK_MASTER to the pinned master.`

@@ -1,6 +1,7 @@
 /* The stage utilities shared by every talk: the speaker's corner, the stage zoom steps, the frame,
    layers, veil, slide typography, grounds, cards, chips, and beat transitions. */
 @import '../corner/corner.css';
+@import './marks.css';
 
 @layer base {
   /* Every word on a slide is filled in its color, which a utility or a length's letter sets. */
@@ -33,6 +34,14 @@
   isolation    : isolate;
   background   : var(--tm-page);
 
+  /* The stage takes none of the type of a page holding it. */
+  font-family             : initial;
+  line-height             : initial;
+  text-autospace          : initial;
+  text-rendering          : initial;
+  -webkit-font-smoothing  : initial;
+  -moz-osx-font-smoothing : initial;
+
   & > svg.tk-slide,
   & .tk-layer > svg.tk-slide {
     position : absolute;
@@ -59,27 +68,11 @@
   pointer-events : none;
 }
 
-/* A slide: its words in Literata, set in its ink, the color every word's fill follows, and the
-   site's marks a size up for a stage seen across a room. */
+/* A slide: its words in Literata, set in its ink, the color every word's fill follows. */
 @utility tk-slide {
   overflow    : hidden;
   color       : var(--tm-ink);
   font-family : var(--vp-font-family-base);
-
-  & .tr-coast { @apply stroke-1.15; }
-
-  & .tr-pass-ring { @apply stroke-1.75; }
-
-  & .tr-gap {
-    @apply stroke-1.6;
-    stroke-dasharray: 3 3.5;
-  }
-
-  & .tr-track {
-    @apply stroke-1.5;
-    stroke-dasharray : 3 9;
-    stroke-opacity   : 0.45;
-  }
 }
 
 /* The type every slide sets at the site's declared steps: labels in the mono face's capitals,

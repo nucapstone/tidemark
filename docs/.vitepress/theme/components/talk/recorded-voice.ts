@@ -90,6 +90,15 @@ function routedVoice(audio: Player): { close: () => void; voice: Voice } | undef
 }
 
 /**
+ * Builds the player's route inside the press that starts playback, where the
+ * browser cannot copy the player's stream. A player routed through a context
+ * that never left the suspended state makes no sound.
+ */
+export function primeVoice(audio: Player): void {
+  if (!(audio.captureStream ?? audio.mozCaptureStream)) routedVoice(audio)?.close()
+}
+
+/**
  * Reads only the recording, with no connection to the microphone. A browser
  * with neither capture nor a route still plays the native audio and shows the
  * portrait.
