@@ -93,7 +93,12 @@ function useTranscriptFocus(
     open,
     visible => {
       if (!visible) {
-        root.value?.querySelector<HTMLButtonElement>('.tm-talk-bar-transcript')?.focus()
+        const trigger = root.value?.querySelector<HTMLButtonElement>('.tm-talk-bar-transcript')
+        // A closed More panel hides its button, which leaves More as the way back to it.
+        const back = trigger?.closest('[hidden]')
+          ? root.value?.querySelector<HTMLButtonElement>('.tm-talk-bar-more')
+          : trigger
+        back?.focus()
         return
       }
       const sheet = sheetRef.value
