@@ -51,6 +51,8 @@ NOTICE_LAYER_MEDIA_TYPE   = "application/vnd.tidemark.notice.v1+markdown"
 OCI_LAYOUT_VERSION        = "1.0.0"
 PACK_LAYER_MEDIA_TYPE     = "application/vnd.tidemark.pack.v1.tar+zstd"
 PARTS_LAYER_MEDIA_TYPE    = "application/vnd.tidemark.parts.v1+json"
+SAMPLES_LAYER_MEDIA_TYPE  = "application/vnd.tidemark.samples.v1.tar+zstd"
+SAMPLES_LAYER_TITLE       = "samples.tar.zst"
 EMPTY_CONFIG              = {
     "digest"    : f"sha256:{sha256(b'{}').hexdigest()}",
     "mediaType" : "application/vnd.oci.empty.v1+json",
@@ -172,7 +174,7 @@ class LayerDescriptor(
 
     pack: str | None = None
     """
-    Pack name, absent on the notice and parts layers.
+    Pack name, absent on the notice, parts, and samples layers.
     """
 
     segment: str | None = None
@@ -223,7 +225,9 @@ class LayerDescriptor(
         """
         metadata = {
             "NOTICE.md"  : NOTICE_LAYER_MEDIA_TYPE,
-            "parts.json" : PARTS_LAYER_MEDIA_TYPE
+            "parts.json" : PARTS_LAYER_MEDIA_TYPE,
+
+            SAMPLES_LAYER_TITLE : SAMPLES_LAYER_MEDIA_TYPE
         }
         if self.title in metadata:
             if (

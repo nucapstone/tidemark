@@ -16,6 +16,7 @@ from common.releases    import Releasing, tarred, viewed
 from common.repo        import ROOT
 from common.services    import taped
 from common.snapshots   import snapshotted
+from compression.zstd   import ZstdFile
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack, nullcontext
 from datetime           import UTC, datetime
@@ -32,13 +33,14 @@ from shutil             import copytree
 from socket             import create_server, socket
 from subprocess         import run
 from sys                import executable
-from tarfile            import ReadError, open as opened
+from tarfile            import ReadError, TarInfo, open as opened
 from tempfile           import TemporaryDirectory
 from unittest.mock      import Mock
 
 from tidemark.analysis.pipeline.graph   import Graph
 from tidemark.sources.storage.oci       import (
-    ArchivedSnapshot, OciLayout, OciPuller, Provenance
+    ArchivedSnapshot, LayerDescriptor, OciLayout, OciPuller, Provenance, SAMPLES_LAYER_MEDIA_TYPE,
+    SAMPLES_LAYER_TITLE
 )
 from tidemark.sources.storage.releases  import Credit, Pack, Release
 from tidemark.sources.storage.shipped   import Worktrees
@@ -983,6 +985,59 @@ def test_a_historical_seed_uses_every_pinned_pack_before_predictions(
     assert replay.seed() == 0
     assert set(replays.SeededRecord.read(replay.seeded_path).packs) == set(files)
     assert replay.model_copy(update={"only": replays.ReplayScope.DATA}).seed() == 0
+
+
+@mark.usefixtures("data", "unshared")
+def test_a_seed_lays_a_snapshot_s_samples_in_the_clone_and_not_the_store(
+    cataloged   : dict[str, ArchivedSnapshot],
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that the samples layer of a snapshot lands in the clone's
+    `data/swot/samples/`, which the store a later replay reuses never holds,
+    and that a layer holding a file outside that folder seeds nothing.
+    """
+    snapshot = snapshotted(
+        OciLayout(),
+        {Pack.GNSS: {"gnss/midas.IGS.txt": b"data"}},
+        root = tmp_path / "built"
+    )
+
+    def sampled(name: str) -> ArchivedSnapshot:
+        built = tmp_path / "samples.tar.zst"
+        with ZstdFile(built, "w") as packed, opened(fileobj=packed, mode="w|") as tar:
+            member      = TarInfo(name)
+            member.size = 4
+            tar.addfile(member, BytesIO(b"data"))
+        digest, size = OciLayout().put_file(built)
+        layer        = LayerDescriptor(
+            digest            = digest,
+            media_type        = SAMPLES_LAYER_MEDIA_TYPE,
+            size              = size,
+            title             = SAMPLES_LAYER_TITLE,
+            uncompressed_size = 4
+        )
+        return archived_pin(
+            provenance = Provenance.PACKS,
+            published  = False,
+            snapshot   = snapshot.model_copy(
+                update = {"layers": (*snapshot.layers, layer)}
+            )
+        )
+
+    cataloged["1.4.0"] = sampled("swot/samples/part.parquet")
+    monkeypatch.setattr(Replay, "trim", lambda self: None)
+    replay = Replay(tag="1.4.0")
+    replay.clone.path.mkdir(parents=True)
+
+    assert replay.seed() == 0
+    assert (replay.clone.path / "data/swot/samples/part.parquet").is_file()
+    assert not (replay.store / "swot").exists()
+
+    cataloged["1.4.0"] = sampled("coast/part.parquet")
+
+    assert replay.seed() == 1
 
 
 @mark.parametrize("tag", ["1.0.0", "1.1.0", "1.2.0"])
