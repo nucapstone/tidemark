@@ -5,7 +5,7 @@
  * has settled, until Stonington's lights again for the last beat.
  */
 import type { Scene } from '../../beats/scene.ts'
-import { CARDS, COLUMN, OPEN, ROWS, ROW_OF, SHEETS } from './casebook-data.ts'
+import { CARDS, COLUMN, OPEN, ROWS, ROW_OF } from './casebook-data.ts'
 import { pivot } from './casebook-icons.ts'
 import { GLYPHS } from './casebook-pics.ts'
 import { SAID } from './casebook-said.ts'
@@ -57,7 +57,7 @@ function card(sc: Scene, parent: Element, r: number) {
 }
 
 /**
- * A sheet's figure as a flyer, placed at the column's figure and moved and
+ * A case's figure as a flyer, placed at the column's figure and moved and
  * scaled about its own baseline start.
  */
 function flyer(sc: Scene, parent: Element, fig: string): SVGGElement {
@@ -73,7 +73,7 @@ function flyer(sc: Scene, parent: Element, fig: string): SVGGElement {
 export function cards(sc: Scene) {
   const row = sc.g({ class: 'tk-cb-log' })
   const kept = ROWS.map((_, r) => card(sc, row, r))
-  const flyers = SHEETS.map(sheet => flyer(sc, row, sheet.fig))
+  const flyers = ROWS.map(one => flyer(sc, row, one.fig))
   return {
     paint(now: number): void {
       kept.forEach((one, r) => {
@@ -96,7 +96,7 @@ export function cards(sc: Scene) {
         alpha(one.hot, cool)
         alpha(one.cold, 1 - cool)
         for (const fig of one.figs) alpha(fig, now >= lit ? 0 : 1)
-        const fly = flyers[turn]!
+        const fly = flyers[r]!
         const to = [one.x + 54 - 76, one.base - COLUMN.figure] as const
         const x = steps(now, 0, [
           [at, 0.35, margin - 76],
