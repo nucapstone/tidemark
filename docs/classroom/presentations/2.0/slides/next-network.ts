@@ -11,7 +11,7 @@ import { stroke } from './casebook-icons.ts'
 import * as move from './motion.ts'
 import * as bars from './next-bars.ts'
 import * as data from './next-data.ts'
-import { RECORDING, SAID } from './next-said.ts'
+import { RECORDING, SAID, heard } from './next-said.ts'
 import { EASE, run } from './timeline.ts'
 
 const { BASE, COVERED, HUB_AT, PASSES, RAIL, ROW, SLOTS } = data
@@ -146,7 +146,7 @@ function rail(sc: Scene, most: number) {
             (pass === most ? 0.4 * bars.pulse(now, SAID.crosses - 0.2, 0.7) : 0)
       move.popped(group, run(now, start, 0.7, EASE.spring) + pulse / 0.7, 0.3, cx, RAIL)
       move.rise(label, run(now, pass === null ? SAID.add + 0.2 : SAID.pass + i * 0.05, 0.7), 8)
-      dot.setAttribute('r', move.fx(11 + 1.4 * Math.sin(now * 1.8 + i * 0.7)))
+      dot.setAttribute('r', move.fx(11 + 1.4 * Math.sin(heard(now) * 1.8 + i * 0.7)))
     }
   })
   return (now: number): void => {
