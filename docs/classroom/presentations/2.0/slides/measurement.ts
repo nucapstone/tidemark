@@ -1,8 +1,8 @@
 /**
  * Slide 3, one number read two ways: an engineer's cutaway of a pier on a
  * blueprint ground, where the gauge's distance d to the water, the survey's
- * height z of the sensor, and SWOT's height h of the water are dimensioned on
- * their beats and fly into h + d = z along the foot. A second camera in the
+ * height z of the sensor, and SWOT's height h of the water are dimensioned as
+ * they are named and fly into h + d = z along the foot. A second camera in the
  * right column looks down on the same pier, close in while the gauge reads d
  * and the survey sets z, then from orbit as SWOT's swaths pass over the gauge,
  * and on the last beat it folds into the card of the bar, z ± 5 cm.
@@ -12,36 +12,35 @@ import { clamp } from '@tidemark/kit/drawing'
 import type { Scene, Slide } from '../../beats/scene.ts'
 import * as site from '../../stage/site.ts'
 import { heading } from '../../stage/type.ts'
-import { G, dimensions, ease, flowTide, gauge, grid, pier, radar } from './cutaway.ts'
+import * as cutaway from './cutaway.ts'
 import { equation } from './equation.ts'
 import { above, card, foldWindow, lookDown } from './overhead.ts'
 
 /**
- * The pass's path along the drawing.
+ * The pass along the drawing, at one steady speed: the seconds into the third
+ * beat at which SWOT sets out from off the stage's left edge and at which it
+ * stands over the gauge.
  */
-const PASS = { from: -80, to: 1700 } as const
+const PASS = { crosses: 3.8, from: -80, sets: -0.2, to: 1700 } as const
 
 /**
- * SWOT's craft and its beam over the pier, flying in on the third beat and out
- * across the drawing. Returns the step that moves them.
+ * SWOT's craft and its beam over the pier. Returns the step that moves them and
+ * gives back where the craft stands and how far the window shows its own.
  */
 function craftOf(sc: Scene): (s: Scene) => { shown: number; x: number } {
   const craft = sc.g()
-  const beam = sc.el(
-    'path',
-    { class: 'tk-beam', d: `M-6 16L6 16L40 ${G.surf - G.craft - 30}L-40 ${G.surf - G.craft - 30}Z` },
-    craft
-  )
+  const reach = cutaway.G.surf - cutaway.G.craft - 30
+  const beam = sc.el('path', { class: 'tk-beam', d: `M-6 16L6 16L40 ${reach}L-40 ${reach}Z` }, craft)
   site.craft(craft, 0.7)
+  const speed = (cutaway.G.sensor.x - PASS.from) / (PASS.crosses - PASS.sets)
   return s => {
-    const approach = s.p(2, 9, 0.5, clamp)
-    const across = s.p(3, 6, 0, clamp)
-    const x = PASS.from + (G.sensor.x - PASS.from) * approach + (PASS.to - G.sensor.x) * across
-    const shown = s.p(2, 0.6, 0.3, clamp) * (1 - s.p(3, 0.6, 3, clamp))
-    craft.setAttribute('transform', `translate(${x.toFixed(1)} ${G.craft})`)
-    craft.style.opacity = shown.toFixed(3)
-    beam.style.opacity = (clamp(approach * 2 - 1) * (1 - s.p(3, 0.6, 2.4, clamp))).toFixed(3)
-    return { shown, x }
+    const passing = cutaway.since(s, 2)
+    const closing = cutaway.since(s, 3)
+    const x = clamp(PASS.from + speed * (passing - PASS.sets), PASS.from, PASS.to)
+    craft.setAttribute('transform', `translate(${x.toFixed(1)} ${cutaway.G.craft})`)
+    craft.style.opacity = passing >= PASS.sets ? '1' : '0'
+    beam.style.opacity = (clamp((passing - 2.6) / 0.5) * (1 - clamp((closing - 4.18) / 0.6))).toFixed(3)
+    return { shown: clamp(passing / 0.6) * (1 - clamp((closing - 4.38) / 0.6)), x }
   }
 }
 
@@ -55,12 +54,12 @@ export const MEASUREMENT: Slide = {
   name: 'One number, read two ways',
 
   draw(sc) {
-    grid(sc)
-    const { surf, water } = pier(sc)
+    cutaway.grid(sc)
+    const { surf, water } = cutaway.pier(sc)
     heading(sc, 'THE MEASUREMENT', 'One number, read two ways')
-    const light = gauge(sc)
-    const { cone, pings, ripples } = radar(sc)
-    const { dimD, dimH, stack } = dimensions(sc)
+    const light = cutaway.gauge(sc)
+    const { cone, pings, ripples } = cutaway.radar(sc)
+    const { dimD, dimH } = cutaway.dimensions(sc)
     equation(sc)
     const fly = craftOf(sc)
     const win = above(sc)
@@ -68,10 +67,10 @@ export const MEASUREMENT: Slide = {
     const tide = { cone, dimD, dimH, light, pings, ripples, surf, water }
 
     sc.tick(s => {
-      stack.setAttribute('transform', `translate(${((G.dim.h - G.dim.d) * ease(s.p(3, 1, 0.5, v => v))).toFixed(1)} 0)`)
-      flowTide(tide, s.seconds())
+      cutaway.flowTide(tide, s.seconds())
       const { shown, x } = fly(s)
-      if (foldWindow(win, s) <= 0.5) lookDown(win, s, (x - G.sensor.x) * 0.55, shown)
+      foldWindow(win, s)
+      lookDown(win, s, shown, (x - cutaway.G.sensor.x) * 0.55)
     })
   }
 }
