@@ -1,5 +1,5 @@
-import fs                    from 'node:fs'
-import path                  from 'node:path'
+import fs from 'node:fs'
+import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
 import { type Plugin, type ResolvedConfig, type Rolldown, isCSSRequest } from 'vite'
@@ -11,18 +11,18 @@ import { RENDERED } from './lineage.ts'
  * installed states it.
  */
 export interface Carried {
-  copyrights : readonly string[]
-  license    : string
+  copyrights: readonly string[]
+  license: string
 }
 
 /**
  * Each package whose files reach the site around the module graph, meaning the
- * sheet and the faces `Formulas` writes beside the site, the theme and the
- * utilities the site's stylesheet takes from Tailwind through `@import`, and
- * the glyphs the front page's data holds. A sheet an `@import` reaches names no
- * module, so its package is listed here.
+ * sheet and the faces `Formulas` writes beside the site, the face the talk's
+ * sheet carries, the theme and the utilities the site's stylesheet takes from
+ * Tailwind through `@import`, and the glyphs the front page's data holds. A
+ * sheet an `@import` reaches names no module, so its package is listed here.
  */
-const COPIED = ['@iconify-json/simple-icons', 'katex', 'tailwindcss']
+const COPIED = ['@fontsource/kalam', '@iconify-json/simple-icons', 'katex', 'tailwindcss']
 /**
  * Captures a path's installed package and its name, at the path's last
  * `node_modules`.
@@ -40,8 +40,8 @@ const LINE = /^Copyright (?:\(c\) |\d).*?(?= \S+\.ttf: |$)/gmu
  */
 function carried(folder: string): Carried {
   const { license } = JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8')) as { license: string }
-  const text        = fs.readdirSync(folder).find(name => /^licen[cs]e/iu.test(name))
-  return { copyrights: text ? fs.readFileSync(path.join(folder, text), 'utf8').match(LINE) ?? [] : [], license }
+  const text = fs.readdirSync(folder).find(name => /^licen[cs]e/iu.test(name))
+  return { copyrights: text ? (fs.readFileSync(path.join(folder, text), 'utf8').match(LINE) ?? []) : [], license }
 }
 
 /**
@@ -51,9 +51,13 @@ function carried(folder: string): Carried {
  */
 function shipping(bundle: Rolldown.OutputBundle, modules: Iterable<string>): string[] {
   return [
-    ...Object.values(bundle).flatMap(output => output.type === 'chunk'
-      ? Object.entries(output.modules).filter(([, module]) => module.renderedLength > 0).map(([id]) => id)
-      : output.originalFileNames),
+    ...Object.values(bundle).flatMap(output =>
+      output.type === 'chunk'
+        ? Object.entries(output.modules)
+            .filter(([, module]) => module.renderedLength > 0)
+            .map(([id]) => id)
+        : output.originalFileNames
+    ),
     ...[...modules].filter(isCSSRequest)
   ]
 }
@@ -68,13 +72,20 @@ function shipping(bundle: Rolldown.OutputBundle, modules: Iterable<string>): str
  *   root    : The folder a relative path in `bundle` starts from.
  *   docs    : The folder holding `.vitepress`, whose `node_modules` holds each of `COPIED`.
  */
-export function recorded(bundle: Rolldown.OutputBundle, modules: Iterable<string>, root: string, docs: string): Record<string, Carried> {
+export function recorded(
+  bundle: Rolldown.OutputBundle,
+  modules: Iterable<string>,
+  root: string,
+  docs: string
+): Record<string, Carried> {
   const folders = new Map(COPIED.map(name => [name, path.join(docs, 'node_modules', name)]))
   for (const file of shipping(bundle, modules)) {
     const [held, folder, name] = INSTALLED.exec(file) ?? []
     if (held && folder && name) folders.set(name, path.resolve(root, file.slice(0, held.length - 1)))
   }
-  return Object.fromEntries([...folders].toSorted(([a], [b]) => a.localeCompare(b)).map(([name, folder]) => [name, carried(folder)]))
+  return Object.fromEntries(
+    [...folders].toSorted(([a], [b]) => a.localeCompare(b)).map(([name, folder]) => [name, carried(folder)])
+  )
 }
 
 /**
@@ -88,7 +99,7 @@ export function recorded(bundle: Rolldown.OutputBundle, modules: Iterable<string
  */
 export function bundled(docs: string) {
   const file = path.join(docs, '.vitepress', RENDERED, 'bundled.json')
-  let root   = ''
+  let root = ''
   return {
     name: 'tidemark-bundled',
     configResolved: (config: Pick<ResolvedConfig, 'root'>) => {
@@ -99,7 +110,9 @@ export function bundled(docs: string) {
       const carrying = recorded(bundle, this.getModuleIds(), root, docs)
       if (fs.existsSync(file) && isDeepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')), carrying)) return
       fs.writeFileSync(file, `${JSON.stringify(carrying, null, 2)}\n`)
-      this.error(`The packages the bundle names, with their licenses and copyright lines, differ from ${file}, so the record is rewritten. Run docs:render, commit it, and list each package in src/tidemark/site/citations/tables/licenses.toml.`)
+      this.error(
+        `The packages the bundle names, with their licenses and copyright lines, differ from ${file}, so the record is rewritten. Run docs:render, commit it, and list each package in src/tidemark/site/citations/tables/licenses.toml.`
+      )
     }
   } satisfies Plugin
 }

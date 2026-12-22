@@ -147,6 +147,10 @@ copyrights = [
 embedded   = true
 packages   = ["katex"]
 
+[[licenses."OFL-1.1".holders]]
+copyrights = ["Copyright (c) 2014 Indian Type Foundry (info@indiantypefoundry.com)"]
+packages   = ["@fontsource/kalam"]
+
 [[licenses."OFL-1.1".families]]
 copyright = "Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)"
 family    = "JetBrains Mono"

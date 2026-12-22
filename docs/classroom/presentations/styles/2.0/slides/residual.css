@@ -82,7 +82,19 @@
 
   & .tk-rs-land { fill: color-mix(in srgb, var(--tm-cashmere-deep) 45%, transparent); }
 
-  & .tk-rs-pool { fill: color-mix(in srgb, var(--tm-celadon-text) 40%, transparent); }
+  & .tk-rs-pool {
+    fill         : color-mix(in srgb, var(--tk-celadon) 34%, transparent);
+    stroke       : var(--tk-celadon);
+    stroke-width : 3;
+  }
+
+  & .tk-rs-plumb { stroke-width: 2.5; }
+
+  & .tk-rs-disc { stroke-width: 3; }
+
+  & .tk-rs-disc.tk-rs-thick { stroke-width: 4.5; }
+
+  & .tk-rs-gap { stroke-width: 7; }
 
   & .tk-rs-bench {
     fill         : var(--tm-page);
@@ -97,9 +109,9 @@
   }
 
   & .tk-rs-drop {
-    fill         : var(--tm-raised);
-    stroke       : var(--tm-ink);
-    stroke-width : 3;
+    fill         : var(--tm-ink);
+    stroke       : var(--tm-page);
+    stroke-width : 2.5;
   }
 
   & .tk-rs-shore {
@@ -111,10 +123,12 @@
   }
 
   & .tk-rs-h {
-    fill        : var(--tm-ink);
-    font-family : var(--tm-font-display);
-    font-size   : 28px;
+    color       : var(--tm-page);
+    fill        : var(--tm-page);
+    font-family : var(--vp-font-family-base);
+    font-size   : 26px;
     font-style  : italic;
+    font-weight : 700;
   }
 
   & .tk-rs-mean {
@@ -126,8 +140,9 @@
 
   & .tk-rs-median {
     fill             : none;
-    stroke           : var(--tk-toronto);
+    stroke           : var(--tm-deep);
     stroke-dasharray : 2 7;
+    stroke-linecap   : round;
     stroke-width     : 3;
   }
 

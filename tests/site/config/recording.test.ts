@@ -76,6 +76,18 @@ describe("the recording's tracks", () => {
     expect(css).not.toMatch(/var\(--(?:toronto|toronto-text|apricot|celadon|tm-font-mono)\b/u)
   })
 
+  it('orders the sublayers of `legacy` ahead of every rule in the talk sheet', async () => {
+    const { body } = await requested(`/tidemark/${TALK_SHEET}`)
+    expect(String(body[0])).toContain('@layer legacy {\n@layer theme, base, components, utilities;\n')
+  })
+
+  it("declares the handwriting's 400 weight alone in the talk sheet and sets slide 5's hand in it", async () => {
+    const { body } = await requested(`/tidemark/${TALK_SHEET}`)
+    const css = String(body[0])
+    expect(css.match(/font-family:Kalam;font-weight:\d+/gu)).toStrictEqual(['font-family:Kalam;font-weight:400'])
+    expect(css).toMatch(/\.tk-feedback \.tk-hand\s*\{[^}]*font-family:\s*Kalam/u)
+  })
+
   it('passes on every request for anything but a track', async () => {
     expect(await requested('/tidemark/background/talk')).toStrictEqual({ body: [], header: [] })
   })

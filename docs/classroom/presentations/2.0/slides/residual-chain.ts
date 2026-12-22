@@ -163,7 +163,7 @@ function surface(sc: Scene) {
     pen(
       sc,
       disc(row(k), k === 2 ? 5 : 0),
-      `${k === 1 ? 'tk-rs-quiet-s' : 'tk-rs-ink-s'}${k === 4 ? ' tk-rs-thick' : ''}`,
+      `tk-rs-disc ${k === 1 ? 'tk-rs-quiet-s' : 'tk-rs-ink-s'}${k === 4 ? ' tk-rs-thick' : ''}`,
       group
     )
     return { group, name: sc.text(LENS.cx + DISC.rx + 18, row(k) + 8, words, 'tk-label-ink', {}, group) }
@@ -172,7 +172,7 @@ function surface(sc: Scene) {
   const pool = sc.g({}, surf)
   sc.el('path', { class: 'tk-rs-pool', d: disc(WATER, 0, 124, 16) }, pool)
   sc.text(LENS.cx + 124 + 18, WATER + 8, 'GAUGE', 'tk-label tk-is-celadon', {}, pool)
-  const gapLine = pen(sc, `M${LENS.cx} ${row(4)}V${WATER}`, 'tk-rs-toronto-s tk-rs-bold', surf)
+  const gapLine = pen(sc, `M${LENS.cx} ${row(4)}V${WATER}`, 'tk-rs-toronto-s tk-rs-gap', surf)
   const bead = sc.el('circle', { class: 'tk-rs-bead', cx: LENS.cx, cy: (row(4) + WATER) / 2, r: 9 }, surf)
   return { bead, bench, gapLine, levels, pool, surf }
 }
@@ -202,11 +202,12 @@ function paintSurface(part: ReturnType<typeof surface>, now: number, lift: numbe
 }
 
 /**
- * The plumb line from the lens, the dot that rides it, and the h that hops
- * from the histogram down the ledger.
+ * The plumb line from the lens, drawn under `surf`, the dot that rides it, and
+ * the h that hops from the histogram down the ledger.
  */
-function carrier(sc: Scene, tape: Element) {
-  const plumb = pen(sc, '', 'tk-rs-ink-s', sc.svg)
+function carrier(sc: Scene, surf: Element, tape: Element) {
+  const plumb = pen(sc, '', 'tk-rs-ink-s tk-rs-plumb', sc.svg)
+  surf.before(plumb)
   const ride = sc.el('circle', { class: 'tk-rs-drop', opacity: 0, r: 8 }, sc.svg)
   const drop = sc.g({ opacity: 0 }, tape)
   sc.el('circle', { class: 'tk-rs-drop', r: 17 }, drop)
@@ -271,7 +272,7 @@ export function chain(
 ) {
   const rows = ledger(sc, tape)
   const discs = surface(sc)
-  const hopper = carrier(sc, tape)
+  const hopper = carrier(sc, discs.surf, tape)
   return {
     paint(now: number): void {
       paintLedger(rows, now)
