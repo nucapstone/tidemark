@@ -91,7 +91,7 @@ export function veilOf(
 ): () => void {
   const [x, y, width, height] = panel
   const still = sc.el('image', { height, preserveAspectRatio: 'none', width, x: x - box[0], y: y - box[1] }, ch.world)
-  still.setAttribute('mask', land.getAttribute('mask')!)
+  still.setAttribute('clip-path', land.getAttribute('clip-path')!)
   let drawn = ''
   return () => {
     const color = getComputedStyle(land).fill

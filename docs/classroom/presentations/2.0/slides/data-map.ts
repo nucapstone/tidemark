@@ -22,6 +22,7 @@ import { EASE, run } from './timeline.ts'
  */
 const BOX: Box = [551.6, 191.1, 921.2, 612.9]
 const PANEL: Box = [500, 160, 1100, 740]
+const ASHORE = 816.8 // the stage height the land and its veil end at
 const CYCLE = { passes: 584, swath: 0.9 } as const
 
 /**
@@ -165,8 +166,8 @@ function masked(
 }
 
 /**
- * Fades the map in from the column and the title, and the coast's north edge
- * out, so no side of the panel shows a cut.
+ * Fades the map in from the column and the title and the coast out to the
+ * north, and ends the land at `ASHORE`.
  */
 function fade(sc: Scene, ch: site.Plated, land: Element): void {
   const [x, y] = PANEL
@@ -178,7 +179,13 @@ function fade(sc: Scene, ch: site.Plated, land: Element): void {
     ])
   )
   const local: Box = [x - BOX[0], y - BOX[1], PANEL[2], PANEL[3]]
-  land.setAttribute('mask', masked(ch, sc.id('north'), local, [[0, 20, 0, 159]]))
+  land.setAttribute('mask', masked(ch, sc.id('north'), local, [[0, -10, 0, 80]]))
+  const id = sc.id('ashore')
+  ch.defs.insertAdjacentHTML(
+    'beforeend',
+    `<clipPath id="${id}"><rect x="${fx(x - BOX[0])}" y="${fx(y - BOX[1])}" width="${PANEL[2]}" height="${fx(ASHORE - y)}"/></clipPath>`
+  )
+  land.setAttribute('clip-path', `url(#${id})`)
 }
 
 /**
