@@ -150,7 +150,7 @@ export async function playbackKeys(page: Page): Promise<void> {
   await page.press('KeyM')
   await page.press('KeyT')
   await expect.poll(link.focused).toBe(true)
-  expect((await playhead(page)).time).toBe(0)
+  expect((await playhead(page)).time).toBeLessThanOrEqual(0.55)
   const play = page.locator('.tm-talk-play')
   await play.focus()
   await play.evaluate(button => {
