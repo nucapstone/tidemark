@@ -8,9 +8,10 @@ import * as schemas from '../../stage/schemas.ts'
 import { opacityOf, ramp, uid } from '../../stage/svg.ts'
 import { away, type Reading } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
-import { LOCATOR, SCENE } from '../slides/casebook-data.ts'
+import { LOCATOR, PLACES, SCENE } from '../slides/casebook-data.ts'
 import { fx } from '../slides/motion.ts'
 import { BASE, BIG } from '../slides/next-data.ts'
+import { plotted } from '../slides/targets-coast.ts'
 import * as ledger from '../slides/tried-data.ts'
 import * as frame from './frame.ts'
 
@@ -106,28 +107,44 @@ function missed(parent: Element): SVGGElement {
 }
 
 /**
+ * The part of slide 9's coast the inset shows, as its middle and size on the
+ * stage, found from where the two slides put the westmost and eastmost cases'
+ * gauges. `pins` are the inset's, in the order of `PLACES`.
+ */
+function charted(pins: readonly Element[]): { cx: number; cy: number; h: number; w: number } {
+  const { at } = plotted()
+  const [west, east] = [at(PLACES[3]), at(PLACES[2])]
+  const [p, q] = [pins[3]!, pins[2]!].map(pin => ({ x: Number(pin.getAttribute('cx')), y: Number(pin.getAttribute('cy')) }))
+  const k = Math.hypot(q!.x - p!.x, q!.y - p!.y) / Math.hypot(east[0] - west[0], east[1] - west[1])
+  return {
+    cx: west[0] + (LOCATOR.x + LOCATOR.width / 2 - p!.x) / k,
+    cy: west[1] + (LOCATOR.y + LOCATOR.height / 2 - p!.y) / k,
+    h: LOCATOR.height / k,
+    w: LOCATOR.width / k
+  }
+}
+
+/**
  * The coast closes into the casebook's inset, the count flies to the head of
  * the column, and the four misses leave their labels to stand under it.
  */
 function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
-  const place = from.querySelector('.tk-ys-coast')!
-  const chart = frame.bounds(place.querySelector('.tk-sea')!, outgoing)
+  const pins = [...to.querySelector('rect.tk-card')!.parentElement!.querySelectorAll('circle[r="4"]')]
+  const chart = charted(pins)
   const cover = node('g', {}, layer)
   const cut = uid('inset')
   const clip = node('rect', { rx: 14 }, node('clipPath', { clipPathUnits: 'userSpaceOnUse', id: cut }, cover))
   const map = node('g', {}, node('g', { 'clip-path': `url(#${cut})` }, cover))
-  map.append(inked(place.querySelector(':scope > g')!))
-  const shallows = map.querySelector<SVGElement>('.tk-sea')!
+  map.append(inked(from.querySelector('.tk-tg-coast > g')!))
   const card = node('rect', { fill: 'none', rx: 14, stroke: frame.INK, 'stroke-opacity': 0.2 }, cover)
   for (const [key, value] of Object.entries(LOCATOR)) card.setAttribute(key, String(value))
-  const source = from.querySelector('.tk-is-apricot')!
+  const source = [...from.querySelectorAll('.tk-is-apricot')].findLast(part => part.textContent === '4')!
   const figure = frame.bounds(source, outgoing)
   const look = getComputedStyle(source)
   const size = Number.parseFloat(look.fontSize) || 60
   const count = node('text', { 'dominant-baseline': 'central', 'text-anchor': 'middle', text: '4' }, cover)
   count.style.fontFamily = look.fontFamily
   count.style.fontWeight = look.fontWeight
-  const pins = [...to.querySelector('rect.tk-card')!.parentElement!.querySelectorAll('circle[r="4"]')]
   const cards = [...from.querySelectorAll('.tk-tg-chip')]
     .map(chip => ({ ...frame.bounds(chip, outgoing), chip }))
     .toSorted((a, b) => a.cx - b.cx)
@@ -172,7 +189,6 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
     clip.setAttribute('width', fx(lerp(schemas.W, LOCATOR.width, f)))
     clip.setAttribute('height', fx(lerp(schemas.H, LOCATOR.height, f)))
     card.style.opacity = opacityOf(frame.move(f, 0.3, 0.75))
-    shallows.style.opacity = opacityOf(frame.move(f, 0.3, 0.75))
     const u = frame.move(ms, 250, 2100)
     away(source)
     count.setAttribute('x', fx(lerp(figure.cx, 147, u)))

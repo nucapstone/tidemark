@@ -4,6 +4,7 @@
  * short leader, and each region named beside a sample of its shape.
  */
 import type { Scene } from '../../beats/scene.ts'
+import type { Located } from '../../stage/gauges.ts'
 import { fitOf } from '../../stage/site.ts'
 import { fx, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
@@ -84,15 +85,10 @@ function key(sc: Scene, parent: Element): SVGGElement {
  * point of a place on it.
  */
 function shore(sc: Scene) {
-  const fit = fitOf([...PLATE])
-  const west = fit.at(FRAME.at)
-  const east = fit.at({ latitude: FRAME.at.latitude, longitude: FRAME.at.longitude + 1 })
-  const scale = FRAME.degree / (east[0] - west[0])
-  const dx = FRAME.x - scale * west[0]
-  const dy = FRAME.y - scale * west[1]
+  const { at, dx, dy, fit, scale } = plotted()
   const id = sc.id('coast')
   const names = { clip: `${id}k`, edge: `${id}e`, fade: `${id}f`, shore: `${id}s` }
-  const group = sc.g({ mask: `url(#${id}m)`, opacity: 0 })
+  const group = sc.g({ class: 'tk-tg-coast', mask: `url(#${id}m)`, opacity: 0 })
   group.insertAdjacentHTML(
     'afterbegin',
     `<defs><filter id="${id}b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="12"/></filter><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900"><path d="${CLEAR}" fill="#fff" filter="url(#${id}b)"/></mask>${fit.defined(names, { height: PLATE[3], top: 0 })}</defs>`
@@ -100,13 +96,25 @@ function shore(sc: Scene) {
   const place = sc.g({ transform: `translate(${dx.toFixed(2)} ${dy.toFixed(2)}) scale(${scale.toFixed(4)})` }, group)
   const kept = sc.g({ 'clip-path': `url(#${names.clip})` }, place)
   sc.el('path', { class: 'tk-tg-shore', d: fit.shore, 'vector-effect': 'non-scaling-stroke' }, kept)
-  return {
-    at: (target: Target): [number, number] => {
-      const [x, y] = fit.at(target)
-      return [scale * x + dx, scale * y + dy]
-    },
-    group
+  return { at, group }
+}
+
+/**
+ * The plate's fit, the scale and shift that set it on the stage, and the stage
+ * point they give a place.
+ */
+export function plotted() {
+  const fit = fitOf([...PLATE])
+  const west = fit.at(FRAME.at)
+  const east = fit.at({ latitude: FRAME.at.latitude, longitude: FRAME.at.longitude + 1 })
+  const scale = FRAME.degree / (east[0] - west[0])
+  const dx = FRAME.x - scale * west[0]
+  const dy = FRAME.y - scale * west[1]
+  const at = (place: Located): [number, number] => {
+    const [x, y] = fit.at(place)
+    return [scale * x + dx, scale * y + dy]
   }
+  return { at, dx, dy, fit, scale }
 }
 
 /**

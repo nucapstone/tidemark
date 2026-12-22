@@ -11,6 +11,9 @@ import { FRAME, after, holding } from '../../../../common/harness/mounting.ts'
 import { hearing, tonesOf } from '../../../../common/presentations/audio.ts'
 import { broken, framed, staged, staging, test } from '../../../../common/presentations/stage.ts'
 
+/** The last moment a take draws, since at 1 it clears the veil and draws nothing. */
+const LAST = 1 - 1e-6
+
 /**
  * The player a half second into an incoming transition, or the settled
  * drawing at the same time once the reader holds motion.
@@ -152,8 +155,8 @@ describe('each 2.0 transition', () => {
   test('stands the count over the casebook’s misses and hides the bands it carries', () => {
     const { frame, incoming, outgoing } = stacked(9)
     const veil = veilIn(frame)
-    GAPS[8]!.draw(veil)(1, incoming, outgoing)
-    const count = [...veil.querySelectorAll('text')].find(text => text.textContent === '4')!
+    GAPS[8]!.draw(veil)(LAST, incoming, outgoing)
+    const count = [...veil.querySelectorAll('text[text-anchor="middle"]')].find(text => text.textContent === '4')!
     const bands = [...outgoing.querySelectorAll<SVGElement>('rect.tk-tg-band')]
     expect([
       count.getAttribute('x'),
@@ -165,12 +168,14 @@ describe('each 2.0 transition', () => {
   test('sets the ledger’s dividers a cell apart and leaves the next slide unmoved', () => {
     const { frame, incoming, outgoing } = stacked(10)
     const veil = veilIn(frame)
-    GAPS[9]!.draw(veil)(1, incoming, outgoing)
+    const draw = GAPS[9]!.draw(veil)
+    draw(LAST, incoming, outgoing)
     const rows = [...veil.querySelectorAll('path')]
       .map(path => path.getAttribute('d')!.split('L'))
       .filter(points => points.length === 16)
       .map(points => Number(points[0]!.split(' ')[1]))
     expect(rows).toStrictEqual(Array.from({ length: 26 }, (_, i) => 590 - 10 * i))
+    draw(1, incoming, outgoing)
     expect(incoming.style.transform).toBe('')
   })
 
