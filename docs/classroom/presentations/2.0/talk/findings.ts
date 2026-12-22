@@ -3,7 +3,7 @@
  */
 import { RECORDING as CASES } from '../slides/casebook-said.ts'
 import { CASEBOOK } from '../slides/casebook.ts'
-import { RECORDING as CLOSE } from '../slides/closing-said.ts'
+import { RECORDING as CLOSE, VOICE_END } from '../slides/closing-said.ts'
 import { CLOSING } from '../slides/closing.ts'
 import { RECORDING as PLAN } from '../slides/next-said.ts'
 import { NEXT } from '../slides/next.ts'
@@ -17,5 +17,5 @@ export const FINDINGS = [
   { recording: CASES, rest: 0.9, slide: CASEBOOK, speaker: 'kaylee' },
   { recording: TESTS, slide: TRIED, speaker: 'james' },
   { recording: PLAN, slide: NEXT, speaker: 'emma' },
-  { recording: CLOSE, rest: CLOSE.total - 30.12, slide: CLOSING, speaker: 'james' }
+  { recording: CLOSE, rest: CLOSE.total - VOICE_END, slide: CLOSING, speaker: 'james' }
 ] as const
