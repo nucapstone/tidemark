@@ -8,7 +8,6 @@ import { type Box, clamp, lerp, polygon } from '@tidemark/kit/drawing'
 import type { Scene } from '../../beats/scene.ts'
 import { ACTIVE, type Gauge, IN_GAP } from '../../stage/gauges.ts'
 import * as site from '../../stage/site.ts'
-import { bearing } from '../../stage/svg.ts'
 import { SAID } from './data-said.ts'
 import { TILT, tilter } from './data-tilt.ts'
 import { veilOf } from './data-veil.ts'
@@ -114,10 +113,10 @@ function capsuleOf(sc: Scene, kennebec: readonly Mark[], parent: Element): SVGRe
 
 /**
  * The craft flying the pass in the air, placed along that pass's track at `now`
- * and hidden while none is (`flying` below zero).
+ * with its boom level, and hidden while none is (`flying` below zero).
  */
 function craftOf(sc: Scene, ch: site.Plated, passes: ReturnType<typeof passesOf>) {
-  const craft = site.craft(ch.top, 0.5)
+  const craft = site.craft(ch.top, 0.62)
   const tracks = passes.map(pass => site.endsOf(ch, pass.number))
   return (flying: number, now: number): void => {
     craft.setAttribute('opacity', flying < 0 ? '0' : '1')
@@ -126,7 +125,7 @@ function craftOf(sc: Scene, ch: site.Plated, passes: ReturnType<typeof passesOf>
     const share = run(now, passes[flying]!.start, CYCLE.swath, EASE.line)
     craft.setAttribute(
       'transform',
-      `translate(${fx(BOX[0] + ax + (cx - ax) * share)} ${fx(BOX[1] + ay + (cy - ay) * share)}) rotate(${fx(bearing(cx - ax, cy - ay))})`
+      `translate(${fx(BOX[0] + ax + (cx - ax) * share)} ${fx(BOX[1] + ay + (cy - ay) * share)})`
     )
   }
 }
