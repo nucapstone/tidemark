@@ -54,34 +54,40 @@ const SHOWN = [
 ] as const
 /**
  * The parts of either slide a take has hidden or faded, shown again at the
- * start of every moment and once the take has run.
+ * start of every moment and once the take has run, each faded one with its
+ * own opacity and the one the take wrote over it.
  */
-const HIDDEN = new Set<HTMLElement | SVGElement>()
+const HIDDEN = new Map<HTMLElement | SVGElement, { own: string, written: string } | null>()
 
 /**
  * Clears what every moment draws afresh on `layer`, its own look and every
- * part a take hid.
+ * part a take hid or faded. A part whose slide has written its opacity since
+ * the take did keeps the slide's.
  */
 function bare(layer: HTMLElement): void {
   for (const property of SHOWN) layer.style[property] = ''
-  for (const part of HIDDEN) {
+  for (const [part, fade] of HIDDEN) {
     part.style.visibility = ''
-    part.style.opacity    = ''
+    if (fade && part.style.opacity === fade.written) part.style.opacity = fade.own
+    HIDDEN.set(part, null)
   }
 }
 
 /**
  * Hides `piece`, a part of either slide a take draws in the veil in its place,
- * while the take needs it hidden, or shows it only `part` of the way for a
- * part the slide never fades itself. Every moment starts with each such part
- * shown again, and hiding by visibility leaves a slide's own fades on opacity
- * untouched.
+ * while the take needs it hidden, or shows it only `part` of the way to its own
+ * opacity. Every moment starts with each such part shown again.
  */
 export function away(piece: Element | null | undefined, gone = true, part = 1): void {
   if (!(piece instanceof SVGElement || piece instanceof HTMLElement)) return
-  HIDDEN.add(piece)
+  let fade = HIDDEN.get(piece) ?? null
   piece.style.visibility = gone ? 'hidden' : ''
-  piece.style.opacity    = gone || part >= 1 ? '' : opacityOf(part)
+  if (!gone && part < 1) {
+    const own = fade ? fade.own : piece.style.opacity
+    piece.style.opacity = opacityOf(part * Number(own || 1))
+    fade = { own, written: piece.style.opacity }
+  }
+  HIDDEN.set(piece, fade)
 }
 
 /**

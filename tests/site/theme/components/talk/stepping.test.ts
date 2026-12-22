@@ -53,7 +53,8 @@ describe('a beat step on the player', () => {
       drawn(sc)
       sc.at(STOP.beat, sc.g({ id: 'arriving' }))
     })
-    const easing = { cancel: vi.fn(), currentTime: 0, pause: vi.fn(), transitionProperty: 'opacity' }
+    const still = vi.fn<() => void>()
+    const easing = { cancel: still, currentTime: 0, pause: still, transitionProperty: 'opacity' }
     vi.spyOn(Element.prototype, 'getAnimations').mockReturnValue([easing as unknown as Animation])
     const host = framed()
     const view = stage(host)

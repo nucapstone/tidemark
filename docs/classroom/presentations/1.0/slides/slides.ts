@@ -1,7 +1,7 @@
 /**
  * The 1.0 talk's slides in order, each with its speaker.
  */
-import type { Talk } from '../../deck/deck.ts'
+import type { Talk } from '../../deck/talk.ts'
 import { CLOSING }   from './closing.ts'
 import { FINDINGS }  from './findings.ts'
 import { NEXT }      from './next.ts'

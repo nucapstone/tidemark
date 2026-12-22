@@ -29,13 +29,15 @@ export interface Take {
 
 /**
  * Takes a transition down, however far it ran. The take draws its last moment,
- * which shows again every part it hid, and each style the run or the take set
- * on either layer comes off.
+ * which clears its own look from both layers and shows again every part it hid,
+ * and the clip and stacking order the change set come off, leaving each style a
+ * slide set on its layer.
  */
 export function settle(draw: Moment, incoming: HTMLElement, outgoing: HTMLElement): void {
   draw(1, incoming, outgoing)
-  incoming.removeAttribute('style')
-  outgoing.removeAttribute('style')
+  incoming.style.clipPath = ''
+  incoming.style.zIndex = ''
+  outgoing.style.zIndex = ''
 }
 
 /**

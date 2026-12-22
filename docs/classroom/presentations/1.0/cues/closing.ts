@@ -7,7 +7,7 @@
  * with a pale tint and sheen, a low slow swell, a soft heave, and letters that
  * sag and slip away.
  */
-import type { Cue } from '../../deck/deck.ts'
+import type { Cue } from '../../deck/talk.ts'
 import * as sound   from '../../sound/sound.ts'
 import { Flood }    from './flood.ts'
 

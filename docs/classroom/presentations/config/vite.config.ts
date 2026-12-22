@@ -13,7 +13,7 @@ import { type Plugin, defineConfig, runnerImport } from 'vite'
 import { components, layered, stylesheets } from '../../../.vitepress/lib/config/plugins.ts'
 import { projectFacts } from '../../../.vitepress/lib/shared/site/manifest.ts'
 import * as paths from '../../../.vitepress/lib/shared/site/paths.ts'
-import type { Talk } from '../deck/deck.ts'
+import type { Talk } from '../deck/talk.ts'
 
 /**
  * The sheet a talk's utilities are built from, which builds on the site's.

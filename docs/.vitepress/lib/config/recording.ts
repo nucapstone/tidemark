@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { type Plugin, type ViteDevServer, runnerImport } from 'vite'
 
-import type { Talk } from '../../../classroom/presentations/deck/deck.ts'
+import type { Talk } from '../../../classroom/presentations/deck/talk.ts'
 import { projectFacts } from '../shared/site/manifest.ts'
 import { docsDir } from '../shared/site/paths.ts'
 import { RECORDING } from '../shared/talk/recorded.ts'

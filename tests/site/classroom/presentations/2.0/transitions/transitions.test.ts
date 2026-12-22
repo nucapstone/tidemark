@@ -6,11 +6,10 @@ import { stage } from '../../../../../../docs/.vitepress/theme/components/talk/s
 import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { SOUNDS } from '../../../../../../docs/classroom/presentations/2.0/talk/sounds.ts'
 import { GAPS } from '../../../../../../docs/classroom/presentations/2.0/transitions/transitions.ts'
-import * as loop from '../../../../../../docs/classroom/presentations/beats/loop.ts'
 import { run, veilIn } from '../../../../../../docs/classroom/presentations/transition/transition.ts'
 import { FRAME, after, holding } from '../../../../common/harness/mounting.ts'
 import { hearing, tonesOf } from '../../../../common/presentations/audio.ts'
-import { broken, framed, staged, staging, test } from '../../../../common/presentations/stage.ts'
+import { broken, framed, staged, staging, still, test } from '../../../../common/presentations/stage.ts'
 
 /**
  * The player a half second into an incoming transition, or the settled
@@ -194,19 +193,20 @@ describe('each 2.0 transition', () => {
       hearing({ sounds: SOUNDS })
       const { frame, incoming, outgoing, scenes } = stacked(gap)
       // The slides' own frames pulse their parts, so they stop before the styles are read.
-      scenes.forEach(scene => loop.drop(scene))
-      const styles = () =>
-        [incoming, outgoing].flatMap(layer =>
-          [layer, ...layer.querySelectorAll('*')].map(part => part.getAttribute('style') ?? '')
-        )
-      const before = styles()
+      still(scenes)
+      const parts = [...frame.querySelectorAll<HTMLElement | SVGElement>('.tk-layer, .tk-layer *')]
+      const before = parts.map(part => part.style.cssText)
+      const changed = () =>
+        parts
+          .map((part, k) => [part.getAttribute('class'), before[k], part.style.cssText])
+          .filter(([, was, is]) => was !== is)
       const stop = new AbortController()
       const running = run(frame, outgoing, incoming, take, stop.signal)
       await after(take.duration * 0.6)
-      expect(styles()).not.toStrictEqual(before)
+      expect(changed()).not.toStrictEqual([])
       stop.abort()
       await running
-      expect(styles()).toStrictEqual(before)
+      expect(changed()).toStrictEqual([])
     }
   )
 

@@ -1,7 +1,8 @@
 import { onTestFinished, vi }    from 'vitest'
 import { setupVitestCanvasMock } from 'vitest-canvas-mock'
 
-import { Scene, type Slide }       from '../../../../docs/classroom/presentations/beats/scene.ts'
+import * as loop                   from '../../../../docs/classroom/presentations/beats/loop.ts'
+import { Scene, type Slide }from '../../../../docs/classroom/presentations/beats/scene.ts'
 import { define }                  from '../../../../docs/classroom/presentations/stage/defs.ts'
 import { H, W }                    from '../../../../docs/classroom/presentations/stage/schemas.ts'
 import { numbers }                 from '../../../../docs/classroom/presentations/transition/geometry.ts'
@@ -149,6 +150,12 @@ export function staged(slide: Slide, parent: Element = document.body): Scene {
   onTestFinished(() => { scene.dispose() })
   return scene
 }
+
+/**
+ * Takes `scenes` off the page's frame loop, so their own frames write nothing
+ * more.
+ */
+export const still = (scenes: readonly Scene[]): void => { scenes.forEach(loop.drop) }
 
 /**
  * Sets the page out as a browser would for a talk drawn on it: every face
