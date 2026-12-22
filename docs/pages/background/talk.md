@@ -18,7 +18,7 @@ Select an underlined phrase to highlight its matching fact, or select a fact to 
 | `←` / `→` | Step to the previous or next beat, or pan a zoomed slide on phones |
 | `[` / `]` | Jump to the previous or next slide |
 | `1`–`9` | Jump directly to a beat within the current slide |
-| `TAB` → `←` / `→` / `↑` / `↓` | Focus the playhead and seek by 1 second (hold `SHIFT` for 0.1 seconds) |
+| `TAB` →<br>`←` / `→` / `↑` / `↓` | Focus the playhead and seek by 1 second (hold `SHIFT` for 0.1 seconds) |
 | `PGUP` / `PGDN` | Seek forward or backward by 10 seconds when the playhead is focused |
 | `HOME` / `END` | Jump to the start or end of the recording when the playhead is focused |
 

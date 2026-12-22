@@ -146,6 +146,14 @@ function factDot(kind: SemanticKind): VNode {
   )
 }
 
+/**
+ * Joins each figure to the word after it, and a range or a count to its other
+ * end, so a value wraps only between figures.
+ */
+function unbroken(value: string): string {
+  return value.replace(/\d\S* (?:(?:of|–) )?/gu, figure => figure.replaceAll(' ', '\u00a0'))
+}
+
 function factChip(fact: FactChip, links: Links): VNode {
   return (
     <button
@@ -166,7 +174,7 @@ function factChip(fact: FactChip, links: Links): VNode {
     >
       {factDot(fact.kind)}
       <span class='tm-talk-fkey'>{fact.label}</span>
-      <span class='tm-talk-fval'>{fact.value}</span>
+      <span class='tm-talk-fval'>{unbroken(fact.value)}</span>
     </button>
   )
 }

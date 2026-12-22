@@ -391,7 +391,7 @@
 .tm-talk-scale {
   display               : grid;
   grid-template-columns : minmax(0, 1fr);
-  margin-inline         : var(--tm-space-12);
+  margin-inline         : var(--tm-space-14);
   gap                   : var(--tm-space-4);
 }
 
@@ -680,7 +680,7 @@
   left          : 0;
   transform     : translateX(calc(-100% * var(--tm-a)));
   display       : inline-flex;
-  align-items   : baseline;
+  align-items   : center;
   gap           : var(--tm-space-6);
   padding       : var(--tm-space-4) var(--tm-space-8);
   border        : var(--tm-stroke-1) solid var(--tm-rule);
@@ -724,7 +724,7 @@
   top           : 50%;
   transform     : translateY(-50%);
   display       : inline-flex;
-  align-items   : baseline;
+  align-items   : center;
   gap           : var(--tm-space-6);
   padding       : var(--tm-space-4) var(--tm-space-8);
   border        : var(--tm-stroke-1) solid var(--tm-rule);
@@ -816,10 +816,17 @@
 }
 
 .tm-talk-linked {
+  display     : flex;
+  align-items : center;
+  gap         : var(--tm-space-6);
+  margin-left : auto;
+}
+
+.tm-talk-linked-tag {
   display        : flex;
   align-items    : center;
   gap            : var(--tm-space-6);
-  margin-left    : auto;
+  height         : var(--tm-space-26);
   padding-inline : var(--tm-space-8);
   border         : var(--tm-stroke-1) solid color-mix(in srgb, var(--tm-fk) var(--tm-share-45), var(--tm-rule));
   border-radius  : var(--tm-radius-pill);
@@ -832,10 +839,6 @@
   color          : var(--tm-fk);
 }
 
-.tm-talk-linked button {
-  min-height : var(--tm-space-24);
-}
-
 @media (width < 48rem) {
   .tm-talk-stage-head:has(.tm-talk-linked) .tm-talk-counter {
     display : none;
@@ -843,6 +846,10 @@
 
   .tm-talk-linked {
     margin-left : 0;
+  }
+
+  .tm-talk-stage-head .tm-talk-mono {
+    letter-spacing : var(--tm-tracking-0\.04);
   }
 }
 
@@ -993,7 +1000,7 @@
   display       : flex;
   align-items   : center;
   gap           : var(--tm-space-6);
-  padding       : var(--tm-space-6) var(--tm-space-2);
+  padding       : var(--tm-space-6);
   border-bottom : var(--tm-space-1) solid color-mix(in srgb, var(--tm-fk) var(--tm-share-26), var(--tm-rule));
   background    : transparent;
   text-align    : left;
@@ -1052,6 +1059,7 @@
   line-height : var(--tm-leading-1\.3);
   color       : var(--tm-ink);
   min-width   : 0;
+  text-wrap   : balance;
 }
 
 @media (48rem <= width < 80rem) {
@@ -1091,7 +1099,7 @@
     padding-top       : var(--tm-space-22);
   }
 
-  .tm-talk-facts:has(:nth-child(3)) {
+  .tm-talk-facts:has(> :nth-child(3)) {
     grid-template-columns : minmax(0, 42fr) minmax(0, 28fr) minmax(0, 30fr);
   }
 
@@ -1245,8 +1253,19 @@
   }
 
   .tm-talk-foot-actions {
-    margin-left : auto;
+    flex-basis : 100%;
   }
+
+  .tm-talk-steps {
+    margin-right : auto;
+  }
+}
+
+.tm-talk-steps-sep {
+  width         : var(--tm-space-2);
+  height        : var(--tm-space-2);
+  border-radius : var(--tm-radius-pill);
+  background    : var(--tm-quiet);
 }
 
 .tm-talk .tm-talk-step:not(:disabled) {
@@ -1376,4 +1395,57 @@
 
 .tm-talk-tbeat[aria-current] .tm-talk-twords {
   color : var(--tm-ink);
+}
+
+.Layout:has(.tm-talk) .vp-doc table td:first-child {
+  white-space : nowrap;
+}
+
+/* Each chip's text box ends at its cap height and its baseline. */
+@supports (text-box: trim-both cap alphabetic) {
+  .tm-talk-fkey,
+  .tm-talk-fval,
+  .tm-talk-linked span,
+  :is(.tm-talk-tbtn, .tm-talk-zbtn, .tm-talk-step, .tm-talk-index-step, .tm-talk-time) > span,
+  .tm-talk-ttip-tc,
+  .tm-talk-ttip-name,
+  .Layout:has(.tm-talk) .vp-doc table code {
+    text-box : trim-both cap alphabetic;
+  }
+
+  .Layout:has(.tm-talk) .vp-doc table code {
+    display     : inline-block;
+    padding     : var(--tm-space-5) var(--tm-space-6);
+    line-height : var(--tm-leading-1);
+  }
+
+  .tm-talk .tm-talk-fact {
+    padding-block : var(--tm-space-10);
+  }
+
+  .tm-talk-ttip,
+  .tm-talk-vtip {
+    padding-block : var(--tm-space-8);
+  }
+
+  @media (width >= 80rem) {
+    .tm-talk .tm-talk-fact {
+      padding-block : var(--tm-space-8);
+    }
+  }
+}
+
+/* Without `text-box`, each line box centers its capitals this far low. */
+@supports not (text-box: trim-both cap alphabetic) {
+  .tm-talk-fkey,
+  .tm-talk-linked span:not(.tm-talk-fdot, .tm-talk-linked-tag) {
+    position : relative;
+    top      : -0.07em;
+  }
+
+  .tm-talk-fval,
+  .tm-talk-ttip-tc {
+    position : relative;
+    top      : -0.12em;
+  }
 }
