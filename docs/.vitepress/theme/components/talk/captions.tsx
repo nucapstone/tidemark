@@ -170,8 +170,14 @@ function factChip(fact: FactChip, links: Links, when: string): VNode {
       aria-pressed={links.selected === fact}
       class={['tm-talk-fact', `tm-talk-fk-${fact.kind}`, links.active === fact && 'tm-talk-fact-on']}
       key={fact.label}
+      onBlur={() => {
+        links.preview()
+      }}
       onClick={event => {
         links.toggle(fact, event)
+      }}
+      onFocus={() => {
+        links.preview(fact)
       }}
       onMouseenter={() => {
         links.preview(fact)

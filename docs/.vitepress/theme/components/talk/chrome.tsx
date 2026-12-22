@@ -1,6 +1,18 @@
 import type { Collapsible } from '@tidemark/kit/controls'
+import * as svg from '@tidemark/kit/drawing'
+import { useEventListener, useMediaQuery, useMutationObserver, useResizeObserver } from '@vueuse/core'
 import { withBase } from 'vitepress'
-import { type Ref, type VNode, mergeProps, shallowRef, watch } from 'vue'
+import {
+  type PropType,
+  type Ref,
+  type VNode,
+  computed,
+  defineComponent,
+  mergeProps,
+  ref,
+  shallowRef,
+  watch
+} from 'vue'
 
 import { FOLDER, TRACKS } from '../../../lib/shared/talk/tracks.ts'
 import { BeatCaption, type LinkedFact, cueOf } from './captions.tsx'
@@ -14,6 +26,101 @@ export { TranscriptSheet } from './transcript.tsx'
 
 /** The most beats on any slide, so the stepper keeps one width on every slide. */
 const MOST_BEATS = Math.max(...CHAPTERS.map(each => each.beats.length))
+
+/** How the slide names the row each fact stands on. */
+const FACT_ROWS: Readonly<Record<string, string>> = {
+  '12 NOAA · constant offset': 'FAN',
+  'Caught datum steps': 'RAY',
+  'Fan et al. · U.S. East Coast': 'FAN',
+  'Hay et al. · Australia': 'HAY',
+  'Ray et al. · altimetry': 'RAY',
+  'Set gauge level from orbit': 'OURS',
+  '~1 cm avg · 3.3 cm spread': 'HAY'
+}
+
+/** Where a row ends on the slide, and the two corridors a leader turns in, as shares of its width. */
+const ACROSS = { end: 610 / 640, inner: 620 / 640, outer: 633 / 640 }
+
+/** How far a leader of two on one row ends from the row's middle, as a share of the slide's height. */
+const APART = 7 / 360
+
+/** How far past the page's content the two corridors run where the cards sit under the slide. */
+const GUTTER = { inner: 5, outer: 10 }
+
+interface Leader {
+  readonly d: string
+  readonly ends: readonly (readonly [number, number])[]
+  readonly kind: string
+  readonly label: string
+}
+
+/**
+ * A leader from each card in `host` to the row its fact names on the slide
+ * there: across from the card, up or down a corridor, and along to the row.
+ * Where the cards sit under the slide the corridor runs beside the page's
+ * content, clear of the cards and words between.
+ */
+function leadersIn(host: HTMLElement, facts: ReturnType<typeof cueOf>['facts'], under: boolean): Leader[] {
+  const slide = host.querySelector('.tm-talk-frame')?.getBoundingClientRect()
+  if (!slide?.width) return []
+  const names = [...host.querySelectorAll('.tm-talk-frame .tk-entry-who')]
+  const cards = [...host.querySelectorAll('.tm-talk-facts > .tm-talk-card')]
+  const box = host.getBoundingClientRect()
+  const at = (value: number): number => Number(svg.fixed(value, 1))
+  return facts.flatMap((fact, index) => {
+    const row = FACT_ROWS[fact.value]
+    const name = names.find(each => row && each.textContent.trim().toUpperCase().startsWith(row))
+    const card = cards[index]?.getBoundingClientRect()
+    if (!name || !card) return []
+    const line = name.getBoundingClientRect()
+    const shared = facts.filter(each => FACT_ROWS[each.value] === row).length > 1
+    const outer = shared && index === (under ? 1 : 0)
+    const lane = outer ? 'outer' : 'inner'
+    const offset = shared ? (outer ? -APART : APART) * slide.height : 0
+    const start = [at((under ? card.right : card.left) - box.left), at(card.top + card.height / 2 - box.top)] as const
+    const turn = at(under ? box.width + GUTTER[lane] : slide.left - box.left + slide.width * ACROSS[lane])
+    const end = [
+      at(slide.left - box.left + slide.width * ACROSS.end),
+      at(line.top + line.height / 2 - box.top + offset)
+    ] as const
+    const d = `M${start[0]} ${start[1]}H${turn}V${end[1]}H${end[0]}`
+    return [{ d, ends: [start, end], kind: fact.kind, label: fact.label }]
+  })
+}
+
+/** Dotted leaders from the beat's fact cards to their rows on the slide. */
+export const FactLeaders = defineComponent({
+  name: 'FactLeaders',
+  props: { playback: { required: true, type: Object as PropType<Playback> } },
+  setup({ playback }) {
+    const drawing = ref<SVGSVGElement>()
+    const host = computed(() => drawing.value?.parentElement)
+    const under = useMediaQuery('(width < 80rem)')
+    const leaders = shallowRef<readonly Leader[]>([])
+    const facts = computed(() => cueOf(CHAPTERS[playback.shown.value.slide]!, playback.shown.value.beat).facts)
+    const measure = (): void => {
+      const next = host.value ? leadersIn(host.value, facts.value, under.value) : []
+      if (JSON.stringify(next) !== JSON.stringify(leaders.value)) leaders.value = next
+    }
+    // The slide draws outside this component, so its rows are read again after each change it makes.
+    useMutationObserver(host, measure, { attributes: true, characterData: true, childList: true, subtree: true })
+    useResizeObserver(host, measure)
+    useEventListener(host, ['animationend', 'transitionend'], measure)
+    watch([facts, under], measure, { flush: 'post' })
+    return (): VNode => (
+      <svg aria-hidden='true' class='tm-talk-leaders' ref={drawing}>
+        {leaders.value.map(each => (
+          <g class={['tm-talk-leader', `tm-talk-fk-${each.kind}`]} key={each.label}>
+            <path d={each.d} />
+            {each.ends.map(([x, y]) => (
+              <circle cx={x} cy={y} key={`${x} ${y}`} r='2.5' />
+            ))}
+          </g>
+        ))}
+      </svg>
+    )
+  }
+})
 
 /** Moves across beats and slide boundaries via `playback.go`. */
 export function stepBeat(playback: Playback, delta: -1 | 1): void {

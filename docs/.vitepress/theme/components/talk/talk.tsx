@@ -5,6 +5,7 @@ import { type Ref, type VNode, defineComponent, onMounted, ref, useId, watch } f
 import { linked } from '../../../lib/shared/site/sheets.ts'
 import { TALK_SHEET } from '../../../lib/shared/talk/tracks.ts'
 import {
+  FactLeaders,
   IconZoom,
   TranscriptSheet,
   audioElement,
@@ -200,6 +201,7 @@ export const RecordedTalk = defineComponent({
                 {captionFoot(playback, selected)}
               </div>
               {controlRow(playback, <VoiceTracks playback={playback} scrubbing={scrubbing} />, narrow.value ? null : tools, more)}
+              <FactLeaders playback={playback} />
             </div>
             {morePanel(playback, narrow.value ? tools : null, more)}
             {transcript(playback, fold, open.value, sheetRef, toggle)}

@@ -129,6 +129,7 @@
 }
 
 .tm-talk-instrument {
+  position              : relative;
   display               : grid;
   grid-template-columns : minmax(0, 1fr);
   grid-template-areas   : 'slide' 'row' 'words';
@@ -139,6 +140,38 @@
 .tm-talk-slide {
   grid-area : slide;
   min-width : 0;
+}
+
+/* A dotted leader runs from each fact card to its row on the slide, solid while the card is pointed at. */
+.tm-talk-leaders {
+  position       : absolute;
+  inset          : 0;
+  z-index        : 1;
+  width          : 100%;
+  height         : 100%;
+  overflow       : visible;
+  fill           : none;
+  pointer-events : none;
+}
+
+.tm-talk-leader path {
+  stroke           : color-mix(in srgb, var(--tm-fk) var(--tm-share-70), var(--tm-rule));
+  stroke-width     : var(--tm-stroke-1\.5);
+  stroke-dasharray : 1.5 2.5;
+}
+
+.tm-talk-leader circle {
+  fill : var(--tm-fk);
+}
+
+.tm-talk-instrument:has(.tm-talk-card:nth-child(1):is(:hover, :focus-within), .tm-talk-card:nth-child(1) .tm-talk-fact-on) .tm-talk-leader:nth-child(1) path,
+.tm-talk-instrument:has(.tm-talk-card:nth-child(2):is(:hover, :focus-within), .tm-talk-card:nth-child(2) .tm-talk-fact-on) .tm-talk-leader:nth-child(2) path {
+  stroke           : var(--tm-fk);
+  stroke-dasharray : none;
+}
+
+.tm-talk-instrument:has(.tm-talk-zoomed) .tm-talk-leaders {
+  display : none;
 }
 
 .tm-talk-words {

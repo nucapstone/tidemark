@@ -124,6 +124,40 @@ describe('annotated captions and transcript', () => {
     expect(play).not.toHaveBeenCalled()
   })
 
+  test('lights a fact and its phrase while its card holds focus', async () => {
+    const talk = await mounted(RECORDING.slides[6]![2])
+    const fact = talk.findAll('.tm-talk-fact')[1]!
+    await fact.trigger('focus')
+    expect(fact.classes()).toContain('tm-talk-fact-on')
+    expect(talk.find('.tm-talk-highlight').exists()).toBe(true)
+    await fact.trigger('blur')
+    expect(fact.classes()).not.toContain('tm-talk-fact-on')
+  })
+
+  test('runs a leader from each card to the row the slide names for its fact', async () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.matches('.tm-talk-frame')) return new DOMRect(0, 0, 640, 360)
+      if (this.matches('.tk-entry-who')) return new DOMRect(380, 90, 100, 10)
+      if (this.matches('.tm-talk-card')) return new DOMRect(0, this.previousElementSibling ? 500 : 400, 640, 20)
+      return new DOMRect(0, 0, 640, 600)
+    })
+    const talk = await mounted(RECORDING.slides[3]![1])
+    const row = document.createElement('span')
+    row.className = 'tk-entry-who'
+    row.textContent = 'HAY ET AL. · 2025'
+    talk.get('.tm-talk-frame').element.append(row)
+    await vi.waitFor(() => {
+      expect(talk.findAll('.tm-talk-leader path').map(path => path.attributes('d'))).toEqual([
+        'M640 410H645V102H610',
+        'M640 510H650V88H610'
+      ])
+    })
+    await talk.get('.tm-talk-index-step').trigger('click')
+    await vi.waitFor(() => {
+      expect(talk.find('.tm-talk-leader').exists()).toBe(false)
+    })
+  })
+
   test('links a phrase to the matching fact without seeking or selecting its neighbor', async () => {
     const talk = await mounted(RECORDING.slides[6]![2])
     const phrase = talk.findAll('.tm-talk-tok').find(node => node.text() === "geoid's height")!
