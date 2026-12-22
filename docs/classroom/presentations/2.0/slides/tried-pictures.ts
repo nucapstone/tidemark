@@ -14,6 +14,13 @@ import { alpha, drawn, fx, keyed, place, popped } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
 const { map, x0, x1 } = COL
+/**
+ * The locator's land under its shore line, in each scheme's own tint of them.
+ */
+const LAND =
+  'fill:light-dark(color-mix(in oklab,var(--tm-toronto-pale) 22%,var(--tm-ground-lift)),' +
+  'color-mix(in oklab,var(--tm-toronto) 16%,var(--tm-dark-lift)));' +
+  'stroke:light-dark(var(--tm-cashmere-ink),var(--tm-cashmere));stroke-linejoin:round;stroke-width:1.1'
 const OPEN = ROWS[2]!.mid - 4
 const LEVEL = ROWS[1]!.mid - 4
 const VIEW = [
@@ -81,14 +88,21 @@ export function leveling(sc: Scene, parent: Element) {
  * a ring settling about it.
  */
 export function pinned(sc: Scene, parent: Element, r: Row, at: number) {
-  const [x, y, width, height] = [map - 8, r.mid - 58, 192, 112]
+  const tile = { height: 112, rx: 8, width: 192, x: map - 8, y: r.mid - 58 }
+  const top = r.mid - 52
+  const fit = site.fitOf([map, top, 176, 100], VIEW, 0)
   const group = sc.g({}, parent)
   const clip = sc.el('clipPath', { id: sc.id('loc-' + r.key) }, sc.defs)
-  sc.el('rect', { height, rx: 8, width, x, y }, clip)
-  const ch = site.plate(sc, [x, y, width, height], 0, VIEW)
-  ch.group.setAttribute('clip-path', `url(#${clip.id})`)
-  group.append(ch.group)
-  const [px, py] = ch.P(gauges.BY_STATION.get(r.station!)!)
+  sc.el('rect', tile, clip)
+  const chart = sc.g({ 'clip-path': `url(#${clip.id})` }, group)
+  sc.el('rect', { ...tile, style: `fill:${mix(8, 'var(--tk-toronto)')}` }, chart)
+  sc.el(
+    'path',
+    { d: fit.shore, style: LAND, transform: `translate(${map} ${top})`, 'vector-effect': 'non-scaling-stroke' },
+    chart
+  )
+  const [left, down] = fit.at(gauges.BY_STATION.get(r.station!)!)
+  const [px, py] = [map + left, top + down]
   const ring = sc.el(
     'circle',
     { cx: fx(px), cy: fx(py), fill: 'none', r: 9, stroke: 'var(--tk-toronto)', 'stroke-width': 3 },
@@ -97,7 +111,7 @@ export function pinned(sc: Scene, parent: Element, r: Row, at: number) {
   const pin = sc.el('circle', { cx: fx(px), cy: fx(py), r: 6, style: 'fill:var(--tk-toronto)' }, group)
   return {
     paint(now: number): void {
-      alpha(ch.group, run(now, at - 0.3, 0.5))
+      alpha(chart, run(now, at - 0.3, 0.5))
       popped(pin, run(now, at, 0.4), 0, px, py)
       const k = 2.6 - 1.6 * run(now, at + 0.12, 0.9, EASE.spring)
       ring.setAttribute(
