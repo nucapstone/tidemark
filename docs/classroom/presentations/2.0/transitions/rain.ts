@@ -29,28 +29,55 @@ const drift = (k: number): number => {
  * horizontal axis before the slide's running count takes over.
  */
 export function rain({ from, incoming, layer, outgoing, to }: Reading): Moment {
-  const vapor = [...from.querySelectorAll('circle.tk-rs-dot:not(.tk-rs-left)')]
-    .map(el => Object.assign(frame.bounds(el, outgoing), { el }))
-    .toSorted((a, b) => a.cy - b.cy)
+  const passes = [...from.querySelectorAll('circle.tk-rs-dot:not(.tk-rs-left)')]
+    .map(el => Object.assign(frame.bounds(el, outgoing), { el, fill: getComputedStyle(el).fill }))
   const drops = [...to.querySelectorAll('circle.tk-ys-fill[cx]')].filter(el => Number(el.getAttribute('r')) === RADIUS)
-  const draw = vapor.map(({ cx, cy, el, w }, i) => {
+  const width = passes[0]!.w
+  const stacked = new Map<number, number>()
+  const column = passes
+    .toSorted((a, b) => a.cx - b.cx)
+    .map(pass => {
+      const x = Math.round(pass.cx / width) * width
+      const level = stacked.get(x) ?? 0
+      stacked.set(x, level + 1)
+      return { ...pass, x, y: pass.cy - level * width }
+    })
+  const low = Math.max(...column.map(d => d.y))
+  const tall = Math.max(1, low - Math.min(...column.map(d => d.y)))
+  const vapor = column
+    .map((d, k) => ({ ...d, k, rank: 0.7 * (1 - (low - d.y) / tall) + 0.3 * drift(k) }))
+    .toSorted((a, b) => a.rank - b.rank)
+  const draw = vapor.map(({ el, fill, k, w, x, y }, i) => {
     const end = frame.bounds(drops[i]!, incoming)
     const note = NOTES[Math.floor((i * NOTES.length) / vapor.length)]!
     const off = note - 600 * 0.897
     const hit = 1100 + (450 * i) / vapor.length
-    const dx = 32 * (drift(i) - 0.5)
-    const ball = node('circle', { fill: frame.BLUE }, layer)
+    const ball = node('circle', { fill: fill }, layer)
+    const drop = node('ellipse', { fill: fill }, layer)
+    const ring = node('ellipse', { fill: 'none', stroke: fill, 'stroke-width': 1.2 }, layer)
     return (ms: number): void => {
-      const lift = frame.move(ms, off, off + 600)
-      const fall = frame.move(ms, hit - 420, hit)
+      const f = clamp((ms - off) / 600)
+      const lift = f * f * (3 - 2 * f)
+      const early = lerp(0, 0.75, 1 - (1 - clamp((ms - 121) / 300)) ** 3)
+      const bright = early + (1 - early) * clamp((ms - (note - 120)) / 120)
+      const share = clamp((ms - (hit - 420)) / 420)
+      const fall = share * share * (3 - 2 * share)
+      const splash = clamp((ms - hit) / 200)
+      const spread = 1 - (1 - splash) ** 3
       away(el)
-      if (ms < hit - 420) {
-        frame.dot(ball, cx + dx * lift, cy - 150 * lift, (w / 2) * (1 - 0.65 * lift))
-        ball.style.opacity = opacityOf(frame.move(ms, 121, 421) * (1 - lift))
-      } else {
-        frame.dot(ball, end.cx, lerp(236, end.cy, fall), end.w / 2)
-        ball.style.opacity = opacityOf(Math.min(fall * 4, 1 - frame.move(ms, 1550, 1600)))
-      }
+      frame.dot(ball, x + (16 * drift(k + 400) - 8) * lift, y - (150 + 120 * drift(k + 1200)) * lift,
+        (w / 2) * (1 - 0.65 * lift))
+      ball.style.opacity = opacityOf(ms <= note ? bright : 1 - frame.move(ms, note, note + 160))
+      drop.setAttribute('cx', fx(end.cx))
+      drop.setAttribute('cy', fx(lerp(236, end.cy, fall)))
+      drop.setAttribute('rx', ((end.w / 2) * lerp(0.75, 1, fall)).toFixed(2))
+      drop.setAttribute('ry', ((end.w / 2) * lerp(1.9, 1, fall)).toFixed(2))
+      drop.style.opacity = opacityOf(Math.min(share * 4, 1 - frame.move(ms, 1550, 1600)))
+      ring.setAttribute('cx', fx(end.cx))
+      ring.setAttribute('cy', fx(end.cy + end.w * 0.3))
+      ring.setAttribute('rx', ((end.w / 2) * (1 + 3.2 * spread)).toFixed(2))
+      ring.setAttribute('ry', ((end.w / 2) * (0.4 + 0.9 * spread)).toFixed(2))
+      ring.style.opacity = opacityOf(splash > 0 && splash < 1 ? 0.7 * (1 - splash) : 0)
     }
   })
   return (ms, next, last) => {
