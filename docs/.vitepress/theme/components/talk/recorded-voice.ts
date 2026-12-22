@@ -10,21 +10,28 @@ interface Player extends HTMLAudioElement {
   mozCaptureStream?: () => MediaStream
 }
 
+/** Samples per second of a decoded copy, holding ten minutes in about 20 MB. */
+const DECODED_RATE = 8000
+
+/** Each player's recording, decoded once. */
+const decoded = new WeakMap<HTMLAudioElement, Promise<Float32Array>>()
+
 /**
- * Reads the previous 2048 samples of the recording. As in the original talk,
- * the level spans −50 to −10 dBFS and the brightness follows the difference
- * power relative to the signal power, scaled to 4 kHz.
+ * Reads the previous 2048 samples of the recording at 48 kHz, or the same span
+ * at another rate. As in the original talk, the level spans −50 to −10 dBFS and
+ * the brightness follows the difference power relative to the signal power,
+ * scaled to 4 kHz.
  */
-function measured(analyser: AnalyserNode): Voice {
-  const samples = new Float32Array(analyser.fftSize)
-  const scale = analyser.context.sampleRate / (2 * Math.PI * 4000)
+function measured(fill: (samples: Float32Array<ArrayBuffer>) => void, sampleRate: number, size: number): Voice {
+  const samples = new Float32Array(size)
+  const scale = sampleRate / (2 * Math.PI * 4000)
   return {
     bright: 0.5,
     level: 0,
     pitch: 0.5,
 
     read() {
-      analyser.getFloatTimeDomainData(samples)
+      fill(samples)
       let power = 0
       let difference = 0
       for (let k = 0; k < samples.length; k++) {
@@ -38,74 +45,50 @@ function measured(analyser: AnalyserNode): Voice {
   }
 }
 
-/** The player's sound routed through one context, which an element allows once. */
-const routes = new WeakMap<
-  HTMLAudioElement,
-  { analyser: AnalyserNode; context: AudioContext; source: MediaElementAudioSourceNode; voice: Voice }
->()
-
-/** Release the permanent speaker route only when its media element leaves the page. */
-export function disposeRecordedVoice(audio: HTMLAudioElement): void {
-  const route = routes.get(audio)
-  if (!route) return
-  routes.delete(audio)
-  route.source.disconnect()
-  void route.context.close()
+/** Fetches `source` and decodes its one channel at the decoding rate. */
+async function decode(source: string): Promise<Float32Array> {
+  const response = await fetch(source)
+  const context = new OfflineAudioContext(1, 1, DECODED_RATE)
+  const buffer = await context.decodeAudioData(await response.arrayBuffer())
+  return buffer.getChannelData(0)
 }
 
 /**
- * Reads the recording through the player's own route to the speakers, for a
- * browser that cannot copy the player's stream. Closing disconnects the
- * analyser while leaving the audio route standing, since the element cannot
- * take another, and each resume wakes a suspended context so Safari does not
- * silence the native player.
+ * Reads a decoded copy of the player's file at its playhead, for a browser that
+ * cannot copy the player's stream. The player keeps its own output, since
+ * WebKit hands Web Audio only silence for a WebM element and ignores the mute
+ * of an element routed through it.
  */
-function routedVoice(audio: Player): { close: () => void; voice: Voice } | undefined {
-  let created: AudioContext | undefined
-  try {
-    let route = routes.get(audio)
-    if (!route) {
-      const context = new AudioContext()
-      created = context
-      const analyser = new AnalyserNode(context, { fftSize: 2048 })
-      const source = context.createMediaElementSource(audio)
-      source.connect(context.destination)
-      route = { analyser, context, source, voice: measured(analyser) }
-      routes.set(audio, route)
-      created = undefined
-    }
-    const { analyser, context, source, voice } = route
-    if (context.state === 'suspended') void context.resume()
-    source.connect(analyser)
-    return {
-      close: () => {
-        source.disconnect(analyser)
-      },
-      voice
-    }
-  } catch {
-    void created?.close()
-    return undefined
+function decodedVoice(audio: HTMLAudioElement): { close: () => void; voice: Voice } | undefined {
+  const source = audio.currentSrc
+  if (!source) return undefined
+  let copy = decoded.get(audio)
+  if (!copy) {
+    copy = decode(source)
+    decoded.set(audio, copy)
   }
+  let recording: Float32Array | undefined
+  void copy.then(
+    samples => {
+      recording = samples
+    },
+    () => decoded.delete(audio)
+  )
+  const fill = (samples: Float32Array): void => {
+    const from = Math.round(audio.currentTime * DECODED_RATE) - samples.length
+    for (let k = 0; k < samples.length; k++) samples[k] = recording?.[from + k] ?? 0
+  }
+  return { close: () => {}, voice: measured(fill, DECODED_RATE, Math.round((DECODED_RATE * 2048) / 48_000)) }
 }
 
 /**
- * Builds the player's route inside the press that starts playback, where the
- * browser cannot copy the player's stream. A player routed through a context
- * that never left the suspended state makes no sound.
- */
-export function primeVoice(audio: Player): void {
-  if (!(audio.captureStream ?? audio.mozCaptureStream)) routedVoice(audio)?.close()
-}
-
-/**
- * Reads only the recording, with no connection to the microphone. A browser
- * with neither capture nor a route still plays the native audio and shows the
- * portrait.
+ * Reads only the recording, with no connection to the microphone. The player
+ * sounds through its own element in every browser, and a browser with neither
+ * capture nor a decoder shows the portrait at rest.
  */
 export function recordedVoice(audio: Player): { close: () => void; voice: Voice } | undefined {
   const capture = audio.captureStream ?? audio.mozCaptureStream
-  if (!capture) return routedVoice(audio)
+  if (!capture) return decodedVoice(audio)
   let stream: MediaStream | undefined
   let context: AudioContext | undefined
   let stopWaiting: (() => void) | undefined
@@ -136,7 +119,10 @@ export function recordedVoice(audio: Player): { close: () => void; voice: Voice 
         copy.removeEventListener('addtrack', added)
       }
     }
-    return { close, voice: measured(analyser) }
+    const fill = (samples: Float32Array<ArrayBuffer>): void => {
+      analyser.getFloatTimeDomainData(samples)
+    }
+    return { close, voice: measured(fill, analyser.context.sampleRate, analyser.fftSize) }
   } catch {
     close()
     return undefined

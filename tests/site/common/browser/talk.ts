@@ -75,6 +75,23 @@ export const played = (page: Page) =>
     return { duration: audio.duration, src: audio.currentSrc }
   })
 
+/**
+ * A first Play press on a loaded page lands past the silent opening at once, and
+ * drops its waiting state as the sound moves.
+ */
+export async function firstPress(page: Page): Promise<void> {
+  const audio = page.locator('audio')
+  await audio.evaluate(player => {
+    ;(player as HTMLAudioElement).muted = true
+  })
+  await expect.poll(() => audio.evaluate(player => (player as HTMLAudioElement).preload)).toBe('auto')
+  const play = page.locator('.tm-talk-play')
+  await play.click()
+  expect((await playhead(page)).time).toBeGreaterThanOrEqual(0.55)
+  await expect.poll(async () => (await playhead(page)).time).toBeGreaterThan(0.6)
+  await expect.poll(() => play.attribute('aria-busy')).toBe('false')
+}
+
 export async function seekKey(
   page: Page,
   key: Parameters<Page['press']>[0],

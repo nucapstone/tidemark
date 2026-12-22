@@ -87,23 +87,6 @@ describe('the portrait when the page changes', () => {
     badge.place(12, 598, false, player)
     expect(opacity()).toBe('1')
   })
-
-  test('closes the WebKit route on disposal even after a pause detached the analyser', () => {
-    const { badge, sound } = speaking()
-    const audio = document.createElement('audio')
-    Object.defineProperty(audio, 'captureStream', { value: undefined })
-    // The analyser mock only generates samples for copied streams. Exercise
-    // the media-element route during the introduction before the first word.
-    badge.place(0, 0, true, audio)
-    const close = vi.spyOn(sound.contexts.at(-1)!, 'close')
-    badge.place(0, 1, false, audio)
-    expect(close).not.toHaveBeenCalled()
-    badge.place(0, 1, true, audio)
-    badge.place(0, 2, false, audio)
-    badge.dispose()
-    expect(sound.contexts).toHaveLength(1)
-    expect(close).toHaveBeenCalledOnce()
-  })
 })
 
 describe('the recording’s voice', () => {
@@ -124,34 +107,73 @@ describe('the recording’s voice', () => {
     expect(sound.stream.tracks[0]!.stop).toHaveBeenCalledTimes(1)
   })
 
-  test('reads only the copied track, or shows the portrait without it when capture is unavailable', () => {
+  test('reads only the copied track, and shows the portrait without it when capture fails', () => {
     const { player, sound } = speaking()
     sound.stream.level = 0.4
     const copy = recordedVoice(player)!
     copy.voice.read()
     expect(copy.voice.level).toBeGreaterThan(0)
     copy.close()
-    const unsupported = document.createElement('audio')
-    Object.defineProperty(unsupported, 'captureStream', { value: undefined })
-    const first = recordedVoice(unsupported)!
-    const routed = sound.contexts.at(-1)!
-    const resume = vi.spyOn(routed, 'resume')
-    Object.defineProperty(routed, 'state', { configurable: true, value: 'suspended' })
-    first.close()
-    const second = recordedVoice(unsupported)!
-    second.close()
-    expect(resume).toHaveBeenCalledOnce()
-    expect(second.voice).toBe(first.voice)
-    expect(sound.nodes(routed, 'MediaElementAudioSourceNode')).toHaveLength(1)
-    expect(
-      recordedVoice(
-        Object.assign(player, {
-          captureStream: () => {
-            throw new Error('Unavailable')
-          }
-        })
-      )
-    ).toBeUndefined()
+    player.captureStream.mockImplementation(() => {
+      throw new Error('Unavailable')
+    })
+    expect(recordedVoice(player)).toBeUndefined()
     expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * A player that cannot be copied, over a recording silent for one second and
+ * then loud, with the fetch and decoder the page would use.
+ */
+function uncopied(source = '/talk.webm') {
+  const samples = Float32Array.from({ length: 16_000 }, (_, k) => (k < 8000 ? 0 : k % 2 ? 0.3 : -0.3))
+  const fetched = vi.fn<typeof fetch>(async () => new Response(new ArrayBuffer(8)))
+  vi.stubGlobal('fetch', fetched)
+  vi.stubGlobal(
+    'OfflineAudioContext',
+    class {
+      decodeAudioData = async () => ({ getChannelData: () => samples })
+    }
+  )
+  const audio = Object.defineProperties(document.createElement('audio'), {
+    captureStream: { value: undefined },
+    currentSrc: { value: source },
+    currentTime: { value: 0.5, writable: true }
+  })
+  return { audio, fetched }
+}
+
+describe('the voice of a player that cannot be copied', () => {
+  test('reads a decoded copy at the playhead, decoding it once and leaving the player’s output alone', async () => {
+    const { sound } = speaking()
+    const { audio, fetched } = uncopied()
+    const first = recordedVoice(audio)!
+    first.close()
+    const second = recordedVoice(audio)!
+    audio.currentTime = 1.5
+    await vi.waitFor(() => {
+      second.voice.read()
+      expect(second.voice.level).toBeGreaterThan(0)
+    })
+    second.close()
+    expect(fetched).toHaveBeenCalledExactlyOnceWith('/talk.webm')
+    expect(sound.contexts).toHaveLength(0)
+  })
+
+  test('rests where the file cannot be fetched and tries again on the next play', async () => {
+    const { audio, fetched } = uncopied()
+    fetched.mockRejectedValue(new TypeError('offline'))
+    const first = recordedVoice(audio)!
+    first.voice.read()
+    expect(first.voice.level).toBe(0)
+    await vi.waitFor(() => {
+      recordedVoice(audio)
+      expect(fetched).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  test('has no voice before the player has chosen its source', () => {
+    expect(recordedVoice(uncopied('').audio)).toBeUndefined()
   })
 })

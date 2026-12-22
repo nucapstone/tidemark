@@ -43,12 +43,17 @@ export interface Playback {
   toggleMute: () => void
   /** Starts or pauses full playback of the recording. */
   togglePlay: () => void
+  /** Whether the recording was asked to play and is not yet sounding. */
+  waiting: Ref<boolean>
 }
 
 interface Clip {
   end: number
   start: number
 }
+
+/** The second a first press starts from, past the digital silence opening the master. */
+const FIRST_SOUND = 0.55
 
 /**
  * The native clock can skip the gap between slides at double speed. Set
@@ -140,7 +145,8 @@ function transport(
   muted: Ref<boolean>,
   stepped: Ref<Stop | undefined>,
   move: (seconds: number) => void,
-  seek: (seconds: number) => void
+  seek: (seconds: number) => void,
+  open: () => void
 ) {
   const pause = (): void => {
     const player = audio.value
@@ -161,6 +167,7 @@ function transport(
     }
     if (currentTime.value >= RECORDING.duration - 0.5) move(0)
     else if (stepped.value) move(RECORDING.slides[stepped.value.slide]![stepped.value.beat]!)
+    else open()
     startPlayback()
   }
   const toggleMute = (): void => {
@@ -191,10 +198,12 @@ function position(
   readTime: () => void
 ) {
   let previewing = false
+  let chosen = false
   // Move the actual playhead once before play() can start and update the figure
   // before the browser's next timeupdate, without a second reactive seek.
   const move = (seconds: number): void => {
     const clamped = svg.clamp(seconds, 0, RECORDING.duration)
+    chosen = true
     stepped.value = undefined
     if (audio.value) audio.value.currentTime = clamped
     currentTime.value = clamped
@@ -202,6 +211,10 @@ function position(
   const opened = (): void => {
     const held = heldIn(location.hash)
     if (!previewing && held !== undefined) move(Math.min(held, RECORDING.duration))
+  }
+  // A reader who has picked no moment, not even zero, starts where the sound does.
+  const open = (): void => {
+    if (!chosen && !audio.value?.currentTime) move(FIRST_SOUND)
   }
   const written = (): void => {
     const hash = addressOf(currentTime.value)
@@ -230,7 +243,7 @@ function position(
     previewing = true
     move(seconds)
   }
-  return { move, previewSeek, seek }
+  return { move, open, previewSeek, seek }
 }
 
 /**
@@ -241,17 +254,17 @@ function position(
  * and each pause writes its moment into the address.
  */
 export function usePlayback(audio: Ref<HTMLAudioElement | undefined>): Playback {
-  const { currentTime, error, muted, playing, readTime, startPlayback } = followAudio(audio)
+  const { currentTime, error, muted, playing, readTime, startPlayback, waiting } = followAudio(audio)
   const stepped = ref<Stop>()
   const at = computed(() => stopAt(RECORDING.slides, currentTime.value))
   const shown = computed(() => (playing.value ? at.value : (stepped.value ?? at.value)))
-  const { move, previewSeek, seek } = position(audio, stepped, currentTime, readTime)
+  const { move, open, previewSeek, seek } = position(audio, stepped, currentTime, readTime)
   watch(playing, active => {
     if (active) stepped.value = undefined
   })
   return {
     ...oneSlide(audio, shown, seek, startPlayback, error),
-    ...transport(audio, currentTime, startPlayback, muted, stepped, move, seek),
+    ...transport(audio, currentTime, startPlayback, muted, stepped, move, seek, open),
     error,
     muted,
     playing,
@@ -263,6 +276,7 @@ export function usePlayback(audio: Ref<HTMLAudioElement | undefined>): Playback 
       stepped.value = STOPS[svg.clamp(indexOfStop(shown.value) + by, 0, STOPS.length - 1)]
     },
     stepped: computed(() => !playing.value && !!stepped.value),
-    time: currentTime
+    time: currentTime,
+    waiting
   }
 }
