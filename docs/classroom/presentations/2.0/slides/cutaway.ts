@@ -8,7 +8,9 @@
 import { CURVE, clamp, lerp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { bezier } from '../../transition/geometry.ts'
+import { bezier }    from '../../transition/geometry.ts'
+import { RECORDING } from './measurement-said.ts'
+import { clock }     from './timeline.ts'
 
 /**
  * A length the slide dimensions: the gauge's distance, SWOT's height, or the
@@ -48,12 +50,24 @@ export const HEAD = { length: 16, tick: 11, width: 5.5 } as const
  * The span a beat's clock is read over, past every motion on the slide.
  */
 const MINUTE = 60
+/**
+ * The seconds reached on the slide's recording.
+ */
+const spoken = clock(RECORDING)
 
 /**
- * Seconds since `beat` began, and before it begins, earlier than any motion.
+ * Seconds since `beat` began, and before it begins, earlier than any motion,
+ * save on the recorded talk's clock, which counts down to the next beat while
+ * the one before it plays, so a motion can start ahead of its beat. A beat at
+ * rest stands at its end, which leads into nothing.
  */
-export const since = (s: Scene, beat: number): number =>
-  s.beat < beat ? -Infinity : s.p(beat, MINUTE, 0, share => share) * MINUTE
+export function since(s: Scene, beat: number): number {
+  if (s.beat >= beat) return s.p(beat, MINUTE, 0, share => share) * MINUTE
+  if (s.beat !== beat - 1) return -Infinity
+  const now = spoken(s)
+  const left = now - RECORDING.starts[beat]!
+  return left < 0 && Math.abs(s.seconds() - now) < 1e-3 ? left : -Infinity
+}
 
 /**
  * The site's glide at a share `u` of the way, its Bézier solved for the share
