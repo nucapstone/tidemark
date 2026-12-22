@@ -19,19 +19,31 @@ pytestmark = mark.reads(
 )
 
 
-def test_a_replay_seeds_again_once_its_folder_is_moved(
+@mark.parametrize(
+    "marker, receipt, step",
+    [
+        param("built", "repo/docs/.vitepress/dist/index.html", "build", id="build"),
+        param("checked", "checks.json", "check", id="check"),
+        param("seeded", "seed/seeded.json", "seed", id="seed")
+    ]
+)
+def test_a_step_runs_again_wherever_its_clone_lost_the_last_run(
+    marker       : str,
     monkeypatch  : MonkeyPatch,
     pytestconfig : Config,
+    receipt      : str,
+    step         : str,
     tmp_path     : Path
 ):
     """
-    Asserts that the seed step, under the project's task settings, runs
-    again for a replay folder put back with the same inputs after a move.
+    Asserts that each step, under the project's task settings, runs again
+    for the same inputs once the replay folder or its clone is made again or
+    a run fails partway, and is skipped otherwise.
     """
     root   = pytestconfig.rootpath
     header = [
         line for line in (
-            root / ".mise/tasks/site/replay/seed.py"
+            root / f".mise/tasks/site/replay/{step}.py"
         ).read_text(encoding="utf-8").splitlines()
         if line.startswith("# MISE")
     ]
@@ -39,14 +51,17 @@ def test_a_replay_seeds_again_once_its_folder_is_moved(
         (root / ".mise/config.toml").read_text(encoding="utf-8")
     )["settings"]["task"]["source_freshness_hash_contents"]
     folder = tmp_path / ".cache/replay"
-    task   = tmp_path / ".mise/tasks/seed"
+    task   = tmp_path / ".mise/tasks/step"
     task.parent.mkdir(parents=True)
     task.write_text(
         "\n".join(
             [
                 "#!/usr/bin/env bash",
                 *header,
-                "mkdir -p seed", "touch seed/seeded.json", "echo >> ../../seeds"
+                f"mkdir -p $(dirname {receipt})",
+                f"touch {receipt}",
+                "echo >> ../../runs", "[ $STATUS = 0 ] || exit $STATUS",
+                f"touch repo/.cache/{marker}"
             ]
         ),
         encoding = "utf-8"
@@ -64,14 +79,25 @@ def test_a_replay_seeds_again_once_its_folder_is_moved(
         monkeypatch.setenv(name, str(value))
     monkeypatch.delenv("REPLAYED", raising=False)
 
-    for moved in ("first", "second"):
-        (folder / "repo").mkdir(parents=True)
+    ran = []
+    for lost, status in (
+        (None, 0),
+        (folder, 0),
+        (folder, 1),
+        (None, 0),
+        (folder / "repo", 0),
+        (None, 0)
+    ):
+        if lost:
+            lost.rename(tmp_path / f"lost-{len(ran)}")
+        (folder / "repo/.cache").mkdir(exist_ok=True, parents=True)
         (folder / "options.json").write_text("{}", encoding="utf-8")
         (folder / "repo/pyproject.toml").write_text("", encoding="utf-8")
-        run(["mise", "run", "seed"], check=True, cwd=tmp_path)
-        folder.rename(tmp_path / ".cache" / moved)
+        monkeypatch.setenv("STATUS", str(status))
+        assert run(["mise", "run", "step"], cwd=tmp_path).returncode == status
+        ran.append((tmp_path / "runs").read_text(encoding="utf-8").count("\n"))
 
-    assert (tmp_path / "seeds").read_text(encoding="utf-8").count("\n") == 2
+    assert ran == [1, 2, 3, 4, 5, 5]
 
 
 def test_the_build_step_reruns_for_a_change_to_any_file_the_site_reads(
