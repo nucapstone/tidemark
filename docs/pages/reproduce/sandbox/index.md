@@ -83,7 +83,7 @@ Each site rebuilt from its tag matched the corresponding `site.tar` byte for byt
 | 1.4.0   |                665 |                   0 |
 | 1.5.0   |                691 |                   0 |
 
-The 1.3.0 site uses the tables shipped with the tag, and the measurement and comparison checks rebuild those tables from the gauge readings. The release assets hold three Hohonu series revised after the tag pinned them, at the same cutoff times, so the 1.3.0 snapshot holds the pinned readings in their place. The following SHA-256 prefixes identify both versions. The Reproduce overview does not offer to replay this release, because Linux and macOS treat some of its observations differently, [nine of them](#reading-the-checks) in the passes its tables use, and no replay of it from an empty directory has passed on both.
+The 1.3.0 site uses the tables shipped with the tag, and the measurement and comparison checks rebuild those tables from the gauge readings. A replay of 1.3.0 from an empty directory passes every check on macOS, where both rebuilt tables match exactly, and on Linux, where they agree once the [documented exception](#reading-the-checks) is applied. The release assets hold three Hohonu series revised after the tag pinned them, at the same cutoff times, so the 1.3.0 snapshot holds the pinned readings in their place. The following SHA-256 prefixes identify both versions.
 
 | **Hohonu Gauge** | **Pinned** | **Release Asset** |
 |---|---|---|
