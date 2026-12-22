@@ -5,7 +5,7 @@ batches all 24 `Samples.restaged` comparisons in memory, verifies
 staged packs, `NOTICE.md`, `site.tar`, and first-class non-pack media
 (`talk-*.webm`) listed in `manifest.json` and `licenses.toml`, executes
 `tidemark replay --from <staging> --check`, and caches `ProofRecord` keyed
-by `head^{tree}`.
+by `head^{tree}` and the digest of `site.tar`.
 """
 
 from collections.abc import Callable, Collection
@@ -29,6 +29,7 @@ from tidemark.tooling.release.hub       import ReleaseShell
 from tidemark.tooling.release.preflight import is_media_asset
 from tidemark.tooling.release.state     import ReleaseManifest
 from tidemark.tooling.repo.replays      import Check
+from tidemark.tooling.repo.verification import Verification
 
 SAMPLED_PARTS = 8
 """
@@ -196,7 +197,7 @@ class ProofRecord(
 ):
     """
     Cached passing proof keyed by `CoveredTree` (`head^{tree}`, snapshot
-    digest, and lockfiles).
+    digest, and lockfiles) and the digest of `site.tar`.
     """
 
     checks: tuple[Check, ...]
@@ -212,6 +213,11 @@ class ProofRecord(
     ended: AwareDatetime
     """
     UTC timestamp when this proof finished.
+    """
+
+    site_sha256: str
+    """
+    SHA-256 digest of the `site.tar` the staged replay compared.
     """
 
     replay_passed: bool = True
@@ -308,7 +314,9 @@ def prove_in_process(
     `Temperature`, computing `Findings` and `Schedule` on the same shared
     empty-Hamilton graph, running `data:catalog -- --check` and `docs:render
     -- --check`, and batching all 24 `Samples.restaged` comparisons in
-    memory.
+    memory. The comparison and measurement tables pass within the numerical
+    limits a replay reads, and the schedule tables only where they match
+    exactly.
 
     Returns:
         `(checks, restaged_failed, drawn_keys)`.
@@ -344,41 +352,22 @@ def prove_in_process(
                 )
             )
         else:
-            overrides     = ComparedTables.overridden(graph, recorded, update=True)
-            compare_drift = [
-                *Comparison.shipped().drift(
-                    Comparison.computed(
-                        graph,
-                        recorded,
-                        overrides = overrides,
-                        update    = False
-                    )
-                ),
-                *Tides.shipped().drift(
-                    Tides.computed(graph, recorded, overrides=overrides, update=False)
-                ),
-                *Accuracy.shipped().drift(
-                    Accuracy.computed(
-                        graph,
-                        recorded,
-                        overrides = overrides,
-                        update    = False
-                    )
-                ),
-                *Temperature.shipped().drift(
-                    Temperature.computed(
-                        graph,
-                        recorded,
-                        overrides = overrides,
-                        update    = False
-                    )
-                )
-            ]
+            overrides = ComparedTables.overridden(graph, recorded, update=True)
             checks.append(
-                Check(
-                    command = "tidemark compare --check (unified)",
-                    lines   = compare_drift,
-                    passed  = not compare_drift
+                Check.verified(
+                    "tidemark compare --check (unified)",
+                    [
+                        (
+                            tables.shipped(),
+                            tables.computed(
+                                graph,
+                                recorded,
+                                overrides = overrides,
+                                update    = False
+                            )
+                        )
+                        for tables in (Comparison, Tides, Accuracy, Temperature)
+                    ]
                 )
             )
 
@@ -414,12 +403,10 @@ def prove_in_process(
             else:
                 live_findings = Findings.computed(graph, None, update=False)
 
-            measure_drift = Findings.shipped().drift(live_findings)
             checks.append(
-                Check(
-                    command = "tidemark measure --check (unified)",
-                    lines   = measure_drift,
-                    passed  = not measure_drift
+                Check.verified(
+                    "tidemark measure --check (unified)",
+                    [(Findings.shipped(), live_findings)]
                 )
             )
 
@@ -461,9 +448,13 @@ def prove_in_process(
             schedule_drift = Schedule.shipped().drift(live_schedule)
             checks.append(
                 Check(
-                    command = "tidemark schedule --check (unified)",
-                    lines   = schedule_drift,
-                    passed  = not schedule_drift
+                    command      = "tidemark schedule --check (unified)",
+                    lines        = schedule_drift,
+                    passed       = not schedule_drift,
+                    verification = Verification(
+                        exact_exit = 1,
+                        verdict    = "failed"
+                    ) if schedule_drift else None
                 )
             )
 
@@ -616,8 +607,10 @@ def prove(
     Runs or reuses the unified release proof keyed by `head^{tree}`.
 
     1. Verifies `manifest.json`, `licenses.toml`, staged anchor assets, and
-       OCI pack blobs (`verify_staging_manifest`).
-    2. Checks `proof_path` for a cached `ProofRecord` matching `CoveredTree`.
+       OCI pack blobs (`verify_staging_manifest`), where an error ends the
+       proof beside whatever checks are already computed or saved.
+    2. Checks `proof_path` for a cached `ProofRecord` matching `CoveredTree`
+       and the manifest's `site.tar` digest.
     3. Uses `in_process_result` (when overlapped concurrently with GHCR push
        and `🌊 Pages` `build`) or executes `prove_in_process` (single
        empty-Hamilton `ComparedTables.overridden` + batched in-memory 24-part
@@ -638,16 +631,30 @@ def prove(
         snapshot  = snapshot,
         staging   = staging
     )
+    site_sha256 = next(
+        (asset.sha256 for asset in manifest.assets if asset.role == "site"),
+        ""
+    )
+    proof  = ProofRecord.read(proof_path)
+    cached = (
+        proof
+        if proof
+        and not covered.differing(proof.covered)
+        and proof.site_sha256 == site_sha256
+        else None
+    )
     if manifest_errors:
         return ProveResult(
-            checks = (),
+            checks = (
+                cached.checks
+                if cached
+                else tuple(in_process_result[0] if in_process_result else ())
+            ),
             errors = tuple(manifest_errors),
             passed = False
         )
 
-    if (cached := ProofRecord.read(proof_path)) is not None and not covered.differing(
-        cached.covered
-    ):
+    if cached:
         return ProveResult(
             checks = cached.checks,
             passed = True,
@@ -684,7 +691,8 @@ def prove(
             covered         = covered,
             ended           = now or datetime.now(UTC),
             replay_passed   = replay_check.passed,
-            restaged_failed = ()
+            restaged_failed = (),
+            site_sha256     = site_sha256
         ).write(proof_path)
 
     return ProveResult(

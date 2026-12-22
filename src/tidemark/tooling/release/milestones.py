@@ -1,9 +1,9 @@
 """
 Drafts and lints milestone release descriptions (`Tidings`, `Description`),
 validates successor versions, updates static `releases.json`, and executes
-idempotent post-publish milestone rollover: batched GraphQL issue/PR moves,
-closing the released milestone, recording `pages_run_id`, and bumping `main`
-to the next version without double-dispatching on retry.
+idempotent post-publish milestone rollover: recording `pages_run_id`,
+batched GraphQL issue/PR moves, bumping `main` to the next version, and
+closing the released milestone without double-dispatching on retry.
 """
 
 from collections.abc   import Callable, Sequence
@@ -13,7 +13,7 @@ from markdown_it       import MarkdownIt
 from packaging.version import Version
 from pathlib           import Path
 from pydantic          import BaseModel
-from re                import Pattern, compile
+from re                import Pattern, compile, sub
 from subprocess        import CalledProcessError
 from textwrap          import indent
 from tomllib           import TOMLDecodeError, loads as parse_toml
@@ -120,6 +120,13 @@ class Description(
         return self.themes > max(self.bounds)
 
     @property
+    def rewritten(self) -> bool:
+        """
+        Whether the file no longer holds the text read from it.
+        """
+        return self.read(self.path, self.told).text != self.text
+
+    @property
     def themes(self) -> int:
         """
         Counts top-level list items under `Tidings.header`.
@@ -191,6 +198,24 @@ class Description(
             told = told
         )
 
+    @staticmethod
+    def retitle(path: Path, title: str):
+        """
+        Renames to `title` the release the drafted first line of `path`
+        names, where the file exists and opens on that line.
+        """
+        if not path.is_file():
+            return
+        held    = path.read_bytes()
+        renamed = sub(
+            rb"\AThe \d+(\.\d+)+ release of \*Tidemark\*\.",
+            Tidings.opener.format(title).encode(),
+            held
+        )
+        if renamed != held:
+            with Store.replacing(path) as partial:
+                partial.write_bytes(renamed)
+
 
 class Tidings(
     BaseModel,
@@ -211,6 +236,11 @@ class Tidings(
     numbered: ClassVar[Pattern[str]] = compile(r"\[\d+\]\s*")
     """
     Leading issue number prefix stripped from pull request titles.
+    """
+
+    opener: ClassVar[str] = "The {} release of *Tidemark*."
+    """
+    First line of a drafted description, naming its release.
     """
 
     untold: ClassVar[tuple[str, ...]] = ("🦞 Fixes", "⛵ Tooling")
@@ -256,7 +286,7 @@ class Tidings(
         ]
         return "\n\n".join(
             [
-                f"The {title} release of *Tidemark*.",
+                self.opener.format(title),
                 *([self.header, "\n".join(bullets)] if bullets else [])
             ]
         ) + "\n"
@@ -365,11 +395,13 @@ def rollover_milestones(
     1. Records `pages_run_id` without double-dispatching `🌊 Pages`.
     2. Opens or reuses the successor milestone (`next_milestone`).
     3. Batches open issue & PR moves via GraphQL, skipping already-moved items.
-    4. Closes the released milestone with `closing_text`.
-    5. Updates `releases.json` and bumps the repository to the next
+    4. Updates `releases.json` and bumps the repository to the next
        version on a branch (`release/bump-<version>`) with a pull request
        against protected `main`, reusing remote `origin/main` or an open
        bump PR on retries.
+    5. Closes the released milestone with `closing_text`, last, so that a
+       retry after any earlier failure still reads it as the earliest open
+       milestone.
     """
     def _save(progress: RolloverState) -> RolloverState:
 
@@ -418,11 +450,6 @@ def rollover_milestones(
                 update = {"moved_items": tuple(sorted(already_moved.union(moved)))}
             )
         )
-
-    # Close released milestone.
-    if not updated.milestone_closed:
-        hub.close_milestone(released.number, description=closing_text)
-        updated = _save(updated.model_copy(update={"milestone_closed": True}))
 
     target = Milestone(description=None, number=next_number, title=successor).version
     branch = f"release/bump-{target}"
@@ -487,12 +514,11 @@ def rollover_milestones(
                         tag         = released.version,
                         total_bytes = total_bytes
                     )
-                    if read_pyproject_version(checkout) != target:
-                        shell.run(
-                            ["uv", "version", target, "--no-locked", "--no-sync"],
-                            check = True,
-                            cwd   = checkout
-                        )
+                    shell.run(
+                        ["uv", "version", target, "--no-locked", "--no-sync"],
+                        check = True,
+                        cwd   = checkout
+                    )
                     if shell.git("status", "--porcelain", cwd=checkout):
                         shell.git(
                             "add",
@@ -540,6 +566,11 @@ def rollover_milestones(
                     }
                 )
             )
+
+    # Close released milestone.
+    if not updated.milestone_closed:
+        hub.close_milestone(released.number, description=closing_text)
+        updated = _save(updated.model_copy(update={"milestone_closed": True}))
 
     return updated
 

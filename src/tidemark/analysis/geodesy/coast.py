@@ -280,15 +280,19 @@ class Segments(BaseModel, extra="forbid", frozen=True):
             (box.south + box.north) / 2,
             (box.west + box.east) / 2
         ).vectors[0]
-        east      = unit(cross([0.0, 0.0, 1.0], center))
-        plane     = column_stack([east, cross(center, east)])
-        midpoints = unit(starts + ends)
+        east  = unit(cross([0.0, 0.0, 1.0], center))
+        plane = column_stack([east, cross(center, east)])
+        # (a + b) × (b - a) gives twice a × b without subtracting nearly
+        # equal products when the ends of a short piece almost coincide.
+        bisectors = starts + ends
+        chords    = ends - starts
+        midpoints = unit(bisectors)
 
         return cls(
             ends      = ends,
-            half      = float(angle(ends - starts).max(initial=0) / 2),
+            half      = float(angle(chords).max(initial=0) / 2),
             midpoints = midpoints,
-            normals   = unit(cross(starts, ends)),
+            normals   = unit(cross(bisectors, chords)),
             plane     = plane,
             starts    = starts,
             # Unbalanced and uncompacted, the tree measured 1.7 times faster.

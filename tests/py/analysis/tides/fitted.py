@@ -38,6 +38,25 @@ def tides() -> Tides:
     return Tides.shipped()
 
 
+def test_drift_pairs_each_gap_by_length_when_trial_counts_coincide(tides: Tides):
+    """
+    Pins that two gap lengths with the same trial counts pair by length, in
+    reverse order too, so a drift names only the error that moved.
+    """
+    gaps = (
+        tides.gaps.head(2)
+             .with_columns(col("anchors").first(), col("trials").first())
+    )
+    live = gaps.reverse().with_columns(rmsd=col("rmsd") + 0.125)
+
+    assert tides.model_copy(update={"gaps": gaps}).drift(
+        tides.model_copy(update={"gaps": live})
+    ) == [
+        "gaps holds 2 rows in the package and 2 in a rebuild, the two sharing 0",
+        "  2 rows moved, rmsd by up to 0.125"
+    ]
+
+
 @mark.parametrize(
     ("hours", "said"),
     [

@@ -10,12 +10,16 @@ from collections.abc import Callable, Collection
 from datetime        import UTC, datetime
 from hashlib         import sha256
 from pathlib         import Path
+from requests        import HTTPError
 from shutil          import copyfile
 from time            import sleep
 from typing          import Literal
 
-from tidemark.site.citations.licenses  import Licensing
-from tidemark.sources.storage.oci      import Access, OciLayout, OciPuller, SnapshotManifest, link_or_copy
+from tidemark.site.citations.licenses    import Licensing
+from tidemark.sources.storage.exceptions import Unseeded
+from tidemark.sources.storage.oci        import (
+    Access, DataPins, OciLayout, OciPuller, SnapshotManifest, link_or_copy
+)
 from tidemark.sources.storage.releases import Release
 from tidemark.sources.storage.store    import Fingerprint
 from tidemark.tooling.release.hub      import DraftRelease, ReleaseHub, ReleaseShell
@@ -167,14 +171,15 @@ def stage_release(
     draft_media : Collection[str]     = (),
     hub         : ReleaseHub | None   = None,
     media_files : Collection[Path]    = (),
-    now         : datetime | None     = None
+    now         : datetime | None     = None,
+    seal        : bool                = True
 ) -> tuple[ReleaseManifest, Path]:
     """
     Populates `stage_dir / 'staging'` with verified `site.tar`, `NOTICE.md`,
     pack archives (linked/copied from `layout` for offline `tidemark replay
     --from <staging>`), and local or draft-carried media (`talk-*.webm`),
     then seals an immutable `0o444` `manifest.json` at `stage_dir /
-    'manifest.json'`.
+    'manifest.json'`, writing no manifest where `seal` is off.
 
     Returns:
         `(manifest, manifest_path)`.
@@ -287,6 +292,9 @@ def stage_release(
         version            = version
     )
     manifest_path = stage_dir / "manifest.json"
+    if not seal:
+        manifest.sealed(manifest_path)
+        return manifest, manifest_path
     manifest.write_immutable(manifest_path)
 
     # Mirror manifest.json into staging/ as well for self-contained verification
@@ -295,6 +303,53 @@ def stage_release(
         manifest.write_immutable(staged_manifest)
 
     return manifest, manifest_path
+
+
+def verify_archive(
+    *,
+    layout        : OciLayout,
+    pins          : DataPins | None,
+    allow_private : bool             = False,
+    puller        : OciPuller | None = None
+) -> tuple[str, ...]:
+    """
+    Reads every archived release's pinned manifest from the registry.
+
+    Returns:
+        One line for each digest the registry lacks or could not be asked
+        about, and one where there are no `pins` to read.
+    """
+    if pins is None:
+        return ("could not check archived releases: no data.toml at the head",)
+    client               = puller or OciPuller(layout)
+    access               = Access.AUTHENTICATED if allow_private else Access.ANONYMOUS
+    registry, repository = pins.repository.split("/", 1)
+    held: dict[str, list[str]] = {}
+    for version, entry in sorted(pins.archive.items()):
+        held.setdefault(entry.digest, []).append(version)
+    errors: list[str] = []
+    for digest, versions in held.items():
+        try:
+            client.manifest(
+                digest,
+                access     = access,
+                registry   = registry,
+                repository = repository
+            )
+        except (OSError, Unseeded) as error:
+            cause = error.__cause__
+            names = ", ".join(versions)
+            errors.append(
+                f"{names}: missing from the registry as {pins.repository}@{digest}. "
+                "Push that snapshot, then rerun."
+                if isinstance(cause, HTTPError)
+                and cause.response.status_code == 404
+                and "/manifests/"              in cause.response.url
+                else f"{names}: could not check the registry ({error}). "
+                "Rerun once it can be read, with --allow-private if the 2.0.0 "
+                "package is still private."
+            )
+    return tuple(errors)
 
 
 def verify_snapshot(
@@ -377,9 +432,10 @@ def wait_for_pages_site(
                     f"🌊 Pages run {pages.id} completed without {PAGES_ARTIFACT}"
                 )
             staging.mkdir(exist_ok=True, parents=True)
-            downloaded = staging / ".pages-download"
-            hub.download_artifact(pages.id, into=downloaded, name=PAGES_ARTIFACT)
+            downloaded   = staging / ".pages-download"
             artifact_tar = downloaded / "artifact.tar"
+            artifact_tar.unlink(missing_ok=True)
+            hub.download_artifact(pages.id, into=downloaded, name=PAGES_ARTIFACT)
             if not artifact_tar.is_file():
                 raise AttachmentError(
                     f"downloaded {PAGES_ARTIFACT} artifact lacks artifact.tar"

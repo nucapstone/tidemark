@@ -71,6 +71,11 @@ class FrameChange(BaseModel, extra="forbid", frozen=True):
         through the target frame, from the rates the transformation carries
         for each of its parameters.
 
+        PROJ's heights can differ by a few nanometers across machines.
+        Round their difference once to the micrometer a year that NGL's
+        MIDAS table reports, keeping both heights at full precision until
+        the subtraction.
+
         Args:
             latitude: Degrees north of each position.
             longitude: Degrees east of each position.
@@ -81,7 +86,7 @@ class FrameChange(BaseModel, extra="forbid", frozen=True):
         """
         ground = zeros_like(latitude)
 
-        return self.heights(
+        change = self.heights(
             epoch     = ground + 2011.0,
             height    = ground,
             latitude  = latitude,
@@ -92,6 +97,8 @@ class FrameChange(BaseModel, extra="forbid", frozen=True):
             latitude  = latitude,
             longitude = longitude
         )
+
+        return change.round(6)
 
     def heights(
         self,

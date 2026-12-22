@@ -645,6 +645,29 @@ def test_stage_draft_media_notice_verification_adopted_preservation_and_workflow
         )
 
 
+def test_wait_for_pages_site_downloads_over_a_partial_archive(tmp_path: Path):
+    """
+    Asserts an `artifact.tar` a lost run left behind does not stop the next
+    download, which `gh` refuses to write over a file.
+    """
+
+    class ExclusiveHub(AttachHub):
+
+        def download_artifact(self, run_id: int, *, into: Path, name: str) -> Path:
+            into.mkdir(exist_ok=True, parents=True)
+            with (into / "artifact.tar").open("xb") as archive:
+                archive.write(b"built-site-tar")
+            return into
+
+    leftover = tmp_path / ".pages-download" / "artifact.tar"
+    leftover.parent.mkdir()
+    leftover.write_bytes(b"part")
+
+    _, site = wait_for_pages_site(head=HEAD, hub=ExclusiveHub(), staging=tmp_path)
+
+    assert site.read_bytes() == b"built-site-tar"
+
+
 def test_wait_for_pages_site_retrieves_site_as_soon_as_build_job_completes(
     tmp_path: Path
 ):

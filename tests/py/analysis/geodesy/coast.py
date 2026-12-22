@@ -12,7 +12,7 @@ from common.coast    import SHORE, WEST, archived, ranged
 from common.services import Answering, reply
 from datetime        import date
 from io              import BytesIO
-from numpy           import arcsin, array, concatenate, cos, full_like, linspace, radians, sin, zeros
+from numpy           import arcsin, array, concatenate, cos, degrees, full_like, linspace, radians, sin, zeros
 from numpy.random    import default_rng
 from polars          import DataFrame
 from pyproj          import Geod
@@ -312,6 +312,38 @@ def test_a_position_nearest_a_corner_takes_the_side_both_lines_give_it(
     )
 
     assert distance * sign > 0
+
+
+@mark.parametrize(
+    ("length", "along", "offshore", "expected"),
+    [
+        param(5.0, 1.0, 0.999530, 1.000, id="one-meter cutoff"),
+        param(8.0, 0.063, 93.256540, 93.257, id="near the corner"),
+        param(8.0, 0.123, 262.824477, 262.824, id="farther offshore")
+    ]
+)
+def test_a_short_shore_keeps_the_seaward_distance_to_the_millimeter(
+    length   : float,
+    along    : float,
+    offshore : float,
+    expected : float
+):
+    """
+    Pins the signed distance, to the millimeter, of a point due east of a
+    short shoreline running south, `along` meters past the corner, where
+    the preceding line gives the opposite sign and the corner can be only
+    micrometers farther away.
+    """
+    west, north = CORNER
+    shore       = cornered(
+        (west - 0.0001, north - 0.0001),
+        CORNER,
+        (west, north - degrees(length / Reach.RADIUS))
+    )
+    foot = Position(array([north - degrees(along / Reach.RADIUS)]), array([west]))
+    (distance,) = shore.distances(*foot.across(offshore / Reach.RADIUS, array([0.0])))
+
+    assert distance.round(Coastline.DECIMALS) == expected
 
 
 def test_every_distance_matches_the_nearest_of_densely_spaced_points():
