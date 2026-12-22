@@ -73,7 +73,10 @@
 
   & .tk-label-wide { font-size: 26px; }
 
-  & .tk-note { font-size: 28px; }
+  & .tk-note {
+    fill      : var(--tk-line);
+    font-size : 28px;
+  }
 
   & .tk-ink-fill { fill: var(--tk-line); }
 
@@ -128,7 +131,7 @@
 
   & .tk-mouth {
     fill         : var(--tk-line);
-    fill-opacity : 0.4;
+    fill-opacity : 0.45;
   }
 
   & .tk-light {

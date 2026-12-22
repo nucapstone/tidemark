@@ -388,11 +388,11 @@ function dimension(sc: Scene, length: Length, parent: Element) {
   fade(sc, when.beat, when.ends, tip, tween(0.3))
   fade(sc, when.beat, when.ends, tick, tween(0.3))
   pop(sc, when.beat, when.letter, mark, 0.3)
-  const set = (y0: number, y1: number): void => {
+  const set = (y0: number, y1: number, middle: number = (y0 + y1) / 2): void => {
     pole.setAttribute('d', shaft(x, y0, y1))
     tip.setAttribute('d', heads(x, y0, y1))
     tick.setAttribute('d', ticks(x, y0, y1))
-    name.setAttribute('y', ((y0 + y1) / 2 + 18).toFixed(1))
+    name.setAttribute('y', (middle + 18).toFixed(1))
   }
   return { pole, set, tip }
 }
@@ -407,7 +407,7 @@ export function dimensions(sc: Scene) {
   const stack = sc.g({}, dims)
   const d = dimension(sc, 'd', stack)
   const h = dimension(sc, 'h', dims)
-  dimension(sc, 'z', dims).set(G.datum, G.sensor.y)
+  dimension(sc, 'z', dims).set(G.datum, G.sensor.y, (G.sensor.y + G.surf) / 2)
   cue(sc, 3, 4.28, spring(0.25, 1), q => {
     stack.setAttribute('transform', `translate(${((G.dim.h - G.dim.d) * q).toFixed(1)} 0)`)
   })
