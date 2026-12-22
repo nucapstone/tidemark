@@ -97,9 +97,11 @@ function spanOf(
     }
     return { ends, from: opens + 1, wraps: true }
   }
-  const heading = tokens.findIndex((token, index) =>
-    token.type === 'heading_open' && tokens[index + 1]?.content.trim() === after)
-  if (heading === -1) throw new Error(`no section named ${after} to place the ${draw} drawing in`)
+  const heading = tokens.findIndex((token, index) => token.type === 'heading_open'
+    && (after === undefined ? token.tag === 'h1' : tokens[index + 1]?.content.trim() === after))
+  if (heading === -1) {
+    throw new Error(`no ${after === undefined ? 'title' : `section named ${after}`} to place the ${draw} drawing in`)
+  }
   if (opening) return { ends: heading + 3, from: heading + 3, wraps: false }
   const ends = closes(tokens, heading)
   return { ends: resting > heading && resting <= ends ? resting : ends, from: heading + 3, wraps }

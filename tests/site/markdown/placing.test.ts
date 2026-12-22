@@ -22,6 +22,7 @@ const md         = await renderer(site => {
     [closing.page]  : [closing.placement],
     [wrapping.page] : [wrapping.placement],
     'region.md'     : [{ draw: 'team', region: REGION }],
+    'titled.md'     : [{ draw: 'talk' }],
     'opened.md'     : [{ after: '`one.parquet`', draw: 'plate', of: 'one-parquet', opens: true }],
     'rested.md'     : [{ after: 'Orbit', draw: 'establish', rests: 'measurement_sum' }],
     'ringed.md'     : [{ draw: 'ring', region: 'sides', rests: 'network_map' }],
@@ -97,6 +98,14 @@ describe('where a drawing lands in its section', () => {
     expect(tokens[drawnAt(tokens) + 1]!.type).toBe('footnote_block_open')
   })
 
+})
+
+describe('a drawing naming no section', () => {
+  it('goes under the page’s title, and is refused by a page carrying none', () => {
+    const tokens = md.parse(`# Listen\n\nwords\n\n${section('Next')}`, { relativePath: 'titled.md' })
+    expect(drawnAt(tokens, 'talk')).toBeGreaterThan(headed(tokens, 'Listen'))
+    expect(() => parsed('titled.md', 'Next')).toThrow('no title to place the talk drawing in')
+  })
 })
 
 describe('two drawings in one section, and a drawing around one', () => {
