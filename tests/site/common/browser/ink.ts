@@ -4,8 +4,8 @@ import type { Page } from './page.ts'
 
 /** A chip's box, and the element inside it that holds its text. */
 export interface Chip {
-  chip   : string
-  text?  : string
+  chip  : string
+  text? : string
 }
 
 /**
