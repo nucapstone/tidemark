@@ -5,6 +5,7 @@
 @utility tk-others {
   --tk-apricot : light-dark(var(--tm-apricot-ink), var(--tm-apricot));
   --tk-celadon : light-dark(var(--tm-celadon-ink), var(--tm-celadon));
+  --tk-shore   : light-dark(var(--tm-cashmere-ink), var(--tm-cashmere));
   --tk-toronto : light-dark(var(--tm-toronto), var(--tm-toronto-mid));
 
   & .tk-halo-stop { stop-color: var(--tk-toronto); }
