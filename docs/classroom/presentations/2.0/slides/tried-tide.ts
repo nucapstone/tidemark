@@ -37,9 +37,9 @@ const wave = (mid: number, amp: number, cycles: number, shift: number): string =
  */
 export function tide(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
-  const misfit = sc.el('path', { style: `fill:${mix(40, 'var(--tm-apricot)')}` }, group)
+  const misfit = sc.el('path', { style: `fill:${mix(40, 'var(--tk-apricot)')}` }, group)
   const gauge = stroke(sc, group, '', INK, 3.5, { pathLength: 1 })
-  const model = stroke(sc, group, '', 'stroke:var(--tm-toronto)', 3.5, { 'stroke-dasharray': '10 7' })
+  const model = stroke(sc, group, '', 'stroke:var(--tk-toronto)', 3.5, { 'stroke-dasharray': '10 7' })
   return {
     paint(now: number): void {
       const slide = 0.14 + (0.025 - 0.14) * run(now, SAID.seavey, 1.4, EASE.spring)
@@ -67,10 +67,10 @@ export function tide(sc: Scene, parent: Element) {
 export function waves(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
   const zero = stroke(sc, group, `M${x0} ${FAIL}H${x1}`, `stroke:${mix(40, 'var(--tm-ink)')}`, 1.5, { pathLength: 1 })
-  const band = sc.el('path', { style: `fill:${mix(28, 'var(--tm-apricot)')}` }, group)
+  const band = sc.el('path', { style: `fill:${mix(28, 'var(--tk-apricot)')}` }, group)
   const swing = stroke(sc, group, '', INK, 3, { pathLength: 1 })
-  const fix = stroke(sc, group, '', 'stroke:var(--tm-apricot)', 3, { 'stroke-dasharray': '7 5' })
-  const left = stroke(sc, group, '', 'stroke:var(--tm-apricot)', 3.5)
+  const fix = stroke(sc, group, '', 'stroke:var(--tk-apricot)', 3, { 'stroke-dasharray': '7 5' })
+  const left = stroke(sc, group, '', 'stroke:var(--tk-apricot)', 3.5)
   const rings = Array.from({ length: 6 }, (_, i) =>
     sc.el(
       'circle',

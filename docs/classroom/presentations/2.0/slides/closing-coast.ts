@@ -20,7 +20,7 @@ const DEPTHS = [
   [424, 0.11]
 ] as const
 const FRAME = { height: H + 80, width: W + 80, x: -40, y: -40 } as const
-const INK = 'var(--tm-toronto)'
+const INK = 'var(--tk-toronto)'
 const SWELL = 0.9 + (DEPTHS.length - 1) * 1.1 + 2.5
 
 /**

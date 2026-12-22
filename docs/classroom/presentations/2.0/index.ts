@@ -3,11 +3,12 @@
  * page, and the step-through playing the talk on one stage, which the page
  * keeps until it closes.
  */
+// First, so the layer order is declared before any sheet opens `legacy` below Tailwind's property fallbacks.
+import '../styles/2.0/stage/stage.css'
 import 'katex/dist/katex.min.css'
 import 'virtual:tidemark-faces.css'
 import 'virtual:tidemark-recorder.css'
 import 'virtual:tidemark-letters.css'
-import '../styles/2.0/stage/stage.css'
 
 import { Deck } from '../deck/deck.ts'
 import { define } from '../stage/defs.ts'

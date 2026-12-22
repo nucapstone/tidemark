@@ -57,7 +57,7 @@ const CROSSING = SAID.command - SAID.reproduces
 function crossing(sc: Scene) {
   const wash = sc.el('linearGradient', { id: sc.id('wash'), x1: 0, x2: 1, y1: 0, y2: 0 }, sc.defs)
   for (const offset of [0, 1]) {
-    sc.el('stop', { offset, 'stop-color': 'var(--tm-toronto)', 'stop-opacity': offset * 0.16 }, wash)
+    sc.el('stop', { offset, 'stop-color': 'var(--tk-toronto)', 'stop-opacity': offset * 0.16 }, wash)
   }
   const sweep = sc.g()
   sc.el('rect', { fill: `url(#${wash.id})`, height: H, width: 180, x: -180, y: 0 }, sweep)
@@ -86,7 +86,7 @@ function replay(sc: Scene) {
     {
       d: `M${RIGHT} ${y - size * 0.62}l7.2 7.2l-7.2 7.2`,
       fill: 'none',
-      stroke: 'var(--tm-celadon)',
+      stroke: 'var(--tk-celadon)',
       'stroke-linecap': 'round',
       'stroke-linejoin': 'round',
       'stroke-width': 3
