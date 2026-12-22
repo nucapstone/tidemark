@@ -1,7 +1,7 @@
 /**
- * The 167 Bar Harbor passes leave their columns in four breaths. The same
- * observations fall as rain into the opening swarm. On the next handoff
- * every visible anchor pass streams to a mark on the first chart scale.
+ * The 167 Bar Harbor passes leave their columns in four breaths, for the next
+ * slide to rain them back into its opening swarm. On the handoff after, every
+ * visible anchor pass streams to a mark on the first chart scale.
  */
 import { clamp, lerp, node } from '@tidemark/kit/drawing'
 import { bisector, group }   from 'd3-array'
@@ -12,7 +12,6 @@ import { away, type Reading } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
 import { fx } from '../slides/motion.ts'
 import { REGIONS, TARGETS, view } from '../slides/targets-data.ts'
-import { RADIUS } from '../slides/yardstick-data.ts'
 import * as frame from './frame.ts'
 
 const NOTES = [742, 892, 1042, 1192]
@@ -50,31 +49,6 @@ function shown(part: Element, slide: Element): boolean {
     if (Number(getComputedStyle(at).opacity) < 0.5) return false
   }
   return true
-}
-
-/**
- * A drop falling to `end` by `hit`, narrow in flight and round as it lands,
- * then the ring it leaves.
- */
-function splashing(end: ReturnType<typeof frame.bounds>, fill: string, hit: number, layer: SVGGElement) {
-  const drop = node('ellipse', { fill: fill }, layer)
-  const ring = node('ellipse', { fill: 'none', stroke: fill, 'stroke-width': 1.2 }, layer)
-  return (ms: number): void => {
-    const share = clamp((ms - (hit - 420)) / 420)
-    const fall = share * share * (3 - 2 * share)
-    const splash = clamp((ms - hit) / 200)
-    const spread = 1 - (1 - splash) ** 3
-    drop.setAttribute('cx', fx(end.cx))
-    drop.setAttribute('cy', fx(lerp(236, end.cy, fall)))
-    drop.setAttribute('rx', ((end.w / 2) * lerp(0.75, 1, fall)).toFixed(2))
-    drop.setAttribute('ry', ((end.w / 2) * lerp(1.9, 1, fall)).toFixed(2))
-    drop.style.opacity = opacityOf(Math.min(share * 4, 1 - frame.move(ms, 1550, 1600)))
-    ring.setAttribute('cx', fx(end.cx))
-    ring.setAttribute('cy', fx(end.cy + end.w * 0.3))
-    ring.setAttribute('rx', ((end.w / 2) * (1 + 3.2 * spread)).toFixed(2))
-    ring.setAttribute('ry', ((end.w / 2) * (0.4 + 0.9 * spread)).toFixed(2))
-    ring.style.opacity = opacityOf(splash > 0 && splash < 1 ? 0.7 * (1 - splash) : 0)
-  }
 }
 
 /**
@@ -121,20 +95,18 @@ function stacks<T extends { cx: number; cy: number; w: number }>(
 }
 
 /**
- * The top dots leave first. Every drop ends on its own point on the new
- * horizontal axis before the slide's running count takes over.
+ * The top dots leave first, and the next slide drops the passes back as its
+ * running count takes them in.
  */
-export function rain({ from, incoming, layer, outgoing, to }: Reading): Moment {
+export function rain({ from, layer, outgoing }: Reading): Moment {
   const passes = [...from.querySelectorAll('circle.tk-rs-dot:not(.tk-rs-left)')].map(el =>
     Object.assign(frame.bounds(el, outgoing), { el, fill: getComputedStyle(el).fill })
   )
-  const drops = [...to.querySelectorAll('circle.tk-ys-fill[cx]')].filter(el => Number(el.getAttribute('r')) === RADIUS)
   const vapor = stacks(profile(from.querySelector<SVGPathElement>('.tk-rs-curve')!, from), passes)
   const draw = vapor.map(({ el, fill, k, w, x, y }, i) => {
     const note = NOTES[Math.floor((i * NOTES.length) / vapor.length)]!
     const off = note - 600 * 0.897
     const ball = node('circle', { fill: fill }, layer)
-    const splash = splashing(frame.bounds(drops[i]!, incoming), fill, 1100 + (450 * i) / vapor.length, layer)
     return (ms: number): void => {
       const f = clamp((ms - off) / 600)
       const lift = f * f * (3 - 2 * f)
@@ -148,7 +120,6 @@ export function rain({ from, incoming, layer, outgoing, to }: Reading): Moment {
         (w / 2) * (1 - 0.65 * lift)
       )
       ball.style.opacity = opacityOf(ms <= note ? bright : 1 - frame.move(ms, note, note + 160))
-      splash(ms)
     }
   })
   return (ms, next, last) => {
