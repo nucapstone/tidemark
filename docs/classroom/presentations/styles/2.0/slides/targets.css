@@ -10,6 +10,8 @@
 
   & .tk-lede { @apply stage-text-16; }
 
+  & text.tk-label { letter-spacing: 0.04em; }
+
   & .tk-fig-m { font-variant-numeric: tabular-nums; }
 
   & .tk-tg-shore {
@@ -123,5 +125,19 @@
     font-size            : 26px;
     font-variant-numeric : tabular-nums;
     font-weight          : 700;
+  }
+}
+
+/* The talk's sheet orders the stage's base layer, which fills every word in its color, after the
+   utilities, so this slide's word fills are set in that layer too. */
+@layer base {
+  .tk-targets text {
+    &:is(.tk-is-ink, .tk-tg-name) { fill : var(--tm-ink); }
+
+    &:is(.tk-is-quiet, .tk-tg-tick) { fill : var(--tm-quiet); }
+
+    &.tk-is-toronto { fill : var(--tm-deep); }
+
+    &:is(.tk-is-apricot, .tk-tg-off) { fill : var(--tm-apricot-text); }
   }
 }

@@ -34,3 +34,9 @@
     stroke-linejoin : round;
   }
 }
+
+/* The talk's sheet orders the stage's base layer, which fills every word in its color, after the
+   utilities, so this slide's ink words are filled in that layer too. */
+@layer base {
+  .tk-casebook text.tk-is-ink { fill : var(--tm-ink); }
+}
