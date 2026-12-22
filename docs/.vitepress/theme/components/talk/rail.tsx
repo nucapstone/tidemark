@@ -256,14 +256,12 @@ export const VoiceTracks = defineComponent({
     const scrub = useScrub('x', playback, scrubbing)
     const levels = shallowRef<Float32Array>()
     const slices = computed(() => (levels.value ? slicesOf(levels.value) : []))
-    onMounted(() => {
-      // A recording that will not decode leaves the hairlines, and the player reports its own failure.
-      void loudness(PER_SECOND, withBase(`/${FOLDER}/${FILE}`)).then(
-        read => {
-          levels.value = read
-        },
-        () => {}
-      )
+    onMounted(async () => {
+      try {
+        levels.value = await loudness(PER_SECOND, withBase(`/${FOLDER}/${FILE}`))
+      } catch {
+        // A recording that will not decode leaves the hairlines, and the player reports its own failure.
+      }
     })
     return (): VNode => {
       const shown = playback.shown.value

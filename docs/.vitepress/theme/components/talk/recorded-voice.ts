@@ -94,12 +94,14 @@ function decodedVoice(audio: HTMLAudioElement): { close: () => void; voice: Voic
   const source = audio.currentSrc
   if (!source) return undefined
   let recording: Float32Array | undefined
-  void decoded(source).then(
-    samples => {
-      recording = samples
-    },
-    () => {}
-  )
+  const read = async (): Promise<void> => {
+    try {
+      recording = await decoded(source)
+    } catch {
+      // A file that will not decode leaves silence, and the player reports its own failure.
+    }
+  }
+  void read()
   const fill = (samples: Float32Array): void => {
     const from = Math.round(audio.currentTime * DECODED_RATE) - samples.length
     for (let k = 0; k < samples.length; k++) samples[k] = recording?.[from + k] ?? 0
