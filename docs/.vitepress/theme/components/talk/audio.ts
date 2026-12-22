@@ -1,6 +1,18 @@
 import { useEventListener } from '@vueuse/core'
 import { type Ref, onScopeDispose, shallowRef, watch } from 'vue'
 
+/** The second the recording starts from, past the digital silence opening the master. */
+export const FIRST_SOUND = 0.55
+
+/**
+ * The second the page stands at in `player`, which is the start while the player
+ * rests on the first sound ahead of a press.
+ */
+export function standingAt(player: HTMLAudioElement | undefined): number {
+  const at = player?.currentTime ?? 0
+  return player?.paused && Math.abs(at - FIRST_SOUND) < 0.01 ? 0 : at
+}
+
 /** Has the player buffer the recording ahead of a press once the page itself has loaded. */
 function bufferOnceLoaded(audio: Ref<HTMLAudioElement | undefined>): void {
   const buffer = (): void => {
@@ -84,7 +96,7 @@ export function followAudio(audio: Ref<HTMLAudioElement | undefined>) {
     stopFrame()
   })
   const readTime = (): void => {
-    currentTime.value = audio.value!.currentTime
+    currentTime.value = standingAt(audio.value)
   }
   const tick = (): void => {
     if (!playing.value || !audio.value) {

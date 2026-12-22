@@ -305,6 +305,13 @@ describe('the first press of Play', () => {
     expect(play).toHaveBeenCalledOnce()
     expect(audio.currentTime).toBe(from)
   })
+
+  it('rests on the first sound while the page still shows the start', async () => {
+    const { audio, playback } = await player('')
+    audio.dispatchEvent(new Event('loadedmetadata'))
+    audio.dispatchEvent(new Event('seeking'))
+    expect([audio.currentTime, playback.time.value]).toStrictEqual([0.55, 0])
+  })
 })
 
 describe('loading and waiting', () => {

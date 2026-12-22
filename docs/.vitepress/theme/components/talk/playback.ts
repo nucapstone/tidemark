@@ -4,7 +4,7 @@ import { type ComputedRef, type Ref, computed, ref, shallowRef, watch } from 'vu
 
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
 import { type Stop, addressOf, heldIn, lineAt, stopAt } from '../../../lib/shared/talk/recording.ts'
-import { followAudio } from './audio.ts'
+import { FIRST_SOUND, followAudio } from './audio.ts'
 import { STOPS, indexOfStop } from './stops.ts'
 
 /**
@@ -51,9 +51,6 @@ interface Clip {
   end: number
   start: number
 }
-
-/** The second a first press starts from, past the digital silence opening the master. */
-const FIRST_SOUND = 0.55
 
 /**
  * The native clock can skip the gap between slides at double speed. Set
@@ -208,13 +205,15 @@ function position(
     if (audio.value) audio.value.currentTime = clamped
     currentTime.value = clamped
   }
-  const opened = (): void => {
-    const held = heldIn(location.hash)
-    if (!previewing && held !== undefined) move(Math.min(held, RECORDING.duration))
-  }
   // A reader who has picked no moment, not even zero, starts where the sound does.
   const open = (): void => {
-    if (!chosen && !audio.value?.currentTime) move(FIRST_SOUND)
+    if (!chosen && audio.value && !audio.value.currentTime) audio.value.currentTime = FIRST_SOUND
+  }
+  // Seeking ahead of a press fetches a WebM's index, which the press would wait on.
+  const opened = (): void => {
+    const held = heldIn(location.hash)
+    if (held === undefined) open()
+    else if (!previewing) move(Math.min(held, RECORDING.duration))
   }
   const written = (): void => {
     const hash = addressOf(currentTime.value)

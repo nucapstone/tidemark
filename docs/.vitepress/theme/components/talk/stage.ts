@@ -6,6 +6,7 @@ import { TITLE, define } from '../../../../classroom/presentations/stage/defs.ts
 import { ZOOM } from '../../../../classroom/presentations/stage/schemas.ts'
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
 import { type Stop, stopAt } from '../../../lib/shared/talk/recording.ts'
+import { standingAt } from './audio.ts'
 import type { Playback } from './playback.ts'
 import { speaker } from './speaker.ts'
 import { stage } from './stage-drawing.ts'
@@ -24,7 +25,7 @@ export function useStage(
   let showing: ReturnType<typeof stage> | undefined
   let portrait: ReturnType<typeof speaker> | undefined
   const place = (): void => {
-    const seconds = audio.value?.currentTime ?? 0
+    const seconds = standingAt(audio.value)
     const stepped = playback.stepped.value
     const next = stepped ? stop() : stopAt(RECORDING.slides, seconds)
     showing?.place(next, seconds, stepped, playback.playing.value)
