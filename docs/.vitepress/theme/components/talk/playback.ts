@@ -3,8 +3,15 @@ import { useEventListener, useTimeoutFn } from '@vueuse/core'
 import { type ComputedRef, type Ref, computed, ref, shallowRef, watch } from 'vue'
 
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
-import { type Stop, addressOf, heldIn, lineAt, stopAt } from '../../../lib/shared/talk/recording.ts'
-import { FIRST_SOUND, followAudio } from './audio.ts'
+import {
+  FIRST_SOUND,
+  type Stop,
+  addressOf,
+  heldIn,
+  lineAt,
+  stopAt
+} from '../../../lib/shared/talk/recording.ts'
+import { followAudio } from './audio.ts'
 import { STOPS, indexOfStop } from './stops.ts'
 
 /**
@@ -188,6 +195,28 @@ function followAddress(audio: Ref<HTMLAudioElement | undefined>, opened: () => v
   )
 }
 
+/** Reads the playhead through each native seek, and writes it on each pause. */
+function followSeeks(
+  audio: Ref<HTMLAudioElement | undefined>,
+  stepped: Ref<Stop | undefined>,
+  readTime: () => void,
+  written: () => void
+): void {
+  useEventListener(audio, 'seeking', () => {
+    stepped.value = undefined
+    readTime()
+  })
+  // A single drag can complete hundreds of native seeks. Only the gesture's
+  // final seek commits a fragment, keeping WebKit below its history rate limit.
+  useEventListener(audio, 'seeked', readTime)
+  useEventListener(audio, 'pause', () => {
+    if (audio.value!.paused) {
+      readTime()
+      written()
+    }
+  })
+}
+
 function position(
   audio: Ref<HTMLAudioElement | undefined>,
   stepped: Ref<Stop | undefined>,
@@ -225,19 +254,7 @@ function position(
     written()
   }
   followAddress(audio, opened)
-  useEventListener(audio, 'seeking', () => {
-    stepped.value = undefined
-    readTime()
-  })
-  // A single drag can complete hundreds of native seeks. Only the gesture's
-  // final seek commits a fragment, keeping WebKit below its history rate limit.
-  useEventListener(audio, 'seeked', readTime)
-  useEventListener(audio, 'pause', () => {
-    if (audio.value!.paused) {
-      readTime()
-      written()
-    }
-  })
+  followSeeks(audio, stepped, readTime, written)
   const previewSeek = (seconds: number): void => {
     previewing = true
     move(seconds)
