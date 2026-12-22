@@ -8,7 +8,7 @@ reaches GitHub, beside a real clone of a tag from each side of the move of
 the shipped files, which a replay finds by name.
 """
 
-from asyncio            import run as awaited
+from asyncio            import Event, run as awaited
 from collections.abc    import Callable, Mapping
 from common.clones      import ambiguous_checkout, tagging
 from common.granules    import aviso_path
@@ -16,6 +16,7 @@ from common.releases    import Releasing, tarred, viewed
 from common.repo        import ROOT
 from common.services    import taped
 from common.snapshots   import snapshotted
+from compression.zstd   import ZstdFile
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack, nullcontext
 from datetime           import UTC, datetime
@@ -32,13 +33,14 @@ from shutil             import copytree
 from socket             import create_server, socket
 from subprocess         import run
 from sys                import executable
-from tarfile            import ReadError, open as opened
+from tarfile            import ReadError, TarInfo, open as opened
 from tempfile           import TemporaryDirectory
 from unittest.mock      import Mock
 
 from tidemark.analysis.pipeline.graph   import Graph
 from tidemark.sources.storage.oci       import (
-    ArchivedSnapshot, OciLayout, OciPuller, Provenance
+    ArchivedSnapshot, LayerDescriptor, OciLayout, OciPuller, Provenance, SAMPLES_LAYER_MEDIA_TYPE,
+    SAMPLES_LAYER_TITLE
 )
 from tidemark.sources.storage.releases  import Credit, Pack, Release
 from tidemark.sources.storage.shipped   import Worktrees
@@ -46,7 +48,7 @@ from tidemark.sources.storage.store     import Fingerprint, Store
 from tidemark.sources.swot.origins      import Origins
 from tidemark.tooling.repo              import replays
 from tidemark.tooling.repo.clones       import Clone
-from tidemark.tooling.repo.replays      import Checked, Compared, Replay
+from tidemark.tooling.repo.replays      import Check, Checked, Compared, Replay
 from tidemark.tooling.repo.verification import OBSERVER, RULES
 
 pytestmark = [mark.reads(), mark.usefixtures("cataloged")]
@@ -417,29 +419,34 @@ def test_a_replay_runs_its_checks_at_once_after_the_update(
 ):
     """
     Asserts that the update ends before any check starts, passing only where
-    it reads no check's mark, and that every check starts before any ends,
-    each marking that it started and passing only once every other check
-    has joined it at one meeting, which checks run one after another never
-    reach together.
+    it reads no check's mark, that every check but the measurement starts
+    before any of them ends, each passing only once the others have joined
+    it at one meeting, and that the measurement starts once the comparison
+    has ended.
     """
-    # A check passes once every check has connected to the meeting and the
+    # A check passes once every check due at the meeting has connected and the
     # meeting answers, which it does the moment the last one arrives, and one
     # that no other joins fails after 30 s.
     with create_server(("127.0.0.1", 0)) as meeting, ThreadPoolExecutor(1) as pool:
         meeting.settimeout(30)
         port = meeting.getsockname()[1]
-        pool.submit(gathered, len(Replay.checks), meeting)
+        pool.submit(gathered, len(Replay.checks) - 1, meeting)
         replay = checking(
             "from pathlib import Path\n"
             "from socket import create_connection\n"
             "from sys import argv, exit\n"
             f"names = {[str(name) for name in Replay.checks]}\n"
-            "marks = [Path(name) for name in names]\n"
+            "marks = [Path(name) for name in names if name != 'measure']\n"
             "Path(argv[1]).touch()\n"
             "if argv[1] == 'samples':\n"
             "    exit(any(map(Path.exists, marks)))\n"
+            "if argv[1] == 'measure':\n"
+            "    exit(not Path('compared').exists())\n"
             f"with create_connection(('127.0.0.1', {port}), timeout=30) as other:\n"
-            "    exit(other.recv(1) != b'.' or not all(map(Path.exists, marks)))\n"
+            "    missed = other.recv(1) != b'.' or not all(map(Path.exists, marks))\n"
+            "if argv[1] == 'compare':\n"
+            "    Path('compared').touch()\n"
+            "exit(missed)\n"
         )
         failed = [name for name, each in replay.check().items() if not each.passed]
 
@@ -992,6 +999,59 @@ def test_a_historical_seed_uses_every_pinned_pack_before_predictions(
     assert replay.seed() == 0
     assert set(replays.SeededRecord.read(replay.seeded_path).packs) == set(files)
     assert replay.model_copy(update={"only": replays.ReplayScope.DATA}).seed() == 0
+
+
+@mark.usefixtures("data", "unshared")
+def test_a_seed_lays_a_snapshot_s_samples_in_the_clone_and_not_the_store(
+    cataloged   : dict[str, ArchivedSnapshot],
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that the samples layer of a snapshot lands in the clone's
+    `data/swot/samples/`, which the store a later replay reuses never holds,
+    and that a layer holding a file outside that folder seeds nothing.
+    """
+    snapshot = snapshotted(
+        OciLayout(),
+        {Pack.GNSS: {"gnss/midas.IGS.txt": b"data"}},
+        root = tmp_path / "built"
+    )
+
+    def sampled(name: str) -> ArchivedSnapshot:
+        built = tmp_path / "samples.tar.zst"
+        with ZstdFile(built, "w") as packed, opened(fileobj=packed, mode="w|") as tar:
+            member      = TarInfo(name)
+            member.size = 4
+            tar.addfile(member, BytesIO(b"data"))
+        digest, size = OciLayout().put_file(built)
+        layer        = LayerDescriptor(
+            digest            = digest,
+            media_type        = SAMPLES_LAYER_MEDIA_TYPE,
+            size              = size,
+            title             = SAMPLES_LAYER_TITLE,
+            uncompressed_size = 4
+        )
+        return archived_pin(
+            provenance = Provenance.PACKS,
+            published  = False,
+            snapshot   = snapshot.model_copy(
+                update = {"layers": (*snapshot.layers, layer)}
+            )
+        )
+
+    cataloged["1.4.0"] = sampled("swot/samples/part.parquet")
+    monkeypatch.setattr(Replay, "trim", lambda self: None)
+    replay = Replay(tag="1.4.0")
+    replay.clone.path.mkdir(parents=True)
+
+    assert replay.seed() == 0
+    assert (replay.clone.path / "data/swot/samples/part.parquet").is_file()
+    assert not (replay.store / "swot").exists()
+
+    cataloged["1.4.0"] = sampled("coast/part.parquet")
+
+    assert replay.seed() == 1
 
 
 @mark.parametrize("tag", ["1.0.0", "1.1.0", "1.2.0"])
@@ -2220,6 +2280,41 @@ def test_the_snapshot_check_names_every_test_the_draw_task_writes_a_file_from():
         *(path for path in checked if not path.endswith(named)),
         *(name for name in named if not any(path.endswith(name) for path in checked))
     ] == []
+
+
+def test_the_two_table_computations_never_run_at_once(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Pins that compare and measure wait for one another, since both write the
+    samples folder, while another check runs beside them.
+    """
+    rendering = Event()
+    running   = set()
+    together  = []
+
+    async def ran(cache: Path, *given: object) -> str:
+        running.add(cache.name)
+        together.append(frozenset(running))
+        if cache.name == Checked.RENDER:
+            rendering.set()
+        await rendering.wait()
+        running.remove(cache.name)
+        return cache.name
+
+    monkeypatch.setattr(Check, "ran", ran)
+    named = (Checked.COMPARE, Checked.MEASURE, Checked.RENDER)
+    found = Check.every(
+        Mock(),
+        dict.fromkeys(named, ()),
+        caches      = tmp_path,
+        environment = {}
+    )
+
+    assert list(found) == list(named)
+    assert frozenset({Checked.COMPARE, Checked.RENDER}) in together
+    assert not any({Checked.COMPARE, Checked.MEASURE} <= seen for seen in together)
 
 
 @mark.parametrize(

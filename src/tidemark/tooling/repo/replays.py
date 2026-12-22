@@ -35,7 +35,7 @@ from tidemark.sources.storage.atomic     import refreshing, version
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci        import (
     ArchivedSnapshot, DataPins, LayerDescriptor, OciLayout, OciPuller, Provenance,
-    SnapshotManifest
+    SAMPLES_LAYER_TITLE, SnapshotManifest
 )
 from tidemark.sources.storage.releases  import Pack, Release
 from tidemark.sources.storage.shipped   import Shipped
@@ -258,12 +258,13 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         commands    : Mapping[Checked, Sequence[str]],
         *,
         caches      : Path,
-        environment : Mapping[str, str],
-        shared      : bool = False
+        environment : Mapping[str, str]
     ) -> dict[Checked, Self]:
         """
-        Runs independent checks together. With a shared analysis cache, only
-        the two table computations must wait for one another.
+        Runs the checks together, except the two table computations, which
+        wait for one another. Each brings the one samples folder up to date,
+        and `Store.prepare` removes a folder whose `manifest.json` it reads
+        while the other is writing it.
 
         Returns:
             What each check found under its name, in the order `commands`
@@ -280,9 +281,10 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
             async def check(name: Checked) -> Self:
                 """
-                Keep the shared cache under one writer at a time.
+                Runs one check, a table computation holding `guard` while
+                it runs.
                 """
-                if shared and name.tabulated:
+                if name.tabulated:
                     async with guard:
                         return await cls.ran(
                             caches / name,
@@ -1161,6 +1163,35 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             for path in parent.glob(f"{stem}*")
         )
 
+    def _lay_samples(self, layer: LayerDescriptor, snapshot: SnapshotManifest):
+        """
+        Unpacks the samples table `snapshot` carries into the clone's
+        `data/`, so the tag reads each distance to the coast its release was
+        published with, where measuring it again places some positions on
+        the other side of the coastline on another platform. The tag stages
+        again each part whose file records another digest.
+
+        Raises:
+            Unseeded: When the layer holds a file outside `swot/samples/`,
+                      or does not verify.
+        """
+        if self.source is not None:
+            blob = self._resolve_staging_blob(layer)
+        else:
+            blob = OciPuller().pull_layers(
+                [layer],
+                progress   = True,
+                registry   = snapshot.registry,
+                repository = snapshot.repository
+            )[0][layer.title]
+
+        data = self.clone.path / "data"
+        for path in OciPuller.unpack_layer(blob, data):
+            if path.parent != data / "swot" / "samples":
+                raise Unseeded(f"{layer.title} holds a file outside swot/samples")
+
+        print(f"Seeded {layer.title} into the clone", flush=True)
+
     def _prior_seed(
         self,
         digest          : str,
@@ -1398,6 +1429,12 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
         self.lay()
         self.trim()
+
+        if (
+            (samples := snapshot.by_title.get(SAMPLES_LAYER_TITLE))
+            and self.only in (None, ReplayScope.DATA)
+        ):
+            self._lay_samples(samples, snapshot)
 
         if needed_packs:
             source_label = (
@@ -1788,8 +1825,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 self.clone,
                 commands,
                 caches      = caches,
-                environment = environment,
-                shared      = self.tag == "1.3.0"
+                environment = environment
             )
             if observed:
                 digest = None
