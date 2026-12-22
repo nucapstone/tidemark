@@ -10,16 +10,10 @@ import { away, type Reading } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
 import { LOCATOR, PLACES, SCENE } from '../slides/casebook-data.ts'
 import { fx } from '../slides/motion.ts'
-import { BASE, BIG } from '../slides/next-data.ts'
 import { plotted } from '../slides/targets-coast.ts'
 import * as ledger from '../slides/tried-data.ts'
 import * as frame from './frame.ts'
 
-const COLUMNS = [
-  [439, 842],
-  [609, 1087],
-  [859, 1342]
-] as const
 const COUNT = ledger.ROWS.reduce((sum, row) => sum + row.n, 0)
 const LAND = [1035, 1100, 1186, 1301, 1366, 1440, 1525, 1606, 1856]
 const MALLETS = [430, 710, 990, 1270]
@@ -406,39 +400,6 @@ export function bar({ from, layer }: Reading): Moment {
     last.style.transform = `translateY(${fx(3 * sink)}%)`
     next.style.opacity = opacityOf(rise)
     next.style.transform = rise < 1 ? `translateY(${(1.2 * (1 - rise)).toFixed(2)}%)` : ''
-  }
-}
-
-/**
- * The three pictures rise in order. Their destination heights keep the
- * ledger's shares of 4, 16 and 7, with the held results at the foot.
- */
-export function stack({ layer }: Reading): Moment {
-  const { cols, grow, picture } = ledger.FOLD
-  let bottom = BASE
-  const bars = ledger.ROWS.map(({ hue, n }, i) => {
-    const end = bottom
-    const height = (BIG.h * n) / COUNT
-    const hueOf = hue === 'apricot' ? frame.APRICOT : frame.BLUE
-    const box = node('rect', { fill: hueOf, rx: 3 }, layer)
-    const [go, land] = COLUMNS[i]!
-    bottom -= height
-    return (ms: number): void => {
-      const f = frame.move(ms, go, land)
-      const x = lerp(cols[i]!, BIG.x, f)
-      const top = lerp(picture, end - height, f) - Math.sin(Math.PI * f) * 80
-      const width = lerp((ledger.COL.x1 - ledger.COL.x0) * grow, BIG.w, f)
-      const h = lerp(40, height, f)
-      block(box, x, top, width, top + h)
-      box.style.opacity = opacityOf(frame.move(ms, go - 220, go))
-      box.style.fill = `color-mix(in srgb, ${hueOf}, ${frame.BLUE} ${fx(100 * f)}%)`
-    }
-  })
-  return (ms, next, last) => {
-    last.style.opacity = opacityOf(1 - frame.move(ms, 0, 700))
-    next.style.opacity = opacityOf(frame.move(ms, 1409, 1858))
-    layer.style.opacity = opacityOf(1 - frame.move(ms, 1900, 2200))
-    for (const paint of bars) paint(ms)
   }
 }
 

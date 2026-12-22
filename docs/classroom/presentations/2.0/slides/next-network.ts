@@ -127,7 +127,7 @@ function gauges(sc: Scene) {
  * when the speaker describes how one pass links several gauges.
  */
 function rail(sc: Scene, most: number) {
-  const line = stroke(sc, sc.svg, `M736 ${RAIL}H${BOX.right}`, PEN, 2.5, { pathLength: 1 })
+  const line = stroke(sc, sc.svg, `M${ROW.rail} ${RAIL}H${BOX.right}`, PEN, 2.5, { pathLength: 1 })
   const name = sc.text(LEFT, RAIL + 8, 'PASSES', 'tk-label')
   const hubs = [...PASSES, null].map((pass, i) => {
     const cx = pass === null ? ROW.newHub : HUB_AT.get(pass)!

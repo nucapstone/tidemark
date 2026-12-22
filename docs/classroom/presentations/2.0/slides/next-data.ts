@@ -4,7 +4,6 @@
  * on the stage, and the four steps the thread carries.
  */
 import * as gauges from '../../stage/gauges.ts'
-import { seeded } from '../../stage/random.ts'
 import { SAID } from './next-said.ts'
 
 export const COVERED = gauges.ACTIVE.filter(g => g.passes > 0).toSorted((a, b) => a.longitude - b.longitude)
@@ -19,7 +18,7 @@ export const PASSES = [...new Set(COVERED.flatMap(g => [...g.numbers]))].toSorte
 export const BASE = 570
 export const RAIL = 290
 export const BIG = { cut: 150, h: 270, w: 104, x: 80 } as const
-export const ROW = { end: 1500, hub0: 780, hub1: 1380, newHub: 1470, start: 620, width: 18 } as const
+export const ROW = { end: 1500, hub0: 780, hub1: 1380, newHub: 1470, rail: 736, start: 620, width: 18 } as const
 export const LINE = { arrowTip: 1211, ends: [80, 1205], radius: 66, scale: 0.62, y: 770 } as const
 export const PLAN_X = [190, 480, 770, 1060] as const
 

@@ -11,6 +11,7 @@ import { pier } from './pier.ts'
 import { planet } from './planet.ts'
 import { plucks } from './plucks.ts'
 import { rain, stream } from './rain.ts'
+import { stack } from './stack.ts'
 import * as tide from './tide.ts'
 
 /**
@@ -44,6 +45,6 @@ export const GAPS: Take[] = [
   gap('The Anchors’ Passes Carry to the Seventeen', 2400, 's89Stream', stream),
   gap('The Bands Become the Staff and the Sea', 2400, 's910Rise', tide.staff),
   gap('The Sea Fills the Bar', 2400, 's1011SeaFills', tide.bar),
-  gap('The Columns Stack into the Bar', 2200, 's1112BarStacks', tide.stack),
+  gap('The Columns Stack into the Bar', 2200, 's1112BarStacks', stack),
   gap('The Rail Bends into the Coast', 2400, 's1213RailTurns', coast)
 ]
