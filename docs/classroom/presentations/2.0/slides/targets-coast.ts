@@ -7,6 +7,7 @@ import type { Scene } from '../../beats/scene.ts'
 import { fitOf } from '../../stage/site.ts'
 import { fx, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
+import { glide } from './targets-motion.ts'
 import { REGIONS, TARGETS, type Target } from './targets-data.ts'
 import { SAID } from './targets-said.ts'
 import { mark, sample } from './targets-marks.ts'
@@ -138,10 +139,10 @@ export function coast(sc: Scene) {
     sites: new Map(sites.map(site => [site.target, [site.x, site.y] as const])),
     paint(now: number): void {
       show(coastline.group, run(now, SAID.seventeen - 0.2, 0.9))
-      show(leads, run(now, SAID.seventeen + 0.5, 0.4, EASE.line))
+      show(leads, run(now, SAID.seventeen + 0.5, 0.4, glide))
       names.setAttribute(
         'opacity',
-        fx(run(now, SAID.seventeen + 1.6, 0.6, EASE.line) * (1 - run(now, SAID.four - 0.4, 0.3, EASE.line)))
+        fx(run(now, SAID.seventeen + 1.6, 0.6, glide) * (1 - run(now, SAID.four - 0.4, 0.3, glide)))
       )
       for (const pip of pips) {
         const k = lonward.indexOf(pip)

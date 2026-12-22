@@ -6,6 +6,7 @@
  */
 import { keyed } from './motion.ts'
 import { EASE, run } from './timeline.ts'
+import { glide } from './targets-motion.ts'
 import { SAID } from './targets-said.ts'
 import { TARGETS, type Target } from './targets-data.ts'
 import type { Layers } from './targets-marks.ts'
@@ -64,14 +65,14 @@ export function layersOf(now: number, target: Target, order: Ranks, pace: Pace, 
   const lost = order.lost.get(target)
   const leave =
     held === undefined
-      ? run(now, SAID.nine, 0.3, EASE.line)
-      : run(now, SAID.spread + pace.gone[0] + held * pace.gone[1], 0.3, EASE.line)
+      ? run(now, SAID.nine, 0.3, glide)
+      : run(now, SAID.spread + pace.gone[0] + held * pace.gone[1], 0.3, glide)
   const spot = SPOTS[target.name]
   return {
-    disc: held === undefined ? 0 : run(now, SAID.spread + pace.disc[0] + held * pace.disc[1], 0.6),
+    disc: held === undefined ? 0 : run(now, SAID.spread + pace.disc[0] + held * pace.disc[1], 0.6, glide),
     miss: lost === undefined ? 0 : run(now, SAID.nine + pace.dash[0] + lost * pace.dash[1], 0.5),
     pulse: spot === undefined ? 1 : keyed([1, peak, 1], run(now, spot, 0.7, EASE.inOut)),
-    wash: wash === undefined ? 0 : run(now, SAID.ten + pace.wash[0] + wash * pace.wash[1], 0.5) * (1 - leave)
+    wash: wash === undefined ? 0 : run(now, SAID.ten + pace.wash[0] + wash * pace.wash[1], 0.5, glide) * (1 - leave)
   }
 }
 

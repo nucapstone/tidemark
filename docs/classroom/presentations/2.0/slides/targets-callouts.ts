@@ -6,7 +6,8 @@
 import { clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { drawn, fx, rise } from './motion.ts'
+import { drawn, fx } from './motion.ts'
+import { glide, lift } from './targets-motion.ts'
 import { run } from './timeline.ts'
 import { type Target, signed } from './targets-data.ts'
 import { SAID } from './targets-said.ts'
@@ -76,8 +77,8 @@ export function callouts(sc: Scene, parent: Element, sites: ReadonlyMap<Target, 
     paint(now: number): void {
       cards.forEach(({ group, lead }, i) => {
         const at = SAID.four + i * 0.16
-        rise(group, run(now, at, 0.5), 8)
-        drawn(lead, run(now, at + 0.15, 0.5))
+        lift(group, now - at, 8)
+        drawn(lead, run(now, at + 0.15, 0.5, glide))
       })
     }
   }

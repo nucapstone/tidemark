@@ -6,7 +6,8 @@
 import { clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { drawn, fx, rise, show } from './motion.ts'
+import { alpha, drawn, fx, show } from './motion.ts'
+import { glide, lift } from './targets-motion.ts'
 import { run } from './timeline.ts'
 import { PLOT, type View, view } from './targets-data.ts'
 import { SAID } from './targets-said.ts'
@@ -27,9 +28,9 @@ function labels(sc: Scene, parent: Element) {
     sc.text(PLOT.left + 14, first.sy(5) + 32 + j * 28, words, cls, {}, textH)
   return (now: number, z: number): void => {
     const fade = fx(clamp(1 - z * 4))
-    rise(textV, run(now, SAID.ten, 0.5), 8)
+    lift(textV, now - SAID.ten, 8)
     labV.setAttribute('opacity', fade)
-    rise(textH, run(now, SAID.eight, 0.5), 8)
+    lift(textH, now - SAID.eight, 8)
     labH.setAttribute('opacity', fade)
   }
 }
@@ -61,12 +62,14 @@ export function bands(sc: Scene, parent: Element) {
         'd',
         `M${fx(x + (w * (1 - p)) / 2)} ${PLOT.top}V${PLOT.base}M${fx(x + (w * (1 + p)) / 2)} ${PLOT.top}V${PLOT.base}`
       )
-      show(edgeV, p)
+      alpha(edgeV, p)
+      edgeV.setAttribute('stroke-width', (2 * p).toFixed(2))
       upward.setAttribute('y', fx(y + h * (1 - q)))
       upward.setAttribute('height', fx(h * q))
       show(upward, q)
       edgeH.setAttribute('d', `M${PLOT.left} ${fx(y)}H${PLOT.right}`)
-      show(edgeH, q)
+      alpha(edgeH, q)
+      edgeH.setAttribute('stroke-width', (2 * q).toFixed(2))
       paintLabels(now, z)
       for (const part of [fill, pen]) {
         for (const [name, value] of [
@@ -77,8 +80,8 @@ export function bands(sc: Scene, parent: Element) {
         ] as const)
           part.setAttribute(name, fx(value))
       }
-      show(fill, run(now, SAID.spread, 0.5))
-      drawn(pen, run(now, SAID.spread, 0.9))
+      show(fill, run(now, SAID.spread, 0.5, glide))
+      drawn(pen, run(now, SAID.spread, 0.9, glide))
     }
   }
 }

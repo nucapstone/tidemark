@@ -71,7 +71,11 @@
     fill             : none;
     stroke           : var(--tg-toronto);
     stroke-dasharray : 8 6;
-    stroke-width     : 2;
+  }
+
+  & .tk-label.tk-halo {
+    stroke-opacity : 0.6;
+    stroke-width   : 10;
   }
 
   & .tk-tg-square { fill: color-mix(in srgb, var(--tg-toronto) 16%, transparent); }
