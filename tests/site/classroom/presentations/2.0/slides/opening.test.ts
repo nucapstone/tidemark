@@ -1,0 +1,92 @@
+// @vitest-environment happy-dom
+import { describe, expect } from 'vitest'
+
+import { OPENING } from '../../../../../../docs/classroom/presentations/2.0/slides/opening.ts'
+import { after } from '../../../../common/harness/mounting.ts'
+import { staged, staging, test } from '../../../../common/presentations/stage.ts'
+
+/**
+ * The size each of the slide's text classes is set at, which no sheet sets in
+ * this page.
+ */
+const SIZES: Readonly<Record<string, number>> = {
+  'tk-byline-name' : 30,
+  'tk-partner'     : 28,
+  'tk-quote'       : 76,
+  'tk-quote-mark'  : 160
+}
+
+/**
+ * Where `part`'s transforms and those above it put the point `[x, y]`.
+ */
+function placed(part: Element | null, [x, y]: [number, number]): [number, number] {
+  if (!part || part.tagName === 'svg') return [x, y]
+  const steps = [...(part.getAttribute('transform') ?? '').matchAll(/(\w+)\(([^)]*)\)/g)]
+  const point = steps.reduceRight<[number, number]>(
+    ([px, py], [, name, list]) => {
+      const [a = 0, b] = list!.trim().split(/[\s,]+/).map(Number)
+      if (name === 'translate') return [px + a, py + (b ?? 0)]
+      if (name === 'scale') return [px * a, py * (b ?? a)]
+      const turn = name === 'rotate' ? (a * Math.PI) / 180 : 0
+      return [px * Math.cos(turn) - py * Math.sin(turn), px * Math.sin(turn) + py * Math.cos(turn)]
+    },
+    [x, y]
+  )
+  return placed(part.parentElement, point)
+}
+
+/**
+ * Whether `part` or anything above it is faded out.
+ */
+function hidden(part: Element): boolean {
+  const { opacity, fillOpacity } = (part as SVGElement).style
+  if ([opacity, fillOpacity].some(value => value !== '' && Number(value) < 0.2)) return true
+  return part.tagName !== 'svg' && part.parentElement !== null && hidden(part.parentElement)
+}
+
+/**
+ * The box the letters of `text` cover, estimated from its size and length. A
+ * quotation mark inks only the upper part of its glyph.
+ */
+function inked(text: SVGTextElement) {
+  const name = Object.keys(SIZES).find(cls => text.classList.contains(cls))
+  const size = name ? SIZES[name]! : 24
+  const words = text.textContent!
+  const wide = words.length * size * 0.45
+  const x = Number(text.getAttribute('x') ?? 0) - (text.classList.contains('tk-end') ? wide : 0)
+  const y = Number(text.getAttribute('y') ?? 0)
+  const foot = name === 'tk-quote-mark' ? y - size * 0.4 : y + size * 0.2
+  const [left, top] = placed(text, [x, y - size * 0.72])
+  const [right, bottom] = placed(text, [x + wide, foot])
+  return { bottom, left, right, top, words }
+}
+
+/**
+ * Every pair of the slide's shown texts whose boxes cross.
+ */
+function crossings(svg: SVGSVGElement): string[] {
+  const boxes = [...svg.querySelectorAll('text')]
+    .filter(text => text.textContent!.trim() && !text.closest('defs'))
+    .filter(text => !hidden(text) && ![...text.children].every(span => hidden(span) && text.children.length > 0))
+    .map(inked)
+  return boxes.flatMap((one, index) =>
+    boxes
+      .slice(index + 1)
+      .filter(two => Math.min(one.right, two.right) - Math.max(one.left, two.left) > 2)
+      .filter(two => Math.min(one.bottom, two.bottom) - Math.max(one.top, two.top) > 4)
+      .map(two => `${one.words} | ${two.words}`)
+  )
+}
+
+describe('the 2.0 opening slide', () => {
+  test.for(OPENING.beats.map((name, beat) => ({ beat, name })))(
+    'sets no text over another at the end of $name',
+    async ({ beat }) => {
+      staging()
+      const scene = staged(OPENING)
+      scene.go(beat, true)
+      await after(100)
+      expect(crossings(scene.svg)).toStrictEqual([])
+    }
+  )
+})
