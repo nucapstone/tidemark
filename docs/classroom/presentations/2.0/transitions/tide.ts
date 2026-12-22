@@ -21,6 +21,14 @@ const COLUMNS = [
 const COUNT = ledger.ROWS.reduce((sum, row) => sum + row.n, 0)
 const LAND = [1035, 1100, 1186, 1301, 1366, 1440, 1525, 1606, 1856]
 const MALLETS = [430, 710, 990, 1270]
+/** The dividers that land short, by place from the floor, and the sound that opens each. */
+const OPENS: Partial<Record<number, number>> = {
+  2: 1070, 5: 1136, 11: 1350, 14: 1421, 19: 1570, 20: 1541, 23: 1651, 25: 1891
+}
+/** The casebook sea's still lines, each its depth under the surface and its opacity. */
+const SWELLS = [[30, 0.35], [62, 0.22], [96, 0.14]] as const
+/** The sounds that turn each still line to the page's color, west to east. */
+const TURNS = [[145, 165, 185, 210], [346, 365, 381, 416], [435, 481, 515, 545]] as const
 
 /**
  * A block on the veil with its top and footing measured from the stage head.
@@ -97,46 +105,145 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
 }
 
 /**
- * The three water lines fan out into the ledger's dividers in groups of
- * three, with two left for the last strike.
+ * How long past its sound an ease over `span` ms runs, so that a move of
+ * `travel` units is seen to end on the sound, within `slack` units.
+ */
+function late(span: number, travel: number, slack = 0.5): number {
+  return span * Math.cbrt(slack / 4 / Math.max(travel, slack))
+}
+
+/**
+ * The monotone cubic through `knots` of time and height, flat at both ends
+ * (Fritsch and Carlson), so its speed never jumps.
+ */
+function monotone(knots: readonly (readonly [number, number])[]): (ms: number) => number {
+  const slopes = knots.map(([at, y], i) => {
+    const before = knots[i - 1]
+    const after = knots[i + 1]
+    if (!before || !after) return 0
+    const [h0, h1] = [at - before[0], after[0] - at]
+    const [a, b] = [(y - before[1]) / h0, (after[1] - y) / h1]
+    return a * b <= 0 ? 0 : (3 * (h0 + h1)) / ((2 * h1 + h0) / a + (h1 + 2 * h0) / b)
+  })
+  return ms => {
+    const next = knots.findIndex(([at]) => at > ms)
+    if (next === 0) return knots[0]![1]
+    if (next < 0) return knots.at(-1)![1]
+    const [[t0, y0], [t1, y1]] = [knots[next - 1]!, knots[next]!]
+    const h = t1 - t0
+    const s = (ms - t0) / h
+    return (
+      (2 * s ** 3 - 3 * s ** 2 + 1) * y0 +
+      (s ** 3 - 2 * s ** 2 + s) * h * slopes[next - 1]! +
+      (3 * s ** 2 - 2 * s ** 3) * y1 +
+      (s ** 3 - s ** 2) * h * slopes[next]!
+    )
+  }
+}
+
+/**
+ * The sea under the staff draws west into a column on the ledger's footing,
+ * then climbs it, a step for each landing sound. Its three still lines, cut
+ * into pieces, become the ledger's dividers from the floor up.
  */
 export function bar({ from, layer }: Reading): Moment {
   const water = waterOf(from)
   const full = 'light-dark(var(--tm-toronto), var(--tm-toronto-mid))'
   const { bar: top, cell, left, width } = ledger.LAY
-  const foot = top + COUNT * cell
+  const { bed, left: west, right: east, water: shore } = SCENE
   const sea = node('path', {}, layer)
   const edge = node('path', { fill: 'none', 'stroke-width': 4 }, layer)
-  const lines = Array.from({ length: COUNT - 1 }, (_, i) => ({
-    at: LAND[Math.floor(i / 3)]!,
-    rule: node('path', { fill: 'none', stroke: frame.PAPER, 'stroke-width': 1.5 }, layer),
-    echo: i < 3,
-    start: [30, 62, 96][i % 3]!,
-    y: (i + 1) * cell
-  }))
+  const foot = top + COUNT * cell
+  const pool = foot - 46
+  const wide = east - west
+  const center = west + wide / 2
+  const column = left + width / 2
+  const drop = bed - shore + 4
+  const centered = 1035 + late(775, center - column)
+  const narrowed = 1035 + late(775, (wide - width + Math.abs(drop - 46)) / 2, (0.005 * (wide + drop)) / 2)
+  const levelAt = monotone([
+    [1035, pool],
+    ...LAND.slice(1, -1).map((at, i) => [at, foot - 3 * (i + 2) * cell - 4] as const),
+    [2211, top]
+  ])
+  const rules = Array.from({ length: COUNT - 1 }, (_, i) => {
+    const line = i % 3
+    const [depth, ink] = SWELLS[line]!
+    const pieces = Math.ceil((COUNT - 1 - line) / 3)
+    const nth = Math.floor(i / 3)
+    const points = Array.from({ length: 16 }, (_, n) => {
+      const x = west + (wide * (nth + n / 15)) / pieces
+      return { x, y: shore + depth + 2.5 * Math.sin((x * Math.PI) / 40) }
+    })
+    const heights = points.map(({ y }) => y)
+    const mx = west + (wide * (nth + 0.5)) / pieces
+    const my = heights.reduce((sum, y) => sum + y, 0) / heights.length
+    const colX = left + ((mx - west) * width) / wide
+    const [w0, h0] = [wide / pieces, Math.max(...heights) - Math.min(...heights)]
+    const under = 12 * (line + 1)
+    const y = foot - (i + 1) * cell
+    const at = LAND[nth]!
+    return {
+      colX,
+      gathered: 1035 + late(775, Math.hypot(mx - colX, my - pool - under)),
+      ink,
+      land: at + late(170, Math.hypot(colX - column, levelAt(at) + under - y)),
+      mx,
+      my,
+      open: OPENS[i],
+      points,
+      rule: node('path', { fill: 'none' }, layer),
+      shrunk: 1035 + late(775, (w0 - (w0 * width) / wide + h0) / 2, (0.005 * (w0 + h0)) / 2),
+      turn: TURNS[line]![Math.min(3, Math.floor((nth * 4) / pieces))]!,
+      under,
+      y
+    }
+  })
   return (ms, next, last) => {
-    const pinch = frame.move(ms, 260, 1035)
-    const rise = frame.move(ms, 900, 2100)
-    const deep = frame.move(ms, 800, 1600)
-    const x = lerp(SCENE.left, left, pinch)
-    const span = lerp(SCENE.right - SCENE.left, width, pinch)
-    const base = lerp(SCENE.bed, foot, pinch)
-    const level = lerp(lerp(SCENE.water, foot - 108, pinch), top, rise)
-    const wave = 1 - frame.move(ms, 1500, 2061)
-    const surface = crest(x, level, span, 4 * wave)
-    sea.setAttribute('d', `${surface}V${fx(base)}H${fx(x)}Z`)
+    const p = frame.move(ms, 260, 1035)
+    const amplitude = 6 * (1 - frame.move(ms, 1500, 2061))
+    const half = lerp(wide / 2, width / 2, frame.move(ms, 260, narrowed))
+    const x = lerp(center, column, frame.move(ms, 260, centered)) - half
+    const base = lerp(bed, foot, p)
+    const level = levelAt(ms)
+    const deep = clamp((pool - level) / (pool - top))
+    let surface = ''
+    for (let i = 0; i <= 192; i++) {
+      const s = i / 192
+      const still = shore + 4 * Math.sin(((west + wide * s) * Math.PI) / 40)
+      const y = lerp(still, level + amplitude * Math.sin(3 * Math.PI * s + ms / 140), p)
+      surface += `${i ? 'L' : 'M'}${fx(x + 2 * half * s)} ${fx(y)}`
+    }
+    sea.setAttribute('d', `${surface}L${fx(x + 2 * half)} ${fx(base)}H${fx(x)}Z`)
     sea.style.fill = `color-mix(in srgb, ${full} ${fx(100 * deep)}%, ${water.body})`
     edge.setAttribute('d', surface)
-    edge.style.stroke = `color-mix(in srgb, ${full} ${fx(100 * deep)}%, ${water.ink})`
-    for (const { at, echo, rule, start, y } of lines) {
-      const f = frame.move(ms, at - 320, at)
-      const h = lerp(start, ((base - level) * y) / (COUNT * cell), f)
-      rule.setAttribute('d', crest(x, level + h, span, echo ? 2.5 * (1 - f) : 0))
-      rule.style.opacity = opacityOf(lerp(echo ? 0.25 : 0, 1, f))
+    edge.style.stroke = `color-mix(in srgb, ${full} ${fx(100 * frame.move(ms, 2061, 2141))}%, ${water.ink})`
+    for (const piece of rules) {
+      const turned = frame.move(ms, piece.turn - 15, piece.turn + 3)
+      const up = frame.move(ms, piece.land - 170, piece.land)
+      const open = piece.open === undefined ? 1 : lerp(0.3, 1, frame.move(ms, piece.open - 44, piece.open + 6))
+      const gather = frame.move(ms, 260, piece.gathered)
+      const shrink = frame.move(ms, 260, piece.shrunk)
+      const ox = lerp(piece.mx, piece.colX, gather)
+      const oy = lerp(piece.my, level + piece.under, gather)
+      let d = ''
+      for (const [n, point] of piece.points.entries()) {
+        const cx = ox + (point.x - piece.mx) * lerp(1, width / wide, shrink)
+        const cy = oy + (point.y - piece.my) * (1 - shrink)
+        const tx = left + width * (0.5 + open * (n / 15 - 0.5))
+        d += `${n ? 'L' : 'M'}${fx(lerp(cx, tx, up))} ${fx(lerp(cy, piece.y, up))}`
+      }
+      piece.rule.setAttribute('d', d)
+      piece.rule.style.stroke = `color-mix(in srgb, ${frame.PAPER} ${fx(100 * turned)}%, ${water.ink})`
+      piece.rule.style.opacity = opacityOf(lerp(piece.ink, 1, turned))
+      piece.rule.style.strokeWidth = fx(lerp(2, 1.5, up))
     }
-    last.style.opacity = opacityOf(1 - frame.move(ms, 0, 650))
-    last.style.transform = `translateY(${down(110 * frame.move(ms, 0, 650))})`
-    next.style.opacity = opacityOf(frame.move(ms, 1050, 2150))
+    const sink = frame.move(ms, 0, 650)
+    const rise = frame.move(ms, 1350, 2400)
+    last.style.opacity = opacityOf(1 - sink)
+    last.style.transform = `translateY(${fx(3 * sink)}%)`
+    next.style.opacity = opacityOf(rise)
+    next.style.transform = rise < 1 ? `translateY(${(1.2 * (1 - rise)).toFixed(2)}%)` : ''
   }
 }
 
