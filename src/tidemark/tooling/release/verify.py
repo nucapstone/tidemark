@@ -597,7 +597,8 @@ def prove(
     Runs or reuses the unified release proof keyed by `head^{tree}`.
 
     1. Verifies `manifest.json`, `licenses.toml`, staged anchor assets, and
-       OCI pack blobs (`verify_staging_manifest`).
+       OCI pack blobs (`verify_staging_manifest`), where an error ends the
+       proof beside whatever checks are already computed or saved.
     2. Checks `proof_path` for a cached `ProofRecord` matching `CoveredTree`.
     3. Uses `in_process_result` (when overlapped concurrently with GHCR push
        and `🌊 Pages` `build`) or executes `prove_in_process` (single
@@ -619,16 +620,20 @@ def prove(
         snapshot  = snapshot,
         staging   = staging
     )
+    proof  = ProofRecord.read(proof_path)
+    cached = proof if proof and not covered.differing(proof.covered) else None
     if manifest_errors:
         return ProveResult(
-            checks = (),
+            checks = (
+                cached.checks
+                if cached
+                else tuple(in_process_result[0] if in_process_result else ())
+            ),
             errors = tuple(manifest_errors),
             passed = False
         )
 
-    if (cached := ProofRecord.read(proof_path)) is not None and not covered.differing(
-        cached.covered
-    ):
+    if cached:
         return ProveResult(
             checks = cached.checks,
             passed = True,

@@ -626,11 +626,16 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         )
         messages.extend(
             "\n".join(
-                (f"{check.command} passed within numerical limits:", *check.lines)
+                (
+                    f"{check.command} failed with these differences:"
+                    if check.verification.verdict == "failed"
+                    else f"{check.command} passed within numerical limits:",
+                    *check.lines
+                )
             )
             for check in proof_result.checks
             if check.verification          is not None
-            and check.verification.verdict     == "numerical"
+            and check.verification.verdict     != "exact"
         )
         if not proof_result.passed:
             messages.extend(proof_result.errors)

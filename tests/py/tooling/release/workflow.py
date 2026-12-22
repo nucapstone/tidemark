@@ -310,28 +310,73 @@ def _setup_env(
 
 
 @mark.parametrize(
-    ("delta", "replayed", "noted"),
+    ("delta", "past", "replayed", "missing", "outcome"),
     [
-        param(5e-7, True, True, id="within-the-limit"),
-        param(5e-7, False, True, id="within-the-limit-beside-a-failed-replay"),
-        param(0.0, True, False, id="exact")
+        param(
+            5e-7,
+            0.0,
+            True,
+            (False, False),
+            "passed within numerical limits",
+            id = "within-the-limit"
+        ),
+        param(
+            5e-7,
+            0.0,
+            False,
+            (False, False),
+            "passed within numerical limits",
+            id = "within-the-limit-beside-a-failed-replay"
+        ),
+        param(
+            5e-7,
+            2e-6,
+            True,
+            (False, False),
+            "failed with these differences",
+            id = "within-the-limit-beside-a-table-past-its-limit"
+        ),
+        param(
+            5e-7,
+            0.0,
+            True,
+            (True, True),
+            "passed within numerical limits",
+            id = "within-the-limit-before-a-staged-file-error"
+        ),
+        param(
+            5e-7,
+            0.0,
+            True,
+            (False, True),
+            "passed within numerical limits",
+            id = "within-the-limit-saved-before-a-staged-file-error"
+        ),
+        param(0.0, 0.0, True, (False, False), None, id="exact")
     ]
 )
 def test_release_names_the_lines_of_a_table_that_passed_within_its_limits(
-    delta    : float,
-    noted    : bool,
-    replayed : bool,
-    tmp_path : Path
+    delta       : float,
+    missing     : tuple[bool, bool],
+    monkeypatch : MonkeyPatch,
+    outcome     : str | None,
+    past        : float,
+    replayed    : bool,
+    tmp_path    : Path
 ):
     """
-    Asserts that a release names each line a rebuilt table drifts by where
-    the drift stays within the numerical limits, on the run that proves it
-    and on the rerun, and says nothing of an exact rebuild.
+    Asserts that a release names each line a rebuilt table drifts by,
+    whether the check passed, another table in it failed, or a staged file
+    stopped the release, on the run that proves it and on the rerun, and
+    says nothing of an exact rebuild.
     """
     checkout, layout, snapshot, packs_dir, records = _setup_env(tmp_path)
     shipped = Findings.shipped()
     live    = shipped.model_copy(
-        update = {"spreads": shipped.spreads.with_columns(col("mad") + delta)}
+        update = {
+            "departures" : shipped.departures.with_columns(col("mad") + past),
+            "spreads"    : shipped.spreads.with_columns(col("mad") + delta)
+        }
     )
     command  = "tidemark measure --check (unified)"
     workflow = ReleaseWorkflow(
@@ -358,17 +403,30 @@ def test_release_names_the_lines_of_a_table_that_passed_within_its_limits(
         shell    = WorkflowShell(checkout),
         snapshot = snapshot
     )
-    note = "\n".join(
-        (f"{command} passed within numerical limits:", *shipped.drift(live))
-    )
-    assert ("\nspreads holds " in note) is noted
+    error  = "staging directory lacks site.tar"
+    drift  = shipped.drift(live)
+    reason = ["Unexplained differences in departures"] if past else []
 
-    for result in (workflow.run(), workflow.run()):
+    for lacking in missing:
+        with monkeypatch.context() as patched:
+            if lacking:
+                patched.setattr(
+                    "tidemark.tooling.release.verify.verify_staging_manifest",
+                    lambda **_: [error]
+                )
+            result = workflow.run()
         assert result.exit_code is (
-            ExitCode.WAITING if replayed else ExitCode.BLOCKED
+            ExitCode.BLOCKED
+            if past or lacking or not replayed
+            else ExitCode.WAITING
         )
-        assert [line for line in result.messages if "numerical" in line] == (
-            [note] if noted else []
+        assert (error in result.messages) is lacking
+        assert [
+            message
+            for message in result.messages
+            if message.startswith(f"{command} ") and "\n" in message
+        ] == (
+            ["\n".join((f"{command} {outcome}:", *drift, *reason))] if outcome else []
         )
 
 
