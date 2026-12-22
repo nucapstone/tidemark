@@ -1,5 +1,6 @@
 import { expect } from 'vitest'
 
+import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { opened, test } from '../common/browser/fixtures.ts'
 import { inkOffset } from '../common/browser/ink.ts'
 import { collisions, OPEN, PAGE } from '../common/browser/talk-layout.ts'
@@ -45,6 +46,15 @@ for (const { chips, field, tip, width } of TIPS) {
     expect(offsets.filter(([, offset]) => Math.abs(offset) > 0.5)).toEqual([])
   })
 }
+
+test('keeps the readouts inside the talk at 390 px under the longest part name', async ({ page }) => {
+  await opened(page, `${PAGE}#t=${RECORDING.slides[8]![0]!}`, 390)
+  await expect.poll(page.locator('.tm-talk-counter').text).toContain('PLATE 09')
+  await page.evaluate(async () => {
+    await document.fonts.ready
+  })
+  await expect.poll(() => collisions(page)).toEqual([])
+})
 
 for (const width of [390, 768, 1024, 1440, 1920]) {
   test(`keeps the talk's controls apart and inside it at ${width} px`, async ({ page }) => {
