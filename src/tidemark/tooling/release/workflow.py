@@ -88,7 +88,8 @@ class ReleaseOptions(
     dry_run: bool = False
     """
     Rehearses preflight, staging, and proof without mutating GitHub, GHCR, or
-    git, exiting `75` when ready to proceed or `10` when blocked.
+    git, writing only its proof and staging files under `.cache/release/`,
+    exiting `75` when ready to proceed or `10` when blocked.
     """
 
     no_wait: bool = False
