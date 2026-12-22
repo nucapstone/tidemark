@@ -40,14 +40,15 @@ interface Stop {
  * A talk as the step-through plays it: its slides in order, each with its
  * speaker, the transition after each slide but the last, its two cues, and
  * its sounds. Where it `holds`, a slide stepped forward into keeps its first
- * frame until the transition or opening cue ends, then plays its first beat,
+ * frame until the transition ends or the opening cue uncovers it, then plays
+ * its first beat,
  * and otherwise it arrives with that beat complete.
  */
 export interface Talk {
   closing: Cue
   gaps: readonly Take[]
   holds?: boolean
-  opening: Cue & { duration?: number; lead: number }
+  opening: Cue & { lead: number; reveal?: number }
   slides: readonly { slide: Slide; speaker: Speaker }[]
   sounds: sound.Sounds
 }
@@ -158,7 +159,7 @@ export class Deck {
     const held = this.#holds
     if (held) this.#replace(0, held)
     this.#stopped = this.#talk.opening.play(this.#scene.svg, this.#corner)
-    if (held) this.#beginAfter(this.#talk.opening.duration ?? 0)
+    if (held) this.#beginAfter(this.#talk.opening.reveal ?? 0)
     this.#arrive(0, loop.paused() ? 0 : this.#talk.opening.lead)
   }
 

@@ -92,9 +92,12 @@ function tide(svg: SVGSVGElement): Drawing {
 }
 
 /**
- * The first speaker starts to enter as the chart takes the stage.
+ * The first speaker starts to enter as the chart takes the stage. From `reveal`
+ * milliseconds in, the cue uncovers the slide, whose banner has to be drawn by
+ * the time the cue's own has faded.
  */
 export const OPENING_CUE = {
   ...timed('s01StaffFrame', START + 950, tide),
-  lead: START / 1000 + ENTRANCE.lead
+  lead: START / 1000 + ENTRANCE.lead,
+  reveal: START
 }

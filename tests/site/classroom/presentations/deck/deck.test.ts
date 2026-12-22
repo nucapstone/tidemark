@@ -348,7 +348,7 @@ describe('a talk that holds its slides', () => {
   })
 
   it('holds the first slide through the opening and plays its first beat after it', async () => {
-    const host = await started('', { ...HOLDING, opening: { ...TALK.opening, duration: 60 } })
+    const host = await started('', { ...HOLDING, opening: { ...TALK.opening, reveal: 60 } })
     press('ArrowRight')
     expect(begun(host, 'one')).toBe(false)
     await expect.poll(() => begun(host, 'one')).toBe(true)
