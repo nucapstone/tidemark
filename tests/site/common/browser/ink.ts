@@ -10,9 +10,14 @@ export interface Chip {
   text?: string
 }
 
-async function capture(page: Page, clip: { height: number; scale: number; width: number; x: number; y: number }) {
+/** Capturing past the viewport resizes the page, which drops a held hover. */
+async function capture(
+  page: Page,
+  clip: { height: number; scale: number; width: number; x: number; y: number },
+  still = false
+) {
   const { data } = await page.command<{ data: string }>('Page.captureScreenshot', {
-    captureBeyondViewport: true,
+    captureBeyondViewport: !still,
     clip
   })
   return sharp(Buffer.from(data, 'base64')).removeAlpha().raw().toBuffer({ resolveWithObject: true })
@@ -72,11 +77,11 @@ export async function inkOffset(page: Page, chip: Chip): Promise<number> {
     x: box.x,
     y: Math.floor(box.y) - 3
   }
-  const shown = await capture(page, clip)
+  const shown = await capture(page, clip, chip.still)
   await page.locator('[data-ink]').evaluate(node => {
     node.style.color = 'transparent'
   })
-  const bare = await capture(page, clip)
+  const bare = await capture(page, clip, chip.still)
   await page.locator('[data-ink]').evaluate(node => {
     delete node.dataset['ink']
     node.style.color = ''
