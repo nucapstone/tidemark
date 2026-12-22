@@ -36,6 +36,12 @@ interface Marks {
 }
 
 /**
+ * The seconds each turn of the globe is shortened by, one per turn, so it lands
+ * that much sooner after its beat begins.
+ */
+const LEADS = [0.6, 0.4, 0.3, 0.1]
+
+/**
  * Where a study's marks sit, each with a ring that pings where `ring` names
  * its class.
  */
@@ -128,7 +134,7 @@ export type Orb = ReturnType<typeof buildOrb>
  */
 export function pose(since: readonly number[], sec: number, lapse: Frame['lapse']): Frame {
   const turned = VIEWS.slice(1).reduce<View>((view, to, index) => {
-    const p = prog(since[index + 1]!, TURN, true)
+    const p = prog(since[index + 1]!, TURN - LEADS[index]!, true)
     const lon = view.lon + (((to.lon - view.lon + 540) % 360) - 180) * p
     return { lat: lerp(view.lat, to.lat, p), lon, z: view.z * (to.z / view.z) ** p }
   }, VIEWS[0]!)
@@ -210,7 +216,7 @@ export function aimFocus(orb: Orb, f: Frame, act: number): void {
   const { lapse } = f
   const held = act > 0 && lapse(OPENS[act]!) < 0.3 ? act - 1 : act
   const aim = held >= 0 ? FOCUS[held] : null
-  const lands = prog(held >= 0 ? lapse(OPENS[held]!) - (TURN - 0.3) : -1, 0.7, true)
+  const lands = prog(held >= 0 ? lapse(OPENS[held]!) - (TURN - 0.3 - LEADS[held]!) : -1, 0.7, true)
   const fade = held >= 0 && held < 3 ? 1 - prog(lapse(OPENS[held + 1]!), 0.3, true) : 1
   if (aim) {
     const [x, y, z]: Spot = f.P(aim.at[0], aim.at[1])
