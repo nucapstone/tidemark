@@ -60,21 +60,64 @@ function litOf(marks: readonly Mark[], [x0, y0]: Box): readonly Path2D[] {
 }
 
 /**
- * Lays the veil's `color` over the `shore`, then cuts the shore's band and each
- * of the `lit` paths out of it.
+ * Lays the veil's `color` over the `land`, then cuts the band along its `coast`
+ * and each of the `lit` paths out of it.
  */
-function lay(ink: CanvasRenderingContext2D, color: string, shore: Path2D, lit: readonly Path2D[]): void {
+function lay(
+  ink   : CanvasRenderingContext2D,
+  color : string,
+  land  : Path2D,
+  coast : Path2D,
+  lit   : readonly Path2D[]
+): void {
   ink.fillStyle = color
   ink.globalAlpha = VEIL.strength
-  ink.fill(shore, 'evenodd')
+  ink.fill(land, 'evenodd')
   ink.globalCompositeOperation = 'destination-out'
   ink.fillStyle = ink.strokeStyle = '#000'
   ink.lineJoin = 'round'
-  cut(ink, VEIL.band, shore)
+  cut(ink, VEIL.band, coast)
   for (const path of lit) {
     ink.fill(path)
     cut(ink, 24, path)
   }
+}
+
+/**
+ * The line of the `shore`'s rings without the straight edges along their
+ * bounding box, which crop the land where its data ends and meet no sea.
+ */
+export function coastOf(shore: string): string {
+  const rings = shore
+    .split(/[MZ]/)
+    .filter(Boolean)
+    .map(ring => ring.split('L').map(point => point.split(',').map(Number) as [number, number]))
+  const sides = ([0, 1] as const).flatMap(axis => {
+    const [low, high] = rings.reduce(
+      (span, ring) =>
+        ring.reduce(([a, b], point) => [Math.min(a, point[axis]), Math.max(b, point[axis])], span),
+      [Infinity, -Infinity]
+    )
+    return [{ axis, at: low }, { axis, at: high }]
+  })
+  return rings
+    .map(ring => {
+      const next = (k: number) => ring[(k + 1) % ring.length]!
+      const cropped = ring.map((point, k) =>
+        sides.some(({ axis, at }) => point[axis] === at && next(k)[axis] === at)
+      )
+      const first = cropped.indexOf(true)
+      if (first < 0) return `M${ring.join('L')}Z`
+      let line = ''
+      let open = false
+      for (let step = 1; step < ring.length; step++) {
+        const k = (first + step) % ring.length
+        if (!cropped[k]) line += `${open ? '' : `M${ring[k]!.join()}`}L${next(k).join()}`
+        open = !cropped[k]
+      }
+      return line
+    })
+    .join('')
 }
 
 /**
@@ -103,7 +146,7 @@ export function veilOf(
     if (!ink) return
     drawn = color
     ink.setTransform(2, 0, 0, 2, 2 * (box[0] - x), 2 * (box[1] - y))
-    lay(ink, color, new Path2D(ch.fit.shore), litOf(marks, box))
+    lay(ink, color, new Path2D(ch.fit.shore), new Path2D(coastOf(ch.fit.shore)), litOf(marks, box))
     still.setAttribute('href', canvas.toDataURL())
   }
 }
