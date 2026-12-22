@@ -146,8 +146,6 @@
 
   & .gauge circle { stroke-width: 2.4; }
 
-  & .gauge circle.tk-op-crossed { fill: var(--tk-op-blue); }
-
   & .tk-op-sheen { stop-color: var(--tm-ground-lift); }
 
   & .tk-op-ripple {

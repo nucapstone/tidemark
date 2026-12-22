@@ -13,6 +13,8 @@
     stroke : light-dark(var(--tm-apricot-ink), var(--tm-apricot));
   }
 
+  .tk-chart-opening .gauge circle.tk-op-crossed { fill: var(--tk-op-blue); }
+
   .tk-slide .tr-coast { stroke-width: var(--tm-stroke-1\.15); }
 
   .tk-slide .tr-pass-ring { stroke-width: var(--tm-stroke-1\.75); }
