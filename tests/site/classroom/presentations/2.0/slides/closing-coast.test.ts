@@ -21,8 +21,9 @@ describe('the closing chart', () => {
     ]).toEqual([6, false, 0])
   })
 
-  test('rings the islets the shore’s broad thinning dropped', () => {
-    const inner = charted().querySelector('.tk-cl-depth')!.getAttribute('d')!
-    expect(inner.match(/M/gu)!.length).toBeGreaterThan(20)
+  test('traces a shore thinned far enough to redraw and little enough to keep the islets', () => {
+    const svg = charted().closest('svg')!
+    const shore = svg.querySelector('defs path')!.getAttribute('d')!
+    expect([shore.match(/M/gu)!.length > 200, shore.match(/[ML]/gu)!.length < 5000]).toEqual([true, true])
   })
 })
