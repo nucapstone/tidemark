@@ -10,18 +10,23 @@ post-publish resume.
 from collections.abc      import Mapping, Sequence
 from common.release_stubs import StubHub, StubShell, make_snapshot
 from datetime             import UTC, datetime
-from json                 import loads
-from packaging.version    import Version
-from pathlib              import Path
-from polars               import col
-from pytest               import MonkeyPatch, mark, param
-from subprocess           import CalledProcessError, CompletedProcess
+from io                import BytesIO
+from json              import loads
+from packaging.version import Version
+from pathlib           import Path
+from polars            import col
+from pytest            import MonkeyPatch, fixture, mark, param, raises
+from requests          import Response
+from subprocess        import CalledProcessError, CompletedProcess
+from unittest.mock     import Mock
 
 from tidemark.analysis.matchup.findings  import Findings
+from tidemark.sources.storage            import oci
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci        import Access, OciLayout, OciPuller, SnapshotManifest
 from tidemark.sources.storage.releases   import Milestone, Pack, Packed, Tar
 from tidemark.sources.storage.store      import Fingerprint
+from tidemark.tooling.release            import milestones
 from tidemark.tooling.release.hub        import (
     DraftAsset, DraftRelease, JobInfo, MilestoneItem, ReleaseShell,
     WorkflowRunInfo
@@ -30,14 +35,113 @@ from tidemark.tooling.release.milestones import RELEASES_JSON
 from tidemark.tooling.release.state      import (
     ExitCode, ReleaseManifest, ReleaseState, Stage
 )
-from tidemark.tooling.release.workflow import ReleaseOptions, ReleaseWorkflow
+from tidemark.tooling.release.workflow   import (
+    ReleaseOptions, ReleaseResult, ReleaseWorkflow
+)
 from tidemark.tooling.repo.replays     import Check
 
 pytestmark = mark.reads("pyproject.toml")
+NOW        = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+HEAD       = "a" * 40
+TREE       = "b" * 40
 
-NOW  = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
-HEAD = "a" * 40
-TREE = "b" * 40
+
+@fixture(autouse=True)
+def archive(monkeypatch: MonkeyPatch) -> dict[str, str]:
+    """
+    Stands in for the pins at the pinned head, holding the archived releases
+    a case adds as version to digest.
+    """
+    pinned: dict[str, str] = {}
+
+    def at(ref: str) -> oci.DataPins:
+        return oci.DataPins.model_validate(
+            {
+                "archive"    : {
+                    version: {
+                        "digest"     : digest,
+                        "provenance" : next(iter(oci.Provenance)),
+                        "published"  : True
+                    }
+                    for version, digest in pinned.items()
+                },
+                "digest"     : "sha256:" + "0"*64,
+                "parts"      : "sha256:" + "0"*64,
+                "repository" : "ghcr.io/example/data"
+            }
+        )
+
+    monkeypatch.setattr(oci.DataPins, "at", at)
+    return pinned
+
+
+class Killed(BaseException):
+    """
+    Ends a run the way a lost process does, past every `except` in the run.
+    """
+
+
+class Ledger:
+    """
+    Records each write of a run from `publish_release` on, and ends the run
+    once the write at position `fatal` has landed.
+    """
+
+    def __init__(self, fatal: int | None = None):
+        self.fatal             = fatal
+        self.writes: list[str] = []
+
+    def landed[T](self, write: str, *, result: T = None) -> T:
+        """
+        Records `write` once it has been made, passing back the `result` of
+        the call that made it.
+        """
+        if self.writes or write == "publish":
+            self.writes.append(write)
+            if len(self.writes) - 1 == self.fatal:
+                raise Killed(write)
+        return result
+
+
+class Rehearsal:
+    """
+    One checkout, cache, hub, and shell that successive release runs share.
+    """
+
+    def __init__(self, tmp_path: Path, *, fatal: int | None = None):
+        self.checkout, self.layout, self.snapshot, self.packs_dir, self.records = (
+            _setup_env(tmp_path)
+        )
+        self.cache  = tmp_path / "cache"
+        self.ledger = Ledger(fatal)
+        self.hub    = GitHubLikeHub(self.ledger)
+        self.shell  = BranchingShell(self.checkout, self.ledger)
+        self.stage  = ReleaseState.directory("2.0.0", root=self.cache)
+        self.tmp    = tmp_path
+
+    def run(self, **fields: object) -> ReleaseResult:
+        return self.workflow(**fields).run()
+
+    def workflow(self, **fields: object) -> ReleaseWorkflow:
+        return ReleaseWorkflow(
+            **{
+                "cache_root"     : self.cache,
+                "checkout"       : self.checkout,
+                "hub"            : self.hub,
+                "journal_path"   : self.tmp / "journal.json",
+                "layout"         : self.layout,
+                "now_factory"    : lambda: NOW,
+                "options"        : ReleaseOptions(),
+                "packed_records" : self.records,
+                "packs_dir"      : self.packs_dir,
+                "prover"         : _passing_prover,
+                "puller"         : StubPuller(self.layout, self.snapshot),
+                "replay_runner"  : _passing_replay,
+                "shell"          : self.shell,
+                "snapshot"       : self.snapshot,
+                **fields
+            }
+        )
 
 
 class StubPuller:
@@ -264,51 +368,6 @@ class WorkflowShell(StubShell):
         return CompletedProcess(list(argv), 0, "ok\n", "")
 
 
-def _passing_prover(
-    checkout     : Path,
-    *,
-    checked_keys : Sequence[str],
-    shell        : ReleaseShell
-) -> tuple[list[Check], list[str], list[str]]:
-    return ([Check(command="unified", lines=[], passed=True)], [], [])
-
-
-def _passing_replay(checkout: Path, shell: ReleaseShell, staging: Path) -> Check:
-    return Check(
-        command = "tidemark replay --from staging --check",
-        lines   = [],
-        passed  = True
-    )
-
-
-def _setup_env(
-    tmp_path: Path
-) -> tuple[Path, OciLayout, SnapshotManifest, Path, dict[Tar, Packed]]:
-    checkout = tmp_path / "repo"
-    (checkout / ".github").mkdir(parents=True)
-    (checkout / ".mise").mkdir()
-    (checkout / "docs").mkdir()
-    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
-    (checkout / ".mise/mise.lock").write_text("m\n")
-    (checkout / "docs/bun.lock").write_text("b\n")
-    (checkout / "uv.lock").write_text("u\n")
-    (checkout / ".github/release.yml").write_text(
-        "changelog:\n"
-        "  categories:\n"
-        "    - title: '⛵ Tooling'\n"
-        "      labels: ['tooling']\n"
-    )
-    layout, snapshot = make_snapshot(tmp_path)
-    packs_dir        = tmp_path / "packs"
-    packs_dir.mkdir(exist_ok=True)
-    (packs_dir / "NOTICE.md").write_bytes(b"NOTICE text")
-    (packs_dir / "gnss.tar.zst").write_bytes(b"tar-payload")
-    tar    = Tar(pack=Pack.GNSS)
-    packed = Packed(fingerprints={})
-    packed.write(packs_dir, tar)
-    return checkout, layout, snapshot, packs_dir, {tar: packed}
-
-
 @mark.parametrize(
     ("delta", "past", "replayed", "missing", "outcome"),
     [
@@ -456,10 +515,6 @@ def test_private_resume_rechecks_the_digest_and_tag(
     """
     A successful push cannot authorize a later invocation or a changed tag.
     """
-    from io            import BytesIO
-    from requests      import Response
-    from unittest.mock import Mock
-
     checkout, layout, snapshot, packs_dir, records = _setup_env(tmp_path)
     hub     = WorkflowHub()
     shell   = WorkflowShell(checkout)
@@ -528,6 +583,316 @@ def test_private_resume_rechecks_the_digest_and_tag(
     assert len(shell.oras_calls) == 1
     assert hub.publish_calls == int(fault is None)
     assert result.exit_code is (ExitCode.BLOCKED if fault else ExitCode.OK)
+
+
+class BranchingShell(WorkflowShell):
+    """
+    A `WorkflowShell` tracking the checked-out branch and the pushed
+    branches, whose `origin/main` stays put until a pull request merges.
+    """
+
+    def __init__(self, checkout: Path, ledger: Ledger):
+        super().__init__(checkout)
+        self.branch                 = "main"
+        self.ledger                 = ledger
+        self.pushed: dict[str, str] = {}
+
+    def git(self, *arguments: str, cwd: Path | None = None) -> str:
+
+        match arguments:
+            case ("branch", "--show-current"): return self.branch
+            case ("ls-remote", *_, branch):
+                commit = self.pushed.get(branch)
+                return f"{commit}\trefs/heads/{branch}" if commit else ""
+            case ("checkout", "-B", branch, _): self.branch = branch
+            case ("commit", *_):
+                self.dirty = False
+                self.head  = "c" * 40
+            case ("push", *_, refspec):
+                self.pushed[refspec.rpartition("/heads/")[2]] = self.head
+            case _: return super().git(*arguments, cwd=cwd)
+        self.ledger.landed(arguments[0])
+        return ""
+
+    def run(self, argv: Sequence[str], **options: object) -> CompletedProcess[str]:
+        return self.ledger.landed("uv version", result=super().run(argv, **options))
+
+
+class GitHubLikeHub(WorkflowHub):
+    """
+    A `WorkflowHub` whose closed milestones, moved items, and pull requests
+    read back the way GitHub reports them.
+    """
+
+    def __init__(self, ledger: Ledger):
+        super().__init__()
+        self.ledger = ledger
+
+    def close_milestone(self, number: int, *, description: str):
+        super().close_milestone(number, description=description)
+        self.milestones = [each for each in self.milestones if each.number != number]
+        self.ledger.landed("close")
+
+    def create_milestone(self, title: str, *, description: str) -> Milestone:
+        return self.ledger.landed(
+            "milestone",
+            result = super().create_milestone(title, description=description)
+        )
+
+    def create_pull_request(self, **fields: object) -> str:
+        return self.ledger.landed(
+            "pull request",
+            result = super().create_pull_request(**fields)
+        )
+
+    def find_open_pull_request(self, *, head: str) -> str | None:
+        return next(
+            (
+                f"https://example.invalid/pull/{branch}"
+                for _, branch in self.prs
+                if branch == head
+            ),
+            None
+        )
+
+    def move_items_to_milestone(
+        self,
+        items             : Sequence[MilestoneItem],
+        milestone_node_id : str,
+        milestone_number  : int
+    ) -> list[int]:
+        numbers        = [item.number for item in items]
+        self.open_list = [
+            item.model_copy(update={"milestone_number": milestone_number})
+            if item.number in numbers
+            else item
+            for item in self.open_list
+        ]
+        self.ledger.landed("move")
+        return numbers
+
+    def publish_release(self, tag: str, target_commit: str) -> str:
+        return self.ledger.landed(
+            "publish",
+            result = super().publish_release(tag, target_commit)
+        )
+
+    def releases_for(self, tag: str) -> list[DraftRelease]:
+        releases = super().releases_for(tag)
+        if tag == "2.0.0":
+            return releases
+        return [
+            each.model_copy(update={"draft": True, "published_at": None})
+            for each in releases
+        ]
+
+
+def _passing_prover(
+    checkout     : Path,
+    *,
+    checked_keys : Sequence[str],
+    shell        : ReleaseShell
+) -> tuple[list[Check], list[str], list[str]]:
+    return ([Check(command="unified", lines=[], passed=True)], [], [])
+
+
+def _passing_replay(checkout: Path, shell: ReleaseShell, staging: Path) -> Check:
+    return Check(
+        command = "tidemark replay --from staging --check",
+        lines   = [],
+        passed  = True
+    )
+
+
+def _setup_env(
+    tmp_path: Path
+) -> tuple[Path, OciLayout, SnapshotManifest, Path, dict[Tar, Packed]]:
+    checkout = tmp_path / "repo"
+    (checkout / ".github").mkdir(parents=True)
+    (checkout / ".mise").mkdir()
+    (checkout / "docs").mkdir()
+    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
+    (checkout / ".mise/mise.lock").write_text("m\n")
+    (checkout / "docs/bun.lock").write_text("b\n")
+    (checkout / "uv.lock").write_text("u\n")
+    (checkout / ".github/release.yml").write_text(
+        "changelog:\n"
+        "  categories:\n"
+        "    - title: '⛵ Tooling'\n"
+        "      labels: ['tooling']\n"
+    )
+    layout, snapshot = make_snapshot(tmp_path)
+    packs_dir        = tmp_path / "packs"
+    packs_dir.mkdir(exist_ok=True)
+    (packs_dir / "NOTICE.md").write_bytes(b"NOTICE text")
+    (packs_dir / "gnss.tar.zst").write_bytes(b"tar-payload")
+    tar    = Tar(pack=Pack.GNSS)
+    packed = Packed(fingerprints={})
+    packed.write(packs_dir, tar)
+    return checkout, layout, snapshot, packs_dir, {tar: packed}
+
+
+def test_a_defect_in_the_proof_keeps_its_traceback(tmp_path: Path):
+    """
+    Asserts a `ValueError` from the prover reaches the caller instead of
+    reading as a blocked release.
+    """
+
+    def defective(*_arguments: object, **_fields: object):
+        raise ValueError("operands could not be broadcast")
+
+    with raises(ValueError, match="broadcast"):
+        Rehearsal(tmp_path).run(prover=defective)
+
+
+def test_a_published_release_rolls_over_after_main_moves(tmp_path: Path):
+    """
+    Asserts a release published before its state was saved is not reported
+    as drifted once `main` moves.
+    """
+    release = Rehearsal(tmp_path)
+    release.run(options=approved)
+    release.hub.published = True
+    release.shell.main    = "d" * 40
+
+    assert release.run().exit_code is ExitCode.OK
+
+
+approved  = ReleaseOptions(approve_notes=True)
+publishes = ReleaseOptions(approve_notes=True, publish=True)
+WRITES    = (
+    "publish", "state", "state", "state", "milestone", "state",
+    "move", "state", "checkout", "releases.json", "uv version", "commit",
+    "push", "pull request", "state", "close", "state", "state"
+)
+
+
+@mark.parametrize(
+    "fatal",
+    [
+        None,
+        *(
+            param(index, id=f"{index}-{write}")
+            for index, write in enumerate(WRITES[:-1])
+        )
+    ]
+)
+def test_rerun_after_each_write_from_publish_to_done(
+    fatal       : int | None,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts a run lost after any one write before `DONE` is saved, `main`
+    having moved since, leaves a release the next run finishes once, with
+    one successor milestone, one bump pull request, and no state for the
+    successor release.
+    """
+    release = Rehearsal(tmp_path, fatal=fatal)
+    write   = ReleaseState.write
+    update  = milestones.update_releases_manifest
+
+    def written(state: ReleaseState, path: Path, /):
+        write(state, path)
+        release.ledger.landed("state")
+
+    def updated(**fields: object):
+        update(**fields)
+        release.ledger.landed("releases.json")
+
+    monkeypatch.setattr(ReleaseState, "write", written)
+    monkeypatch.setattr(milestones, "update_releases_manifest", updated)
+    if fatal is None:
+        result = release.run(options=publishes)
+        assert release.ledger.writes == list(WRITES)
+    else:
+        with raises(Killed):
+            release.run(options=publishes)
+        release.shell.main = "d" * 40
+        result             = release.run()
+
+    assert result.exit_code is ExitCode.OK, result.messages
+    assert result.stage is Stage.DONE
+    state = ReleaseState.read(release.stage / "state.json")
+    assert state.stage is Stage.DONE and state.rollover.milestone_closed
+    assert release.hub.publish_calls == 1
+    assert release.hub.closed_milestones == [10]
+    assert [each.title for each in release.hub.milestones] == ["2.1"]
+    assert {item.milestone_number for item in release.hub.open_list} == {11}
+    assert release.hub.prs == [("main", "release/bump-2.1.0")]
+    assert list(release.shell.pushed) == ["release/bump-2.1.0"]
+    entries = loads((release.checkout / RELEASES_JSON).read_text(encoding="utf-8"))
+    assert [entry["tag"] for entry in entries] == ["2.0.0"]
+    assert not ReleaseState.directory("2.1.0", root=release.cache).exists()
+
+
+def test_an_asset_replaced_while_the_prompt_waits_is_not_published(tmp_path: Path):
+    """
+    Asserts the draft is checked again after the publish prompt is answered.
+    """
+    release = Rehearsal(tmp_path)
+
+    def replaced(question: str, *, default: bool) -> bool:
+        release.hub.draft_assets["site.tar"] = DraftAsset(
+            digest = "sha256:" + "e"*64,
+            name   = "site.tar",
+            size   = 1
+        )
+        return True
+
+    assert release.run(options=approved, prompt=replaced).exit_code is ExitCode.BLOCKED
+    assert release.hub.publish_calls == 0
+
+
+def test_drift_before_publishing_says_how_to_start_over(tmp_path: Path):
+    """
+    Asserts the drift report names the folder to move aside, and that a
+    rerun from a checkout of the new head, once it is moved, reaches the
+    next checkpoint.
+    """
+    release = Rehearsal(tmp_path)
+    release.run()
+    release.shell.main = "d" * 40
+
+    drifted = release.run()
+
+    assert drifted.exit_code is ExitCode.DRIFTED
+    assert f"Move {release.stage} aside" in drifted.messages[-1]
+    release.stage.rename(tmp_path / "set-aside")
+    release.shell.head = release.shell.main
+    assert release.run().exit_code is ExitCode.CHECKPOINT
+
+
+def test_dry_run_leaves_no_drafted_notes_behind(tmp_path: Path):
+    """
+    Asserts a dry run removes the descriptions it drafted and keeps one that
+    was already on disk.
+    """
+    release = Rehearsal(tmp_path)
+    release.stage.mkdir(parents=True)
+    (release.stage / "opening.md").write_text("Edited by hand\n")
+
+    release.run(options=ReleaseOptions(dry_run=True))
+
+    assert not (release.stage / "closing.md").exists()
+    assert (release.stage / "opening.md").read_text() == "Edited by hand\n"
+
+
+def test_dry_run_reports_the_conflicting_manifest_a_real_run_blocks_on(tmp_path: Path):
+    """
+    Asserts a dry run blocks on a manifest sealed with other contents and
+    sends nothing.
+    """
+    release = Rehearsal(tmp_path)
+    release.stage.mkdir(parents=True)
+    (release.stage / "manifest.json").write_text("{}")
+
+    result = release.run(options=ReleaseOptions(dry_run=True))
+
+    assert result.exit_code is ExitCode.BLOCKED
+    assert "immutable manifest already exists" in result.messages[-1]
+    assert str(release.stage) in result.messages[-1]
+    assert release.shell.oras_calls == []
 
 
 def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: Path):
@@ -683,6 +1048,34 @@ def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: P
         + snapshot.compressed_bytes
     )
     assert rel_entries[0]["bytes"] == expected_bytes
+
+
+def test_retry_without_next_keeps_the_successor_already_opened(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts a rerun that omits `--next` bumps to the successor the first
+    run opened.
+    """
+    release = Rehearsal(tmp_path)
+
+    def refused(**_fields: object) -> str:
+        raise CalledProcessError(1, "gh")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(release.hub, "create_pull_request", refused)
+        with raises(CalledProcessError):
+            release.run(
+                options = ReleaseOptions(
+                    approve_notes = True,
+                    publish       = True,
+                    successor     = Version("3.0")
+                )
+            )
+
+    assert release.run().state.rollover.bumped_version == "3.0.0"
+    assert release.hub.prs == [("main", "release/bump-3.0.0")]
 
 
 def test_workflow_exit_codes_for_usage_blocked_drifted_waiting_and_error(
@@ -1104,3 +1497,52 @@ def test_workflow_interactive_prompts_drift_and_failure_branches(tmp_path: Path)
     ).run()
     assert drifted_publish.exit_code is ExitCode.DRIFTED
     assert drifted_publish.stage is Stage.PUBLISH
+
+
+@mark.parametrize(
+    ("manifest_status", "token_status", "expected"),
+    [
+        param(404, 200, "missing from the registry", id="missing"),
+        param(200, 403, "could not check", id="token-refused"),
+        param(418, 200, "could not check", id="other-status")
+    ]
+)
+@mark.parametrize("dry_run", [True, False])
+def test_an_archived_release_the_registry_lacks_blocks_the_release(
+    archive         : dict[str, str],
+    dry_run         : bool,
+    expected        : str,
+    manifest_status : int,
+    token_status    : int,
+    tmp_path        : Path
+):
+    """
+    Asserts an archived pin the registry does not hold, or could not be
+    asked about, blocks a dry run and a real run before anything is pushed.
+    """
+    release          = Rehearsal(tmp_path)
+    archive["1.3.0"] = "sha256:" + "3"*64
+
+    def get(url: str, **_options: object) -> Response:
+        response             = Response()
+        response.url         = url
+        response.status_code = (
+            token_status if url.endswith("/token") else manifest_status
+        )
+        response.raw = BytesIO(b'{"token":"anonymous"}')
+        return response
+
+    session     = Mock()
+    session.get = get
+
+    result = release.run(
+        options = ReleaseOptions(dry_run=dry_run),
+        puller  = OciPuller(release.layout, session=session)
+    )
+
+    assert result.exit_code is ExitCode.BLOCKED
+    assert result.stage is Stage.PREFLIGHT
+    said = [line for line in result.messages if "1.3.0" in line]
+    assert len(said) == 1 and expected in said[0]
+    assert ("missing from" in said[0]) is (manifest_status == 404)
+    assert release.shell.oras_calls == []

@@ -247,6 +247,12 @@ class RolloverState(
     """
 
 
+class SealedManifestError(ValueError):
+    """
+    Raised when a sealed `manifest.json` binds other release contents.
+    """
+
+
 class Waiver(
     BaseModel,
     extra                    = "forbid",
@@ -476,6 +482,31 @@ class ReleaseManifest(
         except (FileNotFoundError, ValidationError):
             return None
 
+    def sealed(self, path: Path) -> bool:
+        """
+        Checks whether `path` already holds this manifest's binding (same
+        version, head, tree, snapshot, and assets).
+
+        Raises:
+            SealedManifestError: When `path` holds different release
+                                 contents.
+        """
+        if not path.exists():
+            return False
+        existing = self.read(path)
+        if existing is not None and (
+            existing.version             == self.version
+            and existing.head            == self.head
+            and existing.tree            == self.tree
+            and existing.snapshot_digest == self.snapshot_digest
+            and existing.assets          == self.assets
+        ):
+            return True
+        raise SealedManifestError(
+            f"immutable manifest already exists at {path} with different "
+            f"contents. Move {path.parent} aside, then rerun."
+        )
+
     def write_immutable(self, path: Path):
         """
         Writes this manifest atomically via `Store.replacing` and seals it
@@ -484,22 +515,11 @@ class ReleaseManifest(
         otherwise refuses to overwrite an immutable manifest.
 
         Raises:
-            ValueError: When `path` already exists with different release
-                        contents.
+            SealedManifestError: When `path` already exists with different
+                                 release contents.
         """
-        if path.exists():
-            existing = self.read(path)
-            if existing is not None and (
-                existing.version             == self.version
-                and existing.head            == self.head
-                and existing.tree            == self.tree
-                and existing.snapshot_digest == self.snapshot_digest
-                and existing.assets          == self.assets
-            ):
-                return
-            raise ValueError(
-                f"immutable manifest already exists at {path} with different contents"
-            )
+        if self.sealed(path):
+            return
 
         path.parent.mkdir(exist_ok=True, parents=True)
         with Store.replacing(path) as partial:

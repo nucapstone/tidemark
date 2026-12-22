@@ -9,6 +9,7 @@ and `PUBLISH` checkpoints, and returning deterministic exit codes.
 from collections.abc    import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from datetime           import UTC, datetime
+from functools          import partial
 from packaging.version  import Version
 from pathlib            import Path
 from pydantic           import BaseModel, InstanceOf
@@ -17,12 +18,13 @@ from typing             import Any, Protocol, runtime_checkable
 
 from tidemark.site.citations.licenses    import Licensing
 from tidemark.sources.storage.exceptions import Unseeded
-from tidemark.sources.storage.oci        import OciLayout, SnapshotManifest
+from tidemark.sources.storage.oci        import DataPins, OciLayout, SnapshotManifest
 from tidemark.sources.storage.releases   import Milestone, Packed, Tar
 from tidemark.sources.storage.store      import Store
 from tidemark.tooling.release.attach     import (
     AttachmentError, PRIVATE_VERSION, WaitingError, attach_release_assets,
-    push_snapshot, stage_release, verify_snapshot, wait_for_pages_site, wait_for_workflows
+    push_snapshot, stage_release, verify_archive, verify_snapshot, wait_for_pages_site,
+    wait_for_workflows
 )
 from tidemark.tooling.release.hub        import (
     DefaultShell, GitHubHub, ReleaseHub, ReleaseShell
@@ -34,7 +36,7 @@ from tidemark.tooling.release.preflight  import (
     PreflightReport, run_preflight, verify_pre_publish
 )
 from tidemark.tooling.release.state      import (
-    ExitCode, Journal, ReleaseState, RolloverState, Stage
+    ExitCode, Journal, ReleaseState, RolloverState, SealedManifestError, Stage
 )
 from tidemark.tooling.release.verify     import (
     CoveredTree, ProofRecord, ProveResult, StagedParts, prove, prove_in_process
@@ -219,6 +221,56 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             )
         return False
 
+    def _close_out(self, open_versions: set[str]) -> ReleaseResult | None:
+        """
+        Finishes a published release whose milestone closed before `DONE`
+        was saved, which no open milestone leads back to.
+
+        Returns:
+            The result ending this run, or `None` where no release is left
+            unfinished.
+        """
+        root = ReleaseState.directory("*", root=self.cache_root).parent
+        for path in sorted(root.glob("*/state.json")):
+            state = ReleaseState.read(path)
+            if (
+                state              is None
+                or state.stage is not Stage.ROLLOVER
+                or not state.published
+                or state.version in open_versions
+            ):
+                continue
+            if state.rollover.bumped_version is None:
+                return ReleaseResult(
+                    exit_code = ExitCode.BLOCKED,
+                    messages  = (
+                        f"{state.version} is published and its milestone is closed "
+                        "with no version bump. Reopen the milestone, then rerun.",
+                    ),
+                    stage = state.stage,
+                    state = state
+                )
+            if self.options.dry_run:
+                return ReleaseResult(
+                    exit_code = ExitCode.WAITING,
+                    messages  = (f"{state.version} dry-run: rollover pending",),
+                    stage     = state.stage,
+                    state     = state
+                )
+            state = state.advance(
+                Stage.DONE,
+                now      = self._now(),
+                rollover = state.rollover.model_copy(update={"milestone_closed": True})
+            )
+            state.write(path)
+            return ReleaseResult(
+                exit_code = ExitCode.OK,
+                messages  = (f"{state.version} rollover complete",),
+                stage     = Stage.DONE,
+                state     = state
+            )
+        return None
+
     def _fetch_head_and_tree(self) -> tuple[str, str]:
         self.shell.git("fetch", "--quiet", "origin", "main", cwd=self.checkout)
         head = self.shell.git("rev-parse", "origin/main", cwd=self.checkout)
@@ -232,7 +284,10 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         Executes or resumes the release state machine from `INIT` to `DONE`.
         """
         messages: list[str] = []
-        released            = Milestone.earliest(self.hub.open_milestones())
+        opened              = self.hub.open_milestones()
+        if unfinished := self._close_out({milestone.version for milestone in opened}):
+            return unfinished
+        released = Milestone.earliest(opened)
         if released is None:
             return ReleaseResult(
                 exit_code = ExitCode.BLOCKED,
@@ -260,6 +315,8 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         stage_dir  = ReleaseState.directory(version, root=self.cache_root)
         state_path = stage_dir / "state.json"
         prior      = ReleaseState.read(state_path)
+        if prior and prior.rollover.next_milestone:
+            successor = prior.rollover.next_milestone
         if prior and prior.private_snapshot and not (
             prior.published or self.options.allow_private
         ):
@@ -271,12 +328,19 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             )
 
         # Pin head at INIT; fail with ExitCode.DRIFTED (12) if origin/main moved
-        if prior is not None and prior.head != head and not prior.published:
+        if (
+            prior          is not None
+            and prior.head     != head
+            and not prior.published
+            and all(entry.draft for entry in self.hub.releases_for(version))
+        ):
             return ReleaseResult(
                 exit_code = ExitCode.DRIFTED,
                 messages  = (
                     f"origin/main drifted from pinned {prior.head} to {head} "
-                    f"for release {version}.",
+                    f"for release {version}, which is not published. Move "
+                    f"{stage_dir} aside, then rerun to pin the new head. Copy back "
+                    "closing.md and opening.md to keep edits to them.",
                 ),
                 stage = prior.stage,
                 state = prior
@@ -347,6 +411,13 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 tidings.told([item for item in open_items if item.issue])
             )
         )
+        if self.options.dry_run:
+            for path, drafted in (
+                (closing_path, closing_drafted),
+                (opening_path, opening_drafted)
+            ):
+                if drafted:
+                    path.unlink()
 
         def _persist_rollover(progress: RolloverState):
             nonlocal state
@@ -362,6 +433,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         licensing = self.licensing or Licensing.shipped()
         try:
             snapshot = self.snapshot or SnapshotManifest.at(state.head, layout=layout)
+            pins     = DataPins.at(state.head)
         except (Unseeded, ValueError, OSError) as error:
             return ReleaseResult(
                 exit_code = ExitCode.BLOCKED,
@@ -482,7 +554,14 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 state     = state
             )
 
-        if report.blocked:
+        unheld = verify_archive(
+            allow_private = self.options.allow_private,
+            layout        = layout,
+            pins          = pins,
+            puller        = self.puller
+        )
+        messages.extend(unheld)
+        if report.blocked or unheld:
             return ReleaseResult(
                 exit_code = ExitCode.BLOCKED,
                 messages  = tuple(messages),
@@ -592,7 +671,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             )
         except (
             AttachmentError, CalledProcessError, OSError,
-            RuntimeError, Unseeded, ValueError
+            RuntimeError, SealedManifestError, Unseeded
         ) as error:
             messages.append(str(error))
             return ReleaseResult(
@@ -735,7 +814,8 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         state.write(state_path)
 
         # PUBLISH checkpoint (TOCTOU re-check + explicit confirmation or --publish)
-        pre_publish_errors = verify_pre_publish(
+        recheck = partial(
+            verify_pre_publish,
             checkout        = self.checkout,
             head            = state.head,
             hub             = self.hub,
@@ -744,7 +824,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             shell           = self.shell,
             tree            = state.tree
         )
-        if pre_publish_errors:
+        if pre_publish_errors := recheck():
             drifted = any("drifted" in err for err in pre_publish_errors)
             messages.extend(pre_publish_errors)
             return ReleaseResult(
@@ -766,6 +846,18 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 messages  = tuple(messages),
                 stage     = Stage.PUBLISH,
                 state     = state
+            )
+
+        if late := recheck():
+            return ReleaseResult(
+                exit_code = (
+                    ExitCode.DRIFTED
+                    if any("drifted" in error for error in late)
+                    else ExitCode.BLOCKED
+                ),
+                messages = (*messages, *late),
+                stage    = Stage.PUBLISH,
+                state    = state
             )
 
         try:
