@@ -23,7 +23,7 @@
 
   & .tk-rs-quiet-s { stroke: var(--tm-quiet); }
 
-  & .tk-rs-apricot-s { stroke: var(--tm-apricot-text); }
+  & .tk-rs-apricot-s { stroke: var(--tk-apricot); }
 
   & .tk-rs-celadon-s { stroke: var(--tm-celadon-text); }
 
