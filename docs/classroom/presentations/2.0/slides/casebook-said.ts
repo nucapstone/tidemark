@@ -15,7 +15,7 @@ export const SAID = {
   flag: 51.14,
   four: 0.24,
   gauge: 30.02,
-  harbor: 33.88,
+  harbor: 34,
   jonesport: 17.82,
   jump: 26.68,
   lindsey: 28.96,

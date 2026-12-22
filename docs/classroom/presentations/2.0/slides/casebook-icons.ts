@@ -69,6 +69,28 @@ export function sine(x0: number, x1: number, y: number, amp: number, step: numbe
 }
 
 /**
+ * The style that turns a part gray, through a filter `name` defines, since
+ * WebKit applies no CSS filter function to an SVG element.
+ */
+export function grayed(name: string, sc: Scene): string {
+  const filter = sc.el(
+    'filter',
+    {
+      'color-interpolation-filters': 'sRGB',
+      filterUnits: 'userSpaceOnUse',
+      height: 1500,
+      id: sc.id(name),
+      width: 1800,
+      x: -100,
+      y: -600
+    },
+    sc.defs
+  )
+  sc.el('feColorMatrix', { type: 'saturate', values: 0 }, filter)
+  return `filter:url(#${filter.id})`
+}
+
+/**
  * Parts that scale and turn about their own centers.
  */
 export function pivot(...parts: (SVGElement | readonly SVGElement[])[]): void {

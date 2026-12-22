@@ -26,7 +26,7 @@ const figures = (svg: SVGSVGElement): string[] =>
 
 describe('slide 10 of the 2.0 talk', () => {
   test.for([
-    { at: 0, shown: [] },
+    { at: 0, shown: ['4'] },
     { at: 3.6, shown: ['4'] },
     { at: 12.14, shown: ['+73.3', '+79.8'] },
     { at: 17.8, shown: ['+73.3'] },

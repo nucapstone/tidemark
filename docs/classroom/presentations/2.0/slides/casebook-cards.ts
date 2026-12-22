@@ -6,7 +6,7 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import { CARDS, COLUMN, OPEN, ROWS, ROW_OF } from './casebook-data.ts'
-import { pivot } from './casebook-icons.ts'
+import { grayed, pivot } from './casebook-icons.ts'
 import { GLYPHS } from './casebook-pics.ts'
 import { SAID } from './casebook-said.ts'
 import { alpha, keyed, place } from './motion.ts'
@@ -40,7 +40,7 @@ function card(sc: Scene, parent: Element, r: number) {
   const group = sc.g({}, frame)
   const hot = sc.g({}, group)
   const cold = sc.g({}, group)
-  const dim = sc.g({ style: 'filter:grayscale(1);opacity:.55' }, cold)
+  const dim = sc.g({ style: `${grayed(`gray-card-${r}`, sc)};opacity:.55` }, cold)
   for (const part of [hot, dim])
     GLYPHS[r]!(sc, sc.g({ transform: `translate(${x + 10} ${top + 6 - LIFT[r]!}) scale(${32 / 56})` }, part))
   const base = top + 6 + 16 + FIG * DROP[r]!

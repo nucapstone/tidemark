@@ -6,7 +6,7 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import { COLUMN, OPEN, SHEETS } from './casebook-data.ts'
-import { HUE, ICON, label, pivot, widthOf } from './casebook-icons.ts'
+import { HUE, ICON, grayed, label, pivot, widthOf } from './casebook-icons.ts'
 import { PICS } from './casebook-pics.ts'
 import { SAID } from './casebook-said.ts'
 import { alpha, keyed, place, rise } from './motion.ts'
@@ -110,7 +110,7 @@ function boxOf(part: SVGGraphicsElement): Box {
  */
 function flag(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
-  const [hot, cold] = [{}, { style: 'filter:grayscale(1);opacity:.45' }].map(attributes => {
+  const [hot, cold] = [{}, { style: `${grayed('gray-flag', sc)};opacity:.45` }].map(attributes => {
     const piece = sc.g({}, sc.g(attributes, group))
     sc.el(
       'rect',
@@ -139,7 +139,8 @@ function sheetsOf(sc: Scene, left: SVGGElement) {
     sc.text(76, COLUMN.figure, sheet.fig, 'tk-fig', { style: 'font-size:140px' }, group)
     const unit = label(sc, 82, COLUMN.unit, sheet.unit, { ink: true }, group)
     const band = sc.g({ transform: `translate(82 ${COLUMN.band})` }, left)
-    const gray = sc.g({ style: 'filter:grayscale(1);opacity:.45', transform: `translate(82 ${COLUMN.band})` }, left)
+    const style = `${grayed(`gray-sheet-${k}`, sc)};opacity:.45`
+    const gray = sc.g({ style, transform: `translate(82 ${COLUMN.band})` }, left)
     const piece = (parent: SVGGElement) =>
       PICS[k]!.map(draw => {
         const part = sc.g({}, parent)
