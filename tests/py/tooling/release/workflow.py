@@ -745,6 +745,32 @@ def test_a_defect_in_the_proof_keeps_its_traceback(tmp_path: Path):
         Rehearsal(tmp_path).run(prover=defective)
 
 
+def test_a_new_site_archive_is_replayed_again(tmp_path: Path):
+    """
+    Asserts a recorded proof is reused for the same `site.tar` alone.
+    """
+    release            = Rehearsal(tmp_path)
+    replays: list[int] = []
+
+    def replayed(checkout: Path, shell: ReleaseShell, staging: Path) -> Check:
+        replays.append(1)
+        return _passing_replay(checkout, shell, staging)
+
+    def site(payload: bytes):
+        def download(run_id: int, *, into: Path, name: str) -> Path:
+            into.mkdir(exist_ok=True, parents=True)
+            (into / "artifact.tar").write_bytes(payload)
+            return into
+
+        release.hub.download_artifact = download
+
+    dry = ReleaseOptions(dry_run=True)
+    for payload, expected in ((b"first", 1), (b"first", 1), (b"second", 2)):
+        site(payload)
+        release.run(options=dry, replay_runner=replayed)
+        assert len(replays) == expected
+
+
 def test_a_published_release_rolls_over_after_main_moves(tmp_path: Path):
     """
     Asserts a release published before its state was saved is not reported
