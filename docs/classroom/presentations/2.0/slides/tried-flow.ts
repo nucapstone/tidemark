@@ -84,7 +84,7 @@ function verdictRibbon(sc: Scene, gone: SVGGElement, r: Row, a0: number) {
 function verdict(sc: Scene, gone: SVGGElement, verdicts: SVGGElement, r: Row, a0: number) {
   const { b0, lanes, wipe } = verdictRibbon(sc, gone, r, a0)
   const style =
-    r.key === 'open' ? 'fill:var(--tm-page);stroke:var(--tm-toronto);stroke-width:2' : 'fill:var(--tm-' + r.hue + ')'
+    r.key === 'open' ? 'fill:var(--tm-page);stroke:var(--tk-toronto);stroke-width:2' : 'fill:var(--tk-' + r.hue + ')'
   const cells = Array.from({ length: r.n }, (_, i) =>
     sc.el('rect', { height: cell - 2, rx: 2, style, width: 22, x: ribbon, y: b0 + i * cell + 1 }, gone)
   )
@@ -105,7 +105,7 @@ function verdict(sc: Scene, gone: SVGGElement, verdicts: SVGGElement, r: Row, a0
     {
       height: 88,
       rx: 4,
-      style: `fill:${r.key === 'failed' ? 'var(--tm-apricot)' : mix(r.key === 'open' ? 45 : 100, 'var(--tm-toronto)')}`,
+      style: `fill:${r.key === 'failed' ? 'var(--tk-apricot)' : mix(r.key === 'open' ? 45 : 100, 'var(--tk-toronto)')}`,
       width: 6,
       x: text - 16,
       y: r.mid + 6 - 44
@@ -147,7 +147,7 @@ export function ledger(sc: Scene, gone: SVGGElement, verdicts: SVGGElement) {
   const n27 = sc.el('tspan', { text: '0' }, head)
   sc.el('tspan', { text: ' JUDGED' }, head)
   const src = sc.g({}, gone)
-  sc.el('rect', { height: 27 * cell, rx: 6, style: 'fill:var(--tm-toronto)', width, x: left, y: bar }, src)
+  sc.el('rect', { height: 27 * cell, rx: 6, style: 'fill:var(--tk-toronto)', width, x: left, y: bar }, src)
   for (let i = 1; i < 27; i++)
     sc.el(
       'path',

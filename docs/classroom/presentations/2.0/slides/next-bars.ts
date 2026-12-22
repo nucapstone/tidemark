@@ -12,10 +12,10 @@ import * as time from './timeline.ts'
 const { BASE, BIG } = data
 const { cut, h, w, x } = BIG
 const TOP = BASE - h
-const UBE = 'var(--tm-ube)'
-export const AXIS = 'stroke:var(--tm-rule)'
-export const BLUE = 'var(--tm-toronto)'
-export const PEN = `stroke:${BLUE}`
+const UBE = 'var(--tk-ube)'
+export const AXIS = 'stroke:var(--tm-quiet)'
+export const BLUE = 'var(--tk-toronto)'
+export const PEN = 'stroke:var(--tm-toronto-shown)'
 
 /**
  * The blended color of the unsplit offset and the light that passes down it.
@@ -98,11 +98,11 @@ export function offset(sc: Scene) {
     x: x - 5,
     y: TOP - 5
   })
-  const base = stroke(sc, sc.svg, `M${x} ${BASE}H500`, AXIS, 2, { pathLength: 1 })
+  const base = stroke(sc, sc.svg, `M${x} ${BASE}H500`, AXIS, 1.5, { pathLength: 1 })
   const label = sc.text(x, 236, 'ONE GAUGE · PORT CLYDE', 'tk-label-ink')
   const ask = sc.text(220, 432, 'Which part is which?', 'stage-text-14')
   const survey = sc.text(220, TOP + 46, 'THE SURVEY’S PART', 'tk-label', {
-    style: 'fill:var(--tm-ube-text)'
+    style: 'fill:var(--tk-ube)'
   })
   const swot = sc.text(220, BASE - 67, 'SWOT’S PART', 'tk-label', { style: 'fill:var(--tm-link)' })
   const lock = SAID.together

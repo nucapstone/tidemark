@@ -38,7 +38,7 @@ function plot(sc: Scene) {
     1.5,
     { pathLength: 1 }
   )
-  const shown = stroke(sc, sc.svg, `M${at(1)} ${FLOOR_Y}H${at(14)}`, 'stroke:var(--tm-apricot)', 2.5, {
+  const shown = stroke(sc, sc.svg, `M${at(1)} ${FLOOR_Y}H${at(14)}`, 'stroke:var(--tk-apricot)', 2.5, {
     'stroke-dasharray': '7 6'
   })
   const line = stroke(sc, sc.svg, curve(1, 5), 'stroke:var(--tm-ink)', 3.5, { pathLength: 1 })
@@ -47,12 +47,12 @@ function plot(sc: Scene) {
     sc,
     sc.svg,
     `M${at(5)} ${err(5).toFixed(1)}H276M${at(5)} ${err(5).toFixed(1)}V${zero}`,
-    'stroke:var(--tm-toronto)',
+    'stroke:var(--tk-toronto)',
     2,
     { 'stroke-dasharray': '3 6' }
   )
   const dots = [1, 2, 3, 4, 5].map(n =>
-    sc.el('circle', { cx: at(n), cy: err(n).toFixed(1), r: 8, style: 'fill:var(--tm-celadon)' })
+    sc.el('circle', { cx: at(n), cy: err(n).toFixed(1), r: 8, style: 'fill:var(--tk-celadon)' })
   )
   return { arrow, dots, line, more, rule, shown }
 }
@@ -69,7 +69,7 @@ export function floor(sc: Scene) {
     style: `font-size:22px;${HUE.apricot}`,
     'text-anchor': 'end'
   })
-  const rider = sc.el('circle', { r: 6, style: 'fill:var(--tm-toronto)' })
+  const rider = sc.el('circle', { r: 6, style: 'fill:var(--tk-toronto)' })
   const close = sc.text(LAY.left, 232, 'Every test’s bar, written down first.', 'tk-lede', {
     style: 'fill:var(--tm-ink)!important'
   })

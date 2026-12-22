@@ -31,7 +31,7 @@ export function overpass(sc: Scene, parent: Element) {
     'path',
     {
       d: `M${x0} ${OPEN + 30}L${x0 + 40} ${OPEN + 30}L${x1} ${OPEN - 34}L${x1 - 40} ${OPEN - 34}Z`,
-      style: `fill:${mix(22, 'var(--tm-toronto)')}`
+      style: `fill:${mix(22, 'var(--tk-toronto)')}`
     },
     group
   )
@@ -40,9 +40,9 @@ export function overpass(sc: Scene, parent: Element) {
     [x0 + 150, OPEN - 18]
   ] as const
   const rings = spots.map(([cx, cy]) =>
-    sc.el('circle', { cx, cy, r: 10, style: 'fill:var(--tm-page);stroke:var(--tm-toronto);stroke-width:4' }, group)
+    sc.el('circle', { cx, cy, r: 10, style: 'fill:var(--tm-page);stroke:var(--tk-toronto);stroke-width:4' }, group)
   )
-  const harbor = sc.el('circle', { cx: spots[1][0], cy: spots[1][1], r: 6, style: 'fill:var(--tm-toronto)' }, group)
+  const harbor = sc.el('circle', { cx: spots[1][0], cy: spots[1][1], r: 6, style: 'fill:var(--tk-toronto)' }, group)
   return {
     paint(now: number): void {
       const at = SAID.partner
@@ -62,7 +62,7 @@ export function leveling(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
   const base = LEVEL + 34
   const stair = `M${map} ${base}H${map + 44}V${LEVEL + 10}H${map + 92}V${LEVEL - 14}H${map + 140}V${LEVEL - 38}H${map + 176}`
-  const gap = sc.el('path', { d: `${stair}V${base}H${map}Z`, style: `fill:${mix(30, 'var(--tm-apricot)')}` }, group)
+  const gap = sc.el('path', { d: `${stair}V${base}H${map}Z`, style: `fill:${mix(30, 'var(--tk-apricot)')}` }, group)
   stroke(sc, group, `M${map} ${base}H${map + 176}`, `stroke:${mix(45, 'var(--tm-ink)')}`, 2, {
     'stroke-dasharray': '6 6'
   })
@@ -91,10 +91,10 @@ export function pinned(sc: Scene, parent: Element, r: Row, at: number) {
   const [px, py] = ch.P(gauges.BY_STATION.get(r.station!)!)
   const ring = sc.el(
     'circle',
-    { cx: fx(px), cy: fx(py), fill: 'none', r: 9, stroke: 'var(--tm-toronto)', 'stroke-width': 3 },
+    { cx: fx(px), cy: fx(py), fill: 'none', r: 9, stroke: 'var(--tk-toronto)', 'stroke-width': 3 },
     group
   )
-  const pin = sc.el('circle', { cx: fx(px), cy: fx(py), r: 6, style: 'fill:var(--tm-toronto)' }, group)
+  const pin = sc.el('circle', { cx: fx(px), cy: fx(py), r: 6, style: 'fill:var(--tk-toronto)' }, group)
   return {
     paint(now: number): void {
       alpha(ch.group, run(now, at - 0.3, 0.5))

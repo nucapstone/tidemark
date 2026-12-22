@@ -52,7 +52,7 @@ function columns(sc: Scene) {
     const bar = bars.column(sc, sc.svg, cx, BASE, ROW.width, h.own, h.survey)
     const cap = Object.hasOwn(anchors, g.station)
       ? sc.el('rect', {
-          fill: 'var(--tm-celadon)',
+          fill: 'var(--tk-celadon)',
           height: 8,
           rx: 2,
           width: ROW.width + 4,
@@ -86,12 +86,12 @@ function gauges(sc: Scene) {
   const title = sc.text(LEFT, BASE + 46, `${row.length} GAUGES SHARE PASSES`, 'tk-label', {
     style: 'fill:var(--tm-link)'
   })
-  const base = stroke(sc, sc.svg, `M${LEFT - 20} ${BASE}H${BOX.right}`, bars.AXIS, 2, { pathLength: 1 })
+  const base = stroke(sc, sc.svg, `M${LEFT - 20} ${BASE}H${BOX.right}`, bars.AXIS, 1.5, { pathLength: 1 })
   const fixed = row.filter(bar => bar.cap)
   const near = (x: number) => Math.min(...fixed.map(anchor => Math.abs(x - anchor.cx)))
   const spread = row.toSorted((a, b) => near(a.cx) - near(b.cx))
   const rings = [...fixed, ...spread].map(({ cx }, i) => ({
-    ring: sc.el('circle', { cx, cy: BASE, fill: 'none', stroke: 'var(--tm-celadon)', 'stroke-width': 2.5 }),
+    ring: sc.el('circle', { cx, cy: BASE, fill: 'none', stroke: 'var(--tk-celadon)', 'stroke-width': 2.5 }),
     start: SAID.agency + (i < fixed.length ? 0.3 + i * 0.034 : 1.1 + (i - fixed.length) * 0.034)
   }))
   return {

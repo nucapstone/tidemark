@@ -1,0 +1,10 @@
+/* Slide 13 of the 2.0 talk, the closing: the hues its coast, marks, and prompt are drawn in, and its
+   figures' numerals. */
+
+@utility tk-closing {
+  --tk-toronto : light-dark(var(--tm-toronto), var(--tm-toronto-mid));
+  --tk-apricot : light-dark(var(--tm-apricot-ink), var(--tm-apricot));
+  --tk-celadon : light-dark(var(--tm-celadon-ink), var(--tm-celadon));
+
+  & .tk-fig { font-variant-numeric: tabular-nums; }
+}
