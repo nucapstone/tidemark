@@ -64,7 +64,7 @@ function entryOf(sc: Scene, ledger: Element, entry: (typeof STUDIES)[number], in
   const ring = sc.el('circle', { class: `tk-ring ${ringOf(index)}`, cx: HEADER.x, cy: HEADER.y, r: 8 }, face)
   sc.text(LEDGER.x + 66, 46, entry.who, `${who} tk-entry-who`, {}, face)
   const fig = sc.text(LEDGER.x + LEDGER.margin, 106, entry.fig, 'tk-fig-s', {}, face)
-  const note = sc.text(LEDGER.x + LEDGER.margin, 146, entry.note, 'tk-note', {}, face)
+  const note = sc.text(LEDGER.x + LEDGER.margin, 146, entry.note, 'tk-note tk-entry-note', {}, face)
   const plot = PLOTS[entry.plot]!(sc, face, PLOT, lapse)
   return { clip, entry, fig, figure, group, header, note, open, plot, ring, shut, spine }
 }
@@ -89,7 +89,7 @@ function layEntry(en: Entry, index: number, y: number, lapse: Lapse): number {
   const h = lerp(LEDGER.row, LEDGER.open, open)
   en.group.setAttribute('transform', `translate(0 ${fx(y)})`)
   en.clip.setAttribute('height', fx(h))
-  en.shut.setAttribute('opacity', fx(lerp(lapse(OPENS[index]!) < -0.45 ? 0.45 : 1, 0, clamp(open * 2))))
+  en.shut.setAttribute('opacity', fx(lerp(lapse(OPENS[index]!) < 0.45 ? 0.45 : 1, 0, clamp(open * 2))))
   en.figure.setAttribute('opacity', index < 3 ? fx(prog(lapse(OPENS[index + 1]!) - 0.6, 0.6, true)) : '0')
   en.open.setAttribute('opacity', fx(clamp(open * 2 - 1)))
   rise(en.fig, prog(lapse(en.entry.figAt), 0.8, true), 12)
@@ -183,8 +183,8 @@ function flyCourier(courier: Courier, entry: Entry, index: number, f: Frame, top
     live ? fx(0.55 * rest(clamp(t / 0.1)) * (1 - rest(clamp((t - 0.6) / 0.35)))) : '0'
   )
   entry.header.setAttribute('opacity', t >= 1 ? '1' : '0')
-  ping(entry.ring, at + 1.1 - 0.15, 8, 30)
-  entry.spine.setAttribute('height', fx(Math.max(0, height - 20) * prog(at + 1.1 - 0.2, 0.7, true)))
+  ping(entry.ring, at - 1.1 + 0.15, 8, 30)
+  entry.spine.setAttribute('height', fx(Math.max(0, height - 20) * prog(at - 1.1 + 0.2, 0.7, true)))
   entry.spine.setAttribute('opacity', fx(clamp(((height - LEDGER.row) / (LEDGER.open - LEDGER.row)) * 1.5)))
 }
 

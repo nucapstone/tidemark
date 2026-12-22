@@ -28,17 +28,32 @@ export interface Box {
 type Plot = (sc: Scene, parent: Element, box: Box, lapse: (key: Moment) => number) => () => void
 
 /**
+ * The point `a` along the axis `along` and `b` off the cross coordinate `at`, as
+ * a path writes it.
+ */
+const pointOn = (along: 'x' | 'y', at: number, a: number, b: number): string =>
+  along === 'x' ? `${fx(a)} ${fx(at + b)}` : `${fx(at + b)} ${fx(a)}`
+
+/**
+ * A slim filled head as a path, its tip at `tip` along the axis `along` at the
+ * cross coordinate `at`, pointing toward smaller values where `dir` is above
+ * zero.
+ */
+function arrowhead(along: 'x' | 'y', at: number, tip: number, dir: number): string {
+  const point = (a: number, b: number): string => pointOn(along, at, a, b)
+  return `M${point(tip, 0)}L${point(tip + dir * 16, -5.5)}Q${point(tip + dir * 12.5, 0)} ${point(tip + dir * 16, 5.5)}Z`
+}
+
+/**
  * A dimension as slide 3 draws one: a shaft stopping short of two slim filled
  * heads with a witness tick across each end, from `from` to `to` along the
  * axis `along` at the cross coordinate `at`.
  */
 function dimension(along: 'x' | 'y', at: number, from: number, to: number): { heads: string; line: string } {
   const k = Math.sign(to - from)
-  const point = (a: number, b: number): string => (along === 'x' ? `${fx(a)} ${fx(at + b)}` : `${fx(at + b)} ${fx(a)}`)
-  const head = (a: number, dir: number): string =>
-    `M${point(a, 0)}L${point(a + dir * 16, -5.5)}Q${point(a + dir * 12.5, 0)} ${point(a + dir * 16, 5.5)}Z`
+  const point = (a: number, b: number): string => pointOn(along, at, a, b)
   return {
-    heads: head(from, k) + head(to, -k),
+    heads: arrowhead(along, at, from, k) + arrowhead(along, at, to, -k),
     line: `M${point(from + k * 11.2, 0)}L${point(to - k * 11.2, 0)}M${point(from, -10)}L${point(from, 10)}M${point(to, -10)}L${point(to, 10)}`
   }
 }
@@ -54,7 +69,7 @@ const path = (list: readonly Point[]): string => `M${list.map(([x, y]) => `${fx(
 function dimensioned(sc: Scene, parent: Element, along: 'x' | 'y', at: number, from: number, to: number): SVGGElement {
   const group = sc.g({}, parent)
   const { heads, line } = dimension(along, at, from, to)
-  sc.el('path', { class: 'tk-axis', d: line }, group)
+  sc.el('path', { class: 'tk-axis tk-axis-ink tk-axis-span', d: line }, group)
   sc.el('path', { class: 'tk-ink-fill', d: heads }, group)
   return group
 }
@@ -75,9 +90,9 @@ export const PLOTS: Record<string, Plot> = {
       return { distance: Math.abs(v), part }
     })
     sc.el('path', { class: 'tk-axis', d: `M${box.x} ${base}H${box.x + box.w}` }, parent)
-    sc.el('path', { class: 'tk-axis tk-axis-dash', d: `M${fx(x(0))} ${top}V${base}` }, parent)
+    sc.el('path', { class: 'tk-axis tk-axis-ink tk-axis-dash', d: `M${fx(x(0))} ${top}V${base}` }, parent)
     const mean = sc.g({}, parent)
-    sc.el('path', { class: 'tk-axis tk-axis-mean', d: `M0 ${top + 4}V${base}` }, mean)
+    sc.el('path', { class: 'tk-axis tk-axis-ink tk-axis-mean', d: `M0 ${top + 4}V${base}` }, mean)
     sc.el('path', { class: 'tk-ink-fill', d: `M-7 ${top - 8}h14l-7 11z` }, mean)
     const spread = dimensioned(sc, parent, 'x', top - 18, x(-4.3), x(2.3))
     const mid = (x(-4.3) + x(2.3)) / 2
@@ -103,7 +118,11 @@ export const PLOTS: Record<string, Plot> = {
         parent
       )
       sc.el('path', { class: 'tk-axis tk-axis-dash', d: `M${box.x} ${fx(y)}H${box.x + box.w}` }, parent)
-      const line = sc.el('path', { class: 'tk-study-line', d: `M${box.x} ${fx(y)}H${box.x + box.w}` }, parent)
+      const line = sc.el(
+        'path',
+        { class: 'tk-study-line tk-study-fan', d: `M${box.x} ${fx(y)}H${box.x + box.w}` },
+        parent
+      )
       return { gap, line, offset: offset * half }
     })
     return () =>
@@ -146,14 +165,16 @@ export const PLOTS: Record<string, Plot> = {
     const gy = box.y + box.h - 20
     const track = box.y + 12
     const [from, to] = [box.x + 30, box.x + box.w - 30]
+    const end = box.x + box.w
     sc.el(
       'path',
-      { class: 'tk-study-line tk-study-dotted', d: `M${box.x} ${track}H${fx(box.x + box.w)}`, opacity: 0.6 },
+      { class: 'tk-study-line tk-study-dotted tk-study-track', d: `M${box.x} ${track}H${fx(end - 11.2)}`, opacity: 0.6 },
       parent
     )
+    sc.el('path', { class: 'tk-study-head', d: arrowhead('x', track, end, -1), opacity: 0.6 }, parent)
     const done = sc.el('path', { class: 'tk-study-line' }, parent)
     const beam = sc.el('path', { class: 'tk-study-line tk-study-beam' }, parent)
-    const craft = sc.g({}, parent)
+    const craft = sc.g({ class: 'tk-study-craft' }, parent)
     site.craft(sc.g({ transform: `translate(0 ${track})` }, craft), 0.5)
     const level = sc.el('path', { class: 'tk-study-line', d: `M${box.x + 6} ${gy - 30}H${box.x + box.w - 6}` }, parent)
     glyph(sc, 'pier', sc.g({ transform: `translate(${cx} ${gy}) scale(1.3)` }, parent))
@@ -167,6 +188,7 @@ export const PLOTS: Record<string, Plot> = {
       done.setAttribute('opacity', fx(0.6 * shown))
       beam.setAttribute('d', `M${fx(x)} ${box.y + 30}V${gy - 16}`)
       beam.style.opacity = fx(prog(lapse('level'), 0.7) * shown * (1 - prog(Math.abs(x - cx) - 18, 46, true)))
+      beam.style.strokeDashoffset = fx(-lapse('none') * 18)
       const lv = Math.max(0.001, prog(lapse('scratch'), 0.9, true))
       level.setAttribute('transform', `translate(${box.x + 6} 0) scale(${lv.toFixed(3)} 1) translate(${-box.x - 6} 0)`)
     }
