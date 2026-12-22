@@ -10,10 +10,10 @@ import { staged, staging, test } from '../../../../common/presentations/stage.ts
  * this page.
  */
 const SIZES: Readonly<Record<string, number>> = {
-  'tk-byline-name' : 30,
-  'tk-partner'     : 28,
-  'tk-quote'       : 76,
-  'tk-quote-mark'  : 160
+  'tk-byline-name': 30,
+  'tk-partner': 28,
+  'tk-quote': 76,
+  'tk-quote-mark': 160
 }
 
 /**
@@ -24,7 +24,10 @@ function placed(part: Element | null, [x, y]: [number, number]): [number, number
   const steps = [...(part.getAttribute('transform') ?? '').matchAll(/(\w+)\(([^)]*)\)/g)]
   const point = steps.reduceRight<[number, number]>(
     ([px, py], [, name, list]) => {
-      const [a = 0, b] = list!.trim().split(/[\s,]+/).map(Number)
+      const [a = 0, b] = list!
+        .trim()
+        .split(/[\s,]+/)
+        .map(Number)
       if (name === 'translate') return [px + a, py + (b ?? 0)]
       if (name === 'scale') return [px * a, py * (b ?? a)]
       const turn = name === 'rotate' ? (a * Math.PI) / 180 : 0

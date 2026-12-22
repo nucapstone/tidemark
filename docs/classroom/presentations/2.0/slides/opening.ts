@@ -7,16 +7,16 @@
  */
 import { clamp, lerp } from '@tidemark/kit/drawing'
 
-import authors  from '../../../../.vitepress/lib/rendered/authors.json' with { type: 'json' }
+import authors from '../../../../.vitepress/lib/rendered/authors.json' with { type: 'json' }
 import measured from '../../../../.vitepress/lib/rendered/title.json' with { type: 'json' }
-import type { Scene, Slide }       from '../../beats/scene.ts'
+import type { Scene, Slide } from '../../beats/scene.ts'
 import { PORTRAITS, type Speaker } from '../../corner/portraits.ts'
-import { TITLE }                   from '../../stage/defs.ts'
-import { opacityOf, ramp }         from '../../stage/svg.ts'
-import { chart }                   from './opening-chart.ts'
+import { TITLE } from '../../stage/defs.ts'
+import { opacityOf, ramp } from '../../stage/svg.ts'
+import { chart } from './opening-chart.ts'
 import { glide, inOut, since, spring } from './opening-motion.ts'
-import { RECORDING, SAID }             from './opening-said.ts'
-import { clock }                       from './timeline.ts'
+import { RECORDING, SAID } from './opening-said.ts'
+import { clock } from './timeline.ts'
 
 /**
  * A part's drawing at `ms` milliseconds into the slide.
@@ -51,8 +51,7 @@ const RAISED = (BANNER.top + BANNER.float) / 2 - LETTERS * SHRUNK
  * at the strip's right.
  */
 const TEAM = { end: 1430, gap: 12, left: 1180, pitch: 46, portrait: 40 } as const
-const COLUMN =
-  (BANNER.top + BANNER.foot) / 2 - (17 + 16 + 3 * TEAM.portrait + 2 * (TEAM.pitch - TEAM.portrait)) / 2
+const COLUMN = (BANNER.top + BANNER.foot) / 2 - (17 + 16 + 3 * TEAM.portrait + 2 * (TEAM.pitch - TEAM.portrait)) / 2
 /**
  * The rings sent out behind the title's letters: when each leaves, how far it
  * reaches, and its opacity as it leaves.
@@ -67,10 +66,10 @@ const RINGS = [
  * The quote's left edge, its first baseline, the lines' pitch, and its lines.
  */
 const QUOTE = {
-  left : 152,
+  left: 152,
   pitch: 90,
-  rows : ['Could SWOT one day', 'stand in for', 'the survey at', 'a new gauge?'],
-  top  : 290
+  rows: ['Could SWOT one day', 'stand in for', 'the survey at', 'a new gauge?'],
+  top: 290
 } as const
 
 const frameD = (inset: number): string => `M${24 + inset} ${24 + inset}H${1576 - inset}V${876 - inset}H${24 + inset}Z`
@@ -393,10 +392,7 @@ function banner(sc: Scene): Paint {
     title.paint(ms)
     const k = lerp(1, SHRUNK, f)
     const top = lerp(STANDING, RAISED, f)
-    title.mark.setAttribute(
-      'transform',
-      `translate(${WORDMARK.left * (1 - k)} ${top - STANDING * k}) scale(${k})`
-    )
+    title.mark.setAttribute('transform', `translate(${WORDMARK.left * (1 - k)} ${top - STANDING * k}) scale(${k})`)
     kicker.style.opacity = opacityOf(1 - clamp(f * 2.5))
     named(ms, f)
     number.setAttribute('transform', `translate(0 ${f * 12})`)

@@ -14,13 +14,13 @@ import { MARKS, staff } from './staff.ts'
  * When the water first shows, and when it starts to lift into the banner.
  */
 const FLOOD = 621
-const LIFT  = 2422
+const LIFT = 2422
 /**
  * The light on the water's surface, and under it: each stroke's width, its
  * opacity, how far under the surface it runs, and how far its swells run ahead.
  */
 const LIGHT = 'light-dark(var(--tm-ground-lift),var(--tm-toronto-pale))'
-const SPAN  = (2784 - LIFT) / 0.744
+const SPAN = (2784 - LIFT) / 0.744
 const START = 3200
 const UNDER = [
   { drop: 40, lag: 300, opacity: 0.16, wide: 18 },
@@ -84,14 +84,7 @@ function swell(ms: number, quiet: boolean, x: number): number {
  * The surface from `x0` to `x1`, its swells at `calm` of their height about
  * `level`.
  */
-function surface(
-  calm  : number,
-  level : number,
-  ms    : number,
-  quiet : boolean,
-  x0    : number,
-  x1    : number
-): [number, number][] {
+function surface(calm: number, level: number, ms: number, quiet: boolean, x0: number, x1: number): [number, number][] {
   return Array.from({ length: 161 }, (_, k) => {
     const x = lerp(x0, x1, k / 160)
     return [x, level + calm * swell(ms, quiet, x)]
@@ -102,14 +95,7 @@ function surface(
  * A quiet surface that, once `crest` is given, keeps `calm` of that height from
  * crest to trough, so the height falls on every frame of the lift.
  */
-function settled(
-  calm   : number,
-  level  : number,
-  ms     : number,
-  x0     : number,
-  x1     : number,
-  crest? : number
-): [number, number][] {
+function settled(calm: number, level: number, ms: number, x0: number, x1: number, crest?: number): [number, number][] {
   if (crest === undefined) return surface(calm, level, ms, true, x0, x1)
   const raw = surface(1, 0, ms, true, x0, x1)
   const k = (calm * crest) / (height(raw) || 1)
@@ -147,8 +133,8 @@ function tide(svg: SVGSVGElement): Drawing {
   const wide = Number(band?.getAttribute('width') ?? W - 2 * left)
   const foot = top + Number(band?.getAttribute('height') ?? 264)
   const crests = {
-    bed   : height(surface(1, 0, LIFT + 400, true, 0, W)),
-    front : height(surface(1, 0, LIFT, true, 0, W))
+    bed: height(surface(1, 0, LIFT + 400, true, 0, W)),
+    front: height(surface(1, 0, LIFT, true, 0, W))
   }
   return {
     dispose: () => layer.remove(),

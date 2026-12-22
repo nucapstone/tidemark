@@ -5,17 +5,17 @@
  * sought draws as a moment played.
  */
 import { clamp, cubicOut, lerp } from '@tidemark/kit/drawing'
-import { geoMercator, geoPath }        from 'd3-geo'
+import { geoMercator, geoPath } from 'd3-geo'
 
-import { dot }                               from '../../../../.vitepress/lib/shared/front/cycle/marks.ts'
-import { SETTLING }                          from '../../../../.vitepress/lib/shared/front/cycle/schemas.ts'
+import { dot } from '../../../../.vitepress/lib/shared/front/cycle/marks.ts'
+import { SETTLING } from '../../../../.vitepress/lib/shared/front/cycle/schemas.ts'
 import { COASTLINE, SHORE, lonLat, thinning } from '../../../../.vitepress/lib/shared/gauges/map/coast.ts'
-import type { Scene }                        from '../../beats/scene.ts'
-import * as gauges                           from '../../stage/gauges.ts'
-import { craft }                             from '../../stage/site.ts'
-import { opacityOf, ramp }                   from '../../stage/svg.ts'
-import { glide, inOut, since }               from './opening-motion.ts'
-import { SAID }                              from './opening-said.ts'
+import type { Scene } from '../../beats/scene.ts'
+import * as gauges from '../../stage/gauges.ts'
+import { craft } from '../../stage/site.ts'
+import { opacityOf, ramp } from '../../stage/svg.ts'
+import { glide, inOut, since } from './opening-motion.ts'
+import { SAID } from './opening-said.ts'
 
 /**
  * The chart's foot, where the floated banner leaves it, and the sides of the
@@ -31,7 +31,7 @@ const WIPE = { angle: -34, length: 2400, soft: 220 } as const
  * The stage units in a degree of longitude, and where 71.1° W on 44° N falls.
  */
 const DEGREE = (0.72 * 1600) / 4.6
-const PIN    = { at: [-71.1, 44], x: 480, y: 560 } as const
+const PIN = { at: [-71.1, 44], x: 480, y: 560 } as const
 /**
  * The pass over Rockland: how far it runs east for each unit south, where its
  * two swaths begin and end off the nadir, and the craft's flight.
@@ -41,8 +41,17 @@ const PASS = { foot: 900, from: 108, inner: 24 * 0.72, outer: 150 * 0.72, slope:
  * The strokes of the shore's standing shallows and of the tide's fringe over
  * them, each a width and an opacity.
  */
-const SHOALS = [[110, 0.07], [64, 0.08], [26, 0.1]] as const
-const FRINGE = [[260, 0.12], [170, 0.16], [96, 0.22], [40, 0.34]] as const
+const SHOALS = [
+  [110, 0.07],
+  [64, 0.08],
+  [26, 0.1]
+] as const
+const FRINGE = [
+  [260, 0.12],
+  [170, 0.16],
+  [96, 0.22],
+  [40, 0.34]
+] as const
 /**
  * The spacing of the shore's points under those strokes. WebKit leaves the
  * whole drawing blank under a wide stroke of the fully detailed shore, about
@@ -130,7 +139,12 @@ function coast(sc: Scene, clip: string, fade: string): (ms: number) => void {
   sc.el('rect', { fill: `url(#${edge.id})`, height: 6000, width: 4000, x: 0, y: -3000 }, curtain)
   const radians = (WIPE.angle * Math.PI) / 180
   const [ux, uy] = [Math.cos(radians), Math.sin(radians)]
-  const reaches = [[0, 0], [1600, 0], [0, 900], [1600, 900]].map(([x, y]) => x! * ux + y! * uy)
+  const reaches = [
+    [0, 0],
+    [1600, 0],
+    [0, 900],
+    [1600, 900]
+  ].map(([x, y]) => x! * ux + y! * uy)
   const start = Math.min(...reaches) - WIPE.soft
   const travel = Math.max(...reaches) - start
 

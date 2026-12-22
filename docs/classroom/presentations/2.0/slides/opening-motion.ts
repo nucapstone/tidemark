@@ -40,8 +40,11 @@ export function spring(elapsed: number, bounce: number, period: number): number 
   const damping = 1 - bounce
   const angular = (2 * Math.PI) / period
   const damped = angular * Math.sqrt(1 - damping ** 2)
-  return 1 - Math.exp(-damping * angular * elapsed)
-    * (Math.cos(damped * elapsed) + ((damping * angular) / damped) * Math.sin(damped * elapsed))
+  return (
+    1 -
+    Math.exp(-damping * angular * elapsed) *
+      (Math.cos(damped * elapsed) + ((damping * angular) / damped) * Math.sin(damped * elapsed))
+  )
 }
 
 /**

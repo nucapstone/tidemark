@@ -12,14 +12,14 @@ export const RECORDING: Recording = { starts: [0, 8.87, 17.41], total: 29.41 }
  * slide writes them, where "SWOT" is spoken ahead of "could".
  */
 export const SAID = {
-  baranes  : 10.11,
-  emma     : 4.69,
-  gauges   : 15.13,
-  james    : 7.23,
-  kaylee   : 6.03,
-  lowcost  : 14.35,
-  question : 16.61,
-  quote    : [25.35, 25.41, 25.63, 25.91, 26.13, 26.43, 26.73, 27.13, 27.29, 27.61, 27.83, 27.95, 28.13],
-  tidemark : 3.03,
-  whether  : 17.41
+  baranes: 10.11,
+  emma: 4.69,
+  gauges: 15.13,
+  james: 7.23,
+  kaylee: 6.03,
+  lowcost: 14.35,
+  question: 16.61,
+  quote: [25.35, 25.41, 25.63, 25.91, 26.13, 26.43, 26.73, 27.13, 27.29, 27.61, 27.83, 27.95, 28.13],
+  tidemark: 3.03,
+  whether: 17.41
 } as const

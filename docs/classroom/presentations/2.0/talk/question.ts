@@ -2,10 +2,10 @@
  * The question, its readers and the measurements that came before it.
  */
 import { MEASUREMENT } from '../slides/measurement.ts'
-import { RECORDING }   from '../slides/opening-said.ts'
-import { OPENING }     from '../slides/opening.ts'
-import { OTHERS }      from '../slides/others.ts'
-import { READERS }     from '../slides/readers.ts'
+import { RECORDING } from '../slides/opening-said.ts'
+import { OPENING } from '../slides/opening.ts'
+import { OTHERS } from '../slides/others.ts'
+import { READERS } from '../slides/readers.ts'
 
 const CAMERA = { starts: [0, 14.94, 23.6, 40.34], total: 46.56 }
 const LEVEL = { starts: [0, 7.3, 14.58, 17.82, 23.7], total: 28.36 }
