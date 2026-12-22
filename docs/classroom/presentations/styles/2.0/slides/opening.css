@@ -73,6 +73,12 @@
     font-style : italic;
   }
 
+  & .tk-quote-mark {
+    fill        : var(--tm-toronto);
+    font-family : var(--tm-font-display);
+    font-size   : 160px;
+  }
+
   & .tk-partner-label {
     fill      : var(--tm-deep);
     font-size : 24px;
@@ -85,5 +91,92 @@
 
   & .tk-partner-lab { font-style: italic; }
 
-  & .tk-gauge-mark.on { fill: var(--tm-toronto); }
+  & .tk-op-shallow {
+    fill            : none;
+    stroke          : var(--tm-toronto);
+    stroke-linejoin : round;
+  }
+
+  & .tk-op-land {
+    fill            : light-dark(color-mix(in oklab, var(--tm-toronto-pale) 22%, var(--tm-ground-lift)), color-mix(in oklab, var(--tm-toronto) 16%, var(--tm-dark-lift)));
+    stroke          : light-dark(var(--tm-cashmere-ink), var(--tm-cashmere));
+    stroke-linejoin : round;
+    stroke-width    : 1.1;
+  }
+
+  & .tk-op-curtain { stop-color: var(--tm-page); }
+
+  & .tk-mask-in { stop-color: white; }
+
+  & .tk-mask-out { stop-color: black; }
+
+  & .tk-op-graticule {
+    fill         : none;
+    stroke       : color-mix(in srgb, var(--tm-toronto) 18%, transparent);
+    stroke-width : 1;
+  }
+
+  & .tk-op-degree {
+    font-size   : 24px;
+    font-weight : 400;
+  }
+
+  & .tk-op-ping {
+    fill         : none;
+    stroke       : var(--tm-toronto);
+    stroke-width : 3;
+  }
+
+  & .tk-op-track {
+    fill             : none;
+    stroke           : var(--tm-deep);
+    stroke-dasharray : 4 10;
+    stroke-width     : 2;
+  }
+
+  & .tk-op-swath { fill: color-mix(in srgb, var(--tm-toronto) 22%, transparent); }
+
+  & .tk-op-swot {
+    fill      : var(--tm-deep);
+    font-size : 24px;
+  }
+
+  & .gauge circle { stroke-width: 2.4; }
+
+  & .gauge circle.tr-gauge-anchor {
+    fill   : light-dark(var(--tm-celadon-ink), var(--tm-celadon));
+    stroke : light-dark(var(--tm-celadon-ink), var(--tm-celadon));
+  }
+
+  & .gauge circle.tr-gauge-target {
+    fill   : var(--tm-page);
+    stroke : light-dark(var(--tm-apricot-ink), var(--tm-apricot));
+  }
+
+  & .gauge circle.tk-op-crossed { fill: var(--tm-toronto); }
+
+  & .craft path,
+  & .craft rect {
+    fill         : var(--tm-page);
+    stroke       : var(--tm-ink);
+    stroke-width : 2.2;
+  }
+
+  & .tk-op-sheen { stop-color: var(--tm-ground-lift); }
+
+  & .tk-op-ripple {
+    fill         : var(--tm-ground-lift);
+    fill-opacity : 0.1;
+    stroke       : var(--tm-ground-lift);
+  }
+
+  & .tk-op-halo {
+    fill         : none;
+    stroke       : var(--tm-toronto-pale);
+    stroke-width : 2.5;
+  }
+
+  & .tk-op-swot-word { fill: var(--tm-toronto-shown); }
+
+  & .tk-op-survey-word { fill: var(--tm-cashmere-text); }
 }
