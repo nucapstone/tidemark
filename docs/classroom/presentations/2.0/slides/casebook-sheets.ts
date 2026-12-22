@@ -15,6 +15,11 @@ import { EASE, run, steps } from './timeline.ts'
 type Box = readonly [number, number, number, number] | null
 
 /**
+ * A second before the recording, for what already stands as the slide opens.
+ */
+const STANDING = -1
+
+/**
  * The second each pictogram of each case lands, the lines each case's
  * pictograms say.
  */
@@ -76,7 +81,7 @@ function schedule(boxes: readonly (readonly Box[])[]): Timing {
     }
     time.inAt[k] = prev >= 0 ? pos + 0.3 : pos
     SAYS[k]!.forEach((word, i) => {
-      const at = Math.max(word, time.inAt[k]! + 0.36)
+      const at = k === 0 && i === 0 ? STANDING : Math.max(word, time.inAt[k]! + 0.36)
       standing = standing.filter(r => {
         if (!meets(r.box, boxes[k]![i]!)) return true
         time.ghostOut[r.k]![r.i] = Math.max(at - 0.15, r.ready)
@@ -130,9 +135,9 @@ function flag(sc: Scene, parent: Element) {
 function sheetsOf(sc: Scene, left: SVGGElement) {
   return SHEETS.map((sheet, k) => {
     const group = sc.g({}, left)
-    label(sc, 82, COLUMN.name, sheet.name, { hue: HUE.toronto }, group)
+    const name = label(sc, 82, COLUMN.name, sheet.name, { hue: HUE.toronto }, group)
     sc.text(76, COLUMN.figure, sheet.fig, 'tk-fig', { style: 'font-size:140px' }, group)
-    label(sc, 82, COLUMN.unit, sheet.unit, { ink: true }, group)
+    const unit = label(sc, 82, COLUMN.unit, sheet.unit, { ink: true }, group)
     const band = sc.g({ transform: `translate(82 ${COLUMN.band})` }, left)
     const gray = sc.g({ style: 'filter:grayscale(1);opacity:.45', transform: `translate(82 ${COLUMN.band})` }, left)
     const piece = (parent: SVGGElement) =>
@@ -144,29 +149,31 @@ function sheetsOf(sc: Scene, left: SVGGElement) {
     const lines = piece(band)
     const ghosts = piece(gray)
     pivot(lines)
-    return { boxes: lines.map(boxOf), ghosts, group, lines }
+    return { boxes: lines.map(boxOf), ghosts, group, lines, words: [name, unit] }
   })
 }
 
 function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: number): void {
-  sheets.forEach(({ ghosts, group, lines }, k) => {
+  sheets.forEach(({ ghosts, group, lines, words }, k) => {
     const inAt = time.inAt[k]!
     const out = time.leave[k] ?? Infinity
+    const cover = k === 0
     alpha(
       group,
-      steps(now, 0, [
+      steps(now, cover ? 1 : 0, [
         [inAt, 0.56, 1],
         [out, 0.28, 0, EASE.in]
       ])
     )
     place(
       group,
-      steps(now, 28, [
+      steps(now, cover ? 0 : 28, [
         [inAt, 0.56, 0, EASE.spring],
         [out, 0.28, -28, EASE.in]
       ]),
       0
     )
+    if (cover) for (const word of words) alpha(word, run(now, inAt, 0.56))
     lines.forEach((line, i) => {
       const land = time.land[k]![i]!
       const p = run(now, land, 0.56, EASE.spring)

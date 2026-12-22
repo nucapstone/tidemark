@@ -83,7 +83,7 @@ export function locator(sc: Scene) {
     const pin = sc.g({}, group)
     target(sc, pin, px, py, 7)
     const check = sc.el('circle', { cx: px, cy: py, r: 4, style: 'fill:var(--cb-toronto)' }, pin)
-    return { check, pin, px, py }
+    return { check, px, py }
   })
   const ring = sc.el(
     'circle',
@@ -93,10 +93,7 @@ export function locator(sc: Scene) {
   const spots: Pins = pins.map(({ px, py }) => [px, py])
   return {
     paint(now: number): void {
-      alpha(group, run(now, SAID.four + 0.3, 0.62))
-      place(group, 0, 16 * (1 - run(now, SAID.four + 0.3, 0.62, EASE.spring)))
-      pins.forEach(({ check, pin, px, py }, i) => {
-        popped(pin, run(now, SAID.four + 0.5 + i * 0.11, 0.4), 0.3, px, py)
+      pins.forEach(({ check, px, py }, i) => {
         const lit = run(now, CHECKS[i]!, 0.4)
         const beat = run(now, SAID.flag + i * 0.09, 0.6, EASE.line)
         const k = (0.2 + 0.8 * lit) * keyed([1, 1.8, 1], beat)
