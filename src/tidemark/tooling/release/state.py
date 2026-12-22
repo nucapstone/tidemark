@@ -11,7 +11,9 @@ from enum            import IntEnum, StrEnum, auto
 from hashlib         import sha256
 from os              import chmod
 from pathlib         import Path
-from pydantic        import AwareDatetime, BaseModel, Field, ValidationError
+from pydantic        import (
+    AwareDatetime, BaseModel, Field, ValidationError, model_validator
+)
 from typing          import ClassVar, Literal, Self
 
 from tidemark.sources.storage.store import Store
@@ -123,44 +125,6 @@ class Disposition(
     """
     Current standing: `unresolved`, `deferred`, or `waived`.
     """
-
-
-class Approval(
-    BaseModel,
-    extra                    = "forbid",
-    frozen                   = True,
-    use_attribute_docstrings = True
-):
-    """
-    Digests of what the `REVIEW` checkpoint approved.
-    """
-
-    dispositions: str
-    """
-    SHA-256 digest of the reviewed dispositions.
-    """
-
-    notes: str
-    """
-    SHA-256 digest of the closing and opening descriptions.
-    """
-
-    @classmethod
-    def of(
-        cls,
-        closing      : str,
-        opening      : str,
-        dispositions : Iterable[Disposition] = ()
-    ) -> Self:
-        """
-        Digests the two descriptions and the `dispositions` reviewed with
-        them.
-        """
-        listed = "\0".join(each.model_dump_json() for each in dispositions)
-        return cls(
-            dispositions = sha256(listed.encode()).hexdigest(),
-            notes        = sha256(f"{closing}\0{opening}".encode()).hexdigest()
-        )
 
 
 class ExitCode(IntEnum):
@@ -319,6 +283,44 @@ class Waiver(
     """
     UTC timestamp when the waiver was recorded.
     """
+
+
+class Approval(
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
+    """
+    Digests of what the `REVIEW` checkpoint approved.
+    """
+
+    dispositions: str
+    """
+    SHA-256 digest of the reviewed dispositions.
+    """
+
+    notes: str
+    """
+    SHA-256 digest of the closing and opening descriptions.
+    """
+
+    @classmethod
+    def of(
+        cls,
+        closing      : str,
+        opening      : str,
+        dispositions : Iterable[Disposition] = ()
+    ) -> Self:
+        """
+        Digests the two descriptions and the `dispositions` reviewed with
+        them.
+        """
+        listed = "\0".join(each.model_dump_json() for each in dispositions)
+        return cls(
+            dispositions = sha256(listed.encode()).hexdigest(),
+            notes        = sha256(f"{closing}\0{opening}".encode()).hexdigest()
+        )
 
 
 class Journal(
@@ -606,6 +608,12 @@ class ReleaseState(
     Draft asset names explicitly adopted into the release manifest.
     """
 
+    announced: dict[str, bool | str | None] | None = None
+    """
+    Parts of the draft, keyed as `DraftRelease.announced`, when the `PUBLISH`
+    checkpoint last stopped or named an edit.
+    """
+
     approval: Approval | None = None
     """
     What was approved at `REVIEW`, by `--approve-notes`, `--yes`, or the
@@ -707,6 +715,18 @@ class ReleaseState(
             return cls.model_validate_json(path.read_bytes())
         except (FileNotFoundError, ValidationError):
             return None
+
+    @model_validator(mode="before")
+    @classmethod
+    def unapproved(cls, saved: object) -> object:
+        """
+        Drops the `notes_approved` flag a saved record may hold, which
+        carries no digest of what was approved, so the record loads as not
+        approved.
+        """
+        if not isinstance(saved, dict):
+            return saved
+        return {key: value for key, value in saved.items() if key != "notes_approved"}
 
     def with_waivers(
         self,

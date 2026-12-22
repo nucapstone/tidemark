@@ -132,7 +132,8 @@ class DraftRelease(
     @property
     def announced(self) -> dict[str, object]:
         """
-        Maps each part publishing shows, other than the assets, to its value.
+        Maps each part publishing shows, other than the assets, to its
+        value.
         """
         return {
             "body"            : self.body,
@@ -153,6 +154,15 @@ class DraftRelease(
         Whether this release has been published.
         """
         return not self.draft
+
+    def edited_since(self, seen: Mapping[str, object]) -> list[str]:
+        """
+        Names each part of `announced` that differs from the one `seen`
+        holds.
+        """
+        return [
+            part for part, value in self.announced.items() if seen.get(part) != value
+        ]
 
 
 class JobInfo(

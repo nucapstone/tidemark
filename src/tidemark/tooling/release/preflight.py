@@ -391,9 +391,9 @@ def verify_pre_publish(
     """
     Re-verifies `pyproject.toml`, earliest open milestone, single draft
     carrying every manifest asset under its SHA-256 digest beside the title,
-    body, and prerelease flag `draft` held, passing `🌊 CI`
-    for `tree`, passing `🌊 Draft` for `head`, and `origin/main` equal to
-    pinned `head` immediately before publishing.
+    body, and prerelease flag `draft` held, passing `🌊 CI` for `tree`,
+    passing `🌊 Draft` for `head`, and `origin/main` equal to pinned `head`
+    immediately before publishing.
 
     Returns:
         List of blocking error messages (empty when safe to publish).
@@ -421,10 +421,7 @@ def verify_pre_publish(
     elif len(drafts) != 1:
         errors.append(f"expected 1 draft for {version}, found {len(drafts)}")
     else:
-        announced = drafts[0].announced
-        if edited := [
-            part for part, value in draft.announced.items() if announced[part] != value
-        ]:
+        if edited := drafts[0].edited_since(draft.announced):
             errors.append(
                 f"draft {version} changed during this run: {', '.join(edited)}. "
                 "Review it, then rerun."

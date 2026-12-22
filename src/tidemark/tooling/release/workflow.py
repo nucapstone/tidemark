@@ -195,7 +195,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
     shell          : InstanceOf[ReleaseShell]  = DefaultShell()
     snapshot       : SnapshotManifest | None   = None
 
-    def _ask_notes(self, version: str, shown: Sequence[str]) -> bool:
+    def _ask_notes(self, *, shown: Sequence[str], version: str) -> bool:
         """
         Enforces the `REVIEW` checkpoint: requires `--approve-notes`,
         `--yes`, or interactive confirmation.
@@ -211,7 +211,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             )
         return False
 
-    def _ask_publish(self, head: str, version: str, shown: Sequence[str]) -> bool:
+    def _ask_publish(self, *, head: str, shown: Sequence[str], version: str) -> bool:
         """
         Enforces the `PUBLISH` checkpoint: requires explicit `--publish` or
         interactive confirmation. `--yes` alone NEVER publishes.
@@ -238,7 +238,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         for path in sorted(root.glob("*/state.json")):
             state = ReleaseState.read(path)
             if (
-                state              is None
+                state          is None
                 or state.stage is Stage.DONE
                 or not state.published
                 or state.version in open_versions
@@ -408,8 +408,8 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         tidings    = Tidings.read(
             self.release_yml or self.checkout / ".github" / "release.yml"
         )
-        closing_path    = self.options.closing or stage_dir / "closing.md"
-        opening_path    = self.options.opening or stage_dir / "opening.md"
+        closing_path = self.options.closing or stage_dir / "closing.md"
+        opening_path = self.options.opening or stage_dir / "opening.md"
         if not (self.options.dry_run or self.options.opening):
             Description.retitle(opening_path, successor)
         closing_drafted = Description.drafted(
@@ -553,7 +553,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                         stage     = Stage.REVIEW,
                         state     = state
                     )
-                if not self._ask_notes(version, messages) or (
+                if not self._ask_notes(shown=messages, version=version) or (
                     closing_desc.rewritten or opening_desc.rewritten
                 ):
                     messages.append(
@@ -633,8 +633,9 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 state.write(state_path)
 
         sealed = ReleaseManifest.read(stage_dir / "manifest.json")
-        if sealed is not None and (
-            (sealed.head, sealed.snapshot_digest) != (state.head, snapshot.digest)
+        if (
+            sealed is not None
+            and (sealed.head, sealed.snapshot_digest) != (state.head, snapshot.digest)
         ):
             return ReleaseResult(
                 exit_code = ExitCode.BLOCKED,
@@ -819,7 +820,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             report.dispositions
         )
         if state.approval != approval:
-            if not self._ask_notes(version, messages) or (
+            if not self._ask_notes(shown=messages, version=version) or (
                 closing_desc.rewritten or opening_desc.rewritten
             ):
                 state = state.advance(Stage.REVIEW, now=self._now())
@@ -894,7 +895,15 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             shell           = self.shell,
             tree            = state.tree
         )
-        if pre_publish_errors := recheck():
+        pre_publish_errors = recheck()
+        if state.announced and (edited := report.draft.edited_since(state.announced)):
+            pre_publish_errors.append(
+                f"draft {version} changed since a run last reached the publish step: "
+                f"{', '.join(edited)}. Review it, then rerun with --publish."
+            )
+        state = state.model_copy(update={"announced": report.draft.announced})
+        state.write(state_path)
+        if pre_publish_errors:
             drifted = any("drifted" in err for err in pre_publish_errors)
             messages.extend(pre_publish_errors)
             return ReleaseResult(
@@ -904,7 +913,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 state     = state
             )
 
-        if not self._ask_publish(state.head, version, messages):
+        if not self._ask_publish(head=state.head, shown=messages, version=version):
             state = state.advance(Stage.PUBLISH, now=self._now())
             state.write(state_path)
             messages.append(
