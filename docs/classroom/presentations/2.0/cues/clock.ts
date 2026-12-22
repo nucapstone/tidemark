@@ -6,7 +6,7 @@
 import { clamp } from '@tidemark/kit/drawing'
 
 import * as loop from '../../beats/loop.ts'
-import type { Cue } from '../../deck/deck.ts'
+import type { Cue } from '../../deck/talk.ts'
 import * as sound from '../../sound/sound.ts'
 
 /**

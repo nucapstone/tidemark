@@ -3,7 +3,7 @@
  * recorded talk shows. A slide timed to individual words carries the clock
  * of its original take, before the recording was edited.
  */
-import type { Talk } from '../../deck/deck.ts'
+import type { Talk } from '../../deck/talk.ts'
 import type { Recording } from '../slides/timeline.ts'
 import { BOARD_HEAD } from '../../stage/schemas.ts'
 import { FINDINGS } from './findings.ts'

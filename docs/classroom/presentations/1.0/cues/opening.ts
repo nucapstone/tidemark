@@ -9,7 +9,7 @@
 import { DURATIONS } from '@tidemark/kit/drawing'
 
 import { ENTRANCE } from '../../corner/corner.ts'
-import type { Cue } from '../../deck/deck.ts'
+import type { Cue } from '../../deck/talk.ts'
 import * as sound   from '../../sound/sound.ts'
 
 /**

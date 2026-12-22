@@ -28,6 +28,19 @@ export interface Take {
 }
 
 /**
+ * Takes a transition down, however far it ran. The take draws its last moment,
+ * which clears its own look from both layers and shows again every part it hid,
+ * and the clip and stacking order the change set come off, leaving each style a
+ * slide set on its layer.
+ */
+export function settle(draw: Moment, incoming: HTMLElement, outgoing: HTMLElement): void {
+  draw(1, incoming, outgoing)
+  incoming.style.clipPath = ''
+  incoming.style.zIndex = ''
+  outgoing.style.zIndex = ''
+}
+
+/**
  * Plays `take` between the `outgoing` and `incoming` layers on `frame`, with
  * its sound, on the page's one frame loop, resolving once the incoming slide
  * stands alone or the deck interrupts the transition to seek or close.
@@ -52,8 +65,7 @@ export function run(
     const finish = (): void => {
       signal?.removeEventListener('abort', finish)
       loop.drop(running)
-      for (const property of ['clipPath', 'opacity'] as const) incoming.style[property] = ''
-      for (const property of ['opacity', 'transform'] as const) outgoing.style[property] = ''
+      settle(draw, incoming, outgoing)
       veil.remove()
       resolve()
     }

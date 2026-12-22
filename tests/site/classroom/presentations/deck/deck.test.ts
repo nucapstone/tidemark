@@ -3,7 +3,8 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
 import * as loop from '../../../../../docs/classroom/presentations/beats/loop.ts'
 import type { Slide } from '../../../../../docs/classroom/presentations/beats/scene.ts'
-import { Deck, type Talk } from '../../../../../docs/classroom/presentations/deck/deck.ts'
+import { Deck } from '../../../../../docs/classroom/presentations/deck/deck.ts'
+import type { Talk } from '../../../../../docs/classroom/presentations/deck/talk.ts'
 import * as sound from '../../../../../docs/classroom/presentations/sound/sound.ts'
 import { run, type Take } from '../../../../../docs/classroom/presentations/transition/transition.ts'
 import { holding } from '../../../common/harness/mounting.ts'
@@ -360,5 +361,14 @@ describe('a talk that holds its slides', () => {
     vi.mocked(run).mockImplementationOnce(() => new Promise<void>(() => {}))
     press('ArrowRight')
     expect(begun(host, 'two')).toBe(true)
+  })
+
+  it.each([
+    ['on its first frame', '', false, false],
+    ['whole for a link into a later beat', '#1.2', false, true],
+    ['whole for a viewer who asks for reduced motion', '', true, true]
+  ])('opens with the first slide %s, before any press', async (_, hash, still, whole) => {
+    vi.spyOn(loop, 'paused').mockReturnValue(still)
+    expect(begun(await started(hash, HOLDING), 'one')).toBe(whole)
   })
 })
