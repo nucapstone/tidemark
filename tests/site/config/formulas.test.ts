@@ -94,7 +94,7 @@ describe('a sheet reading KaTeX’s beside it', () => {
     const sent: { type?: string } = {}
     const response = {
       end: () => {},
-      setHeader: (_name: string, value: string) => {
+      setHeader: (_name: string, value: string): { end: () => void } => {
         sent.type = value
         return response
       }
