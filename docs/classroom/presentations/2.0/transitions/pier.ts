@@ -141,8 +141,8 @@ export function pier({ from, layer, outgoing, to }: Reading): frame.Moment {
   const children = [...to.children]
   const pieces = raised(children, datum, post, axis + (sensor.cx - post.cx) * grown)
   // The gauge is carried under the pier, so the middle pile shows as it grows out of the post.
-  const carried = node('g', { class: 'tk-board-type tk-readers' }, layer)
-  const built = node('g', { class: 'tk-measurement' }, layer)
+  const carried = node('g', { class: from.getAttribute('class')! }, layer)
+  const built = node('g', { class: to.getAttribute('class')! }, layer)
   const copies = pieces.map(({ grow, part }) => {
     const holder = node('g', {}, built)
     const copy = part.cloneNode(true) as Element
