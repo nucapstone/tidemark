@@ -6,10 +6,15 @@ import type { Scene } from '../../beats/scene.ts'
 import { stroke } from './casebook-icons.ts'
 import * as move from './motion.ts'
 import * as data from './next-data.ts'
-import { SAID } from './next-said.ts'
+import { HEARD, RECORDING, SAID } from './next-said.ts'
 import * as time from './timeline.ts'
 
 const { BASE, BIG } = data
+/** The moves taking the slide's clock to the seconds its voice has played. */
+const VOICED = HEARD.map((to, i) => {
+  const from = RECORDING.starts[i]!
+  return [from, (RECORDING.starts[i + 1] ?? RECORDING.total) - from, to, time.EASE.line] as const
+})
 const { cut, h, w, x } = BIG
 const TOP = BASE - h
 const UBE = 'var(--tk-ube)'
@@ -114,7 +119,7 @@ export function offset(sc: Scene) {
     move.scaled(group, 1, run(now, SAID.tell - 0.3, 1.1, EASE.spring), x, BASE)
     move.alpha(group, run(now, SAID.tell - 0.3, 1.1))
     move.rise(label, run(now, SAID.tell, 0.7), 12)
-    glint.setAttribute('y', move.fx(TOP - 160 + (((now * 1000) / 9) % (h + 300))))
+    glint.setAttribute('y', move.fx(TOP - 160 + (((time.steps(now, 0, VOICED) * 1000) / 9) % (h + 300))))
     move.alpha(glint, run(now, SAID.error + 0.4, 0.4))
     const p = run(now, SAID.error, lock - SAID.error, EASE.line)
     move.place(seam, 0, BASE - cut - 70 * (1 - p) * Math.sin((now - SAID.error) * 2.6))

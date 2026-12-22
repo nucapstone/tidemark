@@ -2,9 +2,17 @@
  * Slide 12's recording: where each beat opens, and the second each word the
  * motions follow is spoken, 0.1 s early as the beats are cued.
  */
+import { RECORDING as TALK } from '../../../../.vitepress/lib/shared/talk/recorded.ts'
 import type { Recording } from './timeline.ts'
 
 export const RECORDING: Recording = { starts: [0, 8.6, 37.28, 64.04], total: 69.34 }
+
+const [voiced, hushed] = TALK.voices![11]!
+/**
+ * The seconds from the start of the voice at which each beat ends in the talk
+ * as recorded, whose own pace the glint on the bar keeps.
+ */
+export const HEARD = [...TALK.slides[11]!.slice(1), hushed!].map(at => at - voiced!)
 
 export const SAID = {
   add: 50.44,
