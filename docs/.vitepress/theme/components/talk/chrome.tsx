@@ -183,13 +183,18 @@ export function captionFoot(playback: Playback, selected: Ref<LinkedFact | undef
   return (
     <BeatCaption
       beat={beat}
+      chapter={now}
       facts={cueOf(now, shown.beat).facts}
       key={beat.globalAt}
+      onPlayFrom={seconds => {
+        playback.seek(seconds)
+        if (!playback.playing.value) playback.togglePlay()
+      }}
       onSeek={playback.seek}
       playing={playback.playing.value}
       selected={selected}
-      speaker={now.speaker}
       spoken={playback.spoken.value}
+      time={playback.time.value}
     />
   )
 }

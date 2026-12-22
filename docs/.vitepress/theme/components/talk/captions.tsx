@@ -2,7 +2,8 @@ import { type PropType, type Ref, type VNode, defineComponent, shallowRef } from
 
 import type { FactChip, SemanticKind } from './cues.ts'
 import { SpeakerDot } from './icons.tsx'
-import { type Beat, PEOPLE, type Speaker, clock } from './stops.ts'
+import { heardTo, momentOf } from './moments.ts'
+import { type Beat, type Chapter, PEOPLE, clock, numbered } from './stops.ts'
 
 export { cueOf } from './cues.ts'
 
@@ -64,11 +65,20 @@ interface Links {
   toggle: (fact: FactChip, event: Event) => void
 }
 
-function token(span: Span, text: string, links: Links): VNode {
+/** Cuts `text` from `start` to `end` where the voice has reached, marking the part already said. */
+function inked(end: number, heard: number, start: number, text: string): (string | VNode)[] {
+  const reached = Math.max(start, Math.min(end, heard))
+  return [
+    ...(reached > start ? [<span class='tm-talk-heard'>{text.slice(start, reached)}</span>] : []),
+    ...(end > reached ? [text.slice(reached, end)] : [])
+  ]
+}
+
+function token(span: Span, text: string, links: Links, heard: number): VNode {
   const { end, fact, kind, start } = span
   const tight = TRAILING_PUNCT.test(text.slice(end))
   const classes = ['tm-talk-tok', `tm-talk-tok-${kind}`, tight && 'tm-talk-tok-tight']
-  const phrase = text.slice(start, end)
+  const phrase = inked(end, heard, start, text)
   if (!fact)
     return (
       <strong class={classes} key={start}>
@@ -105,7 +115,7 @@ function token(span: Span, text: string, links: Links): VNode {
 }
 
 /** Match exact links before general terms so two facts can share a color. */
-function annotateText(text: string, links: Links): (string | VNode)[] {
+function annotateText(text: string, links: Links, heard: number): (string | VNode)[] {
   const found: Span[] = []
   for (const fact of links.facts) {
     for (const phrase of fact.phrases) {
@@ -127,11 +137,11 @@ function annotateText(text: string, links: Links): (string | VNode)[] {
   const nodes: (string | VNode)[] = []
   let cursor = 0
   for (const span of found) {
-    if (span.start > cursor) nodes.push(text.slice(cursor, span.start))
-    nodes.push(token(span, text, links))
+    nodes.push(...inked(span.start, heard, cursor, text))
+    nodes.push(token(span, text, links, heard))
     cursor = span.end
   }
-  if (cursor < text.length) nodes.push(text.slice(cursor))
+  nodes.push(...inked(text.length, heard, cursor, text))
   return nodes
 }
 
@@ -154,7 +164,7 @@ function unbroken(value: string): string {
   return value.replaceAll(/\d\S* (?:(?:of|–) )?/gu, figure => figure.replaceAll(' ', '\u00A0'))
 }
 
-function factChip(fact: FactChip, links: Links): VNode {
+function factChip(fact: FactChip, links: Links, when: string): VNode {
   return (
     <button
       aria-pressed={links.selected === fact}
@@ -175,12 +185,90 @@ function factChip(fact: FactChip, links: Links): VNode {
       {factDot(fact.kind)}
       <span class='tm-talk-fkey'>{fact.label}</span>
       <span class='tm-talk-fval'>{unbroken(fact.value)}</span>
+      <span class='tm-talk-fwhen'>{when}</span>
     </button>
   )
 }
 
+/** The second a fact is said, past which its card lights for `FLASH` seconds. */
+const FLASH = 1.6
+
+/**
+ * Holds a fact's chip and, on hover or focus, the sentence that says it, its
+ * place in the slide, and a button that plays from there.
+ */
+function factCard(
+  chapter : Chapter,
+  beat    : number,
+  fact    : FactChip,
+  links   : Links,
+  play    : { from: (seconds: number) => void, playing: boolean, time: number }
+): VNode {
+  const said  = momentOf(chapter, beat, fact)
+  const heard = play.time >= said.at
+  const share = Math.max(0, Math.min(1, (said.at - chapter.at) / chapter.seconds))
+  const open  = (event: Event): void => {
+    delete (event.currentTarget as HTMLElement).dataset.shut
+  }
+  return (
+    <div
+      class={[
+        'tm-talk-card',
+        heard ? 'tm-talk-card-said' : 'tm-talk-card-unsaid',
+        heard && play.playing && play.time - said.at < FLASH && 'tm-talk-card-fresh'
+      ]}
+      key={fact.label}
+      onFocusout={open}
+      onKeydown={(event: KeyboardEvent) => {
+        if (event.key === 'Escape') (event.currentTarget as HTMLElement).dataset.shut = ''
+      }}
+      onMouseleave={open}
+      style={{ '--tm-fk': `var(--tm-talk-${fact.kind})` }}
+    >
+      {factChip(fact, links, clock(said.at))}
+      <div class='tm-talk-pop'>
+        <div class='tm-talk-popsheet'>
+          <p class='tm-talk-popline'>
+            <span>{`Said at ${clock(said.at)} by ${PEOPLE[chapter.speaker].name}`}</span>
+          </p>
+          <p class='tm-talk-quote'>
+            {said.before}
+            <mark>{said.phrase}</mark>
+            {said.after}
+          </p>
+          <div class='tm-talk-popline'>
+            <span>{`Slide ${numbered(chapter.n)}`}</span>
+            <span aria-hidden='true' class='tm-talk-poprule'>
+              {chapter.beats.slice(1).map(each => (
+                <i key={each.index} style={{ left: `${(100 * each.at) / chapter.seconds}%` }} />
+              ))}
+              <b style={{ left: `${100 * share}%` }} />
+            </span>
+            <span>{`${clock(said.at - chapter.at)} of ${clock(chapter.seconds)}`}</span>
+          </div>
+          <button
+            class='tm-talk-tbtn tm-talk-popplay'
+            onClick={() => {
+              play.from(said.at)
+            }}
+            type='button'
+          >
+            <span>{`PLAY FROM ${clock(said.at)}`}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /** Keep the seek button beside the inline phrase controls, with focus on the whole line. */
-function timedLine(line: Beat['lines'][number], links: Links, spoken: number, seek: (at: number) => void): VNode {
+function timedLine(
+  line   : Beat['lines'][number],
+  links  : Links,
+  spoken : number,
+  seek   : (at: number) => void,
+  time   : number
+): VNode {
   return (
     <span key={line.index}>
       <span
@@ -201,7 +289,7 @@ function timedLine(line: Beat['lines'][number], links: Links, spoken: number, se
           }}
           type='button'
         />
-        {annotateText(line.words, links)}
+        {annotateText(line.words, links, heardTo(line, time))}
       </span>{' '}
     </span>
   )
@@ -215,12 +303,14 @@ export const BeatCaption = defineComponent({
   name: 'BeatCaption',
   props: {
     beat: { required: true, type: Object as PropType<Beat> },
+    chapter: { required: true, type: Object as PropType<Chapter> },
     facts: { required: true, type: Array as PropType<readonly FactChip[]> },
+    onPlayFrom: { required: true, type: Function as PropType<(time: number) => void> },
     onSeek: { required: true, type: Function as PropType<(time: number) => void> },
     playing: { required: true, type: Boolean },
     selected: { required: true, type: Object as PropType<Ref<LinkedFact | undefined>> },
-    speaker: { required: true, type: String as PropType<Speaker> },
-    spoken: { required: true, type: Number }
+    spoken: { required: true, type: Number },
+    time: { required: true, type: Number }
   },
   setup(props) {
     const { selected } = props
@@ -243,17 +333,23 @@ export const BeatCaption = defineComponent({
         <div class='tm-talk-readout'>
           <div aria-live={props.playing ? 'off' : 'polite'} class='tm-talk-voice'>
             <div class='tm-talk-voice-head'>
-              <SpeakerDot decorative speaker={props.speaker} />
-              <span class='tm-talk-speaker'>{PEOPLE[props.speaker].name}</span>
-              <span aria-hidden='true'>·</span>
-              <span>{props.beat.name}</span>
+              <SpeakerDot decorative speaker={props.chapter.speaker} />
+              <span class='tm-talk-speaker'>{PEOPLE[props.chapter.speaker].name}</span>
+              <span aria-hidden='true' class='tm-talk-voice-sep'>·</span>
+              <span class='tm-talk-beatname'>{props.beat.name}</span>
             </div>
             <p class='tm-talk-caption'>
-              {props.beat.lines.map(line => timedLine(line, links, props.spoken, props.onSeek))}
+              {props.beat.lines.map(line => timedLine(line, links, props.spoken, props.onSeek, props.time))}
             </p>
           </div>
           <div aria-label='Beat key facts' class='tm-talk-facts' role='group'>
-            {props.facts.map(fact => factChip(fact, links))}
+            {props.facts.map(fact =>
+              factCard(props.chapter, props.beat.index, fact, links, {
+                from: props.onPlayFrom,
+                playing: props.playing,
+                time: props.time
+              })
+            )}
           </div>
         </div>
       )

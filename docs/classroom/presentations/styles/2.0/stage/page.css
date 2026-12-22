@@ -1401,12 +1401,159 @@
   white-space : nowrap;
 }
 
+/* A caption's words ink in as they are said. */
+.vp-doc .tm-talk-caption {
+  color : var(--tm-quiet);
+}
+
+.tm-talk-heard {
+  color : var(--tm-ink);
+}
+
+.tm-talk-tok .tm-talk-heard {
+  color : inherit;
+}
+
+/* Each fact card waits dashed, lights when its words are said, and opens on hover or focus. */
+.tm-talk-card {
+  position     : relative;
+  display      : grid;
+  justify-self : stretch;
+  min-width    : 0;
+}
+
+.tm-talk-fwhen {
+  margin-inline-start  : auto;
+  font-family          : var(--vp-font-family-mono);
+  font-size            : var(--tm-text-10);
+  font-weight          : var(--tm-weight-600);
+  line-height          : var(--tm-leading-1\.3);
+  letter-spacing       : var(--tm-tracking-0\.08);
+  font-variant-numeric : tabular-nums;
+  color                : var(--tm-quiet);
+}
+
+.tm-talk .tm-talk-card-said .tm-talk-fact {
+  background : color-mix(in srgb, var(--tm-fk) var(--tm-share-10), var(--tm-page));
+}
+
+.tm-talk .tm-talk-card-unsaid .tm-talk-fact {
+  border-style : dashed;
+  border-color : var(--tm-rule);
+}
+
+.tm-talk .tm-talk-card-unsaid :is(.tm-talk-fkey, .tm-talk-fval) {
+  color : var(--tm-quiet);
+}
+
+.tm-talk .tm-talk-card-fresh .tm-talk-fact {
+  animation : tm-talk-strike var(--tm-time-fade) var(--tm-glide);
+}
+
+@keyframes tm-talk-strike {
+  from { box-shadow : 0 0 0 0 var(--tm-fk); }
+  to   { box-shadow : 0 0 0 var(--tm-space-12) transparent; }
+}
+
+.tm-talk-pop {
+  position     : absolute;
+  top          : 100%;
+  inset-inline : 0;
+  z-index      : 8;
+  padding-top  : var(--tm-space-6);
+  visibility   : hidden;
+  opacity      : 0;
+  transition   : opacity var(--tm-time-hover) var(--tm-glide), visibility var(--tm-time-hover) var(--tm-glide);
+}
+
+.tm-talk-card:hover .tm-talk-pop,
+.tm-talk-card:focus-within .tm-talk-pop {
+  visibility : visible;
+  opacity    : 1;
+}
+
+.tm-talk-card[data-shut] .tm-talk-pop {
+  visibility : hidden;
+  opacity    : 0;
+}
+
+.tm-talk-popsheet {
+  display       : grid;
+  justify-items : start;
+  gap           : var(--tm-space-10);
+  padding       : var(--tm-space-14);
+  border        : var(--tm-stroke-1) solid var(--tm-fk);
+  border-radius : var(--tm-radius-10);
+  background    : var(--tm-raised);
+  box-shadow    : var(--tm-rise);
+}
+
+.vp-doc .tm-talk .tm-talk-popsheet p {
+  margin : 0;
+}
+
+.tm-talk-popline {
+  display              : flex;
+  align-items          : center;
+  gap                  : var(--tm-space-10);
+  width                : 100%;
+  font-family          : var(--vp-font-family-mono);
+  font-size            : var(--tm-text-10);
+  font-weight          : var(--tm-weight-600);
+  line-height          : var(--tm-leading-1\.3);
+  letter-spacing       : var(--tm-tracking-0\.08);
+  font-variant-numeric : tabular-nums;
+  text-transform       : uppercase;
+  color                : var(--tm-quiet);
+}
+
+.vp-doc .tm-talk .tm-talk-quote {
+  font-family : var(--tm-font-display);
+  font-size   : var(--tm-text-16);
+  line-height : var(--tm-leading-1\.55);
+  color       : var(--tm-ink);
+}
+
+.tm-talk-quote mark {
+  background    : color-mix(in srgb, var(--tm-fk) var(--tm-share-22), transparent);
+  border-bottom : var(--tm-stroke-2) solid var(--tm-fk);
+  color         : inherit;
+}
+
+.tm-talk-poprule {
+  position   : relative;
+  flex       : 1;
+  height     : var(--tm-space-2);
+  background : var(--tm-rule);
+}
+
+.tm-talk-poprule i {
+  position   : absolute;
+  top        : calc(-1 * var(--tm-space-4));
+  width      : var(--tm-stroke-1);
+  height     : var(--tm-space-10);
+  background : var(--tm-quiet);
+}
+
+.tm-talk-poprule b {
+  position      : absolute;
+  top           : calc(-1 * var(--tm-space-4));
+  width         : var(--tm-space-10);
+  height        : var(--tm-space-10);
+  margin-left   : calc(-0.5 * var(--tm-space-10));
+  border-radius : var(--tm-radius-pill);
+  background    : var(--tm-fk);
+}
+
 /* Each chip's text box ends at its cap height and its baseline. */
 @supports (text-box: trim-both cap alphabetic) {
   .tm-talk-fkey,
   .tm-talk-fval,
+  .tm-talk-fwhen,
   .tm-talk-linked span,
   :is(.tm-talk-tbtn, .tm-talk-zbtn, .tm-talk-step, .tm-talk-index-step, .tm-talk-time) > span,
+  .tm-talk-voice-head > span:not(.tm-talk-sp),
+  .tm-talk-popline > span:not(.tm-talk-poprule),
   .tm-talk-ttip-tc,
   .tm-talk-ttip-name,
   .Layout:has(.tm-talk) .vp-doc table code {
@@ -1444,6 +1591,9 @@
   }
 
   .tm-talk-fval,
+  .tm-talk-fwhen,
+  .tm-talk-voice-head > span:not(.tm-talk-sp),
+  .tm-talk-popline > span:not(.tm-talk-poprule),
   .tm-talk-ttip-tc {
     position : relative;
     top      : -0.12em;
