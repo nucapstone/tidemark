@@ -1,7 +1,18 @@
-/* The site's marks a size up for a stage seen across a room. Each rule sits in the `utilities` layer
-   beside the mark it restyles and outranks it by its second class, so the embedded talk, which holds
-   the rest of its sheet in the `legacy` layer, serves this one as written. */
+/* The site's marks a size up for a stage seen across a room, and slide 1's gauges in the talk's hues.
+   Each rule sits in the `utilities` layer beside the mark it restyles and outranks it by its added
+   classes, so the embedded talk, which holds the rest of its sheet in the `legacy` layer, serves this
+   one as written. */
 @layer utilities {
+  .tk-chart-opening .gauge circle.tr-gauge-anchor {
+    fill   : light-dark(var(--tm-celadon-ink), var(--tm-celadon));
+    stroke : light-dark(var(--tm-celadon-ink), var(--tm-celadon));
+  }
+
+  .tk-chart-opening .gauge circle.tr-gauge-target {
+    fill   : var(--tm-page);
+    stroke : light-dark(var(--tm-apricot-ink), var(--tm-apricot));
+  }
+
   .tk-slide .tr-coast { stroke-width: var(--tm-stroke-1\.15); }
 
   .tk-slide .tr-pass-ring { stroke-width: var(--tm-stroke-1\.75); }
