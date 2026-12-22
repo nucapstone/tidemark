@@ -864,8 +864,12 @@
   }
 }
 
+.tm-talk-words .tm-talk-fval {
+  flex : 1 1 0;
+}
+
+/* The key and time stand centered on the card while a long value wraps between them. */
 .tm-talk-words .tm-talk-fact {
-  flex-wrap      : wrap;
   width          : 100%;
   padding-inline : var(--tm-space-12);
   border         : var(--tm-stroke-1) solid color-mix(in srgb, var(--tm-fk) var(--tm-share-45), var(--tm-rule));
