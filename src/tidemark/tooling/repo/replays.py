@@ -258,12 +258,13 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         commands    : Mapping[Checked, Sequence[str]],
         *,
         caches      : Path,
-        environment : Mapping[str, str],
-        shared      : bool = False
+        environment : Mapping[str, str]
     ) -> dict[Checked, Self]:
         """
-        Runs independent checks together. With a shared analysis cache, only
-        the two table computations must wait for one another.
+        Runs the checks together, except the two table computations, which
+        wait for one another. Each brings the one samples folder up to date,
+        and `Store.prepare` removes a folder whose `manifest.json` it reads
+        while the other is writing it.
 
         Returns:
             What each check found under its name, in the order `commands`
@@ -280,9 +281,10 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
             async def check(name: Checked) -> Self:
                 """
-                Keep the shared cache under one writer at a time.
+                Runs one check, a table computation holding `guard` while
+                it runs.
                 """
-                if shared and name.tabulated:
+                if name.tabulated:
                     async with guard:
                         return await cls.ran(
                             caches / name,
@@ -1823,8 +1825,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 self.clone,
                 commands,
                 caches      = caches,
-                environment = environment,
-                shared      = self.tag == "1.3.0"
+                environment = environment
             )
             if observed:
                 digest = None
