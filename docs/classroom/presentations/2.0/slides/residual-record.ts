@@ -57,7 +57,7 @@ function density(height: number): { area: string; line: string } {
  * and the second they sort, and when the offset and the spread are named.
  */
 const START = RECORDING.starts[4]!
-const LAID = { from: START + 0.3, to: SAID.residuals + 0.6 } as const
+const LAID = { from: START + 0.25, to: SAID.residuals + 0.6 } as const
 const SORTED = LAID.to + 0.3
 const MEDIAN = Math.max(SORTED + 1.1, SAID.offset)
 const SPREAD = Math.max(SAID.spread, MEDIAN + 0.9)

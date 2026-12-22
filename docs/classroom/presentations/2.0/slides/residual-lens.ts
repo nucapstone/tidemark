@@ -206,7 +206,7 @@ export function lens(sc: Scene) {
           ? `translate(0 ${fx((lift - LENS.cy) * flat)}) translate(${LENS.cx} ${LENS.cy}) scale(1 ${(1 - 0.84 * flat).toFixed(4)}) translate(${-LENS.cx} ${-LENS.cy})`
           : ''
       )
-      show(field.labels, 1 - run(now, SAID.ellipsoid - 1.5, 0.4) + run(now, RECORDING.starts[4]! - 0.3, 0.4))
+      show(field.labels, 1 - run(now, SAID.ellipsoid - 1.63, 0.4) + run(now, RECORDING.starts[4]! - 0.3, 0.4))
     }
   }
 }
