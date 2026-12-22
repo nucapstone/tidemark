@@ -7,6 +7,7 @@ import { run } from './timeline.ts'
 import { axes } from './targets-axes.ts'
 import { bands } from './targets-bands.ts'
 import { type Target, view, widen } from './targets-data.ts'
+import { glide } from './targets-motion.ts'
 import { points } from './targets-points.ts'
 import { SAID } from './targets-said.ts'
 
@@ -22,7 +23,7 @@ export function chart(sc: Scene, sites: ReadonlyMap<Target, readonly [number, nu
     paint(now: number): void {
       const z = widen(now, SAID.four - 0.1)
       const v = view(z)
-      axis.paint(now, v, z, run(now, SAID.off - 0.2, 0.6))
+      axis.paint(now, v, z, run(now, SAID.off - 0.2, 0.6, glide))
       band.paint(now, v, z)
       marks.paint(now, v)
     }
