@@ -101,8 +101,9 @@ def release(
         Parameter(
             help = (
                 "Rehearse preflight, staging, and proof without mutating "
-                "GitHub, GHCR, or git, exiting `75` when ready or `10` when "
-                "blocked. It writes the staged assets and the proof under "
+                "GitHub, GHCR, or git beyond a `git fetch` of `origin/main`, "
+                "exiting `75` when ready or `10` when blocked. It writes the "
+                "staged assets and the proof under "
                 "`.cache/release/` and the proof's replay under "
                 "`.cache/replay/staging/`, writes no `state.json` or "
                 "`manifest.json`, and keeps no description it drafts."

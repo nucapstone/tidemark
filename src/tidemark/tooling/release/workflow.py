@@ -322,7 +322,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         if prior and (kept := prior.rollover.next_milestone):
             if self.options.successor is None:
                 successor = kept
-            elif successor != kept and prior.published:
+            elif successor != kept and prior.stage.reached(Stage.ROLLOVER):
                 return ReleaseResult(
                     exit_code = ExitCode.USAGE,
                     messages  = (
@@ -823,7 +823,11 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             if not self._ask_notes(shown=messages, version=version) or (
                 closing_desc.rewritten or opening_desc.rewritten
             ):
-                state = state.advance(Stage.REVIEW, now=self._now())
+                state = state.advance(
+                    Stage.REVIEW,
+                    announced = state.announced or report.draft.announced,
+                    now       = self._now()
+                )
                 state.write(state_path)
                 messages.append(
                     f"REVIEW checkpoint: review {closing_path} and {opening_path}, "
@@ -898,7 +902,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         pre_publish_errors = recheck()
         if state.announced and (edited := report.draft.edited_since(state.announced)):
             pre_publish_errors.append(
-                f"draft {version} changed since a run last reached the publish step: "
+                f"draft {version} changed since a run last stopped for review: "
                 f"{', '.join(edited)}. Review it, then rerun with --publish."
             )
         state = state.model_copy(update={"announced": report.draft.announced})

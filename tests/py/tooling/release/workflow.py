@@ -777,6 +777,31 @@ def test_a_bump_lost_before_its_lock_is_locked_on_the_rerun(
     assert lock.read_text() == "2.1.0"
 
 
+@mark.parametrize("dry_run", [True, False], ids=["dry-run", "own-file"])
+def test_a_changed_next_leaves_other_opening_notes_alone(
+    dry_run  : bool,
+    tmp_path : Path
+):
+    """
+    Asserts `--next` renames no release in the opening notes on a dry run,
+    nor in a file `--opening` names.
+    """
+    release = Rehearsal(tmp_path)
+    release.run()
+    opening = release.stage / "opening.md" if dry_run else tmp_path / "own.md"
+    opening.write_text("The 2.1 release of *Tidemark*.\n")
+
+    release.run(
+        options = ReleaseOptions(
+            dry_run   = dry_run,
+            opening   = None if dry_run else opening,
+            successor = Version("3.0")
+        )
+    )
+
+    assert opening.read_text() == "The 2.1 release of *Tidemark*.\n"
+
+
 def test_a_changed_next_renames_the_release_the_opening_notes_name(tmp_path: Path):
     """
     Asserts the drafted opening line follows `--next`, leaving the rest of
@@ -873,6 +898,20 @@ def test_a_defect_in_the_proof_keeps_its_traceback(tmp_path: Path):
 
     with raises(ValueError, match="broadcast"):
         Rehearsal(tmp_path).run(prover=defective)
+
+
+def test_a_draft_edited_after_the_review_stop_is_not_published(tmp_path: Path):
+    """
+    Asserts an edit to the draft made after a run stopped for review blocks
+    the publishing run, and that the run after it publishes.
+    """
+    release = Rehearsal(tmp_path)
+    assert release.run().stage is Stage.REVIEW
+    release.hub.draft_text = {"body": "Rewritten"}
+
+    assert release.run(options=publishes).exit_code is ExitCode.BLOCKED
+    assert release.hub.publish_calls == 0
+    assert release.run(options=publishes).exit_code is ExitCode.OK
 
 
 def test_a_manifest_sealed_for_another_head_stops_before_the_push(tmp_path: Path):
@@ -1467,6 +1506,34 @@ def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: P
         + snapshot.compressed_bytes
     )
     assert rel_entries[0]["bytes"] == expected_bytes
+
+
+def test_next_can_change_until_rollover(tmp_path: Path):
+    """
+    Asserts a release published but not yet rolled over takes a different
+    `--next`, and rolls over to it.
+    """
+    release               = Rehearsal(tmp_path)
+    release.hub.published = True
+    assert release.run().exit_code is ExitCode.CHECKPOINT
+    again = approved.model_copy(update={"successor": Version("3.0")})
+
+    assert release.run(options=again).exit_code is ExitCode.OK
+    assert [each.title for each in release.hub.milestones] == ["3.0"]
+
+
+def test_refused_notes_are_not_sent_after_publishing(tmp_path: Path):
+    """
+    Asserts an emptied closing description blocks the rollover of a
+    published release, leaving its milestone open.
+    """
+    release               = Rehearsal(tmp_path)
+    release.hub.published = True
+    release.run()
+    (release.stage / "closing.md").write_text("")
+
+    assert release.run(options=approved).exit_code is ExitCode.BLOCKED
+    assert release.hub.closed_milestones == []
 
 
 def test_retry_without_next_keeps_the_successor_already_opened(

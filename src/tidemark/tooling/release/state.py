@@ -610,8 +610,8 @@ class ReleaseState(
 
     announced: dict[str, bool | str | None] | None = None
     """
-    Parts of the draft, keyed as `DraftRelease.announced`, when the `PUBLISH`
-    checkpoint last stopped or named an edit.
+    Parts of the draft, keyed as `DraftRelease.announced`, when the `REVIEW`
+    or `PUBLISH` checkpoint last stopped or named an edit.
     """
 
     approval: Approval | None = None

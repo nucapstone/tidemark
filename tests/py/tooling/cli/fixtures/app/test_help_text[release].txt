@@ -25,10 +25,11 @@ checkpoint needed (REVIEW or PUBLISH), 12 drifted head, and 75 waiting
 │ --drop-asset STR...   Remove an unrecognized asset from the draft release    │
 │                       before attaching verified assets (repeatable).         │
 │ --dry-run             Rehearse preflight, staging, and proof without         │
-│                       mutating GitHub, GHCR, or git, exiting 75 when ready   │
-│                       or 10 when blocked. It writes the staged assets and    │
-│                       the proof under .cache/release/ and the proof's replay │
-│                       under .cache/replay/staging/, writes no state.json or  │
+│                       mutating GitHub, GHCR, or git beyond a git fetch of    │
+│                       origin/main, exiting 75 when ready or 10 when blocked. │
+│                       It writes the staged assets and the proof under        │
+│                       .cache/release/ and the proof's replay under           │
+│                       .cache/replay/staging/, writes no state.json or        │
 │                       manifest.json, and keeps no description it drafts.     │
 │                       [default: False]                                       │
 │ --no-wait             Exit 75 immediately when 🌊 CI, 🌊 Draft, or 🌊 Pages  │
