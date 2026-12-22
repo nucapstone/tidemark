@@ -99,9 +99,24 @@ class DraftRelease(
     Assets currently attached to this release.
     """
 
+    body: str | None = None
+    """
+    Release notes shown on the release page.
+    """
+
     id: int = 0
     """
     Numeric GitHub release identifier.
+    """
+
+    name: str | None = None
+    """
+    Title of the release.
+    """
+
+    prerelease: bool = False
+    """
+    Whether GitHub marks the release as a prerelease.
     """
 
     published_at: str | None = None
@@ -113,6 +128,17 @@ class DraftRelease(
     """
     Branch or commit SHA targeted by the release tag.
     """
+
+    @property
+    def announced(self) -> dict[str, object]:
+        """
+        Maps each part publishing shows, other than the assets, to its value.
+        """
+        return {
+            "body"            : self.body,
+            "prerelease flag" : self.prerelease,
+            "title"           : self.name
+        }
 
     @property
     def by_name(self) -> dict[str, DraftAsset]:

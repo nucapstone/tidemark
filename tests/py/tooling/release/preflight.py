@@ -26,6 +26,7 @@ from tidemark.tooling.release.state     import Journal, Waiver
 NOW  = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 HEAD = "a" * 40
 TREE = "b" * 40
+seen = DraftRelease(draft=True, html_url="https://ex", tag_name="2.0.0")
 
 
 class FakeHub(StubHub):
@@ -243,6 +244,7 @@ def test_preflight_additional_branches_and_pre_publish_states(tmp_path: Path):
         "already published" in err
         for err in verify_pre_publish(
             checkout = checkout,
+            draft    = seen,
             head     = HEAD,
             hub      = FakeHub(
                 releases = [DraftRelease(
@@ -261,6 +263,7 @@ def test_preflight_additional_branches_and_pre_publish_states(tmp_path: Path):
         "expected 1 draft" in err
         for err in verify_pre_publish(
             checkout        = checkout,
+            draft           = seen,
             head            = HEAD,
             hub             = FakeHub(releases=[]),
             manifest_assets = {},
@@ -600,6 +603,7 @@ def test_verify_pre_publish_checks_version_milestone_draft_assets_and_head(
     )
     assert verify_pre_publish(
         checkout        = checkout,
+        draft           = seen,
         head            = HEAD,
         hub             = ok_hub,
         manifest_assets = {"site.tar": digest},
@@ -625,6 +629,7 @@ def test_verify_pre_publish_checks_version_milestone_draft_assets_and_head(
     )
     errors = verify_pre_publish(
         checkout        = checkout,
+        draft           = seen,
         head            = HEAD,
         hub             = bad_hub,
         manifest_assets = {"site.tar": digest},

@@ -885,6 +885,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         recheck = partial(
             verify_pre_publish,
             checkout        = self.checkout,
+            draft           = report.draft,
             head            = state.head,
             hub             = self.hub,
             manifest_assets = {asset.name: asset.sha256 for asset in manifest.assets},
