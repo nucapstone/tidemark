@@ -1,6 +1,7 @@
 /**
  * The question, its readers and the measurements that came before it.
  */
+import { RECORDING as LEVEL } from '../slides/measurement-said.ts'
 import { MEASUREMENT } from '../slides/measurement.ts'
 import { RECORDING } from '../slides/opening-said.ts'
 import { OPENING } from '../slides/opening.ts'
@@ -8,7 +9,6 @@ import { OTHERS } from '../slides/others.ts'
 import { TAKE } from '../slides/readers-motion.ts'
 import { READERS } from '../slides/readers.ts'
 
-const LEVEL = { starts: [0, 7.3, 14.58, 17.82, 23.7], total: 28.36 }
 const GLOBE = { starts: [0, 3.66, 13.58, 23.14, 28.98], total: 34.62 }
 
 export const QUESTION = [
