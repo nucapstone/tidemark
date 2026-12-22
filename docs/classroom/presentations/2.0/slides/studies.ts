@@ -116,15 +116,16 @@ export const MAINE: Point = [-69.1, 44.1]
  */
 export const FOCUS = [{ at: [146, -39.6], r: 62 }, { at: [-74.3, 37.8], r: 110 }, null, { at: MAINE, r: 44 }] as const
 /**
- * The pass of each view: the moment it crosses its place, the place, and the
- * pace along the orbit in radians a second.
+ * The pass of each view: the moment it crosses its place, the seconds after
+ * that moment the crossing falls, the place, and the pace along the orbit in
+ * radians a second.
  */
 export const PASSES = [
-  { at: [-28, 8], pace: 0.32, when: 'checked' },
-  { at: [146, -39.6], pace: 0.1, when: 'buoys' },
-  { at: [-74.3, 37.8], pace: 0.13, when: 'coast' },
-  { at: [-42, 26], pace: 0.28, when: 'alt' },
-  { at: MAINE, pace: 0.12, when: 'level' }
+  { after: 0.9, at: [-28, 8], pace: 0.32, when: 'checked' },
+  { after: 0.7, at: [146, -39.6], pace: 0.1, when: 'buoys' },
+  { after: 0, at: [-74.3, 37.8], pace: 0.13, when: 'coast' },
+  { after: 0, at: [-42, 26], pace: 0.28, when: 'alt' },
+  { after: 0, at: MAINE, pace: 0.12, when: 'level' }
 ] as const
 /**
  * Each study's ledger entry: who and when, the figure and the note it opens
