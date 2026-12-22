@@ -7,20 +7,19 @@ import { frames, test } from '../../../common/harness/mounting.ts'
 import { drive, mounted, pressed } from './mounted.ts'
 
 describe('keyboard seeking', () => {
-  test('seeks in seconds and tenths without also stepping beats, keeping both sliders in sync', async () => {
+  test('seeks in seconds and tenths without also stepping beats', async () => {
     const talk = await mounted(12, true)
     const audio = talk.get('audio').element
     const pause = vi.spyOn(audio, 'pause').mockImplementation(() => {})
-    const rail = talk.get('[role="slider"][aria-orientation="vertical"]')
-    const tape = talk.get('[role="slider"][aria-orientation="horizontal"]')
-    expect(await pressed(rail.element, 'ArrowRight')).toBe(true)
+    const slider = talk.get('[role="slider"][aria-orientation="horizontal"]')
+    expect(await pressed(slider.element, 'ArrowRight')).toBe(true)
     expect(pause).toHaveBeenCalledOnce()
-    expect(tape.attributes('aria-valuenow')).toBe('13')
-    await pressed(tape.element, 'ArrowLeft', { shiftKey: true })
-    expect(rail.attributes('aria-valuenow')).toBe('12.9')
+    expect(slider.attributes('aria-valuenow')).toBe('13')
+    await pressed(slider.element, 'ArrowLeft', { shiftKey: true })
+    expect(slider.attributes('aria-valuenow')).toBe('12.9')
     expect(location.hash).toBe('#t=12.9')
-    expect(await pressed(tape.element, 'ArrowLeft', { altKey: true })).toBe(false)
-    expect(await pressed(rail.element, 'Tab')).toBe(false)
+    expect(await pressed(slider.element, 'ArrowLeft', { altKey: true })).toBe(false)
+    expect(await pressed(slider.element, 'Tab')).toBe(false)
     expect(audio.currentTime).toBe(12.9)
   })
 
@@ -41,30 +40,10 @@ describe('keyboard seeking', () => {
   })
 })
 
-describe('rail and tape transport', () => {
-  test('scrubs along the vertical rail and horizontal tape via pointer events', async () => {
+describe('track transport', () => {
+  test('scrubs along the tracks via pointer events', async () => {
     const talk = await mounted()
     const audio = talk.get('audio').element
-    const vfield = talk.get('.tm-talk-vfield')
-    vi.spyOn(vfield.element, 'getBoundingClientRect').mockReturnValue({
-      bottom: 600,
-      height: 600,
-      left: 0,
-      right: 80,
-      toJSON: () => ({}),
-      top: 0,
-      width: 80,
-      x: 0,
-      y: 0
-    })
-    await vfield.trigger('pointerdown', { button: 0, clientY: 300, pointerId: 1 })
-    await vfield.trigger('pointermove', { clientY: 360, pointerId: 1 })
-    expect(talk.find('.tm-talk-vtip').exists()).toBe(true)
-    await vfield.trigger('pointerup', { clientY: 360, pointerId: 1 })
-    await vfield.trigger('pointerleave')
-    expect(audio.currentTime).toBeCloseTo(RECORDING.duration * 0.6, 1)
-    expect(talk.find('.tm-talk-vtip').exists()).toBe(false)
-
     const tfield = talk.get('.tm-talk-tfield')
     vi.spyOn(tfield.element, 'getBoundingClientRect').mockReturnValue({
       bottom: 50,
@@ -91,15 +70,15 @@ describe('pointer and audio controls', () => {
     'settles the initiating pointer on %s using its original geometry',
     async event => {
       const talk = await mounted()
-      const field = talk.get('.tm-talk-vfield')
+      const field = talk.get('.tm-talk-tfield')
       const rect = vi.spyOn(field.element, 'getBoundingClientRect')
-      rect.mockReturnValue(new DOMRect(0, 0, 80, 500))
-      await field.trigger('pointerdown', { button: 0, clientY: 100, pointerId: 7 })
-      rect.mockReturnValue(new DOMRect(0, 0, 80, 550))
-      await field.trigger('pointerup', { clientY: 210, pointerId: 8 })
-      await field.trigger('pointermove', { clientY: 250, pointerId: 7 })
-      await field.trigger(event, { clientY: 0, pointerId: 7 })
-      await field.trigger('pointermove', { clientY: 400, pointerId: 7 })
+      rect.mockReturnValue(new DOMRect(0, 0, 500, 50))
+      await field.trigger('pointerdown', { button: 0, clientX: 100, pointerId: 7 })
+      rect.mockReturnValue(new DOMRect(0, 0, 550, 50))
+      await field.trigger('pointerup', { clientX: 210, pointerId: 8 })
+      await field.trigger('pointermove', { clientX: 250, pointerId: 7 })
+      await field.trigger(event, { clientX: 0, pointerId: 7 })
+      await field.trigger('pointermove', { clientX: 400, pointerId: 7 })
       expect(talk.get('audio').element.currentTime).toBeCloseTo(RECORDING.duration / 2)
       expect(location.hash).toBe(`#t=${RECORDING.duration / 2}`)
     }
@@ -196,9 +175,9 @@ describe('transcript and announcements', () => {
 
   test('silences caption live announcements while playing and restores them on pause', async () => {
     const talk = await mounted(RECORDING.lines[2]!.at, true)
-    expect(talk.get('article div[aria-live]').attributes('aria-live')).toBe('off')
+    expect(talk.get('.tm-talk-words div[aria-live]').attributes('aria-live')).toBe('off')
     await drive(talk.get('audio').element, undefined, false)
-    expect(talk.get('article div[aria-live]').attributes('aria-live')).toBe('polite')
+    expect(talk.get('.tm-talk-words div[aria-live]').attributes('aria-live')).toBe('polite')
   })
 })
 
@@ -250,7 +229,7 @@ describe('keyboard navigation across the talk', () => {
 })
 
 describe('beat navigation and keyboard shortcuts', () => {
-  test('steps beats with foot buttons, the vernier, and slide steppers', async () => {
+  test('steps beats with the arrows and the vernier', async () => {
     const talk = await mounted(RECORDING.slides[1]![0])
     const audio = talk.get('audio').element
     await talk.get('button[aria-label="Next beat"]').trigger('click')
@@ -259,10 +238,6 @@ describe('beat navigation and keyboard shortcuts', () => {
     expect(audio.currentTime).toBe(RECORDING.slides[1]![0])
     await talk.findAll('button.tm-talk-bdot')[2]!.trigger('click')
     expect(audio.currentTime).toBe(RECORDING.slides[1]![2])
-    await talk.get('button[aria-label^="Next slide"]').trigger('click')
-    expect(audio.currentTime).toBe(RECORDING.slides[2]![0])
-    await talk.get('button[aria-label^="Previous slide"]').trigger('click')
-    expect(audio.currentTime).toBe(RECORDING.slides[1]![0])
   })
 
   test('handles slide, beat, mute, transcript, and Space shortcuts cleanly', async () => {
