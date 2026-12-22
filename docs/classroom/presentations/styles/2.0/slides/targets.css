@@ -10,6 +10,8 @@
 
   & .tk-lede { @apply stage-text-16; }
 
+  & text.tk-label { letter-spacing: 0.04em; }
+
   & .tk-fig-m { font-variant-numeric: tabular-nums; }
 
   & .tk-tg-shore {
