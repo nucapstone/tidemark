@@ -811,7 +811,7 @@ tidemark release [OPTIONS]
 | `--closing` | A path | Optional | *File holding the released milestone's closing description, replacing the drafted `closing.md` under `.cache/release/<version>/`* |
 | `--defer-open` | No value | Off | *Defer open issues and pull requests in the released milestone into the next milestone* |
 | `--drop-asset` | Text, any number of times | Optional | *Remove an unrecognized asset from the draft release before attaching verified assets (repeatable)* |
-| `--dry-run` | No value | Off | *Rehearse preflight, staging, and proof without mutating GitHub, GHCR, or git; exits `75` when ready or `10` when blocked* |
+| `--dry-run` | No value | Off | *Rehearse preflight, staging, and proof without mutating GitHub, GHCR, or git beyond a `git fetch` of `origin/main`, exiting `75` when ready or `10` when blocked. It writes the staged assets and the proof under `.cache/release/` and the proof's replay under `.cache/replay/staging/`, writes no `state.json` or `manifest.json`, and keeps no description it drafts* |
 | `--no-wait` | No value | Off | *Exit `75` immediately when `🌊 CI`, `🌊 Draft`, or `🌊 Pages` `build` is still in progress instead of waiting* |
 | `--opening` | A path | Optional | *File holding the successor milestone's opening description, replacing the drafted `opening.md` under `.cache/release/<version>/`* |
 | `--publish` | No value | Off | *Explicitly cross the irreversible `PUBLISH` checkpoint to lock the GitHub Immutable Release (`--yes` alone never publishes)* |

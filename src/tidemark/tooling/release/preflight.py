@@ -380,6 +380,7 @@ def select_run(runs: Collection[WorkflowRunInfo]) -> WorkflowRunInfo | None:
 def verify_pre_publish(
     *,
     checkout        : Path,
+    draft           : DraftRelease,
     head            : str,
     hub             : ReleaseHub,
     manifest_assets : Mapping[str, str],
@@ -389,9 +390,10 @@ def verify_pre_publish(
 ) -> list[str]:
     """
     Re-verifies `pyproject.toml`, earliest open milestone, single draft
-    carrying every manifest asset under its SHA-256 digest, passing `🌊 CI`
-    for `tree`, passing `🌊 Draft` for `head`, and `origin/main` equal to
-    pinned `head` immediately before publishing.
+    carrying every manifest asset under its SHA-256 digest beside the title,
+    body, and prerelease flag `draft` held, passing `🌊 CI` for `tree`,
+    passing `🌊 Draft` for `head`, and `origin/main` equal to pinned `head`
+    immediately before publishing.
 
     Returns:
         List of blocking error messages (empty when safe to publish).
@@ -419,6 +421,11 @@ def verify_pre_publish(
     elif len(drafts) != 1:
         errors.append(f"expected 1 draft for {version}, found {len(drafts)}")
     else:
+        if edited := drafts[0].edited_since(draft.announced):
+            errors.append(
+                f"draft {version} changed during this run: {', '.join(edited)}. "
+                "Review it, then rerun."
+            )
         carried = drafts[0].by_name
         if extra := sorted(carried.keys() - manifest_assets.keys()):
             errors.append(

@@ -5,7 +5,7 @@ batches all 24 `Samples.restaged` comparisons in memory, verifies
 staged packs, `NOTICE.md`, `site.tar`, and first-class non-pack media
 (`talk-*.webm`) listed in `manifest.json` and `licenses.toml`, executes
 `tidemark replay --from <staging> --check`, and caches `ProofRecord` keyed
-by `head^{tree}`.
+by `head^{tree}` and the digest of `site.tar`.
 """
 
 from collections.abc import Callable, Collection
@@ -197,7 +197,7 @@ class ProofRecord(
 ):
     """
     Cached passing proof keyed by `CoveredTree` (`head^{tree}`, snapshot
-    digest, and lockfiles).
+    digest, and lockfiles) and the digest of `site.tar`.
     """
 
     checks: tuple[Check, ...]
@@ -213,6 +213,11 @@ class ProofRecord(
     ended: AwareDatetime
     """
     UTC timestamp when this proof finished.
+    """
+
+    site_sha256: str
+    """
+    SHA-256 digest of the `site.tar` the staged replay compared.
     """
 
     replay_passed: bool = True
@@ -604,7 +609,8 @@ def prove(
     1. Verifies `manifest.json`, `licenses.toml`, staged anchor assets, and
        OCI pack blobs (`verify_staging_manifest`), where an error ends the
        proof beside whatever checks are already computed or saved.
-    2. Checks `proof_path` for a cached `ProofRecord` matching `CoveredTree`.
+    2. Checks `proof_path` for a cached `ProofRecord` matching `CoveredTree`
+       and the manifest's `site.tar` digest.
     3. Uses `in_process_result` (when overlapped concurrently with GHCR push
        and `🌊 Pages` `build`) or executes `prove_in_process` (single
        empty-Hamilton `ComparedTables.overridden` + batched in-memory 24-part
@@ -625,8 +631,18 @@ def prove(
         snapshot  = snapshot,
         staging   = staging
     )
+    site_sha256 = next(
+        (asset.sha256 for asset in manifest.assets if asset.role == "site"),
+        ""
+    )
     proof  = ProofRecord.read(proof_path)
-    cached = proof if proof and not covered.differing(proof.covered) else None
+    cached = (
+        proof
+        if proof
+        and not covered.differing(proof.covered)
+        and proof.site_sha256 == site_sha256
+        else None
+    )
     if manifest_errors:
         return ProveResult(
             checks = (
@@ -675,7 +691,8 @@ def prove(
             covered         = covered,
             ended           = now or datetime.now(UTC),
             replay_passed   = replay_check.passed,
-            restaged_failed = ()
+            restaged_failed = (),
+            site_sha256     = site_sha256
         ).write(proof_path)
 
     return ProveResult(
