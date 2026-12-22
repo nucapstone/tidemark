@@ -44,6 +44,12 @@ const PASS = { foot: 900, from: 108, inner: 24 * 0.72, outer: 150 * 0.72, slope:
 const SHOALS = [[110, 0.07], [64, 0.08], [26, 0.1]] as const
 const FRINGE = [[260, 0.12], [170, 0.16], [96, 0.22], [40, 0.34]] as const
 /**
+ * The spacing of the shore's points under those strokes. WebKit leaves the
+ * whole drawing blank under a wide stroke of the fully detailed shore, about
+ * 7,500 points, and draws it at this spacing, about 1,200.
+ */
+const SOFT_GAP = 6
+/**
  * One rise and fall of the tide, as the first talk's gauge keeps it.
  */
 const TIDE = 11_000
@@ -53,8 +59,8 @@ const projection = geoMercator()
   .center([...PIN.at])
   .translate([PIN.x, PIN.y])
 const at = (longitude: number, latitude: number): [number, number] => projection([longitude, latitude])!
-const shoreline = (): string => {
-  const thin = thinning(SETTLING.plate.thin)
+const shoreline = (gap: number): string => {
+  const thin = thinning(gap)
   return geoPath({ stream: out => projection.stream(thin.stream(out)) }).digits(1)(SHORE)!
 }
 
@@ -101,12 +107,14 @@ function shallows(sc: Scene, href: string, parent: Element, strokes: readonly (r
  */
 function coast(sc: Scene, clip: string, fade: string): (ms: number) => void {
   const id = sc.id('shore')
-  sc.el('path', { d: shoreline(), id }, sc.defs)
+  sc.el('path', { d: shoreline(SETTLING.plate.thin), id }, sc.defs)
+  const soft = sc.id('soft-shore')
+  sc.el('path', { d: shoreline(SOFT_GAP), id: soft }, sc.defs)
   const held = (): SVGGElement => sc.g({ mask: fade }, sc.g({ 'clip-path': clip }))
   const fringe = held()
-  shallows(sc, `#${id}`, fringe, FRINGE)
+  shallows(sc, `#${soft}`, fringe, FRINGE)
   const still = held()
-  shallows(sc, `#${id}`, still, SHOALS)
+  shallows(sc, `#${soft}`, still, SHOALS)
   sc.el('use', { class: 'tk-op-land', 'fill-rule': 'evenodd', href: `#${id}` }, held())
   const edge = ramp(
     'linearGradient',
