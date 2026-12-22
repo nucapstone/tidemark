@@ -131,8 +131,8 @@ export const CLOSING: Slide = {
   draw(sc) {
     const read = time.clock(RECORDING)
     const chart = sc.g()
-    const heading = sc.text(left, BOARD_HEAD.kicker, 'CLOSING', 'tk-label-ink')
-    const page = sc.text(right, BOARD_HEAD.kicker, '13', 'tk-label-ink tk-end')
+    const heading = sc.text(left, BOARD_HEAD.kicker, 'CLOSING', 'tk-label')
+    const page = sc.text(right, BOARD_HEAD.kicker, '13', 'tk-label tk-end')
     const tally = result(sc)
     const swell = coast(sc, chart, [heading, page, ...tally.labels])
     const close = thanks(sc)

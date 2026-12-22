@@ -112,13 +112,13 @@ export function fold(
   sides: readonly SVGElement[]
 ): void {
   const start = RECORDING.starts[3]! - 0.2
-  const out = 1 - run(now, RECORDING.starts[3]! - 0.5, 0.4, EASE.inOut)
+  const out = 1 - run(now, RECORDING.starts[3]! - 0.59, 0.42, eased.quadInOut)
   alpha(gone, out)
   ROWS.forEach((r, i) => {
     const col = FOLD.cols[i]!
     const glide = run(now, start + FOLD.delay[i]!, 1, EASE.inOut)
     const lift = FOLD.rise * (1 - run(now, start + FOLD.delay[i]! + 1, FOLD.back, EASE.inOut))
-    const back = run(now, start + FOLD.delay[i]! + 1, FOLD.back, EASE.inOut)
+    const back = run(now, start + FOLD.delay[i]! + 1, FOLD.back, eased.quadInOut)
     const pulse = keyed([1, 0.45, 1], run(now, SAID.bar - 0.2 + i * 0.14, 0.7, EASE.inOut))
     verdicts[i]!.setAttribute(
       'transform',
