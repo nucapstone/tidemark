@@ -34,6 +34,7 @@ export interface Slide {
   cls: string
   draw: (sc: Scene) => void
   name: string
+  head?: schemas.Head
 }
 
 /**
@@ -97,8 +98,8 @@ export class Scene implements loop.Framed {
     this.#started = slide.beats.map(() => null)
     slide.draw(this)
     if (folio) {
-      const { head, right } = schemas.BOX
-      this.text(right, head, String(folio).padStart(2, '0'), 'tk-label tk-end tk-halo')
+      const { kicker } = slide.head ?? schemas.HEAD
+      this.text(schemas.BOX.right, kicker,String(folio).padStart(2, '0'), 'tk-label tk-end tk-halo')
     }
     this.#timed = [...this.svg.querySelectorAll<SVGElement>('[data-at],[data-until],[data-dim]')]
     this.frame(this.now)

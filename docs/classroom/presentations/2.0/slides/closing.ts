@@ -3,7 +3,7 @@
  * the address and the replay command over the closing swell.
  */
 import type { Scene, Slide } from '../../beats/scene.ts'
-import { BOX } from '../../stage/schemas.ts'
+import { BOARD_HEAD, BOX } from '../../stage/schemas.ts'
 import { coast } from './closing-coast.ts'
 import { RECORDING, SAID } from './closing-said.ts'
 import { site } from './closing-site.ts'
@@ -12,7 +12,7 @@ import { TARGETS } from './targets-data.ts'
 import * as time from './timeline.ts'
 
 const { EASE, run } = time
-const { head, left, right } = BOX
+const { left, right } = BOX
 const APRICOT = 'var(--tm-apricot-text)'
 const BLUE = 'var(--tm-link)'
 const DETAIL = { style: 'font-size:34px;font-style:italic;fill:var(--tm-ink)' }
@@ -131,8 +131,8 @@ export const CLOSING: Slide = {
   draw(sc) {
     const read = time.clock(RECORDING)
     const chart = sc.g()
-    const heading = sc.text(left, head, 'CLOSING', 'tk-label-ink')
-    const page = sc.text(right, head, '13', 'tk-label-ink tk-end')
+    const heading = sc.text(left, BOARD_HEAD.kicker, 'CLOSING', 'tk-label-ink')
+    const page = sc.text(right, BOARD_HEAD.kicker, '13', 'tk-label-ink tk-end')
     const tally = result(sc)
     const swell = coast(sc, chart, [heading, page, ...tally.labels])
     const close = thanks(sc)

@@ -221,12 +221,13 @@ export function heading(
   sc      : Scene,
   kicker  : string,
   title   : string,
-  options : { parent?: Element, x?: number, y?: number } = {}
+  options : { parent?: Element, x?: number } = {}
 ): SVGGElement {
-  const { parent = sc.svg, x = schemas.BOX.left, y = schemas.BOX.head } = options
+  const { parent = sc.svg, x = schemas.BOX.left } = options
+  const head  = sc.slide.head ?? schemas.HEAD
   const group = sc.g({}, parent)
-  if (kicker) sc.text(x, y, kicker, 'tk-label', {}, group)
-  sc.text(x, y + 64, title, 'tk-title', {}, group)
+  if (kicker) sc.text(x, head.kicker, kicker, 'tk-label', {}, group)
+  sc.text(x, head.title, title, 'tk-title', {}, group)
   return group
 }
 

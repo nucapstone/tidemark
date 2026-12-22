@@ -1,24 +1,7 @@
 /* Slide 5 of the 2.0 talk, what the lab told us: a level book's page the lab edits in graphite pencil
    over a band drawn as slide 3's cutaway, and two November cards stamped with their ratings. */
 
-/* The type and chart hues the slides' boards are drawn in: labels and titles a step above the stage's,
-   and each hue at the weight a mark carries on either ground. */
-@utility tk-board-type {
-  --tk-toronto : light-dark(var(--tm-toronto), var(--tm-toronto-mid));
-  --tk-celadon : light-dark(var(--tm-celadon-ink), var(--tm-celadon));
-  --tk-apricot : light-dark(var(--tm-apricot-ink), var(--tm-apricot));
-
-  & .tk-label,
-  & .tk-label-ink { @apply stage-text-12; }
-
-  & .tk-title {
-    @apply stage-text-32 tk-halo;
-    letter-spacing : -0.01em;
-  }
-}
-
 @utility tk-feedback {
-  @apply tk-board-type;
   --tk-graphite : light-dark(color-mix(in srgb, var(--tm-quiet) 80%, var(--tm-toronto-mid)), color-mix(in srgb, var(--tm-quiet) 72%, var(--tm-toronto-haze)));
   --tk-line     : light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale));
 
@@ -27,12 +10,6 @@
   & .tk-fb-celadon { --hue: var(--tk-celadon); --hue-text: var(--tm-celadon-text); }
 
   & .tk-fb-apricot { --hue: var(--tk-apricot); --hue-text: var(--tm-apricot-text); }
-
-  & .tk-gauge-target {
-    fill         : var(--tm-raised);
-    stroke       : var(--tk-apricot);
-    stroke-width : 2.4;
-  }
 
   & .tk-stroke {
     fill            : var(--tk-graphite);

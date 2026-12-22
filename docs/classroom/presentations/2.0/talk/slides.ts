@@ -5,6 +5,7 @@
  */
 import type { Talk } from '../../deck/deck.ts'
 import type { Recording } from '../slides/timeline.ts'
+import { BOARD_HEAD } from '../../stage/schemas.ts'
 import { FINDINGS } from './findings.ts'
 import { METHOD } from './method.ts'
 import { QUESTION } from './question.ts'
@@ -15,4 +16,11 @@ import { QUESTION } from './question.ts'
  */
 type Chapter = Talk['slides'][number] & { recording: Recording; rest?: number }
 
-export const SLIDES: readonly Chapter[] = [...QUESTION, ...METHOD, ...FINDINGS]
+/**
+ * The talk's slides in order, each wearing the type, hues, and marks they
+ * share, with its head where the talk's boards set it.
+ */
+export const SLIDES: readonly Chapter[] = [...QUESTION, ...METHOD, ...FINDINGS].map(chapter => ({
+  ...chapter,
+  slide: { ...chapter.slide, cls: `tk-board-type ${chapter.slide.cls}`, head: BOARD_HEAD }
+}))

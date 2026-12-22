@@ -1,5 +1,38 @@
-/* The 2.0 talk's type beside the stage's: a figure in the display face, a caption in the mono face's
-   capitals, and a quiet line, each at the size the slide's grid is set for. */
+/* The 2.0 talk's type beside the stage's: what every slide's root shares, then a figure in the
+   display face, a caption in the mono face's capitals, and a quiet line, each at the size the slide's
+   grid is set for. */
+
+/* The type, hues, and marks every slide shares, as the talk's boards set them: labels, titles, and
+   the lede a step above the stage's, each hue at the weight a mark carries on either ground, a gauge
+   the talk targets, and SWOT's craft. Each rule names an element beside a root of no weight, so it
+   outweighs the stage's own utility on that element and yields to a slide's. */
+@utility tk-board-type {
+  --tk-toronto : light-dark(var(--tm-toronto), var(--tm-toronto-mid));
+  --tk-apricot : light-dark(var(--tm-apricot-ink), var(--tm-apricot));
+  --tk-celadon : light-dark(var(--tm-celadon-ink), var(--tm-celadon));
+  --tk-ube     : light-dark(var(--tm-ube-ink), var(--tm-ube-lift));
+
+  :where(&) text:is(.tk-label, .tk-label-ink) { @apply stage-text-12; }
+
+  :where(&) text.tk-title {
+    @apply stage-text-32 tk-halo;
+    letter-spacing : -0.01em;
+  }
+
+  :where(&) text.tk-lede { @apply stage-text-16; }
+
+  :where(&) circle.tk-gauge-target {
+    fill         : var(--tr-ground);
+    stroke       : var(--tk-apricot);
+    stroke-width : 2.4;
+  }
+
+  :where(&) .craft :is(path, rect) {
+    fill         : var(--tm-page);
+    stroke       : var(--tm-ink);
+    stroke-width : 2.2;
+  }
+}
 
 @utility tk-fig {
   font-family          : var(--tm-font-display);

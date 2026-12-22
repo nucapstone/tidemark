@@ -2,8 +2,6 @@
    widgets drawn in pen strokes, and the record's dots, each in the hue of what it stands for. */
 
 @utility tk-residual {
-  @apply tk-board-type;
-
   & .tk-card { stroke-width: 1; }
 
   & .tk-rs-pen {

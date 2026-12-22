@@ -2,8 +2,6 @@
    cycle's swaths, and each gauge in its source's hue, sized by its passes a cycle. */
 
 @utility tk-data {
-  @apply tk-board-type;
-
   & .tk-dt-lowcost { --dt-hue: var(--tk-toronto); --dt-hue-text: var(--tm-deep); }
 
   & .tk-dt-noaa { --dt-hue: light-dark(var(--tm-seacaller), var(--tm-seacaller-lift)); --dt-hue-text: var(--dt-hue); }
