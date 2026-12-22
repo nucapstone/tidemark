@@ -14,7 +14,7 @@ import { EASE, run } from './timeline.ts'
 type Kind = (typeof PLAN)[number]['kind']
 type Row = readonly ReturnType<typeof bars.column>[]
 
-const { BLUE, PEN } = bars
+const { BLUE, DOT, RIM } = bars
 const HEIGHTS = [
   [26, 16],
   [34, 12],
@@ -39,7 +39,7 @@ function check(sc: Scene, parent: Element, row: Row) {
     },
     parent
   )
-  const ticks = row.map(({ cx, top }) => stroke(sc, parent, `M${cx - 6} ${top - 14}l4 4l8 -9`, PEN, 2.6))
+  const ticks = row.map(({ cx, top }) => stroke(sc, parent, `M${cx - 6} ${top - 14}l4 4l8 -9`, RIM, 2.6))
   return (t: number): void => {
     const k = (t / 0.82) % 8
     const j = Math.floor(k)
@@ -97,20 +97,20 @@ function frame(sc: Scene, parent: Element, row: Row) {
 function pass(sc: Scene, parent: Element, row: Row) {
   const cy = -102
   const cx = 48
-  stroke(sc, parent, `M-104 ${cy}H104`, PEN, 2)
+  stroke(sc, parent, `M-104 ${cy}H104`, RIM, 2)
   for (const [x, indices] of [
     [-66, [0, 1]],
     [-18, [1, 2]]
   ] as const) {
     for (const i of indices) {
       const d = `M${x} ${cy + 6}L${row[i]!.cx} ${row[i]!.top - 5}`
-      stroke(sc, parent, d, PEN, 1.2, { 'stroke-opacity': 0.5 })
+      stroke(sc, parent, d, RIM, 1.2, { 'stroke-opacity': 0.5 })
     }
-    sc.el('circle', { cx: x, cy, fill: BLUE, r: 6 }, parent)
+    sc.el('circle', { cx: x, cy, fill: DOT, r: 6 }, parent)
   }
   const links = row.slice(3).map(bar => {
     const d = `M${cx} ${cy + 10}L${bar.cx} ${bar.top - 5}`
-    return stroke(sc, parent, d, PEN, 2, { 'stroke-dasharray': '4 4' })
+    return stroke(sc, parent, d, RIM, 2, { 'stroke-dasharray': '4 4' })
   })
   const ring = sc.el(
     'circle',
@@ -125,7 +125,7 @@ function pass(sc: Scene, parent: Element, row: Row) {
     },
     parent
   )
-  const dot = sc.el('circle', { cx, cy, fill: BLUE }, parent)
+  const dot = sc.el('circle', { cx, cy, fill: DOT }, parent)
   return (t: number): void => {
     for (const link of links) link.setAttribute('stroke-dashoffset', move.fx(-t * 16))
     ring.setAttribute('stroke-dashoffset', move.fx(t * 10))
