@@ -33,8 +33,9 @@ export type Listing = (manifestPath: string) => string
 export type Themed = DefaultTheme.Config & { provenance: Provenance; replayable: Replayable[] }
 
 /**
- * Each published release the replay picker leaves out, since no clean replay of
- * it has passed on both macOS and Linux.
+ * Each published release the replay picker leaves out. Linux and macOS treat
+ * nine observations of 1.3.0 differently, and no replay of it from an empty
+ * directory has passed on both.
  */
 export const FAILING: ReadonlySet<string> = new Set(['1.3.0'])
 

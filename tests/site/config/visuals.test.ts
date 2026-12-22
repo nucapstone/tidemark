@@ -193,7 +193,7 @@ describe('the releases a replay can rebuild', () => {
     expect(visuals.replayable(import.meta.url, () => manifest)).toStrictEqual([kept('1.4.0')])
   })
 
-  it.each(['1.3.0'])('leaves out %s, whose replay fails', tag => {
+  it.each(['1.3.0'])('leaves out %s, not passed on both systems, which differ on nine observations', tag => {
     const manifest = JSON.stringify([
       { bytes: 2e9, published: PUBLISHED_AT, tag },
       { bytes: 2e9, published: PUBLISHED_AT, tag: '1.2.0' }
