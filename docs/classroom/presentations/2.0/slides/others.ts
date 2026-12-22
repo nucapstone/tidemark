@@ -31,7 +31,7 @@ export const OTHERS: Slide = {
     const couriers = buildCouriers(sc)
 
     sc.tick(s => {
-      const since = [0, 1, 2, 3, 4].map(beat => s.p(beat, 1e4, 0, v => v) * 1e4)
+      const since = [0, 1, 2, 3, 4].map(beat => (s.beat < beat ? -1e3 : s.p(beat, 1e4, 0, v => v) * 1e4))
       for (const [moment, [beat, delay]] of Object.entries(MOMENTS) as [Moment, readonly [number, number]][]) {
         lapses.set(moment, since[beat]! - delay)
       }

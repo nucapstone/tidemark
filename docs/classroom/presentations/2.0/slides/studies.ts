@@ -18,24 +18,24 @@ export interface View {
  * falls, by the beat it falls in.
  */
 export const MOMENTS = {
-  alt: [3, 6],
-  buoys: [1, 3.6],
+  alt: [3, 1.18],
+  buoys: [1, 4.66],
   bass: [1, 0],
-  checked: [0, 0.8],
-  coast: [2, 4],
-  fan: [2, 0.3],
-  gap: [4, 11],
-  hay: [1, 2.4],
-  jumps: [3, 11],
-  konst: [2, 9],
-  level: [4, 5],
-  low: [1, 6.5],
-  neu: [4, 3],
-  noaa: [2, 3],
+  checked: [0, 0.54],
+  coast: [2, 0.98],
+  fan: [2, 0],
+  gap: [4, 4.16],
+  hay: [1, 1.14],
+  jumps: [3, 2.48],
+  konst: [2, 6.58],
+  level: [4, 2.46],
+  low: [1, 3.1],
+  neu: [4, 2.14],
+  noaa: [2, 4.64],
   none: [4, 0],
-  ray: [3, 0.5],
-  scratch: [4, 8],
-  spread: [1, 9.5]
+  ray: [3, 0],
+  scratch: [4, 2.98],
+  spread: [1, 7.28]
 } as const
 export type Moment = keyof typeof MOMENTS
 
@@ -116,15 +116,16 @@ export const MAINE: Point = [-69.1, 44.1]
  */
 export const FOCUS = [{ at: [146, -39.6], r: 62 }, { at: [-74.3, 37.8], r: 110 }, null, { at: MAINE, r: 44 }] as const
 /**
- * The pass of each view: the moment it crosses its place, the place, and the
- * pace along the orbit in radians a second.
+ * The pass of each view: the moment it crosses its place, the seconds after
+ * that moment the crossing falls, the place, and the pace along the orbit in
+ * radians a second.
  */
 export const PASSES = [
-  { at: [-28, 8], pace: 0.32, when: 'checked' },
-  { at: [146, -39.6], pace: 0.1, when: 'buoys' },
-  { at: [-74.3, 37.8], pace: 0.13, when: 'coast' },
-  { at: [-42, 26], pace: 0.28, when: 'alt' },
-  { at: MAINE, pace: 0.12, when: 'level' }
+  { after: 0.9, at: [-28, 8], pace: 0.32, when: 'checked' },
+  { after: 0.7, at: [146, -39.6], pace: 0.1, when: 'buoys' },
+  { after: 0, at: [-74.3, 37.8], pace: 0.13, when: 'coast' },
+  { after: 0, at: [-42, 26], pace: 0.28, when: 'alt' },
+  { after: 0, at: MAINE, pace: 0.12, when: 'level' }
 ] as const
 /**
  * Each study's ledger entry: who and when, the figure and the note it opens
