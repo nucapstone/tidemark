@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
-import { describe, expect, onTestFinished } from 'vitest'
+import { describe, expect, onTestFinished, vi } from 'vitest'
 
 import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { stopAt } from '../../../../../docs/.vitepress/lib/shared/talk/recording.ts'
 import { stage } from '../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
 import { localTime } from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
 import { SLIDES } from '../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
+import { GAPS } from '../../../../../docs/classroom/presentations/2.0/transitions/transitions.ts'
+import * as loop from '../../../../../docs/classroom/presentations/beats/loop.ts'
 import { broken, framed, staging, test } from '../../../common/presentations/stage.ts'
 
 /**
@@ -101,5 +103,54 @@ describe('the recorded cues', () => {
     expect(host.querySelector('svg.tk-slide')!.childElementCount).toBe(initial + 1)
     view.place({ beat: 0, slide: 0 }, 6, false, true)
     expect(host.querySelector('svg.tk-slide')!.childElementCount).toBe(initial)
+  })
+})
+
+describe('the first beat of a recorded slide', () => {
+  // The second slide follows a transition and brings parts in on its first beat.
+  const [start] = RECORDING.slides[1]!
+  const begins = Math.max(RECORDING.voices![1]![0]!, start! + GAPS[0]!.duration / 1000)
+
+  /**
+   * Places a player at each moment of `moments` in turn, then reads how long
+   * the eased parts have run and which parts of the slide have begun.
+   */
+  function shown(...moments: [seconds: number, playing: boolean][]) {
+    const easing = { cancel: vi.fn(), currentTime: 0, pause: vi.fn(), transitionProperty: 'opacity' }
+    vi.spyOn(Element.prototype, 'getAnimations').mockReturnValue([easing as unknown as Animation])
+    const { host } = player()
+    const view = stage(host)
+    onTestFinished(() => {
+      view.dispose()
+    })
+    for (const [seconds, playing] of moments) view.place(stopAt(RECORDING.slides, seconds), seconds, false, playing)
+    // A transition under way draws the slide before over this one.
+    const slide = host.querySelector(`svg[aria-label="${SLIDES[1]!.slide.name}"]`)!
+    const parts = [...slide.querySelectorAll('[data-at="0"]')]
+    return { on: parts.filter(part => part.classList.contains('on')).length, ran: easing.currentTime }
+  }
+
+  test('holds its first frame until the transition into it has ended', () => {
+    expect(shown([begins - 0.2, true]).on).toBe(0)
+  })
+
+  test('plays its first beat from the moment the transition ends', () => {
+    const { on, ran } = shown([begins - 0.2, true], [begins + 0.25, true])
+    expect(on).toBeGreaterThan(0)
+    expect(ran).toBeCloseTo(250)
+  })
+
+  test.for([
+    ['a seek', [[begins + 0.25, false]]],
+    ['a pause and resume', [[begins + 0.1, true], [begins + 0.25, false], [begins + 0.25, true]]],
+    ['a seek back', [[begins + 3, true], [begins + 0.25, false]]]
+  ] as const)('draws after %s the frame that playing to the moment draws', ([, moments]) => {
+    const [seek, played] = [shown(...(moments as never)), shown([begins - 0.2, true], [begins + 0.25, true])]
+    expect(seek).toStrictEqual(played)
+  })
+
+  test('shows the slide whole to a reader who asks for reduced motion', () => {
+    vi.spyOn(loop, 'paused').mockReturnValue(true)
+    expect(shown([begins - 0.2, true]).on).toBeGreaterThan(0)
   })
 })

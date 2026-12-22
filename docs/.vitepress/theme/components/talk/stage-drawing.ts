@@ -7,7 +7,7 @@ import * as loop from '../../../../classroom/presentations/beats/loop.ts'
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
 import type { Stop } from '../../../lib/shared/talk/recording.ts'
 import { localTime } from './stops.ts'
-import { type Layer, handoff, layerIn } from './layers.ts'
+import { type Layer, firstBeatAt, handoff, layerIn } from './layers.ts'
 
 /**
  * Owns one slide and, only during a transition, its temporary drawing.
@@ -35,13 +35,19 @@ export function stage(host: HTMLElement) {
         current?.dispose()
         current = layerIn(host, slide)
       }
-      const now = localTime(stop, stepped ? undefined : seconds) * 1000
+      const begins = firstBeatAt(slide)
+      const now = localTime(stop, stepped ? undefined : seconds, begins) * 1000
       const scene = current.scene
-      if (beat === scene.beat) scene.frame(now)
-      else scene.go(beat, !playing || scene.beat < 0, now)
-
       const ms = (seconds - RECORDING.slides[slide]![0]!) * 1000
-      if (stepped || loop.paused() || (!playing && ms === 0)) {
+      // A reader who is not following the recording sees the beat whole.
+      const whole = stepped || loop.paused() || (!playing && ms === 0)
+      if (beat === 0 && !whole) current.first.play((seconds - begins) * 1000, now)
+      else {
+        const held = current.first.end()
+        if (beat === scene.beat && !held) scene.frame(now)
+        else scene.go(beat, held || !playing || scene.beat < 0, now)
+      }
+      if (whole) {
         clear()
         return
       }
