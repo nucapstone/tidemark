@@ -68,9 +68,9 @@ function copyOf(part: SVGElement): SVGElement {
  * on its line out from the impact, which limits how far it can move.
  */
 export function ordered<P extends { d: number, next?: P, ux: number, uy: number, x: number, y: number }>(
-  letters: readonly P[]
+  unordered: readonly P[]
 ): P[] {
-  const out = letters.toSorted((a, b) => b.d - a.d)
+  const out = unordered.toSorted((a, b) => b.d - a.d)
   for (const [i, p] of out.entries()) {
     const next = out.slice(0, i).findLast(q => q.d > p.d && Math.abs((q.x - p.x) * p.uy - (q.y - p.y) * p.ux) < LINE)
     if (next) p.next = next

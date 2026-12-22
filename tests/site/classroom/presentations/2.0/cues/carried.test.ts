@@ -24,9 +24,9 @@ describe('the last drop’s water', () => {
     scene.go(scene.last, true)
     const drawing = CLOSING_CUE.draw(scene.svg)
     drawing.frame(1000)
-    const water = scene.svg.querySelector('[data-cue="closing"] path[fill-rule="evenodd"]')!
-    const wash = scene.svg.querySelectorAll('[data-cue="closing"] radialGradient stop')
+    const gradient = scene.svg.querySelector('[data-cue="closing"] radialGradient')
+    const water = scene.svg.querySelectorAll(`[data-cue="closing"] path[fill="url(#${gradient?.id})"]`)
     drawing.dispose()
-    expect([water.getAttribute('fill')?.startsWith('url(#tktk-drop-water'), wash.length]).toEqual([true, 3])
+    expect([water.length, gradient?.querySelectorAll('stop').length]).toEqual([1, 3])
   })
 })

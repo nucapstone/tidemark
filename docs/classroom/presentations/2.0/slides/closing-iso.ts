@@ -97,6 +97,18 @@ function field(shore: string, { height, step, width, x, y }: Lattice) {
       }
     }
   }
+  submerge(far, cols, filled, { height, step, width, x, y })
+  for (let col = 0; col < cols; col++) far[col] = far[(rows - 1) * cols + col] = OUTSIDE
+  for (let row = 0; row < rows; row++) far[row * cols] = far[row * cols + cols - 1] = OUTSIDE
+  return { cols, far, rows }
+}
+
+/**
+ * Turns negative each sample of `far` that the fill of `filled` covers, row
+ * by row, by the even-odd rule.
+ */
+function submerge(far: Float64Array, cols: number, filled: readonly Segment[], { step, x, y }: Lattice): void {
+  const rows = far.length / cols
   const crossings = Array.from({ length: rows }, (): number[] => [])
   for (const { x0, x1, y0, y1 } of filled) {
     const first = Math.max(0, Math.ceil((Math.min(y0, y1) - y) / step))
@@ -112,9 +124,6 @@ function field(shore: string, { height, step, width, x, y }: Lattice) {
       if (passed % 2) far[row * cols + col] = -far[row * cols + col]!
     }
   }
-  for (let col = 0; col < cols; col++) far[col] = far[(rows - 1) * cols + col] = OUTSIDE
-  for (let row = 0; row < rows; row++) far[row * cols] = far[row * cols + cols - 1] = OUTSIDE
-  return { cols, far, rows }
 }
 
 /**
