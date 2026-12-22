@@ -1,245 +1,177 @@
 /**
- * Slide 2's gauge grows into the pier. The next shot swings overhead and pulls
- * out to the globe with Portland under the pier.
+ * Slide 2's gauge grows into slide 3's pier.
  */
-import { type Live, assign, clamp, cubicOut, lerp, node, sineInOut } from '@tidemark/kit/drawing'
-import { bisectLeft, cumsum } from 'd3-array'
+import { clamp, cubicOut, lerp, node } from '@tidemark/kit/drawing'
 
-import { Scene } from '../../beats/scene.ts'
-import { H, SPOT, W } from '../../stage/schemas.ts'
-import { down, opacityOf, uid } from '../../stage/svg.ts'
-import type { Boxed } from '../../transition/geometry.ts'
-import { copyOf } from '../../transition/look.ts'
+import { down, opacityOf } from '../../stage/svg.ts'
 import { away, type Reading } from '../../transition/take.ts'
 import { G } from '../slides/cutaway.ts'
 import { fx } from '../slides/motion.ts'
-import { OTHERS } from '../slides/others.ts'
-import { globe } from '../slides/sphere.ts'
-import { FAN, GLOBE, VIEWS } from '../slides/studies.ts'
 import * as frame from './frame.ts'
 
-type Box = Pick<Boxed, 'h' | 'w' | 'x' | 'y'>
+/**
+ * One part of slide 3's pier and the transform it takes at a time in
+ * milliseconds.
+ */
+interface Raised {
+  grow: (ms: number) => string
+  part: Element
+}
 
 /**
- * The pier's width seen from overhead, from one edge of its deck to the other.
+ * The lines of slide 3's pier that stand outside its two groups.
  */
-const DEPTH = 84
-/**
- * The milliseconds at which the pull back's sound enters and lands, and the
- * swing's enters and lands, each on its note in `s34UpAndOut`.
- */
-const FIFTH = 36
-const HIGH_A = 1758
-const MALLET_A = 3126
-const MALLET_E = 990
-/**
- * The middle pile, which the trace lifts to.
- */
+const LINES =
+  '.tk-water, .tk-line-datum, .tk-line-wood, .tk-line-surface, ' +
+  `path[d^="M0 ${G.bed}H"], path[d^="M16 ${G.bed}l"], path[d^="M${G.deck[1]} "]`
 const MID = G.piles[1]
 /**
- * The scale the pier is seen at from overhead, the Earth whole being one.
+ * The times in milliseconds of the sound's notes, each the landing of one part.
  */
-const NEAR = 48
-/**
- * The seconds into slide 4 by which its globe has opened.
- */
-const OPENED = 1.8
-/**
- * The steps a flight's speed is summed over.
- */
-const STEPS = 1000
-/**
- * The width of a pile's top and of the sensor, seen from overhead.
- */
-const TOP = 22
+const NOTES = { datum: 978, left: 1128, right: 1278, sensor: 1576, swell: 1895, tone: 137 }
 
 /**
- * The share of its way a motion has come at each millisecond, its speed over
- * its run following `speed`, so that it starts at `start` and has come the
- * share `at` of the way at `land`.
+ * The transform scaling by `sx` and `sy` about the point at (`x`, `y`).
  */
-function flight(at: number, land: number, start: number, speed: (share: number) => number): (ms: number) => number {
-  const way = [0, ...cumsum(Array.from({ length: STEPS }, (_, k) => speed((k + 0.5) / STEPS)))]
-  const whole = way[STEPS]!
-  const k = bisectLeft(way, at * whole) - 1
-  const reached = (k + (at * whole - way[k]!) / (way[k + 1]! - way[k]!)) / STEPS
-  const run = (land - start) / reached
+const about = (sx: number, sy: number, x: number, y: number): string =>
+  `translate(${fx(x * (1 - sx))} ${fx(y * (1 - sy))}) scale(${sx.toFixed(4)} ${sy.toFixed(4)})`
+
+/**
+ * The share of a flight from `start` that first comes within 3% of its place on
+ * `note`, its speed ramped in from zero over 30 ms and out to zero at its end.
+ *
+ * Args:
+ *   note  : The time the flight lands.
+ *   over  : The overshoot, from none at 0 to 13% at -3.
+ *   start : The time the flight leaves.
+ */
+function glide(note: number, over: number, start: number): (ms: number) => number {
+  const ease = (w: number): number => 1 - (1 - w) ** 2 * (1 + over * w)
+  const ramp = 30
+  let low = 0
+  let high = 1
+  for (let step = 0; step < 40; step++) {
+    const middle = (low + high) / 2
+    if (ease(middle) < 0.97) low = middle
+    else high = middle
+  }
+  const length = (note - start - ramp / 2) / high + ramp / 2
+  const share = ramp / length
   return ms => {
-    const step = clamp((ms - start) / run) * STEPS
-    const from = Math.min(Math.floor(step), STEPS - 1)
-    return lerp(way[from]!, way[from + 1]!, step - from) / whole
+    const x = clamp((ms - start) / length)
+    return ease((x <= share ? (x * x) / (2 * share) : x - share / 2) / (1 - share / 2))
   }
 }
 
 /**
- * Copies slide 4's globe into `parent` as it stands once the slide has opened,
- * drawn on a scene of its own beside the slide in `incoming`. The copy leaves
- * out the gradient washes, and its lines keep their weight at every scale.
+ * Slide 3's pier in paint order, each part growing out of slide 2's gauge: the
+ * datum and bed out from the gauge's datum, the middle pile out of its post, the
+ * other piles off the middle one, the sensor out of the gauge's sensor on the
+ * arm's end, the water up from the datum, and every other part out of the middle
+ * pile's top.
+ *
+ * Args:
+ *   children : The top-level parts of slide 3's drawing.
+ *   datum    : Where the gauge's datum stands on slide 2.
+ *   post     : Where the gauge's post stands on slide 2.
+ *   sensor   : The sensor's center across the slide once the gauge is lifted.
  */
-function openedGlobe(incoming: HTMLElement, parent: Element): void {
-  const scene = new Scene(incoming, OTHERS, { elapsed: () => OPENED })
-  scene.go(0, true)
-  const art = scene.svg.querySelector('.tk-globe-sea')!.parentNode as SVGGElement
-  const copy = copyOf(art, scene.svg, parent)
-  scene.dispose()
-  for (const wash of copy.querySelectorAll('[fill^="url"]')) wash.remove()
-  for (const line of copy.querySelectorAll('*')) {
-    line.removeAttribute('clip-path')
-    line.setAttribute('vector-effect', 'non-scaling-stroke')
+function raised(
+  children: Element[],
+  datum: ReturnType<typeof frame.bounds>,
+  post: ReturnType<typeof frame.bounds>,
+  sensor: number
+): Raised[] {
+  const wood = children.find(child => child.querySelector(':scope > rect.tk-wood') !== null)!
+  const horn = children.find(child => child.querySelector(':scope > .tk-light') !== null)!
+  const mid = wood.querySelector(`rect.tk-wood[x="${MID}"]`)!
+  const axis = MID + Number(mid.getAttribute('width')) / 2
+  const head = Number(mid.getAttribute('y'))
+  const long = Number(mid.getAttribute('height'))
+  const lift = glide(NOTES.datum, 0, NOTES.tone)
+  const left = glide(NOTES.left, -3, NOTES.datum)
+  const right = glide(NOTES.right, -3, NOTES.left)
+  const seat = glide(NOTES.sensor, -2, NOTES.right)
+  const rise = glide(NOTES.swell, -1.5, NOTES.sensor)
+  const spread =
+    (level: number) =>
+    (ms: number): string => {
+      const f = lift(ms)
+      return `translate(${fx(datum.cx * (1 - f))} ${fx((datum.cy - level) * (1 - f))}) scale(${f.toFixed(4)} 1)`
+    }
+  const stand = (ms: number): string => {
+    const f = lift(ms)
+    const tall = lerp(post.h, long, f) / long
+    const x = lerp(post.cx, MID, f) - MID * f
+    const y = lerp(post.y, head, f) - head * tall
+    return `translate(${fx(x)} ${fx(y)}) scale(${f.toFixed(4)} ${tall.toFixed(4)})`
   }
-}
-
-/**
- * Clips `layer` round the speaker's portrait and stamp alone, in place of the
- * whole corner box, so the water and the globe run whole up to both.
- */
-function unclipCorner(defs: SVGDefsElement, layer: SVGGElement, veil: SVGSVGElement): void {
-  const corner = veil.parentElement!.querySelector('.tk-corner')
-  if (!corner) return layer.removeAttribute('clip-path')
-  const id = uid('badge')
-  const r = SPOT.r + 3.5
-  let cut = `M${SPOT.cx - r} ${SPOT.cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`
-  const stamp = corner.querySelector<SVGRectElement>('.tk-label rect')
-  if (stamp) {
-    const { height, width, x, y } = stamp.getBBox()
-    const k = stamp.rx.baseVal.value + 2.5
-    cut +=
-      `M${x - 2.5 + k} ${y - 2.5}h${width + 5 - 2 * k}a${k} ${k} 0 0 1 ${k} ${k}v${height + 5 - 2 * k}` +
-      `a${k} ${k} 0 0 1 ${-k} ${k}h${2 * k - width - 5}a${k} ${k} 0 0 1 ${-k} ${-k}v${2 * k - height - 5}` +
-      `a${k} ${k} 0 0 1 ${k} ${-k}Z`
-  }
-  const clip = node('clipPath', { clipPathUnits: 'userSpaceOnUse', id }, defs)
-  node('path', { 'clip-rule': 'evenodd', d: `M-80 -80H${W + 80}V${H + 80}H-80Z${cut}` }, clip)
-  layer.setAttribute('clip-path', `url(#${id})`)
+  const rules: [string, Raised['grow']][] = [
+    ['.tk-line-datum', spread(G.datum)],
+    [`path[d^="M0 ${G.bed}H"], path[d^="M16 ${G.bed}l"]`, spread(G.bed)],
+    [`rect.tk-wood[x="${MID}"]`, stand],
+    [`rect.tk-wood[x="${G.piles[0]}"]`, ms => about(left(ms), 1, axis, 0)],
+    [`rect.tk-wood[x="${G.piles[2]}"]`, ms => about(right(ms), 1, axis, 0)],
+    ['.tk-gauge', ms => about(seat(ms), seat(ms), sensor, G.deckY)],
+    ['.tk-water, .tk-line-surface', ms => about(1, rise(ms), 0, G.datum)]
+  ]
+  const spring: Raised['grow'] = ms => about(right(ms), right(ms), axis, head)
+  return children
+    .flatMap(child => (child === wood || child === horn ? [...child.children] : child.matches(LINES) ? [child] : []))
+    .map(part => ({ grow: rules.find(([selector]) => part.matches(selector))?.[1] ?? spring, part }))
 }
 
 /**
  * The gauge slide 2 closes on lifts out and grows, seating its datum on the
- * pier's as that datum runs out to its whole width. Its post stands as the
- * middle pile on the pulse at 978 ms, the other two split off it by 1128 and
- * 1278 ms, and the sensor seats on the arm's end.
+ * pier's as that datum and the bed run out to their whole width. Its post stands
+ * as the middle pile on the pulse at 978 ms, the other two split off it by 1128
+ * and 1278 ms, the sensor seats on the arm's end, and the water fills in. Every
+ * part is a copy of slide 3's own, which stays hidden until the take hands over,
+ * and the rest of slide 3's drawing fades in once the sensor seats.
  */
-export function pier({ from, layer, outgoing }: Reading): frame.Moment {
+export function pier({ from, layer, outgoing, to }: Reading): frame.Moment {
   const art = from.querySelector('[data-mark=gauge]')!
   const post = frame.bounds(art.querySelector('[data-close=post]')!, outgoing)
   const datum = frame.bounds(art.querySelector('[data-close=datum]')!, outgoing)
   const sensor = frame.bounds(art.querySelector('[data-close=sensor]')!, outgoing)
+  const mid = to.querySelector(`rect.tk-wood[x="${MID}"]`)!
+  const axis = MID + Number(mid.getAttribute('width')) / 2
   // The scale that sets the sensor at the deck's height once the datum is on the pier's.
   const grown = (G.datum - G.deckY) / (datum.cy - sensor.cy)
-  const water = node('rect', { fill: frame.BLUE, width: W, x: 0 }, layer)
-  const level = node('path', { stroke: frame.BLUE, 'stroke-dasharray': '12 8', 'stroke-width': 2 }, layer)
-  const wood = node('path', { fill: 'none', stroke: frame.INK, 'stroke-width': 12 }, layer)
-  const seated = node('circle', { fill: frame.APRICOT }, layer)
+  const children = [...to.children]
+  const pieces = raised(children, datum, post, axis + (sensor.cx - post.cx) * grown)
+  // The gauge is carried under the pier, so the middle pile shows as it grows out of the post.
   const carried = node('g', { class: 'tk-board-type tk-readers' }, layer)
+  const built = node('g', { class: 'tk-measurement' }, layer)
+  const copies = pieces.map(({ grow, part }) => {
+    const holder = node('g', {}, built)
+    const copy = part.cloneNode(true) as Element
+    const wave = part.matches('.tk-water, .tk-line-surface')
+    holder.append(copy)
+    return { copy, grow, holder, part, wave }
+  })
+  const rest = children.filter(
+    child =>
+      !child.matches(`defs, text, .tk-blue, ${LINES}`) &&
+      child.querySelector(':scope > rect.tk-wood, :scope > .tk-light, .tk-title') === null
+  )
   carried.append(art.cloneNode(true))
+  const lift = glide(NOTES.datum, 0, NOTES.tone)
   return (ms, next, last) => {
-    const lift = frame.move(ms, 137, 978)
-    const left = frame.move(ms, 978, 1128)
-    const right = frame.move(ms, 1128, 1278)
-    const seat = frame.move(ms, 1278, 1576)
-    const shown = frame.move(ms, 978, 1118)
-    const x = lerp(post.cx, MID, lift)
-    const top = lerp(post.y, G.deckY, lift)
-    const foot = lerp(post.y + post.h, G.bed, lift)
-    const piles = [x, lerp(x, G.piles[0], left), lerp(x, G.piles[2], right)]
-    const reach = lerp(x, G.sensor.x, right)
-    const drop = lerp(top, G.sensor.y, right)
-    const deck = `M${fx(lerp(x, G.deck[0], right))} ${fx(top)}H${fx(reach)}V${fx(drop)}`
-    const half = lerp(datum.w / 2, 720, lift)
-    const start = lerp(datum.cx, W / 2, lift) - half
-    const tx = lerp(0, MID - post.cx * grown, lift)
-    const ty = lerp(0, G.datum - datum.cy * grown, lift)
-    const surf = lerp(G.datum, G.surf, frame.move(ms, 1576, 1895))
+    const f = lift(ms)
+    const tx = (axis - post.cx * grown) * f
+    const ty = (G.datum - datum.cy * grown) * f
     away(art)
-    carried.setAttribute('transform', `translate(${fx(tx)} ${fx(ty)}) scale(${lerp(1, grown, lift).toFixed(4)})`)
-    carried.style.opacity = opacityOf(1 - shown)
-    wood.setAttribute('d', piles.map(at => `M${fx(at)} ${fx(top)}V${fx(foot)}`).join('') + deck)
-    wood.style.opacity = opacityOf(lift)
-    level.setAttribute('d', `M${fx(start)} ${fx(lerp(datum.cy, G.datum, lift))}h${fx(2 * half)}`)
-    level.style.opacity = opacityOf(lift)
-    frame.dot(seated, lerp(MID, G.sensor.x, seat), lerp(G.deckY, G.sensor.y, seat), 14)
-    seated.style.opacity = opacityOf(shown)
-    water.setAttribute('y', fx(surf))
-    water.setAttribute('height', fx(G.bed - surf))
-    water.style.opacity = opacityOf(0.24 * frame.move(ms, 1576, 1640))
+    carried.setAttribute('transform', `translate(${fx(tx)} ${fx(ty)}) scale(${lerp(1, grown, f).toFixed(4)})`)
+    carried.style.opacity = opacityOf(1 - frame.move(ms, 978, 1118))
+    for (const { copy, grow, holder, part, wave } of copies) {
+      away(part)
+      if (wave) copy.setAttribute('d', part.getAttribute('d')!)
+      holder.setAttribute('transform', grow(ms))
+    }
+    for (const part of rest) away(part, ms < NOTES.sensor, frame.move(ms, NOTES.sensor, NOTES.swell))
     last.style.transform = `translateY(${down(50 * frame.move(ms, 0, 1080))})`
     last.style.opacity = opacityOf(1 - frame.move(ms, 96, 912))
-    next.style.opacity = opacityOf(frame.move(ms, 720, 1560))
-    layer.style.opacity = opacityOf(1 - frame.move(ms, 1895, 2330))
-  }
-}
-
-/**
- * The view of the pier swings from the side to straight overhead and rests
- * there, then pulls back, the scale falling by a growing factor, until the
- * Earth stands whole with Portland where the pier was.
- */
-export function planet({ defs, from, incoming, layer, outgoing, to, veil }: Reading): frame.Moment {
-  const center = H / 2
-  const [x, y] = globe(VIEWS[0]!, GLOBE.r)(...FAN[1]!)
-  const part = (selector: string): Element => from.querySelector(selector)!
-  const [deck, ...piles] = [...from.querySelectorAll('rect.tk-wood')].map(wood => frame.bounds(wood, outgoing))
-  const sensor = part('rect.tk-gauge')
-  const sea = getComputedStyle(part('.tk-water'))
-  const foot = getComputedStyle(part('.tk-growth')).fill
-  const timber = getComputedStyle(part('rect.tk-wood')).fill
-  unclipCorner(defs, layer, veil)
-  const earth = node('g', {}, layer)
-  openedGlobe(incoming, earth)
-  const plan = node('g', {}, layer)
-  const reshaped = (attributes: Live, start: Box, stop: Box, round: readonly [number, number] = [0, 0]) => ({
-    mark: node('rect', attributes, plan),
-    round,
-    start,
-    stop
-  })
-  const water = reshaped(
-    { fill: sea.fill, 'fill-opacity': sea.fillOpacity },
-    frame.bounds(part('.tk-water'), outgoing),
-    { h: H + 120, w: W + 120, x: -60, y: -60 }
-  )
-  const shapes = [
-    water,
-    reshaped({ fill: timber }, deck!, { h: DEPTH, w: deck!.w, x: deck!.x, y: center - DEPTH / 2 }, [0, 3]),
-    ...piles.flatMap(pile =>
-      [-1, 1].map(side => {
-        const top = { h: TOP, w: TOP, x: pile.cx - TOP / 2, y: center + side * (DEPTH / 2 - 16) - TOP / 2 }
-        return reshaped({ fill: foot, stroke: timber, 'stroke-width': 2 }, pile, top, [0, TOP / 2])
-      })
-    ),
-    reshaped(
-      { fill: getComputedStyle(sensor).fill },
-      frame.bounds(sensor, outgoing),
-      { h: TOP, w: TOP, x: deck!.x + deck!.w + 26, y: center - TOP / 2 },
-      [2, TOP / 2]
-    )
-  ]
-  const art = to.querySelector('.tk-globe-sea')!.parentElement
-  const swing = flight(0.97, MALLET_E, FIFTH, s => sineInOut(s / 0.025) * sineInOut((1 - s) / 0.15))
-  const landed = 1 - Math.log(1 + 0.03 * (NEAR - 1)) / Math.log(NEAR)
-  const pull = flight(landed, MALLET_A, HIGH_A, s => s * s * sineInOut((1 - s) / 0.08))
-  return (ms, next, last) => {
-    const turn = swing(ms)
-    for (const { mark, round, start, stop } of shapes) {
-      assign(mark, {
-        height: fx(lerp(start.h, stop.h, turn)),
-        rx: fx(lerp(round[0], round[1], turn)),
-        width: fx(lerp(start.w, stop.w, turn)),
-        x: fx(lerp(start.x, stop.x, turn)),
-        y: fx(lerp(start.y, stop.y, turn))
-      })
-    }
-    const pulled = pull(ms)
-    const zoom = NEAR ** (1 - pulled)
-    const span = (zoom - 1) / (NEAR - 1)
-    const spot = `translate(${lerp(x, deck!.cx, span).toFixed(2)} ${lerp(y, center, span).toFixed(2)})`
-    plan.setAttribute('transform', `${spot} scale(${(zoom / NEAR).toFixed(5)}) translate(${-deck!.cx} ${-center})`)
-    earth.setAttribute('transform', `${spot} scale(${zoom.toFixed(4)}) translate(${-x.toFixed(3)} ${-y.toFixed(3)})`)
-    plan.style.opacity = opacityOf(Math.min(sineInOut(ms / 400), 1 - clamp((pulled - 0.5) * 4)))
-    water.mark.style.opacity = opacityOf(1 - (ms - HIGH_A) / 250)
-    earth.style.opacity = opacityOf(cubicOut((ms - HIGH_A + 2) / 250))
-    away(art)
-    last.style.opacity = opacityOf(1 - frame.move(ms, 50, 650))
-    next.style.opacity = opacityOf(cubicOut((ms - 2400) / 600))
+    next.style.opacity = opacityOf(cubicOut((ms - 720) / 840))
   }
 }
