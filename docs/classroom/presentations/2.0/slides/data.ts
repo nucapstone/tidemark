@@ -5,6 +5,8 @@
  * in the one gap, the record's looks due and held are counted, and each gauge
  * is shown by its source.
  */
+import { sineInOut } from '@tidemark/kit/drawing'
+
 import type { Slide } from '../../beats/scene.ts'
 import { heading } from '../../stage/type.ts'
 import { column } from './data-column.ts'
@@ -17,8 +19,8 @@ import { EASE, clock, run } from './timeline.ts'
  * When the globe starts to fall, how long it takes, and when the passes begin
  * and end landing on the map.
  */
-const FALL = { from: SAID.swaths - 0.3, length: 1.3 } as const
-const LANDED = { from: FALL.from + FALL.length + 0.15, to: SAID.kennebec - 2.8 } as const
+const FALL = { from: SAID.swaths - 0.36, length: 1.25 } as const
+const LANDED = { from: SAID.swaths + 1.15, to: SAID.kennebec - 2.8 } as const
 
 /**
  * Slide 6 in its four beats: the mesh and the fall, the gap, the record's
@@ -32,19 +34,24 @@ export const DATA: Slide = {
   draw(sc) {
     const read = clock(RECORDING)
     const lower = map(sc, LANDED.from, LANDED.to)
-    const ball = globe(sc, sc.svg)
+    const sky = sc.g()
+    const ball = globe(sc, sky)
     const [mx, my] = lower.ch.P({ latitude: 44.4, longitude: -68.9 })
     heading(sc, 'DATA', 'Where SWOT sees Maine')
     const words = column(sc, lower.marks, sc.svg)
     sc.tick(s => {
       const now = read(s)
       const day = 21 * Math.min(1, Math.max(0, (now - SAID.swot) / (FALL.from - SAID.swot)))
-      const share = run(now, FALL.from, FALL.length, EASE.inOut)
+      const share = run(now, FALL.from, FALL.length, sineInOut)
+      const gone = run(now, FALL.from + FALL.length * 0.4, FALL.length * 0.6)
       ball.paint(day)
-      ball.fall(share, mx, my)
-      ball.ring.setAttribute('opacity', String(run(now, FALL.from - 0.5, 0.5)))
-      ball.group.setAttribute('opacity', String(1 - run(now, FALL.from + FALL.length * 0.4, FALL.length * 0.6)))
-      lower.group.setAttribute('opacity', String(run(now, FALL.from + FALL.length * 0.4, FALL.length * 0.6)))
+      ball.fall(run(now, 0, SAID.swaths, EASE.inOut), share, mx, my)
+      // The falling globe takes the map's own fade at the panel's edges.
+      if (share > 0.02) sky.setAttribute('mask', lower.fadeMask)
+      else sky.removeAttribute('mask')
+      ball.ring.setAttribute('opacity', String(run(now, FALL.from - 0.5, 0.5) - run(now, FALL.from + 1, 0.2, EASE.line)))
+      ball.body.setAttribute('opacity', String(1 - gone))
+      lower.group.setAttribute('opacity', String(gone))
       lower.paint(now)
       words(now, day)
     })

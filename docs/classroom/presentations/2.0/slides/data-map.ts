@@ -17,13 +17,19 @@ import { EASE, run } from './timeline.ts'
 
 /**
  * The box the gauges are fitted to on the stage, the panel the map shows right
- * of the column and below the title, and the passes in a cycle and the seconds
- * a pass takes to lay its swaths.
+ * of the column and below the title, the wider box the plate draws so the
+ * tipped map still fills the panel, and the passes in a cycle and the seconds a
+ * pass takes to lay its swaths.
  */
 const BOX: Box = [551.6, 191.1, 921.2, 612.9]
 const PANEL: Box = [500, 160, 1100, 740]
+const DRAWN: Box = [300, -300, 1500, 1300]
 const ASHORE = 816.8 // the stage height the land and its veil end at
 const CYCLE = { passes: 584, swath: 0.9 } as const
+/**
+ * How far the map fades in from the panel's left edge and from its top.
+ */
+const FADE = { left: 60, top: 45 } as const
 
 /**
  * One live gauge as the map and the column draw it.
@@ -174,16 +180,16 @@ function fade(sc: Scene, ch: site.Plated, land: Element): void {
   ch.group.setAttribute(
     'mask',
     masked(ch, sc.id('panel'), PANEL, [
-      [x, 0, x + 60, 0],
-      [0, y, 0, y + 45, true]
+      [x, 0, x + FADE.left, 0],
+      [0, y, 0, y + FADE.top, true]
     ])
   )
-  const local: Box = [x - BOX[0], y - BOX[1], PANEL[2], PANEL[3]]
+  const local: Box = [DRAWN[0] - BOX[0], DRAWN[1] - BOX[1], DRAWN[2], DRAWN[3]]
   land.setAttribute('mask', masked(ch, sc.id('north'), local, [[0, -10, 0, 80]]))
   const id = sc.id('ashore')
   ch.defs.insertAdjacentHTML(
     'beforeend',
-    `<clipPath id="${id}"><rect x="${fx(x - BOX[0])}" y="${fx(y - BOX[1])}" width="${PANEL[2]}" height="${fx(ASHORE - y)}"/></clipPath>`
+    `<clipPath id="${id}"><rect x="${fx(local[0])}" y="${fx(local[1])}" width="${local[2]}" height="${fx(ASHORE - DRAWN[1])}"/></clipPath>`
   )
   land.setAttribute('clip-path', `url(#${id})`)
 }
@@ -268,7 +274,7 @@ function growth(ch: site.Plated, id: string, number: number): (share: number) =>
  * landing from `from` to `to`.
  */
 export function map(sc: Scene, from: number, to: number) {
-  const ch = site.plate(sc, BOX, 0, undefined, { land: 'tk-dt-shore', bare: true, shown: PANEL })
+  const ch = site.plate(sc, BOX, 0, undefined, { land: 'tk-dt-shore', bare: true, shown: DRAWN })
   const land = ch.world.querySelector('.tk-dt-shore')!
   fade(sc, ch, land)
   const numbers = [...new Set(ACTIVE.flatMap(gauge => gauge.numbers))].toSorted((a, b) => a - b)
@@ -283,10 +289,12 @@ export function map(sc: Scene, from: number, to: number) {
   const rings = ringsOf(sc, marks, ch.top)
   const veil = veilOf(sc, ch, land, marks, { box: BOX, panel: PANEL })
   const craft = craftOf(sc, ch, passes)
-  const tilt = tilter(sc, ch.group, ...ch.P({ latitude: 44.4, longitude: -68.9 }))
+  const fadeMask = ch.group.getAttribute('mask')!
+  const tilt = tilter(sc, ch.P({ latitude: 44.4, longitude: -68.9 }), FADE, ch.group, PANEL)
   return {
     capsule,
     ch,
+    fadeMask,
     group: ch.group,
     marks,
     paint(now: number): void {

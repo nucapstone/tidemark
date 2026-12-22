@@ -13,7 +13,12 @@ import { INCLINATION } from './studies.ts'
  * The globe's center and radius on the stage, and the longitude and latitude
  * it is turned to.
  */
-const GLOBE = { cx: 1050, cy: 530, lat: 32, lon: -69, r: 300 } as const
+const GLOBE = { cx: 860, cy: 498, lat: 32, lon: -69, r: 288 } as const
+/**
+ * How much larger the globe stands about Maine once its mesh has closed, and
+ * once it has fallen all the way to the map.
+ */
+const GROWTH = { closed: 0.127, fallen: 34 } as const
 /**
  * Maine, where the globe closes in.
  */
@@ -73,21 +78,22 @@ function days(): string[] {
  */
 export function globe(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
-  sc.el('circle', { class: 'tk-dt-disc', cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r }, group)
-  sc.el('path', { class: 'tk-dt-grat', d: graticule(stage) }, group)
+  const body = sc.g({}, group)
+  sc.el('circle', { class: 'tk-dt-disc', cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r }, body)
   const clip = sc.id('globe')
   sc.el('circle', { cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r }, sc.el('clipPath', { id: clip }, sc.defs))
-  sc.el('path', { class: 'tk-land tk-dt-land', 'clip-path': `url(#${clip})`, d: coastline(stage) }, group)
+  sc.el('path', { class: 'tk-land tk-dt-land', 'clip-path': `url(#${clip})`, d: coastline(stage) }, body)
+  sc.el('path', { class: 'tk-dt-grat', d: graticule(stage) }, body)
   const each = days()
   const total = ['']
   for (const path of each) total.push(total.at(-1)! + path)
-  const done = sc.el('path', { class: 'tk-dt-mesh' }, group)
-  const fresh = sc.el('path', { class: 'tk-dt-mesh' }, group)
+  const done = sc.el('path', { class: 'tk-dt-mesh' }, body)
+  const fresh = sc.el('path', { class: 'tk-dt-mesh' }, body)
   const [mx, my] = MAINE_AT
   const ring = sc.el('circle', { class: 'tk-dt-ring', cx: fx(mx), cy: fx(my), opacity: 0, r: 16 }, group)
   let shown = -1
   return {
-    group,
+    body,
     ring,
     paint(day: number): void {
       const k = Math.min(CYCLE.days, Math.floor(day))
@@ -99,15 +105,19 @@ export function globe(sc: Scene, parent: Element) {
       fresh.setAttribute('opacity', fx(k < CYCLE.days ? clamp(day - k) : 0))
     },
     /**
-     * The globe fallen `share` of the way to the map's Maine at (`x`, `y`): it
-     * grows about Maine's own point as that point moves to the map's.
+     * The globe grown `closing` of the way to its size under the closed mesh,
+     * and fallen `share` of the way to the map's Maine at (`x`, `y`): it grows
+     * about Maine's own point as that point moves to the map's, and the ring's
+     * stroke widens with it.
      */
-    fall(share: number, x: number, y: number): void {
-      const scale = 9 ** share
+    fall(closing: number, share: number, x: number, y: number): void {
+      const dive = GROWTH.fallen ** share
+      const scale = (1 + GROWTH.closed * closing) * dive
       group.setAttribute(
         'transform',
         `translate(${fx(lerp(mx, x, share))} ${fx(lerp(my, y, share))}) scale(${scale.toFixed(3)}) translate(${-mx} ${-my})`
       )
+      ring.style.strokeWidth = `${fx(3 * Math.sqrt(dive))}px`
     }
   }
 }
