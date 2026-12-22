@@ -136,9 +136,11 @@ function sheetsOf(sc: Scene, left: SVGGElement) {
   return SHEETS.map((sheet, k) => {
     const group = sc.g({}, left)
     const name = label(sc, 82, COLUMN.name, sheet.name, { hue: HUE.toronto }, group)
-    sc.text(76, COLUMN.figure, sheet.fig, 'tk-fig', { style: 'font-size:140px' }, group)
+    // The handoff from slide 9 flies its own count and pins onto the cover's, which `data-cover` marks.
+    const held: Record<string, string> = k === 0 ? { 'data-cover': '' } : {}
+    const figure = sc.text(76, COLUMN.figure, sheet.fig, 'tk-fig', { ...held, style: 'font-size:140px' }, group)
     const unit = label(sc, 82, COLUMN.unit, sheet.unit, { ink: true }, group)
-    const band = sc.g({ transform: `translate(82 ${COLUMN.band})` }, left)
+    const band = sc.g({ ...held, transform: `translate(82 ${COLUMN.band})` }, left)
     const style = `${grayed(`gray-sheet-${k}`, sc)};opacity:.45`
     const gray = sc.g({ style, transform: `translate(82 ${COLUMN.band})` }, left)
     const piece = (parent: SVGGElement) =>
@@ -150,12 +152,12 @@ function sheetsOf(sc: Scene, left: SVGGElement) {
     const lines = piece(band)
     const ghosts = piece(gray)
     pivot(lines)
-    return { boxes: lines.map(boxOf), ghosts, group, lines, words: [name, unit] }
+    return { boxes: lines.map(boxOf), figure, ghosts, group, lines, words: [name, unit] }
   })
 }
 
 function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: number): void {
-  sheets.forEach(({ ghosts, group, lines, words }, k) => {
+  sheets.forEach(({ figure, ghosts, group, lines, words }, k) => {
     const inAt = time.inAt[k]!
     const out = time.leave[k] ?? Infinity
     const cover = k === 0
@@ -174,7 +176,11 @@ function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: num
       ]),
       0
     )
-    if (cover) for (const word of words) alpha(word, run(now, inAt, 0.56))
+    if (cover) {
+      // The count lands from slide 9 centered on 147, then moves left as its words arrive.
+      place(figure, 28 *(1 - run(now, inAt, 0.56, EASE.inOut)), 0)
+      for (const word of words) alpha(word, run(now, inAt, 0.56))
+    }
     lines.forEach((line, i) => {
       const land = time.land[k]![i]!
       const p = run(now, land, 0.56, EASE.spring)
