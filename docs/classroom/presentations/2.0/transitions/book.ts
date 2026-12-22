@@ -40,7 +40,8 @@ export function coins({ from, incoming, layer, outgoing, to }: Reading): Moment 
   const coin = [...from.querySelectorAll('circle.tk-gauge-target')].at(-1)!
   const start = frame.bounds(coin, outgoing)
   const end = frame.bounds(to.querySelector('.tk-dt-disc')!, incoming)
-  const ring = node('ellipse', { fill: 'none', stroke: frame.BLUE }, layer)
+  const ring = node('ellipse', { fill: 'none' }, layer)
+  ring.style.stroke = 'light-dark(var(--tm-cashmere-ink), var(--tm-cashmere))'
   const r0 = start.w / 2
   return (ms, next, last) => {
     const f = frame.move(ms, 80, 1440)

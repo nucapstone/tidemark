@@ -3,6 +3,7 @@
  * sea then fills the ledger of 27, whose three verdicts settle on Port Clyde.
  */
 import { clamp, lerp, node } from '@tidemark/kit/drawing'
+import { least, mean, sum } from 'd3-array'
 
 import * as schemas from '../../stage/schemas.ts'
 import { opacityOf, ramp, uid } from '../../stage/svg.ts'
@@ -10,7 +11,7 @@ import { away, type Reading, unclipCorner } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
 import { LOCATOR, PLACES, SCENE } from '../slides/casebook-data.ts'
 import { fx } from '../slides/motion.ts'
-import { plotted } from '../slides/targets-coast.ts'
+import { framed } from '../slides/targets-coast.ts'
 import * as ledger from '../slides/tried-data.ts'
 import * as frame from './frame.ts'
 
@@ -120,23 +121,25 @@ function missed(parent: Element): SVGGElement {
 }
 
 /**
- * The part of slide 9's coast the inset shows, as its middle and size on the
- * stage, found from where the two slides put the westmost and eastmost cases'
- * gauges. `pins` are the inset's, in the order of `PLACES`.
+ * The zoom that carries slide 9's shore onto the inset's, fitted on where each
+ * draws the casebook's gauges, as a transform for each share of the way.
  */
-function charted(pins: readonly Element[]): { cx: number; cy: number; h: number; w: number } {
-  const { at } = plotted()
-  const [west, east] = [at(PLACES[3]), at(PLACES[2])]
-  const [p, q] = [pins[3]!, pins[2]!].map(pin => ({
-    x: Number(pin.getAttribute('cx')),
-    y: Number(pin.getAttribute('cy'))
-  }))
-  const k = Math.hypot(q!.x - p!.x, q!.y - p!.y) / Math.hypot(east[0] - west[0], east[1] - west[1])
-  return {
-    cx: west[0] + (LOCATOR.x + LOCATOR.width / 2 - p!.x) / k,
-    cy: west[1] + (LOCATOR.y + LOCATOR.height / 2 - p!.y) / k,
-    h: LOCATOR.height / k,
-    w: LOCATOR.width / k
+function zoomed(pins: Element[]): (f: number) => string {
+  const { at } = framed()
+  const here = PLACES.map(at)
+  const there = pins.map(pin => [Number(pin.getAttribute('cx')), Number(pin.getAttribute('cy'))] as const)
+  const middle = (points: typeof there | typeof here): [number, number] => [
+    mean(points, point => point[0])!,
+    mean(points, point => point[1])!
+  ]
+  const [a, b] = [middle(here), middle(there)]
+  const spread = (points: typeof there | typeof here, [x, y]: [number, number]): number =>
+    sum(points, point => Math.hypot(point[0] - x, point[1] - y))
+  const scale = spread(there, b) / spread(here, a)
+  const [x, y] = [(b[0] - scale * a[0]) / (1 - scale), (b[1] - scale * a[1]) / (1 - scale)]
+  return f => {
+    const k = scale ** f
+    return `translate(${fx(x * (1 - k))} ${fx(y * (1 - k))}) scale(${k.toFixed(4)})`
   }
 }
 
@@ -146,12 +149,17 @@ function charted(pins: readonly Element[]): { cx: number; cy: number; h: number;
  */
 function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
   const pins = [...to.querySelector('rect.tk-card')!.parentElement!.querySelectorAll('circle[r="4"]')]
-  const chart = charted(pins)
+  const shore = from.querySelector('.tk-tg-shore')!
   const cover = node('g', {}, layer)
+  const inset = node('g', {}, cover)
+  const plate = to.querySelector('.plate')
+  if (plate) inset.append(inked(plate))
   const cut = uid('inset')
   const clip = node('rect', { rx: 14 }, node('clipPath', { clipPathUnits: 'userSpaceOnUse', id: cut }, cover))
   const map = node('g', {}, node('g', { 'clip-path': `url(#${cut})` }, cover))
-  map.append(inked(from.querySelector('.tk-tg-shore')!.closest('g[transform]')!))
+  const kept = shore.parentElement!
+  const placed = kept.parentElement!.getAttribute('transform')!
+  node('g', { 'clip-path': kept.getAttribute('clip-path')!, transform: placed }, map).append(inked(shore))
   const card = node('rect', { fill: 'none', rx: 14, stroke: frame.INK, 'stroke-opacity': 0.2 }, cover)
   for (const [key, value] of Object.entries(LOCATOR)) card.setAttribute(key, String(value))
   const source = [...from.querySelectorAll('.tk-is-apricot')].findLast(part => part.textContent === '4')!
@@ -164,14 +172,16 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
   const cards = [...from.querySelectorAll('.tk-tg-chip')]
     .map(chip => ({ ...frame.bounds(chip, outgoing), chip }))
     .toSorted((a, b) => a.cx - b.cx)
+  const sited = [...from.querySelectorAll('[data-far]')].map(star => ({ ...frame.bounds(star, outgoing), star }))
   const marks = cards.map(({ chip, cx, cy }, i) => {
     const spot = pins[[3, 0, 1, 2][i]!]!
     const label = node('g', {}, cover)
     const tag = chip.parentElement!
     const lead = tag.previousElementSibling!
     const reach = frame.bounds(lead, outgoing)
-    const sx = reach.cx > cx ? reach.x + reach.w : reach.x
-    const sy = reach.cy > cy ? reach.y + reach.h : reach.y
+    const end = [reach.cx > cx ? reach.x + reach.w : reach.x, reach.cy > cy ? reach.y + reach.h : reach.y] as const
+    const site = least(sited, one => Math.hypot(one.cx - end[0], one.cy - end[1]))
+    const [sx, sy] = site ? [site.cx, site.cy] : end
     label.append(inked(lead), inked(tag))
     const ring = node(
       'circle',
@@ -185,33 +195,37 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
       },
       cover
     )
+    const flown = node('g', {}, cover)
+    if (site) flown.append(inked(site.star))
     const mark = missed(cover)
     return (ms: number): void => {
       const u = frame.move(ms, 400 + 70 * i, 2250 + 70 * i)
+      const pinned = site ? frame.move(ms, 1250, 1550) : frame.move(ms, 250, 650)
       away(tag)
       away(lead)
+      away(site?.star)
       label.style.opacity = opacityOf(1 - frame.move(u, 0, 0.4))
       ring.style.opacity = opacityOf(frame.move(u, 0.45, 0.9))
       const at = `${fx(lerp(sx, 120 + 67.7 * i, u))} ${fx(lerp(sy, 551, u))}`
       mark.setAttribute('transform', `translate(${at}) scale(${lerp(0.5, 1, u).toFixed(3)})`)
-      mark.style.opacity = opacityOf(frame.move(ms, 250, 650))
+      mark.style.opacity = opacityOf(pinned)
+      flown.setAttribute('transform', `translate(${at})`)
+      flown.style.opacity = opacityOf(1 - pinned)
     }
   })
+  const arrived = [...to.querySelectorAll('[data-cover]')]
+  const zoom = zoomed(pins)
   return ms => {
     const f = frame.move(ms, 300, 2150)
-    const kx = (LOCATOR.width / chart.w) ** f
-    const ky = (LOCATOR.height / chart.h) ** f
-    const x = lerp(chart.cx, LOCATOR.x + LOCATOR.width / 2, f)
-    const y = lerp(chart.cy, LOCATOR.y + LOCATOR.height / 2, f)
-    map.setAttribute(
-      'transform',
-      `translate(${fx(x)} ${fx(y)}) scale(${kx} ${ky}) translate(${-chart.cx} ${-chart.cy})`
-    )
+    away(shore)
+    for (const part of arrived) away(part, ms < 2250)
+    map.setAttribute('transform', zoom(f))
     clip.setAttribute('x', fx(lerp(0, LOCATOR.x, f)))
     clip.setAttribute('y', fx(lerp(0, LOCATOR.y, f)))
     clip.setAttribute('width', fx(lerp(schemas.W, LOCATOR.width, f)))
     clip.setAttribute('height', fx(lerp(schemas.H, LOCATOR.height, f)))
     card.style.opacity = opacityOf(frame.move(f, 0.3, 0.75))
+    inset.style.opacity = opacityOf(frame.move(f, 0.55, 0.95))
     const u = frame.move(ms, 250, 2100)
     away(source)
     count.setAttribute('x', fx(lerp(figure.cx, 147, u)))

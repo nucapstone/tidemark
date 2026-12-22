@@ -121,12 +121,12 @@ export class Stroke {
   }
 
   /**
-   * Sets the stroke's center line.
+   * Sets the stroke's center line, drawn at once as far as the stroke has come.
    */
   shape(points: readonly Point[]): this {
     this.#points = points
     this.#lengths = lengths(points)
-    this.#last = -1
+    if (this.#last >= 0) this.#draw()
     return this
   }
 
@@ -136,18 +136,22 @@ export class Stroke {
    */
   run(now: number, from: number, length: number, ease = EASE.pen): number {
     const share = run(now, from, length, ease)
-    const total = this.#lengths.at(-1)!
     if (share !== this.#last) {
       this.#last = share
-      if (share <= 0 || total <= 0) this.path.setAttribute('opacity', '0')
-      else {
-        const { d, head } = outline(this.#points, this.#lengths, share * total, this.#width)
-        this.#head = head
-        this.path.setAttribute('d', d)
-        this.path.setAttribute('opacity', '1')
-      }
+      this.#draw()
     }
     if (share > 0 && share < 1) this.#pencil.reach(this.#head[0], this.#head[1], from)
     return share
+  }
+
+  #draw(): void {
+    const total = this.#lengths.at(-1)!
+    if (this.#last <= 0 || total <= 0) this.path.setAttribute('opacity', '0')
+    else {
+      const { d, head } = outline(this.#points, this.#lengths, this.#last * total, this.#width)
+      this.#head = head
+      this.path.setAttribute('d', d)
+      this.path.setAttribute('opacity', '1')
+    }
   }
 }

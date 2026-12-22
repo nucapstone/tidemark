@@ -26,6 +26,7 @@ export class Written {
   readonly #mask: SVGMaskElement
   readonly #sc: Scene
   readonly #pencil: Pencil
+  #since = 0
 
   constructor(pencil: Pencil, sc: Scene, text: SVGTextElement, mask: SVGMaskElement) {
     this.#pencil = pencil
@@ -35,7 +36,8 @@ export class Written {
   }
 
   /**
-   * Measures each letter and lays out the strokes that uncover it.
+   * Measures each letter and lays out the strokes that uncover it, inked at once
+   * as far as the line has come.
    */
   fit(): void {
     this.#mask.replaceChildren()
@@ -76,6 +78,7 @@ export class Written {
       at += duration
     }
     this.duration = at
+    this.#ink()
   }
 
   #extent(index: number): DOMRect | null {
@@ -90,21 +93,27 @@ export class Written {
    * Writes the line as it stands `now`, once it began at `from`.
    */
   run(now: number, from: number): void {
-    const since = now - from
-    this.text.setAttribute('opacity', since > 0 && this.#glyphs.length > 0 ? '1' : '0')
+    this.#since = now - from
+    this.#ink()
+    for (const { at, box, share } of this.#glyphs) {
+      if (share > 0 && share < 1) {
+        this.#pencil.reach(
+          box.x + share * box.width,
+          box.y + box.height * 0.62 + 3 * Math.sin(now * 43.5),
+          from + at
+        )
+      }
+    }
+  }
+
+  #ink(): void {
+    this.text.setAttribute('opacity', this.#since > 0 && this.#glyphs.length > 0 ? '1' : '0')
     for (const glyph of this.#glyphs) {
-      const share = clamp((since - glyph.at) / glyph.duration)
+      const share = clamp((this.#since - glyph.at) / glyph.duration)
       if (share !== glyph.share) {
         glyph.share = share
         glyph.path.setAttribute('visibility', share > 0 ? 'visible' : 'hidden')
         glyph.path.style.strokeDasharray = `${share.toFixed(4)} 2`
-      }
-      if (share > 0 && share < 1) {
-        this.#pencil.reach(
-          glyph.box.x + share * glyph.box.width,
-          glyph.box.y + glyph.box.height * 0.62 + 3 * Math.sin(now * 43.5),
-          from + glyph.at
-        )
       }
     }
   }

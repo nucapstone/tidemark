@@ -6,13 +6,18 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import { COLUMN, OPEN, SHEETS } from './casebook-data.ts'
-import { HUE, ICON, label, pivot, widthOf } from './casebook-icons.ts'
+import { HUE, ICON, grayed, label, pivot, widthOf } from './casebook-icons.ts'
 import { PICS } from './casebook-pics.ts'
 import { SAID } from './casebook-said.ts'
 import { alpha, keyed, place, rise } from './motion.ts'
 import { EASE, run, steps } from './timeline.ts'
 
 type Box = readonly [number, number, number, number] | null
+
+/**
+ * A second before the recording, for what already stands as the slide opens.
+ */
+const STANDING = -1
 
 /**
  * The second each pictogram of each case lands, the lines each case's
@@ -76,7 +81,7 @@ function schedule(boxes: readonly (readonly Box[])[]): Timing {
     }
     time.inAt[k] = prev >= 0 ? pos + 0.3 : pos
     SAYS[k]!.forEach((word, i) => {
-      const at = Math.max(word, time.inAt[k]! + 0.36)
+      const at = k === 0 && i === 0 ? STANDING : Math.max(word, time.inAt[k]! + 0.36)
       standing = standing.filter(r => {
         if (!meets(r.box, boxes[k]![i]!)) return true
         time.ghostOut[r.k]![r.i] = Math.max(at - 0.15, r.ready)
@@ -105,7 +110,7 @@ function boxOf(part: SVGGraphicsElement): Box {
  */
 function flag(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
-  const [hot, cold] = [{}, { style: 'filter:grayscale(1);opacity:.45' }].map(attributes => {
+  const [hot, cold] = [{}, { style: `${grayed('gray-flag', sc)};opacity:.45` }].map(attributes => {
     const piece = sc.g({}, sc.g(attributes, group))
     sc.el(
       'rect',
@@ -130,11 +135,14 @@ function flag(sc: Scene, parent: Element) {
 function sheetsOf(sc: Scene, left: SVGGElement) {
   return SHEETS.map((sheet, k) => {
     const group = sc.g({}, left)
-    label(sc, 82, COLUMN.name, sheet.name, { hue: HUE.toronto }, group)
-    sc.text(76, COLUMN.figure, sheet.fig, 'tk-fig', { style: 'font-size:140px' }, group)
-    label(sc, 82, COLUMN.unit, sheet.unit, { ink: true }, group)
-    const band = sc.g({ transform: `translate(82 ${COLUMN.band})` }, left)
-    const gray = sc.g({ style: 'filter:grayscale(1);opacity:.45', transform: `translate(82 ${COLUMN.band})` }, left)
+    const name = label(sc, 82, COLUMN.name, sheet.name, { hue: HUE.toronto }, group)
+    // The handoff from slide 9 flies its own count and pins onto the cover's, which `data-cover` marks.
+    const held: Record<string, string> = k === 0 ? { 'data-cover': '' } : {}
+    const figure = sc.text(76, COLUMN.figure, sheet.fig, 'tk-fig', { ...held, style: 'font-size:140px' }, group)
+    const unit = label(sc, 82, COLUMN.unit, sheet.unit, { ink: true }, group)
+    const band = sc.g({ ...held, transform: `translate(82 ${COLUMN.band})` }, left)
+    const style = `${grayed(`gray-sheet-${k}`, sc)};opacity:.45`
+    const gray = sc.g({ style, transform: `translate(82 ${COLUMN.band})` }, left)
     const piece = (parent: SVGGElement) =>
       PICS[k]!.map(draw => {
         const part = sc.g({}, parent)
@@ -144,29 +152,35 @@ function sheetsOf(sc: Scene, left: SVGGElement) {
     const lines = piece(band)
     const ghosts = piece(gray)
     pivot(lines)
-    return { boxes: lines.map(boxOf), ghosts, group, lines }
+    return { boxes: lines.map(boxOf), figure, ghosts, group, lines, words: [name, unit] }
   })
 }
 
 function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: number): void {
-  sheets.forEach(({ ghosts, group, lines }, k) => {
+  sheets.forEach(({ figure, ghosts, group, lines, words }, k) => {
     const inAt = time.inAt[k]!
     const out = time.leave[k] ?? Infinity
+    const cover = k === 0
     alpha(
       group,
-      steps(now, 0, [
+      steps(now, cover ? 1 : 0, [
         [inAt, 0.56, 1],
         [out, 0.28, 0, EASE.in]
       ])
     )
     place(
       group,
-      steps(now, 28, [
+      steps(now, cover ? 0 : 28, [
         [inAt, 0.56, 0, EASE.spring],
         [out, 0.28, -28, EASE.in]
       ]),
       0
     )
+    if (cover) {
+      // The count lands from slide 9 centered on 147, then moves left as its words arrive.
+      place(figure, 28 *(1 - run(now, inAt, 0.56, EASE.inOut)), 0)
+      for (const word of words) alpha(word, run(now, inAt, 0.56))
+    }
     lines.forEach((line, i) => {
       const land = time.land[k]![i]!
       const p = run(now, land, 0.56, EASE.spring)

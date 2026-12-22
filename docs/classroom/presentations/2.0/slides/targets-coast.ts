@@ -85,7 +85,7 @@ function key(sc: Scene, parent: Element): SVGGElement {
  * point of a place on it.
  */
 function shore(sc: Scene) {
-  const { at, dx, dy, fit, scale } = plotted()
+  const { at, dx, dy, fit, scale } = framed()
   const id = sc.id('coast')
   const names = { clip: `${id}k`, edge: `${id}e`, fade: `${id}f`, shore: `${id}s` }
   const group = sc.g({ mask: `url(#${id}m)`, opacity: 0 })
@@ -100,10 +100,10 @@ function shore(sc: Scene) {
 }
 
 /**
- * The plate's fit, the scale and shift that set it on the stage, and the stage
- * point they give a place.
+ * The shore's fit, the scale and offset that take it to the stage, and the
+ * stage point it draws a place at.
  */
-export function plotted() {
+export function framed() {
   const fit = fitOf([...PLATE])
   const west = fit.at(FRAME.at)
   const east = fit.at({ latitude: FRAME.at.latitude, longitude: FRAME.at.longitude + 1 })
@@ -138,7 +138,7 @@ export function coast(sc: Scene) {
   }
   const pips = sites.map(site => {
     const group = sc.g({ transform: `translate(${fx(site.x)} ${fx(site.y)})` })
-    const inner = sc.g({}, group)
+    const inner = sc.g(FAR.includes(site.target) ? { 'data-far': '' } : {}, group)
     return { ...site, group, inner, it: mark(sc, inner, 6, site.target.region, REGIONS[site.target.region].hue) }
   })
   const names = key(sc, sc.svg)

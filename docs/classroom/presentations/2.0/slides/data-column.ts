@@ -85,7 +85,7 @@ function days(sc: Scene, parent: Element) {
     rise(of, run(now, SAID.twentyOne - 0.2, 0.6), 10)
     rise(again, run(now, SAID.twentyOne - 0.1, 0.6), 10)
     count.textContent = String(Math.min(21, Math.floor(day)))
-    show(group, 1 - run(now, SAID.swaths + 0.2, 0.5))
+    show(group, 1 - run(now, SAID.swaths - 0.1, 0.45))
   }
 }
 

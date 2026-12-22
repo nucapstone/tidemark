@@ -5,6 +5,32 @@ import * as loop from '../../../../classroom/presentations/beats/loop.ts'
 import type { Stop } from '../../../lib/shared/talk/recording.ts'
 import { CHAPTERS, PEOPLE, PORTRAITS, type Speaker, clock, hueClass, numbered } from './stops.ts'
 
+/** The quarter ring turning while the recording is awaited, held still where motion is paused. */
+const waitingRing = (): VNode => (
+  <circle
+    class='tm-talk-dial-wait'
+    cx='18'
+    cy='18'
+    pathLength='1'
+    r='10.5'
+    stroke='currentColor'
+    stroke-dasharray='0.25 0.75'
+    stroke-linecap='round'
+    stroke-width='1.6'
+  >
+    {!loop.paused() && (
+      <animateTransform
+        attributeName='transform'
+        dur='0.9s'
+        from='0 18 18'
+        repeatCount='indefinite'
+        to='360 18 18'
+        type='rotate'
+      />
+    )}
+  </circle>
+)
+
 /** The normalized arc starts at twelve o'clock and follows the native recording. */
 export const RadialPlayDial = ({
   playing,
@@ -30,30 +56,7 @@ export const RadialPlayDial = ({
       stroke-width='2'
       transform='rotate(-90 18 18)'
     />
-    {waiting && (
-      <circle
-        class='tm-talk-dial-wait'
-        cx='18'
-        cy='18'
-        pathLength='1'
-        r='10.5'
-        stroke='currentColor'
-        stroke-dasharray='0.25 0.75'
-        stroke-linecap='round'
-        stroke-width='1.6'
-      >
-        {!loop.paused() && (
-          <animateTransform
-            attributeName='transform'
-            dur='0.9s'
-            from='0 18 18'
-            repeatCount='indefinite'
-            to='360 18 18'
-            type='rotate'
-          />
-        )}
-      </circle>
-    )}
+    {waiting && waitingRing()}
     {playing ? (
       <g fill='currentColor'>
         <rect height='9.2' rx='0.9' width='2.6' x='13.6' y='13.4' />

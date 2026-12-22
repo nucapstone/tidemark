@@ -171,16 +171,14 @@ interface Marked {
  * ghost level at `now`.
  */
 function markings(now: number, { gapG, gauge, ghost, water0 }: Marked): void {
-  const first = SAID.four + 0.7
   alpha(
     water0.named,
-    steps(now, 0, [
-      [first, 0.4, 1],
+    steps(now, 1, [
       [SAID.lindsey, 0.36, 0],
       [SAID.processing + 0.9, 0.5, 1]
     ])
   )
-  place(water0.named, 0, 10 * (1 - run(now, first, 0.5)), pulse(now, SAID.matches - 0.3))
+  place(water0.named, 0, 0, pulse(now, SAID.matches - 0.3))
   alpha(
     water0.noaa,
     steps(now, 0, [
@@ -191,13 +189,11 @@ function markings(now: number, { gapG, gauge, ghost, water0 }: Marked): void {
   place(water0.noaa, 0, 10 * (1 - run(now, SAID.bar - 0.1, 0.5)), pulse(now, SAID.matches - 0.3))
   alpha(
     gauge.group,
-    steps(now, 0, [
-      [SAID.stonington + 0.4, 0.52, 1],
+    steps(now, 1, [
       [SAID.lindsey, 0.36, 0],
       [SAID.again + 0.2, 0.4, 1]
     ])
   )
-  place(gauge.group, -24 * (1 - run(now, SAID.stonington + 0.4, 0.52, EASE.spring)), 0)
   alpha(
     gauge.named,
     steps(now, 0, [
@@ -242,7 +238,6 @@ export function staffAndSea(sc: Scene, scene: SVGGElement) {
   stroke(sc, ghost, `M${left - 6} ${water - 73.3 * cm}H${right + 6}`, faded, 3)
   pivot(ghost, gauge.group)
   const sunk = numerals.filter(numeral => +numeral.getAttribute('y')! + SINK > bed)
-  const entry = SAID.four - 0.2
   return {
     paint(now: number, t: number): void {
       const level = levels(now)
@@ -250,12 +245,8 @@ export function staffAndSea(sc: Scene, scene: SVGGElement) {
         [SAID.sits - 0.2, 0.9, SINK, EASE.spring],
         [SAID.processing + 0.2, 0.9, 0, EASE.spring]
       ])
-      for (const part of [staff, nums]) {
-        place(part, 0, 60 * (1 - run(now, entry, 0.9, EASE.spring)) + dive)
-        alpha(part, run(now, entry, 0.9))
-      }
-      alpha(water0.bed, run(now, entry, 0.7))
-      alpha(water0.masked, run(now, entry, 0.7))
+      place(staff, 0, dive)
+      place(nums, 0, dive)
       const shift = `translate(0 ${fx(level.sea - water)})`
       water0.swell.setAttribute('transform', `translate(${(-(t * 18) % 80).toFixed(2)} 0)`)
       water0.body.setAttribute('transform', shift)

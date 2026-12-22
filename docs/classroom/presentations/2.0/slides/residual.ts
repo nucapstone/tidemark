@@ -54,17 +54,18 @@ export const RESIDUAL: Slide = {
     const tape = sc.g({}, sc.g({ 'clip-path': `url(#${clipId})` }))
     const hist = spread(sc, tape)
     const flat = (now: number): number =>
-      run(now, SAID.ellipsoid - 1.3, 0.9, EASE.inOut) * (1 - run(now, last - 1, 0.7, EASE.inOut))
+      run(now, SAID.ellipsoid - 1.52, 1.15, glide) * (1 - run(now, last - 1.3, 0.7, EASE.inOut))
     const datums = chain(sc, tape, hist.head, LIFT, flat)
     const tally = record(sc, tape)
     sc.tick(s => {
       const now = read(s)
       const tilt = flat(now)
-      const lap = run(now, SAID.ellipsoid - 1.1, 0.7, EASE.inOut) + run(now, last - 1.1, 0.7, EASE.inOut)
-      const flash = run(now, SAID.stray - 0.2, 0.4) * (1 - run(now, SAID.stray + 1.2, 0.6))
+      const lap = run(now, SAID.ellipsoid - 1.37, 0.95, EASE.inOut) + run(now, last - 0.94, 0.7, EASE.inOut)
+      const flash = run(now, SAID.stray - 0.86, 0.4) * (1 - run(now, SAID.stray + 0.44, 0.35))
       const kept = 1 - 0.55 * run(now, SAID.median - 0.7, 1.4, glide)
-      const wide = 0.04 + 0.96 * run(now, SAID.median - 1.1, 0.9, glide)
-      card.setAttribute('opacity', fx(run(now, SAID.median - 1.1, 0.9, glide)))
+      const opened = run(now, SAID.median - 1.35, 1)
+      const wide = 0.04 + 0.96 * opened
+      card.setAttribute('opacity', fx(opened))
       card.setAttribute('transform', `translate(${fx(CARD.left * (1 - wide))} 0) scale(${wide.toFixed(4)} 1)`)
       ball.paint(now, { kept, lift: LIFT, shore: flash, tilt })
       tape.setAttribute('transform', `translate(0 ${fx(-CARD.height * lap)})`)

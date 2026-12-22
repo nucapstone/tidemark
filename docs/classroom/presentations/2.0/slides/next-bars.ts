@@ -6,7 +6,7 @@ import type { Scene } from '../../beats/scene.ts'
 import { stroke } from './casebook-icons.ts'
 import * as move from './motion.ts'
 import * as data from './next-data.ts'
-import { SAID } from './next-said.ts'
+import { SAID, heard } from './next-said.ts'
 import * as time from './timeline.ts'
 
 const { BASE, BIG } = data
@@ -114,7 +114,7 @@ export function offset(sc: Scene) {
     move.scaled(group, 1, run(now, SAID.tell - 0.3, 1.1, EASE.spring), x, BASE)
     move.alpha(group, run(now, SAID.tell - 0.3, 1.1))
     move.rise(label, run(now, SAID.tell, 0.7), 12)
-    glint.setAttribute('y', move.fx(TOP - 160 + (((now * 1000) / 9) % (h + 300))))
+    glint.setAttribute('y', move.fx(TOP - 160 + (((heard(now) * 1000) / 9) % (h + 300))))
     move.alpha(glint, run(now, SAID.error + 0.4, 0.4))
     const p = run(now, SAID.error, lock - SAID.error, EASE.line)
     move.place(seam, 0, BASE - cut - 70 * (1 - p) * Math.sin((now - SAID.error) * 2.6))

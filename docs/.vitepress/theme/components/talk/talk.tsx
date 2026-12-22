@@ -1,22 +1,25 @@
 import { Collapsible } from '@tidemark/kit/controls'
-import { useEventListener } from '@vueuse/core'
-import { type Ref, type VNode, defineComponent, onMounted, ref, watch } from 'vue'
+import { useEventListener, useMediaQuery, useMounted } from '@vueuse/core'
+import { type Ref, type VNode, computed, defineComponent, onMounted, ref, useId, watch } from 'vue'
 
 import { linked } from '../../../lib/shared/site/sheets.ts'
 import { TALK_SHEET } from '../../../lib/shared/talk/tracks.ts'
 import {
+  FactLeaders,
   IconZoom,
   TranscriptSheet,
   audioElement,
   captionFoot,
-  plateHeader,
+  controlRow,
+  linkedFact,
+  morePanel,
   stepBeat,
   stepSlide,
-  transportBar,
+  talkTools,
   useLinkedFact
 } from './chrome.tsx'
 import { type Playback, usePlayback } from './playback.ts'
-import { SoundingStaff } from './rail.tsx'
+import { VoiceTracks } from './rail.tsx'
 import { useStage } from './stage.ts'
 import { CHAPTERS, hueClass } from './stops.ts'
 
@@ -90,7 +93,7 @@ function useTranscriptFocus(
     open,
     visible => {
       if (!visible) {
-        root.value?.querySelector<HTMLButtonElement>('button[aria-controls]')?.focus()
+        root.value?.querySelector<HTMLButtonElement>('.tm-talk-bar-transcript')?.focus()
         return
       }
       const sheet = sheetRef.value
@@ -153,6 +156,50 @@ function transcript(
   )
 }
 
+/** What the slide and the words beside it read. */
+interface Parts {
+  readonly frame: Ref<HTMLElement | undefined>
+  readonly scrubbing: Ref<boolean>
+  readonly selected: ReturnType<typeof useLinkedFact>
+  readonly zoomed: Ref<boolean>
+}
+
+/** Whether the transcript is open, and whether the row's buttons sit behind More. */
+function useFolding() {
+  const open = ref(false)
+  const fold = new Collapsible(open)
+  const more = { id: useId(), open: ref(false) }
+  const narrow = useMediaQuery('(width < 60rem)')
+  const mounted = useMounted()
+  // The server renders the wide row, so a narrow screen folds its buttons away only once mounted.
+  const folded = computed(() => mounted.value && narrow.value)
+  const toggle = (): void => {
+    fold.setOpen(!open.value)
+  }
+  return { fold, folded, more, open, toggle }
+}
+
+/** The slide over its words and controls, with the leaders from the fact cards. */
+function instrument(
+  playback : ReturnType<typeof usePlayback>,
+  parts    : Parts,
+  tools    : Parameters<typeof controlRow>[2],
+  more     : Parameters<typeof controlRow>[3]
+): VNode {
+  const { frame, scrubbing, selected, zoomed } = parts
+  return (
+    <div class='tm-talk-instrument'>
+      <div class='tm-talk-slide'>{stageFigure(frame, playback, zoomed)}</div>
+      <div class='tm-talk-words'>
+        {linkedFact(selected)}
+        {captionFoot(playback, selected)}
+      </div>
+      {controlRow(playback, <VoiceTracks playback={playback} scrubbing={scrubbing} />, tools, more)}
+      <FactLeaders playback={playback} />
+    </div>
+  )
+}
+
 /** The recording, synchronized slide, sounding staff, and transcript share one playhead. */
 export const RecordedTalk = defineComponent({
   name: 'RecordedTalk',
@@ -164,13 +211,9 @@ export const RecordedTalk = defineComponent({
     const sheetRef = ref<HTMLElement>()
     const scrubbing = ref(false)
     const zoomed = useZoom(root)
-    const open = ref(false)
-    const fold = new Collapsible(open)
+    const { fold, folded, more, open, toggle } = useFolding()
     const playback = usePlayback(audio)
     const selected = useLinkedFact(playback)
-    const toggle = (): void => {
-      fold.setOpen(!open.value)
-    }
     onMounted(() => {
       void linked(`/${TALK_SHEET}`)
     })
@@ -179,6 +222,7 @@ export const RecordedTalk = defineComponent({
     useTranscriptFocus(root, sheetRef, open)
     return (): VNode => {
       const shown = playback.shown.value
+      const tools = talkTools(playback, audio, fold, open.value)
       return (
         <section
           aria-label='The recorded talk'
@@ -188,16 +232,8 @@ export const RecordedTalk = defineComponent({
           {audioElement(audio)}
           <div {...fold.root} class='tm-talk-root'>
             {playback.error.value && <p role='alert'>{playback.error.value}</p>}
-            <div class='tm-talk-instrument'>
-              <SoundingStaff playback={playback} scrubbing={scrubbing} vertical={false} />
-              <SoundingStaff playback={playback} scrubbing={scrubbing} vertical />
-              <article class='tm-talk-deck'>
-                {transportBar(playback, audio, fold, open.value)}
-                {plateHeader(playback, selected)}
-                {stageFigure(frame, playback, zoomed)}
-                {captionFoot(playback, selected)}
-              </article>
-            </div>
+            {instrument(playback, { frame, scrubbing, selected, zoomed }, folded.value ? null : tools, more)}
+            {morePanel(playback, folded.value ? tools : null, more)}
             {transcript(playback, fold, open.value, sheetRef, toggle)}
           </div>
         </section>

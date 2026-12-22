@@ -1,7 +1,7 @@
 /**
- * Slide 13 starts each beat and motion 0.1 s ahead of its word. The
- * picture holds at the later of 0.25 s past the take and 0.9 s past
- * “watching”, where the outro takes over.
+ * Slide 13 starts each beat and motion 0.1 s ahead of its word. Its clock
+ * reads `VOICE_END` as the voice stops, and the picture holds another
+ * 0.93 s, until the outro takes over.
  */
 import type { Recording } from './timeline.ts'
 
@@ -19,7 +19,8 @@ export const SAID = {
   satellite: 4.08,
   watching: 29.68
 } as const
+export const VOICE_END = SAID.watching + 0.32
 export const RECORDING: Recording = {
   starts: [0, 23.58, 25.64],
-  total: Math.max(30.12 + 0.25, SAID.watching + 0.9)
+  total: VOICE_END + 0.93
 }

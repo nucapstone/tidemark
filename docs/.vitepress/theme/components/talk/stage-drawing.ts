@@ -9,6 +9,41 @@ import type { Stop } from '../../../lib/shared/talk/recording.ts'
 import { localTime } from './stops.ts'
 import { type Layer, firstBeatAt, handoff, layerIn } from './layers.ts'
 
+/** A drawing laid over the slide, and how far into it the playhead stands, in milliseconds. */
+interface Cue {
+  readonly at: number
+  readonly closing: boolean
+  readonly draw: () => Drawing
+}
+
+/**
+ * The cue drawn over `layer` at `seconds` into the recording: the transition
+ * into its slide, the talk's opening, or, once `atEnd`, its closing.
+ */
+function cueOver(atEnd: boolean, host: HTMLElement, layer: Layer, seconds: number, slide: number): Cue | undefined {
+  const ms = (seconds - RECORDING.slides[slide]![0]!) * 1000
+  const gap = GAPS[slide - 1]
+  if (gap && ms < gap.duration) return { at: ms, closing: false, draw: () => handoff(host, layer) }
+  if (slide === 0 && ms < OPENING_CUE.duration) {
+    return { at: ms, closing: false, draw: () => OPENING_CUE.draw(layer.scene.svg) }
+  }
+  if (!atEnd) return undefined
+  const end = (RECORDING.voices?.[slide]?.[1] ?? RECORDING.duration) + (SLIDES[slide]!.rest ?? 0)
+  const at = Math.max(0, Math.min(CLOSING_CUE.duration, (seconds - end) * 1000))
+  return { at, closing: true, draw: () => CLOSING_CUE.draw(layer.scene.svg) }
+}
+
+/**
+ * Brings `layer` to `beat` at `now`, cutting to it where the reader sees it
+ * `whole` or a clocked beat was still held.
+ */
+function showBeat(beat: number, layer: Layer, now: number, playing: boolean, whole: boolean): void {
+  const held = layer.clocked.end()
+  const scene = layer.scene
+  if (beat === scene.beat && !held) scene.frame(now)
+  else scene.go(beat, whole || held || !playing || scene.beat < 0, now)
+}
+
 /**
  * Owns one slide and, only during a transition, its temporary drawing.
  * Each end cue and each transition can be entered from either direction.
@@ -40,7 +75,6 @@ export function stage(host: HTMLElement) {
       }
       const begins = firstBeatAt(slide)
       const now = localTime(stop, stepped ? undefined : seconds, begins) * 1000
-      const scene = current.scene
       const ms = (seconds - RECORDING.slides[slide]![0]!) * 1000
       // A reader who is not following the recording sees the beat whole.
       const whole = stepped || loop.paused() || (!playing && ms === 0)
@@ -48,29 +82,18 @@ export function stage(host: HTMLElement) {
       if (!whole && beat === again) {
         const opens = beat === 0 ? begins : RECORDING.slides[slide]![beat]!
         current.clocked.play(beat, (seconds - opens) * 1000, now)
-      } else {
-        const held = current.clocked.end()
-        if (beat === scene.beat && !held) scene.frame(now)
-        else scene.go(beat, whole || held || !playing || scene.beat < 0, now)
-      }
+      } else showBeat(beat, current, now, playing, whole)
       if (whole) {
         clear()
         return
       }
-      const gap = GAPS[slide - 1]
       const atEnd = slide === SLIDES.length - 1 && now >= SLIDES[slide]!.recording.total * 1000
       if (closing !== atEnd) clear()
-      if (gap && ms < gap.duration) {
-        overlay ??= handoff(host, current)
-        overlay.frame(ms)
-      } else if (slide === 0 && ms < OPENING_CUE.duration) {
-        overlay ??= OPENING_CUE.draw(scene.svg)
-        overlay.frame(ms)
-      } else if (atEnd) {
-        closing = true
-        const end = (RECORDING.voices?.[slide]?.[1] ?? RECORDING.duration) + (SLIDES[slide]!.rest ?? 0)
-        overlay ??= CLOSING_CUE.draw(scene.svg)
-        overlay.frame(Math.max(0, Math.min(CLOSING_CUE.duration, (seconds - end) * 1000)))
+      const cue = cueOver(atEnd, host, current, seconds, slide)
+      if (cue) {
+        closing ||= cue.closing
+        overlay ??= cue.draw()
+        overlay.frame(cue.at)
       } else clear()
     }
   }

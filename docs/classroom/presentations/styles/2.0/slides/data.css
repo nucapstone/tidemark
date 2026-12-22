@@ -20,19 +20,22 @@
   & .tk-dt-under { fill: var(--dt-hue); }
 
   & .tk-dt-disc {
-    fill         : var(--tm-raised);
-    stroke       : var(--tm-ink);
-    stroke-width : 2.5;
+    fill          : light-dark(color-mix(in oklab, var(--tm-toronto) 16%, var(--tm-ground)), color-mix(in srgb, var(--tk-toronto) 35%, var(--tm-dark-lift)));
+    stroke        : color-mix(in srgb, var(--tm-ink) 70%, transparent);
+    stroke-width  : 1.5;
+    vector-effect : non-scaling-stroke;
   }
 
   & .tk-dt-grat {
-    fill         : none;
-    stroke       : var(--tm-rule);
-    stroke-width : 1;
+    fill          : none;
+    stroke        : color-mix(in srgb, var(--tm-ink) 14%, transparent);
+    stroke-width  : 1;
+    vector-effect : non-scaling-stroke;
   }
 
   & .tk-dt-land {
-    stroke          : color-mix(in srgb, var(--tm-cashmere-deep) 55%, transparent);
+    fill            : light-dark(color-mix(in oklab, var(--tm-toronto-pale) 22%, var(--tm-ground-lift)), color-mix(in srgb, var(--tk-toronto) 22%, var(--tm-dark-lift)));
+    stroke          : color-mix(in srgb, light-dark(var(--tm-cashmere-ink), var(--tm-cashmere)) 65%, transparent);
     stroke-linejoin : round;
     stroke-width    : 1;
     vector-effect   : non-scaling-stroke;

@@ -8,6 +8,9 @@ import { slideNumber } from '../common/browser/talk.ts'
 const CHIPS = [
   { chip: '.tm-talk-fact', text: '.tm-talk-fkey' },
   { chip: '.tm-talk-fact', text: '.tm-talk-fval' },
+  { chip: '.tm-talk-fact', text: '.tm-talk-fwhen' },
+  { chip: '.tm-talk-voice-head', text: '.tm-talk-speaker' },
+  { chip: '.tm-talk-voice-head', text: '.tm-talk-beatname' },
   { chip: '.tm-talk-linked-tag', text: 'span:not(.tm-talk-fdot)' },
   { chip: '.tm-talk-linked button', text: 'span' },
   { chip: '.tm-talk-bar-transcript', text: 'span' },
