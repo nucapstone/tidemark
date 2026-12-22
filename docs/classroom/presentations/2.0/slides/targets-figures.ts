@@ -8,7 +8,7 @@ import { clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import { fx, rise } from './motion.ts'
-import { EASE, run } from './timeline.ts'
+import { run } from './timeline.ts'
 import { SAID } from './targets-said.ts'
 
 const X = 900
@@ -98,7 +98,7 @@ export function figures(sc: Scene) {
   return {
     paint(now: number): void {
       for (const { lines, node, readout } of parts) {
-        const gone = 1 - run(now, readout.until - 0.2, 0.2, EASE.line)
+        const gone = 1 - run(now, readout.until - 0.2, 0.2)
         const p = run(now, readout.from, 0.5)
         rise(node, p, 12)
         node.setAttribute('opacity', fx(clamp(p * 2) * gone))

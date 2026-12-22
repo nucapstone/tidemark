@@ -43,7 +43,10 @@ export const ranks = (list: readonly Target[]) => ({
 
 export type Ranks = ReturnType<typeof ranks>
 
-const SPOTS: Record<string, number> = {
+/**
+ * The second the speaker names each near miss.
+ */
+export const SPOTS: Record<string, number> = {
   Bath: SAID.bath,
   'East Boothbay': SAID.boothbay,
   'Fore River': SAID.fore,

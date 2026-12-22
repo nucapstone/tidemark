@@ -13,9 +13,9 @@ import { EASE, run } from './timeline.ts'
  * the custom property of the hue its marks take.
  */
 export const REGIONS = [
-  { hue: '--tm-celadon', name: 'SOUTHERN' },
-  { hue: '--tm-cashmere', name: 'MIDCOAST' },
-  { hue: '--tm-ube', name: 'DOWNEAST' }
+  { hue: '--tg-south', name: 'SOUTHERN' },
+  { hue: '--tg-mid', name: 'MIDCOAST' },
+  { hue: '--tg-east', name: 'DOWNEAST' }
 ] as const
 
 /**
