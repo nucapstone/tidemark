@@ -378,7 +378,7 @@ function banner(sc: Scene): Paint {
   const ruled = inked(rule)
   const lit = glints(sc, group)
   const title = wordmark(sc, group)
-  const kicker = sc.text(WORDMARK.left, BANNER.top + 42, 'OPENING', 'tk-label tk-band-label', {}, group)
+  const kicker = sc.text(WORDMARK.left, BANNER.top + 52, 'OPENING', 'tk-label tk-band-label', {}, group)
   const named = team(sc, group)
   const number = sc.text(BANNER.right - 44, BANNER.top + 52, '01', 'tk-label tk-end tk-band-label', {}, group)
 
