@@ -81,7 +81,7 @@ function arrive(part: Block, t: number, rule: number, words: number, dy = 18): v
  */
 function leave(part: SVGElement, t: number, start: number, length = 0.7): void {
   const gone = m.run(t, start, length, m.inOut)
-  if (gone > 0) m.shift(part, 1 - gone, -24 * gone)
+  m.shift(part, 1 - gone, -24 * gone)
 }
 
 /**
