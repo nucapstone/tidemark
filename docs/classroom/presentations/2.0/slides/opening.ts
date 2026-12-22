@@ -27,7 +27,7 @@ type Paint = (ms: number) => void
  * The banner's left, right, and top, its foot while it stands whole, and its
  * foot once it has floated up into a strip.
  */
-const BANNER = { float: 156, foot: 300, left: 36, right: 1564, top: 36 } as const
+const BANNER = { float: 148, foot: 300, left: 36, right: 1564, top: 36 } as const
 /**
  * The frame's outer rule and the inner one inside it.
  */
@@ -172,7 +172,7 @@ function quote(sc: Scene): Paint {
     sc,
     '”',
     'tk-quote-mark tk-halo',
-    [QUOTE.left + 428, QUOTE.top + 3 * QUOTE.pitch + 52],
+    [QUOTE.left + 428, QUOTE.top + 3 * QUOTE.pitch + 92],
     70,
     36
   )
@@ -290,7 +290,7 @@ function glints(sc: Scene, parent: Element): (ms: number, height: number) => voi
   const group = sc.g({ 'clip-path': `url(#${id})` }, parent)
   const light = ramp(
     'linearGradient',
-    { id: sc.id('sheen'), x1: 0, x2: 1, y1: 0, y2: 0 },
+    { gradientUnits: 'objectBoundingBox', id: sc.id('sheen'), x1: 0, x2: 1, y1: 0, y2: 0 },
     [
       [0, 0, 'tk-op-sheen'],
       [0.5, 0.16, 'tk-op-sheen'],
@@ -380,6 +380,7 @@ function banner(sc: Scene): Paint {
   const title = wordmark(sc, group)
   const kicker = sc.text(WORDMARK.left, BANNER.top + 42, 'OPENING', 'tk-label tk-band-label', {}, group)
   const named = team(sc, group)
+  const number = sc.text(BANNER.right - 44, BANNER.top + 52, '01', 'tk-label tk-end tk-band-label', {}, group)
 
   return ms => {
     const f = inOut(since(ms, SAID.question * 1000 - 700, 1300))
@@ -398,6 +399,7 @@ function banner(sc: Scene): Paint {
     )
     kicker.style.opacity = opacityOf(1 - clamp(f * 2.5))
     named(ms, f)
+    number.setAttribute('transform', `translate(0 ${f * 12})`)
   }
 }
 

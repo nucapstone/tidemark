@@ -110,7 +110,7 @@ function coast(sc: Scene, clip: string, fade: string): (ms: number) => void {
   sc.el('use', { class: 'tk-op-land', 'fill-rule': 'evenodd', href: `#${id}` }, held())
   const edge = ramp(
     'linearGradient',
-    { id: sc.id('wipe'), x1: 0, x2: 1, y1: 0, y2: 0 },
+    { gradientUnits: 'objectBoundingBox', id: sc.id('wipe'), x1: 0, x2: 1, y1: 0, y2: 0 },
     [
       [0, 0, 'tk-op-curtain'],
       [WIPE.soft / 4000, 1, 'tk-op-curtain'],

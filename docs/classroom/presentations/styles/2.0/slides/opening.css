@@ -144,13 +144,13 @@
   & .gauge circle { stroke-width: 2.4; }
 
   & .gauge circle.tr-gauge-anchor {
-    fill   : var(--tm-celadon);
-    stroke : var(--tm-celadon);
+    fill   : light-dark(var(--tm-celadon-ink), var(--tm-celadon));
+    stroke : light-dark(var(--tm-celadon-ink), var(--tm-celadon));
   }
 
   & .gauge circle.tr-gauge-target {
     fill   : var(--tm-page);
-    stroke : var(--tm-apricot);
+    stroke : light-dark(var(--tm-apricot-ink), var(--tm-apricot));
   }
 
   & .gauge circle.tk-op-crossed { fill: var(--tm-toronto); }
