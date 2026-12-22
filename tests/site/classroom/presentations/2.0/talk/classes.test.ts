@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { globSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 
 import { compile, optimize } from '@tailwindcss/node'
 import { type SelectorComponent, transform } from 'lightningcss'
@@ -30,7 +29,7 @@ interface Use {
   name: string
 }
 
-const STYLES = join(dirname(fileURLToPath(import.meta.url)), '../../../../../../docs/classroom/presentations/styles')
+const STYLES = join(import.meta.dirname, '../../../../../../docs/classroom/presentations/styles')
 const SHEET = join(STYLES, '2.0/stage/stage.css')
 
 /**
@@ -43,7 +42,7 @@ function alternatives(parts: readonly SelectorComponent[]): string[][] {
       if (part.type === 'class' && part.name.startsWith('tk-')) return lists.map(list => [...list, part.name])
       if (part.type !== 'pseudo-class' || (part.kind !== 'is' && part.kind !== 'where')) return lists
       const inner = part.selectors.flatMap(alternatives)
-      return lists.flatMap(list => inner.map(more => [...list, ...more]))
+      return lists.flatMap(list => inner.map(more => list.concat(more)))
     },
     [[]]
   )
@@ -56,7 +55,7 @@ function alternatives(parts: readonly SelectorComponent[]): string[][] {
 function collect(root: Element, uses: Map<string, Use>): void {
   for (const element of [root, ...root.querySelectorAll('*')]) {
     const own = [...element.classList].filter(name => name.startsWith('tk-'))
-    if (!own.length) continue
+    if (own.length === 0) continue
     const held = new Set<string>()
     for (let at: Element | null = element; at; at = at.parentElement) {
       for (const name of at.classList) if (name.startsWith('tk-')) held.add(name)
@@ -94,8 +93,9 @@ function split(selector: readonly SelectorComponent[]): Rule[] {
 async function talkRules(): Promise<Rule[]> {
   const sheet = await compile(readFileSync(SHEET, 'utf8'), { base: dirname(SHEET), onDependency: () => {} })
   const declared = globSync('{2.0,corner,stage}/**/*.css', { cwd: STYLES })
-    .flatMap(path => [...readFileSync(join(STYLES, path), 'utf8').matchAll(/^@utility (tk-[\w-]+)/gmu)])
-    .map(([, name]) => name!)
+    .flatMap(path =>
+      Array.from(readFileSync(join(STYLES, path), 'utf8').matchAll(/^@utility (tk-[\w-]+)/gmu), ([, name]) => name!)
+    )
   const { code } = optimize(sheet.build(declared), { minify: false })
   const found: Rule[] = []
   transform({
@@ -112,7 +112,7 @@ async function talkRules(): Promise<Rule[]> {
   return found
 }
 
-const built = talkRules()
+const built = await talkRules()
 
 describe('each slide of the 2.0 talk', () => {
   test.for(SLIDES.map(chapter => ({ chapter, name: chapter.slide.name })))(
@@ -141,8 +141,7 @@ describe('each slide of the 2.0 talk', () => {
       live.go(0)
       await after(1000)
       collect(live.svg, uses)
-      const rules = await built
-      const unnamed = [...uses.values()].filter(use => !rules.some(rule => names(rule, use))).map(use => use.name)
+      const unnamed = [...uses.values()].filter(use => !built.some(rule => names(rule, use))).map(use => use.name)
       expect([...new Set(unnamed)].toSorted(), `slide ${SLIDES.indexOf(chapter) + 1}, ${slide.name}`).toStrictEqual([])
     }
   )
