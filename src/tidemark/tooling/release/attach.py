@@ -346,7 +346,8 @@ def verify_archive(
                 and cause.response.status_code == 404
                 and "/manifests/"              in cause.response.url
                 else f"{names}: could not check the registry ({error}). "
-                "Rerun once it can be read."
+                "Rerun once it can be read, with --allow-private if the 2.0.0 "
+                "package is still private."
             )
     return tuple(errors)
 
