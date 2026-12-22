@@ -132,7 +132,7 @@ export function centered<Part extends SVGElement>(part: Part): Part {
 /**
  * Fades `part` in.
  */
-export function fade(sc: Scene, part: SVGElement, beat: number, delay: number, motion: Motion = tween(0.48)): void {
+export function fade(sc: Scene, beat: number, delay: number, part: SVGElement, motion: Motion = tween(0.48)): void {
   cue(sc, beat, delay, motion, q => {
     part.style.opacity = q.toFixed(3)
   })
@@ -143,10 +143,10 @@ export function fade(sc: Scene, part: SVGElement, beat: number, delay: number, m
  */
 export function pop(
   sc: Scene,
-  part: SVGElement,
   beat: number,
   delay: number,
-  from = 0.2,
+  part: SVGElement,
+  from: number = 0.2,
   motion: Motion = spring(0.3, 0.52)
 ): void {
   centered(part)
@@ -159,7 +159,7 @@ export function pop(
 /**
  * Raises `part` into place from `dy` below it, on a spring.
  */
-export function rise(sc: Scene, part: SVGElement, beat: number, delay: number, dy = 10): void {
+export function rise(sc: Scene, beat: number, delay: number, part: SVGElement, dy = 10): void {
   cue(sc, beat, delay, spring(0.18, 0.6), q => {
     part.style.opacity = clamp(q).toFixed(3)
     part.style.transform = `translateY(${(dy * (1 - q)).toFixed(2)}px)`
@@ -169,7 +169,7 @@ export function rise(sc: Scene, part: SVGElement, beat: number, delay: number, d
 /**
  * Draws `part` along its length over `length` seconds.
  */
-export function draw(sc: Scene, part: SVGElement, beat: number, delay: number, length = 0.9): void {
+export function draw(sc: Scene, beat: number, delay: number, part: SVGElement, length = 0.9): void {
   part.setAttribute('pathLength', '1')
   cue(sc, beat, delay, tween(length), q => {
     part.style.opacity = q ? '1' : '0'
@@ -204,8 +204,11 @@ function shaft(x: number, y0: number, y1: number): string {
  */
 function heads(x: number, y0: number, y1: number): string {
   const k = Math.sign(y1 - y0) * HEAD.length
-  const one = (from: number, to: number): string =>
-    `M${x} ${from.toFixed(1)}L${x - HEAD.width} ${(from + to).toFixed(1)}Q${x} ${(from + to * 0.78).toFixed(1)} ${x + HEAD.width} ${(from + to).toFixed(1)}Z`
+  const one = (from: number, to: number): string => {
+    const base = (from + to).toFixed(1)
+    const notch = (from + to * 0.78).toFixed(1)
+    return `M${x} ${from.toFixed(1)}L${x - HEAD.width} ${base}Q${x} ${notch} ${x + HEAD.width} ${base}Z`
+  }
   return one(y0, k) + one(y1, -k)
 }
 
@@ -274,7 +277,7 @@ function timber(sc: Scene): void {
     sc.el('path', { class: 'tk-growth', d: `${weed}V${foot}Z` }, wood)
     sc.el('path', { class: 'tk-spots', d: spots }, wood)
   }
-  fade(sc, wood, 0, 0.9, tween(1.4))
+  fade(sc, 0, 0.9, wood, tween(1.4))
 }
 
 /**
@@ -285,11 +288,7 @@ function timber(sc: Scene): void {
 function datumLine(sc: Scene): void {
   const { datum } = G
   const id = sc.id('datum')
-  const reveal = sc.el(
-    'rect',
-    { height: 20, width: 0, x: 0, y: datum - 10 },
-    sc.el('clipPath', { id }, sc.defs)
-  )
+  const reveal = sc.el('rect', { height: 20, width: 0, x: 0, y: datum - 10 }, sc.el('clipPath', { id }, sc.defs))
   const line = centered(
     sc.el('path', { class: 'tk-line tk-line-datum', 'clip-path': `url(#${id})`, d: `M0 ${datum}H1600` })
   )
@@ -306,20 +305,21 @@ function datumLine(sc: Scene): void {
 export function pier(sc: Scene): { surf: SVGPathElement; water: SVGPathElement } {
   const { bed, datum, deck, deckY, piles, sensor, surf } = G
   const line = (d: string, cls: string, delay: number, length = 1.3): void =>
-    draw(sc, sc.el('path', { class: `tk-line ${cls}`, d }), 0, delay, length)
+    draw(sc, 0, delay, sc.el('path', { class: `tk-line ${cls}`, d }), length)
   timber(sc)
   const water = sc.el('path', { class: 'tk-water' })
-  fade(sc, water, 0, 0.5, tween(1.2))
+  fade(sc, 0, 0.5, water, tween(1.2))
   let hatch = ''
   for (let x = 16; x <= 1616; x += 22) hatch += `M${x} ${bed}l-16 22`
   line(`M0 ${bed}H1600`, 'tk-line-bed', 0, 1.6)
   line(hatch, 'tk-line-hatch', 0.12, 1.6)
   datumLine(sc)
-  rise(sc, sc.text(96, datum - 16, 'NAVD 88', 'tk-label-ink tk-label-wide tk-halo'), 1, 3)
+  rise(sc, 1, 3, sc.text(96, datum - 16, 'NAVD 88', 'tk-label-ink tk-label-wide tk-halo'))
   line(`M${deck[0]} ${deckY}H${deck[1]}V${deckY + 22}H${deck[0]}Z`, 'tk-line-wood tk-line-deck', 0.3)
-  piles.forEach((x, index) =>
-    line(`M${x} ${deckY + 22}V${bed + 16}M${x + 16} ${deckY + 22}V${bed + 16}`, 'tk-line-wood tk-line-pile', 0.44 + 0.14 * index)
-  )
+  piles.forEach((x, index) => {
+    const sides = `M${x} ${deckY + 22}V${bed + 16}M${x + 16} ${deckY + 22}V${bed + 16}`
+    line(sides, 'tk-line-wood tk-line-pile', 0.44 + 0.14 * index)
+  })
   const braceTop = deckY + 40
   const braceEnd = Math.min(surf - 40, deckY + 200)
   let braces = ''
@@ -332,7 +332,7 @@ export function pier(sc: Scene): { surf: SVGPathElement; water: SVGPathElement }
   const armY = deckY + 11
   line(`M${deck[1]} ${armY}H${sensor.x + 18}M${sensor.x} ${armY}V${sensor.y - 26}`, '', 1)
   const crestLine = sc.el('path', { class: 'tk-line tk-line-surface' })
-  fade(sc, crestLine, 0, 0.5, tween(1.2))
+  fade(sc, 0, 0.5, crestLine, tween(1.2))
   return { surf: crestLine, water }
 }
 
@@ -347,13 +347,10 @@ export function gauge(sc: Scene): SVGCircleElement {
   sc.el('rect', { class: 'tk-gauge', height: 19, rx: 6, width: 34, x: x - 17, y: y - 31 }, group)
   sc.el('path', { class: 'tk-glint', d: `M${x - 11} ${y - 26.5}H${x + 3}` }, group)
   const light = sc.el('circle', { class: 'tk-light', cx: x + 9.5, cy: y - 22, r: 2.6 }, group)
-  sc.el(
-    'path',
-    { class: 'tk-gauge', d: `M${x - 7} ${y - 12}H${x + 7}L${x + 13} ${y - 1}Q${x} ${y + 2.5} ${x - 13} ${y - 1}Z` },
-    group
-  )
+  const horn = `M${x - 7} ${y - 12}H${x + 7}L${x + 13} ${y - 1}Q${x} ${y + 2.5} ${x - 13} ${y - 1}Z`
+  sc.el('path', { class: 'tk-gauge', d: horn }, group)
   sc.el('ellipse', { class: 'tk-mouth', cx: x, cy: y - 1, rx: 12, ry: 2.4 }, group)
-  pop(sc, group, 0, 1.92)
+  pop(sc, 0, 1.92, group)
   return light
 }
 
@@ -387,10 +384,10 @@ function dimension(sc: Scene, length: Length, parent: Element) {
     `tk-halo tk-dim-letter ${length === 'z' ? '' : 'tk-end'}`,
     mark
   )
-  draw(sc, pole, when.beat, when.shaft, when.length)
-  fade(sc, tip, when.beat, when.ends, tween(0.3))
-  fade(sc, tick, when.beat, when.ends, tween(0.3))
-  pop(sc, mark, when.beat, when.letter, 0.3)
+  draw(sc, when.beat, when.shaft, pole, when.length)
+  fade(sc, when.beat, when.ends, tip, tween(0.3))
+  fade(sc, when.beat, when.ends, tick, tween(0.3))
+  pop(sc, when.beat, when.letter, mark, 0.3)
   const set = (y0: number, y1: number): void => {
     pole.setAttribute('d', shaft(x, y0, y1))
     tip.setAttribute('d', heads(x, y0, y1))
@@ -411,7 +408,9 @@ export function dimensions(sc: Scene) {
   const d = dimension(sc, 'd', stack)
   const h = dimension(sc, 'h', dims)
   dimension(sc, 'z', dims).set(G.datum, G.sensor.y)
-  cue(sc, 3, 4.28, spring(0.25, 1), q => stack.setAttribute('transform', `translate(${((G.dim.h - G.dim.d) * q).toFixed(1)} 0)`))
+  cue(sc, 3, 4.28, spring(0.25, 1), q => {
+    stack.setAttribute('transform', `translate(${((G.dim.h - G.dim.d) * q).toFixed(1)} 0)`)
+  })
   for (const [index, part] of [d.pole, d.tip, h.pole, h.tip].entries())
     cue(sc, 3, 4.02 + 0.14 * index, hop(0.8), q => {
       part.style.transform = `scale(${(1 + 0.06 * q).toFixed(4)})`
@@ -426,13 +425,13 @@ export function dimensions(sc: Scene) {
 export function radar(sc: Scene) {
   const { x, y } = G.sensor
   const ext = sc.el('path', { class: 'tk-line tk-line-ext', d: `M${x + 18} ${y}H${G.dim.z + 14}` })
-  draw(sc, ext, 0, 4.56)
+  draw(sc, 0, 4.56, ext)
   const cone = sc.el('path', { class: 'tk-cone' })
-  fade(sc, cone, 0, 2.42, tween(0.3))
+  fade(sc, 0, 2.42, cone, tween(0.3))
   const pings = [0, 1, 2].map(() => sc.el('path', { class: 'tk-ping' }))
   const ripples = [0, 1, 2].map(() => sc.el('ellipse', { class: 'tk-ripple' }))
-  for (const ping of pings) fade(sc, ping, 0, 2.42, tween(0.3))
-  for (const ripple of ripples) fade(sc, ripple, 0, 2.92, tween(0.3))
+  for (const ping of pings) fade(sc, 0, 2.42, ping, tween(0.3))
+  for (const ripple of ripples) fade(sc, 0, 2.92, ripple, tween(0.3))
   return { cone, pings, ripples }
 }
 
@@ -448,10 +447,8 @@ function pulse(parts: { ping: SVGElement; ripple: SVGElement }, q: number, top: 
   const { ping, ripple } = parts
   const w = half(q) - 2
   const y = top + q * (bottom - 5 - top)
-  ping.setAttribute(
-    'd',
-    `M${(G.sensor.x - w).toFixed(1)} ${y.toFixed(1)}Q${G.sensor.x} ${(y + 4 + 6 * q).toFixed(1)} ${(G.sensor.x + w).toFixed(1)} ${y.toFixed(1)}`
-  )
+  const [left, right] = [G.sensor.x - w, G.sensor.x + w].map(x => `${x.toFixed(1)} ${y.toFixed(1)}`)
+  ping.setAttribute('d', `M${left}Q${G.sensor.x} ${(y + 4 + 6 * q).toFixed(1)} ${right}`)
   ping.style.strokeOpacity = (clamp(q / 0.12) * (1 - q) ** 0.6).toFixed(3)
   const rx = 8 + 26 * q
   ripple.setAttribute('cx', String(G.sensor.x))
@@ -488,10 +485,9 @@ export function flowTide(tide: Tide, sec: number): void {
   tide.dimH(G.datum, surface(G.dim.h, level, phase))
   const bottom = surface(G.sensor.x, level, phase)
   const top = G.sensor.y + 6
-  tide.cone.setAttribute(
-    'd',
-    `M${G.sensor.x - half(0)} ${top}L${G.sensor.x - half(1)} ${(bottom - 5).toFixed(1)}M${G.sensor.x + half(0)} ${top}L${G.sensor.x + half(1)} ${(bottom - 5).toFixed(1)}`
-  )
+  const side = (sign: number): string =>
+    `M${G.sensor.x + sign * half(0)} ${top}L${G.sensor.x + sign * half(1)} ${(bottom - 5).toFixed(1)}`
+  tide.cone.setAttribute('d', side(-1) + side(1))
   tide.pings.forEach((ping, index) =>
     pulse({ ping, ripple: tide.ripples[index]! }, (sec / 1.6 + index / 3) % 1, top, bottom)
   )

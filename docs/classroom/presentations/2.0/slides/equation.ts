@@ -43,10 +43,23 @@ interface Flight {
  */
 function flights(): Flight[] {
   const gauged = (cutaway.G.sensor.y + cutaway.G.surf) / 2 - cutaway.G.eq.y
+  const measured = (cutaway.G.surf + cutaway.G.datum) / 2 - cutaway.G.eq.y
   return [
     { beat: 0, delay: 6.18, from: [cutaway.G.dim.d - 30 - cutaway.G.eq.x[2], gauged], slot: 2 },
-    { arc: gauged - 60, beat: 1, delay: 5.76, from: [cutaway.G.dim.z + 40 - cutaway.G.eq.x[4], gauged], slot: 4 },
-    { arc: -90, beat: 2, delay: 2.46, from: [cutaway.G.dim.h - 30 - cutaway.G.eq.x[0], (cutaway.G.surf + cutaway.G.datum) / 2 - cutaway.G.eq.y], slot: 0 }
+    {
+      arc: gauged - 60,
+      beat: 1,
+      delay: 5.76,
+      from: [cutaway.G.dim.z + 40 - cutaway.G.eq.x[4], gauged],
+      slot: 4
+    },
+    {
+      arc: -90,
+      beat: 2,
+      delay: 2.46,
+      from: [cutaway.G.dim.h - 30 - cutaway.G.eq.x[0], measured],
+      slot: 0
+    }
   ]
 }
 
@@ -67,7 +80,8 @@ function height({ arc, from }: Flight, t: number): number {
  */
 function letters(sc: Scene): void {
   const parts = SLOTS.map((symbol, index) => {
-    const part = cutaway.centered(sc.g({}, sc.g({ transform: `translate(${cutaway.G.eq.x[index]} ${cutaway.G.eq.y})` })))
+    const at = `translate(${cutaway.G.eq.x[index]} ${cutaway.G.eq.y})`
+    const part = cutaway.centered(sc.g({}, sc.g({ transform: at })))
     cutaway.letter(sc, 0, 0, symbol, 'tk-eq-letter tk-mid', part)
     return part
   })
@@ -95,7 +109,8 @@ function letters(sc: Scene): void {
         scale = lerp(0.2, 1, q)
       }
       part.style.opacity = shown.toFixed(3)
-      part.style.transform = `translate(${x.toFixed(1)}px, ${(y + lift).toFixed(1)}px) scale(${(scale * swell).toFixed(3)})`
+      const place = `translate(${x.toFixed(1)}px, ${(y + lift).toFixed(1)}px)`
+      part.style.transform = `${place} scale(${(scale * swell).toFixed(3)})`
     })
   })
 }
@@ -118,10 +133,16 @@ function overhead(sc: Scene): void {
   sc.el('path', { class: 'tk-shaft', d: 'M-6 10L-16 34H16L6 10Z' }, beam)
   sc.el('path', { class: 'tk-ground-h', d: 'M-16 34H16' }, beam)
   site.craft(group, 0.62)
-  cutaway.cue(sc, 2, 3.36, cutaway.tween(1.6, u => u * (2 - u)), q => {
-    group.style.opacity = q.toFixed(3)
-    group.style.transform = `translateX(${(-90 * (1 - q)).toFixed(1)}px)`
-  })
+  cutaway.cue(
+    sc,
+    2,
+    3.36,
+    cutaway.tween(1.6, u => u * (2 - u)),
+    q => {
+      group.style.opacity = q.toFixed(3)
+      group.style.transform = `translateX(${(-90 * (1 - q)).toFixed(1)}px)`
+    }
+  )
   cutaway.cue(sc, 3, 5.28, cutaway.hop(0.56), q => {
     beam.style.opacity = (1 - 0.75 * q).toFixed(3)
   })
@@ -149,18 +170,16 @@ function sensor(sc: Scene): void {
   sc.el('rect', { class: 'tk-gauge', height: 19, rx: 6, width: 34, x: -17, y: -24 }, group)
   sc.el('path', { class: 'tk-gauge', d: 'M-7 -5H7L13 6Q0 9.5 -13 6Z' }, group)
   for (const k of [0, 1]) {
-    const ping = sc.el(
-      'path',
-      { class: 'tk-ping tk-ping-icon', d: `M${-10 - 7 * k} ${16 + 9 * k}Q0 ${22 + 11 * k} ${10 + 7 * k} ${16 + 9 * k}` },
-      group
-    )
+    const arc = `M${-10 - 7 * k} ${16 + 9 * k}Q0 ${22 + 11 * k} ${10 + 7 * k} ${16 + 9 * k}`
+    const ping = sc.el('path', { class: 'tk-ping tk-ping-icon', d: arc }, group)
     cutaway.cue(
       sc,
       0,
       7.48 + 0.22 * k,
       t => clamp(t / 1.4),
       u => {
-        ping.style.opacity = (u < 0.5 ? cutaway.swing(2 * u) : lerp(1, 0.35, cutaway.swing(2 * u - 1))).toFixed(3)
+        const sounded = u < 0.5 ? cutaway.swing(2 * u) : lerp(1, 0.35, cutaway.swing(2 * u - 1))
+        ping.style.opacity = sounded.toFixed(3)
       }
     )
   }
@@ -185,12 +204,14 @@ function benchmark(sc: Scene): void {
 function pips(sc: Scene): void {
   const landing = cutaway.spring(0.35, 0.6)
   for (let k = 0; k < PIPS.n; k++) {
-    const pip = cutaway.centered(sc.g({}, sc.g({ transform: `translate(${PIPS.x + k * PIPS.dx} ${PIPS.y})` })))
-    cutaway.pop(sc, pip, 4, 0.84 + 0.045 * k, 0.2, landing)
+    const at = `translate(${PIPS.x + k * PIPS.dx} ${PIPS.y})`
+    const pip = cutaway.centered(sc.g({}, sc.g({ transform: at })))
+    cutaway.pop(sc, 4, 0.84 + 0.045 * k, pip, 0.2, landing)
     const lifted = sc.g({}, pip)
     sc.el('circle', { class: 'tk-pip', r: PIPS.r }, lifted)
     if (k >= PIPS.met) continue
-    cutaway.fade(sc, sc.el('circle', { class: 'tk-pip-met', r: PIPS.r }, lifted), 4, 2.86 + 0.07 * k, cutaway.tween(0.4))
+    const met = sc.el('circle', { class: 'tk-pip-met', r: PIPS.r }, lifted)
+    cutaway.fade(sc, 4, 2.86 + 0.07 * k, met, cutaway.tween(0.4))
     cutaway.cue(sc, 4, 2.86 + 0.07 * k, cutaway.hop(0.5), q => {
       lifted.style.transform = `translateY(${(-10 * q).toFixed(1)}px)`
     })
@@ -199,17 +220,13 @@ function pips(sc: Scene): void {
   const right = PIPS.x + (PIPS.met - 1) * PIPS.dx + PIPS.r
   const y = PIPS.y - 34
   const bar = sc.g()
-  sc.el('path', { class: 'tk-bar tk-stroke-z', d: `M${left + cutaway.HEAD.length * 0.7} ${y}H${right - cutaway.HEAD.length * 0.7}` }, bar)
-  sc.el('path', { class: 'tk-fill-z', d: cutaway.barb(left, y, cutaway.HEAD.length) + cutaway.barb(right, y, -cutaway.HEAD.length) }, bar)
-  sc.el(
-    'path',
-    {
-      class: 'tk-dim tk-dim-tick tk-stroke-z',
-      d: `M${left} ${y - cutaway.HEAD.tick}V${y + cutaway.HEAD.tick}M${right} ${y - cutaway.HEAD.tick}V${y + cutaway.HEAD.tick}`
-    },
-    bar
-  )
-  cutaway.fade(sc, bar, 4, 3.46, cutaway.tween(0.5))
+  const { length, tick } = cutaway.HEAD
+  const across = `M${left + length * 0.7} ${y}H${right - length * 0.7}`
+  const ends = `M${left} ${y - tick}V${y + tick}M${right} ${y - tick}V${y + tick}`
+  sc.el('path', { class: 'tk-bar tk-stroke-z', d: across }, bar)
+  sc.el('path', { class: 'tk-fill-z', d: cutaway.barb(left, y, length) + cutaway.barb(right, y, -length) }, bar)
+  sc.el('path', { class: 'tk-dim tk-dim-tick tk-stroke-z', d: ends }, bar)
+  cutaway.fade(sc, 4, 3.46, bar, cutaway.tween(0.5))
 }
 
 /**

@@ -20,7 +20,12 @@ const HEADER = 62
  * The window's two cameras, close on the pier and wide over the coast, and
  * when the pull back from one to the other starts in the third beat.
  */
-const CAMERA = { close: { k: 2.4, x: 4, y: 6 }, from: -0.5, length: 2.6, wide: { k: 0.7, x: 30, y: -50 } } as const
+const CAMERA = {
+  close: { k: 2.4, x: 4, y: 6 },
+  from: -0.5,
+  length: 2.6,
+  wide: { k: 0.7, x: 30, y: -50 }
+} as const
 /**
  * When the window folds into the card in the last beat, and how long it takes.
  */
@@ -29,7 +34,9 @@ const FOLD = { at: 1.86, length: 0.9 } as const
  * The shore the window looks down on, and the island off it, as paths.
  */
 const SHORE =
-  'M-2400 -1200L-90 -1200C-70 -900 -160 -760 -110 -600C-70 -470 -150 -330 -90 -220C-60 -150 -60 -80 -48 -50L-48 50C-70 130 -200 170 -230 260C-260 360 -160 460 -200 600C-230 760 -120 900 -150 1200L-2400 1200Z'
+  'M-2400 -1200L-90 -1200C-70 -900 -160 -760 -110 -600C-70 -470 -150 -330 -90 -220' +
+  'C-60 -150 -60 -80 -48 -50L-48 50C-70 130 -200 170 -230 260C-260 360 -160 460 -200 600' +
+  'C-230 760 -120 900 -150 1200L-2400 1200Z'
 const ISLAND = 'M220 -420C280 -470 380 -450 400 -390C420 -330 330 -300 270 -320C210 -340 180 -380 220 -420Z'
 /**
  * The window's center, and the rotation of the satellite's track.
@@ -46,16 +53,20 @@ function waves(sc: Scene, slide: Element): void {
   let thick = ''
   for (let n = -26; n <= 26; n++) {
     let d = ''
-    for (let v = -1300; v <= 1300; v += 26)
-      d += `${d ? 'L' : 'M'}${(n * 64 + 7 * Math.sin(v / 55 + n * 1.7) + 3 * Math.sin(v / 19 + n)).toFixed(1)} ${v}`
+    for (let v = -1300; v <= 1300; v += 26) {
+      const x = n * 64 + 7 * Math.sin(v / 55 + n * 1.7) + 3 * Math.sin(v / 19 + n)
+      d += `${d ? 'L' : 'M'}${x.toFixed(1)} ${v}`
+    }
     if (n % 3) thin += d
     else thick += d
   }
   sc.el('path', { class: 'tk-crest', d: thin }, slide)
   sc.el('path', { class: 'tk-crest tk-crest-thick', d: thick }, slide)
   let flecks = ''
-  for (let i = 0; i < 70; i++)
-    flecks += `M${(-1200 + random() * 2400).toFixed(0)} ${(-1200 + random() * 2400).toFixed(0)}v${(6 + random() * 8).toFixed(0)}`
+  for (let i = 0; i < 70; i++) {
+    const [x, y] = [-1200 + random() * 2400, -1200 + random() * 2400]
+    flecks += `M${x.toFixed(0)} ${y.toFixed(0)}v${(6 + random() * 8).toFixed(0)}`
+  }
   sc.el('path', { class: 'tk-fleck', d: flecks }, slide)
 }
 
@@ -85,13 +96,15 @@ function swaths(sc: Scene, world: Element): SVGElement {
   }
   sc.el('path', { class: 'tk-cells', d: cells }, swept)
   sc.el('path', { class: 'tk-nadir', d: 'M-1700 -120H1700' }, swept)
-  const pixel = cutaway.centered(sc.el('rect', { class: 'tk-pixel', height: 40, width: 40, x: -20, y: -20 }, group))
+  const square = sc.el('rect', { class: 'tk-pixel', height: 40, width: 40, x: -20, y: -20 }, group)
+  const pixel = cutaway.centered(square)
   const lit = cutaway.spring(0.35, 0.7)
   sc.tick(s => {
     const t = cutaway.since(s, 3)
     const q = lit(t - 0.56)
     pixel.style.opacity = clamp(q).toFixed(3)
-    pixel.style.transform = `scale(${(lerp(1.8, 1, q) * (1 + 0.35 * cutaway.hop(0.7)(t - 5.28))).toFixed(3)})`
+    const swell = 1 + 0.35 * cutaway.hop(0.7)(t - 5.28)
+    pixel.style.transform = `scale(${(lerp(1.8, 1, q) * swell).toFixed(3)})`
   })
   return reveal
 }
@@ -146,14 +159,10 @@ function chrome(sc: Scene) {
   const box = sc.g()
   const frame = sc.el('rect', { class: 'tk-win-frame', height: WINDOW.h, rx: 10, width: w, x, y }, box)
   const band = sc.g({}, box)
-  sc.el(
-    'path',
-    {
-      class: 'tk-win-band',
-      d: `M${x} ${y + HEADER}V${y + 10}Q${x} ${y} ${x + 10} ${y}H${x + w - 10}Q${x + w} ${y} ${x + w} ${y + 10}V${y + HEADER}Z`
-    },
-    band
-  )
+  const cap =
+    `M${x} ${y + HEADER}V${y + 10}Q${x} ${y} ${x + 10} ${y}` +
+    `H${x + w - 10}Q${x + w} ${y} ${x + w} ${y + 10}V${y + HEADER}Z`
+  sc.el('path', { class: 'tk-win-band', d: cap }, band)
   sc.el('path', { class: 'tk-win-rule', d: `M${x} ${y + HEADER}H${x + w}` }, band)
   titles(sc, band)
   const edge = sc.el('rect', { class: 'tk-win-edge', height: WINDOW.h, rx: 10, width: w, x, y }, box)
@@ -256,7 +265,8 @@ export function card(sc: Scene): void {
   const x = WINDOW.x
   const y = CARD.y
   const { dim, sensor } = cutaway.G
-  const band = sc.el('rect', { class: 'tk-band-z', height: 24, rx: 4, width: 40, x: dim.z - 20, y: sensor.y - 12 })
+  const at = { x: dim.z - 20, y: sensor.y - 12 }
+  const band = sc.el('rect', { class: 'tk-band-z', height: 24, rx: 4, width: 40, ...at })
   cutaway.centered(band)
   const framing = cutaway.spring(0.3, 0.52)
   sc.tick(s => {

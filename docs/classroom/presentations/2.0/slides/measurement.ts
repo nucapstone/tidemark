@@ -29,11 +29,8 @@ const PASS = { crosses: 3.8, from: -80, sets: -0.2, to: 1700 } as const
  */
 function craftOf(sc: Scene): (s: Scene) => { shown: number; x: number } {
   const craft = sc.g()
-  const beam = sc.el(
-    'path',
-    { class: 'tk-beam', d: `M-6 16L6 16L40 ${cutaway.G.surf - cutaway.G.craft - 30}L-40 ${cutaway.G.surf - cutaway.G.craft - 30}Z` },
-    craft
-  )
+  const reach = cutaway.G.surf - cutaway.G.craft - 30
+  const beam = sc.el('path', { class: 'tk-beam', d: `M-6 16L6 16L40 ${reach}L-40 ${reach}Z` }, craft)
   site.craft(craft, 0.7)
   const speed = (cutaway.G.sensor.x - PASS.from) / (PASS.crosses - PASS.sets)
   return s => {
