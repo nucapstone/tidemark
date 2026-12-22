@@ -18,24 +18,24 @@ export interface View {
  * falls, by the beat it falls in.
  */
 export const MOMENTS = {
-  alt: [3, 6],
-  buoys: [1, 3.6],
+  alt: [3, 1.18],
+  buoys: [1, 4.66],
   bass: [1, 0],
-  checked: [0, 0.8],
-  coast: [2, 4],
-  fan: [2, 0.3],
-  gap: [4, 11],
-  hay: [1, 2.4],
-  jumps: [3, 11],
-  konst: [2, 9],
-  level: [4, 5],
-  low: [1, 6.5],
-  neu: [4, 3],
-  noaa: [2, 3],
+  checked: [0, 0.54],
+  coast: [2, 0.98],
+  fan: [2, 0],
+  gap: [4, 4.16],
+  hay: [1, 1.14],
+  jumps: [3, 2.48],
+  konst: [2, 6.58],
+  level: [4, 2.46],
+  low: [1, 3.1],
+  neu: [4, 2.14],
+  noaa: [2, 4.64],
   none: [4, 0],
-  ray: [3, 0.5],
-  scratch: [4, 8],
-  spread: [1, 9.5]
+  ray: [3, 0],
+  scratch: [4, 2.98],
+  spread: [1, 7.28]
 } as const
 export type Moment = keyof typeof MOMENTS
 
