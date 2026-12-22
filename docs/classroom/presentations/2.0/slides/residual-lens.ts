@@ -33,6 +33,7 @@ const RING = 5
  */
 export function glide(u: number): number {
   const at = clamp(u)
+  if (at === 0 || at === 1) return at
   let [low, high] = [0, 1]
   for (let step = 0; step < 24; step++) {
     const t = (low + high) / 2
@@ -48,7 +49,7 @@ export function glide(u: number): number {
  */
 const FALL = { from: 0.25, to: Math.max(1.65, SAID.thousands - 0.2) } as const
 const SWEEP = { from: SAID.thousands - 0.1, length: 1.8 } as const
-const CLOSE = { from: SAID.coastline + 0.7, length: 0.9 } as const
+const CLOSE = { from: SAID.coastline + 0.4, length: 1 } as const
 
 /**
  * What the lens's later beats ask of it: the strength of the shore's samples'
@@ -196,7 +197,7 @@ export function lens(sc: Scene) {
       rise(field.km, run(now, SAID.five - 0.2, 0.5), 8)
       rise(field.name, run(now, FALL.to, 0.5), 8)
       paintKey(key, now, [far, by, kept * (1 - 0.7 * flat)])
-      const outside = 1 - clamp(run(now, CLOSE.from, CLOSE.length, EASE.inOut))
+      const outside = 1 - clamp(run(now, CLOSE.from, CLOSE.length, glide))
       base.cover.setAttribute('opacity', (1 - outside).toFixed(2))
       base.clipped.setAttribute('clip-path', outside <= 0 ? `url(#${base.clipId})` : 'none')
       base.tilt.setAttribute(

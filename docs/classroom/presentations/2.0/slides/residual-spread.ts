@@ -130,10 +130,10 @@ function parts(sc: Scene, tape: Element) {
  */
 function paintParts(part: ReturnType<typeof parts>, now: number): void {
   const arrive = SAID.median
-  show(part.group, run(now, arrive - 0.7, 0.3) * (1 - run(now, SAID.ellipsoid - 1.3, 0.45)))
-  drawn(part.axis, run(now, arrive - 0.8, 0.6))
+  show(part.group, run(now, arrive - 0.95, 0.3) * (1 - run(now, SAID.ellipsoid - 1.3, 0.45)))
+  drawn(part.axis, run(now, arrive - 1.06, 0.6))
   part.bars.forEach(({ node }, index) => {
-    const risen = run(now, arrive - 0.5 + 0.018 * index, 0.6, EASE.out)
+    const risen = run(now, arrive - 0.57 + 0.018 * index, 0.6, EASE.out)
     scaled(node, 1, risen, 0, BASE)
     alpha(node, risen)
   })
