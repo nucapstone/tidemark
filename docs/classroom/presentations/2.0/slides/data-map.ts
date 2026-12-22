@@ -23,6 +23,13 @@ const PANEL: Box = [500, 160, 1100, 740]
 const CYCLE = { passes: 584, swath: 0.9 } as const
 
 /**
+ * How far the map tips back in degrees under the passes, its perspective in
+ * stage units, and the seconds it takes to level, starting `early` seconds
+ * before the last pass has landed.
+ */
+const TILT = { angle: 50, distance: 1400, early: 0.3, level: 1.6 } as const
+
+/**
  * One live gauge as the map and the column draw it.
  */
 export interface Mark {
@@ -258,11 +265,66 @@ const ringsOf = (sc: Scene, marks: readonly Mark[], parent: Element): SVGCircleE
 
 function passesOf(sc: Scene, ch: site.Plated, from: number, numbers: readonly number[], to: number) {
   return numbers.map(number => {
-    const group = sc.g({ opacity: '0' }, ch.world)
+    const id = sc.id(`grow${number}`)
+    const group = sc.g({ 'clip-path': `url(#${id})`, opacity: '0' }, ch.world)
     for (const outline of site.SWATH_OF.get(number)!)
       sc.el('path', { class: 'tk-dt-swath', d: polygon(outline.map(ch.degrees)) }, group)
-    return { group, number, start: from + ((to - from) * (number - 1)) / CYCLE.passes }
+    return { group, grow: growth(ch, id, number), number, start: from + ((to - from) * (number - 1)) / CYCLE.passes }
   })
+}
+
+/**
+ * Clips a pass's swaths to the share of its track already flown, through a rect
+ * laid along the track whose far edge follows the craft.
+ */
+function growth(ch: site.Plated, id: string, number: number): (share: number) => void {
+  const [[ax, ay], [bx, by]] = site.endsOf(ch, number)
+  const length = Math.hypot(bx - ax, by - ay)
+  const reach = 2000
+  const turn = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI
+  ch.defs.insertAdjacentHTML(
+    'beforeend',
+    `<clipPath id="${id}"><rect x="${-reach}" y="${-reach}" height="${2 * reach}" width="0" transform="translate(${fx(ax)} ${fx(ay)}) rotate(${fx(turn)})"/></clipPath>`
+  )
+  const rect = ch.defs.lastElementChild!.firstElementChild!
+  return share => rect.setAttribute('width', fx(share < 1 ? reach + share * length : 2 * reach + length))
+}
+
+/**
+ * Tips the map back about (`x`, `y`) by `angle` degrees. An SVG group takes no
+ * 3D transform, so the tipped map moves to a drawing of its own behind the
+ * slide's, and moves back once level.
+ */
+function tilter(sc: Scene, group: SVGGElement, x: number, y: number): (angle: number) => void {
+  const host = sc.svg.parentElement!
+  const sheet = document.createElement('div')
+  const view = sc.svg.cloneNode(false) as SVGSVGElement
+  view.removeAttribute('aria-label')
+  view.removeAttribute('role')
+  view.setAttribute('aria-hidden', 'true')
+  Object.assign(view.style, { height: '100%', width: '100%' })
+  Object.assign(sheet.style, {
+    inset: '0',
+    pointerEvents: 'none',
+    position: 'absolute',
+    transformOrigin: `${fx(x / 16)}% ${fx(y / 9)}%`,
+    zIndex: '-1'
+  })
+  sheet.append(view)
+  sc.svg.after(sheet)
+  host.setAttribute('style', `${host.getAttribute('style') ?? ''};isolation:isolate`)
+  const slot = sc.g()
+  group.before(slot)
+  return angle => {
+    const tipped = angle > 0.01
+    if (tipped !== (group.parentNode === view)) {
+      if (tipped) view.append(group)
+      else slot.after(group)
+    }
+    sheet.style.transform = tipped
+      ? `perspective(${fx((TILT.distance * sheet.clientWidth) / 1600)}px) rotateX(${angle.toFixed(3)}deg)`
+      : ''
+  }
 }
 
 /**
@@ -280,7 +342,9 @@ export function map(sc: Scene, from: number, to: number) {
     const [x, y] = ch.P(gauge)
     const { gap, node } = dot(sc, gauge, ch.top, x, y)
     const landed = Math.min(
-      ...passes.filter(pass => gauge.numbers.includes(pass.number)).map(pass => pass.start + CYCLE.swath / 2)
+      ...passes
+        .filter(pass => gauge.numbers.includes(pass.number))
+        .map(pass => pass.start + CYCLE.swath * Math.min(1, Math.max(0, site.along(ch, pass.number, gauge))))
     )
     return { at: gap ? SAID.kennebec : landed, gap, gauge, node, x, y }
   })
@@ -290,6 +354,7 @@ export function map(sc: Scene, from: number, to: number) {
   const veil = veilOf(sc, ch, land, marks)
   const craft = site.craft(ch.top, 0.5)
   const tracks = passes.map(pass => site.endsOf(ch, pass.number))
+  const tilt = tilter(sc, ch.group, ...ch.P({ latitude: 44.4, longitude: -68.9 }))
   return {
     capsule,
     ch,
@@ -297,10 +362,13 @@ export function map(sc: Scene, from: number, to: number) {
     marks,
     paint(now: number): void {
       veil()
+      const level = run(now, to + CYCLE.swath - TILT.early, TILT.level, EASE.inOut)
+      tilt(now > from - 1.5 ? TILT.angle * (1 - level) : 0)
       let flying = -1
       passes.forEach((pass, index) => {
         const share = run(now, pass.start, CYCLE.swath, EASE.inOut)
-        pass.group.setAttribute('opacity', fx(share))
+        pass.group.setAttribute('opacity', share > 0 ? '1' : '0')
+        pass.grow(share)
         if (share > 0 && share < 1) flying = index
       })
       marks.forEach((mark, index) => {

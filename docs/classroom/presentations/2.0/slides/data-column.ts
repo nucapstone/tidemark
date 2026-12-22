@@ -102,7 +102,7 @@ function sources(sc: Scene, marks: readonly Mark[], parent: Element) {
       ),
       width: widthOf(title) || name.length * 17
     })
-    dots.push(...rowOf(sc, list, group, y))
+    dots.push(...rowOf(sc, list, parent, y))
     y += 64 + 32 * Math.ceil(list.length / 12)
   }
   const key = [1, 2, 3, 4].map((passes, index) => {
