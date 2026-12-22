@@ -3,7 +3,7 @@
  * down in the order SWOT flies them, the ground no pass covers darkened, and
  * each live gauge sized by its passes a cycle, the Kennebec's in solid ink.
  */
-import { type Box, polygon } from '@tidemark/kit/drawing'
+import { type Box, clamp, lerp, polygon } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import { ACTIVE, type Gauge, IN_GAP } from '../../stage/gauges.ts'
@@ -12,7 +12,7 @@ import { bearing } from '../../stage/svg.ts'
 import { SAID } from './data-said.ts'
 import { TILT, tilter } from './data-tilt.ts'
 import { veilOf } from './data-veil.ts'
-import { fx, ping, show } from './motion.ts'
+import { fx, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
 /**
@@ -204,8 +204,30 @@ function marksOf(sc: Scene, ch: site.Plated, passes: ReturnType<typeof passesOf>
 const ringsOf = (sc: Scene, marks: readonly Mark[], parent: Element): SVGCircleElement[][] =>
   marks.map(mark => {
     const r = radius(mark.gauge.numbers.length) + 4
-    return [0, 1].map(() => sc.el('circle', { class: 'tk-dt-ping', cx: mark.x, cy: mark.y, opacity: 0, r }, parent))
+    const cls = `tk-dt-ping tk-dt-${mark.gauge.network}`
+    return [0, 1].map(() => sc.el('circle', { class: cls, cx: mark.x, cy: mark.y, opacity: 0, r }, parent))
   })
+
+/**
+ * One ring at `at` seconds into it: it opens from nothing to `peak` and fades,
+ * growing through the three multiples of `r` in `scales`, its stroke with it.
+ */
+function ripple(
+  ring   : SVGElement,
+  at     : number,
+  r      : number,
+  peak   : number,
+  scales : readonly [number, number, number],
+  length : number
+): void {
+  const q = clamp(at / length)
+  const opening = q < 0.5
+  const u = 1 - (1 - (opening ? 2 * q : 2 * q - 1)) ** 1.5
+  const scale = opening ? lerp(scales[0], scales[1], u) : lerp(scales[1], scales[2], u)
+  ring.setAttribute('r', fx(r * scale))
+  ring.setAttribute('opacity', fx(peak * (opening ? u : 1 - u)))
+  ring.style.strokeWidth = `${fx(2.5 * scale)}px`
+}
 
 function passesOf(sc: Scene, ch: site.Plated, from: number, numbers: readonly number[], to: number) {
   return numbers.map(number => {
@@ -274,8 +296,8 @@ export function map(sc: Scene, from: number, to: number) {
       marks.forEach((mark, index) => {
         pop(mark.node, mark.x, mark.y, run(now, mark.at, 0.5, EASE.spring))
         const r = radius(mark.gauge.numbers.length) + 4
-        ping(rings[index]![0]!, now - NAMED[mark.gauge.network], r, r * 2.6, 1.1)
-        ping(rings[index]![1]!, now - SAID.fresh - 0.04 * (index % 9), r, r * 2.2, 1)
+        ripple(rings[index]![0]!, now - NAMED[mark.gauge.network] - 0.06, r, 0.9, [1, 1.5, 2.6], 1.1)
+        ripple(rings[index]![1]!, now - SAID.fresh - 0.04 * (index % 9), r, 0.7, [1, 1.4, 2.2], 1)
       })
       show(shade, run(now, to + CYCLE.swath - 0.2, 0.9))
       show(capsule, run(now, SAID.gap - 0.2, 0.6))

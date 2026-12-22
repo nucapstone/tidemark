@@ -75,7 +75,7 @@
 
   & .tk-dt-ping {
     fill         : none;
-    stroke       : var(--tk-toronto);
+    stroke       : var(--dt-hue, var(--tk-toronto));
     stroke-width : 2.5;
   }
 
