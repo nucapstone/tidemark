@@ -14,6 +14,15 @@ import * as network from '../slides/next-data.ts'
 import { LENS } from '../slides/residual-lens.ts'
 import * as frame from './frame.ts'
 
+/**
+ * Where the camera over slide 6 looks, in the slide's units, at each share of
+ * its way to Bar Harbor, where it ends.
+ */
+const LOOKS = [
+  [0, 488, 456],
+  [0.392, 573, 496],
+  [0.695, 779, 475]
+] as const
 const MARKS = [731, 838, 935, 1023, 1101, 1172, 1236, 1293, 1345, 1391]
 const STEPS = [136, 406, 646, 882, 1126, 1626]
 
@@ -37,6 +46,18 @@ function direction(points: Point[]) {
   const xx = bins.reduce((sum, [x]) => sum + (x - mx) ** 2, 0)
   const xy = bins.reduce((sum, [x, y]) => sum + (x - mx) * (y - my), 0)
   return { mx, my, slope: xy / xx }
+}
+
+/**
+ * The point the camera looks at `u` of its way through `LOOKS` to `end`.
+ */
+function look(end: Point, u: number): Point {
+  const looks = [...LOOKS, [1, ...end] as const]
+  const i = Math.max(1, looks.findIndex(([at]) => at >= u))
+  const [from, x0, y0] = looks[i - 1]!
+  const [to, x1, y1] = looks[i]!
+  const f = (u - from) / (to - from)
+  return [lerp(x0, x1, f), lerp(y0, y1, f)]
 }
 
 /**
@@ -122,8 +143,9 @@ export function coast({ layer, to }: Reading): frame.Moment {
 }
 
 /**
- * The slide draws gauges in catalog order. The camera follows them west to
- * east, stopping at the Bar Harbor anchor in the middle of the lens.
+ * The slide draws gauges in catalog order. Rings mark them west to east as the
+ * camera closes on the Bar Harbor anchor in the middle of the lens, while the
+ * slide's head stays where it stands and fades.
  */
 export function trail({ from, layer, outgoing }: Reading): frame.Moment {
   const dots = [...from.querySelectorAll('.tk-dt-dot')].slice(0, ACTIVE.length)
@@ -137,20 +159,26 @@ export function trail({ from, layer, outgoing }: Reading): frame.Moment {
     mark: node('circle', { fill: 'none', stroke: frame.BLUE, 'stroke-width': 3 }, layer),
     site: sites[Math.round((i * (sites.length - 1)) / (STEPS.length - 1))]!
   }))
-  const pan = geometry.spline(
-    chosen.map(({ site }) => [site.cx, site.cy]),
-    512
-  )
+  const { cx, cy } = chosen.at(-1)!.site
+  const head = [
+    from.querySelector('.tk-title')!.parentNode as SVGGElement,
+    from.querySelector<SVGTextElement>('text.tk-end.tk-halo')!
+  ]
   return (ms, next, last) => {
     const u = rest(clamp((ms - 44) / 1936))
-    const zoom = 6 ** (u ** 1.6)
-    const [x, y] = pan[Math.round(u * (pan.length - 1))]!
+    const zoom = 7 ** (u ** 1.6)
+    const [x, y] = look([cx, cy], u)
     const dx = lerp(x, LENS.cx, u) - x * zoom
     const dy = lerp(y, LENS.cy, u) - y * zoom
     const radius = frame.move(ms, 700, 1900) * 100
     last.style.transformOrigin = '0 0'
     last.style.transform = `translate(${svg.across(dx)}, ${svg.down(dy)}) scale(${zoom})`
     last.style.opacity = svg.opacityOf(1 - frame.move(ms, 1000, 2100))
+    const still = `matrix(${1 / zoom} 0 0 ${1 / zoom} ${fx(-dx / zoom)} ${fx(-dy / zoom)})`
+    for (const mark of head) {
+      mark.setAttribute('transform', still)
+      mark.style.opacity = svg.opacityOf(1 - frame.move(ms, 500, 1000))
+    }
     next.style.opacity = svg.opacityOf(frame.move(ms, 450, 1050))
     next.style.maskImage =
       `radial-gradient(circle at ${frame.origin(LENS.cx, LENS.cy)}, ` +
