@@ -6,7 +6,7 @@
 import { cubicInOut, cubicOut, lerp, node, smoothstep } from '@tidemark/kit/drawing'
 
 import { H, W } from '../../stage/schemas.ts'
-import { opacityOf } from '../../stage/svg.ts'
+import { opacityOf, uid } from '../../stage/svg.ts'
 import { FAR, HIT, carried, front } from './carried.ts'
 import { type Drawing, share, timed } from './clock.ts'
 
@@ -14,6 +14,17 @@ const X = W / 2
 const Y = H / 2
 const BLUE = 'light-dark(var(--tm-toronto),var(--tm-toronto-pale))'
 const WHITE = 'var(--tm-ground-lift)'
+/**
+ * The water thins and pales from the impact out to the far corners, letting
+ * the end card show through it before it draws back.
+ */
+const DEPTH = [
+  [0, 'var(--tm-toronto)', 'var(--tm-toronto-deep)', 0.95],
+  [0.55, 'var(--tm-toronto-mid)', 'var(--tm-toronto-deep)', 0.9],
+  [1, 'var(--tm-toronto-pale)', 'var(--tm-toronto)', 0.86]
+] as const
+const SURF = 'color-mix(in srgb,var(--tm-toronto-pale) 52%,white)'
+const SPUME = 'color-mix(in srgb,var(--tm-toronto-pale) 26%,white)'
 
 /**
  * The name and the address sit under the water. The closing chord sounds
@@ -31,7 +42,7 @@ function endCard(layer: SVGGElement): (ms: number) => void {
     card
   )
   node('tspan', { text: 'Tide' }, name)
-  node('tspan', { fill: BLUE, text: 'm' }, name)
+  node('tspan', { fill: 'light-dark(var(--tm-toronto),var(--tm-toronto-mid))', text: 'm' }, name)
   node('tspan', { text: 'ark' }, name)
   node(
     'text',
@@ -61,13 +72,14 @@ function endCard(layer: SVGGElement): (ms: number) => void {
  */
 function splash(layer: SVGGElement): (ms: number) => void {
   const drop = node('ellipse', { cx: X, fill: BLUE, rx: 9, ry: 15 }, layer)
-  const crown = node('g', { stroke: WHITE, 'stroke-linecap': 'round', 'stroke-opacity': 0.9 }, layer)
+  const crown = node('g', { style: `stroke:light-dark(${WHITE},${SPUME})`, 'stroke-linecap': 'round', 'stroke-opacity': 0.9 }, layer)
   const spray = Array.from({ length: 22 }, (_, k) => {
     const a = -Math.PI * (0.06 + (0.88 * k) / 21)
     const up = -Math.sin(a)
     const f = k % 2 ? 0.72 : 1
     return {
-      line: node('line', { 'stroke-width': (2 + 3 * up) * f }, crown),
+      line: node('line', {}, crown),
+      width: (2 + 3 * up) * f,
       vx: 420 * Math.cos(a) * f,
       vy: -(360 + 520 * up) * f
     }
@@ -80,7 +92,8 @@ function splash(layer: SVGGElement): (ms: number) => void {
     crown.style.display = t >= 0 && t < 0.85 ? '' : 'none'
     if (crown.style.display) return
     crown.style.opacity = opacityOf((1 - t / 0.85) ** 1.5)
-    for (const { line, vx, vy } of spray) {
+    for (const { line, vx, vy, width } of spray) {
+      line.setAttribute('stroke-width', String(width * (1 - (0.5 * t) / 0.85)))
       line.setAttribute('x1', String(X + vx * u))
       line.setAttribute('x2', String(X + vx * t))
       line.setAttribute('y1', String(Y + vy * u + 1100 * u * u))
@@ -104,34 +117,59 @@ function ring(r: number, ms: number, depth: number): string {
 }
 
 /**
+ * The radial wash the water is filled with.
+ */
+function wash(sea: SVGGElement): string {
+  const id = uid('tk-drop-water')
+  const gradient = node('radialGradient', { cx: X, cy: Y, gradientUnits: 'userSpaceOnUse', id, r: FAR }, sea)
+  for (const [offset, light, dark, alpha] of DEPTH) {
+    const style = `stop-color:light-dark(${light},${dark});stop-opacity:${alpha}`
+    node('stop', { offset, style }, gradient)
+  }
+  return `url(#${id})`
+}
+
+/**
  * The water between the first crest and the drying edge, followed by
  * the three smaller rings at the other notes.
  */
 function rings(layer: SVGGElement): (ms: number) => void {
   const sea = node('g', {}, layer)
-  const pool = node('path', { fill: BLUE, 'fill-rule': 'evenodd' }, sea)
-  const crest = node('path', { fill: 'none', stroke: WHITE }, sea)
-  const lace = node('path', { fill: 'none', stroke: WHITE, 'stroke-dasharray': '2 9' }, sea)
+  const pool = node('path', { fill: wash(sea), 'fill-rule': 'evenodd' }, sea)
+  const line = (stroke: string, parent: Element = sea, style = '') =>
+    node('path', { fill: 'none', style: `stroke:${stroke};stroke-linejoin:round;${style}` }, parent)
+  const foam = line(`light-dark(${WHITE},${SURF})`, sea, 'stroke-opacity:.26')
+  const crest = line(`light-dark(${WHITE},${SPUME})`, sea, 'stroke-linecap:round')
+  const lace = line(
+    'light-dark(var(--tm-ground),var(--tm-toronto-pale))',
+    sea,
+    'stroke-width:3;stroke-dasharray:2 9;stroke-linecap:round'
+  )
   const little = [800, 1080, 1360].map(at => ({
     at,
-    lip: node('path', { fill: 'none', stroke: WHITE, 'stroke-width': 2.5 }, sea),
-    base: node('path', { fill: 'none', stroke: 'var(--tm-toronto-deep)', 'stroke-width': 2.5 }, sea)
+    base: line('light-dark(var(--tm-toronto-deep),var(--tm-toronto-night))', sea, 'stroke-width:2.5'),
+    lip: line(`light-dark(${WHITE},${SURF})`, sea, 'stroke-width:2.5')
   }))
   return ms => {
     sea.style.display = ms < HIT || ms >= 3600 ? 'none' : ''
     if (sea.style.display) return
-    const edge = ring(front(ms), ms, 10 * (1 - share(ms, 1900, 3600)))
+    const r = front(ms)
+    const edge = ring(r, ms, 10 * (1 - share(ms, 1900, 3600)))
     const dry = ring(FAR * cubicInOut(share(ms, 2300, 3600)), ms, 7)
+    const running = 1 - share(ms, HIT, 1900)
     pool.setAttribute('d', edge + dry)
-    crest.setAttribute('d', edge)
-    crest.setAttribute('stroke-width', String(3 + 11 * (1 - share(ms, HIT, 1900))))
+    crest.setAttribute('d', r < FAR - 1 ? edge : '')
+    crest.setAttribute('stroke-width', String(3 + 11 * running))
+    foam.setAttribute('d', r < FAR - 1 ? edge : '')
+    foam.setAttribute('stroke-width', String(8 + 20 * running))
     lace.setAttribute('d', dry)
-    for (const { at, lip, base } of little) {
+    lace.style.opacity = opacityOf(smoothstep(share(ms, 2300, 2550)) * (1 - smoothstep(share(ms, 3200, 3600))))
+    for (const { at, base, lip } of little) {
       const u = share(ms, at, at + 1300)
-      const r = FAR * cubicOut(u) * 0.92
+      const reach = FAR * cubicOut(u) * 0.92
       const f = smoothstep(u / 0.05) * (1 - u) ** 1.4
-      lip.setAttribute('d', ring(r, ms, 4))
-      base.setAttribute('d', ring(r - 7, ms, 4))
+      lip.setAttribute('d', ring(reach, ms, 4))
+      base.setAttribute('d', ring(reach - 7, ms, 4))
       lip.style.opacity = opacityOf(0.7 * f)
       base.style.opacity = opacityOf(0.35 * f)
     }

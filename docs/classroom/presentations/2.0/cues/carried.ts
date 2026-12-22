@@ -12,6 +12,7 @@ import { share } from './clock.ts'
 export const HIT = 520
 export const FAR = Math.hypot(W / 2, H / 2) + 60
 const JOIN = 36
+const LINE = 40
 
 /**
  * The front reaches the far corners at 1.9 seconds.
@@ -22,6 +23,7 @@ interface Piece {
   at: number
   d: number
   el: SVGGElement
+  glyph?: true
   next?: Piece
   push: number
   ux: number
@@ -62,8 +64,22 @@ function copyOf(part: SVGElement): SVGElement {
 }
 
 /**
- * The letters keep the colors and weights of their own spans. The letter
- * just ahead on either side of the impact limits how far each can move.
+ * The letters farthest out first, each holding the nearest letter ahead of it
+ * on its line out from the impact, which limits how far it can move.
+ */
+export function ordered<P extends { d: number, next?: P, ux: number, uy: number, x: number, y: number }>(
+  unordered: readonly P[]
+): P[] {
+  const out = unordered.toSorted((a, b) => b.d - a.d)
+  for (const [i, p] of out.entries()) {
+    const next = out.slice(0, i).findLast(q => q.d > p.d && Math.abs((q.x - p.x) * p.uy - (q.y - p.y) * p.ux) < LINE)
+    if (next) p.next = next
+  }
+  return out
+}
+
+/**
+ * The letters keep the colors and weights of their own spans.
  */
 function letters(text: SVGTextElement, svg: SVGSVGElement, group: SVGGElement): Piece[] {
   const matrix = matrixOf(text, svg)
@@ -95,13 +111,8 @@ function letters(text: SVGTextElement, svg: SVGSVGElement, group: SVGGElement): 
       ])
         body.style.setProperty(key, look.getPropertyValue(key))
       body.style.textAnchor = 'start'
-      line.push(piece(wrap, mid.x, mid.y))
+      line.push({ ...piece(wrap, mid.x, mid.y), glyph: true })
     }
-  }
-  line.sort((a, b) => b.d - a.d)
-  for (const [i, p] of line.entries()) {
-    const next = line.slice(0, i).findLast(q => q.ux * p.ux > 0 && Math.abs(q.y - p.y) < 40)
-    if (next) p.next = next
   }
   return line
 }
@@ -155,6 +166,7 @@ function partsOf(svg: SVGSVGElement, sheet: SVGGElement, pieces: SVGGElement): P
 /** The front moves each mark radially from its place on the held slide. */
 export function carried(svg: SVGSVGElement, sheet: SVGGElement, pieces: SVGGElement): (ms: number) => void {
   const parts = partsOf(svg, sheet, pieces)
+  const glyphs = ordered(parts.filter(p => p.glyph))
   return ms => {
     sheet.setAttribute(
       'transform',
@@ -165,10 +177,13 @@ export function carried(svg: SVGSVGElement, sheet: SVGGElement, pieces: SVGGElem
     for (const p of parts) {
       const t = Math.max(0, ms - p.at) / 1000
       p.push = 0.4 * lifted(r - p.d) + (300 * t * t) / (1 + t)
-      if (p.next) {
-        const slack = 0.1 * (p.next.d - p.d)
-        p.push -= lifted(p.push - p.next.push - slack, Math.min(12, slack))
-      }
+    }
+    for (const p of glyphs) {
+      if (!p.next) continue
+      const slack = 0.1 * (p.next.d - p.d)
+      p.push -= lifted(p.push - p.next.push - slack, Math.min(12, slack))
+    }
+    for (const p of parts) {
       const k = p.push
       const gone = Math.max(smoothstep(share(k, 30, 300)), smoothstep(share(ms - p.at, 400, 1300)))
       p.el.style.display = gone >= 1 ? 'none' : ''
