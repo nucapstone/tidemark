@@ -44,6 +44,11 @@ export type Moment = keyof typeof MOMENTS
  * on.
  */
 export const TURN = 2.2
+/**
+ * The seconds each turn of the globe is shortened by, one per turn, so it lands
+ * that much sooner after its beat begins.
+ */
+export const LEADS = [0.6, 0.4, 0.3, 0.1] as const
 export const VIEWS: readonly View[] = [
   { lat: 18, lon: -20, z: 1 },
   { lat: -39, lon: 146.2, z: 3 },

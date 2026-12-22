@@ -4,7 +4,7 @@ import type { Scene } from '../../beats/scene.ts'
 import { fx, prog, rest } from './motion.ts'
 import type { Frame, Orb } from './orb.ts'
 import { type Spot, sub, through, toView } from './sphere.ts'
-import { ALTITUDE, GLOBE, PASSES, TURN } from './studies.ts'
+import { ALTITUDE, GLOBE, LEADS, PASSES, TURN } from './studies.ts'
 
 /**
  * SWOT's parts, posed one by one, and the direction across its track that the
@@ -98,7 +98,8 @@ function placeCraft(orb: Orb, f: Frame, pass: Pass, above: Above, u: number, dra
   const look = toView(f.turned.lon, f.turned.lat)
   poseCraft(orb.craft, look(...sub(pass.node, u + 0.004)), look(...sub(pass.node, u)))
   const turning = [1, 2, 3, 4].reduce(
-    (share, beat) => share * rest(clamp(Math.max(1 - f.since[beat]! / 0.4, (f.since[beat]! - TURN) / 0.4))),
+    (share, beat) =>
+      share * rest(clamp(Math.max(1 - f.since[beat]! / 0.4, (f.since[beat]! - (TURN - LEADS[beat - 1]!)) / 0.4))),
     1
   )
   const clip = lerp(
@@ -119,7 +120,7 @@ function placeCraft(orb: Orb, f: Frame, pass: Pass, above: Above, u: number, dra
 function trailOrb(orb: Orb, f: Frame, view: number, pass: Pass, u: number, turning: number): void {
   let trail = ''
   if (view > 0) {
-    const landed = f.lapse(pass.when) - pass.after - f.since[view]! + TURN
+    const landed = f.lapse(pass.when) - pass.after - f.since[view]! + TURN - (LEADS[view - 1] ?? 0)
     const from = Math.max(u - 1, pass.u0 + pass.pace * landed)
     for (let v = from; v <= u; v += 0.01) {
       const [x, y, z] = f.P(...sub(pass.node, v))

@@ -11,7 +11,7 @@ import { type Glyph, glyph } from './glyph.ts'
 import { fx, ping, prog, rest } from './motion.ts'
 import { buildCraft } from './orbit.ts'
 import { type Projector, type Spot, coastline, globe, graticule } from './sphere.ts'
-import { FAN, FOCUS, GLOBE, HAY, MAINE, OPENS, RAY, TURN, VIEWS, type Moment, type View } from './studies.ts'
+import { FAN, FOCUS, GLOBE, HAY, LEADS, MAINE, OPENS, RAY, TURN, VIEWS, type Moment, type View } from './studies.ts'
 
 /**
  * One frame's reading of the slide: the seconds into each beat, the globe's
@@ -34,12 +34,6 @@ interface Marks {
   group: SVGGElement
   items: { at: Point; halo: SVGElement | null; part: SVGGElement }[]
 }
-
-/**
- * The seconds each turn of the globe is shortened by, one per turn, so it lands
- * that much sooner after its beat begins.
- */
-const LEADS = [0.6, 0.4, 0.3, 0.1]
 
 /**
  * Where a study's marks sit, each with a ring that pings where `ring` names
