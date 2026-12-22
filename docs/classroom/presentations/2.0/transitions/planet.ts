@@ -5,10 +5,10 @@
 import { type Live, assign, clamp, cubicOut, lerp, node, sineInOut } from '@tidemark/kit/drawing'
 import { bisectLeft, cumsum } from 'd3-array'
 
-import { H, SPOT, W } from '../../stage/schemas.ts'
-import { opacityOf, uid } from '../../stage/svg.ts'
+import { H, W } from '../../stage/schemas.ts'
+import { opacityOf } from '../../stage/svg.ts'
 import type { Boxed } from '../../transition/geometry.ts'
-import { away, type Reading } from '../../transition/take.ts'
+import { away, type Reading, unclipCorner } from '../../transition/take.ts'
 import { fx } from '../slides/motion.ts'
 import { openedGlobe, portland } from './earth.ts'
 import * as frame from './frame.ts'
@@ -101,30 +101,6 @@ function overhead(from: SVGSVGElement, outgoing: HTMLElement, plan: SVGGElement)
     )
   ]
   return { deck: deck!, shapes, water: water.mark }
-}
-
-/**
- * Clips `layer` round the speaker's portrait and stamp alone, in place of the
- * whole corner box, so the water and the globe run whole up to both.
- */
-function unclipCorner(defs: SVGDefsElement, layer: SVGGElement, veil: SVGSVGElement): void {
-  const corner = veil.parentElement!.querySelector('.tk-corner')
-  if (!corner) return layer.removeAttribute('clip-path')
-  const id = uid('badge')
-  const r = SPOT.r + 3.5
-  let cut = `M${SPOT.cx - r} ${SPOT.cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`
-  const stamp = corner.querySelector<SVGRectElement>('.tk-label rect')
-  if (stamp) {
-    const { height, width, x, y } = stamp.getBBox()
-    const k = Number(stamp.getAttribute('rx')) + 2.5
-    cut +=
-      `M${x - 2.5 + k} ${y - 2.5}h${width + 5 - 2 * k}a${k} ${k} 0 0 1 ${k} ${k}v${height + 5 - 2 * k}` +
-      `a${k} ${k} 0 0 1 ${-k} ${k}h${2 * k - width - 5}a${k} ${k} 0 0 1 ${-k} ${-k}v${2 * k - height - 5}` +
-      `a${k} ${k} 0 0 1 ${k} ${-k}Z`
-  }
-  const clip = node('clipPath', { clipPathUnits: 'userSpaceOnUse', id }, defs)
-  node('path', { 'clip-rule': 'evenodd', d: `M-80 -80H${W + 80}V${H + 80}H-80Z${cut}` }, clip)
-  layer.setAttribute('clip-path', `url(#${id})`)
 }
 
 /**

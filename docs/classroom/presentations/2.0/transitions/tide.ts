@@ -6,7 +6,7 @@ import { clamp, lerp, node } from '@tidemark/kit/drawing'
 
 import * as schemas from '../../stage/schemas.ts'
 import { opacityOf, ramp, uid } from '../../stage/svg.ts'
-import { away, type Reading } from '../../transition/take.ts'
+import { away, type Reading, unclipCorner } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
 import { LOCATOR, PLACES, SCENE } from '../slides/casebook-data.ts'
 import { fx } from '../slides/motion.ts'
@@ -454,6 +454,7 @@ export function staff(parts: Reading): Moment {
   const spread = spring(0.75, 200, 1300, 0.0075)
   const lean = 12 / Math.max(1e-6, ...Array.from({ length: 2400 }, (_, ms) => Math.abs(spread(ms)[1])))
   const toward = Math.sign(SCENE.left + SCENE.right - low.west - low.east) || 1
+  unclipCorner(parts.defs, layer, parts.veil)
   const shore = shored(layer)
   const body = node('g', { mask: shore.seen }, layer)
   const sea = node('path', {}, body)

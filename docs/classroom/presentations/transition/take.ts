@@ -2,7 +2,7 @@
  * A transition's take: what it reads of both slides the first time it draws,
  * a drawing for every moment, the parts it draws in the veil in their place,
  * and the fade it falls back to where a slide has changed past reading.
- * Nothing it draws moves through the speaker's corner.
+ * A take draws clear of the speaker's corner unless it unclips it.
  */
 import { cubicInOut, node } from '@tidemark/kit/drawing'
 
@@ -168,3 +168,28 @@ export const take = ({ build, ...declared }: Declared): Take => ({
     }
   }
 })
+
+/**
+ * Clips `layer` round the speaker's portrait and stamp alone, in place of the
+ * whole corner box, so a drawing runs whole up to both.
+ */
+export function unclipCorner(defs: SVGDefsElement, layer: SVGGElement, veil: SVGSVGElement): void {
+  const corner = veil.parentElement!.querySelector('.tk-corner')
+  if (!corner) return layer.removeAttribute('clip-path')
+  const { H, SPOT, W } = schemas
+  const id             = uid('badge')
+  const r              = SPOT.r + 3.5
+  let cut              = `M${SPOT.cx - r} ${SPOT.cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`
+  const stamp          = corner.querySelector<SVGRectElement>('.tk-label rect')
+  if (stamp) {
+    const { height, width, x, y } = stamp.getBBox()
+    const k                       = Number(stamp.getAttribute('rx')) + 2.5
+    cut +=
+      `M${x - 2.5 + k} ${y - 2.5}h${width + 5 - 2 * k}a${k} ${k} 0 0 1 ${k} ${k}v${height + 5 - 2 * k}` +
+      `a${k} ${k} 0 0 1 ${-k} ${k}h${2 * k - width - 5}a${k} ${k} 0 0 1 ${-k} ${-k}v${2 * k - height - 5}` +
+      `a${k} ${k} 0 0 1 ${k} ${-k}Z`
+  }
+  const clip = node('clipPath', { clipPathUnits: 'userSpaceOnUse', id }, defs)
+  node('path', { 'clip-rule': 'evenodd', d: `M-80 -80H${W + 80}V${H + 80}H-80Z${cut}` }, clip)
+  layer.setAttribute('clip-path', `url(#${id})`)
+}
