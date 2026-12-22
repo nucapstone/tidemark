@@ -4,7 +4,6 @@
  * on the stage, and the four steps the thread carries.
  */
 import * as gauges from '../../stage/gauges.ts'
-import { seeded } from '../../stage/random.ts'
 import { SAID } from './next-said.ts'
 
 export const COVERED = gauges.ACTIVE.filter(g => g.passes > 0).toSorted((a, b) => a.longitude - b.longitude)

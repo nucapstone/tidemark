@@ -14,6 +14,8 @@ import * as network from '../slides/next-data.ts'
 import { LENS } from '../slides/residual-lens.ts'
 import * as frame from './frame.ts'
 
+type Rail = (ms: number) => { cos: number; h: number; sin: number; x: number; y: number }
+
 /* Where the low chord of the move's sound starts. */
 const CHORD = 1795
 const MARKS = [731, 838, 935, 1023, 1101, 1172, 1236, 1293, 1345, 1391]
@@ -21,6 +23,7 @@ const RUN = 520
 const STEPS = [136, 406, 646, 882, 1126, 1626]
 const STRETCH = 700
 const SWING = 150
+const middle = (network.ROW.rail + BOX.right) / 2
 
 /**
  * The mean slope along the shore, with each of 32 columns of the frame
@@ -89,15 +92,20 @@ function crossing({ mx, my, slope }: ReturnType<typeof direction>) {
   const a = Math.atan(slope)
   const cos = Math.cos(a)
   const sin = Math.sin(a)
-  const reach = (at: number, step: number, size: number) =>
-    [-at / step, (size - at) / step].toSorted((p, q) => p - q)
   const across = reach(mx, cos, W)
   const down = reach(my, sin, H)
   const near = Math.max(across[0]!, down[0]!)
   const far = Math.min(across[1]!, down[1]!)
-  const middle = (near + far) / 2
-  return { a, h: (far - near) / 2, x: mx + cos * middle, y: my + sin * middle }
+  const center = (near + far) / 2
+  return { a, h: (far - near) / 2, x: mx + cos * center, y: my + sin * center }
 }
+
+/**
+ * The distances along a line, from `at` in steps of `step`, at which it meets
+ * the two edges of a frame `size` across.
+ */
+const reach = (at: number, size: number, step: number): number[] =>
+  [-at / step, (size - at) / step].toSorted((p, q) => p - q)
 
 /**
  * When a move from `start` must end to come within half a unit of its full
@@ -105,6 +113,118 @@ function crossing({ mx, my, slope }: ReturnType<typeof direction>) {
  */
 const settling = (span: number, start: number): number =>
   start + (CHORD - start) / (1 - Math.cbrt(0.5 / (4 * Math.max(span, 1))))
+
+/**
+ * Where a bead `offset` along the rail from its middle stands once its run
+ * from `start` is under way, and whether it has left.
+ */
+function beadAt(ms: number, offset: number, rail: Rail, start: number) {
+  const run = frame.move(ms, start, start + RUN)
+  const { cos, sin, x, y } = rail(ms)
+  const along = offset * (1 + 1.6 * run)
+  const bx = x + cos * along
+  const by = y + sin * along
+  return { gone: run >= 1 || bx < -10 || bx > W + 10 || by < -10 || by > H + 10, x: bx, y: by }
+}
+
+/**
+ * Each hub ring of slide 12 as a bead that shrinks and runs off along the
+ * straight rail, the outermost first, each leaving on its own mark.
+ */
+function beading(ink: string, layer: Element, rail: Rail, rings: Element[]): (ms: number) => void {
+  const beads = rings
+    .filter(ring => ring.hasAttribute('stroke'))
+    .map(ring => ({ offset: Number(ring.getAttribute('cx')) - middle, stroke: getComputedStyle(ring).stroke }))
+    .toSorted((a, b) => Math.abs(b.offset) - Math.abs(a.offset))
+    .map(({ offset, stroke }, i) => {
+      /* Halve toward the start that carries this bead off the rail on its mark. */
+      const mark = MARKS[i]!
+      let low = mark - RUN
+      let start: number = mark
+      for (let step = 0; step < 12; step++) {
+        const between = (low + start) / 2
+        if (beadAt(mark, offset, rail, between).gone) low = between
+        else start = between
+      }
+      return { ball: node('circle', { stroke }, layer), offset, start }
+    })
+  return ms => {
+    const shrink = frame.move(ms, SWING, SWING + 700)
+    for (const { ball, offset, start } of beads) {
+      const bead = beadAt(ms, offset, rail, start)
+      frame.dot(ball, bead.x, bead.y, lerp(20, 3, shrink))
+      ball.style.fill = shrink > 0.5 ? ink : frame.PAPER
+      ball.style.strokeWidth = `${fx(lerp(2, 0, shrink))}px`
+      ball.style.display = bead.gone ? 'none' : ''
+    }
+  }
+}
+
+/**
+ * Where slide 12's rail lies at each moment as it swings from level to the
+ * stretch of the coast's line.
+ */
+function swinging(end: ReturnType<typeof crossing>): Rail {
+  const { RAIL, ROW } = network
+  const swung = settling(Math.hypot(end.x - middle, end.y - RAIL) + end.h * Math.abs(end.a), SWING)
+  return ms => {
+    const s = frame.move(ms, SWING, swung)
+    const a = end.a * s
+    return {
+      cos: Math.cos(a),
+      h: lerp((BOX.right - ROW.rail) / 2, end.h + 40, frame.move(ms, STRETCH, CHORD)),
+      sin: Math.sin(a),
+      x: lerp(middle, end.x, s),
+      y: lerp(RAIL, end.y, s)
+    }
+  }
+}
+
+/**
+ * The rail's own line, turning from the `pen` of slide 12 to the `ink` of the
+ * shore as it bends into the closing chart's coast.
+ */
+function tracing(
+  end: ReturnType<typeof crossing>,
+  ink: string,
+  layer: Element,
+  pen: string,
+  points: Point[],
+  rail: Rail
+): (ms: number) => void {
+  const bent = settling(
+    Math.max(...points.map(([x, y]) => Math.abs((x - end.x) * Math.sin(end.a) - (y - end.y) * Math.cos(end.a)))),
+    STRETCH
+  )
+  const trace = node('polyline', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, layer)
+  const vertices = svg.pointed(trace, points.length)
+  return ms => {
+    const { cos, h, sin, x, y } = rail(ms)
+    const bend = frame.move(ms, STRETCH, bent)
+    points.forEach(([px, py], i) => {
+      const u = h * ((2 * i) / (points.length - 1) - 1)
+      vertices[i]!.x = lerp(x + cos * u, px, bend)
+      vertices[i]!.y = lerp(y + sin * u, py, bend)
+    })
+    const k = frame.move(ms, 1200, CHORD)
+    trace.style.stroke = `color-mix(in srgb, ${ink} ${fx(k * 100)}%, ${pen})`
+    trace.style.strokeWidth = `${fx(lerp(2.5, 1.5, k))}px`
+    trace.style.opacity = svg.opacityOf(lerp(1, 0.6, k))
+  }
+}
+
+/**
+ * Slide 12 turns away about the rail's middle while slide 13 settles in.
+ */
+function turning(ms: number, next: HTMLElement, last: HTMLElement): void {
+  const turned = frame.move(ms, 0, 950)
+  last.style.transformOrigin = frame.origin(middle, network.RAIL)
+  last.style.transform = `rotate(${-9 * turned}deg) scale(${lerp(1, 0.96, turned)})`
+  last.style.opacity = svg.opacityOf(1 - turned)
+  const come = frame.move(ms, 1100, 2400)
+  next.style.opacity = svg.opacityOf(come)
+  next.style.transform = come < 1 ? `scale(${lerp(1.03, 1, come)})` : ''
+}
 
 /**
  * Slide 12's rail swings to the run of the coast, reaches the frame's edges
@@ -117,92 +237,16 @@ export function coast({ from, layer, to }: Reading): frame.Moment {
   const points = mainland(path.getAttribute('d')!)
   const end = crossing(direction(points))
   const ink = getComputedStyle(to.querySelector(`use[href="#${path.id}"]`)!).stroke
-  const rail = from.querySelector(`path[d^="M${ROW.rail} ${RAIL}H"]`)!
-  const pen = getComputedStyle(rail).stroke
+  const line = from.querySelector(`path[d^="M${ROW.rail} ${RAIL}H"]`)!
   const rings = [...from.querySelectorAll(`circle[cy="${RAIL}"]`)]
-  const middle = (ROW.rail + BOX.right) / 2
-  const half = (BOX.right - ROW.rail) / 2
-  const swung = settling(Math.hypot(end.x - middle, end.y - RAIL) + end.h * Math.abs(end.a), SWING)
-  const bent = settling(
-    Math.max(
-      ...points.map(([x, y]) => Math.abs((x - end.x) * Math.sin(end.a) - (y - end.y) * Math.cos(end.a)))
-    ),
-    STRETCH
-  )
-
-  const railAt = (ms: number) => {
-    const s = frame.move(ms, SWING, swung)
-    const a = end.a * s
-    return {
-      cos : Math.cos(a),
-      h   : lerp(half, end.h + 40, frame.move(ms, STRETCH, CHORD)),
-      sin : Math.sin(a),
-      x   : lerp(middle, end.x, s),
-      y   : lerp(RAIL, end.y, s)
-    }
-  }
-  const beadAt = (ms: number, offset: number, start: number) => {
-    const run = frame.move(ms, start, start + RUN)
-    const { cos, sin, x, y } = railAt(ms)
-    const along = offset * (1 + 1.6 * run)
-    const bx = x + cos * along
-    const by = y + sin * along
-    return { gone: run >= 1 || bx < -10 || bx > W + 10 || by < -10 || by > H + 10, x: bx, y: by }
-  }
-
-  const trace = node(
-    'polyline',
-    { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
-    layer
-  )
-  const vertices = svg.pointed(trace, points.length)
-  const beads = rings
-    .filter(ring => ring.hasAttribute('stroke'))
-    .map(ring => ({ offset: Number(ring.getAttribute('cx')) - middle, stroke: getComputedStyle(ring).stroke }))
-    .toSorted((a, b) => Math.abs(b.offset) - Math.abs(a.offset))
-    .map(({ offset, stroke }, i) => {
-      /* Halve toward the start that carries this bead off the rail on its beacon mark. */
-      const mark = MARKS[i]!
-      let low = mark - RUN
-      let start: number = mark
-      for (let step = 0; step < 12; step++) {
-        const between = (low + start) / 2
-        if (beadAt(mark, offset, between).gone) low = between
-        else start = between
-      }
-      return { ball: node('circle', { stroke }, layer), offset, start }
-    })
-
+  const rail = swinging(end)
+  const bend = tracing(end, ink, layer, getComputedStyle(line).stroke, points, rail)
+  const run = beading(ink, layer, rail, rings)
   return (ms, next, last) => {
-    const { cos, h, sin, x, y } = railAt(ms)
-    const bend = frame.move(ms, STRETCH, bent)
-    points.forEach(([px, py], i) => {
-      const u = h * ((2 * i) / (points.length - 1) - 1)
-      vertices[i]!.x = lerp(x + cos * u, px, bend)
-      vertices[i]!.y = lerp(y + sin * u, py, bend)
-    })
-    const k = frame.move(ms, 1200, CHORD)
-    trace.style.stroke = `color-mix(in srgb, ${ink} ${fx(k * 100)}%, ${pen})`
-    trace.style.strokeWidth = `${fx(lerp(2.5, 1.5, k))}px`
-    trace.style.opacity = svg.opacityOf(lerp(1, 0.6, k))
-
-    const shrink = frame.move(ms, SWING, SWING + 700)
-    for (const { ball, offset, start } of beads) {
-      const bead = beadAt(ms, offset, start)
-      frame.dot(ball, bead.x, bead.y, lerp(20, 3, shrink))
-      ball.style.fill = shrink > 0.5 ? ink : frame.PAPER
-      ball.style.strokeWidth = `${fx(lerp(2, 0, shrink))}px`
-      ball.style.display = bead.gone ? 'none' : ''
-    }
-    for (const part of [rail, ...rings]) away(part)
-
-    const turned = frame.move(ms, 0, 950)
-    last.style.transformOrigin = frame.origin(middle, RAIL)
-    last.style.transform = `rotate(${-9 * turned}deg) scale(${lerp(1, 0.96, turned)})`
-    last.style.opacity = svg.opacityOf(1 - turned)
-    const come = frame.move(ms, 1100, 2400)
-    next.style.opacity = svg.opacityOf(come)
-    next.style.transform = come < 1 ? `scale(${lerp(1.03, 1, come)})` : ''
+    bend(ms)
+    run(ms)
+    for (const part of [line, ...rings]) away(part)
+    turning(ms, next, last)
   }
 }
 

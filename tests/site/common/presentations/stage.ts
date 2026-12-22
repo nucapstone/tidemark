@@ -1,10 +1,10 @@
-import { onTestFinished, vi }    from 'vitest'
+import { onTestFinished, vi } from 'vitest'
 import { setupVitestCanvasMock } from 'vitest-canvas-mock'
 
-import { Scene, type Slide }       from '../../../../docs/classroom/presentations/beats/scene.ts'
-import { define }                  from '../../../../docs/classroom/presentations/stage/defs.ts'
-import { H, W }                    from '../../../../docs/classroom/presentations/stage/schemas.ts'
-import { numbers }                 from '../../../../docs/classroom/presentations/transition/geometry.ts'
+import { Scene, type Slide } from '../../../../docs/classroom/presentations/beats/scene.ts'
+import { define } from '../../../../docs/classroom/presentations/stage/defs.ts'
+import { H, W } from '../../../../docs/classroom/presentations/stage/schemas.ts'
+import { numbers } from '../../../../docs/classroom/presentations/transition/geometry.ts'
 import { measuring, test as page } from '../harness/mounting.ts'
 
 /**
@@ -21,19 +21,19 @@ export const BLUE = '#7c91c4'
  * points a polyline, a polygon, or a path runs through.
  */
 const BOXES: Readonly<Record<string, (part: Element) => readonly number[]>> = {
-  circle   : part => {
+  circle: part => {
     const [cx, cy, r] = ['cx', 'cy', 'r'].map(name => Number(part.getAttribute(name) ?? 0))
     return [cx! - r!, cy! - r!, cx! + r!, cy! + r!]
   },
-  line     : part => ['x1', 'y1', 'x2', 'y2'].map(name => Number(part.getAttribute(name) ?? 0)),
-  path     : part => numbers(part.getAttribute('d') ?? ''),
-  polygon  : part => numbers(part.getAttribute('points') ?? ''),
-  polyline : part => numbers(part.getAttribute('points') ?? ''),
-  rect     : part => {
+  line: part => ['x1', 'y1', 'x2', 'y2'].map(name => Number(part.getAttribute(name) ?? 0)),
+  path: part => numbers(part.getAttribute('d') ?? ''),
+  polygon: part => numbers(part.getAttribute('points') ?? ''),
+  polyline: part => numbers(part.getAttribute('points') ?? ''),
+  rect: part => {
     const [x, y, w, h] = ['x', 'y', 'width', 'height'].map(name => Number(part.getAttribute(name) ?? 0))
     return [x!, y!, x! + w!, y! + h!]
   },
-  text     : part => {
+  text: part => {
     const [x, y] = ['x', 'y'].map(name => Number(part.getAttribute(name) ?? 0))
     return [x!, y! - 16, x! + 10 * (part.textContent?.length ?? 0), y! + 4]
   }
@@ -58,17 +58,25 @@ export const test = page.extend({ frame: 'clocked' })
 function boxOf(part: Element): DOMRect {
   const read = BOXES[part.tagName.toLowerCase()]
   const flat = read ? read(part) : []
-  const xs   = flat.filter((_, k) => k % 2 === 0)
-  const ys   = flat.filter((_, k) => k % 2 === 1)
+  const xs = flat.filter((_, k) => k % 2 === 0)
+  const ys = flat.filter((_, k) => k % 2 === 1)
   if (xs.length > 0) {
-    return new DOMRect(Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs),
-      Math.max(...ys) - Math.min(...ys))
+    return new DOMRect(
+      Math.min(...xs),
+      Math.min(...ys),
+      Math.max(...xs) - Math.min(...xs),
+      Math.max(...ys) - Math.min(...ys)
+    )
   }
   const boxes = [...part.children].map(boxOf).filter(box => box.width || box.height)
   if (boxes.length === 0) return new DOMRect()
   const [x0, y0] = [Math.min(...boxes.map(box => box.x)), Math.min(...boxes.map(box => box.y))]
-  return new DOMRect(x0, y0, Math.max(...boxes.map(box => box.right)) - x0,
-    Math.max(...boxes.map(box => box.bottom)) - y0)
+  return new DOMRect(
+    x0,
+    y0,
+    Math.max(...boxes.map(box => box.right)) - x0,
+    Math.max(...boxes.map(box => box.bottom)) - y0
+  )
 }
 
 /**
@@ -77,23 +85,28 @@ function boxOf(part: Element): DOMRect {
  */
 function fontsLoaded(): void {
   Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: Promise.resolve() } })
-  onTestFinished(() => { Reflect.deleteProperty(document, 'fonts') })
+  onTestFinished(() => {
+    Reflect.deleteProperty(document, 'fonts')
+  })
 }
 
 /**
  * Every attribute and inline style a drawing writes that holds a number gone
  * wrong: not a number, an infinity, or undefined.
  */
-export const broken = (svg: SVGSVGElement): string[] => [svg, ...svg.querySelectorAll('*')]
-  .flatMap(part => [...part.attributes].map(({ value }) => value))
-  .filter(value => /NaN|Infinity|undefined/u.test(value))
+export const broken = (svg: SVGSVGElement): string[] =>
+  [svg, ...svg.querySelectorAll('*')]
+    .flatMap(part => [...part.attributes].map(({ value }) => value))
+    .filter(value => /NaN|Infinity|undefined/u.test(value))
 
 /**
  * Draws every canvas on the page through the 2D context `vitest-canvas-mock`
  * stands in with, which keeps every call drawn on it, since happy-dom draws
  * on none.
  */
-export const canvases = (): void => { setupVitestCanvasMock(window) }
+export const canvases = (): void => {
+  setupVitestCanvasMock(window)
+}
 
 /**
  * A frame on the page as the step-through stands one, which its layers and
@@ -125,17 +138,18 @@ export function laying(): void {
     return this.textContent?.length ?? 0
   })
   vi.spyOn(SVGTextElement.prototype, 'getStartPositionOfChar').mockImplementation(function set(
-    this  : Element,
-    index : number
+    this: Element,
+    index: number
   ) {
     return new DOMPoint(Number(this.getAttribute('x') ?? 0) + 10 * index, Number(this.getAttribute('y') ?? 0))
   })
-  vi.spyOn(window, 'getComputedStyle').mockImplementation((part, pseudo) =>
-    new Proxy(computing(part, pseudo), {
-      get: (style, key) => key === 'opacity' || key === 'visibility'
-        ? style[key] || INITIAL[key]
-        : Reflect.get(style, key, style)
-    }))
+  vi.spyOn(window, 'getComputedStyle').mockImplementation(
+    (part, pseudo) =>
+      new Proxy(computing(part, pseudo), {
+        get: (style, key) =>
+          key === 'opacity' || key === 'visibility' ? style[key] || INITIAL[key] : Reflect.get(style, key, style)
+      })
+  )
 }
 
 /**
@@ -144,10 +158,12 @@ export function laying(): void {
  * slide, taken down once the test ends.
  */
 export function staged(slide: Slide, parent: Element = document.body, printed?: number): Scene {
-  const host  = Object.assign(document.createElement('div'), { className: 'tk-layer' })
+  const host = Object.assign(document.createElement('div'), { className: 'tk-layer' })
   parent.append(host)
   const scene = new Scene(host, slide, { folio: printed })
-  onTestFinished(() => { scene.dispose() })
+  onTestFinished(() => {
+    scene.dispose()
+  })
   return scene
 }
 

@@ -142,55 +142,84 @@ function blocks({ defs, from, layer, to }: Reading): (ms: number) => void {
   const areas = [...from.querySelectorAll(':scope > g[transform*="scale("]')].flatMap(
     side => [...side.querySelectorAll('path')].find(path => getComputedStyle(path).fill !== 'none') ?? []
   )
+  const id = shading(defs, to)
+  let foot = BASE
+  const paints = ROWS.map(({ n }, i) => {
+    const base = foot
+    foot -= (BIG.h * n) / COUNT
+    const landed = landing(base, i === ROWS.length - 1, foot)
+    return flight(areas[i]!, defs, from, id, landed, layer, FLIGHTS[i]!)
+  })
+  return ms => {
+    for (const paint of paints) paint(ms)
+  }
+}
+
+/**
+ * One area on the veil, leaving its picture at `go` and landing as its block
+ * of the bar, its own color giving way to the bar's shading.
+ */
+function flight(
+  area: SVGPathElement,
+  defs: Element,
+  from: SVGSVGElement,
+  id: string,
+  landed: string,
+  layer: Element,
+  [go, land]: readonly [number, number]
+): (ms: number) => void {
+  const at = matrixOf(area, from)
+  const source = outline(area, at)
+  const probe = node('path', { d: landed }, defs)
+  const target = aligned(source, outline(probe))
+  probe.remove()
+  const look = getComputedStyle(area)
+  const own = node('path', { fill: look.fill }, layer)
+  const shade = node('path', { fill: `url(#${id})` }, layer)
+  return ms => {
+    /* Eased on a clock run as its 2.5th power, to leave gently and land on its note. */
+    const u = cubicInOut(clamp((ms - go) / (land - go)) ** 2.5)
+    const moving = source.map(([x, y], k) => `${fx(lerp(x, target[k]![0], u))} ${fx(lerp(y, target[k]![1], u))}`)
+    const still = u <= 0
+    const d = still ? area.getAttribute('d')! : u >= 1 ? landed : `M${moving.join('L')}Z`
+    for (const part of [own, shade]) {
+      part.setAttribute('d', d)
+      part.setAttribute('transform', still ? at.toString() : '')
+    }
+    own.setAttribute('fill-opacity', String(Number(look.fillOpacity || 1) * (1 - u)))
+    shade.setAttribute('fill-opacity', String(u))
+    away(area)
+  }
+}
+
+/**
+ * The outline of one block of the bar between its `base` and `top`, rounded
+ * at the shoulders where it is the topmost.
+ */
+function landing(base: number, last: boolean, top: number): string {
+  const [left, right] = [BIG.x, BIG.x + BIG.w]
+  return last
+    ? `M${left} ${base}V${top + 6}Q${left} ${top} ${left + 6} ${top}H${right - 6}` +
+        `Q${right} ${top} ${right} ${top + 6}V${base}Z`
+    : `M${left} ${base}V${top - 1}H${right}V${base}Z`
+}
+
+/**
+ * Copies the gradient of slide 12's bar onto the veil, in stage units, and
+ * hands back its id.
+ */
+function shading(defs: Element, to: SVGSVGElement): string {
   const id = uid('shade')
-  const shading = node(
+  const gradient = node(
     'linearGradient',
     { gradientUnits: 'userSpaceOnUse', id, x1: 0, x2: 0, y1: BASE, y2: BASE - BIG.h },
     defs
   )
   /* A stop names a color the slide's sheet declares, which the veil lies outside. */
   for (const stop of to.querySelectorAll('linearGradient[id*="mixed"] stop')) {
-    node('stop', { offset: stop.getAttribute('offset')!, 'stop-color': getComputedStyle(stop).stopColor }, shading)
+    node('stop', { offset: stop.getAttribute('offset')!, 'stop-color': getComputedStyle(stop).stopColor }, gradient)
   }
-  let foot = BASE
-  const paints = ROWS.map(({ n }, i) => {
-    const area = areas[i]!
-    const base = foot
-    foot -= (BIG.h * n) / COUNT
-    const top = foot
-    const [left, right] = [BIG.x, BIG.x + BIG.w]
-    const last = i === ROWS.length - 1
-    const landed = last
-      ? `M${left} ${base}V${top + 6}Q${left} ${top} ${left + 6} ${top}H${right - 6}` +
-        `Q${right} ${top} ${right} ${top + 6}V${base}Z`
-      : `M${left} ${base}V${top - 1}H${right}V${base}Z`
-    const at = matrixOf(area, from)
-    const source = outline(area, at)
-    const probe = node('path', { d: landed }, defs)
-    const target = aligned(source, outline(probe))
-    probe.remove()
-    const look = getComputedStyle(area)
-    const own = node('path', { fill: look.fill }, layer)
-    const shade = node('path', { fill: `url(#${id})` }, layer)
-    const [go, land] = FLIGHTS[i]!
-    return (ms: number): void => {
-      /* Eased on a clock run as its 2.5th power, to leave gently and land on its note. */
-      const u = cubicInOut(clamp((ms - go) / (land - go)) ** 2.5)
-      const moving = source.map(([x, y], k) => `${fx(lerp(x, target[k]![0], u))} ${fx(lerp(y, target[k]![1], u))}`)
-      const still = u <= 0
-      const d = still ? area.getAttribute('d')! : u >= 1 ? landed : `M${moving.join('L')}Z`
-      for (const part of [own, shade]) {
-        part.setAttribute('d', d)
-        part.setAttribute('transform', still ? at.toString() : '')
-      }
-      own.setAttribute('fill-opacity', String(Number(look.fillOpacity || 1) * (1 - u)))
-      shade.setAttribute('fill-opacity', String(u))
-      away(area)
-    }
-  })
-  return ms => {
-    for (const paint of paints) paint(ms)
-  }
+  return id
 }
 
 /**
