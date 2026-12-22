@@ -195,7 +195,11 @@ export function storm(sc: Scene, parent: Element): { part: Block; paint: (t: num
   const line = sc.el('path', { class: 'tk-crest', d: `M${PEAK - 280} ${crest}H${PEAK + 50}` }, dikes)
   sc.text(PEAK - 280, crest - 14, 'Dike crest', 'tk-label-ink', {}, dikes)
   const gap = m.vee(sc, parent, [PEAK, low - 9, PEAK, (top + low) / 2, PEAK, top + 9], 17, 'bar')
-  const part = block(sc, parent, PEAK + 44, 'apricot', ['+30 cm', 'Machias, January 2024', 'over the federal gauge 20 km east'])
+  const part = block(sc, parent, PEAK + 44, 'apricot', [
+    '+30 cm',
+    'Machias, January 2024',
+    'over the federal gauge 20 km east'
+  ])
   return {
     part,
     paint(t) {
