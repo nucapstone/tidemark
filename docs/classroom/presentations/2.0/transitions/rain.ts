@@ -26,6 +26,26 @@ const drift = (k: number): number => {
 }
 
 /**
+ * A mark's size a `share` into its growth, overshooting by 18.5% two thirds of
+ * the way and standing still at both ends.
+ */
+const grown = (share: number): number => {
+  const x = clamp(share)
+  return 1 - (1 - x) ** 3 * (1 + 3 * x) + 6 * x * x * (1 - x) ** 2
+}
+
+/**
+ * A number from none to one, fixed for each pass `k` under `salt`.
+ */
+const seeded = (k: number, salt: number): number => Math.abs((Math.sin(k * salt) * 43758.5453) % 1)
+
+/**
+ * A swell from none to one and back over `length` milliseconds about `at`.
+ */
+const swell = (ms: number, at: number, length: number): number =>
+  Math.sin(Math.PI * clamp((ms - at) / length + 0.5)) ** 2
+
+/**
  * A copy of the chart's mark in `hue` on `slide`, wearing the inks it has
  * there, without the layers that arrive later.
  */
@@ -131,35 +151,69 @@ export function rain({ from, layer, outgoing }: Reading): Moment {
 
 /**
  * The chart drops its marks from the top down. Assign each the same note on
- * the run, then sort across the page to keep flights from crossing.
+ * the run, give each note left over to the most isolated mark that stood three
+ * notes before it, then sort across the page to keep flights from crossing.
  */
-export function stream({ from, layer, outgoing, to }: Reading): Moment {
+function targets(to: SVGSVGElement, layer: SVGGElement) {
   const first = view(0)
   const marks = TARGETS.filter(target => !target.far)
     .map(target => ({ region: target.region, x: first.sx(target.off), y: first.sy(target.mad) }))
     .toSorted((a, b) => a.y - b.y || a.x - b.x)
-  const sites = marks
-    .map(({ region, x, y }, i) => {
-      const mark = copied(REGIONS[region].hue, to)
-      layer.append(mark)
-      return { at: RUN[Math.round((i * (RUN.length - 1)) / (marks.length - 1))]!, mark, x, y }
-    })
-    .toSorted((a, b) => a.x - b.x)
-  const dots = [...from.querySelectorAll('circle.tk-ys-fill')]
+  const sites = marks.map(({ region, x, y }, i) => {
+    const mark = copied(REGIONS[region].hue, to)
+    layer.append(mark)
+    const note = Math.round((i * (RUN.length - 1)) / (marks.length - 1))
+    return { again: undefined as number | undefined, mark, note, passes: 0, x, y }
+  })
+  const apart = (site: (typeof sites)[number]): number =>
+    Math.min(...sites.filter(o => o !== site).map(o => Math.hypot(o.x - site.x, o.y - site.y)))
+  const lonely = sites.toSorted((a, b) => apart(b) - apart(a))
+  RUN.forEach((_, k) => {
+    if (sites.some(site => site.note === k)) return
+    const site = lonely.find(o => o.note <= k - 3 && o.again === undefined)
+    if (site) site.again = k
+  })
+  return sites.toSorted((a, b) => a.x - b.x)
+}
+
+/**
+ * Each anchor pass flies to a mark, a share of them landing on the mark's
+ * note and the rest spread evenly over the run, and each mark grows past its
+ * size on its note, swells on a second, and swells with the rest at the end.
+ */
+export function stream({ from, layer, outgoing, to }: Reading): Moment {
+  const sites = targets(to, layer)
+  const passes = [...from.querySelectorAll('circle.tk-ys-fill')]
     .filter(el => shown(el, from))
-    .map(el => Object.assign(frame.bounds(el, outgoing), { el }))
+    .map((el, k) => Object.assign(frame.bounds(el, outgoing), { el, k }))
     .filter(d => d.w > 0 && d.cx >= 386 && d.cx <= 1512)
     .toSorted((a, b) => a.cx - b.cx)
-  const draw = dots.map(({ cx, cy, el, w }, k) => {
-    const end = sites[Math.floor((k * sites.length) / dots.length)]!
-    const at = end.at - 400 - 170 * drift(k)
+  const flights = passes.map((pass, i) => {
+    const end = sites[Math.floor((i * sites.length) / passes.length)]!
+    const note = RUN[end.again !== undefined && end.passes++ % 2 ? end.again : end.note]!
+    const late = seeded(pass.k, 39.3467)
+    return { ...pass, arrive: note + 24 * late - 12, end, late, note, seed: seeded(pass.k, 12.9898) }
+  })
+  const punctual = new Set(
+    [...group(flights, flight => flight.note).values()].flatMap(mine =>
+      mine.toSorted((a, b) => seeded(a.k, 78.233) - seeded(b.k, 78.233)).slice(0, Math.round(0.25 * mine.length))
+    )
+  )
+  const free = flights.filter(flight => !punctual.has(flight)).toSorted((a, b) => a.note - b.note || a.late - b.late)
+  free.forEach((flight, i) => {
+    flight.arrive = 650 + (1350 * (i + 0.5 + 0.8 * (flight.seed - 0.5))) / free.length
+  })
+  const draw = flights.map(({ arrive, cx, cy, el, end, seed, w }) => {
+    const length = Math.min(arrive - 325, 420 + 340 * seed)
+    const start = arrive - length
     const mark = node('circle', { fill: getComputedStyle(el).fill }, layer)
-    const height = 30 + drift(k + 1) * 60
     return (ms: number): void => {
-      const f = frame.move(ms, at, end.at)
-      const y = lerp(cy, end.y, f) - Math.sin(Math.PI * f) * height
-      frame.dot(mark, lerp(cx, end.x, f), y, w / 2)
-      mark.style.opacity = opacityOf(1 - f ** 4)
+      const share = clamp((ms - start) / length)
+      const f = frame.move(ms, start, arrive)
+      const y = lerp(cy, end.y, f) - Math.sin(Math.PI * f) * (60 + 90 * seed)
+      const r = (w / 2) * (1 + 0.45 * swell(ms, 250, 200)) * (1 - frame.move(share, 0.55, 1))
+      frame.dot(mark, lerp(cx, end.x, f), y, r)
+      mark.style.opacity = opacityOf(share < 1 ? 1 : 0)
       away(el)
     }
   })
@@ -167,12 +221,11 @@ export function stream({ from, layer, outgoing, to }: Reading): Moment {
     last.style.opacity = opacityOf(1 - frame.move(ms, 250, 725))
     next.style.opacity = opacityOf(frame.move(ms, 890, 2065))
     for (const paint of draw) paint(ms)
-    for (const { at, mark, x, y } of sites) {
-      const growth = frame.move(ms, at - 170, at + 130)
-      const pulse = Math.sin(Math.PI * clamp((ms - 1900) / 330))
-      const size = growth * (1 + pulse * 0.3)
+    for (const { again, mark, note, x, y } of sites) {
+      const second = again === undefined ? 0 : swell(ms, RUN[again]!, 160)
+      const size = grown((ms - RUN[note]!) / 300 + 2 / 3) * (1 + 0.25 * second) * (1 + 0.12 * swell(ms, 2065, 240))
       mark.setAttribute('transform', `translate(${fx(x)} ${fx(y)}) scale(${size.toFixed(3)})`)
-      mark.style.opacity = opacityOf(growth * (1 - frame.move(ms, 2210, 2400)))
+      mark.style.opacity = opacityOf(1 - frame.move(ms, 2210, 2400))
     }
   }
 }
