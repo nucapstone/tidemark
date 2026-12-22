@@ -37,7 +37,7 @@
 @utility tk-fig {
   font-family          : var(--tm-font-display);
   font-size            : 96px;
-  font-variant-numeric : lining-nums tabular-nums;
+  font-variant-numeric : tabular-nums;
   font-weight          : 400;
   line-height          : 1;
 }

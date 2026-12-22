@@ -2,10 +2,7 @@
    ink, each length in its hue (h apricot, d celadon, z ube), and a window from above. */
 
 @utility tk-measurement {
-  --tk-apricot   : light-dark(var(--tm-apricot-ink), var(--tm-apricot));
-  --tk-celadon   : light-dark(var(--tm-celadon-ink), var(--tm-celadon));
   --tk-line      : light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale));
-  --tk-ube       : light-dark(var(--tm-ube-ink), var(--tm-ube-lift));
   --tk-water     : light-dark(
     color-mix(in srgb, var(--tm-toronto) 46%, var(--tm-ground-lift)),
     color-mix(in srgb, var(--tm-toronto) 34%, var(--tm-dark))

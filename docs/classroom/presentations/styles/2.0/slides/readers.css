@@ -2,10 +2,7 @@
    and the federal gauge's in celadon, under a rail of figures each hung from a rule in its hue. */
 
 @utility tk-readers {
-  --tk-toronto : light-dark(var(--tm-toronto), var(--tm-toronto-mid));
-  --tk-apricot : light-dark(var(--tm-apricot-ink), var(--tm-apricot));
-  --tk-celadon : light-dark(var(--tm-celadon-ink), var(--tm-celadon));
-  --tk-post    : color-mix(in srgb, var(--tm-ink) 55%, transparent);
+  --tk-post : color-mix(in srgb, var(--tm-ink) 55%, transparent);
 
   & .tk-sea-top { stop-color: light-dark(color-mix(in srgb, var(--tm-toronto) 60%, var(--tm-ground-lift)), color-mix(in srgb, var(--tm-toronto) 52%, var(--tm-dark))); }
   & .tk-sea-foot { stop-color: light-dark(color-mix(in srgb, var(--tm-toronto-deep) 70%, var(--tm-ground-lift)), color-mix(in srgb, var(--tm-toronto-deep) 80%, var(--tm-dark))); }
