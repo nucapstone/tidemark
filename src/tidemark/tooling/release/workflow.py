@@ -36,8 +36,8 @@ from tidemark.tooling.release.preflight  import (
     PreflightReport, run_preflight, verify_pre_publish
 )
 from tidemark.tooling.release.state      import (
-    Approval, ExitCode, Journal, ReleaseState, RolloverState, SealedManifestError,
-    Stage
+    Approval, ExitCode, Journal, ReleaseManifest, ReleaseState, RolloverState,
+    SealedManifestError, Stage
 )
 from tidemark.tooling.release.verify     import (
     CoveredTree, ProofRecord, ProveResult, StagedParts, prove, prove_in_process
@@ -630,6 +630,21 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             state = state.advance(Stage.PREFLIGHT, now=self._now())
             if not self.options.dry_run:
                 state.write(state_path)
+
+        sealed = ReleaseManifest.read(stage_dir / "manifest.json")
+        if sealed is not None and (
+            (sealed.head, sealed.snapshot_digest) != (state.head, snapshot.digest)
+        ):
+            return ReleaseResult(
+                exit_code = ExitCode.BLOCKED,
+                messages  = (
+                    *messages,
+                    f"{stage_dir} holds a manifest sealed for {sealed.head}, not "
+                    f"{state.head}. Move {stage_dir} aside, then rerun."
+                ),
+                stage = Stage.STAGE,
+                state = state
+            )
 
         # Overlap prove_in_process(), GHCR snapshot push, and 🌊 Pages build retrieval
         staging_dir = stage_dir / "staging"
