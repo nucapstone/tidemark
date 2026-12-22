@@ -73,6 +73,12 @@
     font-style : italic;
   }
 
+  & .tk-quote-mark {
+    fill        : var(--tm-toronto);
+    font-family : var(--tm-font-display);
+    font-size   : 160px;
+  }
+
   & .tk-partner-label {
     fill      : var(--tm-deep);
     font-size : 24px;

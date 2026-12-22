@@ -157,7 +157,7 @@ export function above(sc: Scene) {
     h: letter(sc, 0, 0, 'h', 'tk-win-letter tk-halo tk-end', outer),
     z: letter(sc, 0, 0, 'z', 'tk-win-letter tk-halo', outer)
   }
-  sc.at(0, marks.d, 'grow')
+  sc.until(2, sc.at(0, marks.d, 'grow'))
   sc.at(1, marks.z, 'grow')
   sc.at(2, marks.h, 'grow')
   return { ...chrome(sc), clip, mark, outer, pings, pixel, reveal, satellite, shadow, slide, swell, world, marks }

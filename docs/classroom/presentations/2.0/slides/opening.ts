@@ -21,7 +21,11 @@ const PASS = 313
  * The banner's left, right, and top, its foot while it stands whole, and its
  * foot once it has floated up into a strip.
  */
-const BANNER = { float: 148, foot: 300, left: 36, right: 1564, top: 36 } as const
+const BANNER = { float: 156, foot: 300, left: 36, right: 1564, top: 36 } as const
+/**
+ * The box the chart's gauges are fitted to, clear of the quote on its left.
+ */
+const CHART: [number, number, number, number] = [564, 203, 986, 678]
 /**
  * The frame's outer rule and the inner one inside it.
  */
@@ -80,7 +84,7 @@ function neatlines(sc: Scene): void {
  * ringing each gauge its swath covers as the craft's front crosses it.
  */
 function chart(sc: Scene): void {
-  const ch = site.plate(sc, [BANNER.left, BANNER.float, BANNER.right - BANNER.left, 864 - BANNER.float], 40)
+  const ch = site.plate(sc, CHART, 40)
   const fly = site.sweep(sc, ch, PASS, site.halves(sc, ch, PASS), 0.6)
   const rings = gauges.ACTIVE.flatMap(gauge => {
     const at = ch.P(gauge)
@@ -111,6 +115,8 @@ function quote(sc: Scene): void {
     QUOTE.pitch
   )
   sc.at(2, words, 'rise')
+  sc.at(2, sc.text(QUOTE.left - 12, QUOTE.top + 52, '“', 'tk-quote-mark tk-end tk-halo'), 'grow')
+  sc.at(2, sc.text(QUOTE.left + 428, QUOTE.top + 3 * QUOTE.pitch + 92, '”', 'tk-quote-mark tk-halo'), 'grow')
   const credit = sc.g()
   sc.text(QUOTE.left, 690, 'IN PARTNERSHIP WITH', 'tk-label tk-partner-label tk-halo', {}, credit)
   sc.text(QUOTE.left, 736, 'Dr. Hannah Baranes', 'tk-body tk-partner tk-halo', {}, credit)
@@ -176,25 +182,26 @@ function banner(sc: Scene): void {
   const names = authors.map(author => author.name)
   const faces = names.map((name, index) => {
     const face = byline(sc, name, sc.at(0, sc.g({}, group), 'rise'))
-    return { face, index }
+    return { face, index, words: face.querySelector('text')! }
   })
   const row = (index: number): [number, number] => [
-    1430 - (names.length - index) * (TEAM.portrait + 12),
+    1441 - (names.length - index) * (TEAM.portrait + 12),
     (BANNER.top + BANNER.float) / 2 - TEAM.portrait / 2
   ]
-  const scaleTo = (BANNER.float - BANNER.top - 20) / ((TITLE.wide / 1023.2) * 243.8)
+  const scaleTo = (BANNER.float - BANNER.top - 28) / ((TITLE.wide / 1023.2) * 243.8)
   sc.tick(s => {
     const f = smoothstep(s.p(2, 1.3))
     rect.setAttribute('height', String(lerp(BANNER.foot, BANNER.float, f) - BANNER.top))
     rule.setAttribute('transform', `translate(0 ${lerp(0, BANNER.float - BANNER.foot, f)})`)
-    mark.setAttribute(
-      'transform',
-      `translate(${TITLE.left * (1 - lerp(1, scaleTo, f))} ${(base - 36) * (1 - lerp(1, scaleTo, f)) * f}) scale(${lerp(1, scaleTo, f)})`
-    )
+    const scale = lerp(1, scaleTo, f)
+    const middle = base - 47
+    const rise = lerp(middle, (BANNER.top + BANNER.float) / 2 + 6, f) - scale * middle
+    mark.setAttribute('transform', `translate(${TITLE.left * (1 - scale)} ${rise}) scale(${scale})`)
     kicker.style.opacity = String(1 - clamp(f * 2.5))
     cap.style.opacity = String(1 - clamp(f * 2.5))
-    for (const { face, index } of faces) {
+    for (const { face, index, words } of faces) {
       const [x, y] = row(index)
+      words.style.opacity = String(1 - clamp(f * 2.5))
       face.setAttribute('transform', `translate(${lerp(TEAM.left, x, f)} ${lerp(top + 33 + index * TEAM.pitch, y, f)})`)
     }
   })
