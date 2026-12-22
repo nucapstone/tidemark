@@ -151,7 +151,7 @@ function factDot(kind: SemanticKind): VNode {
  * end, so a value wraps only between figures.
  */
 function unbroken(value: string): string {
-  return value.replace(/\d\S* (?:(?:of|–) )?/gu, figure => figure.replaceAll(' ', '\u00a0'))
+  return value.replaceAll(/\d\S* (?:(?:of|–) )?/gu, figure => figure.replaceAll(' ', '\u00A0'))
 }
 
 function factChip(fact: FactChip, links: Links): VNode {

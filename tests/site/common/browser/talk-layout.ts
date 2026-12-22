@@ -4,6 +4,20 @@ import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recorded.
 import type { Locator, Page } from './page.ts'
 import { moment, timelineScope, played, seekKey } from './talk.ts'
 
+/** The sides of one box on the page. */
+type Box = Pick<DOMRect, 'bottom' | 'left' | 'right' | 'top'>
+
+export const OPEN = 'button[aria-label="Open transcript"]'
+export const PAGE = '/background/talk'
+
+/** Whether two boxes overlap by more than half a pixel each way. */
+function meets(a: Box, b: Box): boolean {
+  return (
+    Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
+  )
+}
+
 async function accessibleNodes(page: Page, selector: string) {
   const { root } = await page.command<{ root: { nodeId: number } }>('DOM.getDocument')
   const { nodeId } = await page.command<{ nodeId: number }>('DOM.querySelector', {
@@ -211,36 +225,38 @@ export async function pauseAcrossBeat(page: Page): Promise<void> {
  * Names each pair of shown controls and readouts whose boxes intersect, and each
  * one that reaches past a side of the talk.
  */
-export const collisions = (page: Page) =>
-  page.locator('.tm-talk').evaluate(talk => {
+export async function collisions(page: Page): Promise<string[]> {
+  const { controls, sides } = await page.locator('.tm-talk').evaluate(talk => {
     const marks =
       'button, input, [role="button"], .tm-talk-mark, .tm-talk-time, .tm-talk-mono, .tm-talk-counter, ' +
       '.tm-talk-linked-tag, .tm-talk-caption'
     const shown = [...talk.querySelectorAll(marks)].filter(
       node => node.checkVisibility() && !node.closest('.tm-talk-frame') && !node.matches('.tm-talk-sr')
     )
-    const name = (node: Element) => node.getAttribute('aria-label') ?? node.textContent?.trim().slice(0, 24)
-    const meets = (a: DOMRect, b: DOMRect) =>
-      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
-      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
-    const sides = talk.getBoundingClientRect()
-    return [
-      ...shown.flatMap((a, index) =>
-        shown
-          .slice(index + 1)
-          .filter(
-            b =>
-              !a.contains(b) &&
-              !b.contains(a) &&
-              [...a.getClientRects()].some(p => [...b.getClientRects()].some(q => meets(p, q)))
-          )
-          .map(b => `${name(a)} meets ${name(b)}`)
-      ),
-      ...shown
-        .filter(node => {
-          const box = node.getBoundingClientRect()
-          return box.left < sides.left - 0.5 || box.right > sides.right + 0.5
-        })
-        .map(node => `${name(node)} leaves the talk`)
-    ]
+    return {
+      controls: shown.map(node => ({
+        box: node.getBoundingClientRect().toJSON() as Box,
+        holds: shown.flatMap((other, index) => (node.contains(other) ? [index] : [])),
+        name: node.getAttribute('aria-label') ?? node.textContent?.trim().slice(0, 24),
+        rects: [...node.getClientRects()].map(rect => rect.toJSON() as Box)
+      })),
+      sides: talk.getBoundingClientRect().toJSON() as Box
+    }
   })
+  return [
+    ...controls.flatMap((a, index) =>
+      controls
+        .filter(
+          (b, other) =>
+            other > index &&
+            !a.holds.includes(other) &&
+            !b.holds.includes(index) &&
+            a.rects.some(p => b.rects.some(q => meets(p, q)))
+        )
+        .map(b => `${a.name} meets ${b.name}`)
+    ),
+    ...controls
+      .filter(({ box }) => box.left < sides.left - 0.5 || box.right > sides.right + 0.5)
+      .map(({ name }) => `${name} leaves the talk`)
+  ]
+}
