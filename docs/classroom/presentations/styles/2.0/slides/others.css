@@ -3,6 +3,8 @@
    of studies beside it, each entry shut to a line or open on its figure and plot. */
 
 @utility tk-others {
+  --tk-shore : light-dark(var(--tm-cashmere-ink), var(--tm-cashmere));
+
   & .tk-halo-stop { stop-color: var(--tk-toronto); }
 
   & .tk-shade-stop { stop-color: var(--tm-page); }
