@@ -4,6 +4,7 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import { stroke } from './casebook-icons.ts'
+import { glide } from './eased.ts'
 import * as move from './motion.ts'
 import * as data from './next-data.ts'
 import { SAID, heard } from './next-said.ts'
@@ -110,7 +111,7 @@ export function offset(sc: Scene) {
   const lock = SAID.together
   const { EASE, run } = time
   return (now: number): void => {
-    move.drawn(base, run(now, SAID.tell - 0.7, 0.7))
+    move.drawn(base, run(now, SAID.tell - 0.7, 0.7, glide))
     move.scaled(group, 1, run(now, SAID.tell - 0.3, 1.1, EASE.spring), x, BASE)
     move.alpha(group, run(now, SAID.tell - 0.3, 1.1))
     move.rise(label, run(now, SAID.tell, 0.7), 12)

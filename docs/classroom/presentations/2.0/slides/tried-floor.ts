@@ -8,6 +8,7 @@ import { clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import { HUE, pivot, stroke } from './casebook-icons.ts'
+import * as eased from './eased.ts'
 import { FLOOR, FOLD, LAY, ROWS } from './tried-data.ts'
 import { RECORDING, SAID } from './tried-said.ts'
 import { alpha, drawn, keyed, place, popped, rise } from './motion.ts'
@@ -79,13 +80,13 @@ export function floor(sc: Scene) {
   shown.style.transformBox = 'fill-box'
   return {
     paint(now: number): void {
-      drawn(rule, run(now, SAID.five - 0.4, 0.6))
+      drawn(rule, run(now, SAID.five - 0.4, 0.6, eased.glide))
       dots.forEach((dot, i) => popped(dot, run(now, SAID.five + i * 0.09, 0.4), 0.3, at(i + 1), err(i + 1)))
-      drawn(line, run(now, SAID.anchors, 0.9, EASE.inOut))
+      drawn(line, run(now, SAID.anchors, 0.9, eased.quadInOut))
       alpha(arrow, run(now, SAID.p08 - 0.2, 0.5))
       rise(figure, run(now, SAID.p08, 0.7), 14)
       place(reads, 0, 0, keyed([1, 1.12, 1], run(now, SAID.bar, 0.7, EASE.inOut)))
-      drawn(more, run(now, SAID.shares, 1.6))
+      drawn(more, run(now, SAID.shares, 1.6, eased.quadOut))
       alpha(shown, run(now, SAID.average, 0.9))
       place(shown, 0, 0, run(now, SAID.average, 0.9), 1)
       rise(tag, run(now, SAID.away, 0.7), 10)
