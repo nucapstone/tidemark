@@ -5,12 +5,14 @@
 import { clamp, lerp } from '@tidemark/kit/drawing'
 
 import measured from '../../../../.vitepress/lib/rendered/title.json' with { type: 'json' }
+import { RECORDING as TALK } from '../../../../.vitepress/lib/shared/talk/recorded.ts'
 import type { Scene } from '../../beats/scene.ts'
 import { TITLE } from '../../stage/defs.ts'
 import { opacityOf, ramp } from '../../stage/svg.ts'
+import { OPENING_CUE } from '../cues/opening.ts'
 import { glide, inOut, since, spring } from './opening-motion.ts'
 import { BANNER, type Paint, inked } from './opening-parts.ts'
-import { SAID } from './opening-said.ts'
+import { RECORDING, SAID } from './opening-said.ts'
 import { team } from './opening-team.ts'
 
 /**
@@ -34,6 +36,28 @@ const RINGS = [
   [920, 320, 0.5],
   [1000, 560, 0.9]
 ] as const
+/**
+ * The second of the take at each beat and at the last word, beside the seconds
+ * the recorded talk has run there since its cue uncovered the slide.
+ */
+const HEARD = [
+  [0, 0],
+  ...RECORDING.starts.slice(1).map((take, i) => [take, TALK.slides[0]![i + 1]! - OPENING_CUE.reveal / 1000]),
+  [RECORDING.total - 0.9, TALK.voices![0]![1] - OPENING_CUE.reveal / 1000]
+] as [number, number][]
+
+/**
+ * The milliseconds the recorded talk has run when the take stands at `ms`, so
+ * the light crosses at one pace however the take's beats stretch.
+ */
+export function heard(ms: number): number {
+  const s = ms / 1000
+  const found = HEARD.findIndex(([take]) => take > s)
+  const next = found < 0 ? HEARD.length : found
+  const [take, run] = HEARD[next - 1]!
+  const [after, later] = HEARD[next] ?? [take + 1, run + 1]
+  return 1000 * (run + ((s - take) / (after - take)) * (later - run))
+}
 
 /**
  * A light crossing the banner every seven seconds and the rings sent out from
@@ -75,7 +99,7 @@ function glints(sc: Scene, parent: Element): (ms: number, height: number) => voi
 
   return (ms, height) => {
     held.setAttribute('height', String(height))
-    sheen.setAttribute('x', (-360 + ((ms % 7000) / 7000) * 2400).toFixed(1))
+    sheen.setAttribute('x', (-360 + ((heard(ms) % 7000) / 7000) * 2400).toFixed(1))
     for (const { from, peak, reach, ring } of rings) {
       const v = 1 - (1 - since(ms, from, 560)) ** 3
       ring.setAttribute('rx', lerp(40, reach, v).toFixed(1))
