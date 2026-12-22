@@ -44,9 +44,6 @@ const ACROSS = { end: 610 / 640, inner: 620 / 640, outer: 633 / 640 }
 /** How far a leader of two on one row ends from the row's middle, as a share of the slide's height. */
 const APART = 7 / 360
 
-/** How far past the page's content the two corridors run where the cards sit under the slide. */
-const GUTTER = { inner: 5, outer: 10 }
-
 interface Leader {
   readonly d: string
   readonly ends: readonly (readonly [number, number])[]
@@ -57,10 +54,8 @@ interface Leader {
 /**
  * A leader from each card in `host` to the row its fact names on the slide
  * there: across from the card, up or down a corridor, and along to the row.
- * Where the cards sit under the slide the corridor runs beside the page's
- * content, clear of the cards and words between.
  */
-function leadersIn(host: HTMLElement, facts: ReturnType<typeof cueOf>['facts'], under: boolean): Leader[] {
+function leadersIn(host: HTMLElement, facts: ReturnType<typeof cueOf>['facts']): Leader[] {
   const slide = host.querySelector('.tm-talk-frame')?.getBoundingClientRect()
   if (!slide?.width) return []
   const names = [...host.querySelectorAll('.tm-talk-frame .tk-entry-who')]
@@ -74,11 +69,11 @@ function leadersIn(host: HTMLElement, facts: ReturnType<typeof cueOf>['facts'], 
     if (!name || !card) return []
     const line = name.getBoundingClientRect()
     const shared = facts.filter(each => FACT_ROWS[each.value] === row).length > 1
-    const outer = shared && index === (under ? 1 : 0)
+    const outer = shared && index === 0
     const lane = outer ? 'outer' : 'inner'
     const offset = shared ? (outer ? -APART : APART) * slide.height : 0
-    const start = [at((under ? card.right : card.left) - box.left), at(card.top + card.height / 2 - box.top)] as const
-    const turn = at(under ? box.width + GUTTER[lane] : slide.left - box.left + slide.width * ACROSS[lane])
+    const start = [at(card.left - box.left), at(card.top + card.height / 2 - box.top)] as const
+    const turn = at(slide.left - box.left + slide.width * ACROSS[lane])
     const end = [
       at(slide.left - box.left + slide.width * ACROSS.end),
       at(line.top + line.height / 2 - box.top + offset)
@@ -88,25 +83,28 @@ function leadersIn(host: HTMLElement, facts: ReturnType<typeof cueOf>['facts'], 
   })
 }
 
-/** Dotted leaders from the beat's fact cards to their rows on the slide. */
+/**
+ * Dotted leaders from the beat's fact cards to their rows on the slide, drawn
+ * from 80rem up, where the cards stand beside it.
+ */
 export const FactLeaders = defineComponent({
   name: 'FactLeaders',
   props: { playback: { required: true, type: Object as PropType<Playback> } },
   setup({ playback }) {
     const drawing = ref<SVGSVGElement>()
     const host = computed(() => drawing.value?.parentElement)
-    const under = useMediaQuery('(width < 80rem)')
+    const wide = useMediaQuery('(width >= 80rem)')
     const leaders = shallowRef<readonly Leader[]>([])
     const facts = computed(() => cueOf(CHAPTERS[playback.shown.value.slide]!, playback.shown.value.beat).facts)
     const measure = (): void => {
-      const next = host.value ? leadersIn(host.value, facts.value, under.value) : []
+      const next = wide.value && host.value ? leadersIn(host.value, facts.value) : []
       if (JSON.stringify(next) !== JSON.stringify(leaders.value)) leaders.value = next
     }
     // The slide draws outside this component, so its rows are read again after each change it makes.
     useMutationObserver(host, measure, { attributes: true, characterData: true, childList: true, subtree: true })
     useResizeObserver(host, measure)
     useEventListener(host, ['animationend', 'transitionend'], measure)
-    watch([facts, under], measure, { flush: 'post' })
+    watch([facts, wide], measure, { flush: 'post' })
     return (): VNode => (
       <svg aria-hidden='true' class='tm-talk-leaders' ref={drawing}>
         {leaders.value.map(each => (
