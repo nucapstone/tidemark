@@ -26,6 +26,11 @@ export function talkHead({ pageData, siteData }: Pick<TransformContext, 'pageDat
  */
 const ENTRY = 'classroom/presentations/styles/2.0/stage/embedded.css'
 /**
+ * The marks a slide draws a size up, relative to `docs/`, which outrank the
+ * site's own only outside the `legacy` cascade layer.
+ */
+const MARKS = 'classroom/presentations/styles/stage/marks.css'
+/**
  * The source folders whose class names the embedded 2.0 talk sheet builds
  * utilities for, relative to `docs/`.
  */
@@ -41,7 +46,8 @@ const TOKEN = /[a-zA-Z0-9_:@./[\]-]+/gu
 /**
  * Compiles the embedded 2.0 talk's stylesheet on its own through Tailwind,
  * referencing the site's theme without re-emitting it or pulling in the 1.0
- * talk's sheets, and lays the compiled output in the `legacy` cascade layer.
+ * talk's sheets, lays the compiled output in the `legacy` cascade layer, and
+ * follows it with the slides' marks in the layer their own sheet names.
  *
  * Args:
  *   docs: The absolute path of the repository's `docs/` folder.
@@ -58,5 +64,6 @@ export async function compileTalkSheet(docs: string): Promise<string> {
     base: path.dirname(entry),
     onDependency: () => {}
   })
-  return legacy(optimize(compiled.build([...candidates])).code)
+  const marks = fs.readFileSync(path.join(docs, MARKS), 'utf8')
+  return legacy(optimize(compiled.build([...candidates])).code) + optimize(marks).code
 }

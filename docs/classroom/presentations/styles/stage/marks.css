@@ -1,0 +1,19 @@
+/* The site's marks a size up for a stage seen across a room. Each rule sits in the `utilities` layer
+   beside the mark it restyles and outranks it by its second class, so the embedded talk, which holds
+   the rest of its sheet in the `legacy` layer, serves this one as written. */
+@layer utilities {
+  .tk-slide .tr-coast { stroke-width: var(--tm-stroke-1\.15); }
+
+  .tk-slide .tr-pass-ring { stroke-width: var(--tm-stroke-1\.75); }
+
+  .tk-slide .tr-gap {
+    stroke-width     : var(--tm-stroke-1\.6);
+    stroke-dasharray : 3 3.5;
+  }
+
+  .tk-slide .tr-track {
+    stroke-width     : var(--tm-stroke-1\.5);
+    stroke-dasharray : 3 9;
+    stroke-opacity   : 0.45;
+  }
+}
