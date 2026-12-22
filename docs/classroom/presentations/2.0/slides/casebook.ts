@@ -17,6 +17,19 @@ import { staffAndSea } from './casebook-staff.ts'
 import { clock } from './timeline.ts'
 
 /**
+ * Writes each part's `opacity` attribute into its own style as well, since any
+ * rule of a page's sheets outranks the attribute and could show a part the
+ * slide holds hidden.
+ */
+function hold(parts: HTMLCollectionOf<SVGElement>): void {
+  for (let index = 0; index < parts.length; index++) {
+    const part = parts[index]!
+    const value = part.getAttribute('opacity')
+    if (value !== null) part.style.opacity = value
+  }
+}
+
+/**
  * Slide 10 in its six beats: the cover, Stonington and Jordan's Pier,
  * Jonesport, Lindsey Brook, SWOT's processing, and Stonington again.
  */
@@ -43,6 +56,7 @@ export const CASEBOOK: Slide = {
     const map = locator(sc)
     const left = column(sc)
     const row = cards(sc)
+    const parts = sc.svg.getElementsByTagName('*') as HTMLCollectionOf<SVGElement>
     sc.tick(s => {
       const now = read(s)
       stage.paint(now, s.seconds())
@@ -52,6 +66,7 @@ export const CASEBOOK: Slide = {
       map.paint(now)
       left.paint(now)
       row.paint(now)
+      hold(parts)
     })
   }
 }

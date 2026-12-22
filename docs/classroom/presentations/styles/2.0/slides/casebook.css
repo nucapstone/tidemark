@@ -1,10 +1,31 @@
 /* Slide 10 of the 2.0 talk, the big misses are the gauges: the water's pen line, Toronto's stroke
-   along the sea, the brook, and the harbor, and the figures in the display face's old-style numerals. */
+   along the sea, the brook, and the harbor, the gauges' marks as apricot rings filled in the page's
+   ground, and the figures in the display face's old-style numerals. */
 
 @utility tk-casebook {
+  --cb-apricot : light-dark(var(--tm-apricot-ink), var(--tm-apricot));
   --cb-toronto : light-dark(var(--tm-toronto), var(--tm-toronto-mid));
 
   & :is(.tk-fig, .tk-fig-s) { font-variant-numeric: tabular-nums; }
+
+  & .tk-gauge-target {
+    fill         : var(--tm-page);
+    stroke       : var(--cb-apricot);
+    stroke-width : 2.4;
+  }
+
+  /* The locator's coast: the land in the page's ground inside a quiet shore, on a sea Toronto tints. */
+  & .plate {
+    --tk-sea : color-mix(in srgb, var(--cb-toronto) 16%, transparent);
+
+    & .tr-land-wash { display: none; }
+
+    & .tr-coast {
+      stroke         : color-mix(in srgb, var(--tm-ink) 30%, transparent);
+      stroke-opacity : 1;
+      stroke-width   : 1px;
+    }
+  }
 
   & .tk-cb-pen {
     fill            : none;
