@@ -46,15 +46,20 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
     const end = g.anchor ? BLIPS[i]! : lerp(360, 1310, k / Math.max(labs.length - 1, 1))
     const start = g.anchor ? end - 520 : at
     const target = g.anchor ? b : a
-    const color = getComputedStyle(g.anchor ? fed : lab).fill
-    const mark = node('circle', { fill: color, stroke: color, 'stroke-width': 2.4 }, layer)
+    const own = getComputedStyle(g.el)
+    const head = getComputedStyle(g.anchor ? fed : lab)
+    const blend = (share: number, from: string, to: string): string =>
+      `color-mix(in srgb, ${to} ${(share * 100).toFixed(1)}%, ${from})`
+    const [fill, rim, ink] = [own.fill, own.stroke, head.fill]
+    const mark = node('circle', { 'stroke-width': 2.4 }, layer)
     return (ms: number): void => {
       const f = frame.move(ms, start, end)
       const z = scale(g.anchor ? at : Math.max(ms, start))
       const x = lerp(a.cx + (g.cx - a.cx) * z, target.cx, f)
       const y = lerp(a.cy + (g.cy - a.cy) * z, target.cy, f)
       frame.dot(mark, x, y + Math.sin(Math.PI * f) * Math.min(140, g.d * 0.22), lerp(g.w, target.w, f) / 2)
-      mark.style.fillOpacity = opacityOf(g.anchor ? 1 : f)
+      mark.style.fill = blend(f, fill, ink)
+      mark.style.stroke = blend(f, rim, ink)
       mark.style.opacity = opacityOf(ms < at ? 0 : g.anchor ? 1 - frame.move(ms, 2236, 2496) : 1)
       away(g.el, ms >= at)
     }
