@@ -32,6 +32,11 @@ const ENTRY = 'classroom/presentations/styles/2.0/stage/embedded.css'
  */
 const HAND = 'node_modules/@fontsource/kalam/files/kalam-latin-400-normal.woff2'
 /**
+ * Orders Tailwind's sublayers inside `legacy`, so a utility outranks a base
+ * rule.
+ */
+const LAYERS = '@layer theme, base, components, utilities;\n'
+/**
  * The marks a slide draws a size up, relative to `docs/`, which outrank the
  * site's own only outside the `legacy` cascade layer.
  */
@@ -72,7 +77,7 @@ export async function compileTalkSheet(docs: string): Promise<string> {
     onDependency: () => {}
   })
   const marks = fs.readFileSync(path.join(docs, MARKS), 'utf8')
-  const rules = legacy(optimize(compiled.build([...candidates])).code) + optimize(marks).code
+  const rules = legacy(LAYERS + optimize(compiled.build([...candidates])).code) + optimize(marks).code
   const hand = fs.readFileSync(path.join(docs, HAND), 'base64')
   const face = `@font-face{font-family:Kalam;font-weight:400;src:url(data:font/woff2;base64,${hand}) format('woff2')}\n`
   return KATEX.importedBy(TALK_SHEET) + rules + face
