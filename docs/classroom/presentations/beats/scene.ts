@@ -99,7 +99,7 @@ export class Scene implements loop.Framed {
     slide.draw(this)
     if (folio) {
       const { kicker } = slide.head ?? schemas.HEAD
-      this.text(schemas.BOX.right, kicker,String(folio).padStart(2, '0'), 'tk-label tk-end tk-halo')
+      this.text(schemas.BOX.right, kicker, String(folio).padStart(2, '0'), 'tk-label tk-end tk-halo')
     }
     this.#timed = [...this.svg.querySelectorAll<SVGElement>('[data-at],[data-until],[data-dim]')]
     this.frame(this.now)

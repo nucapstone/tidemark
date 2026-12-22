@@ -132,7 +132,7 @@ export function column(sc: Scene, marks: readonly Mark[], parent: Element) {
   const counter = days(sc, parent)
   const { dots, group, unders, y } = sources(sc, marks, parent)
   const gap = sc.g({ opacity: 0 }, parent)
-  for (const { x, y: cy } of dots.filter(dot => dot.gap)) {
+  for (const { x, y: cy } of dots.filter(held => held.gap)) {
     sc.el('circle', { class: 'tk-dt-capsule', cx: x, cy, r: 15 }, gap)
   }
   sc.el('circle', { class: 'tk-dt-capsule', cx: 92, cy: y + 48, r: 15 }, gap)

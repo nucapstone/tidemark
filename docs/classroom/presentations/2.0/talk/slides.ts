@@ -20,7 +20,6 @@ type Chapter = Talk['slides'][number] & { recording: Recording; rest?: number }
  * The talk's slides in order, each wearing the type, hues, and marks they
  * share, with its head where the talk's boards set it.
  */
-export const SLIDES: readonly Chapter[] = [...QUESTION, ...METHOD, ...FINDINGS].map(chapter => ({
-  ...chapter,
-  slide: { ...chapter.slide, cls: `tk-board-type ${chapter.slide.cls}`, head: BOARD_HEAD }
-}))
+export const SLIDES: readonly Chapter[] = [...QUESTION, ...METHOD, ...FINDINGS]
+
+for (const { slide } of SLIDES) Object.assign(slide, { cls: `tk-board-type ${slide.cls}`, head: BOARD_HEAD })

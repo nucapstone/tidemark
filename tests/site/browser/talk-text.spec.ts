@@ -17,27 +17,33 @@ const BEATS = [11, 12, 13].flatMap(slide =>
   })
 )
 
+/**
+ * Every pair of shown texts under `selector` whose boxes cross, read in the
+ * page, so it closes over nothing outside itself.
+ */
+function collisions(selector: string): string[] {
+  const shown = [...document.querySelectorAll<SVGTextElement>(`${selector} text`)].filter(text => {
+    let opacity = 1
+    for (let part: Element | null = text; part; part = part.parentElement) {
+      opacity *= Number(getComputedStyle(part).opacity)
+    }
+    return opacity > 0.2 && text.textContent.trim() !== ''
+  })
+  const boxes = shown.map(text => ({ box: text.getBoundingClientRect(), words: text.textContent }))
+  return boxes.flatMap((a, i) =>
+    boxes.slice(i + 1).flatMap(b => {
+      const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left)
+      const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top)
+      return across > 2 && down > 2 ? [`${a.words} | ${b.words}`] : []
+    })
+  )
+}
+
 describe('the talk’s last three slides', () => {
   test.for(BEATS)('sets no text of slide $slide over another at beat $beat', async ({ at }, { page }) => {
     await opened(page, `${PAGE}#t=${at}`, 1440)
     await expect.poll(page.locator(`${SLIDE} text`).count).toBeGreaterThan(0)
-    const hits = await page.evaluate(selector => {
-      const shown = [...document.querySelectorAll<SVGTextElement>(`${selector} text`)].filter(text => {
-        let opacity = 1
-        for (let part: Element | null = text; part; part = part.parentElement) {
-          opacity *= Number(getComputedStyle(part).opacity)
-        }
-        return opacity > 0.2 && text.textContent.trim() !== ''
-      })
-      const boxes = shown.map(text => ({ box: text.getBoundingClientRect(), words: text.textContent }))
-      return boxes.flatMap((a, i) =>
-        boxes.slice(i + 1).flatMap(b => {
-          const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left)
-          const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top)
-          return across > 2 && down > 2 ? [`${a.words} | ${b.words}`] : []
-        })
-      )
-    }, SLIDE)
+    const hits = await page.evaluate(collisions, SLIDE)
     expect(hits).toStrictEqual([])
   })
 })
