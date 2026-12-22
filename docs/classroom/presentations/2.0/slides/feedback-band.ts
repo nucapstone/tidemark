@@ -110,14 +110,14 @@ function lab(sc: Scene, deep: string, parent: Element): SVGGElement {
     .map(([a, b]) => `M${a} ${top + 20}L${b} ${top + 50}M${b} ${top + 20}L${a} ${top + 50}`)
     .join('')
   line(sc, braces, group, 'tk-fb-brace')
-  sc.el('rect', { class: 'tk-fb-wood', height: 14, width: to - from, x: from, y: top }, group)
+  sc.el('rect', { class: 'tk-fb-wood tk-fb-pier-deck', height: 14, width: to - from, x: from, y: top }, group)
   line(sc, `M${to} ${top + 7}H${gauge.x + 10}M${gauge.x} ${top + 7}V${gauge.y - 24}`, group, 'tk-fb-arm')
   sc.el(
     'rect',
     { class: 'tk-fb-edge tk-fb-apricot', height: 17, rx: 5, width: 30, x: gauge.x - 15, y: gauge.y - 28 },
     group
   )
-  sc.el('circle', { class: 'tk-fb-eye', cx: gauge.x + 8.5, cy: gauge.y - 19.5, r: 2.4 }, group)
+  sc.el('circle', { class: 'tk-fb-eye tk-fb-eye-lit', cx: gauge.x + 8.5, cy: gauge.y - 19.5, r: 2.4 }, group)
   sc.el(
     'path',
     {
@@ -137,7 +137,7 @@ function lab(sc: Scene, deep: string, parent: Element): SVGGElement {
 function swot(sc: Scene, parent: Element) {
   const group = sc.g({ opacity: 0 }, parent)
   const beam = sc.el('path', { class: 'tk-fb-swath', opacity: 0 }, group)
-  const craft = sc.g({}, group)
+  const craft = sc.g({ class: 'tk-fb-craft' }, group)
   site.craft(craft, 0.7)
   return { beam, craft, group, name: label(sc, 0, 594, 'SWOT', 'tk-is-toronto', group) }
 }
@@ -172,7 +172,7 @@ export function band(sc: Scene, pencil: Pencil): (now: number) => void {
   const kmLabel = label(sc, mid, 572, '1 KM', 'tk-is-toronto tk-mid', sceneB)
   kmLabel.setAttribute('opacity', '0')
   const kenn = shore(sc, pencil, sceneB)
-  const crestLine = line(sc, '', scene)
+  const crestLine = line(sc, '', scene, 'tk-fb-crest')
   return now => {
     const on = run(now, SAID.swot - 0.5, 0.7, EASE.inOut) * (1 - run(now, SAID.nov - 0.8, 0.6, EASE.inOut))
     show(outer, on)

@@ -201,7 +201,7 @@ function ruledPage(sc: Scene) {
   const page = sc.g()
   const top = PLAN.top
   const rules = [top - 34, top - 29].map(y =>
-    sc.el('path', { class: 'tk-fb-rule-book', d: `M80 ${y}H1520`, pathLength: 1 }, page)
+    sc.el('path', { class: 'tk-fb-rule-book tk-fb-rule-head', d: `M80 ${y}H1520`, pathLength: 1 }, page)
   )
   const side = sc.el(
     'path',

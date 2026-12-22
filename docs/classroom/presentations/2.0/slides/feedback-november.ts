@@ -90,13 +90,13 @@ function method(sc: Scene, kind: 'base' | 'net', parent: Element): SVGPathElemen
  * A rating stamp: a double-ruled plate in the card's hue with its words.
  */
 function stamp(sc: Scene, info: (typeof CARDS)[number], parent: Element) {
-  const width = monoWidth(info.stamp, 24, 0) + 56
+  const width = Math.round(monoWidth(info.stamp, 24, 0.1) + 56)
   const group = sc.g({ class: `tk-fb-stamp tk-fb-${info.hue}`, opacity: 0 }, parent)
   const inner = sc.g({}, group)
   sc.el('rect', { class: 'tk-fb-stamp-outer', height: 54, rx: 6, width, x: 0, y: 0 }, inner)
   sc.el('rect', { class: 'tk-fb-stamp-inner', height: 44, rx: 3, width: width - 10, x: 5, y: 5 }, inner)
   sc.text(width / 2, 35.5, info.stamp, 'tk-fb-label tk-fb-stamp-words tk-mid', {}, inner)
-  const burst = sc.el('path', { class: 'tk-fb-burst', opacity: 0 }, parent)
+  const burst = sc.el('path', { class: `tk-fb-burst tk-fb-${info.hue}`, opacity: 0 }, parent)
   return { burst, inner, stamped: group, width }
 }
 
