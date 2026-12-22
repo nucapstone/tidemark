@@ -6,7 +6,7 @@ snapshot push, and `🌊 Pages` `build` completion), enforcing the `REVIEW`
 and `PUBLISH` checkpoints, and returning deterministic exit codes.
 """
 
-from collections.abc    import Callable, Mapping
+from collections.abc    import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime           import UTC, datetime
 from functools          import partial
@@ -193,7 +193,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
     shell          : InstanceOf[ReleaseShell]  = DefaultShell()
     snapshot       : SnapshotManifest | None   = None
 
-    def _ask_notes(self, version: str) -> bool:
+    def _ask_notes(self, version: str, shown: Sequence[str]) -> bool:
         """
         Enforces the `REVIEW` checkpoint: requires `--approve-notes`,
         `--yes`, or interactive confirmation.
@@ -202,12 +202,14 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             return True
         if self.prompt is not None:
             return self.prompt(
-                f"Approve release notes and dispositions for {version}?",
+                "\n".join(
+                    (*shown, f"Approve release notes and dispositions for {version}?")
+                ),
                 default = False
             )
         return False
 
-    def _ask_publish(self, head: str, version: str) -> bool:
+    def _ask_publish(self, head: str, version: str, shown: Sequence[str]) -> bool:
         """
         Enforces the `PUBLISH` checkpoint: requires explicit `--publish` or
         interactive confirmation. `--yes` alone NEVER publishes.
@@ -216,7 +218,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             return True
         if self.prompt is not None and not self.options.yes:
             return self.prompt(
-                f"Publish immutable release {version} at {head}?",
+                "\n".join((*shown, f"Publish immutable release {version} at {head}?")),
                 default = False
             )
         return False
@@ -752,7 +754,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             )
 
         if not state.notes_approved:
-            if not self._ask_notes(version):
+            if not self._ask_notes(version, messages):
                 state = state.advance(Stage.REVIEW, now=self._now())
                 state.write(state_path)
                 messages.append(
@@ -834,7 +836,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 state     = state
             )
 
-        if not self._ask_publish(state.head, version):
+        if not self._ask_publish(state.head, version, messages):
             state = state.advance(Stage.PUBLISH, now=self._now())
             state.write(state_path)
             messages.append(

@@ -870,6 +870,33 @@ def test_an_asset_replaced_while_the_prompt_waits_is_not_published(tmp_path: Pat
     assert release.hub.publish_calls == 0
 
 
+def test_each_prompt_shows_the_lines_it_approves(tmp_path: Path):
+    """
+    Asserts both prompts carry the notes' paths, the private package notice,
+    and, before publishing, the assets attached.
+    """
+    release          = Rehearsal(tmp_path)
+    asked: list[str] = []
+
+    def prompt(question: str, *, default: bool) -> bool:
+        asked.append(question)
+        return True
+
+    release.run(
+        options = ReleaseOptions(allow_private=True),
+        prompt  = prompt,
+        puller  = Mock(manifest=Mock(return_value=release.layout.blob(
+            release.snapshot.digest
+        ).read_bytes()))
+    )
+
+    review, publish = asked
+    for question in (review, publish):
+        assert str(release.stage / "closing.md") in question
+        assert "change its visibility to Public" in question
+    assert "attached" in publish
+
+
 def test_drift_before_publishing_says_how_to_start_over(tmp_path: Path):
     """
     Asserts the drift report names the folder to move aside, and that a
