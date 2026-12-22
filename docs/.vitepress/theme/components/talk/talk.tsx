@@ -1,5 +1,5 @@
 import { Collapsible } from '@tidemark/kit/controls'
-import { useEventListener, useMediaQuery } from '@vueuse/core'
+import { useEventListener, useMediaQuery, useMounted } from '@vueuse/core'
 import { type Ref, type VNode, defineComponent, onMounted, ref, useId, watch } from 'vue'
 
 import { linked } from '../../../lib/shared/site/sheets.ts'
@@ -175,7 +175,8 @@ export const RecordedTalk = defineComponent({
       fold.setOpen(!open.value)
     }
     const more = { id: useId(), open: ref(false) }
-    const narrow = useMediaQuery('(width < 48rem)')
+    const narrow = useMediaQuery('(width < 60rem)')
+    const mounted = useMounted()
     onMounted(() => {
       void linked(`/${TALK_SHEET}`)
     })
@@ -185,6 +186,8 @@ export const RecordedTalk = defineComponent({
     return (): VNode => {
       const shown = playback.shown.value
       const tools = talkTools(playback, audio, fold, open.value)
+      // The server renders the wide row, so a narrow screen folds its buttons away only once mounted.
+      const folded = mounted.value && narrow.value
       return (
         <section
           aria-label='The recorded talk'
@@ -200,10 +203,10 @@ export const RecordedTalk = defineComponent({
                 {linkedFact(selected)}
                 {captionFoot(playback, selected)}
               </div>
-              {controlRow(playback, <VoiceTracks playback={playback} scrubbing={scrubbing} />, narrow.value ? null : tools, more)}
+              {controlRow(playback, <VoiceTracks playback={playback} scrubbing={scrubbing} />, folded ? null : tools, more)}
               <FactLeaders playback={playback} />
             </div>
-            {morePanel(playback, narrow.value ? tools : null, more)}
+            {morePanel(playback, folded ? tools : null, more)}
             {transcript(playback, fold, open.value, sheetRef, toggle)}
           </div>
         </section>
