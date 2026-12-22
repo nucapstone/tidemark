@@ -182,7 +182,7 @@ export function draw(sc: Scene, beat: number, delay: number, part: SVGElement, l
  * A letter in the math face, its size and hue the sheet's.
  */
 export const letter = (sc: Scene, x: number, y: number, value: string, cls: string, parent?: Element): SVGTextElement =>
-  sc.text(x, y, value, `tk-math-l tk-letter tk-letter-${value} ${cls}`, {}, parent)
+  sc.text(x, y, value, `tk-math-l tk-letter-${value} ${cls}`, {}, parent)
 
 /**
  * A slim filled head with its tip at (`x`, `y`), pointing back along `run`

@@ -7,7 +7,7 @@ import type { Point } from '@tidemark/kit/drawing'
 import type { Scene } from '../../beats/scene.ts'
 import { stroke } from './casebook-icons.ts'
 import * as move from './motion.ts'
-import { BLUE, PEN } from './next-bars.ts'
+import { BLUE, DOT, PEN } from './next-bars.ts'
 import * as data from './next-data.ts'
 import { miniature } from './next-mini.ts'
 import { RECORDING, SAID } from './next-said.ts'
@@ -126,7 +126,7 @@ export function plan(sc: Scene, first: number) {
   stroke(sc, group, `M${start} ${y}H${PLAN_X[0]}`, PEN, 3.5)
   const ahead = stroke(sc, group, `M${PLAN_X[0]} ${y}H${end}`, PEN, 3.5, { 'stroke-dasharray': '10 8' })
   const arrow = stroke(sc, sc.svg, `M${arrowTip - 13} ${y - 10}l13 10l-13 10`, PEN, 2.5)
-  const bead = sc.g({ fill: BLUE })
+  const bead = sc.g({ fill: DOT })
   sc.el('circle', { 'fill-opacity': 0.22, r: 15 }, bead)
   sc.el('circle', { r: 7.5 }, bead)
   const parts = targets.map((target, i) => medallion(sc, i, target))

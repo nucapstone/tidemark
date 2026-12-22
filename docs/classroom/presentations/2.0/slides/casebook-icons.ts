@@ -129,7 +129,7 @@ export const filled = (sc: Scene, parent: Element, d: string, style: string): SV
  * A gauge's target on its post, or a bare target ring, at (`x`, `y`).
  */
 export const target = (sc: Scene, parent: Element, x: number, y: number, r = 12): SVGCircleElement =>
-  sc.el('circle', { class: 'tk-gauge tk-gauge-target', cx: x, cy: y, r, style: 'stroke-width:3' }, parent)
+  sc.el('circle', { class: 'tk-gauge-target', cx: x, cy: y, r, style: 'stroke-width:3' }, parent)
 
 /**
  * The talk's icons, each centered on the origin at `scale` of its size.
@@ -138,7 +138,7 @@ export const ICON = {
   gauge(sc: Scene, parent: Element, scale = 1): SVGGElement {
     const group = sc.g({ transform: `scale(${scale})` }, parent)
     stroke(sc, group, 'M0 1V10', 'stroke:var(--tm-ink)', 2.5)
-    sc.el('circle', { class: 'tk-gauge tk-gauge-target', cx: 0, cy: -4, r: 6, style: 'stroke-width:2.5' }, group)
+    sc.el('circle', { class: 'tk-gauge-target', cx: 0, cy: -4, r: 6, style: 'stroke-width:2.5' }, group)
     return group
   },
   station(sc: Scene, parent: Element, scale = 1, marker = false): SVGGElement {

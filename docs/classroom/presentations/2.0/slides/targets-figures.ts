@@ -74,7 +74,7 @@ const READOUTS: readonly Readout[] = [
  */
 function figure(sc: Scene, readout: Readout): SVGTextElement {
   const [count, rest] = readout.count.split(' of ')
-  const node = sc.text(X, Y, '', 'tk-fig-m tk-tg-count', { opacity: 0 })
+  const node = sc.text(X, Y, '', 'tk-fig-m', { opacity: 0 })
   sc.el('tspan', { class: readout.tone, text: count }, node)
   if (rest) sc.el('tspan', { class: 'tk-is-quiet', text: ` of ${rest}` }, node)
   return node

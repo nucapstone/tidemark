@@ -120,9 +120,9 @@ function unclipCorner(defs: SVGDefsElement, layer: SVGGElement, veil: SVGSVGElem
  */
 export function pier({ from, layer, outgoing }: Reading): frame.Moment {
   const art    = from.querySelector('[data-mark=gauge]')!
-  const post   = frame.bounds(art.querySelector('.tk-close-post')!, outgoing)
-  const datum  = frame.bounds(art.querySelector('.tk-close-datum')!, outgoing)
-  const sensor = frame.bounds(art.querySelector('.tk-close-sensor')!, outgoing)
+  const post   = frame.bounds(art.querySelector('[data-close=post]')!, outgoing)
+  const datum  = frame.bounds(art.querySelector('[data-close=datum]')!, outgoing)
+  const sensor = frame.bounds(art.querySelector('[data-close=sensor]')!, outgoing)
   // The scale that sets the sensor at the deck's height once the datum is on the pier's.
   const grown   = (G.datum - G.deckY) / (datum.cy - sensor.cy)
   const water   = node('rect', { fill: frame.BLUE, width: W, x: 0 }, layer)

@@ -350,7 +350,7 @@ function wordmark(sc: Scene, parent: Element): { mark: SVGGElement; paint: Paint
         transform: `translate(${WORDMARK.left} ${STANDING}) scale(${SCALE})`,
         width: measured.view[0]!
       },
-      sc.g({ class: 'tk-wordmark' }, strip)
+      sc.g({}, strip)
     )
     return strip
   })

@@ -48,7 +48,9 @@ export const HUB_AT = new Map(
 /**
  * The heights of each covered gauge's two parts, the survey's above SWOT's.
  */
-const random = seeded(31)
+const MODULUS = 2_147_483_647
+let state = 31
+const random = (): number => (state = (state * 16_807) % MODULUS) / MODULUS
 export const HEIGHTS = COVERED.map(() => ({ own: 24 + random() * 40, survey: 14 + random() * 30 }))
 
 /**

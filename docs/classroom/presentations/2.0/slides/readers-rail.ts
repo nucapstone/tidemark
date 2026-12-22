@@ -59,7 +59,7 @@ export function block(
   [big, caption, under]: readonly [string, string, string],
   foot = LINE + 8
 ): Block {
-  const outer = sc.g({ class: `tk-block tk-hue-${hue}` }, parent)
+  const outer = sc.g({ class: `tk-hue-${hue}` }, parent)
   const words = sc.g({}, outer)
   const rule = sc.el('path', { class: 'tk-rule', d: `M${x - GUT} ${FIG - 64}V${foot}` }, outer)
   const figure = sc.text(x, FIG, big, 'tk-fig tk-big', {}, words)
@@ -120,7 +120,7 @@ function staffAt(sc: Scene, parent: Element, x: number): (t: number) => void {
   const [tx, r, base] = [x + 14, 11, FLOOR + 8]
   const bulb = Math.hypot(r, base - FLOOR + 2)
   const [full, low, top] = [height(1e6) - 14, height(75_000), height(1e6) - 22]
-  const group = sc.g({ class: 'tk-staff' }, parent)
+  const group = sc.g({}, parent)
   const tube = sc.el(
     'path',
     {
@@ -140,7 +140,7 @@ function staffAt(sc: Scene, parent: Element, x: number): (t: number) => void {
   const span = sc.el('rect', { class: 'tk-mercury tk-up', height: low - full, rx: 6, width: 12, x: tx - 6, y: full }, group)
   const houses = Array.from({ length: 5 }, (_, i) => {
     const at = sc.g({ transform: `translate(${tx + r + 22 + i * 12} ${fx(height(3e5))}) scale(0.8)` }, group)
-    const house = sc.g({ class: 'tk-house' }, at)
+    const house = sc.g({}, at)
     sc.el('path', { class: 'tk-house-body', d: 'M-7 8V-1.5L0 -8.5L7 -1.5V8Z' }, house)
     sc.el('rect', { class: 'tk-house-window', height: 5, rx: 0.8, width: 4, x: -2, y: 1 }, house)
     return house
@@ -187,7 +187,7 @@ export function costs(sc: Scene, parent: Element, x: number): { parts: Block[]; 
   )
   const rings = Array.from({ length: LAB }, (_, i) => {
     const at = sc.g({ transform: `translate(${first + i * pitch} ${FLOOR})` }, inner)
-    const gauge = sc.g({ class: 'tk-small-gauge' }, at)
+    const gauge = sc.g({}, at)
     sc.el('rect', { class: 'tk-post', height: 18, rx: 1, width: 3.5, x: -1.75, y: -12 }, gauge)
     sc.el('rect', { class: 'tk-housing', height: 8, rx: 2.5, width: 2 * half, x: -half, y: -17 }, gauge)
     return gauge
@@ -216,17 +216,17 @@ export function costs(sc: Scene, parent: Element, x: number): { parts: Block[]; 
 export function closing(sc: Scene): (t: number) => void {
   const [datumY, sensorY, x] = [LINE + 20, FIG - 52, 232]
   const art = sc.g({ 'data-mark': 'gauge' })
-  const datum = sc.el('path', { class: 'tk-datum tk-close-datum', d: `M88 ${datumY}H${x + 60}` }, art)
+  const datum = sc.el('path', { class: 'tk-datum', 'data-close': 'datum', d: `M88 ${datumY}H${x + 60}` }, art)
   const word = sc.text(88, datumY + 30, 'Datum', 'tk-label', {}, art)
   const post = sc.el(
     'rect',
-    { class: 'tk-post tk-up tk-close-post', height: datumY + 26 - sensorY - 12, rx: 3, width: 12, x: x - 6, y: sensorY + 12 },
+    { class: 'tk-post tk-up', 'data-close': 'post', height: datumY + 26 - sensorY - 12, rx: 3, width: 12, x: x - 6, y: sensorY + 12 },
     art
   )
   const beam = sc.el('path', { class: 'tk-cone', d: `M${x} ${sensorY + 14}L${x - 26} ${datumY}H${x + 26}Z` }, art)
   const sensor = sc.el(
     'rect',
-    { class: 'tk-sensor tk-close-sensor', height: 26, rx: 7, width: 44, x: x - 22, y: sensorY - 13 },
+    { class: 'tk-sensor', 'data-close': 'sensor', height: 26, rx: 7, width: 44, x: x - 22, y: sensorY - 13 },
     art
   )
   const level = sc.el('path', { class: 'tk-level', d: `M${x - 98} ${sensorY}H${x - 28}` }, art)

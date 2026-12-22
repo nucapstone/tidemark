@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, onTestFinished, vi } from 'vitest'
+import { beforeEach, describe, expect, onTestFinished, vi } from 'vitest'
 
 import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { stopAt } from '../../../../../docs/.vitepress/lib/shared/talk/recording.ts'
@@ -107,9 +107,17 @@ describe('the recorded cues', () => {
 })
 
 describe('the first beat of a recorded slide', () => {
-  // The second slide follows a transition and brings parts in on its first beat.
+  // The second slide follows a transition, and is given a part that arrives on its first beat.
   const [start] = RECORDING.slides[1]!
   const begins = Math.max(RECORDING.voices![1]![0]!, start! + GAPS[0]!.duration / 1000)
+  const drawn = SLIDES[1]!.slide.draw
+
+  beforeEach(() => {
+    vi.spyOn(SLIDES[1]!.slide, 'draw').mockImplementation(sc => {
+      drawn(sc)
+      sc.at(0, sc.g())
+    })
+  })
 
   /**
    * Places a player at each moment of `moments` in turn, then reads how long

@@ -15,7 +15,7 @@ import { RECORDING, SAID } from './next-said.ts'
 import { EASE, run } from './timeline.ts'
 
 const { BASE, COVERED, HUB_AT, PASSES, RAIL, ROW, SLOTS } = data
-const { BLUE, PEN } = bars
+const { BLUE, DOT, PEN, RIM } = bars
 const FRAME_TOP = BASE - 124
 const INK = 'var(--tm-ink)'
 const LEFT = ROW.start - ROW.width / 2
@@ -81,7 +81,7 @@ function gauges(sc: Scene) {
   const row = columns(sc)
   const port = row.find(bar => bar.g.station === PORT)!
   const d = `M${port.cx - 15} ${BASE}V${FRAME_TOP + 6}q0 -6 6 -6h18q6 0 6 6V${BASE}`
-  const box = stroke(sc, sc.svg, d, PEN, 2.5, { pathLength: 1 })
+  const box = stroke(sc, sc.svg, d, RIM, 2.5, { pathLength: 1 })
   const label = sc.text(port.cx, BASE + 46, 'PORT CLYDE', 'tk-label-ink tk-mid')
   const title = sc.text(LEFT, BASE + 46, `${row.length} GAUGES SHARE PASSES`, 'tk-label', {
     style: 'fill:var(--tm-link)'
@@ -133,7 +133,7 @@ function rail(sc: Scene, most: number) {
     const cx = pass === null ? ROW.newHub : HUB_AT.get(pass)!
     const group = sc.g()
     sc.el('circle', { cx, cy: RAIL, fill: 'var(--tm-page)', r: 20, stroke: BLUE, 'stroke-width': 2 }, group)
-    const dot = sc.el('circle', { cx, cy: RAIL, fill: BLUE, r: 11 }, group)
+    const dot = sc.el('circle', { cx, cy: RAIL, fill: DOT, r: 11 }, group)
     const style = pass === null ? 'fill:var(--tm-link)' : ''
     const label = sc.text(cx, RAIL - 36, String(pass ?? 'NEW'), 'tk-label tk-mid', { style })
     const start = pass === null ? SAID.add : SAID.pass - 0.2 + i * 0.07

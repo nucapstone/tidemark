@@ -91,7 +91,7 @@ function method(sc: Scene, kind: 'base' | 'net', parent: Element): SVGPathElemen
  */
 function stamp(sc: Scene, info: (typeof CARDS)[number], parent: Element) {
   const width = Math.round(monoWidth(info.stamp, 24, 0.1) + 56)
-  const group = sc.g({ class: `tk-fb-stamp tk-fb-${info.hue}`, opacity: 0 }, parent)
+  const group = sc.g({ class: `tk-fb-${info.hue}`, opacity: 0 }, parent)
   const inner = sc.g({}, group)
   sc.el('rect', { class: 'tk-fb-stamp-outer', height: 54, rx: 6, width, x: 0, y: 0 }, inner)
   sc.el('rect', { class: 'tk-fb-stamp-inner', height: 44, rx: 3, width: width - 10, x: 5, y: 5 }, inner)
@@ -134,7 +134,7 @@ function card(sc: Scene, info: (typeof CARDS)[number]) {
   )
   const gauges = info.gauges.map((words, index) => {
     const row = sc.g({ opacity: 0 }, index ? group : dim)
-    sc.el('circle', { class: 'tk-gauge tk-gauge-target', cx: info.x + 33, cy: CARD.top + 146 + index * 46, r: 8 }, row)
+    sc.el('circle', { class: 'tk-gauge-target', cx: info.x + 33, cy: CARD.top + 146 + index * 46, r: 8 }, row)
     const text = sc.text(info.x + 54, CARD.top + 155 + index * 46, words, 'tk-fb-name tk-is-ink', {}, row)
     return { at: info.at + 0.3 + index * 0.38, row, text }
   })

@@ -71,7 +71,7 @@ function flyer(sc: Scene, parent: Element, fig: string): SVGGElement {
  * `now`.
  */
 export function cards(sc: Scene) {
-  const row = sc.g({ class: 'tk-cb-log' })
+  const row = sc.g()
   const kept = ROWS.map((_, r) => card(sc, row, r))
   const flyers = SHEETS.map(sheet => flyer(sc, row, sheet.fig))
   return {

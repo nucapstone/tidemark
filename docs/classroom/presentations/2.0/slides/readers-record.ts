@@ -88,7 +88,7 @@ export function buoys(sc: Scene, parent: Element, x: number): (t: number, sec: n
   const fleet = Array.from({ length: 16 }, (_, i) => {
     const at = x - 22 + 1040 * (0.6 * (i / 15) ** 2 + 0.4 * (i / 15))
     const place = sc.g({}, all)
-    const buoy = sc.g({ class: 'tk-buoy' }, place)
+    const buoy = sc.g({}, place)
     sc.el('ellipse', { class: 'tk-buoy-shade', cx: 0, cy: 1, rx: 12, ry: 2.6 }, buoy)
     sc.el('path', { class: 'tk-buoy-mast', d: 'M0 -18V-29' }, buoy)
     sc.el('path', { class: 'tk-buoy-body', d: 'M-8.5 1L-6 -15Q0 -19.5 6 -15L8.5 1Q0 3.5 -8.5 1Z' }, buoy)
@@ -181,7 +181,7 @@ export function traces(sc: Scene, parent: Element): (t: number, sec: number, at:
 export function storm(sc: Scene, parent: Element): { part: Block; paint: (t: number) => void } {
   const [top, low] = [machias(PEAK), federal(PEAK)]
   const crest = Math.round((top + low) / 2) + 4
-  const dikes = sc.g({ class: 'tk-dike' }, parent)
+  const dikes = sc.g({}, parent)
   let over = ''
   let first = PEAK
   let last = PEAK

@@ -194,7 +194,7 @@ function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: num
  * of them, and a painter of the column and the flag at `now`.
  */
 export function column(sc: Scene) {
-  const left = sc.g({ class: 'tk-cb-left' })
+  const left = sc.g()
   const sheets = sheetsOf(sc, left)
   const time = schedule(sheets.map(sheet => sheet.boxes))
   const pill = flag(sc, left)
