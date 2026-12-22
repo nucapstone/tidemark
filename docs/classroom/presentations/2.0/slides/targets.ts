@@ -25,7 +25,7 @@ export const TARGETS_SLIDE: Slide = {
 
   draw(sc) {
     const read = clock(RECORDING)
-    heading(sc, 'RESULT 2', '8 of 17 Targets Within 5 cm')
+    heading(sc, 'RESULT 2', '8 of 17 targets within 5 cm')
     const shore = coast(sc)
     const plot = chart(sc, shore.sites)
     const notes = figures(sc)
