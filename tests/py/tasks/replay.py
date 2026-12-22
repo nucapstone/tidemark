@@ -5,7 +5,7 @@ the sources of its build step, and the files its compare step names.
 
 from common.tasks import TaskLoader
 from json         import loads as parsed
-from pathlib      import PurePosixPath
+from pathlib      import Path, PurePosixPath
 from pytest       import CaptureFixture, Config, MonkeyPatch, mark, param
 from subprocess   import run
 from tomllib      import loads
@@ -17,6 +17,61 @@ pytestmark = mark.reads(
     ".mise",
     lists = ["docs", "pyproject.toml", "src/tidemark/site/identity/fonts"]
 )
+
+
+def test_a_replay_seeds_again_once_its_folder_is_moved(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    tmp_path     : Path
+):
+    """
+    Asserts that the seed step, under the project's task settings, runs
+    again for a replay folder put back with the same inputs after a move.
+    """
+    root   = pytestconfig.rootpath
+    header = [
+        line for line in (
+            root / ".mise/tasks/site/replay/seed.py"
+        ).read_text(encoding="utf-8").splitlines()
+        if line.startswith("# MISE")
+    ]
+    hashed = loads(
+        (root / ".mise/config.toml").read_text(encoding="utf-8")
+    )["settings"]["task"]["source_freshness_hash_contents"]
+    folder = tmp_path / ".cache/replay"
+    task   = tmp_path / ".mise/tasks/seed"
+    task.parent.mkdir(parents=True)
+    task.write_text(
+        "\n".join(
+            [
+                "#!/usr/bin/env bash",
+                *header,
+                "mkdir -p seed", "touch seed/seeded.json", "echo >> ../../seeds"
+            ]
+        ),
+        encoding = "utf-8"
+    )
+    task.chmod(0o755)
+    (tmp_path / "mise.toml").write_text(
+        f"[settings.task]\nsource_freshness_hash_contents = {str(hashed).lower()}\n",
+        encoding = "utf-8"
+    )
+    for name, value in (
+        ("MISE_CEILING_PATHS", tmp_path.parent),
+        ("MISE_STATE_DIR", tmp_path / "state"),
+        ("MISE_TRUSTED_CONFIG_PATHS", tmp_path)
+    ):
+        monkeypatch.setenv(name, str(value))
+    monkeypatch.delenv("REPLAYED", raising=False)
+
+    for moved in ("first", "second"):
+        (folder / "repo").mkdir(parents=True)
+        (folder / "options.json").write_text("{}", encoding="utf-8")
+        (folder / "repo/pyproject.toml").write_text("", encoding="utf-8")
+        run(["mise", "run", "seed"], check=True, cwd=tmp_path)
+        folder.rename(tmp_path / ".cache" / moved)
+
+    assert (tmp_path / "seeds").read_text(encoding="utf-8").count("\n") == 2
 
 
 def test_the_build_step_reruns_for_a_change_to_any_file_the_site_reads(
