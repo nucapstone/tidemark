@@ -4,7 +4,8 @@
  */
 import { clamp, lerp, node } from '@tidemark/kit/drawing'
 
-import { down, opacityOf } from '../../stage/svg.ts'
+import * as schemas from '../../stage/schemas.ts'
+import { down, opacityOf, ramp, uid } from '../../stage/svg.ts'
 import { away, type Reading } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
 import { LOCATOR, SCENE } from '../slides/casebook-data.ts'
@@ -25,6 +26,8 @@ const MALLETS = [430, 710, 990, 1270]
 const OPENS: Partial<Record<number, number>> = {
   2: 1070, 5: 1136, 11: 1350, 14: 1421, 19: 1570, 20: 1541, 23: 1651, 25: 1891
 }
+/** The stops that fade the casebook sea's west and east edges, as offsets and opacities. */
+const SHORE = [[0, 0], [0.09, 1], [0.9, 1], [1, 0]] as const
 /** The casebook sea's still lines, each its depth under the surface and its opacity. */
 const SWELLS = [[30, 0.35], [62, 0.22], [96, 0.14]] as const
 /** The sounds that turn each still line to the page's color, west to east. */
@@ -151,9 +154,22 @@ export function bar({ from, layer }: Reading): Moment {
   const full = 'light-dark(var(--tm-toronto), var(--tm-toronto-mid))'
   const { bar: top, cell, left, width } = ledger.LAY
   const { bed, left: west, right: east, water: shore } = SCENE
-  const sea = node('path', {}, layer)
-  const edge = node('path', { fill: 'none', 'stroke-width': 4 }, layer)
+  const swell = from.querySelector('.tk-cb-pen')!.parentElement
   const foot = top + COUNT * cell
+  const whole = { height: schemas.H + 400, width: schemas.W + 400, x: -200, y: -200 }
+  const [cut, soft] = [uid('tide'), uid('soft')]
+  const clip = node('rect', {}, node('clipPath', { clipPathUnits: 'userSpaceOnUse', id: cut }, layer))
+  const fade = ramp(
+    'linearGradient',
+    { id: `${soft}-fade`, y1: 0, y2: 0 },
+    SHORE.map(([offset, opacity]) => [offset, opacity, 'tk-white-stop'] as const),
+    layer
+  )
+  const mask = node('mask', { ...whole, id: soft, maskUnits: 'userSpaceOnUse' }, layer)
+  node('rect', { ...whole, fill: `url(#${fade.id})` }, mask)
+  const body = node('g', { 'clip-path': `url(#${cut})`, mask: `url(#${soft})` }, layer)
+  const sea = node('path', {}, body)
+  const edge = node('path', { fill: 'none', 'stroke-width': 4 }, body)
   const pool = foot - 46
   const wide = east - west
   const center = west + wide / 2
@@ -192,7 +208,7 @@ export function bar({ from, layer }: Reading): Moment {
       my,
       open: OPENS[i],
       points,
-      rule: node('path', { fill: 'none' }, layer),
+      rule: node('path', { fill: 'none' }, body),
       shrunk: 1035 + late(775, (w0 - (w0 * width) / wide + h0) / 2, (0.005 * (w0 + h0)) / 2),
       turn: TURNS[line]![Math.min(3, Math.floor((nth * 4) / pieces))]!,
       under,
@@ -213,6 +229,18 @@ export function bar({ from, layer }: Reading): Moment {
       const still = shore + 4 * Math.sin(((west + wide * s) * Math.PI) / 40)
       const y = lerp(still, level + amplitude * Math.sin(3 * Math.PI * s + ms / 140), p)
       surface += `${i ? 'L' : 'M'}${fx(x + 2 * half * s)} ${fx(y)}`
+    }
+    away(swell)
+    const [cx0, cy0] = [lerp(-200, left, p), lerp(-200, top - 2 * amplitude, p)]
+    clip.setAttribute('x', fx(cx0))
+    clip.setAttribute('y', fx(cy0))
+    clip.setAttribute('width', fx(lerp(schemas.W + 200, left + width, p) - cx0))
+    clip.setAttribute('height', fx(lerp(schemas.H + 200, foot, p) - cy0))
+    clip.setAttribute('rx', fx(6 * p))
+    fade.setAttribute('x1', fx(x))
+    fade.setAttribute('x2', fx(x + 2 * half))
+    for (const [i, stop] of [...fade.children].entries()) {
+      stop.setAttribute('offset', String(lerp(SHORE[i]![0], i < 2 ? 0 : 1, p)))
     }
     sea.setAttribute('d', `${surface}L${fx(x + 2 * half)} ${fx(base)}H${fx(x)}Z`)
     sea.style.fill = `color-mix(in srgb, ${full} ${fx(100 * deep)}%, ${water.body})`
