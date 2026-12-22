@@ -6,7 +6,7 @@ import { stage } from '../../../../../../docs/.vitepress/theme/components/talk/s
 import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { SOUNDS } from '../../../../../../docs/classroom/presentations/2.0/talk/sounds.ts'
 import { GAPS } from '../../../../../../docs/classroom/presentations/2.0/transitions/transitions.ts'
-import { run } from '../../../../../../docs/classroom/presentations/transition/transition.ts'
+import { run, veilIn } from '../../../../../../docs/classroom/presentations/transition/transition.ts'
 import { FRAME, after, holding } from '../../../../common/harness/mounting.ts'
 import { hearing, tonesOf } from '../../../../common/presentations/audio.ts'
 import { broken, framed, staged, staging, test } from '../../../../common/presentations/stage.ts'
@@ -49,6 +49,80 @@ function stacked(gap: number): { frame: HTMLElement; incoming: HTMLElement; outg
   const outgoing = layered(frame, 'last', gap - 1)
   return { frame, incoming: layered(frame, 'first', gap), outgoing }
 }
+
+/**
+ * The veil of the 2.0 transition out of slide `gap`, drawn at any millisecond
+ * of its run, beside the slide it leaves.
+ */
+function veiled(gap: number) {
+  const { frame, incoming, outgoing } = stacked(gap)
+  const take = GAPS[gap - 1]!
+  const draw = take.draw(veilIn(frame))
+
+  return {
+    outgoing,
+
+    at(ms: number): Element[] {
+      draw(ms / take.duration, incoming, outgoing)
+      return [...frame.querySelectorAll('.tk-veil g[clip-path] > *')]
+    }
+  }
+}
+
+describe('the passes crossing the 2.0 talk', () => {
+  test('lift from columns closed up to stand under the density curve', () => {
+    const { at, outgoing } = veiled(7)
+    const passes = [...outgoing.querySelectorAll('circle.tk-rs-dot:not(.tk-rs-left)')]
+    // happy-dom leaves out the transform that rests every pass on one axis by the end of slide 7
+    const base = 500
+    const ceiling = base - 30
+    for (const pass of passes) pass.setAttribute('cy', String(base))
+    const chart = outgoing.querySelector<SVGSVGElement>('svg.tk-slide')!
+    for (const part of [chart, chart.querySelector<SVGPathElement>('.tk-rs-curve')!]) {
+      part.getScreenCTM = () => new DOMMatrix()
+    }
+    vi.spyOn(SVGGeometryElement.prototype, 'getPointAtLength').mockReturnValue(new DOMPoint(0, ceiling))
+
+    const heights = at(121).map(dot => Number(dot.getAttribute('cy')))
+
+    expect(heights).toHaveLength(passes.length)
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(ceiling)
+    expect(Math.min(...heights)).toBeLessThan(base)
+  })
+
+  test('swell by 45% on the low note and are all landed before the marks pulse together', () => {
+    const { at } = veiled(8)
+    const dots = (ms: number) => at(ms).filter(part => part.localName === 'circle')
+
+    const radii = dots(0).map(dot => Number(dot.getAttribute('r')))
+    const swells = dots(250).map((dot, k) => (Number(dot.getAttribute('r')) / radii[k]!).toFixed(2))
+    const landed = dots(2065).map(dot => (dot as SVGElement).style.opacity)
+    const marks = at(2065)
+      .filter(part => part.localName === 'g')
+      .map(mark => mark.getAttribute('transform')!)
+
+    expect([new Set(swells), new Set(landed)]).toStrictEqual([new Set(['1.45']), new Set(['0'])])
+    expect(marks.filter(transform => transform.endsWith('scale(1.120)'))).toHaveLength(marks.length)
+  })
+
+  test('drop back onto slide 8 as its count takes each in, and are gone once landed', () => {
+    staging()
+    const scene = staged(SLIDES[7]!.slide, framed())
+    scene.go(0, false, 0)
+    const falling = (ms: number): number => {
+      scene.frame(ms)
+      const drops = [...scene.svg.querySelectorAll('ellipse.tk-ys-fill')]
+      const passes = drops[0]!.parentElement!.querySelectorAll(':scope > circle.tk-ys-fill')
+      const shown = drops.flatMap((drop, k) => (Number(drop.getAttribute('opacity')) > 0 ? [k] : []))
+      expect(shown.filter(k => passes[k]!.getAttribute('opacity') === '1')).toStrictEqual([])
+      return shown.length
+    }
+
+    expect(falling(0)).toBe(0)
+    expect(falling(600)).toBeGreaterThan(0)
+    expect(falling(8000)).toBe(0)
+  })
+})
 
 describe('each 2.0 transition', () => {
   test.for(GAPS.map((take, gap) => ({ gap: gap + 1, name: take.name, take })))(
