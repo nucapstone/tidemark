@@ -168,7 +168,14 @@ function rain(sc: Scene, parent: Element, count: SVGTextElement, title: SVGTextE
   const rule = `M0 ${BASE - 210}V${BASE + 4}`
   const halo = sc.el('path', { class: 'tk-ys-halo', d: rule, opacity: 0, 'stroke-width': 10 }, parent)
   const line = sc.el('path', { class: 'tk-ys-water', d: rule, opacity: 0, 'stroke-width': 4 }, parent)
-  const label = sc.text(0, BASE - 226, '', 'tk-fig-s tk-mid tk-is-toronto', { opacity: 0, style: 'font-size:30px' }, parent)
+  const label = sc.text(
+    0,
+    BASE - 226,
+    '',
+    'tk-fig-s tk-mid tk-is-toronto',
+    { opacity: 0, style: 'font-size:30px' },
+    parent
+  )
   const fall = drops(
     sc,
     parent,
@@ -242,7 +249,7 @@ export function bridge(sc: Scene, parent: Element, out: number, [tx, ty]: readon
         dot.setAttribute('cx', fx(xs[k]! + (tx - xs[k]!) * e))
         dot.setAttribute('cy', fx(falling.rows[k]! + (ty - falling.rows[k]!) * e - 70 * Math.sin(Math.PI * e)))
         dot.setAttribute('r', (RADIUS * (1 - 0.35 * e)).toFixed(2))
-        if (u > 0) dot.setAttribute('opacity', fx(1 - smooth((u - 0.8) / 0.2)))
+        dot.setAttribute('fill-opacity', fx(1 - smooth((u - 0.8) / 0.2)))
       })
     }
   }
