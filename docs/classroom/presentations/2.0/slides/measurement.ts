@@ -13,6 +13,8 @@ import type { Scene, Slide } from '../../beats/scene.ts'
 import * as site from '../../stage/site.ts'
 import { heading } from '../../stage/type.ts'
 import * as cutaway from './cutaway.ts'
+import * as cues from './measurement-cues.ts'
+import * as lengths from './measurement-lengths.ts'
 import { equation } from './equation.ts'
 import { above, card, foldWindow, lookDown } from './overhead.ts'
 
@@ -34,8 +36,8 @@ function craftOf(sc: Scene): (s: Scene) => { shown: number; x: number } {
   site.craft(craft, 0.7)
   const speed = (cutaway.G.sensor.x - PASS.from) / (PASS.crosses - PASS.sets)
   return s => {
-    const passing = cutaway.since(s, 2)
-    const closing = cutaway.since(s, 3)
+    const passing = cues.since(s, 2)
+    const closing = cues.since(s, 3)
     const x = clamp(PASS.from + speed * (passing - PASS.sets), PASS.from, PASS.to)
     craft.setAttribute('transform', `translate(${x.toFixed(1)} ${cutaway.G.craft})`)
     craft.style.opacity = passing >= PASS.sets ? '1' : '0'
@@ -58,8 +60,8 @@ export const MEASUREMENT: Slide = {
     const { surf, water } = cutaway.pier(sc)
     heading(sc, 'THE MEASUREMENT', 'One number, read two ways')
     const light = cutaway.gauge(sc)
-    const { cone, pings, ripples } = cutaway.radar(sc)
-    const { dimD, dimH } = cutaway.dimensions(sc)
+    const { cone, pings, ripples } = lengths.radar(sc)
+    const { dimD, dimH } = lengths.dimensions(sc)
     equation(sc)
     const fly = craftOf(sc)
     const win = above(sc)
@@ -67,7 +69,7 @@ export const MEASUREMENT: Slide = {
     const tide = { cone, dimD, dimH, light, pings, ripples, surf, water }
 
     sc.tick(s => {
-      cutaway.flowTide(tide, s.seconds())
+      lengths.flowTide(tide, s.seconds())
       const { shown, x } = fly(s)
       foldWindow(win, s)
       lookDown(win, s, shown, (x - cutaway.G.sensor.x) * 0.55)
