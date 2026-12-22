@@ -39,9 +39,12 @@ The 1.3.0 comparison and measurement checks make one documented exception, for n
 
 Each observation is identified below by its gauge, its SWOT product level, and the satellite's cycle and pass numbers.
 
+<details>
+<summary>Each observation the two systems treat differently as a table</summary>
+
 | **Gauge** | **Level** | **Cycle** | **Pass** | **Used On** |
 |---|---:|---:|---:|---|
-| Greenstream | 2 | 50 | 313 | macOS only |
+| Fort Popham, Phippsburg | 2 | 50 | 313 | macOS only |
 | Chebeague Island | 2 | 14 | 313 | macOS only |
 | East Boothbay | 2 | 41 | 313 | macOS only |
 | East Boothbay | 2 | 48 | 313 | macOS only |
@@ -51,7 +54,9 @@ Each observation is identified below by its gauge, its SWOT product level, and t
 | Port Clyde | 3 | 22 | 242 | macOS only |
 | NOAA 8418150, Portland | 2 | 4 | 548 | Linux only |
 
-The distance for the Kennebunkport observation also rounds to 0.999 m instead of 1.000 m. The exception applies only to a replay on Linux of the release's own commit and data, and only where exactly these observations differ across every pass of the comparison and every gauge of the measurement. It allows what follows from them, meaning a change in East Boothbay's root-mean-square difference from 0.1554 m to 0.1555 m and the recorded rows of the measurement tables, so any other difference fails the replay.
+</details>
+
+The distance for the Kennebunkport observation also rounds to 0.999 m instead of 1.000 m. The exception applies only to a replay on Linux of the release's own commit and data, and only where exactly these observations differ across every pass of the comparison and every gauge of the measurement. It allows what follows from them, meaning the recorded values for three passes in the comparison, at East Boothbay, Kennebunkport, and Port Clyde, a change in East Boothbay's root-mean-square difference from 0.1554 m to 0.1555 m, and the recorded rows of the measurement tables. Any other difference in those tables past the numerical limits fails the replay.
 
 ### Historical Inputs and Agreement
 
@@ -78,7 +83,7 @@ Each site rebuilt from its tag matched the corresponding `site.tar` byte for byt
 | 1.4.0   |                665 |                   0 |
 | 1.5.0   |                691 |                   0 |
 
-The 1.3.0 site uses the tables shipped with the tag, and the measurement and comparison checks rebuild those tables from the gauge readings. The release assets hold three Hohonu series revised after the tag pinned them, at the same cutoff times, so the 1.3.0 snapshot holds the pinned readings in their place. The following SHA-256 prefixes identify both versions. The Reproduce overview does not offer to replay this release, because Linux and macOS treat [nine of its observations](#reading-the-checks) differently, and no replay of it from an empty directory has passed on both.
+The 1.3.0 site uses the tables shipped with the tag, and the measurement and comparison checks rebuild those tables from the gauge readings. The release assets hold three Hohonu series revised after the tag pinned them, at the same cutoff times, so the 1.3.0 snapshot holds the pinned readings in their place. The following SHA-256 prefixes identify both versions. The Reproduce overview does not offer to replay this release, because Linux and macOS treat some of its observations differently, [nine of them](#reading-the-checks) in the passes its tables use, and no replay of it from an empty directory has passed on both.
 
 | **Hohonu Gauge** | **Pinned** | **Release Asset** |
 |---|---|---|

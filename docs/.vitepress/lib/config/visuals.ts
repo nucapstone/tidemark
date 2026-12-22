@@ -34,8 +34,8 @@ export type Themed = DefaultTheme.Config & { provenance: Provenance; replayable:
 
 /**
  * Each published release the replay picker leaves out. Linux and macOS treat
- * nine observations of 1.3.0 differently, and no replay of it from an empty
- * directory has passed on both.
+ * some observations of 1.3.0 differently, nine of them in the passes its tables
+ * use, and no replay of it from an empty directory has passed on both.
  */
 export const FAILING: ReadonlySet<string> = new Set(['1.3.0'])
 
