@@ -2,7 +2,7 @@
  * The pass rules the laboratory's level book. On the last entry the ring
  * beside Stonington turns into the rim of the globe.
  */
-import { clamp, lerp, node } from '@tidemark/kit/drawing'
+import { clamp, cubicOut, lerp, node } from '@tidemark/kit/drawing'
 
 import { craft } from '../../stage/site.ts'
 import * as svg from '../../stage/svg.ts'
@@ -14,6 +14,7 @@ import * as frame from './frame.ts'
 
 const BEACONS = [1154, 1284, 1414, 1546]
 const FACES = [80, 442, 822, 1202]
+const FLASHES = [124, 224, 391, 463, 529, 563, 635, 679, 753, 1200, 1257, 1645]
 const PULSES = [137, 278, 486, 524, 582, 726, 860, 968, 1018, 1066, 1092, 1240, 1498, 1529, 1583, 1638, 1675]
 
 /**
@@ -64,42 +65,69 @@ export function coins({ from, incoming, layer, outgoing, to }: Reading): Moment 
 
 /**
  * The double rule runs out from the crossing on the first beacon. Four
- * shorter ticks mark the craft's descent to the foot of the column.
+ * shorter ticks mark the craft's descent to the foot of the column, and a
+ * small beacon flashes under the craft on each of the pass's sounds.
  */
 export function page({ from, incoming, layer, outgoing, to }: Reading): Moment {
   const start = [...from.querySelectorAll('g.craft')]
     .map(part => Object.assign(frame.bounds(part, outgoing), { part }))
     .toSorted((a, b) => b.cx - a.cx)[0]!
-  const rules = [...to.querySelectorAll('path.tk-fb-rule-book')].map(el =>
-    Object.assign(frame.bounds(el, incoming), { el })
-  )
+  const rules = [...to.querySelectorAll('path.tk-fb-rule-book')].map(el => {
+    const { stroke, strokeWidth } = getComputedStyle(el)
+    return Object.assign(frame.bounds(el, incoming), { el, stroke, strokeWidth })
+  })
   const side = rules.find(item => item.h > item.w)!
-  const track = node('path', { fill: 'none', stroke: frame.INK, 'stroke-width': 2 }, layer)
-  const ship = craft(layer, 0.5)
   const top = side.y - 30
   const fall = (ms: number): number => top + ((ms - 840) * (side.h + 30)) / 860
+  const track = node('path', { stroke: side.stroke, 'stroke-width': side.strokeWidth }, layer)
+  const headers = rules
+    .filter(rule => rule !== side)
+    .map(rule => {
+      const at = 840 + ((rule.y - top) * 860) / (side.h + 30)
+      const length = Math.max(40, (1024 - at) / 0.69)
+      const line = node('path', { stroke: rule.stroke, 'stroke-width': rule.strokeWidth }, layer)
+      return { ...rule, at, length, line }
+    })
+  const ticks = BEACONS.map(at => ({
+    at,
+    line: node(
+      'path',
+      { stroke: side.stroke, 'stroke-linecap': 'round', 'stroke-width': 1.6 * parseFloat(side.strokeWidth) },
+      layer
+    )
+  }))
+  const ship = craft(layer, 0.5)
+  Object.assign(ship.style, { fill: frame.PAPER, stroke: frame.INK, strokeWidth: '2.2px' })
+  const beacon = node('circle', { r: 5 }, layer)
+  beacon.style.fill = side.stroke
   return (ms, next, last) => {
     const lift = clamp(ms / 840) ** 3
+    const crown = Math.max(40, side.y - 190)
     const x = bezier(lift, start.cx, lerp(start.cx, side.x, 0.35), side.x, side.x)
-    const y = ms < 840 ? bezier(lift, start.cy, 40, 40, top) : fall(ms)
+    const y = ms < 840 ? bezier(lift, start.cy, crown, crown, top) : fall(ms)
     const bank = -14 * Math.sin(Math.PI * clamp(ms / 840))
     const scale = 1 + 0.9 * Math.sin(Math.PI * clamp(ms / 1796))
-    const length = frame.move(ms, 880, 1024)
-    let d = `M${side.x} ${side.y}V${fx(Math.max(side.y, Math.min(y, side.y + side.h)))}`
+    const flash = Math.max(...FLASHES.map(at => Math.exp(-(((ms - at) / 9) ** 2))))
+    const foot = ms > 840 ? Math.max(side.y, Math.min(y, side.y + side.h)) : side.y
     away(start.part)
-    for (const rule of rules) {
-      away(rule.el)
-      if (rule === side) continue
-      d += `M${fx(lerp(side.x, rule.x, length))} ${rule.y}h${fx(rule.w * length)}`
+    for (const rule of rules) away(rule.el)
+    track.setAttribute('d', `M${side.x} ${side.y}V${fx(foot)}`)
+    for (const rule of headers) {
+      const run = cubicOut((ms - rule.at) / rule.length)
+      rule.line.setAttribute('d', `M${fx(lerp(side.x, rule.x, run))} ${rule.y}h${fx(rule.w * run)}`)
+      rule.line.style.opacity = svg.opacityOf(run)
     }
-    for (const at of BEACONS) {
-      const w = 12 * frame.move(ms, at, at + 20) * (1 - frame.move(ms, at + 40, at + 150))
-      d += `M${fx(side.x - w)} ${fx(fall(at))}h${fx(w * 2)}`
+    for (const { at, line } of ticks) {
+      const half = 16 * cubicOut((ms - at) / 20)
+      line.setAttribute('d', `M${fx(side.x - half)} ${fx(fall(at))}h${fx(half * 2)}`)
+      line.style.opacity = svg.opacityOf(ms >= at && ms < 2000 ? 1 - frame.move(ms, at + 100, at + 280) : 0)
     }
-    track.setAttribute('d', d)
     ship.setAttribute('transform', `translate(${fx(x)} ${fx(y)}) rotate(${fx(bank)}) scale(${scale})`)
-    ship.style.opacity = svg.opacityOf(1 - frame.move(ms, 1640, 1796))
-    next.style.opacity = svg.opacityOf(frame.move(ms, 540, 1320))
-    last.style.opacity = svg.opacityOf(1 - frame.move(ms, 80, 820))
+    ship.style.opacity = svg.opacityOf(1 - clamp((ms - 1720) / 160))
+    beacon.setAttribute('cx', fx(x))
+    beacon.setAttribute('cy', fx(y + 14 * scale))
+    beacon.style.opacity = svg.opacityOf(ms < 2000 ? flash : 0)
+    next.style.opacity = svg.opacityOf(cubicOut((ms - 900) / 800))
+    last.style.opacity = svg.opacityOf(1 - frame.move(ms, 100, 800))
   }
 }

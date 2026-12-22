@@ -7,7 +7,7 @@ import type { Scene } from '../../beats/scene.ts'
 import { COUNT } from '../../stage/type.ts'
 import { type Mark, dot, pop, radius } from './data-map.ts'
 import { SAID } from './data-said.ts'
-import { fx, rise, show } from './motion.ts'
+import { alpha, fx, rise, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
 /**
@@ -35,6 +35,29 @@ const NETS = [
  */
 const counted = (now: number, from: number, length: number, to: number): string =>
   COUNT.format(Math.round(to * run(now, from, length, EASE.out)))
+
+/**
+ * How far a spring damped at 0.82, with a perceived length of 0.6 s, has come
+ * `seconds` after it is let go.
+ */
+function sprung(seconds: number): number {
+  if (seconds <= 0) return 0
+  const damping = 0.82
+  const turn = (2 * Math.PI) / 0.6
+  const swing = turn * Math.sqrt(1 - damping ** 2)
+  const wave = Math.cos(swing * seconds) + ((damping * turn) / swing) * Math.sin(swing * seconds)
+  return 1 - Math.exp(-damping * turn * seconds) * wave
+}
+
+/**
+ * A figure's part `seconds` into its rise: fading in as it springs up into
+ * place.
+ */
+function lift(part: SVGElement, seconds: number): void {
+  const p = sprung(seconds)
+  alpha(part, p)
+  part.setAttribute('transform', `translate(0 ${fx(12 * (1 - p))})`)
+}
 
 /**
  * The width a run of words takes, measured once the faces load.
@@ -102,7 +125,7 @@ function sources(sc: Scene, marks: readonly Mark[], parent: Element) {
       ),
       width: widthOf(title) || name.length * 17
     })
-    dots.push(...rowOf(sc, list, group, y))
+    dots.push(...rowOf(sc, list, parent, y))
     y += 64 + 32 * Math.ceil(list.length / 12)
   }
   const key = [1, 2, 3, 4].map((passes, index) => {
@@ -150,8 +173,8 @@ export function column(sc: Scene, marks: readonly Mark[], parent: Element) {
     for (const { at, rule: under, width } of unders) under.setAttribute('width', fx(width * run(now, at, 0.7)))
     rise(gap, run(now, SAID.gap, 0.6), 10)
     show(rule, run(now, SAID.looks - 0.6, 0.5))
-    for (const part of [due, slash, label]) rise(part, run(now, SAID.looks - 0.25, 0.5), 12)
-    rise(held, run(now, SAID.hold - 0.25, 0.5), 12)
+    for (const [index, part] of [due, slash, label].entries()) lift(part, now - SAID.looks + 0.25 - 0.09 * index)
+    lift(held, now - SAID.hold + 0.25)
     due.textContent = counted(now, SAID.looks, 1.1, DUE)
     held.textContent = counted(now, SAID.hold, 1.2, HELD)
   }

@@ -10,7 +10,7 @@ import type { Slide } from '../../beats/scene.ts'
 import { heading } from '../../stage/type.ts'
 import { chain } from './residual-chain.ts'
 import { CARD, row } from './residual-ink.ts'
-import { lens } from './residual-lens.ts'
+import { glide, lens } from './residual-lens.ts'
 import { record } from './residual-record.ts'
 import { RECORDING, SAID } from './residual-said.ts'
 import { spread } from './residual-spread.ts'
@@ -37,7 +37,7 @@ export const RESIDUAL: Slide = {
     const last = RECORDING.starts[4]!
     const ball = lens(sc)
     heading(sc, 'METHODS', 'From a pass to one residual')
-    sc.el('rect', {
+    const card = sc.el('rect', {
       class: 'tk-card',
       height: CARD.height,
       rx: 18,
@@ -62,7 +62,10 @@ export const RESIDUAL: Slide = {
       const tilt = flat(now)
       const lap = run(now, SAID.ellipsoid - 1.1, 0.7, EASE.inOut) + run(now, last - 1.1, 0.7, EASE.inOut)
       const flash = run(now, SAID.stray - 0.2, 0.4) * (1 - run(now, SAID.stray + 1.2, 0.6))
-      const kept = 1 - 0.55 * run(now, SAID.median - 0.7, 1.4, EASE.inOut)
+      const kept = 1 - 0.55 * run(now, SAID.median - 0.7, 1.4, glide)
+      const wide = 0.04 + 0.96 * run(now, SAID.median - 1.1, 0.9, glide)
+      card.setAttribute('opacity', fx(run(now, SAID.median - 1.1, 0.9, glide)))
+      card.setAttribute('transform', `translate(${fx(CARD.left * (1 - wide))} 0) scale(${wide.toFixed(4)} 1)`)
       ball.paint(now, { kept, lift: LIFT, shore: flash, tilt })
       tape.setAttribute('transform', `translate(0 ${fx(-CARD.height * lap)})`)
       hist.paint(now)
