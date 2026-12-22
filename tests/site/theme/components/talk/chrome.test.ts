@@ -114,7 +114,10 @@ describe('pointer and audio controls', () => {
     expect(btn.attributes('aria-label')).toBe('Play 0:00 / 9:59')
     await btn.trigger('click')
     expect(play).toHaveBeenCalledOnce()
+    expect([btn.attributes('aria-busy'), btn.find('.tm-talk-dial-wait').exists()]).toStrictEqual(['true', true])
+    audio.dispatchEvent(new Event('playing'))
     await drive(audio, 73, true)
+    expect([btn.attributes('aria-busy'), btn.find('.tm-talk-dial-wait').exists()]).toStrictEqual(['false', false])
     expect(btn.attributes('aria-label')).toBe('Pause 1:13 / 9:59')
     expect(Number(btn.get('[stroke-dashoffset]').attributes('stroke-dashoffset'))).toBeCloseTo(
       1 - 73 / RECORDING.duration

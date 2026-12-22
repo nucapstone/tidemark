@@ -1,8 +1,11 @@
 import type { Drawing } from '../../../../classroom/presentations/2.0/cues/clock.ts'
+import { OPENING_CUE } from '../../../../classroom/presentations/2.0/cues/opening.ts'
 import { SLIDES } from '../../../../classroom/presentations/2.0/talk/slides.ts'
 import { GAPS } from '../../../../classroom/presentations/2.0/transitions/transitions.ts'
 import { Scene } from '../../../../classroom/presentations/beats/scene.ts'
+import { FirstBeat } from '../../../../classroom/presentations/deck/hold.ts'
 import { veilIn } from '../../../../classroom/presentations/transition/transition.ts'
+import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
 
 /**
  * A layer carries one slide. Unlike the standalone step-through, the page
@@ -17,6 +20,7 @@ export function layerIn(host: HTMLElement, index: number) {
   const folio = index > 0 && index < SLIDES.length - 1 ? index + 1 : null
   const scene = new Scene(layer, slide, { elapsed, folio })
   return {
+    first: new FirstBeat(scene),
     index,
     layer,
     scene,
@@ -28,6 +32,16 @@ export function layerIn(host: HTMLElement, index: number) {
 }
 
 export type Layer = ReturnType<typeof layerIn>
+
+/**
+ * The second of the recording at which a slide's first beat begins, once the
+ * transition or opening cue into it has ended and its voice has started.
+ */
+export function firstBeatAt(index: number): number {
+  const start = RECORDING.slides[index]![0]!
+  const lead = GAPS[index - 1]?.duration ?? OPENING_CUE.duration
+  return Math.max(RECORDING.voices?.[index]?.[0] ?? start, start + lead / 1000)
+}
 
 /**
  * Reconstructs both sides of an incoming transition even when the reader

@@ -16,6 +16,7 @@ import type { Speaker } from '../corner/portraits.ts'
 import * as sound from '../sound/sound.ts'
 import { ZOOM } from '../stage/schemas.ts'
 import { type Take, run } from '../transition/transition.ts'
+import { hold } from './hold.ts'
 
 /**
  * A cue at one end of the talk: the sound it plays and what it does to the
@@ -38,12 +39,15 @@ interface Stop {
 /**
  * A talk as the step-through plays it: its slides in order, each with its
  * speaker, the transition after each slide but the last, its two cues, and
- * its sounds.
+ * its sounds. Where it `holds`, a slide stepped forward into keeps its first
+ * frame until the transition or opening cue ends, then plays its first beat,
+ * and otherwise it arrives with that beat complete.
  */
 export interface Talk {
   closing: Cue
   gaps: readonly Take[]
-  opening: Cue & { lead: number }
+  holds?: boolean
+  opening: Cue & { duration?: number; lead: number }
   slides: readonly { slide: Slide; speaker: Speaker }[]
   sounds: sound.Sounds
 }
@@ -79,6 +83,7 @@ export class Deck {
   #at = 0
   #opened = false
   readonly #talk: Talk
+  #waiting: (() => void) | null = null
 
   constructor(host: HTMLElement, talk: Talk) {
     this.#talk = talk
@@ -122,6 +127,7 @@ export class Deck {
     this.#running?.()
     this.#running = null
     this.#stopped?.()
+    this.#waiting?.()
     for (const undo of this.#closed.splice(0)) undo()
     this.#mic.stop()
     void sound.close()
@@ -149,20 +155,63 @@ export class Deck {
     this.#opened = true
     this.#jump(0)
     this.#spoken.clear()
+    const held = this.#holds
+    if (held) this.#replace(0, held)
     this.#stopped = this.#talk.opening.play(this.#scene.svg, this.#corner)
+    if (held) this.#beginAfter(this.#talk.opening.duration ?? 0)
     this.#arrive(0, loop.paused() ? 0 : this.#talk.opening.lead)
   }
 
   /**
-   * Draws a slide's first beat on its own layer under the corner.
+   * Plays the first beat of the slide held on the stage in `ms` milliseconds,
+   * unless a press or a jump moves the talk on first.
    */
-  #place(index: number): [HTMLElement, Scene] {
+  #beginAfter(ms: number): void {
+    const scene = this.#scene
+    const end = performance.now() + ms
+    const waiter: loop.Framed = {
+      frame: now => {
+        if (now < end) return
+        this.#waiting?.()
+        scene.go(0)
+      }
+    }
+    this.#waiting = () => {
+      loop.drop(waiter)
+      this.#waiting = null
+    }
+    loop.add(waiter)
+  }
+
+  /**
+   * Whether a slide stepped forward into waits on its first frame, which a
+   * viewer whose drawings hold never sees.
+   */
+  get #holds(): boolean {
+    return !!this.#talk.holds && !loop.paused()
+  }
+
+  /**
+   * Draws a slide on its own layer under the corner, `held` on its first frame
+   * or else with its first beat complete.
+   */
+  #place(index: number, held = false): [HTMLElement, Scene] {
     const layer = Object.assign(document.createElement('div'), { className: 'tk-layer' })
     this.#frame.insertBefore(layer, this.#frame.querySelector('.tk-rings'))
     const folio = index > 0 && index < this.#talk.slides.length - 1 ? index + 1 : null
     const scene = new Scene(layer, this.#talk.slides[index]!.slide, { folio })
-    scene.go(0, true)
+    if (held) hold(scene)
+    else scene.go(0, true)
     return [layer, scene]
+  }
+
+  /**
+   * Swaps the slide on the stage for a fresh drawing of slide `index`.
+   */
+  #replace(index: number, held = false): void {
+    this.#scene.dispose()
+    this.#layer.remove()
+    ;[this.#layer, this.#scene] = this.#place(index, held)
   }
 
   /**
@@ -209,15 +258,14 @@ export class Deck {
   #jump(to: number): void {
     this.#stopped?.()
     this.#stopped = null
+    this.#waiting?.()
     const { beat, slide } = this.#stops[to]!
     // An interrupted transition or the closing cue can leave even the same slide partly taken apart.
     if (this.#running || this.#closedOver || this.#scene.slide !== this.#talk.slides[slide]!.slide) {
       this.#running?.()
       this.#running = null
       this.#closedOver = false
-      this.#scene.dispose()
-      this.#layer.remove()
-      ;[this.#layer, this.#scene] = this.#place(slide)
+      this.#replace(slide)
     }
     this.#scene.go(beat, true)
     this.#corner.settle()
@@ -229,6 +277,7 @@ export class Deck {
    * Plays the next beat, slide transition or closing cue.
    */
   async #on(from: number, to: number): Promise<void> {
+    this.#waiting?.()
     const stops = this.#stops
     if (to === stops.length) {
       this.#closedOver = true
@@ -242,7 +291,8 @@ export class Deck {
     }
     this.#stopped?.()
     this.#stopped = null
-    const [layer, scene] = this.#place(now.slide)
+    const held = this.#holds
+    const [layer, scene] = this.#place(now.slide, held)
     const stop = new AbortController()
     this.#running = () => {
       stop.abort()
@@ -255,6 +305,7 @@ export class Deck {
     this.#layer.remove()
     ;[this.#layer, this.#scene] = [layer, scene]
     layer.style.zIndex = ''
+    if (held) scene.go(0)
     this.#arrive(now.slide, ENTRANCE.exit + 0.15 + ENTRANCE.lead)
     this.#running = null
     // The next transition takes over the queue as soon as it starts.

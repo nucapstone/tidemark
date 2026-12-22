@@ -1,6 +1,7 @@
 import { type PropType, type Ref, type VNode, defineComponent, ref } from 'vue'
 
 import { addressOf } from '../../../lib/shared/talk/recording.ts'
+import { standingAt } from './audio.ts'
 import { IconCheck, IconLink } from './icons.tsx'
 
 /**
@@ -13,7 +14,7 @@ export const ShareMoment = defineComponent({
   props: { audio: { required: true, type: Object as PropType<Ref<HTMLAudioElement | undefined>> } },
 
   setup(props) {
-    const address = (): string => new URL(addressOf(props.audio.value?.currentTime ?? 0), location.href).href
+    const address = (): string => new URL(addressOf(standingAt(props.audio.value)), location.href).href
     const manual = ref('')
     const copied = ref('')
     const writing = ref(false)

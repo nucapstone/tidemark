@@ -5,7 +5,7 @@ import { SLIDES } from '../../../../classroom/presentations/2.0/talk/slides.ts'
 import * as loop from '../../../../classroom/presentations/beats/loop.ts'
 import { Corner, ENTRANCE } from '../../../../classroom/presentations/corner/corner.ts'
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
-import { disposeRecordedVoice, recordedVoice } from './recorded-voice.ts'
+import { recordedVoice } from './recorded-voice.ts'
 
 /**
  * The previous portrait leaves on the chapter boundary. The incoming one
@@ -42,7 +42,6 @@ export function speaker(host: HTMLElement) {
     dispose() {
       scheme.stop()
       feed?.close()
-      if (player) disposeRecordedVoice(player)
       corner.dispose()
     },
 
@@ -51,7 +50,6 @@ export function speaker(host: HTMLElement) {
       if (moving !== animate || player !== audio) {
         reset()
         feed?.close()
-        if (player && player !== audio) disposeRecordedVoice(player)
         player = audio
         feed = animate && audio ? recordedVoice(audio) : undefined
         moving = animate

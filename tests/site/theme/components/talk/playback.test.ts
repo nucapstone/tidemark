@@ -290,3 +290,66 @@ describe('native media synchronization', () => {
     expect(playback.playing.value).toBe(false)
   })
 })
+
+describe('the first press of Play', () => {
+  it.each([
+    { from: 0.55, hash: '', picked: undefined, reader: 'picked no moment' },
+    { from: 0, hash: '#t=0', picked: undefined, reader: 'opened the address at zero' },
+    { from: 420, hash: '#t=420', picked: undefined, reader: 'opened a shared moment' },
+    { from: 0, hash: '', picked: 0, reader: 'scrubbed back to zero' }
+  ])('starts at $from seconds for a reader who $reader', async ({ from, hash, picked }) => {
+    const { audio, play, playback } = await player(hash)
+    audio.dispatchEvent(new Event('loadedmetadata'))
+    if (picked !== undefined) playback.seek(picked)
+    playback.togglePlay()
+    expect(play).toHaveBeenCalledOnce()
+    expect(audio.currentTime).toBe(from)
+  })
+
+  it('rests on the first sound while the page still shows the start', async () => {
+    const { audio, playback } = await player('')
+    audio.dispatchEvent(new Event('loadedmetadata'))
+    audio.dispatchEvent(new Event('seeking'))
+    expect([audio.currentTime, playback.time.value]).toStrictEqual([0.55, 0])
+  })
+})
+
+describe('loading and waiting', () => {
+  it('buffers the recording only once the page has loaded', async () => {
+    const state = vi.spyOn(document, 'readyState', 'get').mockReturnValue('interactive')
+    const { audio } = await player()
+    audio.preload = 'metadata'
+    expect(audio.preload).toBe('metadata')
+    state.mockReturnValue('complete')
+    window.dispatchEvent(new Event('load'))
+    expect(audio.preload).toBe('auto')
+  })
+
+  it('waits from a press until sound moves, and again through a stall until a pause', async () => {
+    const { audio, playback } = await player()
+    let paused = true
+    Object.defineProperty(audio, 'paused', { configurable: true, get: () => paused })
+    const after = (event: string): boolean => {
+      audio.dispatchEvent(new Event(event))
+      return playback.waiting.value
+    }
+    playback.togglePlay()
+    expect(playback.waiting.value).toBe(true)
+    paused = false
+    expect(['play', 'pause', 'playing', 'waiting'].map(after)).toStrictEqual([true, true, false, true])
+    playback.playSlide(1)
+    paused = true
+    expect(after('pause')).toBe(false)
+    expect(after('waiting')).toBe(false)
+  })
+
+  it('stops waiting when the browser refuses to play', async () => {
+    const { play, playback } = await player()
+    play.mockRejectedValue(new DOMException('refused', 'NotAllowedError'))
+    playback.togglePlay()
+    await vi.waitFor(() => {
+      expect(playback.error.value).not.toBe('')
+    })
+    expect(playback.waiting.value).toBe(false)
+  })
+})

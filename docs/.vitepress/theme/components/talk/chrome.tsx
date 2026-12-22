@@ -86,12 +86,14 @@ export function plateHeader(playback: Playback, selected: Ref<LinkedFact | undef
 
 function footTransport(playback: Playback): VNode {
   const playing = playback.playing.value
+  const waiting = playback.waiting.value
   const muted = playback.muted.value
   const time = playback.time.value
   const label = `${playing ? 'Pause' : 'Play'} ${clock(time)} / ${clock(DURATION)}`
   return (
     <div class='tm-talk-bar-transport'>
       <button
+        aria-busy={waiting}
         aria-label={label}
         aria-pressed={playing}
         class='tm-talk-play'
@@ -99,7 +101,7 @@ function footTransport(playback: Playback): VNode {
         title={playing ? 'Pause (Space)' : 'Play (Space)'}
         type='button'
       >
-        <icons.RadialPlayDial playing={playing} progress={time / DURATION} />
+        <icons.RadialPlayDial playing={playing} progress={time / DURATION} waiting={waiting} />
       </button>
       <span class='tm-talk-time'>
         <span class='tm-talk-time-cur'>{clock(time)}</span>

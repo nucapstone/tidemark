@@ -155,16 +155,17 @@ export const ratio = (value: number): string => String(Math.round(value * 10_000
  * The second of the original take visible at a moment of the edited master.
  * A chapter begins with the incoming transition. Its first word and the last
  * word can sit inside the chapter, so neither stretches to a chapter boundary.
- * A reader stepping through a paused talk sees each beat at its end.
+ * A reader stepping through a paused talk sees each beat at its end. The first
+ * beat runs from `begins`, the second of the recording its slide starts to move.
  */
-export function localTime({ beat, slide }: Stop, seconds?: number): number {
+export function localTime({ beat, slide }: Stop, seconds?: number, begins?: number): number {
   const { recording, rest = 0 } = SLIDES[slide]!
   const from = recording.starts[beat]!
   const to = recording.starts[beat + 1] ?? recording.total
   if (seconds === undefined) return to
   const starts = RECORDING.slides[slide]!
   const voice = RECORDING.voices?.[slide]
-  const at = beat === 0 && voice ? voice[0]! : starts[beat]!
+  const at = beat === 0 ? (begins ?? voice?.[0] ?? starts[0]!) : starts[beat]!
   const end = starts[beat + 1] ?? voice?.[1] ?? RECORDING.slides[slide + 1]?.[0] ?? RECORDING.duration
   const share = Math.min(1, Math.max(0, (seconds - at) / (end - at)))
   const hold = beat === starts.length - 1 ? rest : 0

@@ -8,6 +8,7 @@ import {
   chosen,
   datumChain,
   dragOutside,
+  firstPress,
   keyboardChapter,
   loaded,
   moment,
@@ -164,6 +165,12 @@ for (const width of [390, 1920] as const) {
       await opened(page, `${PAGE}#t=${at - 2}`, width)
       await loaded(page)
       await pauseAcrossBeat(page)
+    })
+
+    test('starts the first press where the sound begins and clears its waiting state', async ({ page }) => {
+      await opened(page, PAGE, width)
+      await loaded(page)
+      await firstPress(page)
     })
 
     test('starts the full recording on the site', async ({ page }) => {
