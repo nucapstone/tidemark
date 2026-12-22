@@ -5,7 +5,6 @@
 import { type Point, clamp, lerp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { seeded } from '../../stage/random.ts'
 import * as site from '../../stage/site.ts'
 import { glyph } from './glyph.ts'
 import { fx, prog } from './motion.ts'
@@ -56,6 +55,15 @@ function dimension(along: 'x' | 'y', at: number, from: number, to: number): { he
     heads: arrowhead(along, at, from, k) + arrowhead(along, at, to, -k),
     line: `M${point(from + k * 11.2, 0)}L${point(to - k * 11.2, 0)}M${point(from, -10)}L${point(from, 10)}M${point(to, -10)}L${point(to, 10)}`
   }
+}
+
+/**
+ * The Park–Miller generator of numbers between zero and one from `seed`, whose
+ * run gives the gauge's record its shape.
+ */
+function recordNoise(seed: number): () => number {
+  let state = seed
+  return () => (state = (state * 16_807) % 2_147_483_647) / 2_147_483_647
 }
 
 /**
@@ -137,7 +145,7 @@ export const PLOTS: Record<string, Plot> = {
       })
   },
   ray(sc, parent, box, lapse) {
-    const random = seeded(23)
+    const random = recordNoise(23)
     const mid = box.y + box.h * 0.34
     const jump = box.h * 0.36
     const dx = box.w / 32
