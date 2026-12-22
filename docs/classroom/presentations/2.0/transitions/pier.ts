@@ -80,9 +80,9 @@ function openedGlobe(incoming: HTMLElement, parent: Element): void {
   const scene = new Scene(incoming, OTHERS, { elapsed: () => OPENED })
   scene.go(0, true)
   const art = scene.svg.querySelector('.tk-globe-sea')!.parentNode as SVGGElement
+  for (const wash of art.querySelectorAll('[fill^="url"]')) wash.remove()
   const copy = copyOf(art, scene.svg, parent)
   scene.dispose()
-  for (const wash of copy.querySelectorAll('[fill^="url"]')) wash.remove()
   for (const line of copy.querySelectorAll('*')) {
     line.removeAttribute('clip-path')
     line.setAttribute('vector-effect', 'non-scaling-stroke')
@@ -102,7 +102,7 @@ function unclipCorner(defs: SVGDefsElement, layer: SVGGElement, veil: SVGSVGElem
   const stamp = corner.querySelector<SVGRectElement>('.tk-label rect')
   if (stamp) {
     const { height, width, x, y } = stamp.getBBox()
-    const k = stamp.rx.baseVal.value + 2.5
+    const k = Number(stamp.getAttribute('rx')) + 2.5
     cut += `M${x - 2.5 + k} ${y - 2.5}h${width + 5 - 2 * k}a${k} ${k} 0 0 1 ${k} ${k}v${height + 5 - 2 * k}`
       + `a${k} ${k} 0 0 1 ${-k} ${k}h${2 * k - width - 5}a${k} ${k} 0 0 1 ${-k} ${-k}v${2 * k - height - 5}`
       + `a${k} ${k} 0 0 1 ${k} ${-k}Z`
@@ -165,7 +165,7 @@ export function planet({ defs, from, incoming, layer, outgoing, to, veil }: Read
   const [deck, ...piles] = [...from.querySelectorAll('rect.tk-wood')].map(wood => frame.bounds(wood, outgoing))
   const sensor = part('rect.tk-gauge')
   const sea = getComputedStyle(part('.tk-water'))
-  const foot = getComputedStyle(part('.tk-growth')).fill
+  const ink = getComputedStyle(part('text.tk-label')).fill
   const timber = getComputedStyle(part('rect.tk-wood')).fill
   unclipCorner(defs, layer, veil)
   const earth = node('g', {}, layer)
@@ -188,7 +188,7 @@ export function planet({ defs, from, incoming, layer, outgoing, to, veil }: Read
     ...piles.flatMap(pile =>
       [-1, 1].map(side => {
         const top = { h: TOP, w: TOP, x: pile.cx - TOP / 2, y: center + side * (DEPTH / 2 - 16) - TOP / 2 }
-        return reshaped({ fill: foot, stroke: timber, 'stroke-width': 2 }, pile, top, [0, TOP / 2])
+        return reshaped({ fill: ink, stroke: timber, 'stroke-width': 2 }, pile, top, [0, TOP / 2])
       })
     ),
     reshaped(
