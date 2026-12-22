@@ -6,6 +6,7 @@
 # MISE sources     = [
 # MISE     "archive.json",
 # MISE     "checks.json",
+# MISE     "commit.json",
 # MISE     "options.json",
 # MISE     "repo/docs/.vitepress/dist/index.html"
 # MISE ]
