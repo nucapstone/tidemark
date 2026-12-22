@@ -92,10 +92,9 @@ function split(selector: readonly SelectorComponent[]): Rule[] {
  */
 async function talkRules(): Promise<Rule[]> {
   const sheet = await compile(readFileSync(SHEET, 'utf8'), { base: dirname(SHEET), onDependency: () => {} })
-  const declared = globSync('{2.0,corner,stage}/**/*.css', { cwd: STYLES })
-    .flatMap(path =>
-      Array.from(readFileSync(join(STYLES, path), 'utf8').matchAll(/^@utility (tk-[\w-]+)/gmu), ([, name]) => name!)
-    )
+  const declared = globSync('{2.0,corner,stage}/**/*.css', { cwd: STYLES }).flatMap(path =>
+    Array.from(readFileSync(join(STYLES, path), 'utf8').matchAll(/^@utility (tk-[\w-]+)/gmu), ([, name]) => name!)
+  )
   const { code } = optimize(sheet.build(declared), { minify: false })
   const found: Rule[] = []
   transform({
