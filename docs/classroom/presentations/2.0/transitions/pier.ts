@@ -149,8 +149,9 @@ export function pier({ from, layer, outgoing, to }: Reading): frame.Moment {
   const built = node('g', { class: 'tk-measurement' }, layer)
   const copies = pieces.map(({ grow, part }) => {
     const holder = node('g', {}, built)
-    const copy = holder.appendChild(part.cloneNode(true) as Element)
+    const copy = part.cloneNode(true) as Element
     const wave = part.matches('.tk-water, .tk-line-surface')
+    holder.append(copy)
     return { copy, grow, holder, part, wave }
   })
   const rest = children.filter(
