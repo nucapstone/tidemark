@@ -926,8 +926,9 @@ def test_a_draft_edited_after_a_lost_approved_run_is_not_published(
     tmp_path    : Path
 ):
     """
-    Asserts an edit to the draft made after an approved run was lost while
-    attaching blocks the publishing run, and that the run after it publishes.
+    Asserts an edit to the draft made after an approved run was lost
+    while attaching blocks the publishing run, and that the run after it
+    publishes.
     """
     release = Rehearsal(tmp_path)
     with monkeypatch.context() as patched:
@@ -940,6 +941,26 @@ def test_a_draft_edited_after_a_lost_approved_run_is_not_published(
     assert release.run(options=again).exit_code is ExitCode.BLOCKED
     assert release.hub.publish_calls == 0
     assert release.run(options=again).exit_code is ExitCode.OK
+
+
+def test_a_manifest_sealed_for_another_head_stops_before_the_push(tmp_path: Path):
+    """
+    Asserts a manifest left from another head blocks a run before anything
+    is pushed or proved.
+    """
+    release = Rehearsal(tmp_path)
+    release.run()
+    (release.stage / "state.json").rename(tmp_path / "state.json")
+    (release.stage / "proof.json").rename(tmp_path / "proof.json")
+    release.shell.head = release.shell.main = "d" * 40
+    prover = Mock()
+
+    result = release.run(prover=prover)
+
+    assert result.exit_code is ExitCode.BLOCKED
+    assert f"Move {release.stage} aside" in result.messages[-1]
+    assert len(release.shell.oras_calls) == 1
+    assert not prover.called
 
 
 def test_a_milestone_closed_by_hand_is_reported_for_its_notes(
@@ -967,26 +988,6 @@ def test_a_milestone_closed_by_hand_is_reported_for_its_notes(
 
     assert result.exit_code is ExitCode.OK
     assert "check that it carries the approved closing notes" in result.messages[0]
-
-
-def test_a_manifest_sealed_for_another_head_stops_before_the_push(tmp_path: Path):
-    """
-    Asserts a manifest left from another head blocks a run before anything
-    is pushed or proved.
-    """
-    release = Rehearsal(tmp_path)
-    release.run()
-    (release.stage / "state.json").rename(tmp_path / "state.json")
-    (release.stage / "proof.json").rename(tmp_path / "proof.json")
-    release.shell.head = release.shell.main = "d" * 40
-    prover = Mock()
-
-    result = release.run(prover=prover)
-
-    assert result.exit_code is ExitCode.BLOCKED
-    assert f"Move {release.stage} aside" in result.messages[-1]
-    assert len(release.shell.oras_calls) == 1
-    assert not prover.called
 
 
 @mark.parametrize("changed", ["closing.md", "opening.md", "dispositions"])

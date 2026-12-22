@@ -273,8 +273,8 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                     f"{state.version} rollover complete. Its milestone was already "
                     "closed, so check that it carries the approved closing notes.",
                 ),
-                stage     = Stage.DONE,
-                state     = state
+                stage = Stage.DONE,
+                state = state
             )
         return None
 
