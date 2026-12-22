@@ -6,7 +6,7 @@ import { stage } from '../../../../../../docs/.vitepress/theme/components/talk/s
 import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { SOUNDS } from '../../../../../../docs/classroom/presentations/2.0/talk/sounds.ts'
 import { GAPS } from '../../../../../../docs/classroom/presentations/2.0/transitions/transitions.ts'
-import { run } from '../../../../../../docs/classroom/presentations/transition/transition.ts'
+import { run, veilIn } from '../../../../../../docs/classroom/presentations/transition/transition.ts'
 import { FRAME, after, holding } from '../../../../common/harness/mounting.ts'
 import { hearing, tonesOf } from '../../../../common/presentations/audio.ts'
 import { broken, framed, staged, staging, test } from '../../../../common/presentations/stage.ts'
@@ -74,6 +74,31 @@ describe('each 2.0 transition', () => {
       ])
     }
   )
+
+  test('stands the count over the casebook’s misses and hides the bands it carries', () => {
+    const { frame, incoming, outgoing } = stacked(9)
+    const veil = veilIn(frame)
+    GAPS[8]!.draw(veil)(1, incoming, outgoing)
+    const count = [...veil.querySelectorAll('text')].find(text => text.textContent === '4')!
+    const bands = [...outgoing.querySelectorAll<SVGElement>('rect.tk-tg-band')]
+    expect([
+      count.getAttribute('x'),
+      count.getAttribute('y'),
+      new Set(bands.map(band => band.style.visibility))
+    ]).toStrictEqual(['147.0', '357.0', new Set(['hidden'])])
+  })
+
+  test('sets the ledger’s dividers a cell apart and leaves the next slide unmoved', () => {
+    const { frame, incoming, outgoing } = stacked(10)
+    const veil = veilIn(frame)
+    GAPS[9]!.draw(veil)(1, incoming, outgoing)
+    const rows = [...veil.querySelectorAll('path')]
+      .map(path => path.getAttribute('d')!.split('L'))
+      .filter(points => points.length === 16)
+      .map(points => Number(points[0]!.split(' ')[1]))
+    expect(rows).toStrictEqual(Array.from({ length: 26 }, (_, i) => 590 - 10 * i))
+    expect(incoming.style.transform).toBe('')
+  })
 
   test('drops the veil and leaves the cue silent when interrupted before the first frame', async () => {
     const audio = hearing({ sounds: SOUNDS })
