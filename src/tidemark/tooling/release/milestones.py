@@ -514,12 +514,11 @@ def rollover_milestones(
                         tag         = released.version,
                         total_bytes = total_bytes
                     )
-                    if read_pyproject_version(checkout) != target:
-                        shell.run(
-                            ["uv", "version", target, "--no-locked", "--no-sync"],
-                            check = True,
-                            cwd   = checkout
-                        )
+                    shell.run(
+                        ["uv", "version", target, "--no-locked", "--no-sync"],
+                        check = True,
+                        cwd   = checkout
+                    )
                     if shell.git("status", "--porcelain", cwd=checkout):
                         shell.git(
                             "add",
