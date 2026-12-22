@@ -52,9 +52,9 @@ export interface Plated {
  * fitted to.
  */
 export interface Penned {
-  land   : string
-  bare?  : boolean
-  shown? : Box
+  land: string
+  bare?: boolean
+  shown?: Box
 }
 
 const MARKS = SETTLING.marks
@@ -140,13 +140,7 @@ export function kilometer(fit: Plate, place: Located): number {
  * marks in the stage's own units. A `penned` plate draws the board's map
  * instead.
  */
-export function plate(
-  sc      : Drawn,
-  box     : Box,
-  pad     : number,
-  view    : readonly Located[] = GAUGES,
-  penned? : Penned
-): Plated {
+export function plate(sc: Drawn, box: Box, pad: number, view: readonly Located[] = GAUGES, penned?: Penned): Plated {
   const [bx, by, bw, bh] = box
   const [sx, sy, sw, sh] = penned?.shown ?? box
   const fit = fitOf(box, view, pad)

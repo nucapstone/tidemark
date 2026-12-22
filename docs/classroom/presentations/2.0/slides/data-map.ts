@@ -122,10 +122,10 @@ function shadeOf(sc: Scene, ch: site.Plated, numbers: readonly number[]): SVGRec
  * the black already there away.
  */
 function masked(
-  ch    : site.Plated,
-  id    : string,
+  ch: site.Plated,
+  id: string,
   [x, y, width, height]: Box,
-  ramps : readonly (readonly [x1: number, y1: number, x2: number, y2: number, clearing?: boolean])[]
+  ramps: readonly (readonly [x1: number, y1: number, x2: number, y2: number, clearing?: boolean])[]
 ): string {
   const area = `x="${fx(x)}" y="${fx(y)}" width="${width}" height="${height}"`
   const fills = ramps.map(([x1, y1, x2, y2, clearing], at) => {
@@ -218,11 +218,7 @@ function litOf(marks: readonly Mark[]): readonly Path2D[] {
  */
 function veilOf(sc: Scene, ch: site.Plated, land: Element, marks: readonly Mark[]): () => void {
   const [x, y, width, height] = PANEL
-  const still = sc.el(
-    'image',
-    { height, preserveAspectRatio: 'none', width, x: x - BOX[0], y: y - BOX[1] },
-    ch.world
-  )
+  const still = sc.el('image', { height, preserveAspectRatio: 'none', width, x: x - BOX[0], y: y - BOX[1] }, ch.world)
   still.setAttribute('mask', land.getAttribute('mask')!)
   let drawn = ''
   return () => {
