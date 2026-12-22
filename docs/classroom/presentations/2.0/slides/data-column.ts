@@ -11,10 +11,12 @@ import { fx, rise, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
 /**
- * A dot in the column, and the second its gauge lands on the map.
+ * A dot in the column, the second its gauge lands on the map, and whether no
+ * pass reaches the gauge.
  */
 interface Dotted {
   at: number
+  gap: boolean
   node: SVGGElement
   x: number
   y: number
@@ -69,9 +71,9 @@ function days(sc: Scene, parent: Element) {
  */
 function rowOf(sc: Scene, list: readonly Mark[], parent: Element, y: number): Dotted[] {
   return list.map((mark, index) => {
-    const x = 92 + 27 * (index % 12)
-    const row = y + 44 + 34 * Math.floor(index / 12)
-    return { at: mark.at, node: dot(sc, mark.gauge, parent, x, row).node, x, y: row }
+    const x = 92 + 26 * (index % 12)
+    const row = y + 42 + 32 * Math.floor(index / 12)
+    return { at: mark.at, gap: mark.gap, node: dot(sc, mark.gauge, parent, x, row).node, x, y: row }
   })
 }
 
@@ -101,7 +103,7 @@ function sources(sc: Scene, marks: readonly Mark[], parent: Element) {
       width: widthOf(title) || name.length * 17
     })
     dots.push(...rowOf(sc, list, group, y))
-    y += 66 + 34 * Math.ceil(list.length / 12)
+    y += 64 + 32 * Math.ceil(list.length / 12)
   }
   const key = [1, 2, 3, 4].map((passes, index) => {
     const x = 92 + 56 * index
@@ -130,6 +132,9 @@ export function column(sc: Scene, marks: readonly Mark[], parent: Element) {
   const counter = days(sc, parent)
   const { dots, group, unders, y } = sources(sc, marks, parent)
   const gap = sc.g({ opacity: 0 }, parent)
+  for (const { x, y: cy } of dots.filter(dot => dot.gap)) {
+    sc.el('circle', { class: 'tk-dt-capsule', cx: x, cy, r: 15 }, gap)
+  }
   sc.el('circle', { class: 'tk-dt-capsule', cx: 92, cy: y + 48, r: 15 }, gap)
   sc.el('circle', { class: 'tk-dt-dot tk-dt-gap', cx: 92, cy: y + 48, r: 7.5 }, gap)
   sc.text(124, y + 56, 'KENNEBEC: NO PASS', 'tk-label', {}, gap)
