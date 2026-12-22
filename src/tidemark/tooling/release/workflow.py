@@ -269,7 +269,10 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             state.write(path)
             return ReleaseResult(
                 exit_code = ExitCode.OK,
-                messages  = (f"{state.version} rollover complete",),
+                messages  = (
+                    f"{state.version} rollover complete. Its milestone was already "
+                    "closed, so check that it carries the approved closing notes.",
+                ),
                 stage     = Stage.DONE,
                 state     = state
             )
@@ -841,8 +844,9 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 )
             state = state.advance(
                 Stage.REVIEW,
-                approval = approval,
-                now      = self._now()
+                announced = state.announced or report.draft.announced,
+                approval  = approval,
+                now       = self._now()
             )
             state.write(state_path)
 

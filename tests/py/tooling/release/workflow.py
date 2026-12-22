@@ -900,18 +900,73 @@ def test_a_defect_in_the_proof_keeps_its_traceback(tmp_path: Path):
         Rehearsal(tmp_path).run(prover=defective)
 
 
-def test_a_draft_edited_after_the_review_stop_is_not_published(tmp_path: Path):
+@mark.parametrize("again", [False, True], ids=["one-stop", "two-stops"])
+def test_a_draft_edited_after_the_review_stop_is_not_published(
+    again    : bool,
+    tmp_path : Path
+):
     """
     Asserts an edit to the draft made after a run stopped for review blocks
-    the publishing run, and that the run after it publishes.
+    the publishing run, a second stop for review between the two keeping the
+    first draft, and that the run after it publishes.
     """
     release = Rehearsal(tmp_path)
     assert release.run().stage is Stage.REVIEW
     release.hub.draft_text = {"body": "Rewritten"}
+    if again:
+        assert release.run().stage is Stage.REVIEW
 
     assert release.run(options=publishes).exit_code is ExitCode.BLOCKED
     assert release.hub.publish_calls == 0
     assert release.run(options=publishes).exit_code is ExitCode.OK
+
+
+def test_a_draft_edited_after_a_lost_approved_run_is_not_published(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts an edit to the draft made after an approved run was lost while
+    attaching blocks the publishing run, and that the run after it publishes.
+    """
+    release = Rehearsal(tmp_path)
+    with monkeypatch.context() as patched:
+        patched.setattr(release.hub, "upload_asset", Mock(side_effect=Killed))
+        with raises(Killed):
+            release.run(options=approved)
+    release.hub.draft_text = {"body": "Rewritten"}
+
+    again = ReleaseOptions(publish=True)
+    assert release.run(options=again).exit_code is ExitCode.BLOCKED
+    assert release.hub.publish_calls == 0
+    assert release.run(options=again).exit_code is ExitCode.OK
+
+
+def test_a_milestone_closed_by_hand_is_reported_for_its_notes(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts a rerun finishing a release whose milestone was closed by hand
+    after the bump says to check its closing notes.
+    """
+    release = Rehearsal(tmp_path)
+    with monkeypatch.context() as patched:
+        patched.setattr(
+            release.hub,
+            "close_milestone",
+            Mock(side_effect=CalledProcessError(1, "gh"))
+        )
+        with raises(CalledProcessError):
+            release.run(options=publishes)
+    release.hub.milestones = [
+        each for each in release.hub.milestones if each.number != 10
+    ]
+
+    result = release.run()
+
+    assert result.exit_code is ExitCode.OK
+    assert "check that it carries the approved closing notes" in result.messages[0]
 
 
 def test_a_manifest_sealed_for_another_head_stops_before_the_push(tmp_path: Path):
@@ -974,21 +1029,24 @@ def test_a_moved_tag_is_pushed_again_on_the_next_run(tmp_path: Path):
 
 
 @mark.parametrize(
-    ("asking", "outcome"),
+    ("asking", "outcome", "published"),
     [
-        param("Approve release notes", ExitCode.CHECKPOINT, id="review"),
-        param("Publish immutable release", ExitCode.BLOCKED, id="publish")
+        param("Approve release notes", ExitCode.CHECKPOINT, False, id="review"),
+        param("Publish immutable release", ExitCode.BLOCKED, False, id="publish"),
+        param("Approve release notes", ExitCode.CHECKPOINT, True, id="published")
     ]
 )
 def test_notes_edited_while_a_prompt_waits_are_not_published(
-    asking   : str,
-    outcome  : ExitCode,
-    tmp_path : Path
+    asking    : str,
+    outcome   : ExitCode,
+    published : bool,
+    tmp_path  : Path
 ):
     """
     Asserts an answer covers only the notes the run read before asking.
     """
-    release = Rehearsal(tmp_path)
+    release               = Rehearsal(tmp_path)
+    release.hub.published = published
 
     def edited(question: str, *, default: bool) -> bool:
 
@@ -998,6 +1056,7 @@ def test_notes_edited_while_a_prompt_waits_are_not_published(
 
     assert release.run(prompt=edited).exit_code is outcome
     assert release.hub.publish_calls == 0
+    assert release.hub.closed_milestones == []
 
 
 @mark.parametrize("recorded", [True, False], ids=["edited", "never-approved"])
