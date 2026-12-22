@@ -74,11 +74,17 @@
   & .tk-label-wide { font-size: 26px; }
 
   & .tk-note {
-    fill      : var(--tk-line);
+    fill      : var(--tm-ink);
     font-size : 28px;
   }
 
   & .tk-ink-fill { fill: var(--tk-line); }
+
+  & .tr-craft * {
+    fill         : var(--tm-page);
+    stroke       : var(--tm-ink);
+    stroke-width : 2.2;
+  }
 
   & .tk-wood {
     fill : light-dark(
