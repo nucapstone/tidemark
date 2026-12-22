@@ -238,7 +238,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             state = ReleaseState.read(path)
             if (
                 state              is None
-                or state.stage is not Stage.ROLLOVER
+                or state.stage is Stage.DONE
                 or not state.published
                 or state.version in open_versions
             ):
