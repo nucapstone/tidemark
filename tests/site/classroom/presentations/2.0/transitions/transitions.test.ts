@@ -97,7 +97,9 @@ describe('the passes crossing the 2.0 talk', () => {
     const radii = dots(0).map(dot => Number(dot.getAttribute('r')))
     const swells = dots(250).map((dot, k) => (Number(dot.getAttribute('r')) / radii[k]!).toFixed(2))
     const landed = dots(2065).map(dot => (dot as SVGElement).style.opacity)
-    const marks = at(2065).filter(part => part.localName === 'g').map(mark => mark.getAttribute('transform')!)
+    const marks = at(2065)
+      .filter(part => part.localName === 'g')
+      .map(mark => mark.getAttribute('transform')!)
 
     expect([new Set(swells), new Set(landed)]).toStrictEqual([new Set(['1.45']), new Set(['0'])])
     expect(marks.filter(transform => transform.endsWith('scale(1.120)'))).toHaveLength(marks.length)
