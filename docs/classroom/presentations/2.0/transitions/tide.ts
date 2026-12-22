@@ -49,7 +49,7 @@ function crest(x: number, y: number, width: number, amplitude: number): string {
 /**
  * The inks of the casebook's sea on `slide`: its body and the line on top.
  */
-function waterOf(slide: SVGSVGElement): { body: string, ink: string } {
+function waterOf(slide: SVGSVGElement): { body: string; ink: string } {
   const pen = slide.querySelector('.tk-cb-pen')!
   const body = pen.parentElement!.querySelector('path[style*="color-mix"]')!
   return { body: getComputedStyle(body).fill, ink: getComputedStyle(pen).stroke }
@@ -65,7 +65,8 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
   const cover = node('g', {}, layer)
   const map = node('g', {}, cover)
   map.append(place.querySelector(':scope > g')!.cloneNode(true))
-  const count = node('text', { fill: frame.APRICOT, 'font-size': 90, text: '4' }, cover)
+  const figure = getComputedStyle(from.querySelector('.tk-is-apricot')!).fill
+  const count = node('text', { fill: figure, 'font-size': 90, text: '4' }, cover)
   const pins = [...to.querySelector('rect.tk-card')!.parentElement!.querySelectorAll('circle[r="4"]')]
   const cards = [...from.querySelectorAll('.tk-tg-chip')]
   const marks = cards.map((card, i) => {
@@ -73,7 +74,7 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
     const pin = pins[[3, 0, 1, 2][i]!]!
     const x = Number(pin.getAttribute('cx'))
     const y = Number(pin.getAttribute('cy'))
-    const ball = node('circle', { fill: frame.APRICOT, stroke: frame.PAPER, 'stroke-width': 2 }, cover)
+    const ball = node('circle', { fill: getComputedStyle(pin).fill, stroke: frame.PAPER, 'stroke-width': 2 }, cover)
     return (ms: number): void => {
       const u = frame.move(ms, 400 + 70 * i, 1480 + 70 * i)
       frame.dot(ball, lerp(start.cx, x, u), lerp(start.cy, y, u) - 40 * Math.sin(Math.PI * u), 7)
@@ -101,7 +102,7 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
  */
 export function bar({ from, layer }: Reading): Moment {
   const water = waterOf(from)
-  const full = 'var(--tk-toronto)'
+  const full = 'light-dark(var(--tm-toronto), var(--tm-toronto-mid))'
   const { bar: top, cell, left, width } = ledger.LAY
   const foot = top + COUNT * cell
   const sea = node('path', {}, layer)
@@ -115,7 +116,8 @@ export function bar({ from, layer }: Reading): Moment {
   }))
   return (ms, next, last) => {
     const pinch = frame.move(ms, 260, 1035)
-    const rise = frame.move(ms, 1350, 2400)
+    const rise = frame.move(ms, 900, 2100)
+    const deep = frame.move(ms, 800, 1600)
     const x = lerp(SCENE.left, left, pinch)
     const span = lerp(SCENE.right - SCENE.left, width, pinch)
     const base = lerp(SCENE.bed, foot, pinch)
@@ -123,9 +125,9 @@ export function bar({ from, layer }: Reading): Moment {
     const wave = 1 - frame.move(ms, 1500, 2061)
     const surface = crest(x, level, span, 4 * wave)
     sea.setAttribute('d', `${surface}V${fx(base)}H${fx(x)}Z`)
-    sea.style.fill = `color-mix(in srgb, ${full} ${fx(100 * rise)}%, ${water.body})`
+    sea.style.fill = `color-mix(in srgb, ${full} ${fx(100 * deep)}%, ${water.body})`
     edge.setAttribute('d', surface)
-    edge.style.stroke = `color-mix(in srgb, ${full} ${fx(100 * rise)}%, ${water.ink})`
+    edge.style.stroke = `color-mix(in srgb, ${full} ${fx(100 * deep)}%, ${water.ink})`
     for (const { at, echo, rule, start, y } of lines) {
       const f = frame.move(ms, at - 320, at)
       const h = lerp(start, ((base - level) * y) / (COUNT * cell), f)
@@ -176,7 +178,8 @@ export function stack({ layer }: Reading): Moment {
  * and the chart underneath the pins travel with the casebook's locator.
  */
 export function staff(parts: Reading): Moment {
-  const { from, layer, outgoing } = parts
+  const { from, layer, outgoing, to } = parts
+  const sea0 = waterOf(to)
   const inset = locator(parts)
   const [up, across] = [...from.querySelectorAll('rect.tk-tg-band')]
     .map(el => Object.assign(frame.bounds(el, outgoing), { el }))
@@ -189,8 +192,8 @@ export function staff(parts: Reading): Moment {
   } = SCENE
   const board = node('rect', { fill: frame.PAPER, stroke: frame.INK, 'stroke-width': 2 }, layer)
   const marks = MALLETS.map(at => ({ at, tick: node('rect', { fill: frame.INK }, layer) }))
-  const sea = node('path', { fill: frame.BLUE, 'fill-opacity': 0.3 }, layer)
-  const edge = node('path', { fill: 'none', stroke: frame.BLUE }, layer)
+  const sea = node('path', { fill: sea0.body }, layer)
+  const edge = node('path', { fill: 'none', stroke: sea0.ink }, layer)
   return (ms, next, last) => {
     const f = frame.move(ms, 150, 1350)
     const x = lerp(up!.x, left, f)

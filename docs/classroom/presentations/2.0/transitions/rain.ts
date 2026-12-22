@@ -25,13 +25,62 @@ const drift = (k: number): number => {
 }
 
 /**
- * The top dots leave first. Every drop ends on its own point on the new
- * horizontal axis before the slide's running count takes over.
+ * A copy of the chart's mark in `hue` on `slide`, wearing the inks it has
+ * there, without the layers that arrive later.
  */
-export function rain({ from, incoming, layer, outgoing, to }: Reading): Moment {
-  const passes = [...from.querySelectorAll('circle.tk-rs-dot:not(.tk-rs-left)')]
-    .map(el => Object.assign(frame.bounds(el, outgoing), { el, fill: getComputedStyle(el).fill }))
-  const drops = [...to.querySelectorAll('circle.tk-ys-fill[cx]')].filter(el => Number(el.getAttribute('r')) === RADIUS)
+function copied(hue: string, slide: SVGSVGElement): SVGGElement {
+  const sample = slide.querySelector(`.tk-tg-touch[stroke-width="1.8"][style*="${hue}"]`)!.parentElement!
+  const mark = sample.cloneNode(true) as SVGGElement
+  const parts = [...mark.querySelectorAll<SVGElement>('*')]
+  sample.querySelectorAll('*').forEach((source, k) => {
+    const { fill, stroke, strokeWidth } = getComputedStyle(source)
+    Object.assign(parts[k]!.style, { fill, stroke, strokeWidth })
+  })
+  for (const part of mark.querySelectorAll('.tk-tg-disc, .tk-tg-wash, .tk-tg-miss')) part.remove()
+  return mark
+}
+
+/**
+ * Whether `part` shows at half strength or more inside `slide`.
+ */
+function shown(part: Element, slide: Element): boolean {
+  for (let at: Element | null = part; at && at !== slide; at = at.parentElement) {
+    if (Number(getComputedStyle(at).opacity) < 0.5) return false
+  }
+  return true
+}
+
+/**
+ * A drop falling to `end` by `hit`, narrow in flight and round as it lands,
+ * then the ring it leaves.
+ */
+function splashing(end: ReturnType<typeof frame.bounds>, fill: string, hit: number, layer: SVGGElement) {
+  const drop = node('ellipse', { fill: fill }, layer)
+  const ring = node('ellipse', { fill: 'none', stroke: fill, 'stroke-width': 1.2 }, layer)
+  return (ms: number): void => {
+    const share = clamp((ms - (hit - 420)) / 420)
+    const fall = share * share * (3 - 2 * share)
+    const splash = clamp((ms - hit) / 200)
+    const spread = 1 - (1 - splash) ** 3
+    drop.setAttribute('cx', fx(end.cx))
+    drop.setAttribute('cy', fx(lerp(236, end.cy, fall)))
+    drop.setAttribute('rx', ((end.w / 2) * lerp(0.75, 1, fall)).toFixed(2))
+    drop.setAttribute('ry', ((end.w / 2) * lerp(1.9, 1, fall)).toFixed(2))
+    drop.style.opacity = opacityOf(Math.min(share * 4, 1 - frame.move(ms, 1550, 1600)))
+    ring.setAttribute('cx', fx(end.cx))
+    ring.setAttribute('cy', fx(end.cy + end.w * 0.3))
+    ring.setAttribute('rx', ((end.w / 2) * (1 + 3.2 * spread)).toFixed(2))
+    ring.setAttribute('ry', ((end.w / 2) * (0.4 + 0.9 * spread)).toFixed(2))
+    ring.style.opacity = opacityOf(splash > 0 && splash < 1 ? 0.7 * (1 - splash) : 0)
+  }
+}
+
+/**
+ * The passes stacked into columns one dot wide, ranked to lift tops first.
+ */
+function stacks<T extends { cx: number; cy: number; w: number }>(
+  passes: T[]
+): (T & { k: number; rank: number; x: number; y: number })[] {
   const width = passes[0]!.w
   const stacked = new Map<number, number>()
   const column = passes
@@ -40,44 +89,44 @@ export function rain({ from, incoming, layer, outgoing, to }: Reading): Moment {
       const x = Math.round(pass.cx / width) * width
       const level = stacked.get(x) ?? 0
       stacked.set(x, level + 1)
-      return { ...pass, x, y: pass.cy - level * width }
+      return Object.assign(pass, { x: x, y: pass.cy - level * width })
     })
   const low = Math.max(...column.map(d => d.y))
   const tall = Math.max(1, low - Math.min(...column.map(d => d.y)))
-  const vapor = column
-    .map((d, k) => ({ ...d, k, rank: 0.7 * (1 - (low - d.y) / tall) + 0.3 * drift(k) }))
+  return column
+    .map((d, k) => Object.assign(d, { k: k, rank: 0.7 * (1 - (low - d.y) / tall) + 0.3 * drift(k) }))
     .toSorted((a, b) => a.rank - b.rank)
+}
+
+/**
+ * The top dots leave first. Every drop ends on its own point on the new
+ * horizontal axis before the slide's running count takes over.
+ */
+export function rain({ from, incoming, layer, outgoing, to }: Reading): Moment {
+  const passes = [...from.querySelectorAll('circle.tk-rs-dot:not(.tk-rs-left)')].map(el =>
+    Object.assign(frame.bounds(el, outgoing), { el, fill: getComputedStyle(el).fill })
+  )
+  const drops = [...to.querySelectorAll('circle.tk-ys-fill[cx]')].filter(el => Number(el.getAttribute('r')) === RADIUS)
+  const vapor = stacks(passes)
   const draw = vapor.map(({ el, fill, k, w, x, y }, i) => {
-    const end = frame.bounds(drops[i]!, incoming)
     const note = NOTES[Math.floor((i * NOTES.length) / vapor.length)]!
     const off = note - 600 * 0.897
-    const hit = 1100 + (450 * i) / vapor.length
     const ball = node('circle', { fill: fill }, layer)
-    const drop = node('ellipse', { fill: fill }, layer)
-    const ring = node('ellipse', { fill: 'none', stroke: fill, 'stroke-width': 1.2 }, layer)
+    const splash = splashing(frame.bounds(drops[i]!, incoming), fill, 1100 + (450 * i) / vapor.length, layer)
     return (ms: number): void => {
       const f = clamp((ms - off) / 600)
       const lift = f * f * (3 - 2 * f)
       const early = lerp(0, 0.75, 1 - (1 - clamp((ms - 121) / 300)) ** 3)
       const bright = early + (1 - early) * clamp((ms - (note - 120)) / 120)
-      const share = clamp((ms - (hit - 420)) / 420)
-      const fall = share * share * (3 - 2 * share)
-      const splash = clamp((ms - hit) / 200)
-      const spread = 1 - (1 - splash) ** 3
       away(el)
-      frame.dot(ball, x + (16 * drift(k + 400) - 8) * lift, y - (150 + 120 * drift(k + 1200)) * lift,
-        (w / 2) * (1 - 0.65 * lift))
+      frame.dot(
+        ball,
+        x + (16 * drift(k + 400) - 8) * lift,
+        y - (150 + 120 * drift(k + 1200)) * lift,
+        (w / 2) * (1 - 0.65 * lift)
+      )
       ball.style.opacity = opacityOf(ms <= note ? bright : 1 - frame.move(ms, note, note + 160))
-      drop.setAttribute('cx', fx(end.cx))
-      drop.setAttribute('cy', fx(lerp(236, end.cy, fall)))
-      drop.setAttribute('rx', ((end.w / 2) * lerp(0.75, 1, fall)).toFixed(2))
-      drop.setAttribute('ry', ((end.w / 2) * lerp(1.9, 1, fall)).toFixed(2))
-      drop.style.opacity = opacityOf(Math.min(share * 4, 1 - frame.move(ms, 1550, 1600)))
-      ring.setAttribute('cx', fx(end.cx))
-      ring.setAttribute('cy', fx(end.cy + end.w * 0.3))
-      ring.setAttribute('rx', ((end.w / 2) * (1 + 3.2 * spread)).toFixed(2))
-      ring.setAttribute('ry', ((end.w / 2) * (0.4 + 0.9 * spread)).toFixed(2))
-      ring.style.opacity = opacityOf(splash > 0 && splash < 1 ? 0.7 * (1 - splash) : 0)
+      splash(ms)
     }
   })
   return (ms, next, last) => {
@@ -92,28 +141,19 @@ export function rain({ from, incoming, layer, outgoing, to }: Reading): Moment {
  * the run, then sort across the page to keep flights from crossing.
  */
 export function stream({ from, layer, outgoing, to }: Reading): Moment {
-  const shown = (part: Element): boolean => {
-    for (let at: Element | null = part; at && at !== from; at = at.parentElement) {
-      if (Number(getComputedStyle(at).opacity) < 0.5) return false
-    }
-    return true
-  }
   const first = view(0)
   const marks = TARGETS.filter(target => !target.far)
     .map(target => ({ region: target.region, x: first.sx(target.off), y: first.sy(target.mad) }))
     .toSorted((a, b) => a.y - b.y || a.x - b.x)
   const sites = marks
     .map(({ region, x, y }, i) => {
-      const { hue } = REGIONS[region]
-      const sample = to.querySelector(`.tk-tg-touch[stroke-width="1.8"][style*="${hue}"]`)!.parentElement!
-      const mark = sample.cloneNode(true) as SVGGElement
-      for (const part of mark.querySelectorAll('.tk-tg-disc, .tk-tg-wash, .tk-tg-miss')) part.remove()
+      const mark = copied(REGIONS[region].hue, to)
       layer.append(mark)
       return { at: RUN[Math.round((i * (RUN.length - 1)) / (marks.length - 1))]!, mark, x, y }
     })
     .toSorted((a, b) => a.x - b.x)
   const dots = [...from.querySelectorAll('circle.tk-ys-fill')]
-    .filter(el => shown(el))
+    .filter(el => shown(el, from))
     .map(el => Object.assign(frame.bounds(el, outgoing), { el }))
     .filter(d => d.w > 0 && d.cx >= 386 && d.cx <= 1512)
     .toSorted((a, b) => a.cx - b.cx)
