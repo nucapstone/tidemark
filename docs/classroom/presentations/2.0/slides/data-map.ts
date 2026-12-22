@@ -17,15 +17,23 @@ import { EASE, run } from './timeline.ts'
 
 /**
  * The box the gauges are fitted to on the stage, the panel the map shows right
- * of the column and below the title, the wider box the plate draws so the
- * tipped map still fills the panel, and the passes in a cycle and the seconds a
- * pass takes to lay its swaths.
+ * of the column and below the title, the panel widened and carried up to the
+ * stage's top for the veil and shade, whose edges would otherwise tip into view
+ * inside it, the wider box the plate draws so the tipped map still fills the
+ * panel, and the passes in a cycle and the seconds a pass takes to lay its
+ * swaths.
  */
 const BOX: Box = [551.6, 191.1, 921.2, 612.9]
 const PANEL: Box = [500, 160, 1100, 740]
+const TIPPED: Box = [300, 0, 1500, 900]
 const DRAWN: Box = [300, -300, 1500, 1300]
 const ASHORE = 816.8 // the stage height the land and its veil end at
-const CYCLE = { passes: 584, swath: 0.9 } as const
+const CYCLE = { passes: 584, swath: 0.3 } as const
+/**
+ * The sweep the gauges' dots light on: how long before the swaths it opens, the
+ * seconds from the first pass to the last, and the seconds a pass takes.
+ */
+const DOTS = { lead: 0.05, span: 1.43, swath: 0.9 } as const
 /**
  * How far the map fades in from the panel's left edge and from its top.
  */
@@ -115,7 +123,7 @@ function craftOf(sc: Scene, ch: site.Plated, passes: ReturnType<typeof passesOf>
     craft.setAttribute('opacity', flying < 0 ? '0' : '1')
     if (flying < 0) return
     const [[ax, ay], [cx, cy]] = tracks[flying]!
-    const share = run(now, passes[flying]!.start, CYCLE.swath, EASE.inOut)
+    const share = run(now, passes[flying]!.start, CYCLE.swath, EASE.line)
     craft.setAttribute(
       'transform',
       `translate(${fx(BOX[0] + ax + (cx - ax) * share)} ${fx(BOX[1] + ay + (cy - ay) * share)}) rotate(${fx(bearing(cx - ax, cy - ay))})`
@@ -134,8 +142,8 @@ function shadeOf(sc: Scene, ch: site.Plated, numbers: readonly number[]): SVGRec
       site.SWATH_OF.get(number)!.map(outline => `<path d="${polygon(outline.map(ch.degrees))}" fill="#000"/>`)
     )
     .join('')
-  const [x, y] = [PANEL[0] - BOX[0], PANEL[1] - BOX[1]]
-  const [, , width, height] = PANEL
+  const [x, y] = [TIPPED[0] - BOX[0], TIPPED[1] - BOX[1]]
+  const [, , width, height] = TIPPED
   const area = `x="${fx(x)}" y="${fx(y)}" width="${width}" height="${height}"`
   ch.defs.insertAdjacentHTML(
     'beforeend',
@@ -195,17 +203,21 @@ function fade(sc: Scene, ch: site.Plated, land: Element): void {
 }
 
 /**
- * Each live gauge's dot on the map, shown as the first of its passes lays over
- * it, or as the gap is named where none does.
+ * Each live gauge's dot on the map, shown as the first of its passes reaches it
+ * on the slower sweep the dots follow from `from`, or as the gap is named where
+ * no pass does.
  */
-function marksOf(sc: Scene, ch: site.Plated, passes: ReturnType<typeof passesOf>): Mark[] {
+function marksOf(sc: Scene, ch: site.Plated, from: number): Mark[] {
   return ACTIVE.map(gauge => {
     const [x, y] = ch.P(gauge)
     const { gap, node } = dot(sc, gauge, ch.top, x, y)
     const landed = Math.min(
-      ...passes
-        .filter(pass => gauge.numbers.includes(pass.number))
-        .map(pass => pass.start + CYCLE.swath * Math.min(1, Math.max(0, site.along(ch, pass.number, gauge))))
+      ...gauge.numbers.map(
+        number =>
+          from +
+          (DOTS.span * (number - 1)) / CYCLE.passes +
+          DOTS.swath * Math.min(1, Math.max(0, site.along(ch, number, gauge)))
+      )
     )
     return { at: gap ? SAID.kennebec : landed, gap, gauge, node, x, y }
   })
@@ -280,14 +292,14 @@ export function map(sc: Scene, from: number, to: number) {
   const numbers = [...new Set(ACTIVE.flatMap(gauge => gauge.numbers))].toSorted((a, b) => a - b)
   const shade = shadeOf(sc, ch, numbers)
   const passes = passesOf(sc, ch, from, numbers, to)
-  const marks = marksOf(sc, ch, passes)
+  const marks = marksOf(sc, ch, from - DOTS.lead)
   const capsule = capsuleOf(
     sc,
     marks.filter(mark => mark.gap),
     ch.top
   )
   const rings = ringsOf(sc, marks, ch.top)
-  const veil = veilOf(sc, ch, land, marks, { box: BOX, panel: PANEL })
+  const veil = veilOf(sc, ch, land, marks, { box: BOX, panel: TIPPED })
   const craft = craftOf(sc, ch, passes)
   const fadeMask = ch.group.getAttribute('mask')!
   const tilt = tilter(sc, ch.P({ latitude: 44.4, longitude: -68.9 }), FADE, ch.group, PANEL)
@@ -299,11 +311,11 @@ export function map(sc: Scene, from: number, to: number) {
     marks,
     paint(now: number): void {
       veil()
-      const level = run(now, to + CYCLE.swath - TILT.early, TILT.level, EASE.inOut)
+      const level = run(now, to + TILT.hold, TILT.level, EASE.inOut)
       tilt(now > from - 1.5 ? TILT.angle * (1 - level) : 0)
       let flying = -1
       passes.forEach((pass, index) => {
-        const share = run(now, pass.start, CYCLE.swath, EASE.inOut)
+        const share = run(now, pass.start, CYCLE.swath, EASE.line)
         pass.group.setAttribute('opacity', share > 0 ? '1' : '0')
         pass.grow(share)
         if (share > 0 && share < 1) flying = index
@@ -314,7 +326,7 @@ export function map(sc: Scene, from: number, to: number) {
         ripple(rings[index]![0]!, now - NAMED[mark.gauge.network] - 0.06, r, 0.9, [1, 1.5, 2.6], 1.1)
         ripple(rings[index]![1]!, now - SAID.fresh - 0.04 * (index % 9), r, 0.7, [1, 1.4, 2.2], 1)
       })
-      show(shade, run(now, to + CYCLE.swath - 0.2, 0.9))
+      show(shade, run(now, to + TILT.hold + 0.1, 0.9))
       show(capsule, run(now, SAID.gap - 0.2, 0.6))
       craft(flying, now)
     }

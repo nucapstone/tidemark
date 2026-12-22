@@ -9,10 +9,10 @@ import { fx } from './motion.ts'
 
 /**
  * How far the map tips back in degrees under the passes, its perspective in
- * stage units, and the seconds it takes to level, starting `early` seconds
- * before the last pass has landed.
+ * stage units, and the seconds it takes to level, starting `hold` seconds after
+ * the passes' landing span closes.
  */
-export const TILT = { angle: 50, distance: 1400, early: 0.3, level: 1.6 } as const
+export const TILT = { angle: 50, distance: 1400, hold: 0.73, level: 1.6 } as const
 
 /**
  * Tips the map back about `at` by `angle` degrees. An SVG group takes no 3D
