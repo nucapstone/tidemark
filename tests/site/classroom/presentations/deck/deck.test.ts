@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
+import * as loop from '../../../../../docs/classroom/presentations/beats/loop.ts'
 import type { Slide } from '../../../../../docs/classroom/presentations/beats/scene.ts'
 import { Deck, type Talk } from '../../../../../docs/classroom/presentations/deck/deck.ts'
 import * as sound from '../../../../../docs/classroom/presentations/sound/sound.ts'
@@ -97,7 +98,7 @@ const onStage = (host: HTMLElement): string | null | undefined =>
  * change through the `hashchange` happy-dom sends, so the deck never hears of
  * it late.
  */
-async function started(hash = ''): Promise<HTMLElement> {
+async function started(hash = '', talk: Talk = TALK): Promise<HTMLElement> {
   if (location.hash !== hash) {
     const heard = new Promise<void>(resolve => {
       window.addEventListener('hashchange', () => resolve(), { once: true })
@@ -108,7 +109,7 @@ async function started(hash = ''): Promise<HTMLElement> {
   Object.assign(seen, unseen())
   const host = document.createElement('div')
   document.body.append(host)
-  deck = new Deck(host, TALK)
+  deck = new Deck(host, talk)
   return host
 }
 
@@ -293,5 +294,61 @@ describe('navigation during a transition', () => {
     expect(seen.closing).toBe(0)
     host.click()
     expect(seen.closing).toBe(1)
+  })
+})
+
+/** A slide whose one part waits for its first beat. */
+const waiting = (name: string): Slide => ({
+  ...slide(name, 2),
+  draw: sc => { sc.at(0, sc.el('rect', { id: name })) }
+})
+
+const HOLDING: Talk = {
+  ...TALK,
+  gaps: [GAP],
+  holds: true,
+  slides: [{ slide: waiting('one'), speaker: 'kaylee' }, { slide: waiting('two'), speaker: 'emma' }]
+}
+
+/** Whether the part of slide `name` has begun its beat. */
+const begun = (host: HTMLElement, name: string): boolean => host.querySelector(`#${name}`)!.classList.contains('on')
+
+describe('a talk that holds its slides', () => {
+  it('holds the next slide on its first frame until the transition ends, then plays its first beat', async () => {
+    let carried = (): void => {}
+    vi.mocked(run).mockImplementationOnce(() => new Promise<void>(resolve => { carried = resolve }))
+    const host = await started('#1.2', HOLDING)
+    press('ArrowRight')
+    expect(begun(host, 'two')).toBe(false)
+    carried()
+    await expect.poll(() => begun(host, 'two')).toBe(true)
+  })
+
+  it.each([
+    ['#1.1', 'one'],
+    ['#2.1', 'two']
+  ])('shows the slide %s jumps to complete', async (hash, name) => {
+    expect(begun(await started(hash, HOLDING), name)).toBe(true)
+  })
+
+  it('shows the slide complete on going back to it', async () => {
+    const host = await started('#2.1', HOLDING)
+    await pressed(host, 'ArrowLeft')
+    expect(begun(host, 'one')).toBe(true)
+  })
+
+  it('holds the first slide through the opening and plays its first beat after it', async () => {
+    const host = await started('', { ...HOLDING, opening: { ...TALK.opening, duration: 60 } })
+    press('ArrowRight')
+    expect(begun(host, 'one')).toBe(false)
+    await expect.poll(() => begun(host, 'one')).toBe(true)
+  })
+
+  it('plays no beat for a viewer who asks for reduced motion', async () => {
+    vi.spyOn(loop, 'paused').mockReturnValue(true)
+    const host = await started('#1.2', HOLDING)
+    vi.mocked(run).mockImplementationOnce(() => new Promise<void>(() => {}))
+    press('ArrowRight')
+    expect(begun(host, 'two')).toBe(true)
   })
 })
