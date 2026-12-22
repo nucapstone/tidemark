@@ -43,9 +43,10 @@ from tidemark.tooling.release.verify    import (
     CoveredTree, ProofRecord, StagedParts, prove, prove_in_process,
     run_staged_replay, verify_staging_manifest
 )
-from tidemark.tooling.repo         import observer
-from tidemark.tooling.repo.clones  import Clone
-from tidemark.tooling.repo.replays import Check, Checked, Replay, ReplayScope
+from tidemark.tooling.repo              import observer
+from tidemark.tooling.repo.clones       import Clone
+from tidemark.tooling.repo.replays      import Check, Checked, Replay, ReplayScope
+from tidemark.tooling.repo.verification import Verification
 
 pytestmark = mark.reads()
 
@@ -424,6 +425,60 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
     fake_samples.restaged.side_effect = publish
     with raises(RuntimeError, match="Tables changed"):
         prove_in_process(tmp_path, cores_factory=lambda: nullcontext("cores"))
+
+
+@mark.parametrize(
+    ("drift", "verification"),
+    [
+        param([], None, id = "exact"),
+        param(
+            ["counts differs"],
+            Verification(exact_exit=1, verdict="failed"),
+            id = "drifted"
+        )
+    ]
+)
+def test_prove_in_process_judges_a_drifted_schedule_as_a_failed_table_check(
+    drift        : list[str],
+    monkeypatch  : MonkeyPatch,
+    tmp_path     : Path,
+    verification : Verification | None
+):
+    """
+    Asserts a schedule table that no longer matches carries a failed
+    verdict, under which a stopped release names each drifted line, whereas
+    an exact one carries none.
+    """
+
+    class Scheduled(Unchanged):
+
+        def drift(self, live: Any) -> list[str]:
+            return drift
+
+    recorded = MagicMock(compare={}, measure={}, schedule={})
+    recorded.stopped.return_value = False
+    samples = MagicMock()
+    samples.restaged.return_value = {}
+    monkeypatch.setattr(Graph, "over", MagicMock())
+    monkeypatch.setattr(Origins, "shipped", lambda: recorded)
+    monkeypatch.setattr(Samples, "over", lambda: samples)
+    monkeypatch.setattr(comparison.ComparedTables, "overridden", MagicMock())
+    for module, name in (
+        (comparison, "Comparison"),
+        (tides, "Tides"),
+        (network, "Accuracy"),
+        (temperature, "Temperature")
+    ):
+        monkeypatch.setattr(module, name, Unchanged)
+    monkeypatch.setattr("tidemark.analysis.matchup.findings.Findings", Unchanged)
+    monkeypatch.setattr(schedule, "Schedule", Scheduled)
+
+    checks, _, _ = prove_in_process(
+        tmp_path,
+        cores_factory = lambda: nullcontext("cores")
+    )
+
+    assert (checks[-1].lines, checks[-1].verification) == (drift, verification)
 
 
 @mark.parametrize(

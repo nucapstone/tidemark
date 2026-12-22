@@ -29,6 +29,7 @@ from tidemark.tooling.release.hub       import ReleaseShell
 from tidemark.tooling.release.preflight import is_media_asset
 from tidemark.tooling.release.state     import ReleaseManifest
 from tidemark.tooling.repo.replays      import Check
+from tidemark.tooling.repo.verification import Verification
 
 SAMPLED_PARTS = 8
 """
@@ -442,9 +443,13 @@ def prove_in_process(
             schedule_drift = Schedule.shipped().drift(live_schedule)
             checks.append(
                 Check(
-                    command = "tidemark schedule --check (unified)",
-                    lines   = schedule_drift,
-                    passed  = not schedule_drift
+                    command      = "tidemark schedule --check (unified)",
+                    lines        = schedule_drift,
+                    passed       = not schedule_drift,
+                    verification = Verification(
+                        exact_exit = 1,
+                        verdict    = "failed"
+                    ) if schedule_drift else None
                 )
             )
 
