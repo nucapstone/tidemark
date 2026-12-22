@@ -176,7 +176,11 @@ export const PLOTS: Record<string, Plot> = {
     const end = box.x + box.w
     sc.el(
       'path',
-      { class: 'tk-study-line tk-study-dotted tk-study-track', d: `M${box.x} ${track}H${fx(end - 11.2)}`, opacity: 0.6 },
+      {
+        class: 'tk-study-line tk-study-dotted tk-study-track',
+        d: `M${box.x} ${track}H${fx(end - 11.2)}`,
+        opacity: 0.6
+      },
       parent
     )
     sc.el('path', { class: 'tk-study-head', d: arrowhead('x', track, end, -1), opacity: 0.6 }, parent)
