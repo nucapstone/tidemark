@@ -431,9 +431,10 @@ def wait_for_pages_site(
                     f"🌊 Pages run {pages.id} completed without {PAGES_ARTIFACT}"
                 )
             staging.mkdir(exist_ok=True, parents=True)
-            downloaded = staging / ".pages-download"
-            hub.download_artifact(pages.id, into=downloaded, name=PAGES_ARTIFACT)
+            downloaded   = staging / ".pages-download"
             artifact_tar = downloaded / "artifact.tar"
+            artifact_tar.unlink(missing_ok=True)
+            hub.download_artifact(pages.id, into=downloaded, name=PAGES_ARTIFACT)
             if not artifact_tar.is_file():
                 raise AttachmentError(
                     f"downloaded {PAGES_ARTIFACT} artifact lacks artifact.tar"
