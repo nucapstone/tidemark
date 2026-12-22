@@ -2066,14 +2066,14 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         Clones the tag into `directory`, or the working tree with its
         changes laid over it, and writes `options.json` recording `only`,
-        `source`, `oci`, and `check`. For a working-tree replay without
-        `--from`, links each entry of the checkout's `data/` except
-        `data/runs/` and `data/swot/`, creating a real `data/swot/`
-        inside the clone that symlinks ONLY immutable `data/swot/l2`
-        and `data/swot/l3` so `tidemark run samples` never mutates host
-        `data/swot/samples`. For any `--from` replay, never symlinks host
-        `data/` and removes any pre-existing symlinks beneath the clone's
-        `data/`.
+        `source`, `oci`, and `check`, beside `commit.json` recording the
+        commit the clone heads. For a working-tree replay without `--from`,
+        links each entry of the checkout's `data/` except `data/runs/`
+        and `data/swot/`, creating a real `data/swot/` inside the clone
+        that symlinks ONLY immutable `data/swot/l2` and `data/swot/l3` so
+        `tidemark run samples` never mutates host `data/swot/samples`. For
+        any `--from` replay, never symlinks host `data/` and removes any
+        pre-existing symlinks beneath the clone's `data/`.
 
         Returns:
             The clone.
@@ -2143,6 +2143,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     if not (linked := data / kept.name).exists():
                         linked.symlink_to(kept, target_is_directory=kept.is_dir())
 
+        self._write_inputs({"commit": clone.head}, self.directory / "commit.json")
         self._write_inputs(options, self.options_path)
         clone.shared(self.caches)
 

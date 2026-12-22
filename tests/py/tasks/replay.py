@@ -1,15 +1,18 @@
 """
-Pins the `site:replay` task and its steps, covering the alias it answers to,
-the sources of its build step, and the files its compare step names.
+Pins the `site:replay` task and its steps, covering when each step runs
+again, the marker it leaves in its clone, the alias the task answers to, the
+sources of its build step, and the files its compare step names.
 """
 
-from common.tasks import TaskLoader
-from json         import loads as parsed
-from pathlib      import Path, PurePosixPath
-from pytest       import CaptureFixture, Config, MonkeyPatch, mark, param
-from subprocess   import run
-from tomllib      import loads
-from types        import SimpleNamespace
+from collections.abc import Callable
+from common.tasks    import TaskLoader
+from json            import dumps, loads as parsed
+from pathlib         import Path, PurePosixPath
+from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, param, raises
+from subprocess      import run
+from tomllib         import loads
+from types           import SimpleNamespace
+from typing          import NoReturn
 
 from tidemark.tooling.repo.replays import Compared, Differing, Replay
 
@@ -17,6 +20,90 @@ pytestmark = mark.reads(
     ".mise",
     lists = ["docs", "pyproject.toml", "src/tidemark/site/identity/fonts"]
 )
+
+
+def interrupted() -> NoReturn:
+    """
+    Stands in for a step's work stopped partway.
+    """
+    raise KeyboardInterrupt
+
+
+@fixture
+def replay_task(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    tmp_path     : Path
+) -> Callable[[str, str, str], Callable[..., int]]:
+    """
+    Makes the factory of a mise task under `tmp_path` carrying one replay
+    step's header over a stand-in body, under the project's task settings.
+
+    Returns:
+        The function taking the marker the body leaves in the clone, the
+        receipt it writes, and the step, whose result runs the task to the
+        exit status it is given and counts the runs of the body so far.
+    """
+    def declared(marker: str, receipt: str, step: str) -> Callable[..., int]:
+        """
+        Writes the task and its project's settings.
+
+        Returns:
+            The function running the task.
+        """
+        root   = pytestconfig.rootpath
+        header = [
+            line for line in (
+                root / f".mise/tasks/site/replay/{step}.py"
+            ).read_text(encoding="utf-8").splitlines()
+            if line.startswith("# MISE")
+        ]
+        hashed = loads(
+            (root / ".mise/config.toml").read_text(encoding="utf-8")
+        )["settings"]["task"]["source_freshness_hash_contents"]
+        task = tmp_path / ".mise/tasks/step"
+        task.parent.mkdir(parents=True)
+        task.write_text(
+            "\n".join(
+                [
+                    "#!/usr/bin/env bash",
+                    *header,
+                    f"mkdir -p $(dirname {receipt})",
+                    f"touch {receipt}",
+                    "echo >> ../../runs", "[ $STATUS = 0 ] || exit $STATUS",
+                    f"touch repo/.cache/{marker}"
+                ]
+            ),
+            encoding = "utf-8"
+        )
+        task.chmod(0o755)
+        (tmp_path / "mise.toml").write_text(
+            f"[settings.task]\nsource_freshness_hash_contents = {dumps(hashed)}\n",
+            encoding = "utf-8"
+        )
+        for name, value in (
+            ("MISE_CEILING_PATHS", tmp_path.parent),
+            ("MISE_STATE_DIR", tmp_path / "state"),
+            ("MISE_TRUSTED_CONFIG_PATHS", tmp_path)
+        ):
+            monkeypatch.setenv(name, str(value))
+        monkeypatch.delenv("REPLAYED", raising=False)
+
+        def ran(status: int = 0) -> int:
+            """
+            Runs the task, whose body exits with `status`.
+
+            Returns:
+                The number of runs of the body so far.
+            """
+            monkeypatch.setenv("STATUS", str(status))
+            assert run(["mise", "run", "step"], cwd=tmp_path).returncode == status
+
+            return (tmp_path / "runs").read_text(encoding="utf-8").count("\n")
+
+        return ran
+
+    return declared
 
 
 @mark.parametrize(
@@ -28,56 +115,19 @@ pytestmark = mark.reads(
     ]
 )
 def test_a_step_runs_again_wherever_its_clone_lost_the_last_run(
-    marker       : str,
-    monkeypatch  : MonkeyPatch,
-    pytestconfig : Config,
-    receipt      : str,
-    step         : str,
-    tmp_path     : Path
+    marker      : str,
+    receipt     : str,
+    replay_task : Callable[[str, str, str], Callable[..., int]],
+    step        : str,
+    tmp_path    : Path
 ):
     """
     Asserts that each step, under the project's task settings, runs again
     for the same inputs once the replay folder or its clone is made again or
     a run fails partway, and is skipped otherwise.
     """
-    root   = pytestconfig.rootpath
-    header = [
-        line for line in (
-            root / f".mise/tasks/site/replay/{step}.py"
-        ).read_text(encoding="utf-8").splitlines()
-        if line.startswith("# MISE")
-    ]
-    hashed = loads(
-        (root / ".mise/config.toml").read_text(encoding="utf-8")
-    )["settings"]["task"]["source_freshness_hash_contents"]
-    folder = tmp_path / ".cache/replay"
-    task   = tmp_path / ".mise/tasks/step"
-    task.parent.mkdir(parents=True)
-    task.write_text(
-        "\n".join(
-            [
-                "#!/usr/bin/env bash",
-                *header,
-                f"mkdir -p $(dirname {receipt})",
-                f"touch {receipt}",
-                "echo >> ../../runs", "[ $STATUS = 0 ] || exit $STATUS",
-                f"touch repo/.cache/{marker}"
-            ]
-        ),
-        encoding = "utf-8"
-    )
-    task.chmod(0o755)
-    (tmp_path / "mise.toml").write_text(
-        f"[settings.task]\nsource_freshness_hash_contents = {str(hashed).lower()}\n",
-        encoding = "utf-8"
-    )
-    for name, value in (
-        ("MISE_CEILING_PATHS", tmp_path.parent),
-        ("MISE_STATE_DIR", tmp_path / "state"),
-        ("MISE_TRUSTED_CONFIG_PATHS", tmp_path)
-    ):
-        monkeypatch.setenv(name, str(value))
-    monkeypatch.delenv("REPLAYED", raising=False)
+    folder   = tmp_path / ".cache/replay"
+    replayed = replay_task(marker, receipt, step)
 
     ran = []
     for lost, status in (
@@ -93,11 +143,155 @@ def test_a_step_runs_again_wherever_its_clone_lost_the_last_run(
         (folder / "repo/.cache").mkdir(exist_ok=True, parents=True)
         (folder / "options.json").write_text("{}", encoding="utf-8")
         (folder / "repo/pyproject.toml").write_text("", encoding="utf-8")
-        monkeypatch.setenv("STATUS", str(status))
-        assert run(["mise", "run", "step"], cwd=tmp_path).returncode == status
-        ran.append((tmp_path / "runs").read_text(encoding="utf-8").count("\n"))
+        ran.append(replayed(status))
 
     assert ran == [1, 2, 3, 4, 5, 5]
+
+
+@mark.parametrize(
+    "marker, receipt, step",
+    [
+        param("checked", "checks.json", "check", id="check"),
+        param(
+            "compared",
+            "repo/docs/.vitepress/dist/replay.json",
+            "compare",
+            id = "compare"
+        )
+    ]
+)
+def test_a_step_reading_the_clone_s_commit_runs_again_after_a_new_one(
+    marker      : str,
+    receipt     : str,
+    replay_task : Callable[[str, str, str], Callable[..., int]],
+    step        : str,
+    tmp_path    : Path
+):
+    """
+    Asserts that the check and compare steps run again once `commit.json`
+    names another commit, and are skipped while it names the same one, so no
+    replay reads a verdict taken at an earlier commit.
+    """
+    folder   = tmp_path / ".cache/replay"
+    replayed = replay_task(marker, receipt, step)
+    (folder / "repo/.cache").mkdir(parents=True)
+
+    ran = []
+    for commit in ("abc123", "abc123", "def456"):
+        (folder / "commit.json").write_text(
+            dumps({"commit": commit}),
+            encoding = "utf-8"
+        )
+        ran.append(replayed())
+
+    assert ran == [1, 1, 2]
+
+
+@mark.parametrize(
+    "marker, step",
+    [
+        param("built", "build", id="build"),
+        param("checked", "check", id="check"),
+        param("seeded", "seed", id="seed")
+    ]
+)
+def test_a_step_marks_its_clone_only_once_its_work_ends(
+    load_task   : TaskLoader,
+    marker      : str,
+    monkeypatch : MonkeyPatch,
+    step        : str,
+    tmp_path    : Path
+):
+    """
+    Asserts that each step writes its marker after its work ends without an
+    error, never before the work starts.
+    """
+    finished = tmp_path / "repo/.cache" / marker
+    finished.parent.mkdir(parents=True)
+    monkeypatch.chdir(tmp_path)
+    marked = []
+    monkeypatch.setattr(
+        Replay,
+        "from_environment",
+        lambda: SimpleNamespace(**{step: lambda: marked.append(finished.exists())})
+    )
+
+    load_task(f".mise/tasks/site/replay/{step}.py")
+
+    assert (marked, finished.exists()) == ([False], True)
+
+
+@mark.parametrize(
+    "marker, step, work, raised, status",
+    [
+        param(
+            "built",
+            "build",
+            interrupted,
+            KeyboardInterrupt,
+            "^$",
+            id = "build interrupted"
+        ),
+        param("built", "build", lambda: 1, SystemExit, "^1$", id="build failing"),
+        param(
+            "checked",
+            "check",
+            interrupted,
+            KeyboardInterrupt,
+            "^$",
+            id = "check interrupted"
+        ),
+        param(
+            "seeded",
+            "seed",
+            interrupted,
+            KeyboardInterrupt,
+            "^$",
+            id = "seed interrupted"
+        ),
+        param("seeded", "seed", lambda: 1, SystemExit, "^1$", id="seed failing")
+    ]
+)
+def test_a_step_that_stops_leaves_its_clone_unmarked(
+    load_task   : TaskLoader,
+    marker      : str,
+    monkeypatch : MonkeyPatch,
+    raised      : type[BaseException],
+    status      : str,
+    step        : str,
+    tmp_path    : Path,
+    work        : Callable[[], int]
+):
+    """
+    Asserts that each step removes the last run's marker before its work
+    starts and writes none once the work is interrupted or returns a failing
+    status, which the step exits with.
+    """
+    finished = tmp_path / "repo/.cache" / marker
+    finished.parent.mkdir(parents=True)
+    finished.touch()
+    monkeypatch.chdir(tmp_path)
+    marked = []
+
+    def working() -> int:
+        """
+        Records whether the marker stands as the work starts, then ends it
+        as `work` does.
+        """
+        marked.append(finished.exists())
+
+        return work()
+
+    monkeypatch.setattr(
+        Replay,
+        "from_environment",
+        lambda: SimpleNamespace(**{step: working})
+    )
+
+    with raises(raised, match=status):
+        load_task(f".mise/tasks/site/replay/{step}.py")
+
+    assert (marked, finished.exists()) == ([False], False)
 
 
 def test_the_build_step_reruns_for_a_change_to_any_file_the_site_reads(

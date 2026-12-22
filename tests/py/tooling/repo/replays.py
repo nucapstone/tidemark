@@ -354,6 +354,15 @@ def checking(monkeypatch: MonkeyPatch) -> Callable[[str], Replay]:
     return replaying
 
 
+@fixture
+def pinned_head(monkeypatch: MonkeyPatch):
+    """
+    Answers the commit a stand-in clone heads, one that holds no Git
+    repository to read it from.
+    """
+    monkeypatch.setattr(Clone, "head", property(lambda clone: "abc123"))
+
+
 @mark.usefixtures("data")
 def test_a_replay_runs_every_check_and_writes_what_each_found(
     checking: Callable[[str], Replay]
@@ -1184,7 +1193,7 @@ def test_a_release_carrying_no_site_leaves_the_replay_nothing_to_compare(
     )
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "pinned_head")
 def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch
@@ -1252,6 +1261,43 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
 
 
 @mark.usefixtures("data")
+def test_preparation_records_the_commit_its_clone_heads_for_the_steps_reading_it(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that preparing a replay writes the commit its clone heads into
+    `commit.json`, rewriting it only once the clone heads another, so the
+    steps listing it run again after a commit and are skipped otherwise.
+    """
+    replay = Replay(tag=None)
+    replay.clone.path.mkdir(parents=True)
+    monkeypatch.setattr(
+        Clone,
+        "checkout",
+        classmethod(lambda cls, path: cls(path=path))
+    )
+    monkeypatch.setattr(Clone, "shared", lambda clone, caches: None)
+    recorded = replay.directory / "commit.json"
+    written  = []
+
+    for commit in ("abc123", "abc123", "def456"):
+        monkeypatch.setattr(
+            Clone,
+            "head",
+            property(lambda clone, commit=commit: commit)
+        )
+        replay.prepare()
+        written.append((loads(recorded.read_bytes()), recorded.stat().st_mtime_ns))
+
+    assert [read for read, _ in written] == [
+        {"commit": "abc123"},
+        {"commit": "abc123"},
+        {"commit": "def456"}
+    ]
+    assert written[0][1] == written[1][1]
+
+
+@mark.usefixtures("data", "pinned_head")
 def test_a_replay_of_the_working_tree_makes_the_data_folder_neither_holds(
     monkeypatch: MonkeyPatch
 ):
@@ -2366,7 +2412,7 @@ def test_the_update_computes_a_step_the_analysis_graph_declares():
     assert step in Graph.over().declared
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "pinned_head")
 def test_replay_from_without_tag_isolates_host_data_and_clears_symlinks(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
@@ -2436,7 +2482,7 @@ def test_replay_from_without_tag_isolates_host_data_and_clears_symlinks(
     assert host_extra.read_bytes() == b"host-secret"
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "pinned_head")
 def test_replay_prepare_writes_deterministic_options_stamp_listed_by_tasks(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
@@ -3289,7 +3335,7 @@ def test_a_partial_snapshot_cannot_start_a_catalog_check(
     assert not replay.seeded_path.exists()
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "pinned_head")
 def test_site_only_preparation_skips_ambiguous_manifests(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
@@ -3332,7 +3378,7 @@ def test_a_replay_rejects_parts_in_both_package_layouts(
 
 
 @mark.parametrize("duplicate", [False, True], ids=["original", "stale copy"])
-@mark.usefixtures("data", "archiving")
+@mark.usefixtures("data", "archiving", "pinned_head")
 def test_an_untagged_snapshot_must_match_the_clone_even_on_a_second_seed(
     capsys      : CaptureFixture[str],
     duplicate   : bool,
@@ -3531,7 +3577,7 @@ def test_switching_from_staged_data_to_strict_oci_replaces_clone_data(
     assert gitkeep.is_file()
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "pinned_head")
 def test_staging_a_site_tar_after_an_index_invalidates_the_build_and_comparison(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path

@@ -4,6 +4,7 @@
 # MISE outputs     = ["checks.json", "repo/.cache/checked"]
 # MISE quiet       = true
 # MISE sources     = [
+# MISE     "commit.json",
 # MISE     "options.json",
 # MISE     "repo/.github/**/*",
 # MISE     "repo/.mise/**/*",
