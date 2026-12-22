@@ -318,8 +318,19 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         stage_dir  = ReleaseState.directory(version, root=self.cache_root)
         state_path = stage_dir / "state.json"
         prior      = ReleaseState.read(state_path)
-        if prior and prior.rollover.next_milestone:
-            successor = prior.rollover.next_milestone
+        if prior and (kept := prior.rollover.next_milestone):
+            if self.options.successor is None:
+                successor = kept
+            elif successor != kept and prior.published:
+                return ReleaseResult(
+                    exit_code = ExitCode.USAGE,
+                    messages  = (
+                        f"--next {successor} differs from {kept}, the successor "
+                        f"{version} was published with. Rerun without --next.",
+                    ),
+                    stage = prior.stage,
+                    state = prior
+                )
         if prior and prior.private_snapshot and not (
             prior.published or self.options.allow_private
         ):
@@ -363,6 +374,13 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 "The GHCR data package is private. An organization administrator "
                 "must change its visibility to Public."
             )
+        state = state.model_copy(
+            update = {
+                "rollover": state.rollover.model_copy(
+                    update = {"next_milestone": successor}
+                )
+            }
+        )
         state = state.with_waivers(self.options.waivers, now=now)
         if self.options.defer_open and not state.defer_open:
             state = state.model_copy(update={"defer_open": True, "updated_at": now})
@@ -391,6 +409,8 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         )
         closing_path    = self.options.closing or stage_dir / "closing.md"
         opening_path    = self.options.opening or stage_dir / "opening.md"
+        if not (self.options.dry_run or self.options.opening):
+            Description.retitle(opening_path, successor)
         closing_drafted = Description.drafted(
             closing_path,
             tidings.written([item for item in merged if item.merged], released.title)

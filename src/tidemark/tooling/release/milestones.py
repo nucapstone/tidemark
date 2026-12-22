@@ -13,7 +13,7 @@ from markdown_it       import MarkdownIt
 from packaging.version import Version
 from pathlib           import Path
 from pydantic          import BaseModel
-from re                import Pattern, compile
+from re                import Pattern, compile, sub
 from subprocess        import CalledProcessError
 from textwrap          import indent
 from tomllib           import TOMLDecodeError, loads as parse_toml
@@ -177,6 +177,24 @@ class Description(
             partial.write_text(text, encoding="utf-8")
         return True
 
+    @staticmethod
+    def retitle(path: Path, title: str):
+        """
+        Renames to `title` the release the drafted first line of `path` names,
+        where the file exists and opens on that line.
+        """
+        if not path.is_file():
+            return
+        held    = path.read_bytes()
+        renamed = sub(
+            rb"\AThe \d+(\.\d+)+ release of \*Tidemark\*\.",
+            Tidings.opener.format(title).encode(),
+            held
+        )
+        if renamed != held:
+            with Store.replacing(path) as partial:
+                partial.write_bytes(renamed)
+
     @classmethod
     def read(cls, path: Path, told: int | None) -> Self:
         """
@@ -218,6 +236,11 @@ class Tidings(
     numbered: ClassVar[Pattern[str]] = compile(r"\[\d+\]\s*")
     """
     Leading issue number prefix stripped from pull request titles.
+    """
+
+    opener: ClassVar[str] = "The {} release of *Tidemark*."
+    """
+    First line of a drafted description, naming its release.
     """
 
     untold: ClassVar[tuple[str, ...]] = ("🦞 Fixes", "⛵ Tooling")
@@ -263,7 +286,7 @@ class Tidings(
         ]
         return "\n\n".join(
             [
-                f"The {title} release of *Tidemark*.",
+                self.opener.format(title),
                 *([self.header, "\n".join(bullets)] if bullets else [])
             ]
         ) + "\n"

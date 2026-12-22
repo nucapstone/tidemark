@@ -271,7 +271,7 @@ class RolloverState(
 
     next_milestone: str | None = None
     """
-    Title of the successor milestone opened or reused during rollover.
+    Title of the successor milestone chosen for this release.
     """
 
     next_milestone_number: int | None = None

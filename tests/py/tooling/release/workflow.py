@@ -992,6 +992,52 @@ def test_a_published_release_sends_only_approved_notes(
     assert release.hub.closed_milestones == [10]
 
 
+@mark.parametrize(
+    ("given", "outcome"),
+    [
+        param(None, ExitCode.OK, id="retry-without-next"),
+        param(Version("4.0"), ExitCode.USAGE, id="retry-with-another")
+    ]
+)
+def test_the_successor_survives_a_run_lost_before_it_was_saved(
+    given    : Version | None,
+    outcome  : ExitCode,
+    tmp_path : Path
+):
+    """
+    Asserts a rerun after a run lost once the successor milestone opened
+    keeps that successor and refuses a different `--next`.
+    """
+    release = Rehearsal(tmp_path, fatal=1)
+    first   = publishes.model_copy(update={"successor": Version("3.0")})
+    with raises(Killed):
+        release.run(options=first)
+
+    result = release.run(options=ReleaseOptions(successor=given))
+
+    assert result.exit_code is outcome, result.messages
+    assert "3.0" in [each.title for each in release.hub.milestones]
+    assert "2.1" not in [each.title for each in release.hub.milestones]
+    assert "4.0" not in [each.title for each in release.hub.milestones]
+
+
+def test_a_changed_next_renames_the_release_the_opening_notes_name(tmp_path: Path):
+    """
+    Asserts the drafted opening line follows `--next`, leaving the rest of
+    the file as edited.
+    """
+    release = Rehearsal(tmp_path)
+    release.run()
+    opening = release.stage / "opening.md"
+    opening.write_text(opening.read_text() + "\nKept by hand.\n")
+
+    release.run(options=ReleaseOptions(successor=Version("3.0")))
+
+    text = opening.read_text()
+    assert text.startswith("The 3.0 release of *Tidemark*.")
+    assert text.endswith("\nKept by hand.\n")
+
+
 def test_drift_before_publishing_says_how_to_start_over(tmp_path: Path):
     """
     Asserts the drift report names the folder to move aside, and that a
