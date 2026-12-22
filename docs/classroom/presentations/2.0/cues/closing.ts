@@ -42,7 +42,7 @@ function endCard(layer: SVGGElement): (ms: number) => void {
     card
   )
   node('tspan', { text: 'Tide' }, name)
-  node('tspan', { fill: BLUE, text: 'm' }, name)
+  node('tspan', { fill: 'light-dark(var(--tm-toronto),var(--tm-toronto-mid))', text: 'm' }, name)
   node('tspan', { text: 'ark' }, name)
   node(
     'text',
