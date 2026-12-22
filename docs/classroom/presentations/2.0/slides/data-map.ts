@@ -10,6 +10,8 @@ import { ACTIVE, type Gauge, IN_GAP } from '../../stage/gauges.ts'
 import * as site from '../../stage/site.ts'
 import { bearing } from '../../stage/svg.ts'
 import { SAID } from './data-said.ts'
+import { TILT, tilter } from './data-tilt.ts'
+import { veilOf } from './data-veil.ts'
 import { fx, ping, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -21,13 +23,6 @@ import { EASE, run } from './timeline.ts'
 const BOX: Box = [551.6, 191.1, 921.2, 612.9]
 const PANEL: Box = [500, 160, 1100, 740]
 const CYCLE = { passes: 584, swath: 0.9 } as const
-
-/**
- * How far the map tips back in degrees under the passes, its perspective in
- * stage units, and the seconds it takes to level, starting `early` seconds
- * before the last pass has landed.
- */
-const TILT = { angle: 50, distance: 1400, early: 0.3, level: 1.6 } as const
 
 /**
  * One live gauge as the map and the column draw it.
@@ -103,6 +98,25 @@ function capsuleOf(sc: Scene, kennebec: readonly Mark[], parent: Element): SVGRe
 }
 
 /**
+ * The craft flying the pass in the air, placed along that pass's track at `now`
+ * and hidden while none is (`flying` below zero).
+ */
+function craftOf(sc: Scene, ch: site.Plated, passes: ReturnType<typeof passesOf>) {
+  const craft = site.craft(ch.top, 0.5)
+  const tracks = passes.map(pass => site.endsOf(ch, pass.number))
+  return (flying: number, now: number): void => {
+    craft.setAttribute('opacity', flying < 0 ? '0' : '1')
+    if (flying < 0) return
+    const [[ax, ay], [cx, cy]] = tracks[flying]!
+    const share = run(now, passes[flying]!.start, CYCLE.swath, EASE.inOut)
+    craft.setAttribute(
+      'transform',
+      `translate(${fx(BOX[0] + ax + (cx - ax) * share)} ${fx(BOX[1] + ay + (cy - ay) * share)}) rotate(${fx(bearing(cx - ax, cy - ay))})`
+    )
+  }
+}
+
+/**
  * The wash over the ground no pass's swaths reach: a rect on the plate masked
  * to everything outside the passes' outlines.
  */
@@ -168,90 +182,20 @@ function fade(sc: Scene, ch: site.Plated, land: Element): void {
 }
 
 /**
- * The veil's lit band along the shore and round each gauge, the softness of
- * their edges, and how strongly the veil lies on the land beyond, in stage
- * units.
+ * Each live gauge's dot on the map, shown as the first of its passes lays over
+ * it, or as the gap is named where none does.
  */
-const VEIL = { band: 44, gauge: 46, soft: 14, strength: 0.88 } as const
-
-/**
- * The share of the veil left `past` stage units beyond a cut's edge, close to a
- * normal distribution's share under it.
- */
-const left = (past: number): number => 0.5 + 0.5 * Math.tanh((1.2 * past) / VEIL.soft)
-
-/**
- * Cuts `path`, grown by `edge`, out of what `ink` holds, its rim softened by
- * strokes each narrower than the last.
- */
-function cut(ink: CanvasRenderingContext2D, edge: number, path: Path2D): void {
-  const step = 6
-  for (let past = 24; past >= -24; past -= step) {
-    ink.globalAlpha = 1 - left(past - step / 2) / left(past + step / 2)
-    ink.lineWidth = 2 * (edge + past)
-    ink.stroke(path)
-  }
-  ink.globalAlpha = 1
-}
-
-/**
- * The paths the veil is cut round: a disc on each gauge, and the Kennebec's as
- * one box, so the shade in its capsule reads whole.
- */
-function litOf(marks: readonly Mark[]): readonly Path2D[] {
-  const discs = new Path2D()
-  for (const mark of marks) {
-    const [x, y] = [mark.x - BOX[0], mark.y - BOX[1]]
-    discs.moveTo(x + VEIL.gauge - 24, y)
-    discs.arc(x, y, VEIL.gauge - 24, 0, 2 * Math.PI)
-  }
-  const xs = marks.filter(mark => mark.gap).map(mark => mark.x - BOX[0])
-  const ys = marks.filter(mark => mark.gap).map(mark => mark.y - BOX[1])
-  const gap = new Path2D()
-  gap.roundRect(
-    Math.min(...xs) - 30,
-    Math.min(...ys) - 30,
-    Math.max(...xs) - Math.min(...xs) + 60,
-    Math.max(...ys) - Math.min(...ys) + 60,
-    30
-  )
-  return [discs, gap]
-}
-
-/**
- * The land's own ground laid over the swaths inland, drawn once for each
- * scheme as a still, since a blurred mask over the whole coast would be painted
- * again on every frame a swath lands.
- */
-function veilOf(sc: Scene, ch: site.Plated, land: Element, marks: readonly Mark[]): () => void {
-  const [x, y, width, height] = PANEL
-  const still = sc.el('image', { height, preserveAspectRatio: 'none', width, x: x - BOX[0], y: y - BOX[1] }, ch.world)
-  still.setAttribute('mask', land.getAttribute('mask')!)
-  let drawn = ''
-  return () => {
-    const color = getComputedStyle(land).fill
-    if (!color || color === drawn) return
-    const canvas = document.createElement('canvas')
-    canvas.width = 2 * width
-    canvas.height = 2 * height
-    const ink = canvas.getContext('2d')
-    if (!ink) return
-    drawn = color
-    const shore = new Path2D(ch.fit.shore)
-    ink.setTransform(2, 0, 0, 2, 2 * (BOX[0] - x), 2 * (BOX[1] - y))
-    ink.fillStyle = color
-    ink.globalAlpha = VEIL.strength
-    ink.fill(shore, 'evenodd')
-    ink.globalCompositeOperation = 'destination-out'
-    ink.fillStyle = ink.strokeStyle = '#000'
-    ink.lineJoin = 'round'
-    cut(ink, VEIL.band, shore)
-    for (const path of litOf(marks)) {
-      ink.fill(path)
-      cut(ink, 24, path)
-    }
-    still.setAttribute('href', canvas.toDataURL())
-  }
+function marksOf(sc: Scene, ch: site.Plated, passes: ReturnType<typeof passesOf>): Mark[] {
+  return ACTIVE.map(gauge => {
+    const [x, y] = ch.P(gauge)
+    const { gap, node } = dot(sc, gauge, ch.top, x, y)
+    const landed = Math.min(
+      ...passes
+        .filter(pass => gauge.numbers.includes(pass.number))
+        .map(pass => pass.start + CYCLE.swath * Math.min(1, Math.max(0, site.along(ch, pass.number, gauge))))
+    )
+    return { at: gap ? SAID.kennebec : landed, gap, gauge, node, x, y }
+  })
 }
 
 /**
@@ -291,43 +235,6 @@ function growth(ch: site.Plated, id: string, number: number): (share: number) =>
 }
 
 /**
- * Tips the map back about (`x`, `y`) by `angle` degrees. An SVG group takes no
- * 3D transform, so the tipped map moves to a drawing of its own behind the
- * slide's, and moves back once level.
- */
-function tilter(sc: Scene, group: SVGGElement, x: number, y: number): (angle: number) => void {
-  const host = sc.svg.parentElement!
-  const sheet = document.createElement('div')
-  const view = sc.svg.cloneNode(false) as SVGSVGElement
-  view.removeAttribute('aria-label')
-  view.removeAttribute('role')
-  view.setAttribute('aria-hidden', 'true')
-  Object.assign(view.style, { height: '100%', width: '100%' })
-  Object.assign(sheet.style, {
-    inset: '0',
-    pointerEvents: 'none',
-    position: 'absolute',
-    transformOrigin: `${fx(x / 16)}% ${fx(y / 9)}%`,
-    zIndex: '-1'
-  })
-  sheet.append(view)
-  sc.svg.after(sheet)
-  host.setAttribute('style', `${host.getAttribute('style') ?? ''};isolation:isolate`)
-  const slot = sc.g()
-  group.before(slot)
-  return angle => {
-    const tipped = angle > 0.01
-    if (tipped !== (group.parentNode === view)) {
-      if (tipped) view.append(group)
-      else slot.after(group)
-    }
-    sheet.style.transform = tipped
-      ? `perspective(${fx((TILT.distance * sheet.clientWidth) / 1600)}px) rotateX(${angle.toFixed(3)}deg)`
-      : ''
-  }
-}
-
-/**
  * The map's passes and gauges, and its painter at `now`, with the passes
  * landing from `from` to `to`.
  */
@@ -338,22 +245,15 @@ export function map(sc: Scene, from: number, to: number) {
   const numbers = [...new Set(ACTIVE.flatMap(gauge => gauge.numbers))].toSorted((a, b) => a - b)
   const shade = shadeOf(sc, ch, numbers)
   const passes = passesOf(sc, ch, from, numbers, to)
-  const marks: Mark[] = ACTIVE.map(gauge => {
-    const [x, y] = ch.P(gauge)
-    const { gap, node } = dot(sc, gauge, ch.top, x, y)
-    const landed = Math.min(
-      ...passes
-        .filter(pass => gauge.numbers.includes(pass.number))
-        .map(pass => pass.start + CYCLE.swath * Math.min(1, Math.max(0, site.along(ch, pass.number, gauge))))
-    )
-    return { at: gap ? SAID.kennebec : landed, gap, gauge, node, x, y }
-  })
-  const gaps = marks.filter(mark => mark.gap)
-  const capsule = capsuleOf(sc, gaps, ch.top)
+  const marks = marksOf(sc, ch, passes)
+  const capsule = capsuleOf(
+    sc,
+    marks.filter(mark => mark.gap),
+    ch.top
+  )
   const rings = ringsOf(sc, marks, ch.top)
-  const veil = veilOf(sc, ch, land, marks)
-  const craft = site.craft(ch.top, 0.5)
-  const tracks = passes.map(pass => site.endsOf(ch, pass.number))
+  const veil = veilOf(sc, ch, land, marks, { box: BOX, panel: PANEL })
+  const craft = craftOf(sc, ch, passes)
   const tilt = tilter(sc, ch.group, ...ch.P({ latitude: 44.4, longitude: -68.9 }))
   return {
     capsule,
@@ -379,15 +279,7 @@ export function map(sc: Scene, from: number, to: number) {
       })
       show(shade, run(now, to + CYCLE.swath - 0.2, 0.9))
       show(capsule, run(now, SAID.gap - 0.2, 0.6))
-      craft.setAttribute('opacity', flying < 0 ? '0' : '1')
-      if (flying >= 0) {
-        const [[ax, ay], [cx, cy]] = tracks[flying]!
-        const share = run(now, passes[flying]!.start, CYCLE.swath, EASE.inOut)
-        craft.setAttribute(
-          'transform',
-          `translate(${fx(BOX[0] + ax + (cx - ax) * share)} ${fx(BOX[1] + ay + (cy - ay) * share)}) rotate(${fx(bearing(cx - ax, cy - ay))})`
-        )
-      }
+      craft(flying, now)
     }
   }
 }
