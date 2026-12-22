@@ -3,8 +3,8 @@ import { OPENING_CUE } from '../../../../classroom/presentations/2.0/cues/openin
 import { SLIDES } from '../../../../classroom/presentations/2.0/talk/slides.ts'
 import { GAPS } from '../../../../classroom/presentations/2.0/transitions/transitions.ts'
 import { Scene } from '../../../../classroom/presentations/beats/scene.ts'
-import { FirstBeat } from '../../../../classroom/presentations/deck/hold.ts'
-import { veilIn } from '../../../../classroom/presentations/transition/transition.ts'
+import { ClockedBeat } from '../../../../classroom/presentations/deck/hold.ts'
+import { settle, veilIn } from '../../../../classroom/presentations/transition/transition.ts'
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
 
 /**
@@ -20,7 +20,7 @@ export function layerIn(host: HTMLElement, index: number) {
   const folio = index > 0 && index < SLIDES.length - 1 ? index + 1 : null
   const scene = new Scene(layer, slide, { elapsed, folio })
   return {
-    first: new FirstBeat(scene),
+    clocked: new ClockedBeat(scene),
     index,
     layer,
     scene,
@@ -59,8 +59,7 @@ export function handoff(host: HTMLElement, current: Layer): Drawing {
   const draw = take.draw(veil)
   return {
     dispose() {
-      draw(1, current.layer, previous.layer)
-      current.layer.removeAttribute('style')
+      settle(draw, current.layer, previous.layer)
       previous.dispose()
       veil.remove()
     },

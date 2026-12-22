@@ -17,6 +17,8 @@ export function stage(host: HTMLElement) {
   let current: Layer | undefined
   let overlay: Drawing | undefined
   let closing = false
+  // The beat a step showed whole, which plays from its start off the recording's clock.
+  let again = 0
   const clear = (): void => {
     overlay?.dispose()
     overlay = undefined
@@ -34,6 +36,7 @@ export function stage(host: HTMLElement) {
         clear()
         current?.dispose()
         current = layerIn(host, slide)
+        again = 0
       }
       const begins = firstBeatAt(slide)
       const now = localTime(stop, stepped ? undefined : seconds, begins) * 1000
@@ -41,11 +44,14 @@ export function stage(host: HTMLElement) {
       const ms = (seconds - RECORDING.slides[slide]![0]!) * 1000
       // A reader who is not following the recording sees the beat whole.
       const whole = stepped || loop.paused() || (!playing && ms === 0)
-      if (beat === 0 && !whole) current.first.play((seconds - begins) * 1000, now)
-      else {
-        const held = current.first.end()
+      if (stepped || beat !== again) again = stepped ? beat : 0
+      if (!whole && beat === again) {
+        const opens = beat === 0 ? begins : RECORDING.slides[slide]![beat]!
+        current.clocked.play(beat, (seconds - opens) * 1000, now)
+      } else {
+        const held = current.clocked.end()
         if (beat === scene.beat && !held) scene.frame(now)
-        else scene.go(beat, held || !playing || scene.beat < 0, now)
+        else scene.go(beat, whole || held || !playing || scene.beat < 0, now)
       }
       if (whole) {
         clear()

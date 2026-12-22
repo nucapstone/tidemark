@@ -41,8 +41,9 @@ interface Stop {
  * speaker, the transition after each slide but the last, its two cues, and
  * its sounds. Where it `holds`, a slide stepped forward into keeps its first
  * frame until the transition ends or the opening cue uncovers it, then plays
- * its first beat,
- * and otherwise it arrives with that beat complete.
+ * its first beat, and the talk opens on the first slide's first frame unless
+ * the address names a later stop. Otherwise a slide arrives with that beat
+ * complete.
  */
 export interface Talk {
   closing: Cue
@@ -95,7 +96,7 @@ export class Deck {
     this.#frame.style.setProperty('--tk-zoom', String(ZOOM))
     host.append(this.#frame)
     this.#corner = new Corner(this.#frame)
-    ;[this.#layer, this.#scene] = this.#place(0)
+    ;[this.#layer, this.#scene] = this.#place(0, this.#holds)
     this.#corner.set(talk.slides[0]!.speaker)
     this.#seek()
     const fullscreen = useFullscreen(host)

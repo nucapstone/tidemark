@@ -361,4 +361,13 @@ describe('a talk that holds its slides', () => {
     press('ArrowRight')
     expect(begun(host, 'two')).toBe(true)
   })
+
+  it.each([
+    ['on its first frame', '', false, false],
+    ['whole for a link into a later beat', '#1.2', false, true],
+    ['whole for a viewer who asks for reduced motion', '', true, true]
+  ])('opens with the first slide %s, before any press', async (_, hash, still, whole) => {
+    vi.spyOn(loop, 'paused').mockReturnValue(still)
+    expect(begun(await started(hash, HOLDING), 'one')).toBe(whole)
+  })
 })

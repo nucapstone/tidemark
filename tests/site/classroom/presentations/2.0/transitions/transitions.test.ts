@@ -6,6 +6,7 @@ import { stage } from '../../../../../../docs/.vitepress/theme/components/talk/s
 import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { SOUNDS } from '../../../../../../docs/classroom/presentations/2.0/talk/sounds.ts'
 import { GAPS } from '../../../../../../docs/classroom/presentations/2.0/transitions/transitions.ts'
+import * as loop from '../../../../../../docs/classroom/presentations/beats/loop.ts'
 import { run, veilIn } from '../../../../../../docs/classroom/presentations/transition/transition.ts'
 import { FRAME, after, holding } from '../../../../common/harness/mounting.ts'
 import { hearing, tonesOf } from '../../../../common/presentations/audio.ts'
@@ -32,22 +33,23 @@ function player() {
 }
 
 /**
- * A layer on `frame` holding 2.0 slide `index` drawn at its first or last beat.
+ * 2.0 slide `index` drawn at its first or last beat in a layer of its own on `frame`.
  */
-function layered(frame: HTMLElement, beat: 'first' | 'last', index: number): HTMLElement {
+function layered(frame: HTMLElement, beat: 'first' | 'last', index: number) {
   const scene = staged(SLIDES[index]!.slide, frame)
   scene.go(beat === 'first' ? 0 : scene.last, true)
-  return scene.svg.parentElement!
+  return scene
 }
 
 /**
  * A stage laid out for the 2.0 transition from slide `gap` into the next.
  */
-function stacked(gap: number): { frame: HTMLElement; incoming: HTMLElement; outgoing: HTMLElement } {
+function stacked(gap: number) {
   staging()
   const frame = framed()
-  const outgoing = layered(frame, 'last', gap - 1)
-  return { frame, incoming: layered(frame, 'first', gap), outgoing }
+  const scenes = [layered(frame, 'last', gap - 1), layered(frame, 'first', gap)] as const
+  const [outgoing, incoming] = [scenes[0].svg.parentElement!, scenes[1].svg.parentElement!]
+  return { frame, incoming, outgoing, scenes }
 }
 
 /**
@@ -185,6 +187,28 @@ describe('each 2.0 transition', () => {
     await running
     expect(audio.tones()).toBe(0)
   })
+
+  test.for(GAPS.map((take, index) => [index + 1, take] as const))(
+    'leaves neither slide restyled when the change out of slide %i is interrupted',
+    async ([gap, take]) => {
+      hearing({ sounds: SOUNDS })
+      const { frame, incoming, outgoing, scenes } = stacked(gap)
+      // The slides' own frames pulse their parts, so they stop before the styles are read.
+      scenes.forEach(scene => loop.drop(scene))
+      const styles = () =>
+        [incoming, outgoing].flatMap(layer =>
+          [layer, ...layer.querySelectorAll('*')].map(part => part.getAttribute('style') ?? '')
+        )
+      const before = styles()
+      const stop = new AbortController()
+      const running = run(frame, outgoing, incoming, take, stop.signal)
+      await after(take.duration * 0.6)
+      expect(styles()).not.toStrictEqual(before)
+      stop.abort()
+      await running
+      expect(styles()).toStrictEqual(before)
+    }
+  )
 
   test('lands at once while the site’s drawings hold', async () => {
     await holding()

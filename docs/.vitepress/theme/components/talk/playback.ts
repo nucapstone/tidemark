@@ -13,7 +13,7 @@ import { STOPS, indexOfStop } from './stops.ts'
 export interface Playback {
   /** A recording or playback error to announce to the reader. */
   error: Ref<string>
-  /** Pauses playback and seeks to the opening moment of `stop`. */
+  /** Pauses playback, seeks to the opening moment of `stop`, and shows that beat as drawn. */
   go: (stop: Stop) => void
   /** Whether the audio element is muted. */
   muted: Ref<boolean>
@@ -51,6 +51,12 @@ interface Clip {
   end: number
   start: number
 }
+
+/** The second of the recording at which the beat at `stop` begins. */
+const startOf = ({ beat, slide }: Stop): number => RECORDING.slides[slide]![beat]!
+
+/** Whether `seconds` is where the beat a reader stepped to begins, as near as a player holds it. */
+const onStep = (stop: Stop | undefined, seconds: number): boolean => !!stop && Math.abs(seconds - startOf(stop)) < 0.05
 
 /**
  * The native clock can skip the gap between slides at double speed. Set
@@ -151,9 +157,10 @@ function transport(
   }
   const go = ({ beat, slide }: Stop): void => {
     pause()
-    const targetSlide = svg.clamp(slide, 0, RECORDING.slides.length - 1)
-    const starts = RECORDING.slides[targetSlide]!
-    seek(starts[svg.clamp(beat, 0, starts.length - 1)]!)
+    const target = svg.clamp(slide, 0, RECORDING.slides.length - 1)
+    const stop = { beat: svg.clamp(beat, 0, RECORDING.slides[target]!.length - 1), slide: target }
+    seek(startOf(stop))
+    stepped.value = stop
   }
   const togglePlay = (): void => {
     const player = audio.value
@@ -163,7 +170,7 @@ function transport(
       return
     }
     if (currentTime.value >= RECORDING.duration - 0.5) move(0)
-    else if (stepped.value) move(RECORDING.slides[stepped.value.slide]![stepped.value.beat]!)
+    else if (stepped.value) move(startOf(stepped.value))
     else open()
     startPlayback()
   }
@@ -196,7 +203,8 @@ function followSeeks(
   written: () => void
 ): void {
   useEventListener(audio, 'seeking', () => {
-    stepped.value = undefined
+    // A step's own seek lands on its beat's start, and any other seek leaves the step.
+    if (!onStep(stepped.value, audio.value!.currentTime)) stepped.value = undefined
     readTime()
   })
   // A single drag can complete hundreds of native seeks. Only the gesture's
@@ -235,7 +243,7 @@ function position(
   const opened = (): void => {
     const held = heldIn(location.hash)
     if (held === undefined) open()
-    else if (!previewing) move(Math.min(held, RECORDING.duration))
+    else if (!previewing && !onStep(stepped.value, held)) move(Math.min(held, RECORDING.duration))
   }
   const written = (): void => {
     const hash = addressOf(currentTime.value)

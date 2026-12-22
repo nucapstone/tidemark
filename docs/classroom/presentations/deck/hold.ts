@@ -1,15 +1,16 @@
 /**
  * A slide's first frame, for a talk that holds each slide still through the
- * transition into it, and its first beat drawn from a recording's clock.
+ * transition into it, and a beat drawn from a recording's clock.
  */
 import type { Scene } from '../beats/scene.ts'
 
 /**
- * Draws a scene's first beat at any moment of it, so a seek, a pause, and
+ * Draws one of a scene's beats at any moment of it, so a seek, a pause, and
  * playing through all show one frame. The stylesheet eases each part in on the
  * page's own clock, so those transitions are paused and set by hand.
  */
-export class FirstBeat {
+export class ClockedBeat {
+  #beat = 0
   #drawn: 'held' | Animation[] | null = null
   readonly #scene: Scene
 
@@ -18,8 +19,8 @@ export class FirstBeat {
   }
 
   /**
-   * Leaves the first beat, returning whether the parts still stand at the
-   * first frame and so have to be set again.
+   * Leaves the beat, returning whether the parts still stand at the frame
+   * before it and so have to be set again.
    */
   end(): boolean {
     const drawn = this.#drawn
@@ -29,15 +30,19 @@ export class FirstBeat {
   }
 
   /**
-   * Draws the frame `ms` after the first beat begins, the first frame until
-   * then, at the scene's own time `now`.
+   * Draws the frame `ms` after `beat` begins, the frame before it until then,
+   * at the scene's own time `now`.
    */
-  play(ms: number, now: number): void {
+  play(beat: number, ms: number, now: number): void {
     const scene = this.#scene
+    if (beat !== this.#beat) {
+      this.end()
+      this.#beat = beat
+    }
     if (ms <= 0) {
       if (this.#drawn !== 'held') {
         this.end()
-        hold(scene)
+        hold(scene, beat)
         this.#drawn = 'held'
       }
       scene.frame(now)
@@ -45,8 +50,8 @@ export class FirstBeat {
     }
     if (Array.isArray(this.#drawn)) scene.frame(now)
     else {
-      if (this.#drawn === null) hold(scene)
-      scene.go(0, false, now)
+      if (this.#drawn === null) hold(scene, beat)
+      scene.go(beat, false, now)
       this.#drawn = easings(scene)
       this.#drawn.forEach(easing => easing.pause())
     }
@@ -63,12 +68,15 @@ function easings(scene: Scene): Animation[] {
 }
 
 /**
- * Sets every part of `scene` at once where it stands before the first beat.
+ * Sets every part of `scene` at once where it stands before `beat` begins.
  */
-export function hold(scene: Scene): void {
-  scene.svg.classList.add('tk-instant')
-  for (const part of scene.svg.querySelectorAll('[data-at],[data-until],[data-dim]')) {
-    part.classList.toggle('on', !part.matches('[data-at],[data-dim]'))
+export function hold(scene: Scene, beat = 0): void {
+  if (beat > 0) scene.go(beat - 1, true, scene.now)
+  else {
+    scene.svg.classList.add('tk-instant')
+    for (const part of scene.svg.querySelectorAll('[data-at],[data-until],[data-dim]')) {
+      part.classList.toggle('on', !part.matches('[data-at],[data-dim]'))
+    }
   }
   // Reading the animations applies the new styles while `tk-instant` still stops their easing.
   easings(scene)
