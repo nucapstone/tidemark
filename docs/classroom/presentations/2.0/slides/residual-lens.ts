@@ -19,7 +19,7 @@ import { EASE, run } from './timeline.ts'
  * The lens's center and radius on the stage, and the stage's pixels to a
  * kilometer on it.
  */
-export const LENS = { cx: 328, cy: 440, km: 26.4, r: 264 } as const
+export const LENS = { cx: 328, cy: 440, km: 24.5, r: 245 } as const
 
 /**
  * How far the lens's samples reach beyond the gauge, and the ring that keeps
