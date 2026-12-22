@@ -1,4 +1,6 @@
-# The Talk as of `2.0.0`
+# Tidemark in Ten Minutes
+
+as of `2.0.0`
 
 This recording presents the team’s findings as of ***Tidemark*** 2.0.0, pairing the original audio across 13 chapters with the live slides [`tidemark present`](../reproduce/commands.md) draws from a clone of the repository.
 

@@ -8,6 +8,7 @@ import { lengthMark }                               from './length.ts'
 import { nameMark }                                 from './name.ts'
 import { placeFigures, scrolledMark }               from './placing.ts'
 import { joinMark, swatchMark }                     from './swatch.ts'
+import { titleMark }                                from './titled.ts'
 import { wholeMark }                                from './whole.ts'
 
 /**
@@ -38,6 +39,7 @@ import { wholeMark }                                from './whole.ts'
  *   md: The renderer VitePress builds for the site.
  */
 export function markdownRules(md: MarkdownRenderer): void {
+  titleMark(md)
   formulaMark(md)
   citeMark(md)
   embedDrawings(md)
