@@ -3,11 +3,11 @@
  * from its dimension on its beat, its icon over it, and the seventeen gauges
  * lined up beside it on the last beat.
  */
-import { type Point, clamp, lerp } from '@tidemark/kit/drawing'
+import { type Point, clamp, cubicInOut, cubicOut, lerp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import * as site from '../../stage/site.ts'
-import { G, HEAD, type Length, ease, letter, shaft } from './cutaway.ts'
+import * as cutaway from './cutaway.ts'
 
 /**
  * The seventeen gauges that line up on the last beat, and how many hold the
@@ -15,119 +15,210 @@ import { G, HEAD, type Length, ease, letter, shaft } from './cutaway.ts'
  */
 const PIPS = { dx: 28, met: 8, n: 17, r: 9, x: 652, y: 812 } as const
 /**
- * Where each length's icon stands over its letter in the equation.
+ * Where each length's icon stands over its letter in the equation: its row,
+ * how far each letter's drawn box stands right of its anchor, and how far each
+ * icon's stands below its origin.
  */
-const ICON = { row: 708, shift: { d: -3.9, h: 13.6, z: 0 } } as const
+const ICON = { row: 708, right: { d: 2.2, h: 1.7, z: 2.1 }, below: { d: -3.9, h: 13.6, z: 0 } } as const
 /**
  * The letter each equation slot holds.
  */
 const SLOTS = ['h', '+', 'd', '=', 'z'] as const
 
 /**
- * The equation's letters, each in a group it flies in.
+ * One letter's flight into the equation: its slot, the beat and the seconds
+ * into it at which it leaves, where it starts from its slot, and how high it
+ * holds on the way, if at all.
  */
-function slots(sc: Scene): SVGGElement[] {
-  return SLOTS.map((symbol, index) => {
-    const slot = sc.g({ transform: `translate(${G.eq.x[index]} ${G.eq.y})` })
-    const part = sc.g({}, slot)
-    letter(sc, 0, 0, symbol, 'tk-eq-letter tk-mid', part)
+interface Flight {
+  arc?: number
+  beat: number
+  delay: number
+  from: Point
+  slot: number
+}
+
+/**
+ * The flights of d, z, and h, each from beside its own dimension.
+ */
+function flights(): Flight[] {
+  const gauged = (cutaway.G.sensor.y + cutaway.G.surf) / 2 - cutaway.G.eq.y
+  return [
+    { beat: 0, delay: 6.18, from: [cutaway.G.dim.d - 30 - cutaway.G.eq.x[2], gauged], slot: 2 },
+    { arc: gauged - 60, beat: 1, delay: 5.76, from: [cutaway.G.dim.z + 40 - cutaway.G.eq.x[4], gauged], slot: 4 },
+    { arc: -90, beat: 2, delay: 2.46, from: [cutaway.G.dim.h - 30 - cutaway.G.eq.x[0], (cutaway.G.surf + cutaway.G.datum) / 2 - cutaway.G.eq.y], slot: 0 }
+  ]
+}
+
+/**
+ * The height of a letter `t` seconds into its flight: straight down into its
+ * slot, or first to the height it holds and then down.
+ */
+function height({ arc, from }: Flight, t: number): number {
+  if (arc === undefined) return lerp(from[1], 0, cutaway.tween(0.8, cubicOut)(t))
+  const u = clamp(t / 1.2)
+  return u < 0.5 ? lerp(from[1], arc, cutaway.swing(2 * u)) : lerp(arc, 0, cutaway.swing(2 * u - 1))
+}
+
+/**
+ * The equation's letters: the three lengths flying in from their dimensions,
+ * the operators growing in as they are said, and all five hopping once in turn
+ * as the equation closes, z swelling once more as it is named.
+ */
+function letters(sc: Scene): void {
+  const parts = SLOTS.map((symbol, index) => {
+    const part = cutaway.centered(sc.g({}, sc.g({ transform: `translate(${cutaway.G.eq.x[index]} ${cutaway.G.eq.y})` })))
+    cutaway.letter(sc, 0, 0, symbol, 'tk-eq-letter tk-mid', part)
     return part
   })
+  const flying = new Map(flights().map(flight => [flight.slot, flight]))
+  const landing = cutaway.spring(0.42, 1.3)
+  const growing = cutaway.spring(0.3, 0.52)
+  parts.forEach((part, index) => {
+    const flight = flying.get(index)
+    sc.tick(s => {
+      const lift = -18 * cutaway.hop(0.56)(cutaway.since(s, 3) - 5.28 - 0.08 * index)
+      const swell = index === 4 ? 1 + 0.16 * cutaway.hop(0.8)(cutaway.since(s, 3) - 4.98) : 1
+      let x = 0
+      let y = 0
+      let scale: number
+      let shown: number
+      if (flight) {
+        const t = cutaway.since(s, flight.beat) - flight.delay
+        shown = cutaway.tween(1.2, cubicInOut)(t)
+        x = lerp(flight.from[0], 0, shown)
+        y = height(flight, t)
+        scale = lerp(0.46, 1, landing(t))
+      } else {
+        const q = growing(cutaway.since(s, 3) - (index === 1 ? 3.82 : 4.58))
+        shown = clamp(q)
+        scale = lerp(0.2, 1, q)
+      }
+      part.style.opacity = shown.toFixed(3)
+      part.style.transform = `translate(${x.toFixed(1)}px, ${(y + lift).toFixed(1)}px) scale(${(scale * swell).toFixed(3)})`
+    })
+  })
 }
 
 /**
- * The icon over a length's letter, `build` drawing it into a group that rises
- * on `beat`.
+ * The group a length's icon draws in, standing over its letter.
  */
-function icon(sc: Scene, length: Length, index: number, beat: number, build: (g: SVGGElement) => void): void {
-  const outer = sc.g({ transform: `translate(${G.eq.x[index]! + 2} ${ICON.row - ICON.shift[length]})` })
-  build(sc.at(beat, sc.g({}, outer), 'rise'))
+function stand(sc: Scene, length: cutaway.Length, index: number): SVGGElement {
+  const x = cutaway.G.eq.x[index]! + ICON.right[length]
+  return cutaway.centered(sc.g({}, sc.g({ transform: `translate(${x} ${ICON.row - ICON.below[length]})` })))
 }
 
 /**
- * The three icons: SWOT's craft over h, the gauge over d, the survey's mark
- * over z.
+ * SWOT's craft and its beam over h, gliding in level along its track and
+ * flashing its beam as the equation closes.
  */
-function icons(sc: Scene): void {
-  icon(sc, 'h', 0, 2, hop => {
-    sc.el('path', { class: 'tk-beam', d: 'M-6 10L-16 34H16L6 10Z' }, hop)
-    site.craft(hop, 0.62)
+function overhead(sc: Scene): void {
+  const group = stand(sc, 'h', 0)
+  const beam = sc.g({}, group)
+  sc.el('path', { class: 'tk-shaft', d: 'M-6 10L-16 34H16L6 10Z' }, beam)
+  sc.el('path', { class: 'tk-ground-h', d: 'M-16 34H16' }, beam)
+  site.craft(group, 0.62)
+  cutaway.cue(sc, 2, 3.36, cutaway.tween(1.6, u => u * (2 - u)), q => {
+    group.style.opacity = q.toFixed(3)
+    group.style.transform = `translateX(${(-90 * (1 - q)).toFixed(1)}px)`
   })
-  icon(sc, 'd', 2, 0, hop => {
-    sc.el('rect', { class: 'tk-gauge', height: 19, rx: 6, width: 34, x: -17, y: -24 }, hop)
-    sc.el('path', { class: 'tk-gauge', d: 'M-7 -5H7L13 6Q0 9.5 -13 6Z' }, hop)
-    for (const k of [0, 1])
-      sc.el(
-        'path',
-        { class: 'tk-ping', d: `M${-10 - 7 * k} ${16 + 9 * k}Q0 ${22 + 11 * k} ${10 + 7 * k} ${16 + 9 * k}` },
-        hop
-      )
-  })
-  icon(sc, 'z', 4, 1, hop => {
-    sc.el('circle', { class: 'tk-survey', r: 20 }, hop)
-    sc.el('path', { class: 'tk-fill-z', d: 'M0 -10L9 6H-9Z' }, hop)
+  cutaway.cue(sc, 3, 5.28, cutaway.hop(0.56), q => {
+    beam.style.opacity = (1 - 0.75 * q).toFixed(3)
   })
 }
 
 /**
- * The seventeen gauges and the bar over the first eight, which meet it.
+ * An icon that drops into place over its letter and hops with it `after`
+ * seconds into the fourth beat.
+ */
+function drop(sc: Scene, group: SVGGElement, beat: number, delay: number, after: number): void {
+  const landing = cutaway.spring(0.4, 0.9)
+  sc.tick(s => {
+    const q = landing(cutaway.since(s, beat) - delay)
+    const lift = -26 * (1 - q) - 14 * cutaway.hop(0.56)(cutaway.since(s, 3) - after)
+    group.style.opacity = clamp(q).toFixed(3)
+    group.style.transform = `translateY(${lift.toFixed(1)}px) scale(${lerp(0.5, 1, q).toFixed(3)})`
+  })
+}
+
+/**
+ * The gauge over d, its two pings sounding once as it lands.
+ */
+function sensor(sc: Scene): void {
+  const group = stand(sc, 'd', 2)
+  sc.el('rect', { class: 'tk-gauge', height: 19, rx: 6, width: 34, x: -17, y: -24 }, group)
+  sc.el('path', { class: 'tk-gauge', d: 'M-7 -5H7L13 6Q0 9.5 -13 6Z' }, group)
+  for (const k of [0, 1]) {
+    const ping = sc.el(
+      'path',
+      { class: 'tk-ping tk-ping-icon', d: `M${-10 - 7 * k} ${16 + 9 * k}Q0 ${22 + 11 * k} ${10 + 7 * k} ${16 + 9 * k}` },
+      group
+    )
+    cutaway.cue(
+      sc,
+      0,
+      7.48 + 0.22 * k,
+      t => clamp(t / 1.4),
+      u => {
+        ping.style.opacity = (u < 0.5 ? cutaway.swing(2 * u) : lerp(1, 0.35, cutaway.swing(2 * u - 1))).toFixed(3)
+      }
+    )
+  }
+  drop(sc, group, 0, 7.08, 5.44)
+}
+
+/**
+ * The survey's benchmark over z.
+ */
+function benchmark(sc: Scene): void {
+  const group = stand(sc, 'z', 4)
+  sc.el('circle', { class: 'tk-survey', r: 20 }, group)
+  sc.el('path', { class: 'tk-fill-z', d: 'M0 -10L9 6H-9Z' }, group)
+  sc.el('path', { class: 'tk-level', d: 'M-13 0H13' }, group)
+  drop(sc, group, 1, 6.86, 5.6)
+}
+
+/**
+ * The seventeen gauges in a row, the eight that meet the bar filling in turn
+ * under a dimension in the drawing's own style.
  */
 function pips(sc: Scene): void {
+  const landing = cutaway.spring(0.35, 0.6)
   for (let k = 0; k < PIPS.n; k++) {
-    const pip = sc.at(4, sc.g({ transform: `translate(${PIPS.x + k * PIPS.dx} ${PIPS.y})` }), 'grow')
-    sc.el('circle', { class: k < PIPS.met ? 'tk-pip tk-pip-met' : 'tk-pip', r: PIPS.r }, pip)
+    const pip = cutaway.centered(sc.g({}, sc.g({ transform: `translate(${PIPS.x + k * PIPS.dx} ${PIPS.y})` })))
+    cutaway.pop(sc, pip, 4, 0.84 + 0.045 * k, 0.2, landing)
+    const lifted = sc.g({}, pip)
+    sc.el('circle', { class: 'tk-pip', r: PIPS.r }, lifted)
+    if (k >= PIPS.met) continue
+    cutaway.fade(sc, sc.el('circle', { class: 'tk-pip-met', r: PIPS.r }, lifted), 4, 2.86 + 0.07 * k, cutaway.tween(0.4))
+    cutaway.cue(sc, 4, 2.86 + 0.07 * k, cutaway.hop(0.5), q => {
+      lifted.style.transform = `translateY(${(-10 * q).toFixed(1)}px)`
+    })
   }
   const left = PIPS.x - PIPS.r
   const right = PIPS.x + (PIPS.met - 1) * PIPS.dx + PIPS.r
   const y = PIPS.y - 34
-  const bar = sc.at(4, sc.g(), 'fade')
+  const bar = sc.g()
+  sc.el('path', { class: 'tk-bar tk-stroke-z', d: `M${left + cutaway.HEAD.length * 0.7} ${y}H${right - cutaway.HEAD.length * 0.7}` }, bar)
+  sc.el('path', { class: 'tk-fill-z', d: cutaway.barb(left, y, cutaway.HEAD.length) + cutaway.barb(right, y, -cutaway.HEAD.length) }, bar)
   sc.el(
     'path',
     {
-      class: 'tk-dim tk-stroke-z',
-      d: shaft(left, y, y) + `M${left + HEAD.length * 0.7} ${y}H${right - HEAD.length * 0.7}`
+      class: 'tk-dim tk-dim-tick tk-stroke-z',
+      d: `M${left} ${y - cutaway.HEAD.tick}V${y + cutaway.HEAD.tick}M${right} ${y - cutaway.HEAD.tick}V${y + cutaway.HEAD.tick}`
     },
     bar
   )
-  sc.el(
-    'path',
-    {
-      class: 'tk-fill-z',
-      d: `M${left} ${y}L${left + HEAD.length} ${y - HEAD.width}V${y + HEAD.width}ZM${right} ${y}L${right - HEAD.length} ${y - HEAD.width}V${y + HEAD.width}Z`
-    },
-    bar
-  )
+  cutaway.fade(sc, bar, 4, 3.46, cutaway.tween(0.5))
 }
 
 /**
- * Slot `index`'s letter flying in from `from` on `beat` after `delay`, bowing
- * by `arc` in flight and hopping when the equation closes.
- */
-function fly(sc: Scene, part: SVGGElement, index: number, beat: number, delay: number, from: Point, arc = 0): void {
-  sc.tick(s => {
-    const q = s.p(beat, 1.2, delay, ease)
-    const hop = Math.sin(Math.PI * s.p(3, 0.56, 2 + 0.08 * index, clamp))
-    const drop = index === 4 || index === 0 ? arc * Math.sin(Math.PI * q) : 0
-    part.style.opacity = String(clamp(q * 4))
-    part.setAttribute(
-      'transform',
-      `translate(${lerp(from[0], 0, q).toFixed(1)} ${(lerp(from[1], 0, q) + drop - 18 * hop).toFixed(1)}) scale(${lerp(0.46, 1, q).toFixed(3)})`
-    )
-  })
-}
-
-/**
- * The equation: its letters flying in from the three dimensions, the
- * operators growing in when it closes, then the icons and the gauges.
+ * The equation: its letters, the three icons over the lengths, and the gauges.
  */
 export function equation(sc: Scene): void {
-  const flights = slots(sc)
-  icons(sc)
+  letters(sc)
+  overhead(sc)
+  sensor(sc)
+  benchmark(sc)
   pips(sc)
-  const mid = (G.sensor.y + G.surf) / 2
-  fly(sc, flights[2]!, 2, 0, 1.2, [G.dim.d - 30 - G.eq.x[2], mid - G.eq.y])
-  fly(sc, flights[4]!, 4, 1, 1.4, [G.dim.z + 40 - G.eq.x[4], mid - G.eq.y], -60)
-  fly(sc, flights[0]!, 0, 2, 1.2, [G.dim.h - 30 - G.eq.x[0], (G.surf + G.datum) / 2 - G.eq.y], -90)
-  sc.at(3, flights[1]!, 'grow')
-  sc.at(3, flights[3]!, 'grow')
 }
