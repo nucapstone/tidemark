@@ -122,7 +122,7 @@ function tide(svg: SVGSVGElement): Drawing {
     water
   )
   const sea = node('path', { fill: `url(#${id})` }, water)
-  const under = UNDER.map(band => ({ ...band, path: stroke(band.wide, band.opacity) }))
+  const under = UNDER.map(({ drop, lag, opacity, wide }) => ({ drop, lag, path: stroke(wide, opacity) }))
   const tint = node('path', { class: 'tk-band' }, water)
   const sheen = stroke(9, 0.28)
   const foam = stroke(2.5, 0.9)
