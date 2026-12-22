@@ -27,6 +27,11 @@ export function talkHead({ pageData, siteData }: Pick<TransformContext, 'pageDat
  */
 const ENTRY = 'classroom/presentations/styles/2.0/stage/embedded.css'
 /**
+ * The face of slide 5's handwriting, relative to `docs/`, which the talk sheet
+ * alone declares.
+ */
+const HAND = 'node_modules/@fontsource/kalam/files/kalam-latin-400-normal.woff2'
+/**
  * The marks a slide draws a size up, relative to `docs/`, which outrank the
  * site's own only outside the `legacy` cascade layer.
  */
@@ -48,7 +53,8 @@ const TOKEN = /[a-zA-Z0-9_:@./[\]-]+/gu
  * Compiles the embedded 2.0 talk's stylesheet on its own through Tailwind,
  * referencing the site's theme without re-emitting it or pulling in the 1.0
  * talk's sheets, lays the compiled output in the `legacy` cascade layer, and
- * follows it with the slides' marks in the layer their own sheet names.
+ * follows it with the slides' marks in the layer their own sheet names and the
+ * `@font-face` of the handwriting, its file carried in the sheet.
  *
  * Args:
  *   docs: The absolute path of the repository's `docs/` folder.
@@ -67,5 +73,7 @@ export async function compileTalkSheet(docs: string): Promise<string> {
   })
   const marks = fs.readFileSync(path.join(docs, MARKS), 'utf8')
   const rules = legacy(optimize(compiled.build([...candidates])).code) + optimize(marks).code
-  return KATEX.importedBy(TALK_SHEET) + rules
+  const hand = fs.readFileSync(path.join(docs, HAND), 'base64')
+  const face = `@font-face{font-family:Kalam;font-weight:400;src:url(data:font/woff2;base64,${hand}) format('woff2')}\n`
+  return KATEX.importedBy(TALK_SHEET) + rules + face
 }

@@ -13,6 +13,13 @@
   border-style : none !important;
 }
 
+/* Slide 5's handwriting, in the face only this sheet declares. */
+.tk-feedback .tk-hand {
+  font-family : Kalam, var(--vp-font-family-base);
+  font-style  : normal;
+  font-weight : 400;
+}
+
 @source '../../../2.0';
 @source '../../../beats';
 @source '../../../corner';
