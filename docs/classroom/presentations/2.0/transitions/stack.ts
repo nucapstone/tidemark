@@ -69,13 +69,15 @@ function headings({ defs, from, incoming, layer, outgoing, to }: Reading): (ms: 
     const next = sides[1]![i]!
     const a = boxes[0]![i]!
     const b = boxes[1]![i]!
+    const foot = Math.max(a.y + a.h, b.y + b.h)
     let top = Math.min(a.y, b.y) - 7
-    let bottom = Math.max(a.y + a.h, b.y + b.h) + 7
+    let bottom = foot + 7
     for (const other of boxes.flat()) {
       const beside = other.x >= Math.max(a.x + a.w, b.x + b.w) || other.x + other.w <= Math.min(a.x, b.x)
       if (other === a || other === b || beside) continue
       if (other.cy < a.y) top = Math.max(top, other.y + other.h)
-      else if (other.cy > a.y + a.h) bottom = Math.min(bottom, other.y)
+      /* The title's em box reaches up into the kicker's, well above its letters. */
+      else if (other.cy > a.y + a.h) bottom = Math.min(bottom, Math.max(other.y, foot))
     }
     const id = uid('roll')
     const height = bottom - top
@@ -146,7 +148,10 @@ function blocks({ defs, from, layer, to }: Reading): (ms: number) => void {
     { gradientUnits: 'userSpaceOnUse', id, x1: 0, x2: 0, y1: BASE, y2: BASE - BIG.h },
     defs
   )
-  shading.append(...[...to.querySelectorAll('linearGradient[id*="mixed"] stop')].map(stop => stop.cloneNode(true)))
+  /* A stop names a color the slide's sheet declares, which the veil lies outside. */
+  for (const stop of to.querySelectorAll('linearGradient[id*="mixed"] stop')) {
+    node('stop', { offset: stop.getAttribute('offset')!, 'stop-color': getComputedStyle(stop).stopColor }, shading)
+  }
   let foot = BASE
   const paints = ROWS.map(({ n }, i) => {
     const area = areas[i]!
