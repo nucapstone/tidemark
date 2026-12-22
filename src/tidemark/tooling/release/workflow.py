@@ -575,6 +575,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 media_files = self.media_files,
                 now         = self._now(),
                 packs_dir   = packs_dir,
+                seal        = not self.options.dry_run,
                 site_tar    = site_tar,
                 snapshot    = snapshot,
                 stage_dir   = stage_dir,
@@ -590,7 +591,8 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 state     = state
             )
         except (
-            AttachmentError, CalledProcessError, OSError, RuntimeError, Unseeded
+            AttachmentError, CalledProcessError, OSError,
+            RuntimeError, Unseeded, ValueError
         ) as error:
             messages.append(str(error))
             return ReleaseResult(

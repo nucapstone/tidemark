@@ -572,6 +572,32 @@ def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: P
     assert dry.exit_code is ExitCode.WAITING
     assert shell.oras_calls == []
     assert hub.publish_calls == 0
+    sealed_path = ReleaseState.directory("2.0.0", root=cache_root) / "manifest.json"
+    assert not sealed_path.exists()
+    assert not (sealed_path.parent / "staging" / "manifest.json").exists()
+
+    # A manifest sealed with other contents blocks the run without a traceback.
+    sealed_path.write_text("{}")
+    refused = ReleaseWorkflow(
+        cache_root     = cache_root,
+        checkout       = checkout,
+        hub            = hub,
+        journal_path   = tmp_path / "journal.json",
+        layout         = layout,
+        now_factory    = lambda: NOW,
+        options        = ReleaseOptions(),
+        packed_records = records,
+        packs_dir      = packs_dir,
+        prover         = _passing_prover,
+        puller         = StubPuller(layout, snapshot),
+        replay_runner  = _passing_replay,
+        shell          = shell,
+        snapshot       = snapshot
+    ).run()
+    assert refused.exit_code is ExitCode.BLOCKED
+    assert "immutable manifest already exists" in refused.messages[-1]
+    sealed_path.rename(tmp_path / "refused-manifest.json")
+    shell.oras_calls.clear()
 
     # First real run pauses at REVIEW checkpoint (exit 11).
     review = ReleaseWorkflow(
@@ -593,9 +619,7 @@ def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: P
     assert review.exit_code is ExitCode.CHECKPOINT
     assert review.stage is Stage.REVIEW
     assert len(shell.oras_calls) == 1
-    sealed = ReleaseManifest.read(
-        ReleaseState.directory("2.0.0", root=cache_root) / "manifest.json"
-    )
+    sealed = ReleaseManifest.read(sealed_path)
     assert sealed is not None and "talk-2.0.webm" in sealed.asset_names
 
     # Running with --yes (without --publish) approves notes & attaches,

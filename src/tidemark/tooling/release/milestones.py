@@ -365,11 +365,13 @@ def rollover_milestones(
     1. Records `pages_run_id` without double-dispatching `🌊 Pages`.
     2. Opens or reuses the successor milestone (`next_milestone`).
     3. Batches open issue & PR moves via GraphQL, skipping already-moved items.
-    4. Closes the released milestone with `closing_text`.
-    5. Updates `releases.json` and bumps the repository to the next
+    4. Updates `releases.json` and bumps the repository to the next
        version on a branch (`release/bump-<version>`) with a pull request
        against protected `main`, reusing remote `origin/main` or an open
        bump PR on retries.
+    5. Closes the released milestone with `closing_text`, last, so that a
+       retry after any earlier failure still reads it as the earliest open
+       milestone.
     """
     def _save(progress: RolloverState) -> RolloverState:
 
@@ -418,11 +420,6 @@ def rollover_milestones(
                 update = {"moved_items": tuple(sorted(already_moved.union(moved)))}
             )
         )
-
-    # Close released milestone.
-    if not updated.milestone_closed:
-        hub.close_milestone(released.number, description=closing_text)
-        updated = _save(updated.model_copy(update={"milestone_closed": True}))
 
     target = Milestone(description=None, number=next_number, title=successor).version
     branch = f"release/bump-{target}"
@@ -540,6 +537,11 @@ def rollover_milestones(
                     }
                 )
             )
+
+    # Close released milestone.
+    if not updated.milestone_closed:
+        hub.close_milestone(released.number, description=closing_text)
+        updated = _save(updated.model_copy(update={"milestone_closed": True}))
 
     return updated
 

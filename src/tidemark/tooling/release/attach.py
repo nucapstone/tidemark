@@ -167,14 +167,15 @@ def stage_release(
     draft_media : Collection[str]     = (),
     hub         : ReleaseHub | None   = None,
     media_files : Collection[Path]    = (),
-    now         : datetime | None     = None
+    now         : datetime | None     = None,
+    seal        : bool                = True
 ) -> tuple[ReleaseManifest, Path]:
     """
     Populates `stage_dir / 'staging'` with verified `site.tar`, `NOTICE.md`,
     pack archives (linked/copied from `layout` for offline `tidemark replay
     --from <staging>`), and local or draft-carried media (`talk-*.webm`),
     then seals an immutable `0o444` `manifest.json` at `stage_dir /
-    'manifest.json'`.
+    'manifest.json'`, writing no manifest where `seal` is off.
 
     Returns:
         `(manifest, manifest_path)`.
@@ -287,6 +288,8 @@ def stage_release(
         version            = version
     )
     manifest_path = stage_dir / "manifest.json"
+    if not seal:
+        return manifest, manifest_path
     manifest.write_immutable(manifest_path)
 
     # Mirror manifest.json into staging/ as well for self-contained verification
