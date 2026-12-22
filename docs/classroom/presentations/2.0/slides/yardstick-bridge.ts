@@ -5,7 +5,7 @@
  * too high and a satellite reading high. The passes then gather on an arc into
  * the gauge's mark on the coast.
  */
-import { clamp, cubicInOut } from '@tidemark/kit/drawing'
+import { clamp, cubicInOut, lerp } from '@tidemark/kit/drawing'
 import { median } from 'd3-array'
 
 import type { Scene } from '../../beats/scene.ts'
@@ -16,6 +16,11 @@ import { SAID } from './yardstick-said.ts'
 import { scenes } from './yardstick-scenes.ts'
 
 const BASE = 560
+/**
+ * The seconds a pass takes to fall into the swarm and its ring to spread, and
+ * the height it falls from where no words stand over it.
+ */
+const DROP = { fall: 0.42, ring: 0.42, top: 236 } as const
 const bx = (value: number): number => 140 + (value + 15) * 24
 const smooth = (u: number): number => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u))
 
@@ -50,9 +55,11 @@ function axis(sc: Scene, parent: Element) {
     )
   )
   const count = sc.text(80, 344, 'PASSES 0', 'tk-mono tk-is-quiet', {}, parent)
-  const words = [...marks, sc.text(80, 300, 'ONE GAUGE, EVERY PASS', 'tk-label tk-is-ink', {}, parent), count]
+  const title = sc.text(80, 300, 'ONE GAUGE, EVERY PASS', 'tk-label tk-is-ink', {}, parent)
+  const words = [...marks, title, count]
   return {
     count,
+    title,
     paint(now: number): void {
       lines.forEach(line => drawn(line, run(now, 0.1, 0.7)))
       words.forEach((word, k) => rise(word, run(now, 0.25 + 0.04 * k, 0.6), 8))
@@ -61,10 +68,83 @@ function axis(sc: Scene, parent: Element) {
 }
 
 /**
- * The passes as dots on the swarm, the running median's line and figure, and
- * the brace over the gap from zero to the final median.
+ * A drop for each pass, falling to its place in the swarm on the second the
+ * count takes it in, narrow in flight and round as it lands, then the ring it
+ * leaves. A drop starts below any heading, count, or figure over its column.
  */
-function rain(sc: Scene, parent: Element, count: SVGElement) {
+function drops(
+  sc     : Scene,
+  parent : Element,
+  places : readonly (readonly [number, number])[],
+  words  : readonly SVGTextElement[],
+  figure : SVGTextElement
+) {
+  const falls = places.map(([x, y]) => ({
+    drop: sc.el('ellipse', { class: 'tk-ys-fill', opacity: 0, style: GAUGE.hue }, parent),
+    ring: sc.el('ellipse', { class: 'tk-ys-splash', opacity: 0, style: GAUGE.hue }, parent),
+    x,
+    y
+  }))
+  let tops: number[] | undefined
+  let held = -1
+
+  /**
+   * The height each drop starts from, the running median's figure read where
+   * it stands as the drop sets out, halfway down, and as it lands.
+   */
+  const under = (span: number): number[] => {
+    const shown = figure.textContent
+    figure.textContent = `${signed(0)} cm`
+    const own = figure.getBBox()
+    figure.textContent = shown
+    const still = words.map(word => word.getBBox())
+    return falls.map(({ x, y }, k) => {
+      const moving = [DROP.fall, DROP.fall / 2, 0].flatMap(lead => {
+        const n = Math.floor(k + 1 - (lead / span) * falls.length)
+        if (n <= 0) return []
+        const left = bx(median(SHUFFLED.slice(0, n))!) - own.width / 2
+        return [{ height: own.height, width: own.width, x: left, y: own.y }]
+      })
+      return Math.max(
+        DROP.top,
+        ...[...still, ...moving]
+          .filter(box => x > box.x - 12 && x < box.x + box.width + 12 && box.y < y)
+          .map(box => box.y + box.height + 10)
+      )
+    })
+  }
+
+  return (now: number, end: number): void => {
+    const at = Math.min(now, end + DROP.ring)
+    if (at === held) return
+    held = at
+    const span = end - SAID.passes
+    tops ??= under(span)
+    falls.forEach(({ drop, ring, x, y }, k) => {
+      const lands = SAID.passes + (span * (k + 1)) / falls.length
+      const share = clamp((at - (lands - DROP.fall)) / DROP.fall)
+      const fall = smooth(share)
+      const splash = clamp((at - lands) / DROP.ring)
+      drop.setAttribute('cx', fx(x))
+      drop.setAttribute('cy', fx(lerp(tops![k]!, y, fall)))
+      drop.setAttribute('rx', (RADIUS * lerp(0.75, 1, fall)).toFixed(2))
+      drop.setAttribute('ry', (RADIUS * lerp(1.9, 1, fall)).toFixed(2))
+      drop.setAttribute('opacity', (at < lands ? EASE.inOut(share * 4) : 0).toFixed(3))
+      ring.setAttribute('cx', fx(x))
+      ring.setAttribute('cy', fx(y + RADIUS * 0.6))
+      ring.setAttribute('rx', (RADIUS * (1 + 3.2 * EASE.out(splash))).toFixed(2))
+      ring.setAttribute('ry', (RADIUS * (0.4 + 0.9 * EASE.out(splash))).toFixed(2))
+      ring.setAttribute('opacity', (splash > 0 && splash < 1 ? 0.7 * (1 - splash) : 0).toFixed(3))
+    })
+  }
+}
+
+/**
+ * The passes as dots on the swarm, each dropped in from above, the running
+ * median's line and figure, and the brace over the gap from zero to the final
+ * median.
+ */
+function rain(sc: Scene, parent: Element, count: SVGTextElement, title: SVGTextElement) {
   const rows = swarm(SHUFFLED.map(bx), BASE - 100, 90, RADIUS)
   const dots = SHUFFLED.map((value, k) =>
     sc.el(
@@ -84,11 +164,19 @@ function rain(sc: Scene, parent: Element, count: SVGElement) {
   const halo = sc.el('path', { class: 'tk-ys-halo', d: rule, opacity: 0, 'stroke-width': 10 }, parent)
   const line = sc.el('path', { class: 'tk-ys-water', d: rule, opacity: 0, 'stroke-width': 4 }, parent)
   const label = sc.text(0, BASE - 226, '', 'tk-fig-s tk-mid tk-is-toronto', { opacity: 0 }, parent)
+  const fall = drops(
+    sc,
+    parent,
+    SHUFFLED.map((value, k) => [bx(value), rows[k]!] as const),
+    [title, count],
+    label
+  )
   let held = -1
   return {
     dots,
     rows,
     paint(now: number, end: number): void {
+      fall(now, end)
       const n = Math.floor(run(now, SAID.passes, end - SAID.passes, EASE.line) * dots.length)
       if (n !== held) {
         held = n
@@ -128,7 +216,7 @@ export function bridge(sc: Scene, parent: Element, out: number, [tx, ty]: readon
     back
   )
   const sea = scenes(sc, back, { at: [(pair[0] + pair[1]) / 2, BASE + 64], node: brace })
-  const falling = rain(sc, parent, lines.count)
+  const falling = rain(sc, parent, lines.count, lines.title)
   const xs = SHUFFLED.map(bx)
   const [left, right] = [Math.min(...xs), Math.max(...xs)]
   const early = xs.map(x => ((x - left) / Math.max(1, right - left)) * 0.3)

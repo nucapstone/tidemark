@@ -146,14 +146,14 @@ export const ICON = {
     if (marker)
       sc.el(
         'circle',
-        { cx: 0, cy: 0, r: 15, style: 'fill:var(--tm-page);stroke:var(--tm-celadon);stroke-width:2.5' },
+        { cx: 0, cy: 0, r: 15, style: 'fill:var(--tm-page);stroke:var(--tm-celadon-shown);stroke-width:2.5' },
         group
       )
     sc.el(
       'path',
       {
         d: marker ? 'M-7 8V-1L0 -8L7 -1V8Z' : 'M-8 10V-2L0 -10L8 -2V10Z',
-        style: 'fill:var(--tm-celadon);stroke:var(--tm-ink);stroke-width:1.8;stroke-linejoin:round'
+        style: 'fill:var(--tm-celadon-shown);stroke:var(--tm-ink);stroke-width:1.8;stroke-linejoin:round'
       },
       group
     )
@@ -163,7 +163,7 @@ export const ICON = {
     const group = sc.g({ transform: `scale(${scale})` }, parent)
     const craft = site.craft(group, 0.36)
     for (const part of craft.querySelectorAll<SVGElement>('path,rect')) {
-      part.style.cssText = inverse ? 'fill:var(--tm-toronto);stroke:var(--tm-page);stroke-width:5' : 'stroke-width:5'
+      part.style.cssText = inverse ? 'fill:var(--cb-toronto);stroke:var(--tm-page);stroke-width:5' : 'stroke-width:5'
     }
     return group
   }
@@ -215,7 +215,7 @@ export function badge(sc: Scene, parent: Element, x: number, y: number, ok: bool
   const group = sc.g({ transform: `translate(${x} ${y})` }, parent)
   sc.el(
     'circle',
-    { r, style: `fill:var(--${ok ? 'tm-toronto' : 'tm-apricot'});stroke:var(--tm-page);stroke-width:2.5` },
+    { r, style: `fill:var(--${ok ? 'cb-toronto' : 'tm-apricot-shown'});stroke:var(--tm-page);stroke-width:2.5` },
     group
   )
   const k = r / 11

@@ -49,10 +49,11 @@ function arrow(sc: Scene, parent: Element, x: number, y0: number, y1: number, hu
  */
 export function jonesport(sc: Scene, scene: SVGGElement) {
   const group = sc.g({}, scene)
-  const ghost = stroke(sc, group, `M${right + 8} ${water}H1180`, 'stroke:var(--tm-apricot);stroke-dasharray:4 8', 2.5)
-  const drop = arrow(sc, group, gap, water + 6, GAP.drop, 'tm-apricot')
+  const dashed = 'stroke:var(--tm-apricot-shown);stroke-dasharray:4 8'
+  const ghost = stroke(sc, group, `M${right + 8} ${water}H1180`, dashed, 2.5)
+  const drop = arrow(sc, group, gap, water + 6, GAP.drop, 'tm-apricot-shown')
   const dropL = label(sc, gap + 20, water + 76, 'GAUGE DROPS', { halo: true, hue: HUE.apricot }, group)
-  const jump = arrow(sc, group, 1000, water - 6, GAP.jonesport, 'tm-toronto')
+  const jump = arrow(sc, group, 1000, water - 6, GAP.jonesport, 'cb-toronto')
   const jumpL = label(sc, 1020, water - 60, 'SWOT +40.2', { halo: true, hue: HUE.toronto }, group)
   pivot(dropL, jumpL)
   return {
@@ -100,7 +101,7 @@ function brookWater(sc: Scene, group: SVGGElement, radius: number) {
     'rect',
     {
       height: 36,
-      style: 'fill:color-mix(in srgb, var(--tm-toronto) 45%, transparent)',
+      style: 'fill:color-mix(in srgb, var(--cb-toronto) 45%, transparent)',
       width: 2 * radius - 4,
       x: post - radius + 2,
       y: bed - 36
@@ -134,7 +135,7 @@ export function lindsey(sc: Scene, scene: SVGGElement) {
     sc,
     group,
     `${waves}V${bed}H1080Z`,
-    'fill:color-mix(in srgb, var(--tm-toronto) 30%, transparent)'
+    'fill:color-mix(in srgb, var(--cb-toronto) 30%, transparent)'
   )
   const harborW = sc.el('path', { class: 'tk-cb-pen', d: waves, pathLength: 1, 'stroke-width': 4 }, group)
   const harborL = label(sc, 1280, 536, 'THE HARBOR', { anchor: 'end', halo: true, hue: HUE.toronto }, group)

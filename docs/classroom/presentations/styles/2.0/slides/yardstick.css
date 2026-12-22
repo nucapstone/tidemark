@@ -3,7 +3,18 @@
    median figures. */
 
 @utility tk-yardstick {
+  /* The figures keep the display face's old-style numerals. */
+  & :is(.tk-fig-m, .tk-fig-s) { font-variant-numeric: tabular-nums; }
+
+  & .tk-lede { font-size: 32px; }
+
   & .tk-ys-fill { fill: var(--ys); }
+
+  & .tk-ys-splash {
+    fill         : none;
+    stroke       : var(--ys);
+    stroke-width : 1.2;
+  }
 
   & .tk-ys-ring {
     fill         : none;

@@ -22,6 +22,11 @@ const { gap, height, margin, top, width } = CARDS
 const DROP = [0.273, 0.171, 0.275, 0.355, 0.372] as const
 const FIG = 26
 const LANE = 770 - COLUMN.figure
+/**
+ * How far each drawing rises for its ink to center on its card, in stage units,
+ * as measured on the drawn card.
+ */
+const LIFT = [0.9, 1.2, -0.55, 1.45, 0.95] as const
 const DASH = 'fill:none;stroke:var(--tm-quiet);stroke-dasharray:4 4;stroke-width:1.5'
 
 /**
@@ -37,7 +42,7 @@ function card(sc: Scene, parent: Element, r: number) {
   const cold = sc.g({}, group)
   const dim = sc.g({ style: 'filter:grayscale(1);opacity:.55' }, cold)
   for (const part of [hot, dim])
-    GLYPHS[r]!(sc, sc.g({ transform: `translate(${x + 10} ${top + 6}) scale(${32 / 56})` }, part))
+    GLYPHS[r]!(sc, sc.g({ transform: `translate(${x + 10} ${top + 6 - LIFT[r]!}) scale(${32 / 56})` }, part))
   const base = top + 6 + 16 + FIG * DROP[r]!
   const style = `font-size:${FIG}px;fill:var(--tm-ink)`
   const figs = [
@@ -56,7 +61,7 @@ function card(sc: Scene, parent: Element, r: number) {
  * scaled about its own baseline start.
  */
 function flyer(sc: Scene, parent: Element, fig: string): SVGGElement {
-  const group = sc.g({}, sc.g({ transform: `translate(76 ${COLUMN.figure})` }, parent))
+  const group = sc.g({ opacity: 0 }, sc.g({ transform: `translate(76 ${COLUMN.figure})` }, parent))
   sc.text(0, 0, fig, 'tk-fig', { style: 'font-size:140px' }, group)
   return group
 }

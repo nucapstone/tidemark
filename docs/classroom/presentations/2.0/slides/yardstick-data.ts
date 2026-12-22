@@ -15,11 +15,11 @@ import { EASE } from './timeline.ts'
  * properties a drawn part reads its fill and its text from.
  */
 const HUES = [
-  '--ys:var(--tm-toronto);--ys-text:var(--tm-deep)',
-  '--ys:var(--tm-celadon);--ys-text:var(--tm-celadon-text)',
-  '--ys:var(--tm-apricot);--ys-text:var(--tm-apricot-text)',
-  '--ys:var(--tm-ube);--ys-text:var(--tm-ube-text)',
-  '--ys:var(--tm-cashmere);--ys-text:var(--tm-cashmere-text)'
+  '--ys:light-dark(var(--tm-toronto),var(--tm-toronto-mid));--ys-text:var(--tm-deep)',
+  '--ys:var(--tm-celadon-shown);--ys-text:var(--tm-celadon-text)',
+  '--ys:var(--tm-apricot-shown);--ys-text:var(--tm-apricot-text)',
+  '--ys:var(--tm-ube-shown);--ys-text:var(--tm-ube-text)',
+  '--ys:var(--tm-cashmere-shown);--ys-text:var(--tm-cashmere-text)'
 ] as const
 
 /**
@@ -49,19 +49,21 @@ const SHORT: Record<string, string> = { NWLON_8411060: 'Cutler' }
 /**
  * The anchors, west to east.
  */
-export const ANCHORS: readonly Anchor[] = Object.entries(residuals).map(([station, res], index) => {
-  const gauge = gauges.BY_STATION.get(station)!
-  const mid = median(res)!
-  return {
-    gauge,
-    hue: HUES[index]!,
-    index,
-    mad: tenth(median(res.map(value => Math.abs(value - mid)))!),
-    median: tenth(mid),
-    res,
-    short: SHORT[station] ?? gauge.name
-  }
-})
+export const ANCHORS: readonly Anchor[] = Object.entries(residuals)
+  .map(([station, res]) => ({ gauge: gauges.BY_STATION.get(station)!, res, station }))
+  .toSorted((a, b) => a.gauge.longitude - b.gauge.longitude)
+  .map(({ gauge, res, station }, index) => {
+    const mid = median(res)!
+    return {
+      gauge,
+      hue: HUES[index]!,
+      index,
+      mad: tenth(median(res.map(value => Math.abs(value - mid)))!),
+      median: tenth(mid),
+      res,
+      short: SHORT[station] ?? gauge.name
+    }
+  })
 
 /**
  * The median of the anchors' medians, which is how far SWOT reads above the

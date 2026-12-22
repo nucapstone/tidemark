@@ -108,7 +108,7 @@ function tide(sc: Scene, scene: SVGGElement, ids: ReturnType<typeof clips>) {
   const wave = surface(water, 4)
   sc.el(
     'path',
-    { d: `${wave}V${bed + 260}H${edge - 80}Z`, style: 'fill:color-mix(in srgb, var(--tm-toronto) 30%, transparent)' },
+    { d: `${wave}V${bed + 260}H${edge - 80}Z`, style: 'fill:color-mix(in srgb, var(--cb-toronto) 30%, transparent)' },
     swell
   )
   for (const [dy, a] of [
@@ -116,7 +116,7 @@ function tide(sc: Scene, scene: SVGGElement, ids: ReturnType<typeof clips>) {
     [62, 0.22],
     [96, 0.14]
   ] as const)
-    stroke(sc, swell, surface(water + dy, 2.5), `stroke:var(--tm-toronto);opacity:${a}`, 2)
+    stroke(sc, swell, surface(water + dy, 2.5), `stroke:var(--cb-toronto);opacity:${a}`, 2)
   sc.el('path', { class: 'tk-cb-pen', d: wave, 'stroke-width': 4 }, swell)
   const labels = sc.g({}, scene)
   const named = tag(sc, labels, end, water - 16, 'SWOT’S WATER LINE', 'swot', { halo: true, hue: HUE.toronto }, 42)
@@ -141,8 +141,8 @@ function tide(sc: Scene, scene: SVGGElement, ids: ReturnType<typeof clips>) {
 function mark(sc: Scene, scene: SVGGElement) {
   const move = sc.g({}, scene)
   const group = sc.g({}, move)
-  stroke(sc, group, `M${right + 8} ${water}H1180`, 'stroke:var(--tm-apricot);stroke-dasharray:10 8', 3)
-  const style = 'fill:var(--tm-apricot)'
+  stroke(sc, group, `M${right + 8} ${water}H1180`, 'stroke:var(--tm-apricot-shown);stroke-dasharray:10 8', 3)
+  const style = 'fill:var(--tm-apricot-shown)'
   sc.el('rect', { height: 6, rx: 2, style, width: right - left + 12, x: left - 6, y: water - 3 }, group)
   const d = `M${left - 30} ${water - 12}L${left - 10} ${water}L${left - 30} ${water + 12}Z`
   sc.el('path', { d, style }, group)
@@ -238,7 +238,8 @@ export function staffAndSea(sc: Scene, scene: SVGGElement) {
   const gapHead = sc.el('path', { style: 'fill:var(--tm-ink)' }, gapG)
   const gapName = label(sc, gap + 24, water, 'THE MISS', { halo: true, ink: true }, gapG)
   const ghost = sc.g({}, scene)
-  stroke(sc, ghost, `M${left - 6} ${water - 73.3 * cm}H${right + 6}`, 'stroke:var(--tm-apricot);opacity:.7', 3)
+  const faded = 'stroke:var(--tm-apricot-shown);opacity:.7'
+  stroke(sc, ghost, `M${left - 6} ${water - 73.3 * cm}H${right + 6}`, faded, 3)
   pivot(ghost, gauge.group)
   const sunk = numerals.filter(numeral => +numeral.getAttribute('y')! + SINK > bed)
   const entry = SAID.four - 0.2
