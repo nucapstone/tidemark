@@ -54,13 +54,13 @@ export const RESIDUAL: Slide = {
     const tape = sc.g({}, sc.g({ 'clip-path': `url(#${clipId})` }))
     const hist = spread(sc, tape)
     const flat = (now: number): number =>
-      run(now, SAID.ellipsoid - 1.3, 0.9, EASE.inOut) * (1 - run(now, last - 1, 0.7, EASE.inOut))
+      run(now, SAID.ellipsoid - 1.3, 0.9, EASE.inOut) * (1 - run(now, last - 1.3, 0.7, EASE.inOut))
     const datums = chain(sc, tape, hist.head, LIFT, flat)
     const tally = record(sc, tape)
     sc.tick(s => {
       const now = read(s)
       const tilt = flat(now)
-      const lap = run(now, SAID.ellipsoid - 1.1, 0.7, EASE.inOut) + run(now, last - 1.1, 0.7, EASE.inOut)
+      const lap = run(now, SAID.ellipsoid - 1.1, 0.7, EASE.inOut) + run(now, last - 0.94, 0.7, EASE.inOut)
       const flash = run(now, SAID.stray - 0.2, 0.4) * (1 - run(now, SAID.stray + 1.2, 0.6))
       const kept = 1 - 0.55 * run(now, SAID.median - 0.7, 1.4, glide)
       const wide = 0.04 + 0.96 * run(now, SAID.median - 1.1, 0.9, glide)

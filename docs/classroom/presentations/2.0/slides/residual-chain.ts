@@ -89,27 +89,30 @@ function ledger(sc: Scene, tape: Element) {
       : null
   )
   const strokes: SVGPathElement[][] = SIGNS.map(() => [])
-  const ink = (k: number, d: string, cls = 'tk-rs-ink-s'): SVGPathElement => {
+  const ink = (k: number, d: string, cls = 'tk-rs-ink-s tk-rs-light'): SVGPathElement => {
     const stroke = pen(sc, d, cls, rows[k]!.glyph)
     strokes[k]!.push(stroke)
     return stroke
   }
   ink(0, `M0 14Q${GLYPH.width / 2} -26 ${GLYPH.width} 14`)
-  const ghost = pen(sc, `M10 0H${GLYPH.width - 10}M10 0V-30`, 'tk-rs-ghost', rows[1]!.glyph)
-  ghost.setAttribute('transform', 'translate(-12 -8)')
+  const ghost = sc.el(
+    'path',
+    { class: 'tk-rs-ghost', d: `M10 -30V0H${GLYPH.width - 10}`, transform: 'translate(-12 -8)' },
+    rows[1]!.glyph
+  )
   const axes = ink(1, `M10 -30V0H${GLYPH.width - 10}m-8 -6l8 6-8 6`)
   ink(2, swell(2, 12))
   let hatch = ''
   for (let x = 12; x < GLYPH.width; x += 18) hatch += `M${x} 2l-10 12`
   ink(3, `M0 0H${GLYPH.width}`)
-  ink(3, hatch, 'tk-rs-quiet-s tk-rs-thin')
+  ink(3, hatch, 'tk-rs-quiet-s tk-rs-fine')
   const bounce = ink(3, `M${GLYPH.width - 22} -4V-30M${GLYPH.width - 30} -22l8 -8 8 8`)
-  ink(4, `M0 0H${GLYPH.width}`, 'tk-rs-ink-s tk-rs-thick')
+  ink(4, `M0 0H${GLYPH.width}`, 'tk-rs-ink-s')
   const mark = sc.g({}, rows[4]!.glyph)
   sc.el('circle', { class: 'tk-rs-bench', cx: GLYPH.width - 22, r: 10 }, mark)
   pen(sc, `M${GLYPH.width - 29} 0h14M${GLYPH.width - 22} -7v14`, 'tk-rs-ink-s tk-rs-thin', mark)
   const wet = sc.el('rect', { class: 'tk-rs-f-celadon', height: 22, rx: 3, width: GLYPH.width }, rows[5]!.glyph)
-  const wave = pen(sc, swell(2, 4), 'tk-rs-celadon-s', rows[5]!.glyph)
+  const wave = pen(sc, swell(2, 4), 'tk-rs-celadon-s tk-rs-light', rows[5]!.glyph)
   const gap = pen(
     sc,
     `M${GLYPH.width + 8} ${row(4) - row(6)}h10V${row(5) - row(6)}h-10`,
@@ -184,7 +187,7 @@ function surface(sc: Scene) {
 function paintSurface(part: ReturnType<typeof surface>, now: number, lift: number): void {
   const away = gone(now)
   part.surf.setAttribute('transform', `translate(0 ${fx(-scrolled(now))})`)
-  show(part.surf, 1 - run(now, BEAT5 - 1.1, 0.6))
+  show(part.surf, 1 - run(now, BEAT5 - 1.3, 0.6))
   part.levels.forEach(({ group, name }, k) => {
     const came = run(now, STOPS[k]! - 0.4, 0.9, EASE.out)
     const base = came * (1 - (k < 4 ? 0.55 * run(now, STOPS[k + 1]! - 0.3, 0.4) : 0))
@@ -247,7 +250,7 @@ function paintCarrier(
   top: number
 ): void {
   const down = run(now, STOPS[0] - 0.9, 0.7, EASE.inOut)
-  const out = 1 - run(now, BEAT5 - 1.1, 0.6, EASE.inOut)
+  const out = 1 - run(now, BEAT5 - 1.3, 0.6, EASE.inOut)
   const foot = row(4) + 34 + (WATER + 30 - row(4) - 34) * run(now, SAID.gauges - 0.3, 0.9, EASE.inOut) - scrolled(now)
   part.plumb.setAttribute('d', down > 0 && out > 0 ? `M${LENS.cx} ${fx(top)}V${fx(top + (foot - top) * down)}` : '')
   part.plumb.setAttribute('opacity', out.toFixed(2))

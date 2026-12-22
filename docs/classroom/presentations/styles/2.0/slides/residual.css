@@ -11,7 +11,11 @@
     stroke-width    : 4;
   }
 
+  & .tk-rs-fine { stroke-width: 1.5; }
+
   & .tk-rs-thin { stroke-width: 2.5; }
+
+  & .tk-rs-light { stroke-width: 3; }
 
   & .tk-rs-thick { stroke-width: 6; }
 
@@ -30,14 +34,15 @@
   & .tk-rs-toronto-ink-s { stroke: var(--tm-deep); }
 
   & .tk-rs-ghost {
-    stroke       : var(--tm-quiet);
-    stroke-width : 2.5;
-    opacity      : 0;
+    fill             : none;
+    stroke           : var(--tm-quiet);
+    stroke-dasharray : 5 3;
+    stroke-width     : 2.5;
   }
 
   & .tk-rs-f-apricot { fill: var(--tk-apricot); }
 
-  & .tk-rs-f-celadon { fill: color-mix(in srgb, var(--tm-celadon-text) 55%, transparent); }
+  & .tk-rs-f-celadon { fill: color-mix(in srgb, var(--tm-celadon-text) 30%, transparent); }
 
   & .tk-rs-f-quiet { fill: var(--tm-quiet); }
 
