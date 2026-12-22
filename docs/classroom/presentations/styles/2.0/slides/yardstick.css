@@ -58,6 +58,15 @@
 
   & .tk-ys-coast { will-change: opacity; }
 
+  & .tk-ys-main { fill: color-mix(in srgb, var(--tm-toronto) 10%, var(--tm-page)); }
+
+  & .tk-ys-shore {
+    fill          : var(--tm-page);
+    stroke        : var(--tm-quiet);
+    stroke-width  : 1.1;
+    vector-effect : non-scaling-stroke;
+  }
+
   & .tk-ys-place {
     fill           : var(--tm-ink);
     font-family    : var(--tm-font-display);

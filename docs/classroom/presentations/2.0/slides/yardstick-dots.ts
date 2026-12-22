@@ -7,6 +7,7 @@
 import { lerp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
+import { quadInOut } from './eased.ts'
 import { fx } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 import { ANCHORS, CHART, DOTS, RADIUS, type View, across } from './yardstick-data.ts'
@@ -48,9 +49,9 @@ export function dots(sc: Scene, parent: Element, origins: readonly (readonly [nu
   return {
     paint(now: number, view: View): void {
       const dim =
-        run(now, SAID.each - 0.2, 0.6, EASE.inOut) * 0.78 +
-        run(now, SAID.spreads - 0.3, 0.7, EASE.inOut) * 0.06 +
-        run(now, SAID.those, 0.7, EASE.inOut) * 0.08
+        run(now, SAID.each - 0.2, 0.6, quadInOut) * 0.78 +
+        run(now, SAID.spreads - 0.3, 0.7, quadInOut) * 0.06 +
+        run(now, SAID.those, 0.7, quadInOut) * 0.08
       outside.setAttribute('opacity', fx(1 - dim))
       const key = `${view.part}:${view.z}:${view.sh}:${Math.min(SPAN[1], Math.max(SPAN[0], now))}`
       if (key === held) return
@@ -58,13 +59,14 @@ export function dots(sc: Scene, parent: Element, origins: readonly (readonly [nu
       const ez = EASE.inOut(view.z)
       const r = lerp(RADIUS, STACKED, ez).toFixed(2)
       DOTS.forEach((dot, k) => {
-        const f = run(now, LEAVES[k]!, FLY)
+        const f = run(now, LEAVES[k]!, FLY, EASE.line)
         const node = nodes[k]!
-        node.setAttribute('opacity', fx(Math.min(1, f * 4) * (f > 0 ? 1 : 0)))
+        node.setAttribute('opacity', fx(Math.min(1, f * 4)))
         if (f <= 0) return
+        const e = EASE.out(f)
         const [hx, hy] = origins[dot.anchor.index]!
-        const x = hx + (across(lerp(dot.value, dot.column, ez) - view.sh, view.z) - hx) * f
-        const y1 = hy + (dot.pooled - hy) * f - Math.sin(Math.PI * f) * 40
+        const x = hx + (across(lerp(dot.value, dot.column, ez) - view.sh, view.z) - hx) * e
+        const y1 = hy + (dot.pooled - hy) * e - Math.sin(Math.PI * f) * 40
         node.setAttribute('cx', fx(x))
         node.setAttribute('cy', fx(y1 + (lerp(dot.row, dot.stack, ez) - y1) * view.part))
         node.setAttribute('r', r)

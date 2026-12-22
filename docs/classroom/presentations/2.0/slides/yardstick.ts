@@ -7,7 +7,8 @@
  */
 import type { Slide } from '../../beats/scene.ts'
 import { heading } from '../../stage/type.ts'
-import { fx, rise } from './motion.ts'
+import { quadOut, sprung } from './eased.ts'
+import { fx } from './motion.ts'
 import { EASE, clock, run } from './timeline.ts'
 import { bridge } from './yardstick-bridge.ts'
 import { chart } from './yardstick-chart.ts'
@@ -46,13 +47,15 @@ export const YARDSTICK: Slide = {
     const layers = { over: sc.g({}, world), under }
     const axis = chart(sc, sc.svg, layers)
     const swarm = dots(sc, layers.under, shore.origins)
+    // The chart's zero is drawn on the stage after the world, and the median line has to cross over it.
+    sc.svg.append(world)
     const clip = clipOf(sc)
     const lines = CLAIMS.map(([words]) => sc.text(80, 838, words, 'tk-lede tk-is-ink', { opacity: 0 }))
     sc.tick(s => {
       const now = read(s)
       const view: View = {
-        part: run(now, SAID.within - 0.5, 1.3, EASE.spring),
-        sh: OFFSET * run(now, SAID.those, 1.4, EASE.spring),
+        part: sprung(now, SAID.within - 0.5, 0.18, 1.3),
+        sh: OFFSET * sprung(now, SAID.those, 0.2, 1.4),
         z: run(now, SAID.each + 0.45, 1.6, EASE.line)
       }
       shore.paint(now)
@@ -62,8 +65,9 @@ export const YARDSTICK: Slide = {
       world.setAttribute('clip-path', now >= SAID.each + 0.45 ? clip : 'none')
       lines.forEach((line, k) => {
         const [, from, until] = CLAIMS[k]!
-        rise(line, run(now, from, 0.7, EASE.spring))
-        line.setAttribute('opacity', fx(Math.min(1, run(now, from, 0.35) * 2) * (1 - run(now, until, 0.35))))
+        const p = sprung(now, from, 0.15, 0.7)
+        line.setAttribute('transform', `translate(0 ${fx(10 * (1 - p))})`)
+        line.setAttribute('opacity', (Math.min(1, p) * (1 - run(now, until, 0.35, quadOut))).toFixed(2))
       })
     })
   }

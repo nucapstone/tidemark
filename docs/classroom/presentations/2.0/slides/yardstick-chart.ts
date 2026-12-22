@@ -5,8 +5,11 @@
  * spread, and its passes. The axis zooms from -15 to +20 cm onto -6 to +10 cm,
  * and the reading then slides by the median onto the agency's zero.
  */
+import { clamp } from '@tidemark/kit/drawing'
+
 import type { Scene } from '../../beats/scene.ts'
-import { drawn, fx, rise, scaled, show } from './motion.ts'
+import { glide, lift, quadInOut, sprung, through } from './eased.ts'
+import { drawn, fx, scaled, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 import { ANCHORS, CHART, LANES, OFFSET, type View, across, signed } from './yardstick-data.ts'
 import { SAID } from './yardstick-said.ts'
@@ -38,10 +41,11 @@ function furniture(sc: Scene, parent: Element) {
     parent
   )
   const title = sc.text(80, LABELS, 'SWOT − GAUGE, CM', 'tk-label tk-is-ink', {}, parent)
+  const labels = sc.g({}, parent)
   const ticks = TICKS.map(value => ({
     before: value % 5 === 0,
     after: value % 2 === 0 && value >= -6 && value <= 10,
-    node: sc.text(0, LABELS, tickOf(value), value ? 'tk-label tk-mid' : 'tk-label tk-mid tk-is-ink', {}, parent),
+    node: sc.text(0, LABELS, tickOf(value), value ? 'tk-label tk-mid' : 'tk-label tk-mid tk-is-ink', {}, labels),
     value
   }))
   const zero = sc.el('path', { class: 'tk-ys-ink', d: '', opacity: 0, pathLength: 1, 'stroke-width': 2.5 }, parent)
@@ -53,17 +57,18 @@ function furniture(sc: Scene, parent: Element) {
         const x = across(value, view.z)
         node.setAttribute('x', fx(x))
         const o = before && after ? 1 : before ? Math.max(0, 1 - 2 * e) : Math.max(0, 2 * e - 1)
-        const shown = Math.min(1, o) * run(now, LAUNCH + 0.3, 0.6)
-        node.setAttribute('opacity', fx(x < CHART.left - 16 || x > CHART.right + 16 ? 0 : shown))
+        node.setAttribute('opacity', fx(x < CHART.left - 16 || x > CHART.right + 16 ? 0 : Math.min(1, o)))
       }
-      drawn(rule, run(now, LAUNCH + 0.1, 0.9))
-      rise(title, run(now, LAUNCH + 0.3, 0.6), 8)
-      rise(caption, run(now, LAUNCH + 0.46, 0.6), 8)
+      drawn(rule, run(now, LAUNCH + 0.1, 0.9, glide))
+      lift(title, now, LAUNCH + 0.3, 8)
+      lift(labels, now, LAUNCH + 0.38, 8)
+      lift(caption, now, LAUNCH + 0.46, 8)
       const x = across(0, view.z)
       caption.setAttribute('x', fx(x))
       zero.setAttribute('d', `M${fx(x)} ${CHART.top}V${CHART.bottom + 6}`)
-      zero.setAttribute('stroke-width', fx(2.5 + 3.5 * Math.sin(Math.PI * run(now, SAID.those + 1.1, 0.7, EASE.inOut))))
-      drawn(zero, run(now, LAUNCH + 0.2, 0.8))
+      zero.setAttribute('stroke-width', fx(through(now, SAID.those + 1.1, 0.7, [2.5, 6, 2.5], quadInOut)))
+      drawn(zero, run(now, LAUNCH + 0.2, 0.8, glide))
+      show(zero, run(now, LAUNCH + 0.2, 0.15, glide))
     }
   }
 }
@@ -102,16 +107,16 @@ function median(sc: Scene, under: Element, over: Element) {
     knocks,
     paint(now: number, view: View): void {
       const x = slid(OFFSET, view)
-      show(band, run(now, SAID.within + 0.2, 0.7))
+      show(band, run(now, SAID.within + 0.2, 0.7, glide))
       band.setAttribute('x', fx(slid(OFFSET - 5, view)))
       band.setAttribute('width', fx(slid(OFFSET + 5, view) - slid(OFFSET - 5, view)))
-      const drop = run(now, SAID.three - 0.25, 0.8)
       for (const part of [halo, line]) {
         part.setAttribute('d', `M${fx(x)} ${CHART.top}V${CHART.bottom}`)
-        drawn(part, drop)
+        drawn(part, run(now, SAID.three - 0.25, 0.8, glide))
+        show(part, run(now, SAID.three - 0.25, 0.15, glide))
       }
-      line.setAttribute('stroke-width', fx(4 + 3 * Math.sin(Math.PI * run(now, SAID.steady, 0.8, EASE.inOut))))
-      rise(label, run(now, SAID.three - 0.1, 0.6), -12)
+      line.setAttribute('stroke-width', fx(through(now, SAID.steady, 0.8, [4, 7, 4], quadInOut)))
+      lift(label, now, SAID.three - 0.1, -12)
       label.setAttribute('x', fx(x))
       const value = reading(now)
       label.textContent = `${Math.abs(value) < 0.05 ? '0.0' : signed(value)} cm`
@@ -140,7 +145,8 @@ function passCount(sc: Scene, stage: Element, index: number) {
   return (now: number): void => {
     const grown = run(now, hundred, 0.9)
     scaled(strip, grown, 1, KEY.x + 22, y + 30)
-    show(count, run(now, hundred, 0.2))
+    show(strip, grown)
+    show(count, run(now, hundred, 0.2, glide))
     count.textContent = `${Math.round(anchor.res.length * grown)} PASSES`
   }
 }
@@ -168,23 +174,25 @@ function lane(sc: Scene, parent: Element, stage: Element, index: number) {
       const [from, to] = [slid(anchor.median - anchor.mad, view), slid(anchor.median + anchor.mad, view)]
       bar.setAttribute('x', fx(from))
       bar.setAttribute('width', fx(to - from))
-      scaled(bar, run(now, SAID.spreads - 0.1 + index * 0.09, 0.8, EASE.spring), 1, x, y + 30)
-      const stand = run(now, SAID.within + 0.6 + index * 0.09, 0.6, EASE.spring)
-      for (const part of [halo, tick]) {
+      const grown = sprung(now, SAID.spreads - 0.1 + index * 0.09, 0.25, 0.8)
+      scaled(bar, grown, 1, x, y + 30)
+      bar.setAttribute('opacity', clamp(grown).toFixed(2))
+      for (const [k, part] of [halo, tick].entries()) {
+        const stand = sprung(now, SAID.within + 0.6 + index * 0.09 + k * 0.045, 0.35, 0.6)
         part.setAttribute('d', `M${fx(x)} ${y - 28}V${y + 28}`)
         scaled(part, 0.4 + 0.6 * stand, 0.4 + 0.6 * stand, x, y)
-        part.setAttribute('opacity', fx(Math.min(1, stand * 3)))
+        part.setAttribute('opacity', clamp(stand).toFixed(2))
       }
-      const lift = run(now, SAID.within + 0.75 + index * 0.06, 0.5, EASE.spring)
+      const pop = sprung(now, SAID.within + 0.75 + index * 0.06, 0.3, 0.5)
       place.setAttribute('transform', `translate(${fx(x)} ${y - 34})`)
-      scaled(chip, 0.6 + 0.4 * lift, 0.6 + 0.4 * lift, 0, 0)
-      chip.setAttribute('opacity', fx(Math.min(1, lift * 3)))
+      scaled(chip, 0.6 + 0.4 * pop, 0.6 + 0.4 * pop, 0, -7)
+      chip.setAttribute('opacity', clamp(pop).toFixed(2))
       med.textContent = fixed(anchor.median - OFFSET * run(now, SAID.those, 1.2))
       paintCount(now)
     },
     knock(now: number, view: View, node: SVGElement): void {
       node.setAttribute('x', fx(slid(anchor.median, view) - 68))
-      show(node, run(now, SAID.within + 0.75 + index * 0.06, 0.3))
+      show(node, run(now, SAID.within + 0.75 + index * 0.06, 0.3, glide))
     }
   }
 }
@@ -198,8 +206,8 @@ const fixed = (value: number): string => (Math.abs(value) < 0.05 ? '0.0' : signe
  */
 export function chart(sc: Scene, stage: Element, layers: { over: Element; under: Element }) {
   const rule = furniture(sc, stage)
-  const mid = median(sc, layers.under, layers.over)
   const lanes = ANCHORS.map((_, index) => lane(sc, layers.over, stage, index))
+  const mid = median(sc, layers.under, layers.over)
   return {
     paint(now: number, view: View): void {
       rule.paint(now, view)

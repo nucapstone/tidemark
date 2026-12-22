@@ -9,7 +9,8 @@ import { clamp, cubicInOut } from '@tidemark/kit/drawing'
 import { median } from 'd3-array'
 
 import type { Scene } from '../../beats/scene.ts'
-import { drawn, fx, rise, show } from './motion.ts'
+import { glide, lift, quadInOut } from './eased.ts'
+import { drawn, fx, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 import { ANCHORS, RADIUS, signed, swarm } from './yardstick-data.ts'
 import { SAID } from './yardstick-said.ts'
@@ -54,8 +55,11 @@ function axis(sc: Scene, parent: Element) {
   return {
     count,
     paint(now: number): void {
-      lines.forEach(line => drawn(line, run(now, 0.1, 0.7)))
-      words.forEach((word, k) => rise(word, run(now, 0.25 + 0.04 * k, 0.6), 8))
+      lines.forEach(line => {
+        drawn(line, run(now, 0.1, 0.7, glide))
+        show(line, run(now, 0.1, 0.15, glide))
+      })
+      words.forEach((word, k) => lift(word, now, 0.25 + 0.04 * k, 8))
     }
   }
 }
@@ -83,7 +87,7 @@ function rain(sc: Scene, parent: Element, count: SVGElement) {
   const rule = `M0 ${BASE - 210}V${BASE + 4}`
   const halo = sc.el('path', { class: 'tk-ys-halo', d: rule, opacity: 0, 'stroke-width': 10 }, parent)
   const line = sc.el('path', { class: 'tk-ys-water', d: rule, opacity: 0, 'stroke-width': 4 }, parent)
-  const label = sc.text(0, BASE - 226, '', 'tk-fig-s tk-mid tk-is-toronto', { opacity: 0 }, parent)
+  const label = sc.text(0, BASE - 226, '', 'tk-fig-s tk-mid tk-is-toronto', { opacity: 0, style: 'font-size:30px' }, parent)
   let held = -1
   return {
     dots,
@@ -103,7 +107,7 @@ function rain(sc: Scene, parent: Element, count: SVGElement) {
       }
     },
     show(now: number, gone: number): void {
-      for (const part of [halo, line, label]) show(part, run(now, SAID.median - 0.2, 0.3) * (1 - gone))
+      for (const part of [halo, line, label]) show(part, run(now, SAID.median - 0.2, 0.3, glide) * (1 - gone))
     }
   }
 }
@@ -135,10 +139,10 @@ export function bridge(sc: Scene, parent: Element, out: number, [tx, ty]: readon
   const rainEnd = SAID.misplaced - 0.5
   return {
     paint(now: number): void {
-      const gone = run(now, out, 0.6, EASE.inOut)
-      back.setAttribute('opacity', fx(1 - gone))
+      back.setAttribute('opacity', fx(1 - run(now, out, 0.6, quadInOut)))
       lines.paint(now)
-      drawn(brace, run(now, SAID.misplaced - 0.2, 0.5))
+      drawn(brace, run(now, SAID.misplaced - 0.2, 0.5, glide))
+      show(brace, run(now, SAID.misplaced - 0.2, 0.15, glide))
       sea.paint(now, SAID.misplaced - 0.7, out + 0.7)
       falling.paint(now, rainEnd)
       const f = run(now, out, SAID.anchors - out, EASE.line)
