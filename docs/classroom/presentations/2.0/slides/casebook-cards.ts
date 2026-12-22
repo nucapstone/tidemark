@@ -56,7 +56,7 @@ function card(sc: Scene, parent: Element, r: number) {
  * scaled about its own baseline start.
  */
 function flyer(sc: Scene, parent: Element, fig: string): SVGGElement {
-  const group = sc.g({}, sc.g({ transform: `translate(76 ${COLUMN.figure})` }, parent))
+  const group = sc.g({ opacity: 0 }, sc.g({ transform: `translate(76 ${COLUMN.figure})` }, parent))
   sc.text(0, 0, fig, 'tk-fig', { style: 'font-size:140px' }, group)
   return group
 }
