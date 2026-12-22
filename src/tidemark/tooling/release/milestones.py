@@ -120,6 +120,13 @@ class Description(
         return self.themes > max(self.bounds)
 
     @property
+    def rewritten(self) -> bool:
+        """
+        Whether the file no longer holds the text read from it.
+        """
+        return self.read(self.path, self.told).text != self.text
+
+    @property
     def themes(self) -> int:
         """
         Counts top-level list items under `Tidings.header`.

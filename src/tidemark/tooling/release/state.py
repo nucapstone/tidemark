@@ -8,6 +8,7 @@ carry-forward ledger between `tidemark update` and `mise release`.
 from collections.abc import Iterable, Sequence
 from datetime        import UTC, datetime
 from enum            import IntEnum, StrEnum, auto
+from hashlib         import sha256
 from os              import chmod
 from pathlib         import Path
 from pydantic        import AwareDatetime, BaseModel, Field, ValidationError
@@ -122,6 +123,44 @@ class Disposition(
     """
     Current standing: `unresolved`, `deferred`, or `waived`.
     """
+
+
+class Approval(
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
+    """
+    Digests of what the `REVIEW` checkpoint approved.
+    """
+
+    dispositions: str
+    """
+    SHA-256 digest of the reviewed dispositions.
+    """
+
+    notes: str
+    """
+    SHA-256 digest of the closing and opening descriptions.
+    """
+
+    @classmethod
+    def of(
+        cls,
+        closing      : str,
+        opening      : str,
+        dispositions : Iterable[Disposition] = ()
+    ) -> Self:
+        """
+        Digests the two descriptions and the `dispositions` reviewed with
+        them.
+        """
+        listed = "\0".join(each.model_dump_json() for each in dispositions)
+        return cls(
+            dispositions = sha256(listed.encode()).hexdigest(),
+            notes        = sha256(f"{closing}\0{opening}".encode()).hexdigest()
+        )
 
 
 class ExitCode(IntEnum):
@@ -567,6 +606,12 @@ class ReleaseState(
     Draft asset names explicitly adopted into the release manifest.
     """
 
+    approval: Approval | None = None
+    """
+    What was approved at `REVIEW`, by `--approve-notes`, `--yes`, or the
+    prompt.
+    """
+
     defer_open: bool = False
     """
     Whether open milestone issues and pull requests are deferred to rollover.
@@ -575,12 +620,6 @@ class ReleaseState(
     dropped_assets: tuple[str, ...] = ()
     """
     Unrecognized draft asset names approved for removal via `--drop-asset`.
-    """
-
-    notes_approved: bool = False
-    """
-    Whether the `REVIEW` checkpoint was explicitly approved via
-    `--approve-notes` or interactive confirmation.
     """
 
     private_snapshot: bool = False

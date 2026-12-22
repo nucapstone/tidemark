@@ -897,6 +897,101 @@ def test_each_prompt_shows_the_lines_it_approves(tmp_path: Path):
     assert "attached" in publish
 
 
+@mark.parametrize("changed", ["closing.md", "opening.md", "dispositions"])
+def test_a_change_after_approval_is_asked_about_again(changed: str, tmp_path: Path):
+    """
+    Asserts neither edited notes nor a new disposition publish on an earlier
+    approval.
+    """
+    release = Rehearsal(tmp_path)
+    release.run(options=approved)
+    if changed == "dispositions":
+        release.hub.open_list.append(
+            MilestoneItem(milestone_number=10, node_id="I_702", number=702)
+        )
+    else:
+        (release.stage / changed).write_text("Something nobody approved.\n")
+
+    result = release.run(options=ReleaseOptions(defer_open=True, publish=True))
+
+    assert result.exit_code is ExitCode.CHECKPOINT
+    assert result.stage is Stage.REVIEW
+    assert release.hub.publish_calls == 0
+
+
+def test_a_blocked_run_saves_no_approval(tmp_path: Path):
+    """
+    Asserts `--approve-notes` on a run preflight blocks approves nothing.
+    """
+    release             = Rehearsal(tmp_path)
+    release.shell.dirty = True
+    assert release.run(options=approved).exit_code is ExitCode.BLOCKED
+    release.shell.dirty = False
+
+    result = release.run(options=ReleaseOptions(publish=True))
+
+    assert result.exit_code is ExitCode.CHECKPOINT
+    assert release.hub.publish_calls == 0
+
+
+@mark.parametrize(
+    ("asking", "outcome"),
+    [
+        param("Approve release notes", ExitCode.CHECKPOINT, id="review"),
+        param("Publish immutable release", ExitCode.BLOCKED, id="publish")
+    ]
+)
+def test_notes_edited_while_a_prompt_waits_are_not_published(
+    asking   : str,
+    outcome  : ExitCode,
+    tmp_path : Path
+):
+    """
+    Asserts an answer covers only the notes the run read before asking.
+    """
+    release = Rehearsal(tmp_path)
+
+    def edited(question: str, *, default: bool) -> bool:
+        if asking in question:
+            (release.stage / "closing.md").write_text("Edited meanwhile.\n")
+        return True
+
+    assert release.run(prompt=edited).exit_code is outcome
+    assert release.hub.publish_calls == 0
+
+
+@mark.parametrize("recorded", [True, False], ids=["edited", "never-approved"])
+def test_a_published_release_sends_only_approved_notes(
+    monkeypatch : MonkeyPatch,
+    recorded    : bool,
+    tmp_path    : Path
+):
+    """
+    Asserts rollover after `PUBLISH` stops at a checkpoint on notes edited
+    since their approval, or never approved, and sends them once approved.
+    """
+    release = Rehearsal(tmp_path)
+
+    def refused(**_fields: object) -> str:
+        raise CalledProcessError(1, "gh")
+
+    if recorded:
+        with monkeypatch.context() as patched:
+            patched.setattr(release.hub, "create_pull_request", refused)
+            with raises(CalledProcessError):
+                release.run(options=publishes)
+        (release.stage / "closing.md").write_text("Something nobody approved.\n")
+    else:
+        release.hub.published = True
+
+    held = release.run()
+
+    assert held.exit_code is ExitCode.CHECKPOINT
+    assert release.hub.closed_milestones == []
+    assert release.run(options=approved).exit_code is ExitCode.OK
+    assert release.hub.closed_milestones == [10]
+
+
 def test_drift_before_publishing_says_how_to_start_over(tmp_path: Path):
     """
     Asserts the drift report names the folder to move aside, and that a
@@ -1290,7 +1385,7 @@ def test_workflow_exit_codes_for_usage_blocked_drifted_waiting_and_error(
         journal_path   = tmp_path / "journal.json",
         layout         = layout,
         now_factory    = lambda: NOW,
-        options        = ReleaseOptions(),
+        options        = ReleaseOptions(approve_notes=True),
         packed_records = records,
         packs_dir      = packs_dir,
         shell          = WorkflowShell(checkout),

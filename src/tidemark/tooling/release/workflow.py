@@ -36,7 +36,8 @@ from tidemark.tooling.release.preflight  import (
     PreflightReport, run_preflight, verify_pre_publish
 )
 from tidemark.tooling.release.state      import (
-    ExitCode, Journal, ReleaseState, RolloverState, SealedManifestError, Stage
+    Approval, ExitCode, Journal, ReleaseState, RolloverState, SealedManifestError,
+    Stage
 )
 from tidemark.tooling.release.verify     import (
     CoveredTree, ProofRecord, ProveResult, StagedParts, prove, prove_in_process
@@ -379,9 +380,6 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             state = state.model_copy(
                 update = {"adopted_assets": merged_adopted, "updated_at": now}
             )
-        if self.options.approve_notes and not state.notes_approved:
-            state = state.model_copy(update={"notes_approved": True, "updated_at": now})
-
         if not self.options.dry_run:
             state.write(state_path)
 
@@ -523,6 +521,32 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                     verified_attestation = True
                 )
                 state.write(state_path)
+            sending = Approval.of(closing_desc.text, opening_desc.text)
+            if state.approval is None or state.approval.notes != sending.notes:
+                conditions = (closing_desc.condition, opening_desc.condition)
+                messages.extend(cond.shown for cond in conditions)
+                if any(cond.refused for cond in conditions):
+                    return ReleaseResult(
+                        exit_code = ExitCode.BLOCKED,
+                        messages  = tuple(messages),
+                        stage     = Stage.REVIEW,
+                        state     = state
+                    )
+                if not self._ask_notes(version, messages) or (
+                    closing_desc.rewritten or opening_desc.rewritten
+                ):
+                    messages.append(
+                        f"REVIEW checkpoint: {version} is published and its notes "
+                        f"are not the approved ones. Review {closing_path} and "
+                        f"{opening_path}, then rerun with --approve-notes."
+                    )
+                    return ReleaseResult(
+                        exit_code = ExitCode.CHECKPOINT,
+                        messages  = tuple(messages),
+                        stage     = Stage.REVIEW,
+                        state     = state
+                    )
+                state = state.model_copy(update={"approval": sending})
             state = state.advance(
                 Stage.ROLLOVER,
                 now       = self._now(),
@@ -753,8 +777,15 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 state     = state
             )
 
-        if not state.notes_approved:
-            if not self._ask_notes(version, messages):
+        approval = Approval.of(
+            closing_desc.text,
+            opening_desc.text,
+            report.dispositions
+        )
+        if state.approval != approval:
+            if not self._ask_notes(version, messages) or (
+                closing_desc.rewritten or opening_desc.rewritten
+            ):
                 state = state.advance(Stage.REVIEW, now=self._now())
                 state.write(state_path)
                 messages.append(
@@ -769,8 +800,8 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 )
             state = state.advance(
                 Stage.REVIEW,
-                notes_approved = True,
-                now            = self._now()
+                approval = approval,
+                now      = self._now()
             )
             state.write(state_path)
 
@@ -850,7 +881,15 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 state     = state
             )
 
-        if late := recheck():
+        late = [
+            *recheck(),
+            *(
+                f"{desc.path} changed while this run waited. Rerun to review it."
+                for desc in (closing_desc, opening_desc)
+                if desc.rewritten
+            )
+        ]
+        if late:
             return ReleaseResult(
                 exit_code = (
                     ExitCode.DRIFTED
