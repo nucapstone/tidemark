@@ -74,7 +74,9 @@ export function spring(t: number, start: number, bounce = 0.18, length = 0.6): n
   const damping = 1 - bounce
   const speed = (2 * Math.PI) / length
   const swing = speed * Math.sqrt(1 - damping * damping)
-  return 1 - Math.exp(-damping * speed * at) * (Math.cos(swing * at) + ((damping * speed) / swing) * Math.sin(swing * at))
+  return (
+    1 - Math.exp(-damping * speed * at) * (Math.cos(swing * at) + ((damping * speed) / swing) * Math.sin(swing * at))
+  )
 }
 
 /**
@@ -147,7 +149,8 @@ export function vee(
   const point = (x: number, y: number): string => `${fx(x)} ${fx(y)}`
   const angle = Math.atan2(y2 - qy, x2 - qx)
   const [ux, uy] = [Math.cos(angle), Math.sin(angle)]
-  const at = (k: number, w: number): string => point(x2 - ux * size * k - uy * size * w, y2 - uy * size * k + ux * size * w)
+  const at = (k: number, w: number): string =>
+    point(x2 - ux * size * k - uy * size * w, y2 - uy * size * k + ux * size * w)
   const [mx, my] = [x2 - ux * size * 0.62, y2 - uy * size * 0.62]
   const left: string[] = []
   const right: string[] = []
@@ -167,7 +170,14 @@ export function vee(
   const y = Math.min(y1, qy, my) - 12
   const mask = node(
     'mask',
-    { height: Math.max(y1, qy, my) + 12 - y, id, maskUnits: 'userSpaceOnUse', width: Math.max(x1, qx, mx) + 12 - x, x, y },
+    {
+      height: Math.max(y1, qy, my) + 12 - y,
+      id,
+      maskUnits: 'userSpaceOnUse',
+      width: Math.max(x1, qx, mx) + 12 - x,
+      x,
+      y
+    },
     sc.defs
   )
   const shaft = node('path', { class: 'tk-vee-mask', d: `M${x1} ${y1}Q${qx} ${qy} ${point(mx, my)}` }, mask)

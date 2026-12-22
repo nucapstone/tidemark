@@ -4,7 +4,7 @@
  * visible anchor pass streams to a mark on the first chart scale.
  */
 import { clamp, lerp, node } from '@tidemark/kit/drawing'
-import { bisector, group }   from 'd3-array'
+import { bisector, group } from 'd3-array'
 
 import { opacityOf } from '../../stage/svg.ts'
 import { matrixOf } from '../../transition/geometry.ts'
@@ -93,8 +93,8 @@ function profile(curve: SVGPathElement, svg: SVGSVGElement): (x: number) => numb
  * column too tall for the room under `ceiling` closes its spacing to fit.
  */
 function stacks<T extends { cx: number; cy: number; w: number }>(
-  ceiling : (x: number) => number,
-  passes  : T[]
+  ceiling: (x: number) => number,
+  passes: T[]
 ): (T & { k: number; rank: number; x: number; y: number })[] {
   const width = passes[0]!.w
   const columns = group(

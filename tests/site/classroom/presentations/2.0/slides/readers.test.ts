@@ -1,16 +1,16 @@
 // @vitest-environment happy-dom
 import { describe, expect, onTestFinished } from 'vitest'
 
-import { SLIDES }                from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
-import { Scene }                 from '../../../../../../docs/classroom/presentations/beats/scene.ts'
+import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
+import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
 import { broken, staging, test } from '../../../../common/presentations/stage.ts'
 
 const { recording, slide } = SLIDES[1]!
 
 const HEADING = ['WHY IT MATTERS', 'Who reads Maine’s tide']
-const PRICES  = ['$100', '$1K', '$10K', '$100K', '$1M']
-const STORM   = ['+30 cm', 'Machias, January 2024', 'over the federal gauge 20 km east']
-const TRACES  = ['Machias', 'Federal']
+const PRICES = ['$100', '$1K', '$10K', '$100K', '$1M']
+const STORM = ['+30 cm', 'Machias, January 2024', 'over the federal gauge 20 km east']
+const TRACES = ['Machias', 'Federal']
 
 /**
  * Slide 2 as the talk's page plays it, drawn at the second of the take the
@@ -20,12 +20,18 @@ function recorded(): { scene: Scene; seek: (t: number) => void } {
   const host = document.createElement('div')
   document.body.append(host)
   const elapsed = (seconds: number, beat: number): number => Math.max(0, seconds - recording.starts[beat]!)
-  const scene   = new Scene(host, slide, { elapsed })
-  onTestFinished(() => { scene.dispose() })
+  const scene = new Scene(host, slide, { elapsed })
+  onTestFinished(() => {
+    scene.dispose()
+  })
   return {
     scene,
     seek(t) {
-      scene.go(recording.starts.findLastIndex(start => start <= t), true, t * 1000)
+      scene.go(
+        recording.starts.findLastIndex(start => start <= t),
+        true,
+        t * 1000
+      )
     }
   }
 }
@@ -51,34 +57,37 @@ const written = (svg: SVGSVGElement): string => svg.innerHTML.replaceAll(/(tkban
 describe('slide 2 of the 2.0 talk', () => {
   test.for([
     {
-      read : [...HEADING, '20 km', 'Two gauges, one coast', 'Machias, and the federal gauge east of it', ...TRACES],
-      t    : 6,
-      when : 'the two gauges are named'
+      read: [...HEADING, '20 km', 'Two gauges, one coast', 'Machias, and the federal gauge east of it', ...TRACES],
+      t: 6,
+      when: 'the two gauges are named'
     },
     {
-      read : [...HEADING, '16', 'Forecast points, 2022', 'thinning out to the east', ...TRACES],
-      t    : 14.94,
-      when : 'the forecast beat ends'
+      read: [...HEADING, '16', 'Forecast points, 2022', 'thinning out to the east', ...TRACES],
+      t: 14.94,
+      when: 'the forecast beat ends'
     },
     {
-      read : [
-        ...HEADING, ...PRICES, '5', 'NOAA stations in Maine', '$75,000 to over $1,000,000 each', ...TRACES
-      ],
-      t    : 23.6,
-      when : 'the cost beat ends'
+      read: [...HEADING, ...PRICES, '5', 'NOAA stations in Maine', '$75,000 to over $1,000,000 each', ...TRACES],
+      t: 23.6,
+      when: 'the cost beat ends'
     },
     {
-      read : [...HEADING, ...TRACES, 'Dike crest', ...STORM],
-      t    : 40.34,
-      when : 'the storm beat ends'
+      read: [...HEADING, ...TRACES, 'Dike crest', ...STORM],
+      t: 40.34,
+      when: 'the storm beat ends'
     },
     {
-      read : [
-        ...HEADING, 'Sensor height?', 'Dike crest', 'Datum', '?', 'Every gauge waits on',
+      read: [
+        ...HEADING,
+        'Sensor height?',
+        'Dike crest',
+        'Datum',
+        '?',
+        'Every gauge waits on',
         'one number, the height of its sensor'
       ],
-      t    : 46.56,
-      when : 'the survey beat ends'
+      t: 46.56,
+      when: 'the survey beat ends'
     }
   ])('reads as the video does when $when', ({ read, t }) => {
     staging()
@@ -96,17 +105,17 @@ describe('slide 2 of the 2.0 talk', () => {
 
   test('draws the same moment played through, stepped back to, or sought from nothing', () => {
     staging()
-    const played  = recorded()
+    const played = recorded()
     const moments = [0.6, 6, 14.9, 17.5, 23.5, 29, 39, 40.3, 42, 46.5]
     const through = moments.map(t => {
       played.seek(t)
       return written(played.scene.svg)
     })
-    const back    = moments.toReversed().map(t => {
+    const back = moments.toReversed().map(t => {
       played.seek(t)
       return written(played.scene.svg)
     })
-    const sought  = moments.map(t => {
+    const sought = moments.map(t => {
       const fresh = recorded()
       fresh.seek(t)
       return written(fresh.scene.svg)

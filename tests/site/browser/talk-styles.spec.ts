@@ -14,17 +14,17 @@ describe("a slide on the talk page, under the site's own sheets", () => {
         return names.map(name => style.getPropertyValue(name))
       }
       return {
-        box   : read(slide, 'line-height', 'text-rendering', 'box-sizing', 'border-top-style'),
-        coast : read(slide.querySelector('.tr-coast')!, 'stroke-width'),
-        gap   : read(slide.querySelector('.tr-gap')!, 'stroke-width', 'stroke-dasharray'),
-        ring  : read(slide.querySelector('.tr-pass-ring')!, 'stroke-width')
+        box: read(slide, 'line-height', 'text-rendering', 'box-sizing', 'border-top-style'),
+        coast: read(slide.querySelector('.tr-coast')!, 'stroke-width'),
+        gap: read(slide.querySelector('.tr-gap')!, 'stroke-width', 'stroke-dasharray'),
+        ring: read(slide.querySelector('.tr-pass-ring')!, 'stroke-width')
       }
     })
     expect(styled).toStrictEqual({
-      box   : ['normal', 'auto', 'content-box', 'none'],
-      coast : ['1.15px'],
-      gap   : ['1.6px', '3px, 3.5px'],
-      ring  : ['1.75px']
+      box: ['normal', 'auto', 'content-box', 'none'],
+      coast: ['1.15px'],
+      gap: ['1.6px', '3px, 3.5px'],
+      ring: ['1.75px']
     })
   })
 })

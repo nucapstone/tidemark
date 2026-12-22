@@ -103,9 +103,10 @@ function unclipCorner(defs: SVGDefsElement, layer: SVGGElement, veil: SVGSVGElem
   if (stamp) {
     const { height, width, x, y } = stamp.getBBox()
     const k = stamp.rx.baseVal.value + 2.5
-    cut += `M${x - 2.5 + k} ${y - 2.5}h${width + 5 - 2 * k}a${k} ${k} 0 0 1 ${k} ${k}v${height + 5 - 2 * k}`
-      + `a${k} ${k} 0 0 1 ${-k} ${k}h${2 * k - width - 5}a${k} ${k} 0 0 1 ${-k} ${-k}v${2 * k - height - 5}`
-      + `a${k} ${k} 0 0 1 ${k} ${-k}Z`
+    cut +=
+      `M${x - 2.5 + k} ${y - 2.5}h${width + 5 - 2 * k}a${k} ${k} 0 0 1 ${k} ${k}v${height + 5 - 2 * k}` +
+      `a${k} ${k} 0 0 1 ${-k} ${k}h${2 * k - width - 5}a${k} ${k} 0 0 1 ${-k} ${-k}v${2 * k - height - 5}` +
+      `a${k} ${k} 0 0 1 ${k} ${-k}Z`
   }
   const clip = node('clipPath', { clipPathUnits: 'userSpaceOnUse', id }, defs)
   node('path', { 'clip-rule': 'evenodd', d: `M-80 -80H${W + 80}V${H + 80}H-80Z${cut}` }, clip)
@@ -119,36 +120,36 @@ function unclipCorner(defs: SVGDefsElement, layer: SVGGElement, veil: SVGSVGElem
  * 1278 ms, and the sensor seats on the arm's end.
  */
 export function pier({ from, layer, outgoing }: Reading): frame.Moment {
-  const art    = from.querySelector('[data-mark=gauge]')!
-  const post   = frame.bounds(art.querySelector('[data-close=post]')!, outgoing)
-  const datum  = frame.bounds(art.querySelector('[data-close=datum]')!, outgoing)
+  const art = from.querySelector('[data-mark=gauge]')!
+  const post = frame.bounds(art.querySelector('[data-close=post]')!, outgoing)
+  const datum = frame.bounds(art.querySelector('[data-close=datum]')!, outgoing)
   const sensor = frame.bounds(art.querySelector('[data-close=sensor]')!, outgoing)
   // The scale that sets the sensor at the deck's height once the datum is on the pier's.
-  const grown   = (G.datum - G.deckY) / (datum.cy - sensor.cy)
-  const water   = node('rect', { fill: frame.BLUE, width: W, x: 0 }, layer)
-  const level   = node('path', { stroke: frame.BLUE, 'stroke-dasharray': '12 8', 'stroke-width': 2 }, layer)
-  const wood    = node('path', { fill: 'none', stroke: frame.INK, 'stroke-width': 12 }, layer)
-  const seated  = node('circle', { fill: frame.APRICOT }, layer)
+  const grown = (G.datum - G.deckY) / (datum.cy - sensor.cy)
+  const water = node('rect', { fill: frame.BLUE, width: W, x: 0 }, layer)
+  const level = node('path', { stroke: frame.BLUE, 'stroke-dasharray': '12 8', 'stroke-width': 2 }, layer)
+  const wood = node('path', { fill: 'none', stroke: frame.INK, 'stroke-width': 12 }, layer)
+  const seated = node('circle', { fill: frame.APRICOT }, layer)
   const carried = node('g', { class: 'tk-board-type tk-readers' }, layer)
   carried.append(art.cloneNode(true))
   return (ms, next, last) => {
-    const lift  = frame.move(ms, 137, 978)
-    const left  = frame.move(ms, 978, 1128)
+    const lift = frame.move(ms, 137, 978)
+    const left = frame.move(ms, 978, 1128)
     const right = frame.move(ms, 1128, 1278)
-    const seat  = frame.move(ms, 1278, 1576)
+    const seat = frame.move(ms, 1278, 1576)
     const shown = frame.move(ms, 978, 1118)
-    const x     = lerp(post.cx, MID, lift)
-    const top   = lerp(post.y, G.deckY, lift)
-    const foot  = lerp(post.y + post.h, G.bed, lift)
+    const x = lerp(post.cx, MID, lift)
+    const top = lerp(post.y, G.deckY, lift)
+    const foot = lerp(post.y + post.h, G.bed, lift)
     const piles = [x, lerp(x, G.piles[0], left), lerp(x, G.piles[2], right)]
     const reach = lerp(x, G.sensor.x, right)
-    const drop  = lerp(top, G.sensor.y, right)
-    const deck  = `M${fx(lerp(x, G.deck[0], right))} ${fx(top)}H${fx(reach)}V${fx(drop)}`
-    const half  = lerp(datum.w / 2, 720, lift)
+    const drop = lerp(top, G.sensor.y, right)
+    const deck = `M${fx(lerp(x, G.deck[0], right))} ${fx(top)}H${fx(reach)}V${fx(drop)}`
+    const half = lerp(datum.w / 2, 720, lift)
     const start = lerp(datum.cx, W / 2, lift) - half
-    const tx    = lerp(0, MID - post.cx * grown, lift)
-    const ty    = lerp(0, G.datum - datum.cy * grown, lift)
-    const surf  = lerp(G.datum, G.surf, frame.move(ms, 1576, 1895))
+    const tx = lerp(0, MID - post.cx * grown, lift)
+    const ty = lerp(0, G.datum - datum.cy * grown, lift)
+    const surf = lerp(G.datum, G.surf, frame.move(ms, 1576, 1895))
     away(art)
     carried.setAttribute('transform', `translate(${fx(tx)} ${fx(ty)}) scale(${lerp(1, grown, lift).toFixed(4)})`)
     carried.style.opacity = opacityOf(1 - shown)
@@ -232,10 +233,7 @@ export function planet({ defs, from, incoming, layer, outgoing, to, veil }: Read
     const zoom = NEAR ** (1 - pulled)
     const span = (zoom - 1) / (NEAR - 1)
     const spot = `translate(${lerp(x, deck!.cx, span).toFixed(2)} ${lerp(y, center, span).toFixed(2)})`
-    plan.setAttribute(
-      'transform',
-      `${spot} scale(${(zoom / NEAR).toFixed(5)}) translate(${-deck!.cx} ${-center})`
-    )
+    plan.setAttribute('transform', `${spot} scale(${(zoom / NEAR).toFixed(5)}) translate(${-deck!.cx} ${-center})`)
     earth.setAttribute('transform', `${spot} scale(${zoom.toFixed(4)}) translate(${-x.toFixed(3)} ${-y.toFixed(3)})`)
     plan.style.opacity = opacityOf(Math.min(sineInOut(ms / 400), 1 - clamp((pulled - 0.5) * 4)))
     water.mark.style.opacity = opacityOf(1 - (ms - HIGH_A) / 250)

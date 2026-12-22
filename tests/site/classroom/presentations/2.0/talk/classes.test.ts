@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { globSync, readFileSync } from 'node:fs'
-import { dirname, join }          from 'node:path'
-import { fileURLToPath }          from 'node:url'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-import { compile, optimize }                  from '@tailwindcss/node'
+import { compile, optimize } from '@tailwindcss/node'
 import { type SelectorComponent, transform } from 'lightningcss'
-import { describe, expect, onTestFinished }   from 'vitest'
+import { describe, expect, onTestFinished } from 'vitest'
 
 import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
@@ -17,8 +17,8 @@ import { staged, staging, test } from '../../../../common/presentations/stage.ts
  * to, and those of the element it styles.
  */
 interface Rule {
-  scope   : readonly string[]
-  subject : readonly string[]
+  scope: readonly string[]
+  subject: readonly string[]
 }
 
 /**
@@ -26,14 +26,11 @@ interface Rule {
  * ancestors.
  */
 interface Use {
-  held : ReadonlySet<string>
-  name : string
+  held: ReadonlySet<string>
+  name: string
 }
 
-const STYLES = join(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../../../../../docs/classroom/presentations/styles'
-)
+const STYLES = join(dirname(fileURLToPath(import.meta.url)), '../../../../../../docs/classroom/presentations/styles')
 const SHEET = join(STYLES, '2.0/stage/stage.css')
 
 /**
@@ -85,8 +82,9 @@ function names({ scope, subject }: Rule, { held, name }: Use): boolean {
 function split(selector: readonly SelectorComponent[]): Rule[] {
   const at = selector.findLastIndex(part => part.type === 'combinator')
   const subjects = alternatives(selector.slice(at + 1))
-  return alternatives(selector.slice(0, Math.max(at, 0)))
-    .flatMap(scope => subjects.map(subject => ({ scope, subject })))
+  return alternatives(selector.slice(0, Math.max(at, 0))).flatMap(scope =>
+    subjects.map(subject => ({ scope, subject }))
+  )
 }
 
 /**
@@ -101,9 +99,9 @@ async function talkRules(): Promise<Rule[]> {
   const { code } = optimize(sheet.build(declared), { minify: false })
   const found: Rule[] = []
   transform({
-    code     : Buffer.from(code),
-    filename : SHEET,
-    visitor  : {
+    code: Buffer.from(code),
+    filename: SHEET,
+    visitor: {
       Rule: {
         style(rule) {
           found.push(...rule.value.selectors.flatMap(split))
@@ -145,8 +143,7 @@ describe('each slide of the 2.0 talk', () => {
       collect(live.svg, uses)
       const rules = await built
       const unnamed = [...uses.values()].filter(use => !rules.some(rule => names(rule, use))).map(use => use.name)
-      expect([...new Set(unnamed)].toSorted(), `slide ${SLIDES.indexOf(chapter) + 1}, ${slide.name}`)
-        .toStrictEqual([])
+      expect([...new Set(unnamed)].toSorted(), `slide ${SLIDES.indexOf(chapter) + 1}, ${slide.name}`).toStrictEqual([])
     }
   )
 })

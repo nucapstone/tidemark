@@ -89,7 +89,11 @@ function leave(part: SVGElement, t: number, start: number, length = 0.7): void {
  */
 export function opening(sc: Scene): (t: number) => void {
   const stage = sc.g()
-  const part = block(sc, stage, 102, 'ink', ['20 km', 'Two gauges, one coast', 'Machias, and the federal gauge east of it'])
+  const part = block(sc, stage, 102, 'ink', [
+    '20 km',
+    'Two gauges, one coast',
+    'Machias, and the federal gauge east of it'
+  ])
   return t => {
     arrive(part, t, 0.1, 0.3)
     part.figure.textContent = `${Math.round(20 * m.run(t, 0.3, 0.9, u => m.out(u, 3)))} km`
@@ -137,7 +141,11 @@ function staffAt(sc: Scene, parent: Element, x: number): (t: number) => void {
   const ticks = PRICES.map((words, i) =>
     sc.text(x - 16, height(10 ** (i + 2)) + 8, words, 'tk-label-ink tk-end tk-tick', {}, group)
   )
-  const span = sc.el('rect', { class: 'tk-mercury tk-up', height: low - full, rx: 6, width: 12, x: tx - 6, y: full }, group)
+  const span = sc.el(
+    'rect',
+    { class: 'tk-mercury tk-up', height: low - full, rx: 6, width: 12, x: tx - 6, y: full },
+    group
+  )
   const houses = Array.from({ length: 5 }, (_, i) => {
     const at = sc.g({ transform: `translate(${tx + r + 22 + i * 12} ${fx(height(3e5))}) scale(0.8)` }, group)
     const house = sc.g({}, at)
@@ -220,7 +228,15 @@ export function closing(sc: Scene): (t: number) => void {
   const word = sc.text(88, datumY + 30, 'Datum', 'tk-label', {}, art)
   const post = sc.el(
     'rect',
-    { class: 'tk-post tk-up', 'data-close': 'post', height: datumY + 26 - sensorY - 12, rx: 3, width: 12, x: x - 6, y: sensorY + 12 },
+    {
+      class: 'tk-post tk-up',
+      'data-close': 'post',
+      height: datumY + 26 - sensorY - 12,
+      rx: 3,
+      width: 12,
+      x: x - 6,
+      y: sensorY + 12
+    },
     art
   )
   const beam = sc.el('path', { class: 'tk-cone', d: `M${x} ${sensorY + 14}L${x - 26} ${datumY}H${x + 26}Z` }, art)

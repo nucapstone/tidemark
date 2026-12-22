@@ -15,9 +15,9 @@ const TOP = BASE - h
 const UBE = 'var(--tk-ube)'
 export const AXIS = 'stroke:var(--tm-quiet)'
 export const BLUE = 'var(--tk-toronto)'
-export const DOT  = 'var(--tm-toronto-shown)'
-export const PEN  = `stroke:${DOT}`
-export const RIM  = `stroke:${BLUE}`
+export const DOT = 'var(--tm-toronto-shown)'
+export const PEN = `stroke:${DOT}`
+export const RIM = `stroke:${BLUE}`
 
 /**
  * The blended color of the unsplit offset and the light that passes down it.

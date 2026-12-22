@@ -23,12 +23,27 @@ const LAND = [1035, 1100, 1186, 1301, 1366, 1440, 1525, 1606, 1856]
 const MALLETS = [430, 710, 990, 1270]
 /** The dividers that land short, by place from the floor, and the sound that opens each. */
 const OPENS: Partial<Record<number, number>> = {
-  2: 1070, 5: 1136, 11: 1350, 14: 1421, 19: 1570, 20: 1541, 23: 1651, 25: 1891
+  2: 1070,
+  5: 1136,
+  11: 1350,
+  14: 1421,
+  19: 1570,
+  20: 1541,
+  23: 1651,
+  25: 1891
 }
 /** The casebook sea's still lines, each its depth under the surface and its opacity. */
-const SWELLS = [[30, 0.35], [62, 0.22], [96, 0.14]] as const
+const SWELLS = [
+  [30, 0.35],
+  [62, 0.22],
+  [96, 0.14]
+] as const
 /** The sounds that turn each still line to the page's color, west to east. */
-const TURNS = [[145, 165, 185, 210], [346, 365, 381, 416], [435, 481, 515, 545]] as const
+const TURNS = [
+  [145, 165, 185, 210],
+  [346, 365, 381, 416],
+  [435, 481, 515, 545]
+] as const
 
 /**
  * A block on the veil with its top and footing measured from the stage head.

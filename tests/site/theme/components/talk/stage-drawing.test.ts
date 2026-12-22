@@ -123,7 +123,7 @@ describe('the first beat of a recorded slide', () => {
    * Places a player at each moment of `moments` in turn, then reads how long
    * the eased parts have run and which parts of the slide have begun.
    */
-  function shown(...moments: [seconds: number, playing: boolean][]) {
+  function shown(...moments: (readonly [seconds: number, playing: boolean])[]) {
     const easing = { cancel: vi.fn(), currentTime: 0, pause: vi.fn(), transitionProperty: 'opacity' }
     vi.spyOn(Element.prototype, 'getAnimations').mockReturnValue([easing as unknown as Animation])
     const { host } = player()
@@ -150,10 +150,23 @@ describe('the first beat of a recorded slide', () => {
 
   test.for([
     ['a seek', [[begins + 0.25, false]]],
-    ['a pause and resume', [[begins + 0.1, true], [begins + 0.25, false], [begins + 0.25, true]]],
-    ['a seek back', [[begins + 3, true], [begins + 0.25, false]]]
+    [
+      'a pause and resume',
+      [
+        [begins + 0.1, true],
+        [begins + 0.25, false],
+        [begins + 0.25, true]
+      ]
+    ],
+    [
+      'a seek back',
+      [
+        [begins + 3, true],
+        [begins + 0.25, false]
+      ]
+    ]
   ] as const)('draws after %s the frame that playing to the moment draws', ([, moments]) => {
-    const [seek, played] = [shown(...(moments as never)), shown([begins - 0.2, true], [begins + 0.25, true])]
+    const [seek, played] = [shown(...moments), shown([begins - 0.2, true], [begins + 0.25, true])]
     expect(seek).toStrictEqual(played)
   })
 

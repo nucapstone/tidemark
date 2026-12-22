@@ -73,11 +73,11 @@ function axis(sc: Scene, parent: Element) {
  * leaves. A drop starts below any heading, count, or figure over its column.
  */
 function drops(
-  sc     : Scene,
-  parent : Element,
-  places : readonly (readonly [number, number])[],
-  words  : readonly SVGTextElement[],
-  figure : SVGTextElement
+  sc: Scene,
+  parent: Element,
+  places: readonly (readonly [number, number])[],
+  words: readonly SVGTextElement[],
+  figure: SVGTextElement
 ) {
   const falls = places.map(([x, y]) => ({
     drop: sc.el('ellipse', { class: 'tk-ys-fill', opacity: 0, style: GAUGE.hue }, parent),
