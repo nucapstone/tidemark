@@ -1,56 +1,192 @@
-/* Slide 2 of the 2.0 talk, who reads Maine's tide: two traces over a Toronto sea, the lab's trace in
-   apricot and the federal gauge's in celadon. */
+/* Slide 2 of the 2.0 talk, who reads Maine's tide: two traces over a Toronto sea, the lab's in apricot
+   and the federal gauge's in celadon, under a rail of figures each hung from a rule in its hue. */
 
 @utility tk-readers {
-  & .tk-mask-in { stop-color: white; }
+  --tk-toronto : light-dark(var(--tm-toronto), var(--tm-toronto-mid));
+  --tk-apricot : light-dark(var(--tm-apricot-ink), var(--tm-apricot));
+  --tk-celadon : light-dark(var(--tm-celadon-ink), var(--tm-celadon));
+  --tk-post    : color-mix(in srgb, var(--tm-ink) 55%, transparent);
 
-  & .tk-mask-out { stop-color: black; }
-
-  & .tk-sea-top { stop-color: light-dark(color-mix(in srgb, var(--tm-toronto) 60%, var(--tm-ground-lift)), color-mix(in srgb, var(--tm-toronto) 50%, var(--tm-dark))); }
-
+  & .tk-sea-top { stop-color: light-dark(color-mix(in srgb, var(--tm-toronto) 60%, var(--tm-ground-lift)), color-mix(in srgb, var(--tm-toronto) 52%, var(--tm-dark))); }
   & .tk-sea-foot { stop-color: light-dark(color-mix(in srgb, var(--tm-toronto-deep) 70%, var(--tm-ground-lift)), color-mix(in srgb, var(--tm-toronto-deep) 80%, var(--tm-dark))); }
+  & .tk-sea-far { fill: light-dark(color-mix(in srgb, var(--tm-toronto) 30%, var(--tm-ground-lift)), color-mix(in srgb, var(--tm-toronto) 30%, var(--tm-dark))); }
 
-  & .tk-sea-far {
-    fill         : light-dark(color-mix(in srgb, var(--tm-toronto) 34%, var(--tm-ground-lift)), color-mix(in srgb, var(--tm-toronto) 32%, var(--tm-dark)));
-    fill-opacity : 0.8;
+  & .tk-grid {
+    fill         : none;
+    stroke       : var(--tm-rule);
+    stroke-width : 1.5;
   }
+
+  & .tk-hue-ink { --hue: var(--tm-ink); }
+  & .tk-hue-toronto { --hue: light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale)); }
+  & .tk-hue-celadon { --hue: light-dark(var(--tm-celadon-deep), var(--tm-celadon)); }
+  & .tk-hue-apricot { --hue: light-dark(var(--tm-apricot-deep), var(--tm-apricot)); }
+  & .tk-big { fill: var(--hue); }
+
+  & .tk-rule {
+    fill           : none;
+    stroke         : var(--hue);
+    stroke-linecap : round;
+    stroke-width   : 4;
+  }
+
+  & .tk-pop {
+    transform-box    : fill-box;
+    transform-origin : center;
+  }
+
+  & .tk-up {
+    transform-box    : fill-box;
+    transform-origin : bottom;
+  }
+
+  & .tk-tick { font-weight: 400; }
+
+  & .tk-tube {
+    fill            : none;
+    stroke          : var(--tk-toronto);
+    stroke-linecap  : round;
+    stroke-linejoin : round;
+    stroke-width    : 3;
+  }
+
+  & .tk-mercury { fill: var(--tk-celadon); }
+  & .tk-mercury-pale { fill: color-mix(in srgb, var(--tk-celadon) 30%, transparent); }
+
+  & .tk-house-body {
+    fill            : var(--tk-celadon);
+    stroke          : var(--tm-page);
+    stroke-linejoin : round;
+    stroke-width    : 1.6;
+  }
+
+  & .tk-house-window { fill: var(--tm-page); }
+
+  & .tk-floor {
+    fill             : none;
+    stroke           : var(--tk-apricot);
+    stroke-dasharray : 2 6;
+    stroke-linecap   : round;
+    stroke-width     : 2;
+  }
+
+  & .tk-post { fill: var(--tk-post); }
+
+  & .tk-housing {
+    fill         : var(--tk-apricot);
+    stroke       : var(--tm-page);
+    stroke-width : 1.2;
+  }
+
+  & .tk-buoy-shade { fill: color-mix(in srgb, var(--tm-toronto-deep) 35%, transparent); }
+  & .tk-buoy-mast {
+    fill           : none;
+    stroke         : var(--tk-toronto);
+    stroke-linecap : round;
+    stroke-width   : 2.2;
+  }
+  & .tk-buoy-body {
+    fill            : var(--tk-toronto);
+    stroke          : var(--tm-page);
+    stroke-linejoin : round;
+    stroke-width    : 1.5;
+  }
+  & .tk-buoy-band {
+    fill         : var(--tm-page);
+    fill-opacity : 0.85;
+  }
+  & .tk-buoy-lamp { fill: var(--tk-toronto); }
 
   & .tk-trace {
     fill            : none;
     stroke-linecap  : round;
     stroke-linejoin : round;
-    stroke-width    : 4;
+    stroke-width    : 5;
   }
 
-  & .tk-trace-federal { stroke: var(--tm-celadon); }
+  & .tk-trace-federal { stroke: var(--tk-celadon); }
+  & .tk-trace-lab { stroke: var(--tk-apricot); }
+  & .tk-halo-federal { fill: color-mix(in srgb, var(--tk-celadon) 24%, transparent); }
+  & .tk-halo-lab { fill: color-mix(in srgb, var(--tk-apricot) 24%, transparent); }
 
-  & .tk-trace-lab { stroke: var(--tm-apricot); }
+  & .tk-head-federal,
+  & .tk-head-lab {
+    stroke       : var(--tm-page);
+    stroke-width : 2.5;
+  }
 
-  & .tk-head-federal { fill: var(--tm-celadon); }
-
-  & .tk-head-lab { fill: var(--tm-apricot); }
+  & .tk-head-federal { fill: var(--tk-celadon); }
+  & .tk-head-lab { fill: var(--tk-apricot); }
 
   & .tk-glow {
     fill         : none;
-    stroke       : var(--tm-apricot);
-    stroke-width : 2;
+    stroke       : var(--tk-apricot);
+    stroke-width : 2.5;
   }
 
-  & .tk-peak-line {
-    fill            : none;
+  & .tk-survey {
+    fill             : none;
+    stroke           : var(--tm-ink);
+    stroke-dasharray : 6 7;
+    stroke-width     : 2.5;
+  }
+
+  & .tk-name {
+    font-size   : 26px;
+    font-weight : 500;
+  }
+
+  & .tk-ask {
+    fill        : var(--tm-ink);
+    font-weight : 600;
+  }
+
+  & .tk-vee { fill: var(--tm-ink); }
+  & .tk-vee-mask {
+    fill           : none;
+    stroke         : white;
+    stroke-linecap : round;
+    stroke-width   : 16;
+  }
+  & .tk-vee-bar {
+    fill           : none;
+    stroke         : var(--tm-ink);
+    stroke-linecap : round;
+    stroke-width   : 2.5;
+  }
+  & .tk-vee-head {
     stroke          : var(--tm-ink);
     stroke-linejoin : round;
-    stroke-width    : 2.4;
+    stroke-width    : 1;
   }
 
-  & .tk-peak-float {
-    stroke-dasharray : 4 4;
-    stroke-width     : 2;
+  & .tk-spill { fill: color-mix(in srgb, var(--tk-apricot) 38%, transparent); }
+
+  & .tk-crest {
+    fill             : none;
+    stroke           : var(--tm-ink);
+    stroke-dasharray : 12 8;
+    stroke-width     : 2.5;
   }
 
-  & .tk-peak-plate {
-    fill         : var(--tm-page);
-    stroke       : var(--tm-celadon);
+  & .tk-datum {
+    fill         : none;
+    stroke       : var(--tm-quiet);
     stroke-width : 2;
+  }
+
+  & .tk-cone { fill: color-mix(in srgb, var(--tk-apricot) 22%, transparent); }
+
+  & .tk-sensor {
+    fill         : var(--tk-apricot);
+    stroke       : var(--tm-page);
+    stroke-width : 2;
+  }
+
+  & .tk-level {
+    fill             : none;
+    stroke           : var(--tm-quiet);
+    stroke-dasharray : 4 5;
+    stroke-width     : 1.5;
   }
 }
