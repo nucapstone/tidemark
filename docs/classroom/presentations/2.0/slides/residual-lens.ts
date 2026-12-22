@@ -28,6 +28,21 @@ export const LENS = { cx: 328, cy: 440, km: 24.5, r: 245 } as const
 const RING = 5
 
 /**
+ * The share of the way at `u` along CSS's `cubic-bezier(0.32, 0.72, 0, 1)`,
+ * which leaves fast and settles long, its curve's parameter found by halving.
+ */
+export function glide(u: number): number {
+  const at = clamp(u)
+  let [low, high] = [0, 1]
+  for (let step = 0; step < 24; step++) {
+    const t = (low + high) / 2
+    if (0.96 * (1 - t) ** 2 * t + t ** 3 < at) low = t
+    else high = t
+  }
+  return 2.16 * (1 - low) ** 2 * low + 3 * (1 - low) * low ** 2 + low ** 3
+}
+
+/**
  * When the map falls to the gauge, the samples sweep in, and the outside
  * closes.
  */
@@ -146,8 +161,8 @@ function legend(sc: Scene) {
  * the shore's, and the kept.
  */
 function strengths(now: number, { kept, shore }: Tone): readonly [number, number, number] {
-  const far = 1 - 0.85 * run(now, SAID.within, 0.7, EASE.inOut)
-  const by = 1 - 0.85 * run(now, SAID.coastline, 0.7, EASE.inOut)
+  const far = 1 - 0.85 * run(now, SAID.within, 0.7, glide)
+  const by = 1 - 0.85 * run(now, SAID.coastline, 0.7, glide)
   return [far, by + (1 - by) * shore, kept]
 }
 
