@@ -204,10 +204,15 @@ export async function dragOutside(page: Page, chapter: Locator, width: number) {
   return page.drag(from, { x, y })
 }
 
+/** Returns a slide's number button on whichever staff shows at `width`, which seeks without playing. */
+export function slideNumber(page: Page, width: number, slide: number): Locator {
+  const staff = width >= 1280 ? '.tm-talk-rail' : '.tm-talk-tape'
+  return page.locator(`${staff} button[aria-label^="Jump to slide ${String(slide).padStart(2, '0')}:"]`)
+}
+
 /** Inspect the live third beat of the method slide in both page themes. */
 export async function datumChain(page: Page, width: number, check: typeof expect): Promise<void> {
-  const staff = width >= 1280 ? '.tm-talk-rail' : '.tm-talk-tape'
-  await page.locator(`${staff} button[aria-label^="Jump to slide 07:"]`).click()
+  await slideNumber(page, width, 7).click()
   await check.poll(() => page.evaluate(() => document.querySelector('audio')!.seeking)).toBe(false)
   await page.press('Digit3')
   await check.poll(page.locator('.tm-talk-counter').text).toBe('PLATE 07 / 13 · PART II · THE METHOD')
