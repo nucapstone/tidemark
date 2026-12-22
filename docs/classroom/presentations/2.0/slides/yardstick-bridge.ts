@@ -99,9 +99,10 @@ function drops(
     figure.textContent = shown
     const still = words.map(word => word.getBBox())
     return falls.map(({ x, y }, k) => {
+      const lands = SAID.passes + (span * (k + 1)) / falls.length
       const moving = [DROP.fall, DROP.fall / 2, 0].flatMap(lead => {
         const n = Math.floor(k + 1 - (lead / span) * falls.length)
-        if (n <= 0) return []
+        if (n <= 0 || lands - lead < SAID.median - 0.2) return []
         const left = bx(median(SHUFFLED.slice(0, n))!) - own.width / 2
         return [{ height: own.height, width: own.width, x: left, y: own.y }]
       })

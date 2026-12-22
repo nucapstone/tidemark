@@ -143,8 +143,8 @@ export function rain({ from, layer, outgoing }: Reading): Moment {
     }
   })
   return (ms, next, last) => {
-    last.style.opacity = opacityOf(1 - frame.move(ms, 121, 820))
-    next.style.opacity = opacityOf(frame.move(ms, 800, 1540))
+    last.style.opacity = opacityOf(1 - frame.move(ms, 100, 1000))
+    next.style.opacity = opacityOf(frame.move(ms, 900, 1600))
     for (const paint of draw) paint(ms)
   }
 }
@@ -186,7 +186,7 @@ export function stream({ from, layer, outgoing, to }: Reading): Moment {
   const passes = [...from.querySelectorAll('circle.tk-ys-fill')]
     .filter(el => shown(el, from))
     .map((el, k) => Object.assign(frame.bounds(el, outgoing), { el, k }))
-    .filter(d => d.w > 0 && d.cx >= 386 && d.cx <= 1512)
+    .filter(d => d.w > 0)
     .toSorted((a, b) => a.cx - b.cx)
   const flights = passes.map((pass, i) => {
     const end = sites[Math.floor((i * sites.length) / passes.length)]!
