@@ -43,7 +43,7 @@ const RINGS = [
 const HEARD = [
   [0, 0],
   ...RECORDING.starts.slice(1).map((take, i) => [take, TALK.slides[0]![i + 1]! - OPENING_CUE.reveal / 1000]),
-  [RECORDING.total - 0.9, TALK.voices![0]![1] - OPENING_CUE.reveal / 1000]
+  [RECORDING.total - 0.9, TALK.voices![0]![1]! - OPENING_CUE.reveal / 1000]
 ] as [number, number][]
 
 /**
