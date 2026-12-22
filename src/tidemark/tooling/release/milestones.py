@@ -1,9 +1,9 @@
 """
 Drafts and lints milestone release descriptions (`Tidings`, `Description`),
 validates successor versions, updates static `releases.json`, and executes
-idempotent post-publish milestone rollover: batched GraphQL issue/PR moves,
-closing the released milestone, recording `pages_run_id`, and bumping `main`
-to the next version without double-dispatching on retry.
+idempotent post-publish milestone rollover: recording `pages_run_id`,
+batched GraphQL issue/PR moves, bumping `main` to the next version, and
+closing the released milestone without double-dispatching on retry.
 """
 
 from collections.abc   import Callable, Sequence
