@@ -1,0 +1,182 @@
+/**
+ * Slide 2's motion, every part a function of the second of the take it is drawn
+ * at, so a seek into a beat draws what playing through it draws: the eases, the
+ * ways a mark comes in, and the tapered arrow the slide dimensions with.
+ */
+import { CURVE, clamp, node } from '@tidemark/kit/drawing'
+
+import type { Scene } from '../../beats/scene.ts'
+import { fx } from './motion.ts'
+
+/**
+ * The second each beat begins on the take and the second the take ends.
+ */
+export const TAKE = { starts: [0, 14.94, 23.6, 40.34], total: 46.56 }
+
+/**
+ * The second each spoken word's motion begins, a tenth ahead of the word.
+ */
+export const CUE = {
+  crew: 43.04,
+  dike: 37.9,
+  every: 40.34,
+  federal: 33.6,
+  five: 22.64,
+  hundreds: 25.16,
+  january: 27.86,
+  machias: 30.94,
+  million: 20.84,
+  noaa: 14.94,
+  price: 19.3,
+  sixteen: 11.56,
+  thinning: 13.2,
+  thirty: 31.76
+} as const
+
+/**
+ * The site's glide, its cubic Bézier solved by halving for the share `u`.
+ */
+export function glide(u: number): number {
+  if (u <= 0 || u >= 1) return clamp(u)
+  const [x1, y1, x2, y2] = CURVE
+  const at = (s: number, a: number, b: number): number => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3
+  let low = 0
+  let high = 1
+  for (let step = 0; step < 24; step++) {
+    const middle = (low + high) / 2
+    if (at(middle, x1, x2) < u) low = middle
+    else high = middle
+  }
+  return at((low + high) / 2, y1, y2)
+}
+
+export const inOut = (u: number): number => {
+  const s = clamp(u)
+  return s < 0.5 ? 2 * s * s : 1 - (2 - 2 * s) ** 2 / 2
+}
+
+export const out = (u: number, power = 2): number => 1 - (1 - clamp(u)) ** power
+
+/**
+ * How far a motion begun at `start` and `length` seconds long has come at `t`.
+ */
+export const run = (t: number, start: number, length = 0.48, ease: (u: number) => number = glide): number =>
+  ease(clamp((t - start) / length))
+
+/**
+ * A damped spring's place `t - start` seconds after it is let go, which runs
+ * past one by `bounce` and settles on it.
+ */
+export function spring(t: number, start: number, bounce = 0.18, length = 0.6): number {
+  const at = t - start
+  if (at <= 0) return 0
+  if (at >= 2 * length) return 1
+  const damping = 1 - bounce
+  const speed = (2 * Math.PI) / length
+  const swing = speed * Math.sqrt(1 - damping * damping)
+  return 1 - Math.exp(-damping * speed * at) * (Math.cos(swing * at) + ((damping * speed) / swing) * Math.sin(swing * at))
+}
+
+/**
+ * The value `u` of the way through `stops`, each step between two of them
+ * eased in and out.
+ */
+export function through(stops: readonly number[], u: number): number {
+  const at = clamp(u) * (stops.length - 1)
+  const from = Math.min(Math.floor(at), stops.length - 2)
+  return stops[from]! + (stops[from + 1]! - stops[from]!) * inOut(at - from)
+}
+
+/**
+ * A part at `amount` of its full opacity.
+ */
+export function fade(part: SVGElement, amount: number): void {
+  part.style.opacity = String(Math.round(clamp(amount) * 1000) / 1000)
+}
+
+/**
+ * A part shown at `amount` and set `dy` below its place.
+ */
+export function shift(part: SVGElement, amount: number, dy: number): void {
+  fade(part, amount)
+  part.style.transform = `translateY(${fx(dy)}px)`
+}
+
+/**
+ * A part rising `dy` into place on a spring let go at `start`.
+ */
+export function rise(part: SVGElement, t: number, start: number, dy = 18): void {
+  const p = spring(t, start)
+  shift(part, p, dy * (1 - p))
+}
+
+/**
+ * A part popping from `from` of its size on a spring let go at `start`.
+ */
+export function pop(part: SVGElement, t: number, start: number, from = 0.2): void {
+  const p = spring(t, start, 0.3, 0.52)
+  part.classList.add('tk-pop')
+  fade(part, p)
+  part.style.transform = `scale(${(from + (1 - from) * p).toFixed(3)})`
+}
+
+/**
+ * A stroke drawn to `p` of its length, hidden until it starts.
+ */
+export function stroke(part: SVGElement, p: number): void {
+  part.setAttribute('pathLength', '1')
+  part.setAttribute('stroke-dasharray', '1')
+  part.setAttribute('stroke-dashoffset', (1 - clamp(p)).toFixed(3))
+  part.setAttribute('visibility', p > 0 ? 'visible' : 'hidden')
+}
+
+/**
+ * A vee arrow from (`x1`, `y1`) through the control point (`qx`, `qy`) to
+ * (`x2`, `y2`): a shaft swelling from a hairline, drawn along its length
+ * through a mask, a slender head, and a dot at its origin, or a bar across it
+ * where it measures a gap.
+ */
+export function vee(
+  sc: Scene,
+  parent: Element,
+  [x1, y1, qx, qy, x2, y2]: readonly [number, number, number, number, number, number],
+  size: number,
+  base: 'bar' | 'dot'
+): { group: SVGGElement; shaft: SVGPathElement; head: SVGPathElement } {
+  const group = sc.g({ class: 'tk-vee' }, parent)
+  const point = (x: number, y: number): string => `${fx(x)} ${fx(y)}`
+  const angle = Math.atan2(y2 - qy, x2 - qx)
+  const [ux, uy] = [Math.cos(angle), Math.sin(angle)]
+  const at = (k: number, w: number): string => point(x2 - ux * size * k - uy * size * w, y2 - uy * size * k + ux * size * w)
+  const [mx, my] = [x2 - ux * size * 0.62, y2 - uy * size * 0.62]
+  const left: string[] = []
+  const right: string[] = []
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24
+    const px = (1 - t) ** 2 * x1 + 2 * (1 - t) * t * qx + t * t * mx
+    const py = (1 - t) ** 2 * y1 + 2 * (1 - t) * t * qy + t * t * my
+    const dx = 2 * (1 - t) * (qx - x1) + 2 * t * (mx - qx)
+    const dy = 2 * (1 - t) * (qy - y1) + 2 * t * (my - qy)
+    const d = Math.hypot(dx, dy) || 1
+    const w = 0.7 + 1.2 * t
+    left.push(point(px - (dy / d) * w, py + (dx / d) * w))
+    right.unshift(point(px + (dy / d) * w, py - (dx / d) * w))
+  }
+  const id = sc.id('vee')
+  const x = Math.min(x1, qx, mx) - 12
+  const y = Math.min(y1, qy, my) - 12
+  const mask = node(
+    'mask',
+    { height: Math.max(y1, qy, my) + 12 - y, id, maskUnits: 'userSpaceOnUse', width: Math.max(x1, qx, mx) + 12 - x, x, y },
+    sc.defs
+  )
+  const shaft = node('path', { class: 'tk-vee-mask', d: `M${x1} ${y1}Q${qx} ${qy} ${point(mx, my)}` }, mask)
+  sc.el('path', { d: `M${left.join('L')}L${right.join('L')}Z`, mask: `url(#${id})` }, group)
+  const across = Math.atan2(qy - y1, qx - x1) + Math.PI / 2
+  const [ax, ay] = [9 * Math.cos(across), 9 * Math.sin(across)]
+  if (base === 'dot') sc.el('circle', { cx: x1, cy: y1, r: 3.6 }, group)
+  else sc.el('path', { class: 'tk-vee-bar', d: `M${point(x1 - ax, y1 - ay)}L${point(x1 + ax, y1 + ay)}` }, group)
+  const d = `M${point(x2, y2)}Q${at(0.5, 0.16)} ${at(1.08, 0.46)}Q${at(0.86, 0.12)} ${point(mx, my)}Q${at(0.86, -0.12)} ${at(1.08, -0.46)}Q${at(0.5, -0.16)} ${point(x2, y2)}Z`
+  const head = sc.el('path', { class: 'tk-vee-head', d }, group)
+  return { group, head, shaft }
+}
