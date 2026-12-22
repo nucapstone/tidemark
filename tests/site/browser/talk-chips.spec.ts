@@ -3,6 +3,7 @@ import { expect } from 'vitest'
 import { opened, test } from '../common/browser/fixtures.ts'
 import { inkOffset } from '../common/browser/ink.ts'
 import { collisions, OPEN, PAGE } from '../common/browser/talk-layout.ts'
+import { slideNumber } from '../common/browser/talk.ts'
 
 const CHIPS = [
   { chip: '.tm-talk-fact', text: '.tm-talk-fkey' },
@@ -50,7 +51,14 @@ for (const width of [390, 768, 1024, 1440, 1920]) {
   test(`keeps the talk's controls apart and inside it at ${width} px`, async ({ page }) => {
     await opened(page, PAGE, width)
     await expect.poll(() => collisions(page)).toEqual([])
-    await page.locator('.tm-talk-fk-place').click()
+    // Slide 10 is in part III, whose name makes the longest plate readout.
+    await slideNumber(page, width, 10).click()
+    await expect.poll(page.locator('.tm-talk-counter').text).toContain('PART III')
+    await page.evaluate(async () => {
+      await document.fonts.ready
+    })
+    await expect.poll(() => collisions(page)).toEqual([])
+    await page.locator('.tm-talk-fact').click()
     await expect.poll(page.locator('.tm-talk-linked-tag').visible).toBe(true)
     await expect.poll(() => collisions(page)).toEqual([])
   })

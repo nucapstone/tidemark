@@ -1,11 +1,22 @@
+import path from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
-import { NAME_MARK, nameMark } from '../../../docs/.vitepress/lib/markdown/name.ts'
-import { SITE_TITLE }          from '../../../docs/.vitepress/lib/shared/site/constants.ts'
-import * as markup             from '../common/harness/markup.ts'
-import { renderer }            from '../common/site/renderer.ts'
+import { NAME_MARK, nameMark, titleMark } from '../../../docs/.vitepress/lib/markdown/name.ts'
+import { SITE_TITLE }                     from '../../../docs/.vitepress/lib/shared/site/constants.ts'
+import { pageTitle }                      from '../../../docs/.vitepress/lib/shared/site/content-page.ts'
+import { pagesDir }                       from '../../../docs/.vitepress/lib/shared/site/paths.ts'
+import * as markup                        from '../common/harness/markup.ts'
+import { renderer }                       from '../common/site/renderer.ts'
 
-const md = await renderer(nameMark)
+const md     = await renderer(nameMark)
+const titled = await renderer(titleMark)
+const PAGES  = pagesDir(import.meta.url)
+const SOURCE = path.join(PAGES, 'background', 'index.md')
+const TITLE  = pageTitle(path.join(PAGES, 'background', 'talk.md'), titled)
+
+const linked = (words: string, source?: string): string =>
+  titled.render(words, source ? { path: source } : {})
 
 const painted = (source: string): markup.Held[] =>
   markup.marked(markup.elementsIn(md.render(source)), NAME_MARK)
@@ -24,4 +35,25 @@ describe('painting the project name', () => {
     'reads %s as part of another word rather than as the name',
     content => expect(painted(content)).toHaveLength(0)
   )
+})
+
+describe('a link asking for the linked page’s own heading', () => {
+  it.each(['talk.md', 'talk.md#watching-the-talk'])('words the link to %s with that heading', href => {
+    const page = linked(`[the *talk*](${href} "titled") stays`, SOURCE)
+    expect(page).toContain(`>${TITLE}</a> stays`)
+    expect(page).not.toContain('title="titled"')
+    expect(page).not.toContain('<em>')
+  })
+
+  it('keeps the written words of a link that does not ask', () => {
+    expect(linked('[the talk](talk.md "Listen")', SOURCE)).toContain('title="Listen">the talk</a>')
+  })
+
+  it('keeps the written words where the renderer reads the source directly', () => {
+    expect(linked('[the talk](talk.md "titled")')).toContain('>the talk</a>')
+  })
+
+  it('names the file it cannot read a heading from', () => {
+    expect(() => linked('[gone](missing.md "titled")', SOURCE)).toThrow('missing.md')
+  })
 })

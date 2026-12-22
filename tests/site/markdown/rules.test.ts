@@ -101,6 +101,7 @@ describe('the order the rules walk a page in', () => {
       'tidemark-glossary',
       'tidemark-length',
       'tidemark-name',
+      'tidemark-titled',
       'tidemark-swatch'
     ])
     expect(push.mock.calls.map(([name]) => name).slice(-7)).toStrictEqual([
