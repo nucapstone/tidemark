@@ -192,6 +192,23 @@ describe('the recording’s voice', () => {
   })
 })
 
+describe('the recording’s brightness', () => {
+  test('is the center of the spectrum’s power', () => {
+    const samples = Float32Array.from({ length: RATE / 10 }, (_, k) =>
+      [500, 3000].reduce((sum, hertz) => sum + 0.2 * Math.sin((2 * Math.PI * hertz * k) / RATE), 0))
+    expect(measured({ lead: 0, samples: samples }).bright[5]).toBeCloseTo(1750 / 4000, 2)
+  })
+
+  test('holds its last reading while the voice is too quiet to judge', async () => {
+    const voice = recordedVoice(recorded('/quiet.webm').audio, [[1.4, 2]])!
+    await voice.loaded
+    voice.read(1.3)
+    const held = voice.bright
+    voice.read(1.6)
+    expect([held, voice.bright]).toStrictEqual([0.5, 1])
+  })
+})
+
 describe('a recording measured a share at a time', () => {
   test('reads past the first share as it would read the recording measured whole', async () => {
     const { audio, samples } = recorded('/long.webm', 12)

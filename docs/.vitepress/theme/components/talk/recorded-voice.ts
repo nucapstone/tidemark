@@ -118,7 +118,7 @@ export function recordedVoice(audio: HTMLAudioElement, spoken: readonly (readonl
       const speaking = spoken.some(([from, to]) => at >= from! && at < to!)
       const target = speaking ? (heard?.level[step] ?? 0) : 0
       this.level += (target - this.level) * (target > this.level ? 0.6 : 0.18)
-      this.bright = heard?.bright[step] ?? 0.5
+      if (this.level >= 0.05) this.bright = heard?.bright[step] ?? 0.5
     }
   }
   return voice
