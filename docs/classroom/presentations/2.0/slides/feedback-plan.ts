@@ -106,7 +106,6 @@ interface Margin {
   shaft: Stroke
   stop?: number
   words: Written
-  x0: number
 }
 
 /**
@@ -127,8 +126,7 @@ function margin(
       anchor: 'end',
       cls: 'tk-hand-note',
       parent: page
-    }),
-    x0: 1400
+    })
   }))
 }
 
@@ -145,7 +143,7 @@ function noPass(sc: Scene, pencil: Pencil, page: Element, last: Margin) {
   const swaths = [-21, 21].map(() => sc.el('rect', { class: 'tk-fb-swath-bar', height: 44, rx: 3, width: 18 }, group))
   const dots = [-13, 0, 13].map(() => sc.el('circle', { class: 'tk-fb-dot', r: 4.5 }, group))
   pencil.fit(() => {
-    const left = Math.round(last.x0 - 24 - width)
+    const left = Math.round(boxOf(last).x - 24 - width)
     const gx = left - 46
     const cy = baseline(last.line) - 8
     body.setAttribute('x', String(left))
@@ -167,13 +165,14 @@ function noPass(sc: Scene, pencil: Pencil, page: Element, last: Margin) {
 }
 
 /**
- * A text's box, or `fallback` before the faces load and it lays out.
+ * A note's words' box, or a stand-in at the margin before the faces load and it
+ * lays out.
  */
-function boxOf(text: SVGTextElement, fallback: Box): Box {
+function boxOf(note: Margin): Box {
   try {
-    return text.getBBox()
+    return note.words.text.getBBox()
   } catch {
-    return fallback
+    return { height: 40, width: 120, x: 1400, y: baseline(note.line) - 30 }
   }
 }
 
@@ -183,14 +182,13 @@ function boxOf(text: SVGTextElement, fallback: Box): Box {
 function layNotes(pencil: Pencil, notes: readonly Margin[]): void {
   pencil.fit(() => {
     for (const note of notes) {
-      const box = boxOf(note.words.text, { height: 40, width: 120, x: 1400, y: baseline(note.line) - 30 })
-      note.x0 = box.x
+      const box = boxOf(note)
       const y = baseline(note.line) - 8
       const x1 = box.x + box.width
       note.marks[0]!.shape(SHAPE.swoosh(box.x, x1, baseline(note.line) + 9))
       note.marks[1]!.shape(SHAPE.swoosh(box.x + 10, x1 - 6, baseline(note.line) + 15, 2))
       const from = Math.round(note.from() + 18)
-      const to = Math.max(from + 40, (note.stop ?? note.x0 - 14) - 4)
+      const to = Math.max(from + 40, (note.stop ?? box.x - 14) - 4)
       note.shaft.shape(SHAPE.shaft(to, y, from, y))
       note.head.shape(SHAPE.head(from, y + 1, -1))
     }
