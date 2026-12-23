@@ -10,7 +10,7 @@ import { opacityOf } from '../../stage/svg.ts'
 import type { marks } from './opening-gauges.ts'
 import * as map from './opening-map.ts'
 import { glide, since } from './opening-motion.ts'
-import { SAID } from './opening-said.ts'
+import { SAID, heard } from './opening-said.ts'
 
 type Targets = ReturnType<typeof marks>['targets']
 
@@ -18,7 +18,15 @@ type Targets = ReturnType<typeof marks>['targets']
  * The pass over Rockland: how far it runs east for each unit south, where its
  * two swaths begin and end off the nadir, and the craft's flight.
  */
-const PASS = { foot: 900, from: 108, inner: 24 * 0.72, outer: 150 * 0.72, slope: -0.3, to: 940 } as const
+const PASS = {
+  flight: 10_900,
+  foot: 900,
+  from: 108,
+  inner: 24 * 0.72,
+  outer: 150 * 0.72,
+  slope: -0.3,
+  to: 940
+} as const
 
 /**
  * The gauges of `targets` the swaths cross, each with the millisecond the
@@ -72,9 +80,10 @@ export function pass(sc: Scene, clip: string, targets: Targets): (ms: number) =>
   }
   sc.el('path', { class: 'tk-op-track', d: line }, swaths)
 
-  const departs = SAID.whether * 1000 - 200
-  const lands = Math.max(SAID.whether * 1000 + 3000, 28_510 - 700)
-  const height = (ms: number): number => lerp(PASS.from, PASS.to, glide(since(ms, departs, lands - departs)))
+  // The flight is timed on the recorded talk, where it runs across the take's beats at one pace
+  const departs = heard(SAID.whether * 1000) - 50
+  const lands = departs + PASS.flight
+  const height = (run: number): number => lerp(PASS.from, PASS.to, glide(since(run, departs, PASS.flight)))
   const crossed = crossings(departs, height, lands, sc, targets, track)
   const flying = sc.g({ 'clip-path': clip })
   const swot = sc.g({}, flying)
@@ -82,15 +91,16 @@ export function pass(sc: Scene, clip: string, targets: Targets): (ms: number) =>
   const name = sc.text(0, 0, 'SWOT', 'tk-label tk-halo tk-op-swot', {}, flying)
 
   return ms => {
-    const y = height(ms)
+    const run = heard(ms)
+    const y = height(run)
     faint.style.opacity = opacityOf(0.45 * glide(since(ms, SAID.tidemark * 1000 + 600, 900)))
     flown.setAttribute('height', Math.max(0, y - top).toFixed(1))
-    swot.style.opacity = name.style.opacity = ms < departs ? '0' : '1'
+    swot.style.opacity = name.style.opacity = run < departs ? '0' : '1'
     swot.setAttribute('transform', `translate(${track(y).toFixed(1)} ${y.toFixed(1)}) rotate(16.7)`)
     name.setAttribute('x', (track(y) + 44).toFixed(1))
     name.setAttribute('y', (y - 22).toFixed(1))
     for (const { circle, reached, ring } of crossed) {
-      const share = (ms - reached) / 1000
+      const share = (run - reached) / 1000
       ring.setAttribute('r', (8 + 34 * clamp(share)).toFixed(1))
       ring.style.opacity = share > 0 && share < 1 ? opacityOf(1 - share) : '0'
       circle.classList.toggle('tk-op-crossed', share > 0)
