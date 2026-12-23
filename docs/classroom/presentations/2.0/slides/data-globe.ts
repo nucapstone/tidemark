@@ -143,7 +143,7 @@ function maineCoast(ch: site.Plated): drop.Carried[][] {
     const [gx, gy] = stage(lon + (x - x0) / east, lat + (y - y0) / north)
     return { globe: [gx, gy], map: [sx + x - x0, sy + y - y0] }
   }
-  return coastOf(drop.widened(ch.fit))
+  const lines = coastOf(drop.widened(ch.fit))
     .split('M')
     .filter(Boolean)
     .map(line => {
@@ -151,6 +151,7 @@ function maineCoast(ch: site.Plated): drop.Carried[][] {
       if (line.endsWith('Z')) points.push(points[0]!)
       return points
     })
+  return drop.inked(lines)
 }
 
 /**
