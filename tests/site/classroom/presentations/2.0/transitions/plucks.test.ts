@@ -25,12 +25,11 @@ function leaving() {
 
 describe('slide 1’s gauge rings leaving for the traces', () => {
   test.for([
-    { landing: 408, rank: 0 },
-    { landing: 933, rank: 9 },
-    { landing: 1256, rank: 16 },
-    { landing: 1273, rank: 17 },
-    { landing: 1524, rank: 20 }
-  ])('lands lab ring $rank on the trace head $landing ms in', ({ landing, rank }) => {
+    { landing: 360, lift: 130, rank: 0 },
+    { landing: 787.5, lift: 397, rank: 9 },
+    { landing: 1120, lift: 606, rank: 16 },
+    { landing: 1310, lift: 724, rank: 20 }
+  ])('brings lab ring $rank near the trace head $landing ms in', ({ landing, lift, rank }) => {
     const { at, incoming } = leaving()
     const off = (ms: number): number => {
       const ring = at(ms)[rank]!
@@ -40,8 +39,21 @@ describe('slide 1’s gauge rings leaving for the traces', () => {
         Number(ring.getAttribute('cy')) - Number(head.getAttribute('cy'))
       )
     }
-    expect(off(landing - 80)).toBeGreaterThan(0.5)
-    expect(off(landing)).toBeLessThan(0.1)
+    const near = 0.033 * off(lift)
+    expect(off(landing - 60)).toBeGreaterThan(near)
+    expect(off(landing)).toBeLessThan(near)
+  })
+
+  test('eases a ring’s stroke to the width of the head it lands on', () => {
+    const { at, incoming } = leaving()
+    incoming.querySelector<SVGElement>('.tk-head-lab')!.style.strokeWidth = '5px'
+    expect(at(2000)[0]!.style.strokeWidth).toBe('5.00px')
+  })
+
+  test('lifts a ring off at its gauge’s own opacity', () => {
+    const { at, outgoing } = leaving()
+    for (const gauge of outgoing.querySelectorAll<SVGElement>('g.gauge')) gauge.style.opacity = '0.5'
+    expect(Number(at(130)[0]!.style.opacity)).toBeCloseTo(0.5, 2)
   })
 
   test('tints a ring’s rim to the rim of the head it lands on', () => {
@@ -55,7 +67,9 @@ describe('slide 1’s gauge rings leaving for the traces', () => {
     incoming.querySelector<SVGElement>('.tk-head-federal')!.style.fill = 'rgb(4, 5, 6)'
     expect(at(1800).at(-1)!.style.fill).toContain('rgb(4, 5, 6) 100.0%')
   })
+})
 
+describe('the two slides under slide 1’s leaving rings', () => {
   test.for([
     { ms: 884, shown: 0 },
     { ms: 1000, shown: 0.3 }
