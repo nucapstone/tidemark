@@ -12,13 +12,13 @@ import { quadInOut, quadOut, sprung, through } from './eased.ts'
 import { fx, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 import { ANCHORS, LANES } from './yardstick-data.ts'
-import { RECORDING, SAID, takeAt } from './yardstick-said.ts'
+import { RECORDING, SAID } from './yardstick-said.ts'
 
 /**
  * The seconds the first anchor's passes set out: after the offset is named,
  * and as late as lets the last land when the second beat opens.
  */
-export const LAUNCH = Math.max(SAID.offset + 0.6, takeAt(RECORDING.starts[1]!) - 3.9)
+export const LAUNCH = Math.max(SAID.offset + 0.6, RECORDING.starts[1]! - 3.9)
 
 /**
  * The key column's left edge and the baseline its names stand on, and each
@@ -111,7 +111,7 @@ export function coast(sc: Scene, out: number) {
       const sea = run(now, out + 0.15, 1.1, quadInOut) * (1 - run(now, LAUNCH + 0.4, 1, quadInOut))
       show(ch.group, sea)
       const back = run(now, LAUNCH - 0.3, 0.45, quadOut)
-      const second = takeAt(RECORDING.starts[1]!)
+      const second = RECORDING.starts[1]!
       heads.forEach(({ at, dx, dy, group, index, mark, name, ring }) => {
         const glide = EASE.inOut(run(now, second - 0.3 + index * 0.07, 1.1, EASE.line))
         group.setAttribute(

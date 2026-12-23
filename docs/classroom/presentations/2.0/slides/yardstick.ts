@@ -12,7 +12,7 @@ import { bridge } from './yardstick-bridge.ts'
 import { chart, claims, viewAt } from './yardstick-chart.ts'
 import { coast } from './yardstick-coast.ts'
 import { clipOf, dots } from './yardstick-dots.ts'
-import { RECORDING, SAID, takeAt } from './yardstick-said.ts'
+import { RECORDING, SAID } from './yardstick-said.ts'
 
 /**
  * Slide 8 in its four beats: the anchors, the median, the band, and the
@@ -39,7 +39,7 @@ export const YARDSTICK: Slide = {
     const clip = clipOf(sc)
     const claimed = claims(sc)
     sc.tick(s => {
-      const now = takeAt(read(s))
+      const now = read(s)
       const view = viewAt(now)
       shore.paint(now)
       first.paint(now)
