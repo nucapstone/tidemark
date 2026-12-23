@@ -40,7 +40,7 @@ function session() {
   const { HOME, PATH, SystemRoot, TEMP, TMPDIR, USERPROFILE } = process.env
   const env = { HOME, PATH, SystemRoot, TEMP, TMPDIR, USERPROFILE, AGENT_BROWSER_EXECUTABLE_PATH: executable() }
   // Chrome on Linux moves text between subpixel and gray smoothing from one paint to the next.
-  const smoothing = '--disable-lcd-antialiasing,--mute-audio'
+  const smoothing = '--disable-lcd-text,--mute-audio'
   const flags = process.platform === 'linux' && process.env.CI ? `${smoothing},--no-sandbox` : smoothing
   const config = fileURLToPath(new URL('./agent-browser.json', import.meta.url))
   const args = ['--config', config, '--session', randomUUID(), '--args', flags]

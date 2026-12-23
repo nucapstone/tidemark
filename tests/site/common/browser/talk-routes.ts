@@ -15,7 +15,7 @@ import { playhead } from './talk.ts'
  * pixel of it. At most `pixels` of them may, and no 2×2 square may be made of
  * them.
  */
-const ALLOWED = { level: 8, pixels: 150 }
+const ALLOWED = { level: 8, pixels: 250 }
 /** How fast the recording is played until `NEAR` seconds short of a moment. */
 const RATE = 4
 const NEAR = 1

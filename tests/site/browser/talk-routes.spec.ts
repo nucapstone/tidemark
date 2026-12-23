@@ -56,7 +56,7 @@ describe.skipIf(!AVAILABLE)('a slide of the talk, however it is reached', () => 
     }
   )
 
-  // The differences allowed stay narrower than the smallest faults a route could bring.
+  // These faults fail, whereas a part moved by 1 px, or a slide up to 8 levels lighter or darker, still passes.
   test.for([
     { change: 'visibility: hidden', fault: 'the ring about the gauge gone', part: '.tk-rs-ring' },
     { change: 'visibility: hidden', fault: 'the ring about the speaker gone', part: '.tk-corner .tk-rim' },
