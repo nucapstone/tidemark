@@ -9,8 +9,8 @@ import { COLUMN, OPEN, SHEETS, softSpring } from './casebook-data.ts'
 import { HUE, ICON, figureAt, grayed, label, pivot, place, widthOf } from './casebook-icons.ts'
 import { PICS } from './casebook-pics.ts'
 import { SAID } from './casebook-said.ts'
-import { lift, sprung } from './eased.ts'
-import { alpha, keyed } from './motion.ts'
+import { lift, quadInOut, sprung } from './eased.ts'
+import { alpha } from './motion.ts'
 import { EASE, run, steps } from './timeline.ts'
 
 type Box = readonly [number, number, number, number] | null
@@ -41,7 +41,7 @@ const SAYS = [
   [SAID.rated, SAID.even]
 ] as const
 const FLAG_WORDS = 'FLAGGED BY SWOT'
-const FLAGS_IN = [SAID.matches + 0.2, SAID.same + 0.2, SAID.sees + 0.1, SAID.again + 0.6] as const
+const FLAGS_IN = [SAID.matches + 0.2, SAID.same + 0.135, SAID.sees + 0.085, SAID.again + 0.6] as const
 const FLAGS_OUT = [SAID.jonesport, SAID.lindsey, SAID.processing] as const
 
 /**
@@ -243,7 +243,11 @@ export function column(sc: Scene) {
         pill.group,
         0,
         0,
-        FLAGS_IN.slice(1).reduce((k, at) => k * keyed([1, 1.1, 1], run(now, at, 0.52, EASE.line)), grow)
+        // Each later pop grows the pill by a tenth and back, eased at both ends of each half.
+        FLAGS_IN.slice(1).reduce(
+          (k, at) => k * (1 + 0.1 * quadInOut(1 - Math.abs(2 * run(now, at, 0.52, EASE.line) - 1))),
+          grow
+        )
       )
     }
   }
