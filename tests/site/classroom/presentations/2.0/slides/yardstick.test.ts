@@ -125,6 +125,16 @@ describe('slide 8 against the recording', () => {
   ])('has slid the reading as far as second $moved for $where', ({ beat, frame, moved, now }) => {
     expect(slideAt(beat, frame, now)).toBe(moved)
   })
+
+  test.for([
+    { at: 27.1, drawn: false },
+    { at: 27.2, drawn: true }
+  ])('has the first spread bar showing $drawn at second $at', ({ at, drawn }) => {
+    staging()
+    const bar = seeked(at).svg.querySelector('rect.tk-ys-fill + .tk-ys-halo')!.previousElementSibling!
+
+    expect(Number(bar.getAttribute('opacity')) > 0).toBe(drawn)
+  })
 })
 
 describe('slide 8 drawn at the recording’s seconds', () => {

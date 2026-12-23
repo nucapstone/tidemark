@@ -21,7 +21,7 @@ export const SAID = {
   offset: 13.6,
   passes: 0.54,
   satellite: 5.26,
-  spreads: 27.41,
+  spreads: 27.21,
   steady: 32.92,
   those: 35.99,
   three: 18.95,
