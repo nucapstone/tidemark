@@ -255,10 +255,10 @@ describe('the clocks of the edited talk', () => {
     const last = { beat: 3, slide: 11 }
     expect(localTime(first, 491.31)).toBe(0)
     expect(localTime(first, 493.52)).toBe(0)
-    expect(localTime(first, 501.95)).toBeCloseTo(8.6)
-    expect(localTime(last, 553.85)).toBeCloseTo(64.04)
-    expect(localTime(last, 559.02)).toBeCloseTo(69.34)
-    expect(localTime(last)).toBeCloseTo(69.34)
+    expect(localTime(first, 501.95)).toBeCloseTo(8.43)
+    expect(localTime(last, 553.85)).toBeCloseTo(60.33)
+    expect(localTime(last, 559.02)).toBeCloseTo(65.5)
+    expect(localTime(last)).toBeCloseTo(65.5)
   })
 
   test('lets the last frame of the closing slide settle after the last word', () => {

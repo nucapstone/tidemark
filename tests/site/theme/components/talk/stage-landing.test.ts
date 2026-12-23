@@ -17,8 +17,8 @@ const CARRIED = [
 
 /** How the chart stands its thirteen marks and the drawing its rules once at rest. */
 const RESTING = {
-  4 : { dashes: '1.0000 2', opacity: '1', transform: null },
-  8 : { dashes: '', opacity: '1.0', transform: 'translate(0 0.0)' }
+  4: { dashes: '1.0000 2', opacity: '1', transform: null },
+  8: { dashes: '', opacity: '1.0', transform: 'translate(0 0.0)' }
 } as const
 
 describe('the parts a transition lands', () => {
