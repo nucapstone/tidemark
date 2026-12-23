@@ -9,6 +9,7 @@ import { boxOf } from '../../transition/geometry.ts'
 import { take, type Reading } from '../../transition/take.ts'
 import type { Moment, Take } from '../../transition/transition.ts'
 import { fx } from '../slides/motion.ts'
+import { TURNS } from './turns.ts'
 
 export type { Moment } from '../../transition/transition.ts'
 
@@ -41,6 +42,14 @@ export function gap(name: string, duration: number, cue: string, build: (parts: 
       }
     }
   })
+}
+
+/**
+ * The change `TURNS` lists at `index`, drawn by `build`.
+ */
+export function turn(index: number, build: (parts: Reading) => Moment): Take {
+  const [name, duration, cue] = TURNS[index]!
+  return gap(name, duration, cue, build)
 }
 
 /**

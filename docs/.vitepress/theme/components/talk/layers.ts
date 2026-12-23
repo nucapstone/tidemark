@@ -1,13 +1,13 @@
 import type { Drawing } from '../../../../classroom/presentations/2.0/cues/clock.ts'
 import { CLOSING_CUE } from '../../../../classroom/presentations/2.0/cues/closing.ts'
 import { OPENING_CUE } from '../../../../classroom/presentations/2.0/cues/opening.ts'
-import { SLIDES } from '../../../../classroom/presentations/2.0/talk/slides.ts'
-import { GAPS } from '../../../../classroom/presentations/2.0/transitions/transitions.ts'
+import { TURNS } from '../../../../classroom/presentations/2.0/transitions/turns.ts'
 import { Scene } from '../../../../classroom/presentations/beats/scene.ts'
 import { ClockedBeat } from '../../../../classroom/presentations/deck/hold.ts'
 import { settle, veilIn } from '../../../../classroom/presentations/transition/transition.ts'
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
-import { localTime } from './stops.ts'
+import { drawings } from './drawings.ts'
+import { CHAPTERS, localTime } from './stops.ts'
 
 /**
  * The indexes of the slides whose first beat runs from the start of their
@@ -27,11 +27,11 @@ const BUILT_AT_THE_CHANGE: ReadonlySet<number> = new Set([0])
  * seek inside a beat draws the same moment as playing through it.
  */
 function layerIn(host: HTMLElement, index: number) {
-  const { recording, slide } = SLIDES[index]!
+  const { recording, slide } = drawings.at(index)
   const layer = Object.assign(document.createElement('div'), { className: 'tk-layer' })
   host.append(layer)
   const elapsed = (seconds: number, beat: number): number => Math.max(0, seconds - recording.starts[beat]!)
-  const folio = index > 0 && index < SLIDES.length - 1 ? index + 1 : null
+  const folio = index > 0 && index < CHAPTERS.length - 1 ? index + 1 : null
   const scene = new Scene(layer, slide, { elapsed, folio })
   return {
     clocked: new ClockedBeat(scene),
@@ -56,7 +56,7 @@ export type Layer = ReturnType<typeof layerIn>
 export function firstBeatAt(index: number): number {
   const start = RECORDING.slides[index]![0]!
   if (DRAWN_UNDER_TRANSITION.has(index)) return start
-  const lead = GAPS[index - 1]?.duration ?? OPENING_CUE.reveal
+  const lead = TURNS[index - 1]?.[1] ?? OPENING_CUE.reveal
   return Math.max(RECORDING.voices?.[index]?.[0] ?? start, start + lead / 1000)
 }
 
@@ -90,7 +90,7 @@ export function closingOver(host: HTMLElement, current: Layer): Drawing {
  * The recording already contains the sound.
  */
 function handoff(host: HTMLElement, current: Layer, held?: Layer): Drawing {
-  const take = GAPS[current.index - 1]!
+  const take = drawings.at(current.index).take!
   const previous = held ?? layerIn(host, current.index - 1)
   previous.layer.setAttribute('aria-hidden', 'true')
   previous.layer.style.zIndex = '1'

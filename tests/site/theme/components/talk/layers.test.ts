@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
-import { describe, expect, onTestFinished, vi } from 'vitest'
+import { beforeAll, describe, expect, onTestFinished, vi } from 'vitest'
 
 import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { stopAt } from '../../../../../docs/.vitepress/lib/shared/talk/recording.ts'
 import { stage } from '../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
 import { SLIDES } from '../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { holding } from '../../../common/harness/mounting.ts'
-import { broken, framed, staging, test } from '../../../common/presentations/stage.ts'
+import { broken, everyDrawing, framed, staging, test } from '../../../common/presentations/stage.ts'
+
+beforeAll(everyDrawing)
 
 /** A player, a spy on slide 5's builds, and the layer drawing it. */
 function watched() {

@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { stage } from '../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
 import { SLIDES } from '../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
-import { framed, staging, test } from '../../../common/presentations/stage.ts'
+import { everyDrawing, framed, staging, test } from '../../../common/presentations/stage.ts'
 import { player } from './player.ts'
+
+beforeAll(everyDrawing)
 
 describe('the recording’s playhead', () => {
   it('opens at the chapter pressed before metadata arrives, ahead of the original shared time', async () => {

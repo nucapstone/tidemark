@@ -4,22 +4,19 @@
  * of its original take, before the recording was edited.
  */
 import type { Talk } from '../../deck/talk.ts'
-import type { Recording } from '../slides/timeline.ts'
-import { BOARD_HEAD } from '../../stage/schemas.ts'
-import { FINDINGS } from './findings.ts'
-import { METHOD } from './method.ts'
-import { QUESTION } from './question.ts'
+import { dressed } from './dressed.ts'
+import { FINDINGS_SLIDES } from './findings-slides.ts'
+import { METHOD_SLIDES } from './method-slides.ts'
+import { type Chapter, OUTLINE } from './outline.ts'
+import { QUESTION_SLIDES } from './question-slides.ts'
 
-/**
- * Where a drawing holds past the last word, keep that rest out of the
- * spoken interval when mapping the edited master back to the take.
- */
-type Chapter = Talk['slides'][number] & { recording: Recording; rest?: number }
+/** Every slide's drawing, in the order of `OUTLINE`. */
+const DRAWINGS = [...QUESTION_SLIDES, ...METHOD_SLIDES, ...FINDINGS_SLIDES]
 
 /**
  * The talk's slides in order, each wearing the type, hues, and marks they
  * share, with its head where the talk's boards set it.
  */
-export const SLIDES: readonly Chapter[] = [...QUESTION, ...METHOD, ...FINDINGS]
-
-for (const { slide } of SLIDES) Object.assign(slide, { cls: `tk-board-type ${slide.cls}`, head: BOARD_HEAD })
+export const SLIDES: readonly (Chapter & Talk['slides'][number])[] = OUTLINE.map((chapter, index) =>
+  Object.assign({ slide: dressed(DRAWINGS[index]!) }, chapter)
+)
