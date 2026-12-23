@@ -112,7 +112,7 @@ function result(sc: Scene) {
       lift(miss, now, SAID.datum + 0.1, 8)
       lift(answer, now, SAID.gauges - 0.1, 14)
       lift(sub, now, SAID.satellite, 12)
-      const exit = run(now, THIRD - 0.52, 0.4, quadOut)
+      const exit = run(now, THIRD - 0.51, 0.4, quadOut)
       move.alpha(group, 1 - exit)
       move.place(group, 0, -12 * exit)
     }

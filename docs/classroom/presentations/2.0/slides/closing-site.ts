@@ -144,16 +144,16 @@ function squares(sc: Scene, parent: Element) {
   )
   let last = Number.NaN
   return (now: number): void => {
-    const at = Math.min(now, SAID.findings + 0.62 + dots.length * 0.002)
+    const at = Math.min(now, SAID.findings + 0.17 + 0.32 + dots.length * 0.002)
     if (last === at) return
     if (last < SAID.reproduces && at < SAID.reproduces) return
     dots.forEach(({ cx, cy, from, node }, i) => {
-      const pulse = SAID.findings + 0.2 + i * 0.002
+      const pulse = SAID.findings + 0.17 + i * 0.002
       if (last < from && at < from) return
       if (last >= from + 0.32 && at >= from + 0.32 && last < pulse && at < pulse) return
-      if (last >= pulse + 0.42 && at >= pulse + 0.42) return
+      if (last >= pulse + 0.32 && at >= pulse + 0.32) return
       const p = run(at, from, 0.32)
-      const k = move.keyed([1, 0.8, 1], run(at, pulse, 0.42))
+      const k = move.keyed([1, 0.8, 1], run(at, pulse, 0.32, EASE.line))
       const scale = (0.2 + 0.8 * p) * k
       move.scaled(node, scale, scale, cx, cy)
       move.alpha(node, p)
