@@ -5,6 +5,7 @@
  * and the site's plate drawing that outline.
  */
 import type { Point } from '@tidemark/kit/drawing'
+import type { GeoGeometryObjects } from 'd3-geo'
 
 import { fixed } from '@tidemark/kit/drawing'
 import { geoMercator } from 'd3-geo'
@@ -33,6 +34,13 @@ const rings: readonly (readonly Point[])[] = COASTLINE.map(ring => ring.map(poin
       .slice(0, -1)
       .map(([x, y]) => map.invert!([tenth(x), tenth(y)])!)
   )
+/**
+ * The recorded coast as one shape a projection can trace.
+ */
+export const recordedShore: GeoGeometryObjects = {
+  coordinates: rings.map(ring => [ring.concat(ring.slice(0, 1)).map(point => point.slice())]),
+  type: 'MultiPolygon'
+}
 
 function across(ring: readonly Point[]): number {
   const sides = ([0, 1] as const).map(axis => {
