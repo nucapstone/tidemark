@@ -5,8 +5,6 @@
  * spread, and its passes. The axis zooms from -15 to +20 cm onto -6 to +10 cm,
  * and the reading then slides by the median onto the agency's zero.
  */
-import { clamp } from '@tidemark/kit/drawing'
-
 import type { Scene } from '../../beats/scene.ts'
 import { glide, lift, quadInOut, quadOut, sprung, through } from './eased.ts'
 import { alpha, drawn, fx, put, say, show, stretched, trimmed } from './motion.ts'
