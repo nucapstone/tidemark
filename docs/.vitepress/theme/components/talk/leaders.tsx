@@ -83,10 +83,17 @@ export const FactLeaders = defineComponent({
     const host = computed(() => drawing.value?.parentElement)
     const wide = useMediaQuery('(width >= 80rem)')
     const leaders = shallowRef<readonly Leader[]>([])
+    const lit = shallowRef<readonly boolean[]>([])
     const facts = computed(() => cueOf(CHAPTERS[playback.shown.value.slide]!, playback.shown.value.beat).facts)
+    const light = (): void => {
+      const cards = [...(host.value?.querySelectorAll('.tm-talk-facts > .tm-talk-card') ?? [])]
+      const next = cards.map(card => card.matches(':hover, :focus-within'))
+      if (String(next) !== String(lit.value)) lit.value = next
+    }
     const measure = (): void => {
       const next = wide.value && host.value ? leadersIn(host.value, facts.value) : []
       if (JSON.stringify(next) !== JSON.stringify(leaders.value)) leaders.value = next
+      light()
     }
     // The slide draws outside this component, so a change to a row or a card reads them again.
     useMutationObserver(
@@ -98,11 +105,16 @@ export const FactLeaders = defineComponent({
     )
     useResizeObserver(host, measure)
     useEventListener(host, ['animationend', 'transitionend'], measure)
+    useEventListener(host, ['focusin', 'focusout', 'mouseout', 'mouseover'], light)
     watch([facts, wide], measure, { flush: 'post' })
     return (): VNode => (
       <svg aria-hidden='true' class='tm-talk-leaders' ref={drawing}>
-        {leaders.value.map(each => (
-          <g class={['tm-talk-leader', `tm-talk-fk-${each.kind}`]} key={each.label}>
+        {leaders.value.map((each, place) => (
+          <g
+            class={['tm-talk-leader', `tm-talk-fk-${each.kind}`]}
+            data-lit={lit.value[place] ? '' : undefined}
+            key={each.label}
+          >
             <path d={each.d} />
             {each.ends.map(([x, y]) => (
               <circle cx={x} cy={y} key={`${x} ${y}`} r='2.5' />

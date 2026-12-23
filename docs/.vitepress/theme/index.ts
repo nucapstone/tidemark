@@ -16,8 +16,7 @@ import { FIGURE, HOME, STAMP } from '../lib/shared/site/constants.ts'
 import { pageSheet } from '../lib/shared/site/sheets.ts'
 import { useCitations } from './components/citing/citations.ts'
 import { GlossaryTerm } from './components/glossary/term.tsx'
-import { Layout } from './components/layout/layout.tsx'
-import { useOctober } from './components/layout/season.ts'
+import { Layout, useLayout } from './components/layout/layout.tsx'
 import * as stamp from './components/provenance/stamp.tsx'
 
 /**
@@ -42,7 +41,5 @@ export default {
     useCitations()
   },
 
-  setup: () => {
-    useOctober()
-  }
+  setup: useLayout
 } satisfies Theme

@@ -11,7 +11,8 @@ import {
   recorded,
   stylesheets,
   talkDefines,
-  talkHead
+  talkHead,
+  unwatched
 } from './lib/config/plugins.ts'
 import { liftedData } from './lib/config/sandbox.ts'
 import { type Themed, provenance, replayable, stampedOnce } from './lib/config/visuals.ts'
@@ -67,6 +68,7 @@ export default defineConfig<Themed>({
       KATEX.plugin(),
       DEFERRED.plugin(),
       bundled(paths.docsDir(import.meta.url)),
+      unwatched(),
       placed,
       weighed,
       served,
