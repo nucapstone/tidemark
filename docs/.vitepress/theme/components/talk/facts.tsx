@@ -4,7 +4,7 @@ import type { FactChip, SemanticKind } from './cues.ts'
 import { momentOf } from './moments.ts'
 import type { LinkedFact, Links } from './phrases.tsx'
 import { markRunOn, markScrolled } from './run-on.ts'
-import { type Chapter, PEOPLE, clock, numbered } from './stops.ts'
+import { type Chapter, PEOPLE, clock, numbered, ratio } from './stops.ts'
 
 /** The second a fact is said, past which its card lights for `FLASH` seconds. */
 const FLASH = 1.6
@@ -83,9 +83,9 @@ function factPop(
           <span>{`Slide ${numbered(chapter.n)}`}</span>
           <span aria-hidden='true' class='tm-talk-poprule'>
             {chapter.beats.slice(1).map(each => (
-              <i key={each.index} style={{ left: `${(100 * each.at) / chapter.seconds}%` }} />
+              <i key={each.index} style={{ left: `${ratio((100 * each.at) / chapter.seconds)}%` }} />
             ))}
-            <b style={{ left: `${100 * share}%` }} />
+            <b style={{ left: `${ratio(100 * share)}%` }} />
           </span>
           <span>{`${clock(said.at - chapter.at)} of ${clock(chapter.seconds)}`}</span>
         </div>
