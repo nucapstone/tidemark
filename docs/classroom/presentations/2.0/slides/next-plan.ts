@@ -96,8 +96,8 @@ function medallion(sc: Scene, i: number, target: Point) {
       grow(ring, sprung(t, 0.27, 0.3, 0.7), 0.85, cx)
       ring.setAttribute('stroke-dashoffset', move.fx(-now * 9))
     }
-    bars.settle(tag, bars.arrived(t, 0.16), 8)
-    bars.settle(lift, bars.arrived(t, 0.42), 22)
+    bars.settle(tag, sprung(t, 0.16, 0.18, 0.6), 8)
+    bars.settle(lift, sprung(t, 0.38, 0.18, 0.6), 22)
     loop(Math.max(0, t - 0.52))
     flash(t)
   }
