@@ -192,6 +192,8 @@ export function staff(parts: Reading): Moment {
     block(board, x, y, w, Math.min(base, pool.bottom))
     board.style.fill = `color-mix(in srgb, ${frame.PAPER} ${fx(100 * f)}%, ${fills[0]})`
     board.style.strokeOpacity = opacityOf(f)
+    // The slide's own board comes in beneath, so this one's paper clears off the numerals on it.
+    board.style.fillOpacity = opacityOf(1 - frame.move(ms, 1700, 2250))
     for (const { at, rung, tick } of marks) {
       /* The marks ride the board's top, over its arc. */
       const line = y + bed - top + 7 - SCENE.cm * 10 * rung

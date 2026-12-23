@@ -220,6 +220,24 @@ describe('what a 2.0 transition draws on its veil', () => {
     ]).toStrictEqual([['1', '2', '3', '4'], true])
   })
 
+  test('paints the casebook inset over slide 9’s shore and lands each miss under the count', () => {
+    const { frame, incoming, outgoing } = stacked(9)
+    const draw = GAPS[8]!.draw(veilIn(frame))
+    draw(LAST, incoming, outgoing)
+    const veil = frame.querySelector('.tk-veil')!
+    const shore = veil.querySelector('.tk-tg-shore')!
+    const marks = [...veil.querySelectorAll('circle[cx="18"]')].map(badge =>
+      badge
+        .parentElement!.getAttribute('transform')!
+        .match(/[\d.]+/gu)!
+        .map(Number)
+    )
+    expect(shore.compareDocumentPosition(veil.querySelector('.plate')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(marks).toStrictEqual(
+      [119.5, 179.5, 239.5, 299.5].map(x => [expect.closeTo(x, 0), expect.closeTo(550, 0), expect.closeTo(1, 2)])
+    )
+  })
+
   test('sets the ledger’s dividers a cell apart and leaves the next slide unmoved', () => {
     const { frame, incoming, outgoing } = stacked(10)
     const veil = veilIn(frame)
