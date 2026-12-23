@@ -60,6 +60,15 @@ function lift(part: SVGElement, seconds: number): void {
 }
 
 /**
+ * A mark settled `p` of the way down into place, fading in over the whole of
+ * its way.
+ */
+function settle(part: SVGElement, p: number): void {
+  alpha(part, p)
+  part.setAttribute('transform', `translate(0 ${fx(10 * (1 - p))})`)
+}
+
+/**
  * The width a run of words takes, measured once the faces load.
  */
 function widthOf(text: SVGTextElement): number {
@@ -80,10 +89,10 @@ function days(sc: Scene, parent: Element) {
   const of = sc.text(80, 470, '21 days', 'tk-fig-s tk-is-toronto tk-halo', {}, group)
   const again = sc.text(80, 508, 'THEN THE TRACKS REPEAT', 'tk-label tk-is-ink tk-halo', {}, group)
   return (now: number, day: number): void => {
-    rise(label, run(now, SAID.swot, 0.6), 10)
-    rise(count, run(now, SAID.swot + 0.08, 0.6), 10)
-    rise(of, run(now, SAID.twentyOne - 0.2, 0.6), 10)
-    rise(again, run(now, SAID.twentyOne - 0.1, 0.6), 10)
+    settle(label, run(now, SAID.swot, 0.6))
+    settle(count, run(now, SAID.swot + 0.08, 0.6))
+    settle(of, run(now, SAID.twentyOne - 0.2, 0.6))
+    settle(again, run(now, SAID.twentyOne - 0.1, 0.6))
     count.textContent = String(Math.min(21, Math.floor(day)))
     show(group, 1 - run(now, SAID.swaths - 0.1, 0.45))
   }

@@ -6,10 +6,10 @@ import { compile, optimize } from '@tailwindcss/node'
 import { type SelectorComponent, transform } from 'lightningcss'
 import { describe, expect, onTestFinished } from 'vitest'
 
-import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
-import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
-import { after } from '../../../../common/harness/mounting.ts'
-import { staged, staging, test } from '../../../../common/presentations/stage.ts'
+import { SLIDES } from '../../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
+import { Scene } from '../../../../../../../docs/classroom/presentations/beats/scene.ts'
+import { after } from '../../../../../common/harness/mounting.ts'
+import { staged, staging, test } from '../../../../../common/presentations/stage.ts'
 
 /**
  * The talk classes one selector calls for: those its ancestor compounds scope it
@@ -29,7 +29,7 @@ interface Use {
   name: string
 }
 
-const STYLES = join(import.meta.dirname, '../../../../../../docs/classroom/presentations/styles')
+const STYLES = join(import.meta.dirname, '../../../../../../../docs/classroom/presentations/styles')
 const SHEET = join(STYLES, '2.0/stage/stage.css')
 
 /**

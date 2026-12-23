@@ -3,7 +3,7 @@
  * at, so a seek into a beat draws what playing through it draws: the eases, the
  * ways a mark comes in, and the tapered arrow the slide dimensions with.
  */
-import { clamp, node } from '@tidemark/kit/drawing'
+import { clamp, lerp, node } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import { fx } from './motion.ts'
@@ -14,6 +14,25 @@ import { glide, inOut } from './opening-motion.ts'
  * and the second the take ends.
  */
 export const TAKE = { ride: 47.92, starts: [0, 15.45, 24.1, 40.28], total: 46.66 }
+
+/**
+ * The second of the recording each beat's words begin and the last one ends,
+ * counted from the slide's first word.
+ */
+const SPOKEN = [0, 14.93, 23.32, 39.01, 45.19]
+
+/**
+ * The second of speech at `t` seconds of the take, by which the sea and every
+ * other idle motion run.
+ */
+export function spoken(t: number): number {
+  const takes = [...TAKE.starts, TAKE.total]
+  const beat = Math.max(
+    0,
+    TAKE.starts.findLastIndex(start => start <= t)
+  )
+  return lerp(SPOKEN[beat]!, SPOKEN[beat + 1]!, (t - takes[beat]!) / (takes[beat + 1]! - takes[beat]!))
+}
 
 /**
  * The second each spoken word's motion begins, a tenth ahead of the word.

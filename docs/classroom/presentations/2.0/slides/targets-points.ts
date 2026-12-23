@@ -56,7 +56,7 @@ export function points(sc: Scene, parent: Element, sites: ReadonlyMap<Target, re
         const j = ORDER.indexOf(one.target)
         const enter = SAID.seventeen + 0.15 + j * 0.07
         const out = SAID.off + 0.2 + Math.abs(one.target.off) * 0.04
-        rise(one.drop, run(now, enter, 0.76, EASE.spring), -46)
+        rise(one.drop, sc.carried(run(now, enter, 0.76, EASE.spring)), -46)
         const spot = SPOTS[one.target.name]
         const rung = spot !== undefined && now >= spot + 0.1 ? spot + 0.1 : enter + 0.26
         ping(one.rip, now - rung, 7.2, 28.8, 0.9)

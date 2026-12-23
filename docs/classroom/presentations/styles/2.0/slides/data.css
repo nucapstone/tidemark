@@ -33,11 +33,21 @@
     vector-effect : non-scaling-stroke;
   }
 
+  & .tk-dt-night { stop-color: light-dark(transparent, var(--tm-dark)); }
+
   & .tk-dt-land {
-    fill            : light-dark(color-mix(in oklab, var(--tm-toronto-pale) 22%, var(--tm-ground-lift)), color-mix(in srgb, var(--tk-toronto) 22%, var(--tm-dark-lift)));
-    stroke          : color-mix(in srgb, light-dark(var(--tm-cashmere-ink), var(--tm-cashmere)) 65%, transparent);
+    fill            : light-dark(color-mix(in oklab, var(--tm-toronto-pale) 22%, var(--tm-ground-lift)), color-mix(in srgb, color-mix(in srgb, var(--tk-toronto) 23%, var(--tm-dark)) 63%, transparent));
+    stroke          : color-mix(in srgb, light-dark(var(--tm-cashmere-ink), var(--tm-cashmere)) 40%, transparent);
     stroke-linejoin : round;
     stroke-width    : 1;
+    vector-effect   : non-scaling-stroke;
+  }
+
+  & .tk-dt-maine {
+    fill            : none;
+    stroke          : light-dark(var(--tm-cashmere-ink), var(--tm-cashmere));
+    stroke-linejoin : round;
+    stroke-width    : 1.1;
     vector-effect   : non-scaling-stroke;
   }
 

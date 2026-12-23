@@ -3,10 +3,16 @@ import { describe, expect } from 'vitest'
 import { SLIDES } from '../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { opened, test } from '../common/browser/fixtures.ts'
-import { playhead } from '../common/browser/talk.ts'
+import { playhead, stageRecording } from '../common/browser/talk.ts'
 
+const AVAILABLE = stageRecording()
 const PAGE = '/background/talk'
 const SLIDE = 'figure .tk-layer:not([aria-hidden]) svg.tk-slide'
+if (!AVAILABLE) {
+  console.warn(
+    `${process.env.GITHUB_ACTIONS ? '::warning title=Talk text untested::' : ''}Skipping the talk’s text overlap checks. Set TIDEMARK_TALK_MASTER to the pinned master.`
+  )
+}
 
 /**
  * Every beat of every slide, each with the second on the recording just before
@@ -41,7 +47,7 @@ function collisions(selector: string): string[] {
   )
 }
 
-describe('the talk’s slides', () => {
+describe.skipIf(!AVAILABLE)('the talk’s slides', () => {
   test.for(BEATS)('sets no text of slide $slide over another at beat $beat', async ({ at, beat, slide }, { page }) => {
     await opened(page, `${PAGE}#t=${at}`, 1440)
     await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(Number(at), 1)

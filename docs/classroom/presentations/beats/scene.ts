@@ -6,13 +6,8 @@ import { type Live, clamp, cubicOut, node } from '@tidemark/kit/drawing'
 
 import * as schemas from '../stage/schemas.ts'
 import { uid } from '../stage/svg.ts'
+import { type Arrival, ARRIVALS } from './arrivals.ts'
 import * as loop from './loop.ts'
-
-/**
- * How a part comes in on its beat: fading, rising, growing, drawing along its
- * length, or sliding out from beneath the slide's first card.
- */
-export type Arrival = keyof typeof ARRIVALS
 
 /**
  * A slide may carry a page number and follow a recording. Its playhead
@@ -47,18 +42,6 @@ interface Tick {
 }
 
 /**
- * The class each way of coming in on a beat takes, written out whole so the
- * sheet builds each one.
- */
-const ARRIVALS = {
-  draw: 'tk-bt-draw',
-  fade: 'tk-bt-fade',
-  grow: 'tk-bt-grow',
-  rise: 'tk-bt-rise',
-  unstack: 'tk-bt-unstack'
-} as const
-
-/**
  * A slide drawn on the stage, stepping through its beats.
  */
 export class Scene implements loop.Framed {
@@ -66,6 +49,11 @@ export class Scene implements loop.Framed {
    * The beat the scene stands at, below zero before its first.
    */
   beat = -1
+  /**
+   * Whether a transition has set its carried parts down on the slide, which
+   * then stand whole whatever the slide's clock reads.
+   */
+  landed = false
   /**
    * The time of the frame the scene last drew.
    */
@@ -128,6 +116,14 @@ export class Scene implements loop.Framed {
     if (arrival === 'draw') part.setAttribute('pathLength', '1')
     part.dataset.at = String(beat)
     return part
+  }
+
+  /**
+   * How far a carried part's entrance has come: `p`, or all of it once the
+   * part has landed.
+   */
+  carried(p: number): number {
+    return this.landed ? 1 : p
   }
 
   /**

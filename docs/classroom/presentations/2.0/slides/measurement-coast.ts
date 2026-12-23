@@ -21,7 +21,7 @@ export const ISLAND = 'M220 -420C280 -470 380 -450 400 -390C420 -330 330 -300 27
  * The sea's crests, thin and thick, and the flecks on it, drawn into `slide`.
  */
 export function waves(sc: Scene, slide: Element): void {
-  const random = seeded(17)
+  const random = seeded(745_143)
   let thin = ''
   let thick = ''
   for (let n = -26; n <= 26; n++) {

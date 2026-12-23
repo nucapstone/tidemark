@@ -153,6 +153,16 @@ describe('each 2.0 transition', () => {
     }
   )
 
+  test('flies the craft that rules the page as an open outline at the stage’s weight', () => {
+    const { frame, incoming, outgoing } = stacked(4)
+    const veil = veilIn(frame)
+    GAPS[3]!.draw(veil)(0.5, incoming, outgoing)
+    const parts = [...veil.querySelectorAll<SVGElement>('g.craft :is(path, rect)')]
+    expect(new Set(parts.map(({ style }) => `${style.fill} ${style.stroke} ${style.strokeWidth}`))).toStrictEqual(
+      new Set(['none var(--tm-ink) 2.2px'])
+    )
+  })
+
   test('lands the count on the casebook cover’s figure and hides the bands it carries', () => {
     const { frame, incoming, outgoing } = stacked(9)
     const veil = veilIn(frame)

@@ -10,7 +10,7 @@ import type { Scene } from '../../beats/scene.ts'
 import { opacityOf, ramp } from '../../stage/svg.ts'
 import * as map from './opening-map.ts'
 import { glide, inOut, since } from './opening-motion.ts'
-import { SAID } from './opening-said.ts'
+import { SAID, heard } from './opening-said.ts'
 
 /**
  * The wipe that uncovers the coast: its direction in degrees, its soft edge,
@@ -125,12 +125,14 @@ export function coast(sc: Scene, clip: string, fade: string): (ms: number) => vo
   const travel = Math.max(...reaches) - start
 
   return ms => {
-    const share = since(ms, SAID.tidemark * 1000 + 300, WIPE.length)
+    const run = heard(ms)
+    const spoken = heard(SAID.tidemark * 1000)
+    const share = since(run, spoken + 300, WIPE.length)
     const along = start + travel * inOut(share, 1.6)
     curtain.style.display = share < 1 ? '' : 'none'
     curtain.setAttribute('transform', `translate(${ux * along} ${uy * along}) rotate(${WIPE.angle})`)
-    const low = SAID.tidemark * 1000 + 900
-    const level = ms < low ? 0 : (1 - Math.cos((2 * Math.PI * (ms - low)) / map.TIDE)) / 2
-    fringe.setAttribute('opacity', opacityOf((0.35 + 0.65 * level) * glide(since(ms, low, 1500))))
+    const low = spoken + 900
+    const level = run < low ? 0 : (1 - Math.cos((2 * Math.PI * (run - low)) / map.TIDE)) / 2
+    fringe.setAttribute('opacity', opacityOf((0.35 + 0.65 * level) * glide(since(run, low, 1500))))
   }
 }

@@ -58,7 +58,7 @@ function flights(): Flight[] {
     {
       arc: -90,
       beat: 2,
-      delay: 2.432,
+      delay: 2.49,
       from: [cutaway.G.dim.h - 30 - cutaway.G.eq.x[0], measured],
       slot: 0
     }
@@ -185,7 +185,7 @@ function sensor(sc: Scene): void {
       }
     )
   }
-  drop(sc, group, 0, 7.08, 5.547)
+  drop(sc, group, 0, 7.2, 5.547)
 }
 
 /**

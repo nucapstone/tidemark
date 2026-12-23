@@ -4,6 +4,7 @@ import { describe, expect, onTestFinished, vi } from 'vitest'
 
 import { RECORDING } from '../../../../../../docs/classroom/presentations/2.0/slides/feedback-said.ts'
 import { FEEDBACK } from '../../../../../../docs/classroom/presentations/2.0/slides/feedback.ts'
+import { Pencil } from '../../../../../../docs/classroom/presentations/2.0/slides/pencil.ts'
 import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
 import { staging, test } from '../../../../common/presentations/stage.ts'
 
@@ -30,7 +31,8 @@ function setIn(advance: number): void {
     return span(this)
   })
   vi.spyOn(SVGGraphicsElement.prototype, 'getBBox').mockImplementation(function box(this: Element) {
-    return new DOMRect(Number(this.getAttribute('x') ?? 0), Number(this.getAttribute('y') ?? 0), span(this), 20)
+    const back = this.getAttribute('text-anchor') === 'end' ? span(this) : 0
+    return new DOMRect(Number(this.getAttribute('x') ?? 0) - back, Number(this.getAttribute('y') ?? 0), span(this), 20)
   })
 }
 
@@ -60,9 +62,11 @@ function drawnOnce(): { load: () => Promise<void>; scene: Scene } {
  * What the pencil made, each generated id taken as its name.
  */
 const marks = (scene: Scene): string[] =>
-  [...scene.svg.querySelectorAll('text.tk-hand, path.tk-uncover, path.tk-stroke')].map(part =>
-    part.outerHTML.replaceAll(/(tk[a-z]+)\d+/gu, '$1')
-  )
+  [
+    ...scene.svg.querySelectorAll(
+      'text.tk-hand, path.tk-uncover, path.tk-stroke, .tk-fb-chip, .tk-fb-chip-words, .tk-fb-swath-bar'
+    )
+  ].map(part => part.outerHTML.replaceAll(/(tk[a-z]+)\d+/gu, '$1'))
 
 /**
  * Whether each letter of each handwritten line is uncovered.
@@ -78,7 +82,41 @@ function inked(scene: Scene): boolean {
 }
 
 describe('the pencil on a slide drawn by one frame', () => {
-  test('keeps its words and strokes, laid out in the face that loads after the frame', async () => {
+  test('reads every letter’s box before it writes the line’s mask', () => {
+    staging()
+    setIn(FACE.loaded)
+    const { scene } = drawnOnce()
+    const written = new Pencil(scene).write(80, 100, 'read first')
+    const mask = scene.svg.querySelector(written.text.getAttribute('mask')!.slice('url('.length, -1))!
+    const calls: string[] = []
+    vi.spyOn(written.text, 'getExtentOfChar').mockImplementation(() => {
+      calls.push('read')
+      return new DOMRect(0, 0, FACE.loaded, 20)
+    })
+    for (const write of ['append', 'appendChild', 'replaceChildren'] as const) {
+      const real = mask[write].bind(mask) as (...nodes: Node[]) => void
+      vi.spyOn(mask, write).mockImplementation((...nodes: Node[]) => {
+        calls.push('write')
+        real(...nodes)
+        return nodes[0]!
+      })
+    }
+    written.fit()
+    expect(calls).toContain('write')
+    expect(calls.lastIndexOf('read')).toBeLessThan(calls.indexOf('write'))
+  })
+
+  test('measures each letter once where its face has loaded before the frame', async () => {
+    staging()
+    setIn(FACE.loaded)
+    const { load, scene } = drawnOnce()
+    await load()
+    const words = [...scene.svg.querySelectorAll('text.tk-hand')].map(line => line.textContent)
+    const letters = words.join('').replaceAll(' ', '').length
+    expect(vi.mocked(SVGTextElement.prototype.getExtentOfChar)).toHaveBeenCalledTimes(letters)
+  })
+
+  test('keeps its words, strokes, and chip, laid out in the face that loads after the frame', async () => {
     staging()
     setIn(FACE.loaded)
     const settled = drawnOnce()

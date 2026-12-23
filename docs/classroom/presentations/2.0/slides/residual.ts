@@ -1,7 +1,6 @@
 /**
- * Slide 7, from a pass to one residual: Maine's coast falls to Bar Harbor,
- * where one real pass's samples sweep in and the 5 km ring and the coast sort
- * them. Beside it a card on a tape holds the kept heights with their median
+ * Slide 7, from a pass to one residual: on Maine's coast at Bar Harbor, one
+ * real pass's samples sweep in and the 5 km ring and the coast sort them. Beside it a card on a tape holds the kept heights with their median
  * held against the mean, the datum chain the h hops down to the gauge's water
  * and the residual, and Bar Harbor's record of residuals with its offset and
  * spread.

@@ -3,7 +3,7 @@
  * the two ways a part arrives, inked by a pen or lifted into place.
  */
 import { opacityOf } from '../../stage/svg.ts'
-import { glide, since } from './opening-motion.ts'
+import { since } from './opening-motion.ts'
 
 /**
  * A part's drawing at `ms` milliseconds into the slide.
@@ -32,7 +32,7 @@ export function inked(path: SVGPathElement): (share: number) => void {
  * Fades `part` in while lifting it `dy` into place, from `from` milliseconds.
  */
 export function rise(part: SVGElement, ms: number, from: number, dy: number): void {
-  const share = glide(since(ms, from, 700))
+  const share = Math.sin((since(ms, from, 400) * Math.PI) / 2)
   part.style.opacity = opacityOf(share)
   part.setAttribute('transform', `translate(0 ${((1 - share) * dy).toFixed(1)})`)
 }

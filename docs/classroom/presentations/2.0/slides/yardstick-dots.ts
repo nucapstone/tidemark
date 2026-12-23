@@ -23,11 +23,12 @@ const STACKED = 3.2
  * dots of one in a fixed shuffle across the spread.
  */
 const LEAVES = DOTS.map(() => 0)
+let seed = 319
 for (const anchor of ANCHORS) {
-  const own = DOTS.flatMap((dot, k) => (dot.anchor === anchor ? [k] : []))
-  own
-    .toSorted((a, b) => ((Math.sin(a * 12.9898) * 43758.5453) % 1) - ((Math.sin(b * 12.9898) * 43758.5453) % 1))
-    .forEach((k, rank) => {
+  DOTS.flatMap((dot, k) => (dot.anchor === anchor ? [k] : []))
+    .map(k => [k, (seed = (seed * 16_807) % 2_147_483_647)] as const)
+    .toSorted((a, b) => a[1] - b[1])
+    .forEach(([k], rank, own) => {
       LEAVES[k] = LAUNCH + anchor.index * 0.38 + (rank / own.length) * SPREAD
     })
 }

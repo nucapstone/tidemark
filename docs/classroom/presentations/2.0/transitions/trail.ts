@@ -7,10 +7,14 @@ import { ACTIVE } from '../../stage/gauges.ts'
 import * as svg from '../../stage/svg.ts'
 import { copyOf } from '../../transition/look.ts'
 import { away, type Reading } from '../../transition/take.ts'
-import { rest } from '../slides/motion.ts'
+import { fx, rest } from '../slides/motion.ts'
 import { LENS } from '../slides/residual-lens.ts'
 import * as frame from './frame.ts'
 
+/**
+ * How long the take runs, after which slide 7 stands on its own ground.
+ */
+const END = 2200
 /**
  * Where the camera over slide 6 looks, in the slide's units, at each share of
  * its way to Bar Harbor, where it ends.
@@ -18,7 +22,7 @@ import * as frame from './frame.ts'
 const LOOKS = [
   [0, 488, 456],
   [0.392, 573, 496],
-  [0.695, 779, 475]
+  [0.695, 756, 489]
 ] as const
 const STEPS = [136, 406, 646, 882, 1126, 1626]
 
@@ -40,7 +44,8 @@ function look(end: Point, u: number): Point {
 /**
  * The slide draws gauges in catalog order. Rings mark them west to east as the
  * camera closes on the Bar Harbor anchor in the middle of the lens, while the
- * slide's head stays where it stands and fades.
+ * slide's head stays where it stands and fades. Slide 7 lies over slide 6 with
+ * its ground clear, its map following the same camera down to its own place.
  */
 export function trail({ from, layer, outgoing }: Reading): frame.Moment {
   const dots = [...from.querySelectorAll('.tk-dt-dot')].slice(0, ACTIVE.length)
@@ -60,11 +65,17 @@ export function trail({ from, layer, outgoing }: Reading): frame.Moment {
     from.querySelector<SVGTextElement>('text.tk-end.tk-halo')!
   ].map(part => ({ copy: copyOf(part, from, layer), part }))
   return (ms, next, last) => {
-    const u = rest(clamp((ms - 44) / 1936))
+    const u = rest(clamp((ms - 44) / 1956))
     const zoom = 7 ** (u ** 1.6)
     const [x, y] = look([cx, cy], u)
     const dx = lerp(x, LENS.cx, u) - x * zoom
     const dy = lerp(y, LENS.cy, u) - y * zoom
+    const lands = ms >= END
+    const placed = `translate(${fx(dx + cx * zoom)} ${fx(dy + cy * zoom)}) scale(${(zoom / 7).toFixed(4)})`
+    next
+      .querySelector('[data-map]')
+      ?.setAttribute('transform', lands ? '' : `${placed} translate(${-LENS.cx} ${-LENS.cy})`)
+    next.style.background = lands ? '' : 'transparent'
     last.style.transformOrigin = '0 0'
     last.style.transform = `translate(${svg.across(dx)}, ${svg.down(dy)}) scale(${zoom})`
     last.style.opacity = svg.opacityOf(1 - frame.move(ms, 1000, 2100))

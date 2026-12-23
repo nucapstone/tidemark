@@ -61,6 +61,7 @@ describe('a fact card', () => {
             const fact = card.querySelector('.tm-talk-fact')!.getBoundingClientRect()
             const pop = card.querySelector('.tm-talk-pop')!
             const sheet = pop.querySelector('.tm-talk-popsheet')!.getBoundingClientRect()
+            const play = pop.querySelector('.tm-talk-popplay')!.getBoundingClientRect()
             const open = pop.getBoundingClientRect()
             return {
               clear: open.top >= fact.bottom - 0.5 || open.bottom <= fact.top + 0.5,
@@ -71,11 +72,12 @@ describe('a fact card', () => {
                   box.left >= column.left - 0.5 &&
                   box.right <= column.right + 0.5
               ),
-              shown: getComputedStyle(pop).visibility
+              shown: getComputedStyle(pop).visibility,
+              whole: play.top >= sheet.top && play.bottom <= sheet.bottom
             }
           })
         )
-        .toEqual({ clear: true, inside: true, shown: 'visible' })
+        .toEqual({ clear: true, inside: true, shown: 'visible', whole: true })
     }
   })
 

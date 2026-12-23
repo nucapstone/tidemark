@@ -21,6 +21,13 @@ describe('the closing chart', () => {
     ]).toEqual([6, false, 0])
   })
 
+  test('holds the line the move from slide 12 ends on, barely faded, at its first frame', () => {
+    staging()
+    const scene = staged(CLOSING, framed())
+    scene.go(0, false, 0)
+    expect(scene.svg.querySelector('[data-mark=trace]')!.getAttribute('opacity')).toBe('0.99')
+  })
+
   test('traces a shore thinned far enough to redraw and little enough to keep the islets', () => {
     const svg = charted().closest('svg')!
     const shore = svg.querySelector('defs path')!.getAttribute('d')!
