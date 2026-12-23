@@ -37,7 +37,8 @@ function drawnOnce(): { load: () => Promise<void>; scene: Scene } {
   const faces = Promise.withResolvers<void>()
   const fonts = { load: () => faces.promise, ready: Promise.resolve() }
   Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
-  const host = document.body.appendChild(document.createElement('div'))
+  const host = document.createElement('div')
+  document.body.append(host)
   const scene = new Scene(host, FEEDBACK, { elapsed: (seconds, beat) => seconds - RECORDING.starts[beat]! })
   onTestFinished(() => scene.dispose())
   scene.go(scene.last, true, RECORDING.total * 1000)
