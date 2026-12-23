@@ -4,7 +4,7 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import { stroke } from './casebook-icons.ts'
-import { glide, quadInOut, sprung } from './eased.ts'
+import { glide, quadInOut, sprung, through } from './eased.ts'
 import * as move from './motion.ts'
 import * as data from './next-data.ts'
 import { SAID } from './next-said.ts'
@@ -137,7 +137,7 @@ export function offset(sc: Scene) {
     move.alpha(parts, now >= parted ? 1 : 0)
     move.alpha(whole, now >= parted ? 0 : 1)
     const lift = 20 * sprung(now, parted, 0.38, 0.9)
-    move.place(upper, 0, -lift - move.keyed([0, 20, 10], split))
+    move.place(upper, 0, -lift - through(now, SAID.split, 1, [0, 20, 10], EASE.spring))
     move.alpha(check, pulse(now, SAID.compare, 1.3))
   }
 }

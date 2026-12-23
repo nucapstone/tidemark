@@ -7,7 +7,7 @@ import { lerp } from '@tidemark/kit/drawing'
 import type { Scene } from '../../beats/scene.ts'
 import { BOX } from '../../stage/schemas.ts'
 import { stroke } from './casebook-icons.ts'
-import { glide, quadInOut, sprung } from './eased.ts'
+import { glide, quadInOut, quadOut, sprung, through } from './eased.ts'
 import * as move from './motion.ts'
 import * as bars from './next-bars.ts'
 import * as data from './next-data.ts'
@@ -75,6 +75,17 @@ function columns(sc: Scene) {
 }
 
 /**
+ * A ring widening from a gauge's foot, its stroke growing with it, as it
+ * flashes, holds, and fades.
+ */
+function wave(ring: SVGElement, now: number, start: number): void {
+  const grown = lerp(1, 2.4, quadOut((now - start) / 1.3))
+  ring.setAttribute('r', move.fx(11 * grown))
+  ring.setAttribute('stroke-width', (2.5 * grown).toFixed(2))
+  ring.setAttribute('opacity', through(now, start, 1.3, [0, 1, 0.6, 0], quadOut).toFixed(2))
+}
+
+/**
  * The survey portion of each bar rises as the two sources part.
  */
 function gauges(sc: Scene) {
@@ -104,13 +115,12 @@ function gauges(sc: Scene) {
       const named = bars.arrived(now, SAID.any + 0.7)
       bars.settle(label, named + fade, 10)
       move.alpha(label, named - fade)
-      bars.settle(title, bars.arrived(now, SECOND + 0.8), 10)
+      bars.settle(title, bars.arrived(now, SECOND + 0.75), 10)
       row.forEach((bar, i) => {
-        const start = bar === port ? SAID.any + 0.3 : SECOND + 0.2 + i * 0.036
+        const start = bar === port ? SAID.any + 0.3 : SECOND + 0.15 + i * 0.036
         const lift =
-          3 * run(now, SAID.unknown - 0.2 + i * 0.02, 0.6) +
-          5 * run(now, SAID.split + 0.1 + i * 0.018, 0.7, EASE.spring)
-        move.scaled(bar.group, 1, sprung(now, start, 0.18, 0.6), bar.cx, BASE)
+          3 * run(now, SAID.unknown - 0.2 + i * 0.02, 0.6) + 5 * sprung(now, SAID.split + 0.1 + i * 0.018, 0.3, 0.7)
+        move.scaled(bar.group, 1, sprung(now, start, 0.3, 0.7), bar.cx, BASE)
         move.alpha(bar.group, bars.arrived(now, start))
         move.place(bar.high, 0, -lift)
         move.alpha(bar.check, bars.pulse(now, SAID.compare + 0.2 + i * 0.036, 0.9))
@@ -118,7 +128,7 @@ function gauges(sc: Scene) {
       fixed.forEach(({ cap, cx }, i) => {
         move.popped(cap!, run(now, SAID.agency - 0.2 + i * 0.09, 0.7, EASE.spring), 0.2, cx, BASE + 9)
       })
-      for (const { ring, start } of rings) move.ping(ring, now - start, 11, 26.4, 1.3)
+      for (const { ring, start } of rings) wave(ring, now, start)
     }
   }
 }
