@@ -4,9 +4,9 @@
  */
 import { geoPath } from 'd3-geo'
 
-import { SETTLING } from '../../../../.vitepress/lib/shared/front/cycle/schemas.ts'
-import { COASTLINE, SHORE, thinning } from '../../../../.vitepress/lib/shared/gauges/map/coast.ts'
+import { COASTLINE } from '../../../../.vitepress/lib/shared/gauges/map/coast.ts'
 import type { Scene } from '../../beats/scene.ts'
+import { recordedShore } from '../../stage/coast.ts'
 import { opacityOf, ramp } from '../../stage/svg.ts'
 import * as map from './opening-map.ts'
 import { glide, inOut, since } from './opening-motion.ts'
@@ -120,8 +120,7 @@ export function bounds(sc: Scene): { clip: string; fade: string } {
  */
 export function coast(sc: Scene, clip: string, fade: string): (ms: number) => void {
   const id = sc.id('shore')
-  const thin = thinning(SETTLING.plate.thin)
-  const d = geoPath({ stream: out => map.projection.stream(thin.stream(out)) }).digits(1)(SHORE)!
+  const d = geoPath(map.projection).digits(1)(recordedShore)!
   sc.el('path', { d, id }, sc.defs)
   const lines = bundled(d).map((part, k) => {
     const line = sc.id(`shore-${k}`)

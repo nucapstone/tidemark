@@ -108,7 +108,7 @@ function fade(sc: Scene, ch: site.Plated, land: Element): void {
  * landing from `from` to `to`.
  */
 export function map(sc: Scene, from: number, to: number) {
-  const ch = site.plate(sc, BOX, 0, undefined, { land: 'tk-dt-shore', bare: true, shown: DRAWN })
+  const ch = site.recorded.plate(sc, BOX, 0, undefined, { land: 'tk-dt-shore', bare: true, shown: DRAWN })
   const land = ch.world.querySelector('.tk-dt-shore')!
   fade(sc, ch, land)
   const shade = shadeOf(sc, ch)

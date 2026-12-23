@@ -5,17 +5,13 @@
  */
 import { type Point, clamp, cubicInOut, lerp, sineInOut } from '@tidemark/kit/drawing'
 
-import { Plate } from '../../../../.vitepress/lib/shared/front/cycle/plate.ts'
+import type { Plate } from '../../../../.vitepress/lib/shared/front/cycle/plate.ts'
 import { SETTLING } from '../../../../.vitepress/lib/shared/front/cycle/schemas.ts'
+import { Charted } from '../../stage/coast.ts'
 import { GAUGES } from '../../stage/gauges.ts'
 import { quadInOut } from './eased.ts'
 import { fx } from './motion.ts'
 
-/**
- * How far past the map plate's sides the coast the fall carries runs, in stage
- * units.
- */
-const REACH = 260
 /**
  * The stage frame Maine's coast is inked in, west, south, and north of which the
  * shore is a cut through the land rather than a coast.
@@ -23,12 +19,11 @@ const REACH = 260
 const INKED = { bottom: 810.6, left: 472, top: 93 } as const
 
 /**
- * The shore of the map's plate, `height` by `width`, cut `REACH` past its
- * sides, farther than the map's own, since the falling globe draws the coast
- * east of the map in toward Maine.
+ * The shore of the map's plate, `height` by `width`, every ring of it whole,
+ * since the falling globe draws the coast east of the map in toward Maine.
  */
 export const widened = ({ height, width }: Plate): string =>
-  new Plate(GAUGES, { ...SETTLING.plate, height, pad: 0, reach: REACH, width }).shore
+  new Charted(GAUGES, { ...SETTLING.plate, height, pad: 0, width }).shore
 
 /**
  * Sets the stroke of the `ring` round Maine `p` of the way through the fall, at

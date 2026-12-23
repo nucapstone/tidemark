@@ -91,7 +91,7 @@ export function leveling(sc: Scene, parent: Element) {
 export function pinned(sc: Scene, parent: Element, r: Row, at: number) {
   const tile = { height: 112, rx: 8, width: 192, x: map - 8, y: r.mid - 58 }
   const top = r.mid - 52
-  const fit = site.fitOf([map, top, 176, 100], VIEW, 0)
+  const fit = site.recorded.fitOf([map, top, 176, 100], VIEW, 0)
   const group = sc.g({}, parent)
   const clip = sc.el('clipPath', { id: sc.id('loc-' + r.key) }, sc.defs)
   sc.el('rect', tile, clip)

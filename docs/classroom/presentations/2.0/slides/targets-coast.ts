@@ -5,7 +5,7 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import type { Located } from '../../stage/gauges.ts'
-import { fitOf } from '../../stage/site.ts'
+import { recorded } from '../../stage/site.ts'
 import { alpha, fx, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 import { glide, swell } from './targets-motion.ts'
@@ -104,7 +104,7 @@ function shore(sc: Scene) {
  * stage point it draws a place at.
  */
 export function framed() {
-  const fit = fitOf([...PLATE])
+  const fit = recorded.fitOf([...PLATE])
   const west = fit.at(FRAME.at)
   const east = fit.at({ latitude: FRAME.at.latitude, longitude: FRAME.at.longitude + 1 })
   const scale = FRAME.degree / (east[0] - west[0])

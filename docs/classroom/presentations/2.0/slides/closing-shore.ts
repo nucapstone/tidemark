@@ -4,10 +4,9 @@
  */
 import { type Point, distance, lerp } from '@tidemark/kit/drawing'
 
-import { Plate } from '../../../../.vitepress/lib/shared/front/cycle/plate.ts'
 import { SETTLING } from '../../../../.vitepress/lib/shared/front/cycle/schemas.ts'
-import { SHORE } from '../../../../.vitepress/lib/shared/gauges/map/coast.ts'
 import type { Scene } from '../../beats/scene.ts'
+import { Charted } from '../../stage/coast.ts'
 import { H, W } from '../../stage/schemas.ts'
 import * as geometry from '../../transition/geometry.ts'
 import { contours } from './closing-iso.ts'
@@ -24,9 +23,7 @@ export function chart(sc: Scene) {
     { latitude: 44, longitude: -71.1 },
     { latitude: 44, longitude: -66.5 }
   ]
-  const fit = new Plate(view, { ...SETTLING.plate, height: H, pad: 0, reach: 250, width: W })
-  // Stroked whole on every frame of the swell, so thinned to what the 1.2 line shows.
-  const d = fit.traced(SHORE, 2.5)
+  const d = new Charted(view, { ...SETTLING.plate, height: H, pad: 0, reach: 250, width: W }).shore
   const path = sc.el('path', { d, id: sc.id('shore') }, sc.defs)
   return { d, offshore: contours(d, LATTICE), shore: `#${path.id}` }
 }

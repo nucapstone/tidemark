@@ -11,6 +11,7 @@ import { Plate } from '../../../.vitepress/lib/shared/front/cycle/plate.ts'
 import { type Fitting, SETTLING } from '../../../.vitepress/lib/shared/front/cycle/schemas.ts'
 import { FILTER } from '../../../.vitepress/lib/shared/schedule/network.ts'
 import * as schedule from '../../../.vitepress/lib/shared/schedule/schedule.ts'
+import { Charted } from './coast.ts'
 import { GAUGES, type Located } from './gauges.ts'
 import { bearing, pointed, share } from './svg.ts'
 
@@ -75,75 +76,23 @@ export const SWATH_OF: ReadonlyMap<number, readonly (readonly Point[])[]> = new 
 )
 
 /**
- * Where a gauge falls along a pass, from zero where the satellite comes in to
- * one where it leaves.
+ * The site's plate and passes, drawn with the site's own coast.
  */
-export const along = (ch: Plated, number: number, gauge: Located): number =>
-  share(ch.local(gauge), ...endsOf(ch, number))
+export const { fitOf, plate } = platesOf(Plate)
+/**
+ * `fitOf` and `plate` drawing the recorded talk's coast.
+ */
+export const recorded = platesOf(Charted)
 
 /**
- * SWOT as the site draws it, its boom across the track, `scale` of the site's
- * size.
+ * The sea, the land laid over whatever is drawn under it so swaths show on water
+ * alone, the land's wash and the shore's pen line, and a top for marks in the
+ * stage's own units, all on the plate `fit` inside `box` on the stage. A
+ * `penned` plate draws the board's map instead.
  */
-export function craft(parent: Element, scale = 1): SVGGElement {
-  const group = node('g', { class: 'craft' }, parent)
-  inserted(swot([0, 0]), node('g', { transform: `scale(${scale})` }, group))
-  return group
-}
-
-/**
- * A pass's ground track on a plate as its two ends, in the plate's own units,
- * where the satellite comes in and where it leaves.
- */
-export function endsOf(ch: Plated, number: number): [Point, Point] {
-  const { track } = schedule.PASSES.get(number)!
-  return [ch.degrees(track[0]!), ch.degrees(track.at(-1)!)]
-}
-
-/**
- * The site's plate fitted to the places `view` frames, `pad` inside a box the
- * size of `box`.
- */
-export const fitOf = (box: Box, view: readonly Located[] = GAUGES, pad = 26): Plate =>
-  new Plate(view, { ...SETTLING.plate, height: box[3], pad, width: box[2] } satisfies Fitting)
-
-/**
- * One pass's two half swaths on a plate, drawn through the site's steps filter
- * under the land.
- */
-export function halves(sc: Drawn, ch: Plated, number: number): SVGGElement {
-  const group = sc.g({ class: 'pass' }, ch.steps())
-  for (const outline of SWATH_OF.get(number)!)
-    node(
-      'path',
-      {
-        class: 'tr-half',
-        d: polygon(outline.map(ch.degrees))
-      },
-      group
-    )
-  return group
-}
-
-/**
- * How many of the plate's units a kilometer north of `place` spans there.
- */
-export function kilometer(fit: Plate, place: Located): number {
-  const north = fit.at({ latitude: place.latitude + 1 / 111.13, longitude: place.longitude })
-  return distance(fit.at(place), north)
-}
-
-/**
- * The coast on the site's plate fitted to every gauge, or to the places `view`
- * frames, `pad` inside `box` on the stage: the sea, the land laid over whatever is drawn under it so swaths
- * show on water alone, the land's wash and the shore's pen line, and a top for
- * marks in the stage's own units. A `penned` plate draws the board's map
- * instead.
- */
-export function plate(sc: Drawn, box: Box, pad: number, view: readonly Located[] = GAUGES, penned?: Penned): Plated {
+function laid(box: Box, fit: Plate, sc: Drawn, penned?: Penned): Plated {
   const [bx, by, bw, bh] = box
   const [sx, sy, sw, sh] = penned?.shown ?? box
-  const fit = fitOf(box, view, pad)
   const id = sc.id('p')
   const names = { clip: `${id}k`, edge: `${id}e`, fade: `${id}f`, shore: `${id}s` }
   const group = sc.g({ class: 'plate' })
@@ -180,6 +129,71 @@ export function plate(sc: Drawn, box: Box, pad: number, view: readonly Located[]
     under: under,
     world: world
   }
+}
+
+/**
+ * The stage's plates of the class `Shored`, which draws their coast: `fitOf`
+ * fits one to the places `view` frames, `pad` inside a box the size of `box`,
+ * and `plate` also lays it on the stage.
+ */
+function platesOf(Shored: typeof Plate) {
+  const fitted = (box: Box, view: readonly Located[] = GAUGES, pad = 26): Plate =>
+    new Shored(view, { ...SETTLING.plate, height: box[3], pad, width: box[2] } satisfies Fitting)
+  const lay = (sc: Drawn, box: Box, pad: number, view?: readonly Located[], penned?: Penned): Plated =>
+    laid(box, fitted(box, view, pad), sc, penned)
+  return { fitOf: fitted, plate: lay }
+}
+
+/**
+ * Where a gauge falls along a pass, from zero where the satellite comes in to
+ * one where it leaves.
+ */
+export const along = (ch: Plated, number: number, gauge: Located): number =>
+  share(ch.local(gauge), ...endsOf(ch, number))
+
+/**
+ * SWOT as the site draws it, its boom across the track, `scale` of the site's
+ * size.
+ */
+export function craft(parent: Element, scale = 1): SVGGElement {
+  const group = node('g', { class: 'craft' }, parent)
+  inserted(swot([0, 0]), node('g', { transform: `scale(${scale})` }, group))
+  return group
+}
+
+/**
+ * A pass's ground track on a plate as its two ends, in the plate's own units,
+ * where the satellite comes in and where it leaves.
+ */
+export function endsOf(ch: Plated, number: number): [Point, Point] {
+  const { track } = schedule.PASSES.get(number)!
+  return [ch.degrees(track[0]!), ch.degrees(track.at(-1)!)]
+}
+
+/**
+ * One pass's two half swaths on a plate, drawn through the site's steps filter
+ * under the land.
+ */
+export function halves(sc: Drawn, ch: Plated, number: number): SVGGElement {
+  const group = sc.g({ class: 'pass' }, ch.steps())
+  for (const outline of SWATH_OF.get(number)!)
+    node(
+      'path',
+      {
+        class: 'tr-half',
+        d: polygon(outline.map(ch.degrees))
+      },
+      group
+    )
+  return group
+}
+
+/**
+ * How many of the plate's units a kilometer north of `place` spans there.
+ */
+export function kilometer(fit: Plate, place: Located): number {
+  const north = fit.at({ latitude: place.latitude + 1 / 111.13, longitude: place.longitude })
+  return distance(fit.at(place), north)
 }
 
 /**

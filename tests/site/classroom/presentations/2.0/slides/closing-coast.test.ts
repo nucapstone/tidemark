@@ -28,9 +28,9 @@ describe('the closing chart', () => {
     expect(scene.svg.querySelector('[data-mark=trace]')!.getAttribute('opacity')).toBe('1.00')
   })
 
-  test('traces a shore thinned far enough to redraw and little enough to keep the islets', () => {
+  test('traces the recorded coast, every ring and point of it', () => {
     const svg = charted().closest('svg')!
     const shore = svg.querySelector('defs path')!.getAttribute('d')!
-    expect([shore.match(/M/gu)!.length > 200, shore.match(/[ML]/gu)!.length < 5000]).toEqual([true, true])
+    expect([shore.match(/M/gu)!.length, shore.match(/[ML]/gu)!.length]).toStrictEqual([287, 6486])
   })
 })

@@ -47,7 +47,7 @@ const NAME_AT: Record<string, readonly [number, number]> = {
  * `blur`, over the sea's wash.
  */
 export function feathered(sc: Scene, box: readonly [number, number, number, number], blur: number) {
-  const ch = site.plate(sc, [...box], 26)
+  const ch = site.recorded.plate(sc, [...box], 26)
   const id = sc.id('feather')
   const [x, y, width, height] = box
   ch.defs.insertAdjacentHTML(
@@ -64,7 +64,7 @@ export function feathered(sc: Scene, box: readonly [number, number, number, numb
  * frame feathered, and where a gauge stands on it.
  */
 function mainland(sc: Scene) {
-  const fit = site.fitOf([0, 0, FRAME.width, FRAME.height], CORNERS, 0)
+  const fit = site.recorded.fitOf([0, 0, FRAME.width, FRAME.height], CORNERS, 0)
   const id = sc.id('mainland')
   sc.defs.insertAdjacentHTML(
     'beforeend',
