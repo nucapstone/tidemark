@@ -77,7 +77,8 @@ export function surface(sc: Scene) {
 
 /**
  * The discs at `now`, each coming down from the one above, the pool rising
- * under them, and the gap drawn between the last datum and the water.
+ * under them, and the gap drawn between the last datum and the water. The
+ * second datum's name comes up 0.4 s after its stop, the others 0.1 s before.
  */
 export function paintSurface(part: ReturnType<typeof surface>, now: number, lift: number): void {
   const away = gone(now)
@@ -89,7 +90,7 @@ export function paintSurface(part: ReturnType<typeof surface>, now: number, lift
     const target = k < 3 ? 0 : k === 3 ? 0.4 : base
     group.setAttribute('opacity', (base + (target - base) * away).toFixed(2))
     group.setAttribute('transform', `translate(0 ${fx(((k ? row(k - 1) : lift) - row(k)) * (1 - came))})`)
-    sprungUp(name, now, STOPS[k]! - 0.1, 8)
+    sprungUp(name, now, STOPS[k]! + (k === 1 ? 0.4 : -0.1), 8)
   })
   popped(part.bench, sprung(now, STOPS[4] + 0.2, 0.3, 0.52), 0.2, LENS.cx + DISC.rx, row(4))
   const filled = run(now, SAID.gauges - 0.35, 0.9)

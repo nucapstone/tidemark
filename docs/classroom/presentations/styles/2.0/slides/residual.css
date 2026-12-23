@@ -63,7 +63,7 @@
     opacity : var(--o2, 1);
   }
 
-  & .tk-rs-cover { fill: color-mix(in srgb, var(--tm-page) 78%, transparent); }
+  & .tk-rs-cover { fill: var(--tm-page); }
 
   & .tk-rs-rim {
     fill             : none;
