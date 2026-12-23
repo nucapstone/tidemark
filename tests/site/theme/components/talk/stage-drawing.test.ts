@@ -88,6 +88,17 @@ const CARRIED = [
   }
 ]
 
+describe('the change into slide 3', () => {
+  test('grows the pier’s deck at the recording’s own time', () => {
+    const { host, seek } = player()
+    seek(RECORDING.slides[2]![0]! + 1.2, true)
+    const deck = host.querySelector('g[transform] > rect.tk-wood[width="280"]')!
+
+    // The original deck draws the beam at 182.9 of its 336 px 1200 ms in.
+    expect(deck.parentElement!.getAttribute('transform')).toMatch(/scale\(0\.544\d 0\.544\d\)$/u)
+  })
+})
+
 describe('the parts a transition lands', () => {
   test.for(CARRIED)('stand whole from its last frame: $name', ({ count, parts, rest, slide }) => {
     const { host, seek } = player()
