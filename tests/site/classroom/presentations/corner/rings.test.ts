@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, vi } from 'vitest'
 
-import { CANVAS, Printing } from '../../../../../docs/classroom/presentations/corner/rings.ts'
+import { CANVAS, Printing, type Voice } from '../../../../../docs/classroom/presentations/corner/rings.ts'
 import { holding, test } from '../../../common/harness/mounting.ts'
 import { voiced } from '../../../common/presentations/audio.ts'
 import { BLUE, canvases } from '../../../common/presentations/stage.ts'
@@ -165,5 +165,61 @@ describe('the waves on the portrait rim', () => {
     const reset = spoken(rings, canvas, [0.8, 0.8, 0.8])
     const again = spoken(rings, canvas, [0, 0.8, 0.8])
     expect([first, reset, again]).toStrictEqual([1, 0, 1])
+  })
+})
+
+/**
+ * A voice off a recording that says a syllable every quarter second.
+ */
+function recording(ready = true): Voice {
+  return {
+    bright: 0.5,
+    every: 1 / 60,
+    level: 0,
+    pitch: 0.5,
+    ready,
+    read(at = 0) {
+      this.level = at % 0.25 < 0.1 ? 0.7 : 0.1
+      this.bright = 0.2 + 0.4 * (at % 1)
+    }
+  }
+}
+
+/**
+ * The corners of the rings standing at the last of `seconds`, a frame drawn at
+ * each of them in turn.
+ */
+function printedAt(seconds: readonly number[], voice = recording()): number[][] {
+  const canvas = drawnOn()
+  const rings = printing()
+  rings.fit(canvas)
+  const line = vi.spyOn(canvas.getContext('2d')!, 'lineTo')
+  for (const second of seconds) {
+    line.mockClear()
+    rings.draw(canvas, 1000 * second, voice, { alpha: 1, size: 1 })
+  }
+  return line.mock.calls.map(call => call.map(value => Math.round(value * 1000)))
+}
+
+/** The moments of a recording played through to `end`, `rate` frames a second. */
+function played(end: number, rate: number): number[] {
+  return Array.from({ length: Math.round(end * rate) + 1 }, (_, frame) => (frame * end) / Math.round(end * rate))
+}
+
+describe('the rings of a recording', () => {
+  test.for([
+    { seconds: played(6, 25), title: 'played at 25 frames a second' },
+    { seconds: played(6, 144), title: 'played at 144 frames a second' },
+    { seconds: [6], title: 'opened on that moment' },
+    { seconds: [...played(9, 60), 6], title: 'sought back to' },
+    { seconds: [1, 6], title: 'jumped ahead to' }
+  ])('stand the same when $title as when played at 60', ({ seconds }) => {
+    const steady = printedAt(played(6, 60))
+    expect(steady.length).toBeGreaterThan(0)
+    expect(printedAt(seconds)).toStrictEqual(steady)
+  })
+
+  test('wait for the recording to be measured', () => {
+    expect(printedAt(played(2, 60), recording(false))).toStrictEqual([])
   })
 })

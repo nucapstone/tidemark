@@ -12,13 +12,11 @@ import { framed, staging, test } from '../../../common/presentations/stage.ts'
 describe('the talk page stage hook', () => {
   test('mounts the stage, tracks playback frames, handles seeks, and disposes on unmount', async () => {
     staging()
-    const sound = hearing()
+    hearing()
     const playing = ref(false)
     const stepped = ref(false)
     const shown = ref({ beat: 0, slide: 0 })
-    const player = Object.assign(document.createElement('audio'), {
-      captureStream: () => sound.stream as unknown as MediaStream
-    })
+    const player = document.createElement('audio')
     const audio = ref<HTMLAudioElement | undefined>(player)
     Object.defineProperty(player, 'currentTime', { value: 0, writable: true })
     const playback: Pick<Playback, 'playing' | 'stepped'> = {
