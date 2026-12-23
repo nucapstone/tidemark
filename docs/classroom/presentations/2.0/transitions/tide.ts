@@ -5,6 +5,7 @@
 import { clamp, lerp, node } from '@tidemark/kit/drawing'
 
 import { opacityOf } from '../../stage/svg.ts'
+import { copyOf } from '../../transition/look.ts'
 import { away, type Reading, unclipCorner } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
 import { SCENE } from '../slides/casebook-data.ts'
@@ -45,6 +46,32 @@ function block(part: SVGRectElement, left: number, top: number, width: number, b
  */
 function bump(ms: number, at: number, rise: number, fall: number): number {
   return ms < at ? frame.move(ms, at - rise, at) : 1 - frame.move(ms, at, at + fall)
+}
+
+/**
+ * The dashed edge of one of slide 9's bands, copied into `parent`: a painter
+ * that stretches it from the band's own box onto another, its stroke kept.
+ *
+ * Args:
+ *   band : The band and its box on the stage.
+ *   parent : The veil's group the copy is drawn in.
+ *   slide : The slide the band is on.
+ */
+function carried(
+  band   : { el: Element; h: number; w: number; x: number; y: number },
+  parent : Element,
+  slide  : SVGSVGElement
+): (x: number, y: number, width: number, height: number, shown: number) => void {
+  const edge = band.el.nextElementSibling as SVGPathElement
+  const holder = node('g', {}, parent)
+  copyOf(edge, slide, holder).firstElementChild!.setAttribute('vector-effect', 'non-scaling-stroke')
+  return (x, y, width, height, shown) => {
+    const [across, down] = [width / band.w, height / band.h]
+    const [east, south] = [x - band.x * across, y - band.y * down]
+    away(edge)
+    holder.setAttribute('transform', `matrix(${across.toFixed(5)} 0 0 ${down.toFixed(5)} ${fx(east)} ${fx(south)})`)
+    holder.style.opacity = opacityOf(shown)
+  }
 }
 
 /**
@@ -192,6 +219,7 @@ export function staff(parts: Reading): Moment {
   const made = node('g')
   const pour = sheet(made, casebook, fills[1]!)
   const board = node('rect', { stroke: frame.INK, 'stroke-width': 1.5 }, made)
+  const [upright, level] = [carried(up!, made, from), carried(across!, made, from)]
   const marks = MALLETS.map((at, i) => ({ at, rung: 3 * i + 1, tick: node('rect', { fill: frame.INK }, made) }))
   const inset = locator({ ...parts, layer: made })
   const yielding = handover([board, pour.body, ...marks.map(mark => mark.tick)], to)
@@ -213,6 +241,8 @@ export function staff(parts: Reading): Moment {
     away(across!.el)
     block(board, x, y, w, Math.min(base, pool.bottom))
     coat(board, f, fills[0]!, now)
+    upright(x, y, w, base - y, 1 - frame.move(now, 150, 650))
+    level(pool.west, pool.mean, pool.east - pool.west, pool.bottom - pool.mean, 1 - frame.move(now, 190, 550))
     for (const { at, rung, tick } of marks) {
       /* The marks ride the board's top, over its arc. */
       const line = y + bed - top + 7 - SCENE.cm * 10 * rung

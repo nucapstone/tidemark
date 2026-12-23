@@ -195,12 +195,12 @@ describe('what a 2.0 transition draws on its veil', () => {
     )
   })
 
-  test('lands the count on the casebook cover’s figure and hides the bands it carries', () => {
+  test('lands the count on the casebook cover’s figure and hides the bands and edges it carries', () => {
     const { frame, incoming, outgoing } = stacked(9)
     const veil = veilIn(frame)
     GAPS[8]!.draw(veil)(LAST, incoming, outgoing)
     const count = [...veil.querySelectorAll('text[text-anchor="middle"]')].find(text => text.textContent === '4')!
-    const bands = [...outgoing.querySelectorAll<SVGElement>('rect.tk-tg-band')]
+    const bands = [...outgoing.querySelectorAll<SVGElement>('rect.tk-tg-band, path.tk-tg-edge')]
     expect([
       count.getAttribute('x'),
       count.getAttribute('y'),
