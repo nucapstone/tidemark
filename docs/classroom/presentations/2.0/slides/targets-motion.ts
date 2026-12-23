@@ -66,8 +66,8 @@ export function ripple(part: SVGElement, seconds: number): void {
   const lit = q < 0.5 ? 1 - (1 - 2 * q) ** 2 : (2 - 2 * q) ** 2
   write(part, 'r', fx(9 * size))
   write(part, 'opacity', (0.8 * lit).toFixed(2))
-  const width = fx(2 * size)
-  if (Number.parseFloat(part.style.strokeWidth) !== Number(width)) part.style.strokeWidth = width
+  const width = `${Number(fx(2 * size))}px`
+  if (part.style.strokeWidth !== width) part.style.strokeWidth = width
 }
 
 /**
