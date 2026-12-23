@@ -1,12 +1,15 @@
 // @vitest-environment happy-dom
-import { describe, expect, onTestFinished } from 'vitest'
+import { describe, expect, onTestFinished, vi } from 'vitest'
 
 import recording from '../../../../../../docs/.vitepress/lib/shared/talk/recording/recording.json' with { type: 'json' }
+import * as grains from '../../../../../../docs/classroom/presentations/2.0/slides/residual-grain.ts'
 import { RECORDING, SAID } from '../../../../../../docs/classroom/presentations/2.0/slides/residual-said.ts'
 import { RESIDUAL } from '../../../../../../docs/classroom/presentations/2.0/slides/residual.ts'
 import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
 import { staging, test } from '../../../../common/presentations/stage.ts'
+
+vi.mock(import('../../../../../../docs/classroom/presentations/2.0/slides/residual-grain.ts'), { spy: true })
 
 /**
  * How long slide 7 holds after its voice ends.
@@ -58,6 +61,15 @@ function named(at: number): number {
  * How far `part` stands above its own place, from its `translate`.
  */
 const lifted = (part: Element): number => -Number(/ (-?[\d.]+)\)/u.exec(part.getAttribute('transform')!)![1])
+
+describe('slide 7 ahead of its showing', () => {
+  test('starts the take’s raster as well as its own', () => {
+    vi.mocked(grains.washAhead).mockImplementation(() => {})
+    vi.mocked(grains.rasterAhead).mockResolvedValue('blob:specks')
+    void RESIDUAL.ahead!()
+    expect(grains.washAhead).toHaveBeenCalledOnce()
+  })
+})
 
 describe('slide 7 beside the talk’s video', () => {
   test.each([
