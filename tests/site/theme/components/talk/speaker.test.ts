@@ -2,6 +2,7 @@
 import { describe, expect, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
+import { type Share, measured } from '../../../../../docs/.vitepress/theme/components/talk/measure.ts'
 import { loudness, recordedVoice } from '../../../../../docs/.vitepress/theme/components/talk/recorded-voice.ts'
 import { speaker } from '../../../../../docs/.vitepress/theme/components/talk/speaker.ts'
 import { Corner } from '../../../../../docs/classroom/presentations/corner/corner.ts'
@@ -30,11 +31,20 @@ function recorded(source: string, seconds = 2, quiet = 1) {
       decodeAudioData = () => Promise.resolve({ getChannelData: () => samples })
     }
   )
+  vi.stubGlobal('Worker', function Measurer() {
+    const worker = new EventTarget()
+    return Object.assign(worker, {
+      terminate: vi.fn<() => void>(),
+      postMessage: (share: Share) => {
+        queueMicrotask(() => worker.dispatchEvent(new MessageEvent('message', { data: measured(share) })))
+      }
+    })
+  })
   const audio = Object.defineProperties(document.createElement('audio'), {
     currentSrc: { value: source },
     currentTime: { value: 0, writable: true }
   })
-  return { audio, contexts, fetched }
+  return { audio, contexts, fetched, samples }
 }
 
 /**
@@ -163,6 +173,22 @@ describe('the recording’s voice', () => {
     expect([first.ready, first.level]).toStrictEqual([false, 0])
     await recordedVoice(audio, [])!.loaded
     expect(fetched).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('a recording measured a share at a time', () => {
+  test('reads past the first share as it would read the recording measured whole', async () => {
+    const { audio, samples } = recorded('/long.webm', 12)
+    const whole = measured({ lead: 0, samples: samples })
+    const voice = recordedVoice(audio, [[0, 12]])!
+    await voice.loaded
+    const steps = [0, 599, 600, 601, 719]
+    const brightness = steps.map(step => {
+      voice.read(step / 60)
+      return voice.bright
+    })
+    expect(brightness).toStrictEqual(steps.map(step => whole.bright[step]))
+    expect(await loudness(60, '/long.webm')).toStrictEqual(whole.power.map(Math.sqrt))
   })
 })
 
