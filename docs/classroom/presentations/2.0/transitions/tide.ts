@@ -150,7 +150,7 @@ function zoomed(pins: Element[]): (f: number) => string {
 function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
   const pins = [...to.querySelector('rect.tk-card')!.parentElement!.querySelectorAll('circle[r="4"]')]
   const shore = from.querySelector('.tk-tg-shore')!
-  const cover = node('g')
+  const cover = node('g', {}, layer)
   const inset = node('g', {}, cover)
   const plate = to.querySelector('.plate')
   if (plate) inset.append(inked(plate))
@@ -225,8 +225,6 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
   })
   const arrived = [...to.querySelectorAll('[data-cover]')]
   const zoom = zoomed(pins)
-  // A node added to the page between two style reads makes it resolve every style again.
-  layer.append(cover)
   return ms => {
     const f = frame.move(ms, 300, 2150)
     away(shore)
@@ -486,15 +484,18 @@ export function staff(parts: Reading): Moment {
   const spread = spring(0.75, 200, 1300, 0.0075)
   const lean = 12 / Math.max(1e-6, ...Array.from({ length: 2400 }, (_, ms) => Math.abs(spread(ms)[1])))
   const toward = Math.sign(SCENE.left + SCENE.right - low.west - low.east) || 1
-  unclipCorner(parts.defs, layer, parts.veil)
-  const shore = shored(layer)
-  const body = node('g', { mask: shore.seen }, layer)
+  // A node added to the page between two style reads makes it resolve every style again.
+  const made = node('g')
+  const shore = shored(made)
+  const body = node('g', { mask: shore.seen }, made)
   const sea = node('path', {}, body)
   const echo = node('path', { fill: 'none', stroke: sea0.ink, 'stroke-width': 1.5 }, body)
   const edge = node('path', { fill: 'none' }, body)
-  const board = node('rect', { stroke: frame.INK, 'stroke-width': 1.5 }, layer)
-  const marks = MALLETS.map((at, i) => ({ at, rung: 3 * i + 1, tick: node('rect', { fill: frame.INK }, layer) }))
-  const inset = locator(parts)
+  const board = node('rect', { stroke: frame.INK, 'stroke-width': 1.5 }, made)
+  const marks = MALLETS.map((at, i) => ({ at, rung: 3 * i + 1, tick: node('rect', { fill: frame.INK }, made) }))
+  const inset = locator({ ...parts, layer: made })
+  unclipCorner(parts.defs, layer, parts.veil)
+  layer.append(...made.children)
   return (ms, next, last) => {
     const f = frame.move(ms, 150, 1350)
     const x = lerp(up!.x, left, f)
