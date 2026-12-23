@@ -50,7 +50,14 @@ function drawingByHand(): { log: string[]; tiles: string[] } {
         queueMicrotask(done)
       }
 
+      #address = ''
+
+      get src() {
+        return this.#address
+      }
+
       set src(address: string) {
+        this.#address = address
         tiles.push(decodeURIComponent(address.slice(address.indexOf(',') + 1)))
       }
     }
@@ -82,19 +89,24 @@ describe('the grain over slide 7', () => {
     const corners = Array.from({ length: 180 }, (_, k) => `${(k % 20) * 125},${Math.floor(k / 20) * 125}`)
     expect(log).toStrictEqual(corners.flatMap(corner => ['idle', corner]))
   })
+})
 
-  it('filters no more in each tile than the tile shows', async () => {
+describe('each tile of the grain over slide 7', () => {
+  it('filters no more than the tile shows', async () => {
     const { tiles } = drawingByHand()
     await rasterAhead({})
-    const spans = tiles.map(svg => {
-      const viewed = /viewBox="([^"]+)"/.exec(svg)![1]
-      const covered = [...svg.matchAll(/ x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/g)]
-      return [viewed, ...covered.map(span => span.slice(1).join(' '))]
-    })
+    const spans = tiles.map(svg => ({
+      covered: Array.from(svg.matchAll(/ x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/gu), span =>
+        span.slice(1).join(' ')
+      ),
+      viewed: /viewBox="([^"]+)"/u.exec(svg)![1]
+    }))
     expect(spans).toHaveLength(180)
-    for (const [viewed, filter, rect] of spans) expect([filter, rect]).toStrictEqual([viewed, viewed])
+    for (const { covered, viewed } of spans) expect(covered).toStrictEqual([viewed, viewed])
   })
+})
 
+describe('the take’s grain, once for each layer', () => {
   it('rasters the take’s grain once, at the pixels its layer covers', async () => {
     const { log } = drawingByHand()
     const layer = layerOf(300, 200)

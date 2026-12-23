@@ -8,8 +8,13 @@ import { RECORDING } from '../../../../../../docs/classroom/presentations/2.0/sl
 
 describe('slide 9’s coast window', () => {
   test('lands the shadow alone on the canvas, its shape drawn one width off', () => {
-    const pen = { fill: vi.fn(), setTransform: vi.fn(), shadowBlur: 0, shadowOffsetX: 0 }
-    vi.stubGlobal('Path2D', vi.fn())
+    const pen = {
+      fill: vi.fn<() => void>(),
+      rect: vi.fn<(...box: number[]) => void>(),
+      setTransform: vi.fn<(...matrix: number[]) => void>(),
+      shadowBlur: 0,
+      shadowOffsetX: 0
+    }
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as never)
     vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,AA==')
     expect(feathered()).toBe('data:image/png;base64,AA==')

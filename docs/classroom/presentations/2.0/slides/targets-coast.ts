@@ -15,9 +15,13 @@ import { mark, sample } from './targets-marks.ts'
 import { FAR, MAP_PACE, layersOf, ranks } from './targets-states.ts'
 
 /**
- * The window the shore shows in, stepped clear of the speaker's corner.
+ * The window the shore shows in, stepped clear of the speaker's corner, as the
+ * two rectangles it is made of.
  */
-const CLEAR = 'M884 419H1526V631H1226V829H884Z'
+const CLEAR = [
+  [884, 419, 642, 212],
+  [884, 631, 342, 198]
+] as const
 /**
  * Stage units to one pixel of the window's still image, fine enough for a blur
  * of `SOFT` units.
@@ -72,7 +76,8 @@ export function feathered(): string | undefined {
     shadowOffsetX: canvas.width
   })
   pen.setTransform(1 / COARSE, 0, 0, 1 / COARSE, -FEATHER.x / COARSE - canvas.width, -FEATHER.y / COARSE)
-  pen.fill(new Path2D(CLEAR))
+  for (const [left, top, wide, tall] of CLEAR) pen.rect(left, top, wide, tall)
+  pen.fill()
   return canvas.toDataURL()
 }
 
@@ -128,7 +133,7 @@ function shore(sc: Scene) {
   const { height, width, x, y } = FEATHER
   const soft = still
     ? `<image href="${still}" x="${x}" y="${y}" width="${width}" height="${height}" preserveAspectRatio="none"/>`
-    : `<path d="${CLEAR}" fill="#fff" filter="url(#${id}b)"/>`
+    : `<path d="${CLEAR.map(([left, top, wide, tall]) => `M${left} ${top}h${wide}v${tall}h${-wide}Z`).join('')}" fill="#fff" filter="url(#${id}b)"/>`
   group.insertAdjacentHTML(
     'afterbegin',
     `<defs><filter id="${id}b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${SOFT}"/></filter><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">${soft}</mask>${fit.defined(names, { height: PLATE[3], top: 0 })}</defs>`
