@@ -74,9 +74,9 @@ function veiled(gap: number) {
 }
 
 /**
- * How far each pass falling into slide 8 has drifted sideways once lifted,
- * named by its place in the record, where the pass at place `k` of `count`
- * stands in the column of the pass at place `column(k, count)`.
+ * How far each of the first three passes of the record falling into slide 8 has
+ * drifted sideways once lifted, where the pass at place `k` of `count` stands
+ * in the column of the pass at place `column(k, count)`.
  */
 function recordDrifts(column: (k: number, count: number) => number): string[] {
   const { at, outgoing } = veiled(7)
@@ -91,19 +91,19 @@ function recordDrifts(column: (k: number, count: number) => number): string[] {
     part.getScreenCTM = () => new DOMMatrix()
   }
   vi.spyOn(SVGGeometryElement.prototype, 'getPointAtLength').mockReturnValue(new DOMPoint(0, 0))
-  const places = (ms: number): [string, number][] =>
-    at(ms).map(dot => [(dot as SVGElement).style.fill, Number(dot.getAttribute('cx'))])
-  const rest = new Map(places(0))
-  return places(2065)
-    .map(([fill, x]) => `${fill} ${(x - rest.get(fill)!).toFixed(1)}`)
-    .toSorted()
+  const places = (ms: number): Map<string | null, number> =>
+    new Map(at(ms).map(dot => [dot.getAttribute('fill'), Number(dot.getAttribute('cx'))]))
+  const rest = places(0)
+  const lifted = places(1300)
+  return [0, 1, 2].map(k => (lifted.get(`rgb(${k}, 0, 0)`)! - rest.get(`rgb(${k}, 0, 0)`)!).toFixed(1))
 }
 
 describe('the passes falling into slide 8', () => {
-  test('drift by their place in the record, whichever column they stand in', () => {
-    const mirrored = recordDrifts((k, count) => count - 1 - k)
-
-    expect(mirrored).toStrictEqual(recordDrifts(k => k))
+  test.for([
+    { column: (k: number) => k, order: 'their own' },
+    { column: (k: number, count: number) => count - 1 - k, order: 'mirrored' }
+  ])('drift by their place in the record with the passes in $order columns', ({ column }) => {
+    expect(recordDrifts(column)).toStrictEqual(['5.1', '0.3', '4.8'])
   })
 })
 

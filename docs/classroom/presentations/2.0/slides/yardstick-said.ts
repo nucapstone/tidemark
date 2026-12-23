@@ -27,3 +27,11 @@ export const SAID = {
   three: 18.95,
   within: 22.53
 } as const
+
+/**
+ * The second the reading's slide has reached at `now`. The slide is cued just
+ * before the fourth beat opens, and stays at rest until it does, so a press to
+ * the third beat lands on its settled figures.
+ */
+export const slideAt = (now: number): number =>
+  now > RECORDING.starts[3]! + 0.001 ? now : Math.min(now, SAID.those)

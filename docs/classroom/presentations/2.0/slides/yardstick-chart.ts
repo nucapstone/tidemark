@@ -12,7 +12,7 @@ import { glide, lift, quadInOut, sprung, through } from './eased.ts'
 import { drawn, fx, scaled, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 import { ANCHORS, CHART, LANES, OFFSET, type View, across, signed } from './yardstick-data.ts'
-import { SAID } from './yardstick-said.ts'
+import { SAID, slideAt } from './yardstick-said.ts'
 import { KEY, LAUNCH } from './yardstick-coast.ts'
 
 const LABELS = 226
@@ -28,7 +28,7 @@ const slid = (value: number, view: View): number => across(value - view.sh, view
  * The figure for the median line's reading, counted up to the median as the
  * line drops, and back to zero as the reading slides onto the agency's zero.
  */
-const reading = (now: number): number => OFFSET * (run(now, SAID.three - 0.1, 1) - run(now, SAID.those, 1.2))
+const reading = (now: number): number => OFFSET * (run(now, SAID.three - 0.1, 1) - run(slideAt(now), SAID.those, 1.2))
 
 /**
  * The top rule, the axis's labels, and the agency's zero with its label, whose
@@ -187,7 +187,7 @@ function lane(sc: Scene, parent: Element, stage: Element, index: number) {
       place.setAttribute('transform', `translate(${fx(x)} ${y - 34})`)
       scaled(chip, 0.6 + 0.4 * pop, 0.6 + 0.4 * pop, 0, -7)
       chip.setAttribute('opacity', clamp(pop).toFixed(2))
-      med.textContent = fixed(anchor.median - OFFSET * run(now, SAID.those, 1.2))
+      med.textContent = fixed(anchor.median - OFFSET * run(slideAt(now), SAID.those, 1.2))
       paintCount(now)
     },
     knock(now: number, view: View, node: SVGElement): void {
