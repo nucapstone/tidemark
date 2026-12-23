@@ -11,6 +11,7 @@ import * as site from '../../stage/site.ts'
 import { SAID } from './data-said.ts'
 import { TILT, tilter } from './data-tilt.ts'
 import { carriedWest, veilOf } from './data-veil.ts'
+import { sprung } from './eased.ts'
 import { fx, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -35,10 +36,11 @@ const ASHORE = 816.8 // the stage height the land and its veil end at
 const CRAFT = { ease: 1 / 3, hold: 2, lag: 0.015 } as const
 const CYCLE = { passes: 584, swath: 0.3 } as const
 /**
- * The sweep the gauges' dots light on: how long before the swaths it opens, the
- * seconds from the first pass to the last, and the seconds a pass takes.
+ * The sweep that lights the gauges' dots under each pass: the seconds it takes
+ * down the pass's whole track, the seconds it opens after the pass starts, and
+ * the bounce and length of the spring each dot grows along.
  */
-const DOTS = { lead: 0.05, span: 1.43, swath: 0.9 } as const
+const DOTS = { bounce: 0.25, length: 0.43, swath: 0.9, wait: 0.04 } as const
 /**
  * How far the map fades in from the panel's left edge and from its top.
  */
@@ -81,10 +83,11 @@ export function dot(sc: Scene, gauge: Gauge, parent: Element, x = 0, y = 0): { n
 }
 
 /**
- * A dot grown into place at (`x`, `y`) over progress `p`, overshooting and
- * settling.
+ * A dot grown into place at (`x`, `y`), `seconds` after it lights,
+ * overshooting and settling.
  */
-export function pop(node: SVGGElement, x: number, y: number, p: number): void {
+export function pop(node: SVGGElement, x: number, y: number, seconds: number): void {
+  const p = sprung(seconds, 0, DOTS.bounce, DOTS.length)
   node.setAttribute('transform', `translate(${fx(x)} ${fx(y)}) scale(${Math.max(p, 0.001).toFixed(3)})`)
   node.setAttribute('opacity', fx(p * 3))
 }
@@ -213,20 +216,17 @@ function fade(sc: Scene, ch: site.Plated, land: Element): void {
 }
 
 /**
- * Each live gauge's dot on the map, shown as the first of its passes reaches it
- * on the slower sweep the dots follow from `from`, or as the gap is named where
- * no pass does.
+ * Each live gauge's dot on the map, shown as the first of its passes' sweeps
+ * reaches it, or as the gap is named where no pass does.
  */
-function marksOf(sc: Scene, ch: site.Plated, from: number): Mark[] {
+function marksOf(sc: Scene, ch: site.Plated, passes: ReturnType<typeof passesOf>): Mark[] {
+  const starts = new Map(passes.map(pass => [pass.number, pass.start]))
   return ACTIVE.map(gauge => {
     const [x, y] = ch.P(gauge)
     const { gap, node } = dot(sc, gauge, ch.top, x, y)
     const landed = Math.min(
       ...gauge.numbers.map(
-        number =>
-          from +
-          (DOTS.span * (number - 1)) / CYCLE.passes +
-          DOTS.swath * Math.min(1, Math.max(0, site.along(ch, number, gauge)))
+        number => starts.get(number)! + DOTS.wait + DOTS.swath * clamp(site.along(ch, number, gauge))
       )
     )
     return { at: gap ? SAID.kennebec : landed, gap, gauge, node, x, y }
@@ -312,7 +312,7 @@ export function map(sc: Scene, from: number, to: number) {
   const numbers = [...new Set(ACTIVE.flatMap(gauge => gauge.numbers))].toSorted((a, b) => a - b)
   const shade = shadeOf(sc, ch, numbers)
   const passes = passesOf(sc, ch, from, numbers, to)
-  const marks = marksOf(sc, ch, from - DOTS.lead)
+  const marks = marksOf(sc, ch, passes)
   const capsule = capsuleOf(
     sc,
     marks.filter(mark => mark.gap),
@@ -339,7 +339,7 @@ export function map(sc: Scene, from: number, to: number) {
         pass.grow(share)
       }
       marks.forEach((mark, index) => {
-        pop(mark.node, mark.x, mark.y, run(now, mark.at, 0.5, EASE.spring))
+        pop(mark.node, mark.x, mark.y, now - mark.at)
         const r = radius(mark.gauge.numbers.length) + 4
         ripple(rings[index]![0]!, now - NAMED[mark.gauge.network] - 0.06, r, 0.9, [1, 1.5, 2.6], 1.1)
         ripple(rings[index]![1]!, now - SAID.fresh - 0.04 * (index % 9), r, 0.7, [1, 1.4, 2.2], 1)
