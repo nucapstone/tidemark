@@ -21,6 +21,15 @@ describe('slide 12’s rail bending into the coast', () => {
     ]).toStrictEqual([[ROW.rail, BOX.right], [10, ROW.hub0, ROW.newHub], 'hidden'])
   })
 
+  test.for([
+    { at: 0.999, shown: 'hidden' },
+    { at: 1, shown: '' }
+  ])('leaves slide 13’s own shore line “$shown” at $at of its run', ({ at, shown }) => {
+    const { incoming, paint } = moving(12)
+    paint(at)
+    expect(incoming.querySelector<SVGElement>('[data-mark=trace]')!.style.visibility).toBe(shown)
+  })
+
   test('ends bent off the straight line, every bead gone and the slide settled', () => {
     const { incoming, paint, veil } = moving(12)
     paint(0.999)
