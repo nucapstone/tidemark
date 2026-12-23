@@ -1,8 +1,7 @@
-import type { Voice } from '../../../../classroom/presentations/corner/rings.ts'
-import { DECODED_RATE, HOP, type Heard, STEPS, type Share, WINDOW, blank } from './measure.ts'
+import { clamp } from '@tidemark/kit/drawing'
 
-/** The steps one message to the worker measures, ten seconds of the recording. */
-const SHARE = 600
+import type { Voice } from '../../../../classroom/presentations/corner/rings.ts'
+import { DECODED_RATE, HOP, type Heard, RANGE, STEPS, type Share, WINDOW, blank } from './measure.ts'
 
 /**
  * A voice off the recording, read at any moment of it once `loaded` settles.
@@ -12,6 +11,24 @@ export interface Recorded extends Voice {
   loaded: Promise<void>
   ready: boolean
 }
+
+/**
+ * One slide's take: the second its speaker lands, and its loudness in decibels
+ * relative to the file.
+ */
+export interface Take {
+  lands: number
+  loudness: number
+}
+
+/** The decibels a take reads under its own loudness until its speaker lands. */
+const RISE = 9
+
+/** The seconds after the landing over which a take climbs evenly to its loudness. */
+const RISING = 2
+
+/** The steps one message to the worker measures, ten seconds of the recording. */
+const SHARE = 600
 
 /**
  * Each recording by its address, fetched and decoded once for every reader, its
@@ -50,6 +67,13 @@ async function measuring(samples: Float32Array): Promise<Heard> {
   }
   return heard
 }
+
+/**
+ * The decibels to add to the file's level at `at` seconds, and zero where no
+ * take is given.
+ */
+const decibels = (at: number, take?: Take): number =>
+  take ? take.loudness - RISE * clamp(1 - (at - take.lands) / RISING) : 0
 
 /** Fetches `source`, decodes its one channel, and measures it. */
 async function decode(source: string): Promise<Heard> {
@@ -90,10 +114,15 @@ export async function loudness(perSecond: number, source: string): Promise<Float
 /**
  * Reads a decoded copy of the player's file, silent outside the spans of
  * seconds in `spoken`, so a moment reads the same in every browser and at every
- * frame rate. The player keeps its own output, and a browser with no decoder
+ * frame rate. Each span is read at the loudness of the take in `takes` at the
+ * same index. The player keeps its own output, and a browser with no decoder
  * shows the portrait at rest. Nothing connects to the microphone.
  */
-export function recordedVoice(audio: HTMLAudioElement, spoken: readonly (readonly number[])[]): Recorded | undefined {
+export function recordedVoice(
+  audio: HTMLAudioElement,
+  spoken: readonly (readonly number[])[],
+  takes: readonly Take[] = []
+): Recorded | undefined {
   const source = audio.currentSrc
   if (!source || typeof OfflineAudioContext === 'undefined') return undefined
   let heard: Heard | undefined
@@ -115,8 +144,8 @@ export function recordedVoice(audio: HTMLAudioElement, spoken: readonly (readonl
 
     read(at = audio.currentTime) {
       const step = Math.round(at * STEPS)
-      const speaking = spoken.some(([from, to]) => at >= from! && at < to!)
-      const target = speaking ? (heard?.level[step] ?? 0) : 0
+      const index = spoken.findIndex(([from, to]) => at >= from! && at < to!)
+      const target = index < 0 ? 0 : clamp((heard?.level[step] ?? 0) + decibels(at, takes[index]) / RANGE)
       this.level += (target - this.level) * (target > this.level ? 0.6 : 0.18)
       if (this.level >= 0.05) this.bright = heard?.bright[step] ?? 0.5
     }
