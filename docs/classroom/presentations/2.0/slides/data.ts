@@ -21,7 +21,7 @@ import { EASE, clock, run } from './timeline.ts'
  * begin and end landing on the map.
  */
 const CLOSED = SAID.swaths - 0.3
-const LANDED = { from: SAID.swaths + 1.15, to: SAID.swaths + 2.58 } as const
+const LANDED = { from: SAID.swaths + 1.15, to: SAID.kennebec - 2.8 } as const
 
 /**
  * Slide 6 in its four beats: the mesh and the fall, the gap, the record's
@@ -51,7 +51,8 @@ export const DATA: Slide = {
       if (p > 0) sky.setAttribute('mask', lower.fadeMask)
       else sky.removeAttribute('mask')
       lower.group.setAttribute('opacity', opacity.toFixed(3))
-      lower.land.style.strokeOpacity = p < 1 ? '0' : ''
+      // The veil is a separate image, so it stays over the sea while the land is hidden.
+      lower.land.style.visibility = p < 1 ? 'hidden' : ''
       lower.paint(now)
       words(now, day)
     })

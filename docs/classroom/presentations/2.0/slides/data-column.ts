@@ -85,9 +85,9 @@ function widthOf(text: SVGTextElement): number {
 function days(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
   const label = sc.text(80, 300, 'DAY', 'tk-label tk-is-ink tk-halo', {}, group)
-  const count = sc.text(80, 368, '0', 'tk-fig-m tk-halo', {}, group)
-  const of = sc.text(80, 470, '21 days', 'tk-fig-s tk-is-toronto tk-halo', {}, group)
-  const again = sc.text(80, 508, 'THEN THE TRACKS REPEAT', 'tk-label tk-is-ink tk-halo', {}, group)
+  const count = sc.text(80, 366, '0', 'tk-fig-m tk-halo', {}, group)
+  const of = sc.text(80, 468, '21 days', 'tk-fig-s tk-is-toronto tk-halo', {}, group)
+  const again = sc.text(80, 506, 'THEN THE TRACKS REPEAT', 'tk-label tk-is-ink tk-halo', {}, group)
   return (now: number, day: number): void => {
     settle(label, run(now, SAID.swot, 0.6))
     settle(count, run(now, SAID.swot + 0.08, 0.6))

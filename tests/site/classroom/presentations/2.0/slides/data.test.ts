@@ -73,13 +73,13 @@ describe('the globe slide 6 falls from', () => {
     const falling = [
       carried.getAttribute('visibility'),
       one(host, '.tk-dt-maine').getAttribute('visibility'),
-      one(host, '.tk-dt-shore').style.strokeOpacity
+      one(host, '.tk-dt-shore').style.visibility
     ]
 
     at(SAID.swaths + 1.5)
 
-    expect(falling).toStrictEqual(['visible', 'hidden', '0'])
-    expect([carried.getAttribute('visibility'), one(host, '.tk-dt-shore').style.strokeOpacity]).toStrictEqual([
+    expect(falling).toStrictEqual(['visible', 'hidden', 'hidden'])
+    expect([carried.getAttribute('visibility'), one(host, '.tk-dt-shore').style.visibility]).toStrictEqual([
       'hidden',
       ''
     ])

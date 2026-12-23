@@ -20,7 +20,7 @@ export const SAID = {
   neracoos: 26.4,
   noaa: 29.32,
   several: 7.21,
-  swaths: 3.64,
+  swaths: 3.63,
   swot: 0.28,
   twentyOne: 1.68,
   usgs: 30.64

@@ -5,8 +5,43 @@
  */
 import { type Point, clamp, cubicInOut, lerp, sineInOut } from '@tidemark/kit/drawing'
 
+import { Plate } from '../../../../.vitepress/lib/shared/front/cycle/plate.ts'
+import { SETTLING } from '../../../../.vitepress/lib/shared/front/cycle/schemas.ts'
+import { GAUGES } from '../../stage/gauges.ts'
 import { quadInOut } from './eased.ts'
 import { fx } from './motion.ts'
+
+/**
+ * How far past the map plate's sides the coast the fall carries runs, in stage
+ * units.
+ */
+const REACH = 260
+
+/**
+ * The shore of the map's plate, `height` by `width`, cut `REACH` past its
+ * sides, farther than the map's own, since the falling globe draws the coast
+ * east of the map in toward Maine.
+ */
+export const widened = ({ height, width }: Plate): string =>
+  new Plate(GAUGES, { ...SETTLING.plate, height, pad: 0, reach: REACH, width }).shore
+
+/**
+ * Sets the stroke of the `ring` round Maine `p` of the way through the fall, at
+ * the globe's `resting` scale and its `scale` now, and turns the rim of its
+ * `disc` as bright and heavy once the fall starts.
+ */
+export function rimmed(
+  disc: SVGElement,
+  ring: SVGElement,
+  p: number,
+  { resting, scale }: { resting: number; scale: number },
+  width: number
+): void {
+  const stroke = `${fx(width * Math.sqrt(resting * scale))}px`
+  ring.style.strokeWidth = stroke
+  disc.classList.toggle('tk-is-falling', p > 0)
+  disc.style.strokeWidth = p > 0 ? stroke : ''
+}
 
 /**
  * The seconds the fall takes, the share the globe draws in toward Maine while

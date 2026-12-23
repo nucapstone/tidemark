@@ -13,7 +13,7 @@ import { EASE, run } from './timeline.ts'
  * stage units, and the seconds it takes to level, starting `hold` seconds after
  * the passes' landing span closes.
  */
-export const TILT = { angle: 50, distance: 1400, hold: 0.57, level: 1.6 } as const
+export const TILT = { angle: 50, distance: 1400, hold: 0.6, level: 1.6 } as const
 
 /**
  * The map's tip in degrees at `now`, with the passes' landing span closing at

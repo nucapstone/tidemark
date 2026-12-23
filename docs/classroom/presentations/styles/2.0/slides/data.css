@@ -32,6 +32,8 @@
     vector-effect : non-scaling-stroke;
   }
 
+  & .tk-dt-disc.tk-is-falling { stroke : var(--tm-ink); }
+
   & .tk-dt-grat {
     fill          : none;
     stroke        : color-mix(in srgb, var(--tm-ink) 14%, transparent);

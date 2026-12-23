@@ -129,8 +129,8 @@ function graticule(): string {
 
 /**
  * The map's coast of Maine as lines of points, each also laid back onto the
- * globe: the plate's shore is unprojected, the plate being all but linear over
- * so small a span, and projected as the globe's own land is.
+ * globe: the shore is unprojected, the plate being all but linear over so small
+ * a span, and projected as the globe's own land is.
  */
 function maineCoast(ch: site.Plated): drop.Carried[][] {
   const { latitude: lat, longitude: lon } = MAINE
@@ -143,7 +143,7 @@ function maineCoast(ch: site.Plated): drop.Carried[][] {
     const [gx, gy] = stage(lon + (x - x0) / east, lat + (y - y0) / north)
     return { globe: [gx, gy], map: [sx + x - x0, sy + y - y0] }
   }
-  return coastOf(ch.fit.shore)
+  return coastOf(drop.widened(ch.fit))
     .split('M')
     .filter(Boolean)
     .map(line => {
@@ -156,7 +156,7 @@ function maineCoast(ch: site.Plated): drop.Carried[][] {
 /**
  * The sea on `parent`: the disc, lit from its upper left.
  */
-function seaOf(sc: Scene, parent: Element): void {
+function seaOf(sc: Scene, parent: Element): SVGCircleElement {
   const id = sc.id('sea')
   const [cx, cy] = [GLOBE.cx + LIGHT.x * GLOBE.r, GLOBE.cy + LIGHT.y * GLOBE.r]
   const light = sc.el(
@@ -166,7 +166,7 @@ function seaOf(sc: Scene, parent: Element): void {
   )
   sc.el('stop', { class: 'tk-dt-lit', offset: 0 }, light)
   sc.el('stop', { class: 'tk-dt-deep', offset: 1 }, light)
-  sc.el('circle', { class: 'tk-dt-disc', cx: GLOBE.cx, cy: GLOBE.cy, fill: `url(#${id})`, r: GLOBE.r }, parent)
+  return sc.el('circle', { class: 'tk-dt-disc', cx: GLOBE.cx, cy: GLOBE.cy, fill: `url(#${id})`, r: GLOBE.r }, parent)
 }
 
 /**
@@ -183,7 +183,7 @@ function spread(points: readonly Point[]): number {
  * `parent`.
  */
 function ground(sc: Scene, lines: readonly (readonly drop.Carried[])[], parent: Element) {
-  seaOf(sc, parent)
+  const disc = seaOf(sc, parent)
   const clip = sc.id('globe')
   sc.el('circle', { cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r }, sc.el('clipPath', { id: clip }, sc.defs))
   const focus = focusOf(sc)
@@ -191,7 +191,7 @@ function ground(sc: Scene, lines: readonly (readonly drop.Carried[])[], parent: 
   sc.el('path', { class: 'tk-land tk-dt-land', d: coastline(stage), mask: focus }, land)
   const grid = sc.el('path', { class: 'tk-dt-grat', d: graticule() }, parent)
   const maine = sc.el('path', { class: 'tk-dt-maine', d: drop.traced(lines, point => point.globe) }, parent)
-  return { focus, grid, land, maine }
+  return { disc, focus, grid, land, maine }
 }
 
 /**
@@ -229,7 +229,7 @@ export function globe(sc: Scene, ch: site.Plated, parent: Element) {
   const flat = lines.flat()
   const end = spread(flat.map(point => point.map)) / spread(flat.map(point => point.globe))
   const group = sc.g({}, parent)
-  const { focus, grid, land, maine } = ground(sc, lines, group)
+  const { disc, focus, grid, land, maine } = ground(sc, lines, group)
   const mesh = meshOf(sc, focus, group)
   const [mx, my] = MAINE_AT
   const ring = sc.el('circle', { class: 'tk-dt-ring', cx: fx(mx), cy: fx(my), opacity: 0 }, group)
@@ -264,7 +264,7 @@ export function globe(sc: Scene, ch: site.Plated, parent: Element) {
       land.setAttribute('opacity', at.land.toFixed(3))
       ring.setAttribute('opacity', fx(shown))
       ring.setAttribute('r', fx(RING.r * lerp(RING.from, 1, shown)))
-      ring.style.strokeWidth = `${fx(RING.width * Math.sqrt(at.resting * at.scale))}px`
+      drop.rimmed(disc, ring, p, at, RING.width)
       carry(p, at, moved, laid)
       if (p >= 1) return 1
       return p > 0 && drop.covers(panel, moved([GLOBE.cx, GLOBE.cy]), GLOBE.r * at.scale) ? 1 : at.map
