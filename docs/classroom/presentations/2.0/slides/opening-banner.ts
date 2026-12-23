@@ -142,7 +142,7 @@ export function banner(sc: Scene): Paint {
   const number = sc.text(BANNER.right - 44, BANNER.top + 52, '01', 'tk-label tk-end tk-band-label', {}, group)
 
   return ms => {
-    const f = inOut(since(ms, SAID.question * 1000 - 700, 1300))
+    const f = inOut(since(heard(ms), heard(SAID.question * 1000 - 700), 1300))
     const foot = lerp(BANNER.foot, BANNER.float, f)
     rect.setAttribute('height', String(foot - BANNER.top))
     rect.style.opacity = opacityOf(since(ms, 100, 500))

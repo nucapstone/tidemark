@@ -5,6 +5,7 @@
  */
 import { RECORDING as TALK } from '../../../../.vitepress/lib/shared/talk/recorded.ts'
 import { OPENING_CUE } from '../cues/opening.ts'
+import { MARKS } from '../cues/staff.ts'
 import type { Recording } from './timeline.ts'
 
 export const RECORDING: Recording = { starts: [0, 8.87, 17.41], total: 29.41 }
@@ -41,7 +42,13 @@ export const heard = (ms: number): number => 1000 * across(0, ms / 1000)
 /**
  * The second of the take the slide stands at on the recorded talk's `second`.
  */
-const taken = (second: number): number => across(1, second - OPENING_CUE.reveal / 1000)
+export const taken = (second: number): number => across(1, second - OPENING_CUE.reveal / 1000)
+
+/**
+ * The second of the take on which the staff of the slide's cue closes round the
+ * frame.
+ */
+export const FRAMED = taken(MARKS.at(-1)! / 1000)
 
 /**
  * The second of the take on which each word's motion starts. A word written
@@ -50,14 +57,14 @@ const taken = (second: number): number => across(1, second - OPENING_CUE.reveal 
  * writes them, where "SWOT" is spoken ahead of "could".
  */
 export const SAID = {
-  baranes: taken(12.92),
-  emma: taken(7.51),
-  gauges: taken(17.92),
-  james: taken(10.05),
-  kaylee: taken(8.85),
-  lowcost: taken(17.15),
+  baranes: taken(12.89),
+  emma: taken(7.48),
+  gauges: taken(17.82),
+  james: taken(10.02),
+  kaylee: taken(8.82),
+  lowcost: taken(17),
   question: 16.61,
-  quote: [25.35, 25.41, 25.63, 25.91, 26.13, 26.43, 26.73, 27.13, 27.29, 27.61, 27.83, 27.95, 28.13],
+  quote: [25.31, 25.41, 25.63, 25.91, 26.13, 26.43, 26.73, 27.13, 27.29, 27.61, 27.83, 27.95, 28.13],
   tidemark: taken(5.85),
   whether: 17.41
 } as const
