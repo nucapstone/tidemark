@@ -192,7 +192,7 @@ export function stream({ from, layer, outgoing, to }: Reading): Moment {
     const end = sites[Math.floor((i * sites.length) / passes.length)]!
     const note = RUN[end.again !== undefined && end.passes++ % 2 ? end.again : end.note]!
     const late = seeded(pass.k, 39.3467)
-    return { ...pass, arrive: note + 24 * late - 12, end, late, note, seed: seeded(pass.k, 12.9898) }
+    return Object.assign(pass, { arrive: note + 24 * late - 12, end, late, note, seed: seeded(pass.k, 12.9898) })
   })
   const punctual = new Set(
     [...group(flights, flight => flight.note).values()].flatMap(mine =>

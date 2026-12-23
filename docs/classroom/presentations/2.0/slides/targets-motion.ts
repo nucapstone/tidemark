@@ -47,6 +47,15 @@ export function glide(share: number): number {
 }
 
 /**
+ * How far out a swell stands at `share` of its length: none at both ends and
+ * whole halfway, each half easing in and out on its own quadratic.
+ */
+export function swell(share: number): number {
+  const out = 1 - Math.abs(2 * clamp(share) - 1)
+  return out < 0.5 ? 2 * out ** 2 : 1 - 2 * (1 - out) ** 2
+}
+
+/**
  * A word or card `seconds` into its rise: fading in as it settles `dy` down
  * into place on the spring.
  */
