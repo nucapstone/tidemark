@@ -8,7 +8,7 @@ import { clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import { lift as sprungUp, quadOut, sprung } from './eased.ts'
-import { drawn, fx, popped, scaled, show } from './motion.ts'
+import { alpha, drawn, fx, popped, scaled, show } from './motion.ts'
 import * as under from './residual-discs.ts'
 import { CARD, HEAD, LEFT, pen, row } from './residual-ink.ts'
 import { glide, LENS } from './residual-lens.ts'
@@ -142,7 +142,9 @@ function paintLedger(part: ReturnType<typeof ledger>, now: number): void {
   )
   popped(part.mark, sprung(now, STOPS[4] + 0.2, 0.3, 0.52), 0.2, GLYPH.width - 22, 0)
   drawn(part.wave, run(now, SAID.gauges - 0.35, 0.7, glide))
-  scaled(part.wet, 1, run(now, SAID.gauges + 0.1, 0.5, EASE.out), 0, 0)
+  const filled = run(now, SAID.gauges + 0.1, 0.5, EASE.out)
+  scaled(part.wet, 1, filled, 0, 0)
+  alpha(part.wet, filled)
   drawn(part.gap, run(now, SAID.residual - 0.2, 0.5, glide))
 }
 

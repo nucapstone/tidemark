@@ -12,6 +12,11 @@ import { RECORDING, SAID } from './residual-said.ts'
 import { EASE, run } from './timeline.ts'
 
 const DISC = { rx: 96, ry: 13 } as const
+/**
+ * How long after its datum is told each name rises: the first two as their
+ * discs set off, and the rest once their discs have landed.
+ */
+const NAMED = [-0.1, -0.1, 0.35, 0.35, 0.35] as const
 const NAMES = ['WGS 84', 'NAD83(2011)', 'GEOID18', 'EPOCH 2010.0', 'NAVD 88'] as const
 export const BEAT5 = RECORDING.starts[4]!
 /**
@@ -89,7 +94,7 @@ export function paintSurface(part: ReturnType<typeof surface>, now: number, lift
     const target = k < 3 ? 0 : k === 3 ? 0.4 : base
     group.setAttribute('opacity', (base + (target - base) * away).toFixed(2))
     group.setAttribute('transform', `translate(0 ${fx(((k ? row(k - 1) : lift) - row(k)) * (1 - came))})`)
-    sprungUp(name, now, STOPS[k]! - 0.1, 8)
+    sprungUp(name, now, STOPS[k]! + NAMED[k]!, 8)
   })
   popped(part.bench, sprung(now, STOPS[4] + 0.2, 0.3, 0.52), 0.2, LENS.cx + DISC.rx, row(4))
   const filled = run(now, SAID.gauges - 0.35, 0.9)
