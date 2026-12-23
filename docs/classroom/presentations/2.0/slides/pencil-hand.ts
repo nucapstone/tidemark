@@ -10,6 +10,11 @@ import { along } from './pencil-marks.ts'
 import type { Pencil } from './pencil.ts'
 
 /**
+ * How the point bobs as it writes: the units it moves either way, the second on
+ * the slide's clock its wave starts from, and the seconds a radian of it takes.
+ */
+const BOB = { height: 3, start: 0.01, turn: 0.023 } as const
+/**
  * How long a written letter takes: a base, and more for each unit of its
  * width, and the pause a space leaves, all in seconds.
  */
@@ -95,9 +100,10 @@ export class Written {
   run(now: number, from: number): void {
     this.#since = now - from
     this.#ink()
+    const bob = BOB.height * Math.sin((now - BOB.start) / BOB.turn)
     for (const { at, box, share } of this.#glyphs) {
       if (share > 0 && share < 1) {
-        this.#pencil.reach(box.x + share * box.width, box.y + box.height * 0.62 + 3 * Math.sin(now * 43.5), from + at)
+        this.#pencil.reach(box.x + share * box.width, box.y + box.height * 0.62 + bob, from + at)
       }
     }
   }
