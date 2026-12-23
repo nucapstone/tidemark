@@ -277,8 +277,8 @@ describe('the pages naming the talk', () => {
   test('reads every page that links the talk', () => {
     expect(Object.keys(pages)).toHaveLength(3)
   })
-  test.each(Object.entries(pages))('%s names the release the recording comes from', (_, text) => {
-    expect(text.match(/\d+\.\d+\.\d+/gu)).toContain(RECORDING.release)
-    expect(text).toContain(`as of \`${RECORDING.release}\``)
+  test.each(Object.entries(pages))('%s names the version the talk is as of', (_, text) => {
+    expect(text.match(/\d+\.\d+\.\d+/gu)).toContain(RECORDING.asOf)
+    expect(text).toContain(`as of \`${RECORDING.asOf}\``)
   })
 })
