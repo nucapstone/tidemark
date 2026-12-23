@@ -22,14 +22,14 @@ const QUOTE = {
 
 /**
  * One of the quote's marks, turned from `turn` degrees and grown into place by
- * a spring released at `from` milliseconds, about the glyph's middle, `aside`
- * from its anchor.
+ * a spring released at `from` milliseconds, about the middle of its text box.
  */
-function quoteMark(sc: Scene, glyph: string, cls: string, [x, y]: [number, number], turn: number, aside: number) {
+function quoteMark(sc: Scene, glyph: string, cls: string, [x, y]: [number, number], turn: number) {
   const mark = sc.text(x, y, glyph, cls)
   const paint = (ms: number, from: number): void => {
     const share = spring(ms - from, 0.35, 800)
-    const [cx, cy] = [Number(mark.getAttribute('x')) + aside, y - 100]
+    const box = mark.getBBox()
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2]
     mark.style.opacity = opacityOf(clamp(share))
     mark.setAttribute(
       'transform',
@@ -68,16 +68,9 @@ export function quote(sc: Scene): Paint {
   // Each word follows the one before it by 60 ms at least
   const shown: number[] = []
   for (const second of SAID.quote) shown.push(Math.max((shown.at(-1) ?? could - 200) + 60, second * 1000))
-  const open = quoteMark(sc, '“', 'tk-quote-mark tk-end tk-halo', [QUOTE.left - 12, QUOTE.top + 52], -70, -36)
+  const open = quoteMark(sc, '“', 'tk-quote-mark tk-end tk-halo', [QUOTE.left - 12, QUOTE.top + 52], -70)
   const last = rows.at(-1)!
-  const close = quoteMark(
-    sc,
-    '”',
-    'tk-quote-mark tk-halo',
-    [QUOTE.left + 428, QUOTE.top + 3 * QUOTE.pitch + 92],
-    70,
-    36
-  )
+  const close = quoteMark(sc, '”', 'tk-quote-mark tk-halo', [QUOTE.left + 428, QUOTE.top + 3 * QUOTE.pitch + 92], 70)
   const fit = (): void => {
     close.mark.setAttribute('x', (QUOTE.left + last.getComputedTextLength() + 14).toFixed(1))
   }
@@ -90,7 +83,7 @@ export function quote(sc: Scene): Paint {
     })
     words[1]!.classList.toggle('tk-op-swot-word', ms >= shown[1]!)
     words[8]!.classList.toggle('tk-op-survey-word', ms >= shown[8]!)
-    open.paint(ms, could - 500)
+    open.paint(ms, could - 550)
     fit()
     close.paint(ms, shown.at(-1)! + 200)
   }

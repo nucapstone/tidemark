@@ -8,6 +8,7 @@ import { clamp, node } from '@tidemark/kit/drawing'
 import type { Scene } from '../../beats/scene.ts'
 import { ACTIVE } from '../../stage/gauges.ts'
 import { fx } from './motion.ts'
+import { inOut } from './opening-motion.ts'
 import * as m from './readers-motion.ts'
 
 /**
@@ -80,7 +81,7 @@ function arrive(part: Block, t: number, rule: number, words: number, dy = 18): v
  * Lifts `part` up and away from `start`.
  */
 function leave(part: SVGElement, t: number, start: number, length = 0.7): void {
-  const gone = m.run(t, start, length, m.inOut)
+  const gone = m.run(t, start, length, inOut)
   m.shift(part, 1 - gone, -24 * gone)
 }
 
@@ -159,7 +160,7 @@ function staffAt(sc: Scene, parent: Element, x: number): (t: number) => void {
     m.stroke(tube, m.run(t, cue, 0.9))
     rungs.forEach((rung, i) => m.stroke(rung, m.run(t, m.CUE.noaa + i * 0.14, 0.42)))
     ticks.forEach((tick, i) => m.rise(tick, t, m.CUE.noaa + 0.1 + i * 0.14, 8))
-    const grown = m.run(t, m.CUE.price, m.CUE.million - m.CUE.price + 0.6, m.inOut)
+    const grown = m.run(t, m.CUE.price, m.CUE.million - m.CUE.price + 0.6, inOut)
     m.fade(span, grown)
     span.style.transform = `scaleY(${(0.12 + 0.88 * grown).toFixed(3)})`
     houses.forEach((house, i) => {
@@ -214,7 +215,7 @@ export function costs(sc: Scene, parent: Element, x: number): { parts: Block[]; 
       m.fade(lead, m.run(t, m.CUE.hundreds - 0.3, 0.6))
       rings.forEach((ring, i) => m.pop(ring, t, m.CUE.hundreds - 0.2 + i * 0.045, 0.1))
       arrive(hundreds, t, m.CUE.hundreds - 0.2, m.CUE.hundreds)
-      const gone = m.run(t, m.CUE.january, 0.7, m.inOut)
+      const gone = m.run(t, m.CUE.january, 0.7, inOut)
       m.shift(all, 1 - gone, -24 * gone)
     }
   }

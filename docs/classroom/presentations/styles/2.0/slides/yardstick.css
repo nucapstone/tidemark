@@ -8,6 +8,8 @@
 
   & .tk-lede { font-size: 32px; }
 
+  & text.tk-title { word-spacing: 0.02em; }
+
   & text.tk-label { letter-spacing: 0.04em; }
 
   & text.tk-mono {

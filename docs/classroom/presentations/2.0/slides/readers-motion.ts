@@ -3,10 +3,11 @@
  * at, so a seek into a beat draws what playing through it draws: the eases, the
  * ways a mark comes in, and the tapered arrow the slide dimensions with.
  */
-import { CURVE, clamp, node } from '@tidemark/kit/drawing'
+import { clamp, node } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import { fx } from './motion.ts'
+import { glide, inOut } from './opening-motion.ts'
 
 /**
  * The second of the take each beat begins, the second the camera's ride ends,
@@ -34,26 +35,27 @@ export const CUE = {
   thirty: 31.8
 } as const
 
-/**
- * The site's glide, its cubic Bézier solved by halving for the share `u`.
- */
-export function glide(u: number): number {
-  if (u <= 0 || u >= 1) return clamp(u)
-  const [x1, y1, x2, y2] = CURVE
-  const at = (s: number, a: number, b: number): number => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3
-  let low = 0
-  let high = 1
-  for (let step = 0; step < 24; step++) {
-    const middle = (low + high) / 2
-    if (at(middle, x1, x2) < u) low = middle
-    else high = middle
-  }
-  return at((low + high) / 2, y1, y2)
-}
+const point = (x: number, y: number): string => `${fx(x)} ${fx(y)}`
 
-export const inOut = (u: number): number => {
-  const s = clamp(u)
-  return s < 0.5 ? 2 * s * s : 1 - (2 - 2 * s) ** 2 / 2
+/**
+ * The outline of a shaft that swells from a hairline along the curve from
+ * (`x1`, `y1`) through (`qx`, `qy`) to (`mx`, `my`).
+ */
+function swollen([x1, y1, qx, qy, mx, my]: readonly [number, number, number, number, number, number]): string {
+  const left: string[] = []
+  const right: string[] = []
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24
+    const px = (1 - t) ** 2 * x1 + 2 * (1 - t) * t * qx + t * t * mx
+    const py = (1 - t) ** 2 * y1 + 2 * (1 - t) * t * qy + t * t * my
+    const dx = 2 * (1 - t) * (qx - x1) + 2 * t * (mx - qx)
+    const dy = 2 * (1 - t) * (qy - y1) + 2 * t * (my - qy)
+    const d = Math.hypot(dx, dy) || 1
+    const w = 0.7 + 1.2 * t
+    left.push(point(px - (dy / d) * w, py + (dx / d) * w))
+    right.unshift(point(px + (dy / d) * w, py - (dx / d) * w))
+  }
+  return `M${left.join('L')}L${right.join('L')}Z`
 }
 
 export const out = (u: number, power = 2): number => 1 - (1 - clamp(u)) ** power
@@ -147,25 +149,11 @@ export function vee(
   base: 'bar' | 'dot'
 ): { group: SVGGElement; shaft: SVGPathElement; head: SVGPathElement } {
   const group = sc.g({ class: 'tk-vee' }, parent)
-  const point = (x: number, y: number): string => `${fx(x)} ${fx(y)}`
   const angle = Math.atan2(y2 - qy, x2 - qx)
   const [ux, uy] = [Math.cos(angle), Math.sin(angle)]
   const at = (k: number, w: number): string =>
     point(x2 - ux * size * k - uy * size * w, y2 - uy * size * k + ux * size * w)
   const [mx, my] = [x2 - ux * size * 0.62, y2 - uy * size * 0.62]
-  const left: string[] = []
-  const right: string[] = []
-  for (let i = 0; i <= 24; i++) {
-    const t = i / 24
-    const px = (1 - t) ** 2 * x1 + 2 * (1 - t) * t * qx + t * t * mx
-    const py = (1 - t) ** 2 * y1 + 2 * (1 - t) * t * qy + t * t * my
-    const dx = 2 * (1 - t) * (qx - x1) + 2 * t * (mx - qx)
-    const dy = 2 * (1 - t) * (qy - y1) + 2 * t * (my - qy)
-    const d = Math.hypot(dx, dy) || 1
-    const w = 0.7 + 1.2 * t
-    left.push(point(px - (dy / d) * w, py + (dx / d) * w))
-    right.unshift(point(px + (dy / d) * w, py - (dx / d) * w))
-  }
   const id = sc.id('vee')
   const x = Math.min(x1, qx, mx) - 12
   const y = Math.min(y1, qy, my) - 12
@@ -182,7 +170,7 @@ export function vee(
     sc.defs
   )
   const shaft = node('path', { class: 'tk-vee-mask', d: `M${x1} ${y1}Q${qx} ${qy} ${point(mx, my)}` }, mask)
-  sc.el('path', { d: `M${left.join('L')}L${right.join('L')}Z`, mask: `url(#${id})` }, group)
+  sc.el('path', { d: swollen([x1, y1, qx, qy, mx, my]), mask: `url(#${id})` }, group)
   const across = Math.atan2(qy - y1, qx - x1) + Math.PI / 2
   const [ax, ay] = [9 * Math.cos(across), 9 * Math.sin(across)]
   if (base === 'dot') sc.el('circle', { cx: x1, cy: y1, r: 3.6 }, group)

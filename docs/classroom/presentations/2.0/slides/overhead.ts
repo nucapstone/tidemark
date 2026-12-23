@@ -49,9 +49,9 @@ function titles(sc: Scene, band: Element): void {
   const rising = cues.spring(0.18, 0.6)
   const leaving = cues.tween(0.3)
   for (const { from, name, until } of [
-    { from: [0, 1.96], name: 'FROM THE PIER', until: [2, -0.3] },
-    { from: [2, 0.2], name: 'FROM ORBIT', until: [4, 1.76] },
-    { from: [4, 2.56], name: 'THE BAR', until: null }
+    { from: [0, 2.03], name: 'FROM THE PIER', until: [2, -0.355] },
+    { from: [2, 0.157], name: 'FROM ORBIT', until: [4, 1.76] },
+    { from: [4, 2.625], name: 'THE BAR', until: null }
   ] as const) {
     const part = sc.text(WINDOW.x + 24, WINDOW.y + 42, name, 'tk-label-ink tk-label-wide', {}, band)
     sc.tick(s => {
@@ -79,7 +79,7 @@ function chrome(sc: Scene) {
   sc.el('path', { class: 'tk-win-rule', d: `M${x} ${y + HEADER}H${x + w}` }, band)
   titles(sc, band)
   const edge = sc.el('rect', { class: 'tk-win-edge', height: WINDOW.h, rx: 10, width: w, x, y }, box)
-  cues.pop(sc, 0, 1.66, box, 0.92, cues.spring(0.25, 0.7))
+  cues.pop(sc, 0, 1.73, box, 0.92, cues.spring(0.25, 0.7))
   cues.cue(sc, 4, FOLD.at + 0.1, cues.tween(0.45), q => {
     frame.style.fillOpacity = q.toFixed(3)
   })
@@ -88,22 +88,18 @@ function chrome(sc: Scene) {
 
 /**
  * The three letters by the gauge's mark, d and z until the pass begins and h
- * once SWOT is named.
+ * once SWOT is named, each popping at the origin of a group that moves it.
  */
 function letters(sc: Scene, parent: Element) {
-  const marks = {
-    d: lengths.letter(sc, 0, 0, 'd', 'tk-win-letter tk-halo', parent),
-    h: lengths.letter(sc, 0, 0, 'h', 'tk-win-letter tk-halo tk-end', parent),
-    z: lengths.letter(sc, 0, 0, 'z', 'tk-win-letter tk-halo', parent)
-  }
+  const marks = { d: sc.g({}, parent), h: sc.g({}, parent), z: sc.g({}, parent) }
   const popping = cues.spring(0.3, 0.52)
   const leaving = cues.tween(0.3)
-  for (const [part, beat, delay, gone] of [
-    [marks.d, 0, 5.36, true],
-    [marks.z, 1, 5.5, true],
-    [marks.h, 2, 2.76, false]
+  for (const [name, cls, beat, delay, gone] of [
+    ['d', 'tk-win-letter tk-halo', 0, 5.55, true],
+    ['z', 'tk-win-letter tk-halo', 1, 5.575, true],
+    ['h', 'tk-win-letter tk-halo tk-end', 2, 2.76, false]
   ] as const) {
-    cues.centered(part)
+    const part = cues.centered(lengths.letter(sc, 0, 0, name, cls, marks[name]))
     sc.tick(s => {
       const q = popping(cues.since(s, beat) - delay)
       const left = gone ? leaving(cues.since(s, 2) + 0.2) : 0
@@ -134,12 +130,12 @@ export function above(sc: Scene) {
     x: WINDOW.x + 7,
     y: WINDOW.y + 7
   })
-  cues.fade(sc, 0, 1.86, shadow, cues.tween(0.6))
+  cues.fade(sc, 0, 1.93, shadow, cues.tween(0.6))
   const outer = sc.g({ 'clip-path': `url(#${clipId})` })
   const shown = cues.tween(0.7)
   const folded = cues.tween(0.45, u => u * (2 - u))
   sc.tick(s => {
-    const opacity = shown(cues.since(s, 0) - 1.81) * (1 - folded(cues.since(s, 4) - FOLD.at))
+    const opacity = shown(cues.since(s, 0) - 1.88) * (1 - folded(cues.since(s, 4) - FOLD.at))
     outer.style.opacity = opacity.toFixed(3)
   })
   sc.el('rect', { class: 'tk-win-page', height: WINDOW.h, width: WINDOW.w, x: WINDOW.x, y: WINDOW.y }, outer)
@@ -183,7 +179,7 @@ export function card(sc: Scene): void {
   const fig = sc.text(x + 24, y + 138, '', 'tk-fig-m tk-win-fig')
   sc.el('tspan', { class: 'tk-math-l tk-letter-z', text: 'z' }, fig)
   sc.el('tspan', { text: ' ± 5 cm' }, fig)
-  cues.rise(sc, 4, 2.56, fig)
+  cues.rise(sc, 4, 2.625, fig)
   cues.rise(sc, 4, 3.98, sc.text(x + 24, y + 196, 'with no crew', 'tk-note'))
   const lead = sc.el('path', {
     class: 'tk-line tk-line-lead',
@@ -261,7 +257,6 @@ export function lookDown(win: Overhead, s: Scene, shown: number, track: number):
     [win.marks.z, 26, 52],
     [win.marks.h, 60, -24]
   ] as const) {
-    part.setAttribute('x', (gx + dx).toFixed(1))
-    part.setAttribute('y', (gy + dy).toFixed(1))
+    part.setAttribute('transform', `translate(${(gx + dx).toFixed(1)} ${(gy + dy).toFixed(1)})`)
   }
 }

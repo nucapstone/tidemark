@@ -58,7 +58,7 @@ export const TALK: {
   pace: readonly number[]
   said: Partial<Record<Moment, number>>
 } = {
-  beats: [0, 3.57, 13.5, 22.765, 28.36],
+  beats: [0, 3.57, 13.5, 22.765, 28.31],
   held: 1.8,
   pace: [0, 3.59, 13.5, 22.83, 28.36, 33.75],
   said: { gap: 32.24, none: 28.515 }
@@ -77,7 +77,7 @@ export const LEADS = [0.6, 0.4, 0.3, 0.1] as const
  * The seconds before a turn of the globe opens, on the recorded talk, over
  * which SWOT, the first beat's orbit, and the ring round the last place fade.
  */
-export const EVE = { craft: 0.4, orbit: 0.25, ring: 0.3 } as const
+export const EVE = { craft: 0.35, orbit: 0.25, ring: 0.3 } as const
 /**
  * The view each beat's turn of the globe lands on.
  */
@@ -158,7 +158,7 @@ export const FOCUS = [{ at: [146, -39.6], r: 62 }, { at: [-74.3, 37.8], r: 110 }
  * radians a second.
  */
 export const PASSES = [
-  { after: 0.9, at: [-28, 8], pace: 0.32, when: 'checked' },
+  { after: 0.85, at: [-28, 8], pace: 0.32, when: 'checked' },
   { after: 0.7, at: [146, -39.6], pace: 0.1, when: 'buoys' },
   { after: 0, at: [-74.3, 37.8], pace: 0.13, when: 'coast' },
   { after: 0, at: [-42, 26], pace: 0.28, when: 'alt' },

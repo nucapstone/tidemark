@@ -8,10 +8,10 @@ import { settle, veilIn } from '../../../../classroom/presentations/transition/t
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
 
 /**
- * The indexes of the slides the video shows already drawn as the transition
- * into them ends: slides 4 and 7.
+ * The indexes of the slides whose first beat runs from the start of their
+ * chapter, under the transition into them, as the video plays slide 7.
  */
-const DRAWN_UNDER_TRANSITION: ReadonlySet<number> = new Set([3, 6])
+const DRAWN_UNDER_TRANSITION: ReadonlySet<number> = new Set([6])
 
 /**
  * A layer carries one slide. Unlike the standalone step-through, the page

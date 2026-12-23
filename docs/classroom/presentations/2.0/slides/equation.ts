@@ -47,18 +47,18 @@ function flights(): Flight[] {
   const gauged = (cutaway.G.sensor.y + cutaway.G.surf) / 2 - cutaway.G.eq.y
   const measured = (cutaway.G.surf + cutaway.G.datum) / 2 - cutaway.G.eq.y
   return [
-    { beat: 0, delay: 6.18, from: [cutaway.G.dim.d - 30 - cutaway.G.eq.x[2], gauged], slot: 2 },
+    { beat: 0, delay: 6.206, from: [cutaway.G.dim.d - 30 - cutaway.G.eq.x[2], gauged], slot: 2 },
     {
       arc: gauged - 60,
       beat: 1,
-      delay: 5.76,
+      delay: 5.95,
       from: [cutaway.G.dim.z + 40 - cutaway.G.eq.x[4], gauged],
       slot: 4
     },
     {
       arc: -90,
       beat: 2,
-      delay: 2.46,
+      delay: 2.432,
       from: [cutaway.G.dim.h - 30 - cutaway.G.eq.x[0], measured],
       slot: 0
     }
@@ -93,8 +93,8 @@ function letters(sc: Scene): void {
   parts.forEach((part, index) => {
     const flight = flying.get(index)
     sc.tick(s => {
-      const lift = -18 * cues.hop(0.56)(cues.since(s, 3) - 5.28 - 0.08 * index)
-      const swell = index === 4 ? 1 + 0.16 * cues.hop(0.8)(cues.since(s, 3) - 4.98) : 1
+      const lift = -18 * cues.hop(0.56)(cues.since(s, 3) - 5.387 - 0.08 * index)
+      const swell = index === 4 ? 1 + 0.16 * cues.hop(0.8)(cues.since(s, 3) - 5.087) : 1
       let x = 0
       let y = 0
       let scale: number
@@ -106,7 +106,7 @@ function letters(sc: Scene): void {
         y = height(flight, t)
         scale = lerp(0.46, 1, landing(t))
       } else {
-        const q = growing(cues.since(s, 3) - (index === 1 ? 3.82 : 4.58))
+        const q = growing(cues.since(s, 3) - (index === 1 ? 3.927 : 4.687))
         shown = clamp(q)
         scale = lerp(0.2, 1, q)
       }
@@ -145,7 +145,7 @@ function overhead(sc: Scene): void {
       group.style.transform = `translateX(${(-90 * (1 - q)).toFixed(1)}px)`
     }
   )
-  cues.cue(sc, 3, 5.28, cues.hop(0.56), q => {
+  cues.cue(sc, 3, 5.387, cues.hop(0.56), q => {
     beam.style.opacity = (1 - 0.75 * q).toFixed(3)
   })
 }
@@ -185,7 +185,7 @@ function sensor(sc: Scene): void {
       }
     )
   }
-  drop(sc, group, 0, 7.08, 5.44)
+  drop(sc, group, 0, 7.08, 5.547)
 }
 
 /**
@@ -196,7 +196,7 @@ function benchmark(sc: Scene): void {
   sc.el('circle', { class: 'tk-survey', r: 20 }, group)
   sc.el('path', { class: 'tk-fill-z', d: 'M0 -10L9 6H-9Z' }, group)
   sc.el('path', { class: 'tk-level', d: 'M-13 0H13' }, group)
-  drop(sc, group, 1, 6.86, 5.6)
+  drop(sc, group, 1, 7.015, 5.707)
 }
 
 /**

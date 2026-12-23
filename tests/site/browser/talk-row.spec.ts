@@ -46,6 +46,39 @@ describe('the row’s buttons', () => {
 })
 
 describe('a fact card', () => {
+  test.for([1280, 1440])('opens its sentence inside the words’ column at %i px', async (width, { page }) => {
+    await opened(page, PAGE, width, { height: 860 })
+    await slideNumber(page, 4).click()
+    await page.press('Digit2')
+    const facts = page.locator('.tm-talk-fact')
+    await expect.poll(facts.count).toBe(2)
+    for (const index of [0, 1]) {
+      await page.locator('.tm-talk-fact', index).focus()
+      await expect
+        .poll(() =>
+          page.locator('.tm-talk-card', index).evaluate(card => {
+            const column = card.closest('.tm-talk-words')!.getBoundingClientRect()
+            const fact = card.querySelector('.tm-talk-fact')!.getBoundingClientRect()
+            const pop = card.querySelector('.tm-talk-pop')!
+            const sheet = pop.querySelector('.tm-talk-popsheet')!.getBoundingClientRect()
+            const open = pop.getBoundingClientRect()
+            return {
+              clear: open.top >= fact.bottom - 0.5 || open.bottom <= fact.top + 0.5,
+              inside: [open, sheet].every(
+                box =>
+                  box.top >= column.top - 0.5 &&
+                  box.bottom <= column.bottom + 0.5 &&
+                  box.left >= column.left - 0.5 &&
+                  box.right <= column.right + 0.5
+              ),
+              shown: getComputedStyle(pop).visibility
+            }
+          })
+        )
+        .toEqual({ clear: true, inside: true, shown: 'visible' })
+    }
+  })
+
   test('lights its phrase and draws its leader solid under the pointer and on focus', async ({ page }) => {
     await opened(page, PAGE, 1440)
     // Slide 4's third beat, where both facts name a row on the slide.

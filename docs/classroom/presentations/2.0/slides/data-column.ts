@@ -169,7 +169,7 @@ export function column(sc: Scene, marks: readonly Mark[], parent: Element) {
   return (now: number, day: number): void => {
     counter(now, day)
     show(group, run(now, SAID.several - 0.2, 0.5))
-    for (const { at, node, x, y: dy } of dots) pop(node, x, dy, run(now, at, 0.5, EASE.spring))
+    for (const { at, node, x, y: dy } of dots) pop(node, x, dy, now - at)
     for (const { at, rule: under, width } of unders) under.setAttribute('width', fx(width * run(now, at, 0.7)))
     rise(gap, run(now, SAID.gap, 0.6), 10)
     show(rule, run(now, SAID.looks - 0.6, 0.5))

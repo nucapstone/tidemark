@@ -65,9 +65,9 @@ const ticks = (x: number, y0: number, y1: number): string =>
  * its shaft, its ends, and its letter come in, and how long the shaft draws.
  */
 const DIMENSIONED = {
-  d: { beat: 0, ends: 5.16, length: 0.9, letter: 5.26, shaft: 4.72 },
+  d: { beat: 0, ends: 5.31, length: 0.9, letter: 5.43, shaft: 4.825 },
   h: { beat: 2, ends: 2.76, length: 0.9, letter: 2.86, shaft: 2.16 },
-  z: { beat: 1, ends: 5.4, length: 1, letter: 5.4, shaft: 4.7 }
+  z: { beat: 1, ends: 5.475, length: 1, letter: 5.475, shaft: 4.73 }
 } as const
 
 /**
@@ -88,8 +88,9 @@ function dimension(sc: Scene, length: Length, parent: Element) {
   const pole = cues.centered(sc.el('path', { class: `tk-dim tk-stroke-${length}` }, group))
   const tick = sc.el('path', { class: `tk-dim tk-dim-tick tk-stroke-${length}` }, group)
   const tip = cues.centered(sc.el('path', { class: `tk-fill-${length}` }, group))
-  const mark = sc.g({}, group)
-  const name = letter(
+  const level = sc.g({}, group)
+  const mark = sc.g({}, level)
+  letter(
     sc,
     length === 'z' ? x + 28 : x - 24,
     18,
@@ -105,7 +106,7 @@ function dimension(sc: Scene, length: Length, parent: Element) {
     pole.setAttribute('d', shaft(x, y0, y1))
     tip.setAttribute('d', heads(x, y0, y1))
     tick.setAttribute('d', ticks(x, y0, y1))
-    name.setAttribute('y', (middle + 18).toFixed(1))
+    level.setAttribute('transform', `translate(0 ${middle.toFixed(1)})`)
   }
   return { pole, set, tip }
 }
@@ -121,7 +122,7 @@ export function dimensions(sc: Scene) {
   const d = dimension(sc, 'd', stack)
   const h = dimension(sc, 'h', dims)
   dimension(sc, 'z', dims).set(cutaway.G.datum, cutaway.G.sensor.y, (cutaway.G.sensor.y + cutaway.G.surf) / 2)
-  cues.cue(sc, 3, 4.28, cues.spring(0.25, 1), q => {
+  cues.cue(sc, 3, 4.31, cues.spring(0.25, 1), q => {
     stack.setAttribute('transform', `translate(${((cutaway.G.dim.h - cutaway.G.dim.d) * q).toFixed(1)} 0)`)
   })
   for (const [index, part] of [d.pole, d.tip, h.pole, h.tip].entries())

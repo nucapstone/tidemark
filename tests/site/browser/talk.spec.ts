@@ -18,6 +18,7 @@ import {
   playbackKeys,
   recordingTracks,
   sliderKeys,
+  slideNumber,
   stageRecording,
   tapeEdges,
   TIMELINE
@@ -116,6 +117,45 @@ test.skipIf(!AVAILABLE)('scrolls a long caption to the words being said over a s
   await opened(page, `${PAGE}#t=455`, 1280)
   await loaded(page)
   await longCaption(page, 473)
+})
+
+test.skipIf(!AVAILABLE)('draws bars over every part before the playhead after a jump', async ({ page }) => {
+  await opened(page, PAGE, 1280)
+  for (const slide of [11, 4]) {
+    const at = RECORDING.slides[slide - 1]![0]!
+    await slideNumber(page, slide).click()
+    await expect.poll(() => page.locator(`${TIMELINE} [role="slider"]`).attribute('aria-valuenow')).toBe(String(at))
+    await expect
+      .poll(
+        () =>
+          page.locator('.tm-talk-lines').evaluate(
+            (drawing, end) => {
+              const hue = (node: Element): string => [...node.classList].find(each => each.startsWith('tm-talk-hue-'))!
+              const bars = [...drawing.querySelectorAll('.tm-talk-voiced')].flatMap(path =>
+                [...(path.getAttribute('d') ?? '').matchAll(/M([\d.]+)/gu)].map(found => ({
+                  hue: hue(path),
+                  x: Number(found[1])
+                }))
+              )
+              const parts = [...drawing.querySelectorAll('.tm-talk-ahead')].map(line => ({
+                from: Number(line.getAttribute('x1')) - 1.5,
+                hue: hue(line),
+                to: Number(line.getAttribute('x2')) + 1.5
+              }))
+              const within = (bar: (typeof bars)[number], part: (typeof parts)[number]): boolean =>
+                bar.hue === part.hue && bar.x >= part.from && bar.x <= part.to
+              return {
+                ahead: bars.filter(bar => bar.x > end + 0.1).length,
+                bare: parts.filter(part => part.to <= end + 0.1 && !bars.some(bar => within(bar, part))).length,
+                stray: bars.filter(bar => !parts.some(part => within(bar, part))).length
+              }
+            },
+            (at / RECORDING.duration) * 1000
+          ),
+        { timeout: 20_000 }
+      )
+      .toEqual({ ahead: 0, bare: 0, stray: 0 })
+  }
 })
 
 test('exposes the speaker and narration once alongside timestamp controls', async ({ page }) => {

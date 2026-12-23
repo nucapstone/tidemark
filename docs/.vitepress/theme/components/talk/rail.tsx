@@ -1,4 +1,5 @@
 import * as svg from '@tidemark/kit/drawing'
+import { useElementSize } from '@vueuse/core'
 import { withBase } from 'vitepress'
 import { type PropType, type Ref, type VNode, computed, defineComponent, onMounted, shallowRef } from 'vue'
 
@@ -29,8 +30,12 @@ interface Slice {
   readonly speaker: Speaker
 }
 
-/** Loudness readings per second, and the bars the whole recording is drawn in. */
+/**
+ * Loudness readings per second, the pixels each bar takes, and the most bars
+ * the whole recording is drawn in.
+ */
 const PER_SECOND = 20
+const PITCH = 3
 const SLICES = 260
 
 const across = (seconds: number): number => Number(svg.fixed((seconds / DURATION) * 1000, 1))
@@ -81,15 +86,15 @@ function playhead(playback: Playback): VNode {
 }
 
 /** Each slice's speaker, middle second, and height as a share of the loudest slice. */
-function slicesOf(levels: Float32Array): Slice[] {
-  const size = levels.length / SLICES
-  const heights = Array.from({ length: SLICES }, (_, index) => {
+function slicesOf(count: number, levels: Float32Array): Slice[] {
+  const size = levels.length / count
+  const heights = Array.from({ length: count }, (_, index) => {
     const span = levels.subarray(Math.floor(index * size), Math.floor((index + 1) * size))
     return Math.sqrt(span.reduce((sum, level) => sum + level ** 2, 0) / Math.max(1, span.length))
   })
   const loudest = Math.max(...heights) || 1
   return heights.map((height, index) => {
-    const at = ((index + 0.5) * DURATION) / SLICES
+    const at = ((index + 0.5) * DURATION) / count
     return { at, height: height / loudest, speaker: positionAtTime(at).chapter.speaker }
   })
 }
@@ -249,8 +254,11 @@ export const VoiceTracks = defineComponent({
   setup(props) {
     const { playback, scrubbing } = props
     const scrub = useScrub('x', playback, scrubbing)
+    const field = shallowRef<HTMLElement>()
+    const { width } = useElementSize(field)
     const levels = shallowRef<Float32Array>()
-    const slices = computed(() => (levels.value ? slicesOf(levels.value) : []))
+    const count = computed(() => Math.min(SLICES, Math.floor(width.value / PITCH) || SLICES))
+    const slices = computed(() => (levels.value ? slicesOf(count.value, levels.value) : []))
     onMounted(async () => {
       try {
         levels.value = await loudness(PER_SECOND, withBase(`/${FOLDER}/${FILE}`))
@@ -268,7 +276,13 @@ export const VoiceTracks = defineComponent({
           style={{ '--tm-level': ratio(Math.min(1, (heard ?? 0) * 5)) }}
         >
           {faces(CHAPTERS[shown.slide]!.speaker, playback.go)}
-          <div aria-label='Three-speaker talk timeline' class='tm-talk-tfield' {...scrub.listeners} role='group'>
+          <div
+            aria-label='Three-speaker talk timeline'
+            class='tm-talk-tfield'
+            ref={field}
+            {...scrub.listeners}
+            role='group'
+          >
             {tracks(slices.value, playback.time.value)}
             {playhead(playback)}
             {CHAPTERS.map((each, k) => segment(each, k, k === shown.slide, scrub.pressBlock))}

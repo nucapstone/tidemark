@@ -40,7 +40,8 @@ describe('seeking across beats', () => {
     const trail = globe.querySelector('.tk-track')!
     const path = trail.getAttribute('d')
     expect(path).toContain('L')
-    seek(beats[1]! - 0.1)
+    // The first orbit is on the globe until it fades ahead of the turn to Bass Strait.
+    seek(beats[1]! - 1)
     expect(trail.getAttribute('d')).toBe('M0 0')
     expect(globe.querySelector('.tk-orbit-front')!.getAttribute('d')).toContain('L')
     seek(maine)
