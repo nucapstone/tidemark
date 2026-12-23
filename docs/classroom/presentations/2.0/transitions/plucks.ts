@@ -41,6 +41,30 @@ const blend = (from: string, share: number, to: string): string =>
   `color-mix(in srgb, ${to} ${(share * 100).toFixed(1)}%, ${from})`
 
 /**
+ * Reads the gauges of the chart `from`: the lab gauges farthest from `middle`
+ * first, and the anchors that take a flight from west to east.
+ */
+function gauges(from: Reading['from'], middle: ReturnType<typeof frame.bounds>, outgoing: Reading['outgoing']) {
+  const all = [...from.querySelectorAll<SVGCircleElement>('g.gauge circle[class*="gauge-"]')]
+    .map(el => Object.assign(frame.bounds(el, outgoing), { el }))
+    .filter(({ cx, cy }) => cx > 8 && cx < W - 8 && cy > 8 && cy < H - 8)
+    .filter(({ cx, cy }) => cx < SPOT.clear.x - 10 || cy < SPOT.clear.y - 10)
+    .map(g =>
+      Object.assign(g, {
+        anchor: g.el.classList.contains('tr-gauge-anchor'),
+        d: Math.hypot(g.cx - middle.cx, g.cy - middle.cy)
+      })
+    )
+  return {
+    labs: all.filter(g => !g.anchor).toSorted((x, y) => y.d - x.d),
+    pins: all
+      .filter(g => g.anchor)
+      .toSorted((x, y) => x.cx - y.cx)
+      .slice(0, FLIGHTS.length)
+  }
+}
+
+/**
  * Colors `mark` on its way from the fill and stroke of `own` to those of
  * `head`.
  */
@@ -58,28 +82,16 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
   const fed = to.querySelector('.tk-head-federal')!
   const a = frame.bounds(lab, incoming)
   const b = frame.bounds(fed, incoming)
-  const all = [...from.querySelectorAll<SVGCircleElement>('g.gauge circle[class*="gauge-"]')]
-    .map(el => Object.assign(frame.bounds(el, outgoing), { el }))
-    .filter(({ cx, cy }) => cx > 8 && cx < W - 8 && cy > 8 && cy < H - 8)
-    .filter(({ cx, cy }) => cx < SPOT.clear.x - 10 || cy < SPOT.clear.y - 10)
-    .map(g =>
-      Object.assign(g, {
-        anchor: g.el.classList.contains('tr-gauge-anchor'),
-        d: Math.hypot(g.cx - a.cx, g.cy - a.cy)
-      })
-    )
-  const labs = all.filter(g => !g.anchor).toSorted((x, y) => y.d - x.d)
-  const pins = all
-    .filter(g => g.anchor)
-    .toSorted((x, y) => x.cx - y.cx)
-    .slice(0, FLIGHTS.length)
+  const { labs, pins } = gauges(from, a, outgoing)
+  // A node added between two `getComputedStyle` reads makes the page resolve every style again.
+  const marks = [...labs, ...pins].map(() => node('circle', { 'stroke-width': 2.4 }))
   // The pins come last, so their marks are drawn over the lab rings'.
   const rings = [...labs, ...pins].map((g, k) => {
     const i = k - labs.length
     const at = g.anchor ? MALLETS[i]! : PLUCKS[Math.min(PLUCKS.length - 1, k)]!
     const [start, end] = g.anchor ? FLIGHTS[i]! : [at, lerp(...LANDINGS, k / Math.max(labs.length - 1, 1))]
     const target = g.anchor ? b : a
-    const mark = node('circle', { 'stroke-width': 2.4 }, layer)
+    const mark = marks[k]!
     const tint = tinting(g.anchor ? fed : lab, mark, g.el)
     return (ms: number): void => {
       const f = frame.move(ms, start, end)
@@ -92,6 +104,7 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
       away(g.el, ms >= at)
     }
   })
+  layer.append(...marks)
   return (ms, next, last) => {
     last.style.transformOrigin = frame.origin(a.cx, a.cy)
     last.style.transform = `scale(${scale(ms)})`

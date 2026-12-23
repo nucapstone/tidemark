@@ -182,12 +182,12 @@ function targets(to: SVGSVGElement, layer: SVGGElement) {
  * size on its note, swells on a second, and swells with the rest at the end.
  */
 export function stream({ from, layer, outgoing, to }: Reading): Moment {
-  const sites = targets(to, layer)
   const passes = [...from.querySelectorAll('circle.tk-ys-fill')]
     .filter(el => shown(el, from) && getComputedStyle(el).fillOpacity !== '0')
     .map((el, k) => Object.assign(frame.bounds(el, outgoing), { el, fill: getComputedStyle(el).fill, k }))
     .filter(d => d.w > 0)
     .toSorted((a, b) => a.cx - b.cx)
+  const sites = targets(to, layer)
   const flights = passes.map((pass, i) => {
     const end = sites[Math.floor((i * sites.length) / passes.length)]!
     const note = RUN[end.again !== undefined && end.passes++ % 2 ? end.again : end.note]!
