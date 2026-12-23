@@ -81,6 +81,7 @@
   --dash-dotted: var(--tm-dash-dotted);
   --dash-fetching: var(--tm-dash-fetching);
   --dash-gap: var(--tm-dash-gap);
+  --dash-gap_up: var(--tm-dash-gap_up);
   --dash-gapped: var(--tm-dash-gapped);
   --dash-guide: var(--tm-dash-guide);
   --dash-here: var(--tm-dash-here);
@@ -90,6 +91,7 @@
   --dash-ring: var(--tm-dash-ring);
   --dash-rule: var(--tm-dash-rule);
   --dash-track: var(--tm-dash-track);
+  --dash-track_up: var(--tm-dash-track_up);
   --dash-travel: var(--tm-dash-travel);
   --dash-unfetched: var(--tm-dash-unfetched);
   --dash-unknown: var(--tm-dash-unknown);
