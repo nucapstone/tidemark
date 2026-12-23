@@ -4,9 +4,13 @@ import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recording/re
 import { opened, test } from '../common/browser/fixtures.ts'
 import type { Page } from '../common/browser/page.ts'
 import { PAGE } from '../common/browser/talk-layout.ts'
+import { inTurn } from '../common/browser/talk-routes.ts'
 import { loaded } from '../common/browser/talk.ts'
 
-const CASES = [390, 768, 1280, 1920].flatMap(width => ['light', 'dark'].map(scheme => ({ scheme, width })))
+// Beside the slide at 1280 px, some captions are longer than their room.
+const CASES = [390, 768, 1280, 1920].flatMap(width =>
+  ['light', 'dark'].map(scheme => ({ atLeast: width === 1280 ? 1 : 0, scheme, width }))
+)
 
 /**
  * Measures, in the page, the playhead's portrait at the end of the recording:
@@ -16,7 +20,7 @@ const CASES = [390, 768, 1280, 1920].flatMap(width => ['light', 'dark'].map(sche
 function portraitAtEnd() {
   const medallion = document.querySelector('.tm-talk-tnow .tm-talk-medallion')!
   const face = medallion.getBoundingClientRect()
-  const ring = Number.parseFloat(getComputedStyle(medallion).boxShadow.split(' ').at(-1)!)
+  const ring = Number(getComputedStyle(medallion).boxShadow.split(' ').at(-1)!.replace('px', ''))
   const tracks = document.querySelector('.tm-talk-tracks')!
   return {
     past: Math.max(0, face.right - tracks.getBoundingClientRect().right),
@@ -49,7 +53,11 @@ async function captionBefore(audio: Element, next: number | null) {
   })
   player.currentTime = (next ?? player.duration) - 0.05
   await seeked
-  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  await new Promise(resolve => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(resolve)
+    })
+  })
   const caption = document.querySelector('.tm-talk-caption')!
   const box = caption.getBoundingClientRect()
   const range = document.createRange()
@@ -67,15 +75,15 @@ async function everyCaption(page: Page) {
   )
   const cut: string[] = []
   let scrolled = 0
-  for (const [index, { name }] of beats.entries()) {
+  await inTurn([...beats.entries()], async ([index, { name }]) => {
     const seen = await page.locator('audio').evaluate(captionBefore, beats[index + 1]?.at ?? null)
     if (seen.cut) cut.push(name)
     if (seen.scrolled) scrolled += 1
-  }
+  })
   return { cut, scrolled }
 }
 
-describe.for(CASES)('the talk’s edges at $width px in $scheme', ({ scheme, width }) => {
+describe.for(CASES)('the talk’s edges at $width px in $scheme', ({ atLeast, scheme, width }) => {
   test('keep the playhead’s portrait within the timeline at the end', async ({ page }) => {
     await opened(page, PAGE, width, { scheme })
     await loaded(page)
@@ -95,7 +103,6 @@ describe.for(CASES)('the talk’s edges at $width px in $scheme', ({ scheme, wid
     await loaded(page)
     const { cut, scrolled } = await everyCaption(page)
     expect(cut).toEqual([])
-    // Beside the slide at 1280 px, some captions are longer than their room.
-    if (width === 1280) expect(scrolled).toBeGreaterThan(0)
+    expect(scrolled).toBeGreaterThanOrEqual(atLeast)
   })
 })
