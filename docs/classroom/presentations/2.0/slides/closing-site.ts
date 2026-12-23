@@ -7,7 +7,7 @@ import { clamp, lerp } from '@tidemark/kit/drawing'
 import type { Scene } from '../../beats/scene.ts'
 import { H, W } from '../../stage/schemas.ts'
 import { monoWidth } from '../../stage/type.ts'
-import { RECORDING, SAID, heard } from './closing-said.ts'
+import { RECORDING, SAID, taken } from './closing-said.ts'
 import * as move from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -113,12 +113,12 @@ function replay(sc: Scene) {
   )
   const typed = (letters.length - 1) * 0.04 + 0.09
   const blink = SAID.replay + typed + 0.2
-  const end = blink + Math.floor((RECORDING.total - blink) / 1.06) * 1.06
+  const end = blink + Math.floor((taken(RECORDING.total) - blink) / 1.06) * 1.06
   return (now: number): void => {
     move.alpha(group, run(now, SAID.release, 0.4))
     const count = Math.round(letters.length * run(now, SAID.replay, typed, EASE.line))
     cursor.setAttribute('x', move.fx(x + count * glyph))
-    const phase = ((heard(now) - heard(blink)) / 1.06) % 1
+    const phase = ((now - blink) / 1.06) % 1
     const on = now < blink ? 1 : move.keyed([1, 1, 0, 0], phase)
     move.alpha(cursor, now >= SAID.release + 0.2 && now < end ? on : 0)
     letters.forEach((letter, i) => move.alpha(letter, run(now, SAID.replay + i * 0.04, 0.09, EASE.line)))
@@ -201,6 +201,6 @@ export function site(sc: Scene) {
     edge.setAttribute('width', move.fx(clamp(pass(now) - LEFT + 2, 0, WIDTH + 4)))
     code(now)
     command(now)
-    move.rise(address, run(now, RECORDING.starts[1]! - 0.4, 0.9, EASE.spring), 18)
+    move.rise(address, run(now, taken(RECORDING.starts[1]!) - 0.4, 0.9, EASE.spring), 18)
   }
 }

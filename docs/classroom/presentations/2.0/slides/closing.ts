@@ -5,7 +5,7 @@
 import type { Scene, Slide } from '../../beats/scene.ts'
 import { BOARD_HEAD, BOX } from '../../stage/schemas.ts'
 import { coast } from './closing-coast.ts'
-import { RECORDING, SAID } from './closing-said.ts'
+import { RECORDING, SAID, taken } from './closing-said.ts'
 import { site } from './closing-site.ts'
 import { quadOut } from './eased.ts'
 import * as move from './motion.ts'
@@ -19,7 +19,7 @@ const BLUE = 'var(--tm-link)'
 const DETAIL = { style: 'font-size:34px;font-style:italic;fill:var(--tm-ink)' }
 const HITS = TARGETS.filter(target => target.both).length
 const MISSES = TARGETS.filter(target => target.far).length
-const THIRD = RECORDING.starts[2]!
+const THIRD = taken(RECORDING.starts[2]!)
 const Y = 262
 const FIRST = TARGETS.length - MISSES
 
@@ -139,7 +139,7 @@ export const CLOSING: Slide = {
     const close = thanks(sc)
     const address = site(sc)
     sc.tick(scene => {
-      const now = read(scene)
+      const now = taken(read(scene))
       swell(now)
       tally.paint(now)
       close(now)

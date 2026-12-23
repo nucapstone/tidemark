@@ -30,6 +30,21 @@ describe('slide 12’s rail bending into the coast', () => {
     expect(incoming.querySelector<SVGElement>('[data-mark=trace]')!.style.visibility).toBe(shown)
   })
 
+  test('runs the rail out past its own ends, toward the frame’s edges, before it has bent', () => {
+    const { paint, veil } = moving(12)
+    paint(1210 / 2400)
+    const { points } = veil.querySelector('polyline')!
+    const [first, last] = [points.getItem(0), points.getItem(points.numberOfItems - 1)]
+    const length = Math.hypot(last.x - first.x, last.y - first.y)
+    expect(length).toBeGreaterThan(1.3 * (BOX.right - ROW.rail))
+  })
+
+  test('holds slide 12 unturned for the 30 ms the recording’s picture runs behind', () => {
+    const { outgoing, paint } = moving(12)
+    paint(30 / 2400)
+    expect([outgoing.style.transform, outgoing.style.opacity]).toStrictEqual(['rotate(0deg) scale(1)', '1'])
+  })
+
   test('ends bent off the straight line, every bead gone and the slide settled', () => {
     const { incoming, paint, veil } = moving(12)
     paint(0.999)
