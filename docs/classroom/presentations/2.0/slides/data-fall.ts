@@ -16,6 +16,10 @@ import { fx } from './motion.ts'
 export const FALL = 1.3
 const DRAWN_IN = 0.12
 const SWELL = { grown: 0.6, length: 0.7 } as const
+/**
+ * The stroke of Maine's coast on the globe, beside its stroke on the map.
+ */
+const SHORE = { globe: 0.8, map: 1.1 } as const
 
 /**
  * A point of Maine's coast, where it stands on the globe and on the flat map.
@@ -59,16 +63,48 @@ export const traced = (lines: readonly (readonly Carried[])[], place: (point: Ca
  * its points there, to the map, as `onMap` lays them.
  */
 export function carriedPath(
-  lines   : readonly (readonly Carried[])[],
-  onGlobe : (point: Point) => Point,
-  onMap   : (point: Point) => Point,
-  share   : number
+  lines: readonly (readonly Carried[])[],
+  onGlobe: (point: Point) => Point,
+  onMap: (point: Point) => Point,
+  share: number
 ): string {
   return traced(lines, ({ globe, map }) => {
     const [from, to] = [onGlobe(globe), onMap(map)]
     return [lerp(from[0], to[0], share), lerp(from[1], to[1], share)]
   })
 }
+
+/**
+ * The painter of Maine's coast `p` of the way through the fall, at the stage
+ * `at` gives: it stands on the globe as `maine` until the fall starts, then
+ * shows as `carried`, the path of `lines` on its way from where `moved` puts
+ * the globe's points to where `laid` puts the map's.
+ */
+export function carrier(
+  lines: readonly (readonly Carried[])[],
+  maine: SVGElement,
+  carried: SVGElement
+): (p: number, at: ReturnType<typeof falling>, moved: (point: Point) => Point, laid: (point: Point) => Point) => void {
+  return (p, at, moved, laid) => {
+    const going = p > 0 && p < 1
+    maine.setAttribute('visibility', p > 0 ? 'hidden' : 'visible')
+    maine.style.strokeWidth = `${(SHORE.globe * at.resting).toFixed(2)}px`
+    carried.setAttribute('visibility', going ? 'visible' : 'hidden')
+    if (!going) return
+    carried.setAttribute('d', carriedPath(lines, moved, laid, at.carried))
+    carried.style.setProperty('--dt-carried', `${fx(100 * at.carried)}%`)
+    carried.style.strokeWidth = `${lerp(SHORE.globe * at.resting, SHORE.map, at.carried).toFixed(2)}px`
+  }
+}
+
+/**
+ * Whether a disc of radius `r` about (`x`, `y`) covers every corner of `panel`.
+ */
+export const covers = (
+  [left, top, width, height]: readonly [number, number, number, number],
+  [x, y]: Point,
+  r: number
+): boolean => [left, left + width].every(cx => [top, top + height].every(cy => Math.hypot(cx - x, cy - y) < r))
 
 /**
  * How much larger than itself a gauge of the Kennebec stands `seconds` into its

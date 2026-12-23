@@ -7,7 +7,13 @@ import { RECORDING, SAID } from '../../../../../../docs/classroom/presentations/
 import { DATA } from '../../../../../../docs/classroom/presentations/2.0/slides/data.ts'
 import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
+import { IN_GAP } from '../../../../../../docs/classroom/presentations/stage/gauges.ts'
 import { staging, test } from '../../../../common/presentations/stage.ts'
+
+/**
+ * The seconds a beat of slide 6 has run at `seconds` of its recording.
+ */
+const elapsed = (seconds: number, beat: number): number => Math.max(0, seconds - RECORDING.starts[beat]!)
 
 /**
  * Slide 6 on a layer of its own, drawn at any second of its recording.
@@ -16,7 +22,6 @@ function drawn() {
   staging()
   const host = Object.assign(document.createElement('div'), { className: 'tk-layer' })
   document.body.append(host)
-  const elapsed = (seconds: number, beat: number): number => Math.max(0, seconds - RECORDING.starts[beat]!)
   const scene = new Scene(host, DATA, { elapsed })
   onTestFinished(() => {
     scene.dispose()
@@ -74,8 +79,10 @@ describe('the globe slide 6 falls from', () => {
     at(SAID.swaths + 1.5)
 
     expect(falling).toStrictEqual(['visible', 'hidden', '0'])
-    expect([carried.getAttribute('visibility'), one(host, '.tk-dt-shore').style.strokeOpacity])
-      .toStrictEqual(['hidden', ''])
+    expect([carried.getAttribute('visibility'), one(host, '.tk-dt-shore').style.strokeOpacity]).toStrictEqual([
+      'hidden',
+      ''
+    ])
   })
 
   test('closes its ring in from larger before the fall', () => {
@@ -104,15 +111,15 @@ describe('the passes slide 6 lays over its map', () => {
     { opacity: '1', title: 'while a pass lays its swaths', second: SAID.swaths + 1.6 },
     { opacity: '0', title: 'once the last pass is laid', second: SAID.swaths + 3.6 }
   ])('shows the craft at opacity $opacity $title', ({ opacity, second }) => {
-    expect(one(drawn()(second), '.tk-craft').getAttribute('opacity')).toBe(opacity)
+    expect(one(drawn()(second), 'g.craft').getAttribute('opacity')).toBe(opacity)
   })
 
-  test('swells the three gauges of the gap as they are said to go uncovered', () => {
+  test('swells each live gauge of the gap as they are said to go uncovered', () => {
     const host = drawn()(SAID.covers + 0.35)
 
     const swollen = [...host.querySelectorAll('g[transform$="scale(1.600)"] > .tk-dt-gap')]
 
-    expect(swollen).toHaveLength(3)
+    expect(swollen).toHaveLength(IN_GAP.filter(gauge => !gauge.retired).length)
   })
 
   test('closes the capsule onto the gap from a quarter larger', () => {

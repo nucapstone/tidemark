@@ -23,6 +23,46 @@ export const tiltAt = (now: number, landed: number): number =>
   TILT.angle * (1 - run(now, landed + TILT.hold, TILT.level, EASE.inOut))
 
 /**
+ * A stage x and y as a share of the drawing's width and height.
+ */
+const across = (x: number): string => `${fx(x / 16)}%`
+const down = (y: number): string => `${fx(y / 9)}%`
+
+/**
+ * The drawing the tipped map moves to: a copy of the slide's, on a sheet that
+ * tips about `at`, in a frame behind it that fades in from `panel`'s left and
+ * top as far as `fade` names.
+ */
+function drawingOf(sc: Scene, [left, top]: Point, fade: { left: number; top: number }, [x, y]: Box) {
+  const frame = document.createElement('div')
+  const sheet = document.createElement('div')
+  const view = sc.svg.cloneNode(false) as SVGSVGElement
+  view.removeAttribute('aria-label')
+  view.removeAttribute('role')
+  view.setAttribute('aria-hidden', 'true')
+  Object.assign(view.style, { height: '100%', overflow: 'visible', width: '100%' })
+  Object.assign(sheet.style, {
+    inset: '0',
+    position: 'absolute',
+    transformOrigin: `${across(left)} ${down(top)}`
+  })
+  Object.assign(frame.style, {
+    inset: '0',
+    maskComposite: 'intersect',
+    maskImage:
+      `linear-gradient(to right, transparent ${across(x)}, #000 ${across(x + fade.left)}), ` +
+      `linear-gradient(transparent ${down(y)}, #000 ${down(y + fade.top)})`,
+    pointerEvents: 'none',
+    position: 'absolute',
+    zIndex: '-1'
+  })
+  sheet.append(view)
+  frame.append(sheet)
+  sc.svg.after(frame)
+  return { frame, sheet, view }
+}
+
+/**
  * Where a point of the flat map shows once it is tipped back `angle` degrees
  * about `at`.
  */
@@ -47,44 +87,17 @@ export function tilter(
   group: SVGGElement,
   panel: Box
 ): (angle: number) => void {
-  const frame = document.createElement('div')
-  const sheet = document.createElement('div')
-  const view = sc.svg.cloneNode(false) as SVGSVGElement
-  view.removeAttribute('aria-label')
-  view.removeAttribute('role')
-  view.setAttribute('aria-hidden', 'true')
-  const [x, y] = panel
-  const across = (at: number): string => `${fx(at / 16)}%`
-  const down = (at: number): string => `${fx(at / 9)}%`
-  Object.assign(view.style, { height: '100%', overflow: 'visible', width: '100%' })
-  Object.assign(sheet.style, {
-    inset: '0',
-    position: 'absolute',
-    transformOrigin: `${across(at[0])} ${down(at[1])}`
-  })
-  Object.assign(frame.style, {
-    inset: '0',
-    maskComposite: 'intersect',
-    maskImage:
-      `linear-gradient(to right, transparent ${across(x)}, #000 ${across(x + fade.left)}), ` +
-      `linear-gradient(transparent ${down(y)}, #000 ${down(y + fade.top)})`,
-    pointerEvents: 'none',
-    position: 'absolute',
-    zIndex: '-1'
-  })
-  sheet.append(view)
-  frame.append(sheet)
-  sc.svg.after(frame)
+  const { frame, sheet, view } = drawingOf(sc, at, fade, panel)
   const slot = sc.g()
   group.before(slot)
   const mask = group.getAttribute('mask')!
   return angle => {
-    const tipped = angle > 0.01
+    const tipping = angle > 0.01
     // The frame's z-index of -1 paints behind its layer's ground once the layer
     // loses its isolation, which a restyle or a move of the drawing does.
-    if (tipped) frame.parentElement!.style.isolation = 'isolate'
-    if (tipped !== (group.parentNode === view)) {
-      if (tipped) {
+    if (tipping) frame.parentElement!.style.isolation = 'isolate'
+    if (tipping !== (group.parentNode === view)) {
+      if (tipping) {
         group.removeAttribute('mask')
         view.append(group)
       } else {
@@ -92,7 +105,7 @@ export function tilter(
         slot.after(group)
       }
     }
-    sheet.style.transform = tipped
+    sheet.style.transform = tipping
       ? `perspective(${fx((TILT.distance * sheet.clientWidth) / 1600)}px) rotateX(${angle.toFixed(3)}deg)`
       : ''
   }

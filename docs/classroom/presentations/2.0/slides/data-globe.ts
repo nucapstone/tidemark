@@ -32,11 +32,10 @@ const CYCLE = { days: 21, revolutions: 292 } as const
  */
 const GRID = { meridians: 20, parallels: 15, polar: 75 } as const
 /**
- * The ring round Maine: its radius, how much larger it closes in from, its
- * stroke, and the globe's coast's stroke beside the map's.
+ * The ring round Maine: its radius, how much larger it closes in from, and its
+ * stroke.
  */
 const RING = { from: 1.8, r: 16, width: 2.5 } as const
-const SHORE = { globe: 0.8, map: 1.1 } as const
 /**
  * The focus about Maine: its radius as a share of the globe's, and where the
  * mesh and land start to fade from whole and how much of them is left at it.
@@ -98,7 +97,12 @@ function days(): string[] {
 function focusOf(sc: Scene): string {
   const [shade, id] = [sc.id('focus-shade'), sc.id('focus')]
   const [cx, cy] = MAINE_AT
-  const box = { height: 2 * GLOBE.r + 20, width: 2 * GLOBE.r + 20, x: GLOBE.cx - GLOBE.r - 10, y: GLOBE.cy - GLOBE.r - 10 }
+  const box = {
+    height: 2 * GLOBE.r + 20,
+    width: 2 * GLOBE.r + 20,
+    x: GLOBE.cx - GLOBE.r - 10,
+    y: GLOBE.cy - GLOBE.r - 10
+  }
   const fade = sc.el(
     'radialGradient',
     { cx: fx(cx), cy: fx(cy), gradientUnits: 'userSpaceOnUse', id: shade, r: fx(FOCUS.r * GLOBE.r) },
@@ -144,7 +148,8 @@ function maineCoast(ch: site.Plated): drop.Carried[][] {
     .filter(Boolean)
     .map(line => {
       const points = line.replace('Z', '').split('L').map(point)
-      return line.endsWith('Z') ? [...points, points[0]!] : points
+      if (line.endsWith('Z')) points.push(points[0]!)
+      return points
     })
 }
 
@@ -229,6 +234,7 @@ export function globe(sc: Scene, ch: site.Plated, parent: Element) {
   const [mx, my] = MAINE_AT
   const ring = sc.el('circle', { class: 'tk-dt-ring', cx: fx(mx), cy: fx(my), opacity: 0 }, group)
   const carried = sc.el('path', { class: 'tk-dt-carried', visibility: 'hidden' }, parent)
+  const carry = drop.carrier(lines, maine, carried)
   return {
     /**
      * The mesh wound to `day` of the cycle and the ring `shown` of the way in,
@@ -238,40 +244,30 @@ export function globe(sc: Scene, ch: site.Plated, parent: Element) {
      * once the globe covers `panel`.
      */
     paint(
-      day   : number,
-      laid  : (point: Point) => Point,
-      p     : number,
-      panel : readonly [number, number, number, number],
-      shown : number,
-      to    : Point
+      day: number,
+      laid: (point: Point) => Point,
+      p: number,
+      panel: readonly [number, number, number, number],
+      shown: number,
+      to: Point
     ): number {
       const at = drop.falling(day, end, p)
       const [tx, ty] = [lerp(mx, to[0], at.way), lerp(my, to[1], at.way)]
       const moved = ([x, y]: Point): Point => [(x - mx) * at.scale + tx, (y - my) * at.scale + ty]
-      const going = p > 0 && p < 1
       mesh.paint(day)
-      group.setAttribute('transform', `translate(${fx(tx)} ${fx(ty)}) scale(${at.scale.toFixed(3)}) translate(${-mx} ${-my})`)
+      group.setAttribute(
+        'transform',
+        `translate(${fx(tx)} ${fx(ty)}) scale(${at.scale.toFixed(3)}) translate(${-mx} ${-my})`
+      )
       group.setAttribute('opacity', at.globe.toFixed(3))
       for (const part of [grid, mesh.group]) part.setAttribute('opacity', at.tracks.toFixed(3))
       land.setAttribute('opacity', at.land.toFixed(3))
       ring.setAttribute('opacity', fx(shown))
       ring.setAttribute('r', fx(RING.r * lerp(RING.from, 1, shown)))
       ring.style.strokeWidth = `${fx(RING.width * Math.sqrt(at.resting * at.scale))}px`
-      maine.setAttribute('visibility', p > 0 ? 'hidden' : 'visible')
-      maine.style.strokeWidth = `${(SHORE.globe * at.resting).toFixed(2)}px`
-      carried.setAttribute('visibility', going ? 'visible' : 'hidden')
-      if (going) {
-        carried.setAttribute('d', drop.carriedPath(lines, moved, laid, at.carried))
-        carried.style.setProperty('--dt-carried', `${fx(100 * at.carried)}%`)
-        carried.style.strokeWidth = `${lerp(SHORE.globe * at.resting, SHORE.map, at.carried).toFixed(2)}px`
-      }
+      carry(p, at, moved, laid)
       if (p >= 1) return 1
-      const [x, y] = moved([GLOBE.cx, GLOBE.cy])
-      const [left, top, width, height] = panel
-      const covered = [left, left + width].every(cx =>
-        [top, top + height].every(cy => Math.hypot(cx - x, cy - y) < GLOBE.r * at.scale)
-      )
-      return p > 0 && covered ? 1 : at.map
+      return p > 0 && drop.covers(panel, moved([GLOBE.cx, GLOBE.cy]), GLOBE.r * at.scale) ? 1 : at.map
     }
   }
 }

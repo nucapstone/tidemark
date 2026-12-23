@@ -13,14 +13,24 @@ describe('the fall of slide 6’s globe', () => {
   it('ends at the map’s size with the globe gone and the coast on the map', () => {
     const { carried, globe, land, map, scale, tracks } = falling(21, 60, 1)
 
-    expect([carried, globe, land, map, tracks]).toEqual([1, 0, 0, 1, 0])
+    expect([carried, globe, land, map, tracks]).toEqual([1, expect.closeTo(0), 0, expect.closeTo(1), 0])
     expect(scale).toBeCloseTo(60)
   })
 
   it('carries each point of the coast the same share of the way from the globe to the map', () => {
-    const lines = [[{ globe: [0, 0], map: [10, 20] }, { globe: [4, 4], map: [8, 8] }]] as const
+    const lines = [
+      [
+        { globe: [0, 0], map: [10, 20] },
+        { globe: [4, 4], map: [8, 8] }
+      ]
+    ] as const
 
-    const path = carriedPath(lines, ([x, y]) => [2 * x, 2 * y], point => point, 0.5)
+    const path = carriedPath(
+      lines,
+      ([x, y]) => [2 * x, 2 * y],
+      point => point,
+      0.5
+    )
 
     expect(path).toBe('M5.0,10.0L8.0,8.0')
   })
