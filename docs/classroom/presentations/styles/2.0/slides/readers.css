@@ -48,8 +48,6 @@
   & .tk-label-ink { @apply stage-text-11; }
   & .tk-lede:not(.tk-name) { @apply stage-text-14; }
 
-  & text.tk-title { letter-spacing: -0.012em; }
-
   & .tk-tube {
     fill            : none;
     stroke          : var(--tk-toronto);
