@@ -13,7 +13,7 @@ import * as site from '../../stage/site.ts'
 import { NARRATED } from '../../1.0/talk/pass.ts'
 import { fx, drawn, rise, show } from './motion.ts'
 import { fade } from './residual-ink.ts'
-import { RECORDING, SAID } from './residual-said.ts'
+import { RECORDED, SAID } from './residual-said.ts'
 import { EASE, run } from './timeline.ts'
 
 /**
@@ -50,7 +50,7 @@ export function glide(u: number): number {
  * camera from the slide before carries them in.
  */
 const SWEEP = { from: SAID.thousands - 0.1, held: 30, length: 1.8 } as const
-const NAMED = SAID.thousands + 0.51
+const NAMED = SAID.thousands + 0.54
 const CLOSE = { from: SAID.coastline + 0.7, length: 0.9 } as const
 
 /**
@@ -223,7 +223,7 @@ export function lens(sc: Scene) {
           ? `translate(0 ${fx((lift - LENS.cy) * flat)}) translate(${LENS.cx} ${LENS.cy}) scale(1 ${(1 - 0.84 * flat).toFixed(4)}) translate(${-LENS.cx} ${-LENS.cy})`
           : ''
       )
-      show(field.labels, 1 - run(now, SAID.ellipsoid - 1.5, 0.4) + run(now, RECORDING.starts[4]! - 0.3, 0.4))
+      show(field.labels, 1 - run(now, SAID.ellipsoid - 1.5, 0.4) + run(now, RECORDED - 0.3, 0.4))
     }
   }
 }

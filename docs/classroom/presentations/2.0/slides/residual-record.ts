@@ -14,7 +14,7 @@ import { OFFSET, RESIDUALS } from './bar-harbor.ts'
 import { alpha, drawn, fx, popped, scaled, show } from './motion.ts'
 import { FLIGHT } from './residual-chain.ts'
 import { CARD, HEAD, LEFT, RIGHT, fade, pen } from './residual-ink.ts'
-import { RECORDING, SAID } from './residual-said.ts'
+import { RECORDED, SAID } from './residual-said.ts'
 import { EASE, run } from './timeline.ts'
 
 /**
@@ -56,7 +56,7 @@ function density(height: number): { area: string; line: string } {
  * When the record's marks are told: the beat's start, the passes laying down
  * and the second they sort, and when the offset and the spread are named.
  */
-const START = RECORDING.starts[4]!
+const START = RECORDED
 const LAID = { from: START + 0.3, to: SAID.residuals + 0.6 } as const
 const SORTED = LAID.to + 0.3
 const MEDIAN = Math.max(SORTED + 1.1, SAID.offset)

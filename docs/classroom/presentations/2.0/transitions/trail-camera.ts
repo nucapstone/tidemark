@@ -4,11 +4,12 @@
  * holds at the frame's center on the way.
  */
 import { type Point, clamp, distance, lerp } from '@tidemark/kit/drawing'
-import { bisectRight, cumsum, least, range } from 'd3-array'
+import { bisectRight, cumsum, greatestIndex, least, range } from 'd3-array'
 
+import { ACTIVE } from '../../stage/gauges.ts'
 import * as schemas from '../../stage/schemas.ts'
 import { rest } from '../slides/motion.ts'
-import { LENS } from '../slides/residual-lens.ts'
+import { LENS, onLens } from '../slides/residual-lens.ts'
 
 /**
  * The camera over slide 6: the coast point it follows at `u` of its way, the
@@ -135,6 +136,15 @@ export function camera(bay: Point, full: number, gauges: readonly Point[]): Came
     ]
   }
   return { follow, view, zoomAt }
+}
+
+/**
+ * How many times its size on slide 6 slide 7 draws the coast, read between the
+ * gauge at `bay` and the one of `sites` farthest from it.
+ */
+export function closeness(bay: Point, sites: readonly Point[]): number {
+  const far = greatestIndex(sites, site => distance(site, bay))!
+  return distance([LENS.cx, LENS.cy], onLens(ACTIVE[far]!)) / distance(bay, sites[far]!)
 }
 
 /**
