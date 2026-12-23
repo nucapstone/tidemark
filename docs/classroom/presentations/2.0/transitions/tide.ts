@@ -58,9 +58,9 @@ function bump(ms: number, at: number, rise: number, fall: number): number {
  *   slide : The slide the band is on.
  */
 function carried(
-  band   : { el: Element; h: number; w: number; x: number; y: number },
-  parent : Element,
-  slide  : SVGSVGElement
+  band: { el: Element; h: number; w: number; x: number; y: number },
+  parent: Element,
+  slide: SVGSVGElement
 ): (x: number, y: number, width: number, height: number, shown: number) => void {
   const edge = band.el.nextElementSibling as SVGPathElement
   const holder = node('g', {}, parent)
@@ -198,6 +198,25 @@ function handover(parts: SVGElement[], to: SVGSVGElement): (ms: number) => numbe
 }
 
 /**
+ * The four decimeter marks in `parent`, one to a mallet: their parts, and a
+ * painter of them on a board `width` wide from `x`, its top at `y`.
+ */
+function tallied(parent: Element) {
+  const marks = MALLETS.map((at, i) => ({ at, rung: 3 * i + 1, tick: node('rect', { fill: frame.INK }, parent) }))
+  return {
+    parts: marks.map(mark => mark.tick),
+    paint(ms: number, x: number, y: number, width: number): void {
+      for (const { at, rung, tick } of marks) {
+        /* The marks ride the board's top, over its arc. */
+        const line = y + SCENE.bed - SCENE.top + 7 - SCENE.cm * 10 * rung
+        const pop = frame.move(ms, at - 110, at) * (1.35 - 0.35 * frame.move(ms, at, at + 220))
+        block(tick, x, line - 2, width * 0.45 * pop, line + 2)
+      }
+    }
+  }
+}
+
+/**
  * Four decimeter marks climb the staff on four mallets. The printed number
  * and the chart underneath the pins travel with the casebook's locator.
  */
@@ -220,9 +239,9 @@ export function staff(parts: Reading): Moment {
   const pour = sheet(made, casebook, fills[1]!)
   const board = node('rect', { stroke: frame.INK, 'stroke-width': 1.5 }, made)
   const [upright, level] = [carried(up!, made, from), carried(across!, made, from)]
-  const marks = MALLETS.map((at, i) => ({ at, rung: 3 * i + 1, tick: node('rect', { fill: frame.INK }, made) }))
+  const marks = tallied(made)
   const inset = locator({ ...parts, layer: made })
-  const yielding = handover([board, pour.body, ...marks.map(mark => mark.tick)], to)
+  const yielding = handover([board, pour.body, ...marks.parts], to)
   unclipCorner(parts.defs, layer, parts.veil)
   layer.append(...made.children)
   return (ms, next, last) => {
@@ -243,12 +262,7 @@ export function staff(parts: Reading): Moment {
     coat(board, f, fills[0]!, now)
     upright(x, y, w, base - y, 1 - frame.move(now, 150, 650))
     level(pool.west, pool.mean, pool.east - pool.west, pool.bottom - pool.mean, 1 - frame.move(now, 190, 550))
-    for (const { at, rung, tick } of marks) {
-      /* The marks ride the board's top, over its arc. */
-      const line = y + bed - top + 7 - SCENE.cm * 10 * rung
-      const pop = frame.move(now, at - 110, at) * (1.35 - 0.35 * frame.move(now, at, at + 220))
-      block(tick, x, line - 2, w * 0.45 * pop, line + 2)
-    }
+    marks.paint(now, x, y, w)
     last.style.opacity = opacityOf(1 - frame.move(now, 80, 730))
     next.style.opacity = opacityOf(yielding(now))
     layer.style.opacity = opacityOf(1 - frame.move(now, 2200, 2400))
