@@ -20,8 +20,8 @@ const FLIGHTS = [
   [859, 1342]
 ] as const
 const LABEL = [1409, 1612] as const
-// Milliseconds past the chapter boundary at which the video starts this change.
-const LATE = 23.3
+// Milliseconds before the change's two held frames end at which the video starts it.
+const LEAD = 10
 const TITLE = [1570, 1858] as const
 const SAMPLES = 71
 const LOOK = [
@@ -237,7 +237,7 @@ export function stack(parts: Reading): Moment {
   parts.defs.append(...defs.children)
   parts.layer.append(...layer.children)
   return (ms, next) => {
-    const at = ms - LATE
+    const at = ms + LEAD
     /* Slide 12 lies over slide 11, so its page fading in is what takes slide 11 out. */
     next.style.opacity = opacityOf(frame.move(at, 0, 380))
     roll(at)
