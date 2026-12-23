@@ -121,12 +121,12 @@ describe('the first press of Play', () => {
 describe('loading and waiting', () => {
   it('buffers the recording only once the page has loaded', async () => {
     const state = vi.spyOn(document, 'readyState', 'get').mockReturnValue('interactive')
-    const { audio } = await player()
-    audio.preload = 'metadata'
-    expect(audio.preload).toBe('metadata')
+    const buffered = vi.spyOn(HTMLMediaElement.prototype, 'preload', 'set')
+    await player()
+    expect(buffered).not.toHaveBeenCalled()
     state.mockReturnValue('complete')
     window.dispatchEvent(new Event('load'))
-    expect(audio.preload).toBe('auto')
+    expect(buffered).toHaveBeenCalledExactlyOnceWith('auto')
   })
 
   it('waits from a press until sound moves, and again through a stall until a pause', async () => {
