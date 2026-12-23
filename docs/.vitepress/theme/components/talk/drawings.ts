@@ -24,7 +24,7 @@ type Build = Parameters<typeof turn>[1]
 /**
  * What loads each slide after the first, and what draws the change into it.
  */
-const LATER: readonly (readonly [() => Promise<Slide>, () => Promise<Build>])[] = [
+export const LATER: readonly (readonly [() => Promise<Slide>, () => Promise<Build>])[] = [
   [
     async () => (await import('../../../../classroom/presentations/2.0/slides/readers.ts')).READERS,
     async () => (await import('../../../../classroom/presentations/2.0/transitions/plucks.ts')).plucks
@@ -76,48 +76,74 @@ const LATER: readonly (readonly [() => Promise<Slide>, () => Promise<Build>])[] 
 ]
 
 /** The drawings the page holds, by slide index, each loaded once. */
-class Drawings {
+export class Drawings {
   private readonly drawn: (Drawn | undefined)[] = [{ recording: OUTLINE[0]!.recording, slide: dressed(OPENING) }]
+  private readonly later: typeof LATER
   private readonly loading = new Map<number, Promise<void>>()
+  // Slides whose last request failed, asked for again only by `retry` or after `reconnect`.
+  private readonly lost = new Set<number>()
+  private reconnections = 0
 
-  /** The drawing of the slide at `index`, which `near` has loaded. */
+  // `later` loads each slide after the first.
+  constructor(later = LATER) {
+    this.later = later
+  }
+
+  /** The drawing of the slide at `index`, which the page `holds`. */
   at(index: number): Drawn {
     const drawn = this.drawn[index]
     if (!drawn) throw new Error(`Slide ${index + 1} is not loaded`)
     return drawn
   }
 
-  /**
-   * Loads what the slide at `index` draws from, its own drawing and the one the
-   * change into it leaves, and starts loading the slide after it. Returns
-   * nothing where both are already held, so the stage draws at once.
-   */
-  near(index: number): Promise<unknown> | undefined {
-    // A slide ahead that fails to load is asked for again once the talk reaches it.
-    if (index + 1 < OUTLINE.length) void this.load(index + 1).catch(() => false)
-    const missing = [index - 1, index].filter(each => each >= 0 && !this.drawn[each])
-    return missing.length > 0 ? Promise.all(missing.map(each => this.load(each))) : undefined
+  holds(index: number): boolean {
+    return this.drawn[index] !== undefined
   }
 
-  private load(index: number): Promise<void> {
-    if (this.drawn[index]) return Promise.resolve()
-    let pending = this.loading.get(index)
-    if (!pending) {
-      pending = this.fetch(index)
-      this.loading.set(index, pending)
-    }
-    return pending
+  /**
+   * Starts loading the slide at `index`, the one before it, which the change
+   * into it leaves, and the one after it. Returns what the stage waits for, or
+   * nothing where it can draw at once. A slide before that has failed to load
+   * is not waited for.
+   */
+  near(index: number): Promise<unknown> | undefined {
+    for (const each of [index - 1, index, index + 1]) if (!this.lost.has(each)) this.load(each)
+    const waited = this.lost.has(index - 1) ? [index] : [index - 1, index]
+    const pending = waited.flatMap(each => this.loading.get(each) ?? [])
+    return pending.length > 0 ? Promise.all(pending) : undefined
+  }
+
+  /** Forgets every failure, since the network is back. */
+  reconnect(): void {
+    this.reconnections++
+    this.lost.clear()
+  }
+
+  /** Asks again for each slide at or beside `index` that failed to load. */
+  retry(index: number): void {
+    for (const each of [index - 1, index, index + 1]) if (this.lost.has(each)) this.load(each)
   }
 
   private async fetch(index: number): Promise<void> {
-    const [slide, build] = LATER[index - 1]!
-    try {
-      const [drawing, change] = await Promise.all([slide(), build()])
-      const { recording } = OUTLINE[index]!
-      this.drawn[index] = { recording, slide: dressed(drawing), take: turn(index - 1, change) }
-    } finally {
-      this.loading.delete(index)
+    const [slide, build] = this.later[index - 1]!
+    const asked = this.reconnections
+    const arrived = await Promise.all([slide(), build()]).catch(() => false as const)
+    this.loading.delete(index)
+    if (!arrived) {
+      // A request the network's return overtook does not count, so `near` sends it again.
+      if (asked === this.reconnections) this.lost.add(index)
+      return
     }
+    const [drawing, change] = arrived
+    const { recording } = OUTLINE[index]!
+    this.drawn[index] = { recording, slide: dressed(drawing), take: turn(index - 1, change) }
+    this.lost.delete(index)
+  }
+
+  /** Requests the slide at `index` unless it is held, on its way, or off the deck. */
+  private load(index: number): void {
+    if (index < 0 || index >= OUTLINE.length || this.holds(index) || this.loading.has(index)) return
+    this.loading.set(index, this.fetch(index))
   }
 }
 

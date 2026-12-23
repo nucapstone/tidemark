@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { type VNode, computed, defineComponent, h, nextTick, ref } from 'vue'
 
+import { drawings } from '../../../../../docs/.vitepress/theme/components/talk/drawings.ts'
 import type { Playback } from '../../../../../docs/.vitepress/theme/components/talk/playback.ts'
 import { useStage } from '../../../../../docs/.vitepress/theme/components/talk/stage.ts'
 import { NAMES } from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
@@ -51,6 +52,17 @@ describe('the talk page stage hook', () => {
     await nextTick()
     wrapper.unmount()
     expect(wrapper.find('svg.tk-slide').exists()).toBe(false)
+  })
+
+  test('forgets failed loads when the browser comes back online, until unmounted', async () => {
+    const reconnect = vi.spyOn(drawings, 'reconnect')
+    const { wrapper } = hosted()
+    await nextTick()
+    window.dispatchEvent(new Event('online'))
+    expect(reconnect).toHaveBeenCalledOnce()
+    wrapper.unmount()
+    window.dispatchEvent(new Event('online'))
+    expect(reconnect).toHaveBeenCalledOnce()
   })
 
   test('keeps the slide on the stage until a jump’s slide has loaded', async () => {

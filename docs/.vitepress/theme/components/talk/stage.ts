@@ -32,6 +32,7 @@ export function useStage(
     drawn.seek()
     place()
   })
+  useEventListener('online', () => drawn.reconnect())
   onMounted(() => {
     if (!document.querySelector(`#${TITLE}`)) define(document.body)
     const frame = host.value!

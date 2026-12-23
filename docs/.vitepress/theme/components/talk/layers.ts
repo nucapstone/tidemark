@@ -61,6 +61,12 @@ export function firstBeatAt(index: number): number {
 }
 
 /**
+ * Whether the change into the slide at `index` can be drawn, which takes the
+ * slide before it. The first slide has none.
+ */
+export const changeHeld = (index: number): boolean => drawings.holds(index - 1)
+
+/**
  * The closing drawn over `current`, with the speaker's portrait and stamp set
  * under its water, so the wave runs over them, and the voice rings hidden.
  * Disposing it puts both back.
@@ -164,7 +170,7 @@ export function outgoing(host: HTMLElement) {
     into: (current: Layer): Drawing => handoff(host, current, take()),
     /** Prepares the slide before `index` where a press of Play can draw the transition into it. */
     ready(index: number, pressable: boolean): void {
-      if (pressable && index > 0) prepare(index - 1)
+      if (pressable && changeHeld(index)) prepare(index - 1)
       else drop()
     }
   }
