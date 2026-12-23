@@ -8,7 +8,7 @@ import type { Scene } from '../../beats/scene.ts'
 import { H, W } from '../../stage/schemas.ts'
 import { monoWidth } from '../../stage/type.ts'
 import { RECORDING, SAID, taken } from './closing-said.ts'
-import { lift, quadOut } from './eased.ts'
+import { lift } from './eased.ts'
 import * as move from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -116,7 +116,7 @@ function replay(sc: Scene) {
   const blink = SAID.replay + typed + 0.2
   const end = blink + Math.floor((taken(RECORDING.total) - blink) / 1.06) * 1.06
   return (now: number): void => {
-    move.alpha(group, run(now, SAID.release, 0.4, quadOut))
+    move.alpha(group, run(now, SAID.release, 0.28))
     const count = Math.round(letters.length * run(now, SAID.replay, typed, EASE.line))
     cursor.setAttribute('x', move.fx(x + count * glyph))
     const phase = ((now - blink) / 1.06) % 1

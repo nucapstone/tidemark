@@ -62,8 +62,8 @@ const PARTS = [
     read: (svg: SVGSVGElement) => words(svg, 'by satellite')
   },
   {
-    at: SAID.release + 0.2,
-    opacity: quadOut(0.5).toFixed(2),
+    at: SAID.release + 0.07,
+    opacity: (1 - 0.75 ** 3).toFixed(2),
     part: 'the replay command',
     read: (svg: SVGSVGElement) => svg.querySelector('.tk-mono')!.parentElement!
   },
