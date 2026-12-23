@@ -57,34 +57,37 @@ function slides() {
 
 /**
  * Slide 7's layer `ms` into the take: the ground under it and the transform on
- * its map.
+ * the whole layer.
  */
-function followed(ms: number): { ground: string; map: string } {
+function followed(ms: number): { ground: string; moved: string } {
   const { next } = taken(ms)
-  return { ground: next.style.background, map: next.querySelector('[data-map]')!.getAttribute('transform') ?? '' }
+  return { ground: next.style.background, moved: next.style.transform }
 }
 
 /**
- * How large the camera draws slide 7's map `ms` into the take, as a share of its
- * own size.
+ * How large the camera draws slide 7's layer `ms` into the take, as a share of
+ * its own size.
  */
-const size = (ms: number): number => Number(/scale\(([\d.]+)\)/u.exec(followed(ms).map)![1])
+const size = (ms: number): number => Number(/scale\(([\d.]+)\)/u.exec(followed(ms).moved)![1])
 
 describe('the camera that follows the coast into slide 7', () => {
   test('lays slide 7 over slide 6 with its ground clear', () => {
     expect(followed(1300).ground).toBe('transparent')
   })
 
+  test('leaves the unseen layer at full size until its circle opens', () => {
+    expect(followed(700).moved).toBe('')
+  })
+
   test.for([
-    [44, 0.125],
     [1012, 0.2397],
     [1980, 1]
-  ] as const)('at %i ms draws the map at %f of its size', ([ms, share]) => {
+  ] as const)('at %i ms draws the layer at %f of its size', ([ms, share]) => {
     expect(size(ms)).toBeCloseTo(share, 3)
   })
 
-  test('hands slide 7 back its own ground and map once the take ends', () => {
-    expect(followed(2200)).toEqual({ ground: '', map: '' })
+  test('hands slide 7 back its own ground and place once the take ends', () => {
+    expect(followed(2200)).toEqual({ ground: '', moved: '' })
   })
 })
 

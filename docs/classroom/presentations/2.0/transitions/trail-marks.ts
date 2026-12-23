@@ -66,9 +66,10 @@ export function headings({ from, layer, to }: Reading): (ms: number) => void {
 /**
  * Masks slide 7's `layer` to its opening: a circle about `center`, `opened` of
  * the way past the frame's farthest corner and soft over its last 240 units,
- * and the edges of the slide's own rectangle, from `corner` at `size` of the
- * frame, feathered while it is the smaller of the two. The camera ends `full`
- * times as close as it starts.
+ * and the edges of the slide's own rectangle, feathered while it is the smaller
+ * of the two. The layer is drawn from `corner` at `size` of the frame and the
+ * mask lies in the layer's own coordinates, so each length of the frame is
+ * divided by `size`. The camera ends `full` times as close as it starts.
  */
 export function open(
   layer: HTMLElement,
@@ -84,19 +85,20 @@ export function open(
   const reach = opened < 1 ? lerp(0, far + 240, opened) : 0
   if (reach > 0) {
     const solid = ((Math.max(0, reach - 240) / reach) * 100).toFixed(3)
+    const [x, y] = [(center[0] - corner[0]) / size, (center[1] - corner[1]) / size]
     images.push(
-      `radial-gradient(ellipse ${svg.across(reach)} ${svg.down(reach)} at ` +
-        `${svg.across(center[0])} ${svg.down(center[1])}, #000 ${solid}%, transparent 100%)`
+      `radial-gradient(ellipse ${svg.across(reach / size)} ${svg.down(reach / size)} at ` +
+        `${svg.across(x)} ${svg.down(y)}, #000 ${solid}%, transparent 100%)`
     )
   }
   if (feather > 0.5) {
-    for (const [side, at, length, share] of [
-      ['right', corner[0], size * schemas.W, svg.across],
-      ['bottom', corner[1], size * schemas.H, svg.down]
+    const edge = feather / size
+    for (const [side, length, share] of [
+      ['right', schemas.W, svg.across],
+      ['bottom', schemas.H, svg.down]
     ] as const) {
       images.push(
-        `linear-gradient(to ${side}, transparent ${share(at)}, #000 ${share(at + feather)}, ` +
-          `#000 ${share(at + length - feather)}, transparent ${share(at + length)})`
+        `linear-gradient(to ${side}, transparent, #000 ${share(edge)}, #000 ${share(length - edge)}, transparent)`
       )
     }
   }
