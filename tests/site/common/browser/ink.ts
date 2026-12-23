@@ -60,13 +60,15 @@ function marked(page: Page, wanted: Chip) {
     target.dataset['ink'] = ''
     if (!still) shown.scrollIntoView({ behavior: 'instant', block: 'center' })
     const style = getComputedStyle(shown)
-    const { y } = shown.getBoundingClientRect()
-    const moved = (Number.parseFloat(style.top) || 0) + Math.round(y) - y
+    const pixels = (side: 'borderBottomWidth' | 'borderTopWidth' | 'top') =>
+      CSSNumericValue.parse(style[side]).to('px').value
+    // A static box reads its `top` as `auto`, which holds no length until the box is positioned.
     if (style.position === 'static') shown.style.position = 'relative'
-    shown.style.top = `${moved}px`
+    const { y } = shown.getBoundingClientRect()
+    shown.style.top = `${pixels('top') + Math.round(y) - y}px`
     const rect = shown.getBoundingClientRect()
-    const top = rect.y + scrollY + Number.parseFloat(style.borderTopWidth)
-    const bottom = rect.bottom + scrollY - Number.parseFloat(style.borderBottomWidth)
+    const top = rect.y + scrollY + pixels('borderTopWidth')
+    const bottom = rect.bottom + scrollY - pixels('borderBottomWidth')
     return { height: bottom - top, width: rect.width, x: rect.x + scrollX, y: top }
   }, wanted)
 }

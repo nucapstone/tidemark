@@ -7,6 +7,14 @@ import { crossings } from '../common/browser/letters.ts'
 import { PAGE } from '../common/browser/talk-layout.ts'
 import { playhead, stageRecording } from '../common/browser/talk.ts'
 
+/** A line of the proof's drawing, at `x` and `y` in its own pixels. */
+interface Line {
+  said: string
+  opacity?: number
+  x?: number
+  y?: number
+}
+
 const AVAILABLE = stageRecording()
 const SLIDE = 'figure .tk-layer:not([aria-hidden]) svg.tk-slide'
 if (!AVAILABLE) {
@@ -30,7 +38,7 @@ const BEATS = RECORDING.slides.flatMap((beats, index) =>
 const FIRST = 'published water level'
 const SECOND = 'Treat NOAA and USGS gauges as truth'
 const FOUND = [`${FIRST} | ${SECOND}`]
-const PAIRS = [
+const PAIRS: { found: string[]; name: string; words: Line[] }[] = [
   { found: FOUND, name: 'a line set into the next', words: [{ said: FIRST }, { said: SECOND, y: 112 }] },
   { found: FOUND, name: 'a line run into another', words: [{ said: FIRST }, { said: SECOND, x: 200 }] },
   { found: [], name: 'lines set close whose letters stay apart', words: [{ said: FIRST }, { said: SECOND, y: 144 }] },
@@ -55,12 +63,14 @@ describe('the measure of crossing letters', () => {
       svg.id = 'proof'
       svg.setAttribute('style', 'display:block;width:900px;height:300px;font:40px var(--vp-font-family-base)')
       const [a, b] = lines.map(({ opacity = 1, said, x = 20, y = 100 }) => {
-        const text = svg.appendChild(document.createElementNS(svg.namespaceURI, 'text')) as SVGTextElement
+        const text = document.createElementNS(svg.namespaceURI, 'text') as SVGTextElement
         text.setAttribute('x', String(x))
         text.setAttribute('y', String(y))
-        const span = text.appendChild(document.createElementNS(svg.namespaceURI, 'tspan'))
+        const span = document.createElementNS(svg.namespaceURI, 'tspan')
         span.textContent = said
         span.setAttribute('opacity', String(opacity))
+        text.append(span)
+        svg.append(text)
         return text
       })
       document.body.prepend(svg)
@@ -71,7 +81,7 @@ describe('the measure of crossing letters', () => {
       return Math.min(one.bottom, two.bottom) - Math.max(one.top, two.top) > 2
     }, words)
     expect(boxed).toBe(true)
-    expect(await page.evaluate(crossings, '#proof')).toStrictEqual(found)
+    expect(await crossings(page, '#proof')).toStrictEqual(found)
   })
 })
 
@@ -82,6 +92,6 @@ describe.skipIf(!AVAILABLE)('the talk’s slides', () => {
     await expect.poll(() => page.locator(SLIDE).attribute('aria-label')).toBe(SLIDES[slide - 1]!.slide.name)
     await expect.poll(page.locator('.tm-talk-beatno').text).toContain(`BEAT ${String(beat).padStart(2, '0')} /`)
     await expect.poll(page.locator(`${SLIDE} text`).count).toBeGreaterThan(0)
-    expect(await page.evaluate(crossings, SLIDE)).toStrictEqual([])
+    expect(await crossings(page, SLIDE)).toStrictEqual([])
   })
 })
