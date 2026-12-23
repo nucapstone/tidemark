@@ -1,13 +1,14 @@
 /**
  * Slide 10's recording: where each beat opens, and the second each word the
- * motions follow is spoken, 0.1 s early as the beats are cued.
+ * motions follow is spoken, 0.1 s early as the beats are cued. Within the
+ * second beat, the cues stand where the talk's video draws their motions.
  */
 import type { Recording } from './timeline.ts'
 
 export const RECORDING: Recording = { starts: [0, 3.62, 17.82, 28.96, 37.16, 43.18], total: 54.34 }
 
 export const SAID = {
-  after: 12.22,
+  after: 12.43,
   again: 43.18,
   bar: 10.8,
   dropped: 18.34,
@@ -20,19 +21,19 @@ export const SAID = {
   jump: 26.68,
   lindsey: 28.96,
   main: 32.06,
-  matches: 14.3,
-  n73: 7.58,
-  n80: 6.92,
+  matches: 14.46,
+  n73: 7.79,
+  n80: 7.13,
   october: 20.2,
   processing: 37.16,
-  published: 5.86,
+  published: 5.97,
   rated: 46.2,
   reason: 22.78,
   same: 27.52,
   sees: 34.62,
   sits: 30.22,
   sixteen: 41.17,
-  steady: 11.54,
+  steady: 11.75,
   stonington: 3.62,
   swot: 2.34,
   turned: 1.12
