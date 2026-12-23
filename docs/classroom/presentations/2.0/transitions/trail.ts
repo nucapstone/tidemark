@@ -18,7 +18,7 @@ import * as frame from './frame.ts'
 const LOOKS = [
   [0, 488, 456],
   [0.392, 573, 496],
-  [0.695, 779, 475]
+  [0.695, 756, 489]
 ] as const
 const STEPS = [136, 406, 646, 882, 1126, 1626]
 
@@ -40,7 +40,8 @@ function look(end: Point, u: number): Point {
 /**
  * The slide draws gauges in catalog order. Rings mark them west to east as the
  * camera closes on the Bar Harbor anchor in the middle of the lens, while the
- * slide's head stays where it stands and fades.
+ * slide's head stays where it stands and fades. Slide 6 lies over slide 7, so
+ * its fade shows slide 7 through it.
  */
 export function trail({ from, layer, outgoing }: Reading): frame.Moment {
   const dots = [...from.querySelectorAll('.tk-dt-dot')].slice(0, ACTIVE.length)
@@ -65,6 +66,7 @@ export function trail({ from, layer, outgoing }: Reading): frame.Moment {
     const [x, y] = look([cx, cy], u)
     const dx = lerp(x, LENS.cx, u) - x * zoom
     const dy = lerp(y, LENS.cy, u) - y * zoom
+    last.style.zIndex = '3'
     last.style.transformOrigin = '0 0'
     last.style.transform = `translate(${svg.across(dx)}, ${svg.down(dy)}) scale(${zoom})`
     last.style.opacity = svg.opacityOf(1 - frame.move(ms, 1000, 2100))
