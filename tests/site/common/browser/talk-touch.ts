@@ -6,17 +6,19 @@ import { PAGE } from './talk-layout.ts'
 import { TIMELINE, chapterButton, moment, playhead, seekKey } from './talk.ts'
 
 /**
- * Waits for the recording to sound past `from` with the Play button showing
- * that it plays. The element is read unmuted, and the browser itself is muted.
+ * Waits for the recording to sound past `from`, within 4 s of it and at its
+ * own speed, with the Play button showing that it plays. The element is read
+ * unmuted, and the browser itself is muted.
  */
 export async function sounding(page: Page, from: number): Promise<void> {
   const play = page.locator('.tm-talk-play')
   await expect.poll(async () => (await playhead(page)).time).toBeGreaterThan(from + 0.1)
+  expect((await playhead(page)).time).toBeLessThan(from + 4)
   const sound = await page.locator('audio').evaluate(player => {
-    const { muted, paused, volume } = player as HTMLAudioElement
-    return { muted, paused, volume }
+    const { muted, paused, playbackRate, volume } = player as HTMLAudioElement
+    return { muted, paused, playbackRate, volume }
   })
-  expect(sound).toEqual({ muted: false, paused: false, volume: 1 })
+  expect(sound).toEqual({ muted: false, paused: false, playbackRate: 1, volume: 1 })
   await expect.poll(() => play.attribute('aria-busy')).toBe('false')
   await expect.poll(() => play.attribute('aria-pressed')).toBe('true')
   expect(await play.attribute('aria-label')).toMatch(/^Pause /u)
@@ -30,7 +32,10 @@ export const ROUTES = [
     from: 10,
     name: 'after a seek',
     start: async (page: Page) => {
-      await page.locator(`${TIMELINE} [role="slider"]`).focus()
+      const slider = page.locator(`${TIMELINE} [role="slider"]`)
+      await chapterButton(page, 1).focus()
+      await page.press('Tab', true)
+      await expect.poll(slider.focused).toBe(true)
       await seekKey(page, 'PageUp', 10)
       await page.locator('.tm-talk-play').click()
     }
@@ -116,6 +121,7 @@ async function touchPlayback(page: Page): Promise<void> {
 
 /** A tap and a slide of the finger on the timeline, a speaker, and a slide's number. */
 async function touchSeeks(page: Page): Promise<void> {
+  expect(await page.locator(TIMELINE).evaluate(field => getComputedStyle(field).touchAction)).toBe('none')
   await finger(page, 0.5)
   await expect.poll(() => moment(page)).toBeCloseTo(RECORDING.duration / 2, -1)
   await finger(page, 0.25, 0.75)
@@ -129,6 +135,8 @@ async function touchSeeks(page: Page): Promise<void> {
   await tap(page, number, 1)
   await expect.poll(() => moment(page)).toBe(RECORDING.slides[slide - 1]![0])
   expect(await paused(page)).toBe(true)
+  await tap(page, '.tm-talk-play')
+  await sounding(page, RECORDING.slides[slide - 1]![0]!)
 }
 
 /** A fact card, an underlined phrase, and ZOOM. */
@@ -163,11 +171,21 @@ export const TOUCHED = [
   }
 ]
 
-/** Mute and the transcript behind More, a line of it, and its Close. */
+/** Mute, Copy link, and the transcript behind More, a line of it, and its Close. */
 async function touchTools(page: Page): Promise<void> {
   await tap(page, '.tm-talk-bar-more')
   await tap(page, '.tm-talk-more button[aria-label="Mute audio"]')
   await expect.poll(() => page.locator('audio').evaluate(player => (player as HTMLAudioElement).muted)).toBe(true)
+  await tap(page, '.tm-talk-more button[aria-label="Unmute audio"]')
+  await expect.poll(() => page.locator('audio').evaluate(player => (player as HTMLAudioElement).muted)).toBe(false)
+  await tap(page, '.tm-talk-more button[aria-label="Copy link"]')
+  await expect
+    .poll(() =>
+      page
+        .locator('.tm-talk-more .tm-talk-share')
+        .evaluate(share => share.textContent + (share.querySelector('input')?.value ?? ''))
+    )
+    .toContain('#t=')
   await tap(page, '.tm-talk-more .tm-talk-bar-transcript')
   const line = '.tm-talk-tslide-on button.tm-talk-tbeat'
   await expect.poll(page.locator(line).visible).toBe(true)

@@ -175,13 +175,13 @@ for (const width of [390, 1920] as const) {
       await firstPress(page)
     })
 
-    test('sounds at the first press while the whole recording is still being read', async ({ page }) => {
+    test('sounds on past 4 s while the whole recording is still being read', async ({ page }) => {
       // Pauses the tracks' own read of the file and never resumes it, leaving the player's requests alone.
       await page.command('Fetch.enable', { patterns: [{ resourceType: 'Fetch', urlPattern: `*/${RECORDING.file}` }] })
       await opened(page, PAGE, width)
       await loaded(page)
       await page.locator('.tm-talk-play').click()
-      await expect.poll(async () => (await playhead(page)).time).toBeGreaterThan(1)
+      await expect.poll(async () => (await playhead(page)).time, { timeout: 15_000 }).toBeGreaterThan(4)
       const sound = await page.locator('audio').evaluate(player => {
         const { muted, paused, volume } = player as HTMLAudioElement
         return { muted, paused, volume }
