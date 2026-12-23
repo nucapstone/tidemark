@@ -16,6 +16,11 @@ import { fx } from './motion.ts'
  * units.
  */
 const REACH = 260
+/**
+ * The stage frame Maine's coast is inked in, west, south, and north of which the
+ * shore is a cut through the land rather than a coast.
+ */
+const INKED = { bottom: 810.6, left: 472, top: 93 } as const
 
 /**
  * The shore of the map's plate, `height` by `width`, cut `REACH` past its
@@ -85,6 +90,22 @@ export function falling(day: number, end: number, p: number) {
     tracks: 1 - cubicInOut((way - 0.15) / 0.4),
     way
   }
+}
+
+/**
+ * The runs of the coast's `lines` that stand on the map inside the inked frame,
+ * each of two points or more.
+ */
+export function inked(lines: readonly (readonly Carried[])[]): Carried[][] {
+  return lines.flatMap(line => {
+    const runs: Carried[][] = [[]]
+    for (const point of line) {
+      const [x, y] = point.map
+      if (x >= INKED.left && y >= INKED.top && y <= INKED.bottom) runs.at(-1)!.push(point)
+      else runs.push([])
+    }
+    return runs.filter(run => run.length > 1)
+  })
 }
 
 /**

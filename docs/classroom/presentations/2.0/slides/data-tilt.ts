@@ -10,10 +10,10 @@ import { EASE, run } from './timeline.ts'
 
 /**
  * How far the map tips back in degrees under the passes, its perspective in
- * stage units, and the seconds it takes to level, starting `hold` seconds after
- * the passes' landing span closes.
+ * stage units (1400 px on a stage 1920 px wide), and the seconds it takes to
+ * level, starting `hold` seconds after the passes' landing span closes.
  */
-export const TILT = { angle: 50, distance: 1400, hold: 0.6, level: 1.6 } as const
+export const TILT = { angle: 50, distance: (1400 * 1600) / 1920, hold: 0.6, level: 1.6 } as const
 
 /**
  * The map's tip in degrees at `now`, with the passes' landing span closing at
