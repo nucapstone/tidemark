@@ -62,11 +62,11 @@ function axis(sc: Scene, parent: Element) {
     count,
     title,
     paint(now: number): void {
-      lines.forEach(line => {
-        drawn(line, run(now, 0.1, 0.7, glide))
-        show(line, run(now, 0.1, 0.15, glide))
+      lines.forEach((line, k) => {
+        drawn(line, run(now, 0.16 + 0.12 * k, 0.7, glide))
+        show(line, run(now, 0.16 + 0.12 * k, 0.15, glide))
       })
-      words.forEach((word, k) => lift(word, now, 0.25 + 0.04 * k, 8))
+      words.forEach((word, k) => lift(word, now, 0.31 + 0.04 * k, 8))
     }
   }
 }

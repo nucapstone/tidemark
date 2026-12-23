@@ -98,7 +98,7 @@ function stacks<T extends { cx: number; cy: number; w: number }>(
 ): (T & { k: number; rank: number; x: number; y: number })[] {
   const width = passes[0]!.w
   const columns = group(
-    passes.toSorted((a, b) => a.cx - b.cx),
+    passes.map((pass, k) => Object.assign(pass, { k })).toSorted((a, b) => a.cx - b.cx),
     pass => Math.round(pass.cx / width) * width
   )
   const column = [...columns].flatMap(([x, list]) => {
@@ -110,7 +110,7 @@ function stacks<T extends { cx: number; cy: number; w: number }>(
   const low = Math.max(...column.map(d => d.y))
   const tall = Math.max(1, low - Math.min(...column.map(d => d.y)))
   return column
-    .map((d, k) => Object.assign(d, { k: k, rank: 0.7 * (1 - (low - d.y) / tall) + 0.3 * drift(k) }))
+    .map(d => Object.assign(d, { rank: 0.7 * (1 - (low - d.y) / tall) + 0.3 * drift(d.k) }))
     .toSorted((a, b) => a.rank - b.rank)
 }
 
@@ -124,7 +124,7 @@ export function rain({ from, layer, outgoing }: Reading): Moment {
   )
   const vapor = stacks(profile(from.querySelector<SVGPathElement>('.tk-rs-curve')!, from), passes)
   const draw = vapor.map(({ el, fill, k, w, x, y }, i) => {
-    const note = NOTES[Math.floor((i * NOTES.length) / vapor.length)]!
+    const note = NOTES[Math.ceil(((i + 1) * NOTES.length) / vapor.length) - 1]!
     const off = note - 600 * 0.897
     const ball = node('circle', { fill: fill }, layer)
     return (ms: number): void => {
