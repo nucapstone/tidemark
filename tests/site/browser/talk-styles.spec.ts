@@ -8,6 +8,7 @@ const FIGURE = 'figure .tk-layer:not([aria-hidden]) svg.tk-slide'
 describe("a slide on the talk page, under the site's own sheets", () => {
   test('takes its type, boxes, and marks from the standalone talk', async ({ page }) => {
     await opened(page, PAGE, 1440)
+    await expect.poll(page.locator(FIGURE).count).toBe(1)
     const styled = (selector: string, ...names: string[]) =>
       Promise.all(names.map(name => page.locator(selector).css(name)))
     expect({
