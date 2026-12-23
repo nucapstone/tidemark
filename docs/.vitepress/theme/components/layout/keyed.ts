@@ -6,15 +6,15 @@ import { defaultDocument, useEventListener } from '@vueuse/core'
  * for the focus the keyboard draws and not for a click's.
  */
 export function useKeyed(): void {
-  let marked: Element[] = []
+  let marked: (HTMLElement | SVGElement)[] = []
   useEventListener(defaultDocument, ['focusin', 'focusout', 'keydown', 'keyup'], () => {
-    const focused = document.activeElement
+    const focused = document.activeElement as HTMLElement | SVGElement | null
     const keyed = focused?.matches(':focus-visible') ? focused : null
     if (keyed === (marked[0] ?? null)) return
-    for (const each of marked) each.removeAttribute('data-keyed')
+    for (const each of marked) delete each.dataset.keyed
     marked = []
     for (let at = keyed; at; at = at.parentElement) {
-      at.setAttribute('data-keyed', keyed!.getAttribute('class') ?? '')
+      at.dataset.keyed = keyed!.getAttribute('class') ?? ''
       marked.push(at)
     }
   })

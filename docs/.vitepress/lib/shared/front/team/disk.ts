@@ -101,22 +101,14 @@ function linked(
   glyph: schemas.Glyph,
   marks: schemas.Marks,
   name: string,
-  profile: Profile,
+  [service, href]: Profile,
   side: number
 ): string {
-  const [service, href] = profile
   const { apart, reach, size } = side === 0 ? marks.alone : marks.pair
   const { aside, grown, kept, lone } = marks.stage
   const { middle } = blank
   const at = [middle + side * apart, middle] as const
   const share = (value: number): string => svg.percent(value / blank.spec.size)
-  const placed = [
-    `--tm-mark-aside:${share(side * aside)}`,
-    `--tm-mark-at:${share(at[0])} ${share(at[1])}`,
-    `--tm-mark-grown:${side === 0 ? lone : grown}`,
-    `--tm-mark-kept:${kept}`,
-    `--tm-mark-to:${share(-side * apart)}`
-  ]
   const shown = svg.el(
     'svg',
     {
@@ -143,7 +135,13 @@ function linked(
       class: of('disk-link'),
       'data-service': service,
       href,
-      style: placed.join(';')
+      style: [
+        `--tm-mark-aside:${share(side * aside)}`,
+        `--tm-mark-at:${share(at[0])} ${share(at[1])}`,
+        `--tm-mark-grown:${side === 0 ? lone : grown}`,
+        `--tm-mark-kept:${kept}`,
+        `--tm-mark-to:${share(-side * apart)}`
+      ].join(';')
     },
     [svg.circle(at, reach, { class: of('disk-reach') }), legs]
   )
@@ -208,7 +206,7 @@ export function reverse(
       svg.circle(blank.center, spec.drawing, { class: of('disk-plate') }),
       svg.el(
         'g',
-        { class: of('disk-links') },
+        { 'data-links': '' },
         profiles.map((profile, at) => linked(blank, glyphs[profile[0]], marks, teammate.name, profile, side(at)))
       )
     ],

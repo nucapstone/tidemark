@@ -30,7 +30,7 @@ export function unwatched(): Plugin {
           ? watched(String(file.source)).map(selector => `${file.fileName}: ${selector}`)
           : []
       )
-      if (!found.length) return
+      if (found.length === 0) return
       this.error(
         'Style the holder with :hover, or with [data-keyed] for the keyboard’s focus, in place of:\n' + found.join('\n')
       )

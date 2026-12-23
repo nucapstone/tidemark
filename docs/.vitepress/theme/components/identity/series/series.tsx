@@ -1,50 +1,13 @@
 import { Switch } from '@tidemark/kit/controls'
 import * as svg from '@tidemark/kit/drawing'
 import { usePreferredReducedMotion } from '@vueuse/core'
-import { bisectLeft, cumsum, pairs } from 'd3-array'
 import { tv } from 'tailwind-variants/lite'
 import { type PropType, type VNode, defineComponent, onUnmounted, ref } from 'vue'
 
 import * as palette from '../../../../lib/shared/identity/palette.ts'
 import { WIDGETS } from '../../../../lib/shared/identity/schemas.ts'
+import * as lines from './lines.ts'
 import { Pen } from './pen.ts'
-
-type Plot = Spec['chart']
-
-type Spec = typeof WIDGETS.series
-
-/**
- * One series' example line on a chart, as the points it runs through beside
- * how far along the line each point stands, and the path it draws.
- *
- * Args:
- *   points: The points the line runs through, in the order it draws them.
- */
-class Line {
-  readonly lengths: readonly number[]
-  readonly path: string
-  readonly points: readonly svg.Point[]
-
-  constructor(points: readonly svg.Point[]) {
-    this.lengths = [0, ...cumsum(pairs(points), ([from, to]) => svg.distance(from, to))]
-    this.path = svg.trail(points)
-    this.points = points
-  }
-
-  /**
-   * Places the pen where it stands once it has drawn `share` of the line,
-   * measured along the line's length.
-   */
-  tipAt(share: number): svg.Point {
-    const { lengths, points } = this
-    const reach = share * lengths.at(-1)!
-    const after = svg.clamp(bisectLeft(lengths, reach), 1, points.length - 1)
-    const [x0, y0] = points[after - 1]!
-    const [x1, y1] = points[after]!
-    const part = (reach - lengths[after - 1]!) / (lengths[after]! - lengths[after - 1]!)
-    return [svg.lerp(x0, x1, part), svg.lerp(y0, y1, part)]
-  }
-}
 
 /**
  * A height as the full chart's rules write it, as in `+1 m`.
@@ -107,50 +70,20 @@ const PARTS = tv({
  * The heights the full chart is ruled at, every whole meter it spans.
  */
 const RULES = svg.range(-Math.floor(WIDGETS.series.reach), Math.floor(WIDGETS.series.reach), 1)
-/**
- * Each series' example line, as its height at each hour, in the series order.
- */
-const TRACES = palette.SERIES.map((_, place) => traced(place))
-/**
- * Each series' line on the full chart.
- */
-const LINES = TRACES.map(trace => new Line(plotted(WIDGETS.series.chart, trace)))
-/**
- * Each series' line on the small charts, as the path it draws.
- */
-const TILES = TRACES.map(trace => svg.trail(plotted(WIDGETS.series.tile, trace)))
 
 /**
  * A chart's ground, laid across its whole box.
  */
-const grounded = ({ height, width }: Plot): VNode => (
+const grounded = ({ height, width }: lines.Plot): VNode => (
   <rect height={height} style={{ fill: INKED.ground }} width={width} />
 )
-
-/**
- * Where a height `meters` above zero stands on `plot`, `hour` hours along.
- */
-function placed(hour: number, meters: number, plot: Plot, spec: Spec = WIDGETS.series): svg.Point {
-  const { height, inset, width } = plot
-  return [
-    inset.left + (hour / spec.hours) * (width - inset.left - inset.right),
-    inset.top + (1 - (meters + spec.reach) / (2 * spec.reach)) * (height - inset.top - inset.bottom)
-  ]
-}
-
-/**
- * An example line's heights as the points they stand at on `plot`.
- */
-function plotted(plot: Plot, trace: readonly svg.Point[]): svg.Point[] {
-  return trace.map(([hour, meters]) => placed(hour, meters, plot))
-}
 
 /**
  * The full chart's rules, each at a whole meter, beside the height each one
  * stands at.
  */
-function ruled({ inset, width }: Plot, spec: Spec = WIDGETS.series): VNode[] {
-  const at = (meters: number): number => placed(0, meters, spec.chart, spec)[1]
+function ruled({ inset, width }: lines.Plot, spec: lines.Spec = WIDGETS.series): VNode[] {
+  const at = (meters: number): number => lines.placed(0, meters, spec.chart, spec)[1]
   return [
     <path
       class={PARTS().rules()}
@@ -195,27 +128,13 @@ export function tile(name: palette.DeclaredName, on: boolean, place: number, fli
           <span class={PARTS().small()}>
             <svg aria-hidden='true' class={PARTS().chart()} viewBox={`0 0 ${width} ${height}`}>
               {grounded(WIDGETS.series.tile)}
-              {TILES.flatMap((d, at) => (at === place ? [] : [<path class={PARTS().other()} d={d} />]))}
-              <path class={PARTS().own()} d={TILES[place]} style={{ stroke: palette.swatch(name) }} />
+              {lines.TILES.flatMap((d, at) => (at === place ? [] : [<path class={PARTS().other()} d={d} />]))}
+              <path class={PARTS().own()} d={lines.TILES[place]} style={{ stroke: palette.swatch(name) }} />
             </svg>
           </span>
         ]
       }}
     </Switch>
-  )
-}
-
-/**
- * The example line of the series at `place` in the order, as the height of
- * its lunar and its solar tide together at each hour.
- */
-function traced(place: number, spec: Spec = WIDGETS.series): svg.Point[] {
-  return svg.sampled(0, spec.hours, spec.step, hour =>
-    [spec.lunar, spec.solar].reduce(
-      (sum, tide) =>
-        sum + (tide.height - place * tide.fall) * Math.sin((svg.TAU * hour) / tide.period - place * tide.lag),
-      0
-    )
   )
 }
 
@@ -239,7 +158,7 @@ const Chart = defineComponent({
       >
         {grounded(WIDGETS.series.chart)}
         {ruled(WIDGETS.series.chart)}
-        {LINES.map((line, at) => (
+        {lines.LINES.map((line, at) => (
           <path
             class={PARTS().line()}
             d={line.path}
@@ -252,7 +171,7 @@ const Chart = defineComponent({
             visibility={props.pens[at]!.drawn.value > 0 ? 'visible' : 'hidden'}
           />
         ))}
-        {LINES.map((line, at) => {
+        {lines.LINES.map((line, at) => {
           const [cx, cy] = line.tipAt(props.pens[at]!.drawn.value)
           return (
             <circle
