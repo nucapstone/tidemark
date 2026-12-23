@@ -4,19 +4,22 @@
  * holds at the frame's center on the way.
  */
 import { type Point, clamp, distance, lerp } from '@tidemark/kit/drawing'
-import { bisectRight, cumsum, range } from 'd3-array'
+import { bisectRight, cumsum, greatestIndex, least, range } from 'd3-array'
 
+import { ACTIVE } from '../../stage/gauges.ts'
 import * as schemas from '../../stage/schemas.ts'
 import { rest } from '../slides/motion.ts'
-import { LENS } from '../slides/residual-lens.ts'
+import { LENS, onLens } from '../slides/residual-lens.ts'
 
 /**
- * The camera over slide 6: the coast point it follows at `u` of its way, and
- * the point of slide 6 it holds at the frame's center.
+ * The camera over slide 6: the coast point it follows at `u` of its way, the
+ * point of slide 6 it holds at the frame's center, and how large it draws
+ * slide 6 there.
  */
 export interface Camera {
-  follow: (u: number) => Point
-  view: (u: number) => Point
+  follow : (u: number) => Point
+  view   : (u: number) => Point
+  zoomAt : (u: number) => number
 }
 
 /**
@@ -50,13 +53,13 @@ function along(knots: readonly Point[]): (share: number) => Point {
 
 /**
  * The coast's knots: the southernmost gauge of `gauges`, up to three of those
- * between it and `bay`, and `bay`.
+ * between it and `end`, and `end`.
  */
-function knotsOf(bay: Point, gauges: readonly Point[]): { knots: Point[]; start: Point } {
+function knotsOf(end: Point, gauges: readonly Point[]): { knots: Point[]; start: Point } {
   const start = gauges.toSorted((a, b) => b[1] - a[1] || a[0] - b[0])[0]!
-  const between = gauges.filter(([x]) => x > start[0] && x < bay[0]).toSorted((a, b) => a[0] - b[0])
+  const between = gauges.filter(([x]) => x > start[0] && x < end[0]).toSorted((a, b) => a[0] - b[0])
   const middle = [1, 2, 3].map(i => between[Math.floor((i * between.length) / 4)]).filter(point => point !== undefined)
-  return { knots: [...new Set([start, ...middle, bay])], start }
+  return { knots: [...new Set([start, ...middle, end])], start }
 }
 
 /**
@@ -96,18 +99,25 @@ function natural(xs: readonly number[], ys: readonly (readonly number[])[]): (x:
 
 /**
  * The camera over slide 6, whose gauges stand at `gauges` and whose Bar Harbor
- * stands at `bay`. The view starts at the frame's center and eases, on a
- * quintic Hermite, onto the coast run, which carries `bay` to the lens's
- * center.
+ * stands at `bay`, drawing in until slide 6 is `full` times its size with `bay`
+ * at the lens's center. The coast run ends on the gauge nearest the one point
+ * of the frame that the zoom leaves in place, and the zoom gathers late, so the
+ * camera first runs along the shore. The view starts at the frame's center and
+ * eases, on a quintic Hermite, onto that run.
  */
-export function camera(bay: Point, gauges: readonly Point[]): Camera {
-  const { knots, start } = knotsOf(bay, gauges)
+export function camera(bay: Point, full: number, gauges: readonly Point[]): Camera {
+  const landed = ([x, y]: Point): Point => [LENS.cx + full * (x - bay[0]), LENS.cy + full * (y - bay[1])]
+  const fixed = landed([0, 0]).map(at => at / (1 - full)) as [number, number]
+  const end = least(gauges, gauge => distance(gauge, fixed))!
+  const [endX, endY] = landed(end)
+  const { knots, start } = knotsOf(end, gauges)
   const follow = along(knots)
+  const zoomAt = (u: number): number => full ** (u ** 1.6)
   const run = (u: number): Point => {
     const zoom = zoomAt(u)
     const [x, y] = follow(u)
     const f = clamp(u)
-    return [x + (CENTER[0] - lerp(start[0], LENS.cx, f)) / zoom, y + (CENTER[1] - lerp(start[1], LENS.cy, f)) / zoom]
+    return [x + (CENTER[0] - lerp(start[0], endX, f)) / zoom, y + (CENTER[1] - lerp(start[1], endY, f)) / zoom]
   }
   const joined = way(JOINED)
   const h = 0.001
@@ -125,7 +135,16 @@ export function camera(bay: Point, gauges: readonly Point[]): Camera {
       number
     ]
   }
-  return { follow, view }
+  return { follow, view, zoomAt }
+}
+
+/**
+ * How many times its size on slide 6 slide 7 draws the coast, read between the
+ * gauge at `bay` and the one of `sites` farthest from it.
+ */
+export function closeness(bay: Point, sites: readonly Point[]): number {
+  const far = greatestIndex(sites, site => distance(site, bay))!
+  return distance([LENS.cx, LENS.cy], onLens(ACTIVE[far]!)) / distance(bay, sites[far]!)
 }
 
 /**
@@ -133,9 +152,3 @@ export function camera(bay: Point, gauges: readonly Point[]): Camera {
  * rest from 1.98 s.
  */
 export const way = (ms: number): number => rest(clamp((ms - 44) / 1936))
-
-/**
- * How large the camera draws slide 6 at `u` of its way, gathering late so it
- * first runs along the shore and then draws in.
- */
-export const zoomAt = (u: number): number => 7 ** (u ** 1.6)

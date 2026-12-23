@@ -11,7 +11,7 @@ import { chain } from './residual-chain.ts'
 import { CARD, row } from './residual-ink.ts'
 import { glide, lens } from './residual-lens.ts'
 import { record } from './residual-record.ts'
-import { RECORDING, SAID } from './residual-said.ts'
+import { RECORDED, RECORDING, SAID } from './residual-said.ts'
 import { spread } from './residual-spread.ts'
 import { fx } from './motion.ts'
 import { EASE, clock, run } from './timeline.ts'
@@ -33,7 +33,7 @@ export const RESIDUAL: Slide = {
 
   draw(sc) {
     const read = clock(RECORDING)
-    const last = RECORDING.starts[4]!
+    const last = RECORDED
     const ball = lens(sc)
     heading(sc, 'METHODS', 'From a pass to one residual')
     const card = sc.el('rect', {

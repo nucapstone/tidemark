@@ -17,6 +17,11 @@ import * as marks from './trail-marks.ts'
  * How long the take runs, after which slide 7 stands on its own ground.
  */
 const END = 2200
+/**
+ * How many milliseconds, one frame, the camera runs behind the take, as it
+ * does in the talk's video.
+ */
+const LATE = 1000 / 60
 
 /**
  * The slide draws gauges in catalog order. The camera runs up the coast they
@@ -31,22 +36,21 @@ export function trail(reading: Reading): frame.Moment {
     const { cx, cy, w } = frame.bounds(el, outgoing)
     return { color: getComputedStyle(el).fill, cx, cy, w }
   })
-  const bay = sites[ACTIVE.findIndex(gauge => gauge.station === 'NWLON_8413320')]!
-  const path = trailCamera.camera(
-    [bay.cx, bay.cy],
-    sites.map(({ cx, cy }): Point => [cx, cy])
-  )
+  const places = sites.map(({ cx, cy }): Point => [cx, cy])
+  const bay = places[ACTIVE.findIndex(gauge => gauge.station === 'NWLON_8413320')]!
+  const full = trailCamera.closeness(bay, places)
+  const path = trailCamera.camera(bay, full, places)
   const head = marks.headings(reading)
   const ring = marks.rings(layer, path, sites)
   return (ms, next, last) => {
-    const u = trailCamera.way(ms)
-    const zoom = trailCamera.zoomAt(u)
+    const u = trailCamera.way(ms - LATE)
+    const zoom = path.zoomAt(u)
     const [vx, vy] = path.view(u)
     const [dx, dy] = [schemas.W / 2 - zoom * vx, schemas.H / 2 - zoom * vy]
     const screen = (x: number, y: number): Point => [dx + zoom * x, dy + zoom * y]
     const lands = ms >= END
-    const size = zoom / trailCamera.zoomAt(1)
-    const [bx, by] = screen(bay.cx, bay.cy)
+    const size = zoom / full
+    const [bx, by] = screen(...bay)
     next
       .querySelector('[data-map]')
       ?.setAttribute(
@@ -59,7 +63,7 @@ export function trail(reading: Reading): frame.Moment {
     last.style.opacity = svg.opacityOf(1 - marks.smooth((ms - 1000) / 1100))
     const opened = marks.smooth((ms - 700) / 1200)
     const corner: Point = [bx - size * LENS.cx, by - size * LENS.cy]
-    marks.open(next, screen(...path.follow(u)), corner, opened, size)
+    marks.open(next, screen(...path.follow(u)), corner, full, opened, size)
     next.style.opacity = svg.opacityOf(opened > 0 ? marks.smooth((ms - 450) / 600) : 0)
     head(ms)
     ring(ms, screen, zoom)

@@ -27,3 +27,9 @@ export const SAID = {
   thousands: 1.46,
   within: 4.46
 } as const
+
+/**
+ * The second on that clock the record's beat moves from, 50 ms ahead of where
+ * the beat opens.
+ */
+export const RECORDED = RECORDING.starts[4]! - 0.05

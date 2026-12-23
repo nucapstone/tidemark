@@ -5,17 +5,32 @@ import { LENS } from '../../../../../../docs/classroom/presentations/2.0/slides/
 import { H, W } from '../../../../../../docs/classroom/presentations/stage/schemas.ts'
 
 /**
- * A coast of slide 6's gauges running up and to the east, and Bar Harbor on it.
+ * A coast of slide 6's gauges running up and to the east, with Bar Harbor on it
+ * and, east of it, the gauge nearest the point the zoom leaves in place.
  */
 const BAY = [756, 489] as const
-const GAUGES = [[420, 640], [488, 560], [540, 530], [600, 500], [680, 520], BAY, [900, 400]] as const
+const END = [820, 495] as const
+const GAUGES = [[420, 640], [488, 560], [540, 530], [600, 500], [680, 520], BAY, END, [900, 400]] as const
 
 /**
  * The frame's center.
  */
 const CENTER = [W / 2, H / 2] as const
 
-const path = trailCamera.camera(BAY, GAUGES)
+/**
+ * How many times closer the camera ends than it starts.
+ */
+const FULL = 8
+
+const path = trailCamera.camera(BAY, FULL, GAUGES)
+
+/**
+ * Where the camera draws `point` of slide 6 on the frame at `u` of its way.
+ */
+function drawn(point: readonly [number, number], u: number): number[] {
+  const view = path.view(u)
+  return [0, 1].map(i => CENTER[i]! + path.zoomAt(u) * (point[i]! - view[i]!))
+}
 
 /**
  * How fast the view moves at `u` of its way, on each axis.
@@ -36,18 +51,18 @@ describe('the timing of the camera into slide 7', () => {
 
   test.for([
     [0, 1],
-    [0.5, 1.9],
-    [1, 7]
+    [0.5, 1.99],
+    [1, 8]
   ] as const)('draws slide 6 at %f of its way %f times its size', ([u, zoom]) => {
-    expect(trailCamera.zoomAt(u)).toBeCloseTo(zoom, 2)
+    expect(path.zoomAt(u)).toBeCloseTo(zoom, 2)
   })
 })
 
 describe('the path of the camera into slide 7', () => {
-  test('follows the coast from the southernmost gauge to Bar Harbor', () => {
+  test('follows the coast from the southernmost gauge to the one nearest the zoom’s fixed point', () => {
     expect([path.follow(0), path.follow(1)]).toEqual([
       [expect.closeTo(420, 6), expect.closeTo(640, 6)],
-      [expect.closeTo(756, 6), expect.closeTo(489, 6)]
+      [expect.closeTo(820, 6), expect.closeTo(495, 6)]
     ])
   })
 
@@ -65,9 +80,7 @@ describe('the path of the camera into slide 7', () => {
   })
 
   test('carries Bar Harbor to the lens’s center', () => {
-    const view = path.view(1)
-    const drawn = [0, 1].map(i => CENTER[i]! + trailCamera.zoomAt(1) * (BAY[i]! - view[i]!))
-    expect(drawn).toEqual([expect.closeTo(LENS.cx, 6), expect.closeTo(LENS.cy, 6)])
+    expect(drawn(BAY, 1)).toEqual([expect.closeTo(LENS.cx, 6), expect.closeTo(LENS.cy, 6)])
   })
 
   test('joins the coast run at 1.3 s with no step in place or speed', () => {

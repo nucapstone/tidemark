@@ -66,11 +66,19 @@ export function headings({ from, layer, to }: Reading): (ms: number) => void {
  * Masks slide 7's `layer` to its opening: a circle about `center`, `opened` of
  * the way past the frame's farthest corner and soft over its last 240 units,
  * and the edges of the slide's own rectangle, from `corner` at `size` of the
- * frame, feathered while it is the smaller of the two.
+ * frame, feathered while it is the smaller of the two. The camera ends `full`
+ * times as close as it starts.
  */
-export function open(layer: HTMLElement, center: Point, corner: Point, opened: number, size: number): void {
+export function open(
+  layer  : HTMLElement,
+  center : Point,
+  corner : Point,
+  full   : number,
+  opened : number,
+  size   : number
+): void {
   const images: string[] = []
-  const feather = 300 * clamp((1 - size) / (1 - 1 / trailCamera.zoomAt(1)))
+  const feather = 300 * clamp((1 - size) / (1 - 1 / full))
   const far = Math.hypot(Math.max(center[0], schemas.W - center[0]), Math.max(center[1], schemas.H - center[1]))
   const reach = opened < 1 ? lerp(0, far + 240, opened) : 0
   if (reach > 0) {
@@ -129,7 +137,7 @@ export function rings(
     for (const { at, fall, grow, mark, site, top } of marked) {
       const [x, y] = screen(site.cx, site.cy)
       const shown = ms < at ? smooth((ms - at + 40) / 40) : 1 - smooth((ms - at) / fall)
-      frame.dot(mark, x, y, (zoom * site.w) / 2 + (grow * zoom) / trailCamera.zoomAt(trailCamera.way(at)))
+      frame.dot(mark, x, y, (zoom * site.w) / 2 + (grow * zoom) / path.zoomAt(trailCamera.way(at)))
       mark.style.opacity = svg.opacityOf(top * shown)
     }
   }
