@@ -1,10 +1,35 @@
 /**
- * The mainland's shore inside the frame, which the move from slide 12 ends on.
+ * The shore slide 13's chart is drawn from, and the mainland line the move
+ * from slide 12 ends on.
  */
 import { type Point, distance, lerp } from '@tidemark/kit/drawing'
 
+import { Plate } from '../../../../.vitepress/lib/shared/front/cycle/plate.ts'
+import { SETTLING } from '../../../../.vitepress/lib/shared/front/cycle/schemas.ts'
+import { SHORE } from '../../../../.vitepress/lib/shared/gauges/map/coast.ts'
+import type { Scene } from '../../beats/scene.ts'
 import { H, W } from '../../stage/schemas.ts'
 import * as geometry from '../../transition/geometry.ts'
+import { contours } from './closing-iso.ts'
+
+// Past the frame by more than the farthest line stands off the shore, 212 units.
+const LATTICE = { height: H + 520, step: 4, width: W + 520, x: -260, y: -260 } as const
+
+/**
+ * The shore continues far enough beyond both edges that no contour ends
+ * inside the frame.
+ */
+export function chart(sc: Scene) {
+  const view = [
+    { latitude: 44, longitude: -71.1 },
+    { latitude: 44, longitude: -66.5 }
+  ]
+  const fit = new Plate(view, { ...SETTLING.plate, height: H, pad: 0, reach: 250, width: W })
+  // Stroked whole on every frame of the swell, so thinned to what the 1.2 line shows.
+  const d = fit.traced(SHORE, 2.5)
+  const path = sc.el('path', { d, id: sc.id('shore') }, sc.defs)
+  return { d, offshore: contours(d, LATTICE), shore: `#${path.id}` }
+}
 
 /**
  * Follow the longest stretch of the mainland inside the frame. Splitting

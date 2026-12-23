@@ -2,10 +2,11 @@
  * The closing chart takes its shore from the passes' rail, with each hub
  * leaving on one mark of the sound.
  */
-import { type Point, lerp, node } from '@tidemark/kit/drawing'
+import { type Point, between, distance, lerp, node } from '@tidemark/kit/drawing'
 
 import { BOX, H, W } from '../../stage/schemas.ts'
 import * as svg from '../../stage/svg.ts'
+import * as geometry from '../../transition/geometry.ts'
 import { away, type Reading } from '../../transition/take.ts'
 import { TRACE } from '../slides/closing-coast.ts'
 import { mainland } from '../slides/closing-shore.ts'
@@ -45,6 +46,25 @@ function direction(points: Point[]) {
   const xx = bins.reduce((sum, [x]) => sum + (x - mx) ** 2, 0)
   const xy = bins.reduce((sum, [x, y]) => sum + (x - mx) * (y - my), 0)
   return { mx, my, slope: xy / xx }
+}
+
+/**
+ * `count` points spaced evenly along every stretch of the path `d`, its
+ * islands included, so the gap before each stretch holds none.
+ */
+function sampled(d: string, count = 1600): Point[] {
+  const legs = geometry.thinned(d, 0).flatMap(path => path.slice(1).map((to, i) => [path[i]!, to] as const))
+  const gap = legs.reduce((sum, [from, to]) => sum + distance(from, to), 0) / count
+  const points: Point[] = []
+  let walked = 0
+  for (const [from, to] of legs) {
+    const length = distance(from, to)
+    while (points.length < count && points.length * gap < walked + length) {
+      points.push(between(from, to, (points.length * gap - walked) / length))
+    }
+    walked += length
+  }
+  return points
 }
 
 /**
@@ -105,9 +125,9 @@ function beading(ink: string, layer: Element, rail: Rail, rings: Element[]): (ms
       let low = mark - RUN
       let start: number = mark
       for (let step = 0; step < 12; step++) {
-        const between = (low + start) / 2
-        if (beadAt(mark, offset, rail, between).gone) low = between
-        else start = between
+        const half = (low + start) / 2
+        if (beadAt(mark, offset, rail, half).gone) low = half
+        else start = half
       }
       return { ball: node('circle', { stroke }, layer), offset, start }
     })
@@ -198,7 +218,7 @@ export function coast({ from, layer, to }: Reading): frame.Moment {
   const { RAIL, ROW } = network
   const path = to.querySelector<SVGPathElement>('defs path[id*="shore"]')!
   const points = mainland(path.getAttribute('d')!)
-  const end = crossing(direction(points))
+  const end = crossing(direction(sampled(path.getAttribute('d')!)))
   const ink = getComputedStyle(to.querySelector(`use[href="#${path.id}"]`)!).stroke
   const line = from.querySelector(`path[d^="M${ROW.rail} ${RAIL}H"]`)!
   const rings = [...from.querySelectorAll(`circle[cy="${RAIL}"]`)]

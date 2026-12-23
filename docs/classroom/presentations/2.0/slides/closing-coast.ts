@@ -2,14 +2,10 @@
  * Slide 13's six depth lines follow the chart ashore. A crest runs in
  * from beyond the outer line every nine seconds.
  */
-import { Plate } from '../../../../.vitepress/lib/shared/front/cycle/plate.ts'
-import { SETTLING } from '../../../../.vitepress/lib/shared/front/cycle/schemas.ts'
-import { SHORE } from '../../../../.vitepress/lib/shared/gauges/map/coast.ts'
 import type { Scene } from '../../beats/scene.ts'
-import { H, W } from '../../stage/schemas.ts'
 import { monoWidth } from '../../stage/type.ts'
-import { contours } from './closing-iso.ts'
-import { mainland } from './closing-shore.ts'
+import { chart, mainland } from './closing-shore.ts'
+import { quadInOut } from './eased.ts'
 import { alpha } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -31,27 +27,9 @@ const EDGE = [
   [-13, 1]
 ] as const
 const INK = 'var(--tk-toronto)'
-// Past the frame by more than the farthest line stands off the shore, 212 units.
-const LATTICE = { height: H + 520, step: 4, width: W + 520, x: -260, y: -260 } as const
-const SWELL = 0.9 + (DEPTHS.length - 1) * 1.1 + 2.5
+const SWELL = 0.9 + (DEPTHS.length - 1) * 1.1 + 2.52
 // The bare shore line the move from slide 12 ends on.
 export const TRACE = { opacity: 0.6, width: 1.5 } as const
-
-/**
- * The shore continues far enough beyond both edges that no contour ends
- * inside the frame.
- */
-function chart(sc: Scene) {
-  const view = [
-    { latitude: 44, longitude: -71.1 },
-    { latitude: 44, longitude: -66.5 }
-  ]
-  const fit = new Plate(view, { ...SETTLING.plate, height: H, pad: 0, reach: 250, width: W })
-  // Stroked whole on every frame of the swell, so thinned to what the 1.2 line shows.
-  const d = fit.traced(SHORE, 2.5)
-  const path = sc.el('path', { d, id: sc.id('shore') }, sc.defs)
-  return { d, offshore: contours(d, LATTICE), shore: `#${path.id}` }
-}
 
 /**
  * The chart fades under the heading and tally labels. The labels move
@@ -104,7 +82,8 @@ function contour(sc: Scene, parent: Element, d: string, opacity: number) {
 /**
  * The closing chart fades in shore first, as the mainland line the move from
  * slide 12 leaves fades out. Once the outer contour has appeared the crest
- * brightens each line in turn, then lets it settle.
+ * brightens each line in turn, then lets it settle. `now` is the recording's
+ * own clock, which runs on through the pause the voice cuts.
  */
 export function coast(sc: Scene, parent: SVGGElement, labels: readonly SVGTextElement[]) {
   const { d, offshore, shore } = chart(sc)
@@ -130,7 +109,7 @@ export function coast(sc: Scene, parent: SVGGElement, labels: readonly SVGTextEl
   const lines = DEPTHS.map(([width, opacity]) => contour(sc, parent, offshore(width / 2 + 0.75), opacity))
   cleared(sc, parent, labels)
   return (now: number): void => {
-    const come = run(now, 0.15, 1.8, EASE.inOut)
+    const come = run(now, 0.15, 1.8, quadInOut)
     alpha(parent, come)
     alpha(trace, 1 - come)
     const crest = lines.length + 1 - (((now - SWELL) % 9) / 6) * (lines.length + 3)
