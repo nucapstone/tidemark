@@ -76,6 +76,6 @@ describe('slide 10 of the 2.0 talk', () => {
     const svg = drawn(RECORDING.starts[beat + 1]!, beat)
     const sheet = [...svg.querySelectorAll('text.tk-fig')].find(text => text.textContent === figure)!
 
-    expect(sheet.parentElement!.getAttribute('style')).toContain('transform: translate(0.0px, 0.0px)')
+    expect(sheet.closest('g[style]')!.getAttribute('style')).toContain('transform: translate(0.0px, 0.0px)')
   })
 })

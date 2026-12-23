@@ -9,6 +9,7 @@ import type { Scene } from '../../beats/scene.ts'
 import { GAP, SCENE } from './casebook-data.ts'
 import { HUE, dimension, filled, head, label, pivot, place, sine, stroke, tag } from './casebook-icons.ts'
 import { SAID } from './casebook-said.ts'
+import { sprung } from './eased.ts'
 import { alpha, drawn, popped } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -23,12 +24,12 @@ const {
 } = SCENE
 
 /**
- * A part that rises `dy` into place from `at` while it fades in, `k` times its
+ * A part sprung up `dy` into place from `at` while it fades in, `k` times its
  * size.
  */
 function risen(part: SVGElement, now: number, at: number, dy = 10, k = 1): void {
-  const p = run(now, at, 0.5)
-  alpha(part, p * 2)
+  const p = sprung(now, at, 0.18, 0.6)
+  alpha(part, p)
   place(part, 0, dy * (1 - p), k)
 }
 

@@ -6,7 +6,7 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import { COLUMN, OPEN, SHEETS, softSpring } from './casebook-data.ts'
-import { HUE, ICON, grayed, label, pivot, place, widthOf } from './casebook-icons.ts'
+import { HUE, ICON, figureAt, grayed, label, pivot, place, widthOf } from './casebook-icons.ts'
 import { PICS } from './casebook-pics.ts'
 import { SAID } from './casebook-said.ts'
 import { lift, sprung } from './eased.ts'
@@ -147,7 +147,7 @@ function sheetsOf(sc: Scene, left: SVGGElement) {
     const name = label(sc, 82, COLUMN.name, sheet.name, { hue: HUE.toronto }, group)
     // The handoff from slide 9 flies its own count and pins onto the cover's, which `data-cover` marks.
     const held: Record<string, string> = k === 0 ? { 'data-cover': '' } : {}
-    const figure = sc.text(76, COLUMN.figure, sheet.fig, 'tk-fig', { ...held, style: 'font-size:140px' }, group)
+    const figure = figureAt(sc, group, 76, COLUMN.figure, sheet.fig, 140, { ...held, style: 'font-size:140px' })
     const unit = label(sc, 82, COLUMN.unit, sheet.unit, { ink: true }, group)
     const band = sc.g({ ...held, transform: `translate(82 ${COLUMN.band})` }, left)
     const style = `${grayed(`gray-sheet-${k}`, sc)};opacity:.45`
@@ -236,7 +236,7 @@ export function column(sc: Scene) {
       )
       lift(close, now, SAID.flag - 0.3, 14)
       alpha(pill.hot, lit)
-      const popped = sprung(now, FLAGS_IN[0]! - 0.06, 0.32, 0.52)
+      const popped = sprung(now, FLAGS_IN[0]! - 0.045, 0.32, 0.52)
       alpha(pill.group, popped)
       const grow = 0.6 + 0.4 * popped
       place(

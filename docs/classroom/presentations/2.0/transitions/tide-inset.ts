@@ -2,7 +2,7 @@
  * The coast of slide 9 closes into the casebook's inset, with its count of
  * misses and the four marks that stand under it.
  */
-import { lerp, node } from '@tidemark/kit/drawing'
+import { cubicOut, lerp, node } from '@tidemark/kit/drawing'
 import { least, mean, sum } from 'd3-array'
 
 import * as schemas from '../../stage/schemas.ts'
@@ -171,9 +171,10 @@ function marked(
   if (site) flown.append(inked(site.star))
   const mark = missed(cover)
   return (held: string, ms: number, shown: string): void => {
-    const u = frame.move(ms, 400 + 70 * i, 2250 + 70 * i)
+    const u = frame.move(ms, 387 + 70 * i, 2237 + 70 * i)
     ring.setAttribute('transform', held)
-    const pinned = site ? frame.move(ms, 1250, 1550) : frame.move(ms, 250, 650)
+    /* West to east, each star turns into its ring as its flight gets going. */
+    const pinned = site ? cubicOut((ms - 1307 - 70 * i) / 200) : frame.move(ms, 250, 650)
     away(tag)
     away(lead)
     away(site?.star)

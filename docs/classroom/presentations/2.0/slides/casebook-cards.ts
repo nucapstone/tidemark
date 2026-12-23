@@ -6,7 +6,7 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import { CARDS, COLUMN, OPEN, ROWS, ROW_OF } from './casebook-data.ts'
-import { grayed, pivot, place } from './casebook-icons.ts'
+import { figureAt, grayed, pivot, place } from './casebook-icons.ts'
 import { GLYPHS } from './casebook-pics.ts'
 import { SAID } from './casebook-said.ts'
 import { quadInOut, sprung } from './eased.ts'
@@ -46,9 +46,10 @@ function card(sc: Scene, parent: Element, r: number) {
     GLYPHS[r]!(sc, sc.g({ transform: `translate(${x + 10} ${top + 6 - LIFT[r]!}) scale(${32 / 56})` }, part))
   const base = top + 6 + 16 + FIG * DROP[r]!
   const style = `font-size:${FIG}px;fill:var(--tm-ink)`
+  const quiet = 'fill:var(--tm-quiet)!important'
   const figs = [
-    sc.text(x + 54, base, ROWS[r]!.fig, 'tk-fig', { style }, hot),
-    sc.text(x + 54, base, ROWS[r]!.fig, 'tk-fig', { style: `${style};fill:var(--tm-quiet)!important` }, cold)
+    figureAt(sc, hot, x + 54, base, ROWS[r]!.fig, FIG, { style }),
+    figureAt(sc, cold, x + 54, base, ROWS[r]!.fig, FIG, { style: `${style};${quiet}` }, quiet)
   ]
   const blank = sc.g({}, frame)
   sc.el('rect', { height: 32, rx: 4, style: DASH, width: 32, x: x + 10, y: top + 6 }, blank)
@@ -63,7 +64,7 @@ function card(sc: Scene, parent: Element, r: number) {
  */
 function flyer(sc: Scene, parent: Element, fig: string): SVGGElement {
   const group = sc.g({ opacity: 0 }, sc.g({ transform: `translate(76 ${COLUMN.figure})` }, parent))
-  sc.text(0, 0, fig, 'tk-fig', { style: 'font-size:140px' }, group)
+  figureAt(sc, group, 0, 0, fig, 140, { style: 'font-size:140px' })
   return group
 }
 
