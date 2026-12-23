@@ -109,6 +109,18 @@ describe('the parts a transition lands', () => {
     expect(drawn(firstBeatAt(slide) + 0.001)).toStrictEqual(whole)
     expect(drawn(ends - 0.05)).toStrictEqual([])
   })
+
+  test('draw slide 5’s ruled lines in again once the change lifts off them', () => {
+    const { host, seek } = player()
+    const top = (seconds: number) => {
+      seek(seconds, true)
+      return Number(host.querySelector<SVGElement>('path.tk-fb-rule-book')!.style.strokeDasharray.split(' ')[0])
+    }
+    const ends = RECORDING.slides[4]![0]! + GAPS[3]!.duration / 1000
+
+    expect(top(ends + 0.58)).toBe(1)
+    expect(top(ends + 0.8)).toBeCloseTo(0.852, 2)
+  })
 })
 
 describe('seeking across beats', () => {

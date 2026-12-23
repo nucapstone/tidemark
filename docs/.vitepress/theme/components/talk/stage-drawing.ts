@@ -90,10 +90,7 @@ export function stage(host: HTMLElement) {
         const opens = beat === 0 ? begins : RECORDING.slides[slide]![beat]!
         current.clocked.play(beat, (seconds - opens) * 1000, now)
       } else showBeat(beat, current, now, playing, whole)
-      if (whole) {
-        clear()
-        return
-      }
+      if (whole) return clear()
       const atEnd = slide === SLIDES.length - 1 && now >= SLIDES[slide]!.recording.total * 1000
       if (closing !== atEnd) clear()
       const cue = cueOver(atEnd, host, current, seconds, slide)

@@ -163,7 +163,7 @@ describe('what a 2.0 transition draws on its veil', () => {
     const { frame, incoming, outgoing } = stacked(4)
     const veil = veilIn(frame)
     GAPS[3]!.draw(veil)(0.5, incoming, outgoing)
-    const parts = [...veil.querySelectorAll<SVGElement>('g.craft :is(path, rect)')]
+    const parts = [...veil.querySelectorAll<SVGElement>('g.craft path, g.craft rect')]
     expect(new Set(parts.map(({ style }) => `${style.fill} ${style.stroke} ${style.strokeWidth}`))).toStrictEqual(
       new Set(['none var(--tm-ink) 2.2px'])
     )
