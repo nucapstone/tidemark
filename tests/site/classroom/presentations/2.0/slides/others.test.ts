@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, onTestFinished } from 'vitest'
 
+import { RECORDING } from '../../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { TALK } from '../../../../../../docs/classroom/presentations/2.0/slides/studies.ts'
 import { stage } from '../../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
 import { positionAtTime } from '../../../../../../docs/.vitepress/theme/components/talk/stops.ts'
 import { framed, staging, test } from '../../../../common/presentations/stage.ts'
@@ -40,6 +42,19 @@ describe('slide 4 on the recorded talk', () => {
   test('keeps the look the change carries the globe in with until 114.35 seconds', () => {
     const carried = heard(slide => slide.querySelector('.tk-carried') !== null, [112.6, 114.34, 114.36])
     expect(carried).toStrictEqual([true, true, false])
+  })
+
+  test('places its clock on the recording, from its voice to the change that follows', () => {
+    const voice = RECORDING.voices![3]!
+    const from = voice[0]!
+    const until = voice[1]!
+    const marks = [from, ...RECORDING.slides[3]!.slice(1), until, RECORDING.slides[4]![0]!]
+    expect(TALK.pace.map(second => (from + second).toFixed(2))).toStrictEqual(marks.map(second => second.toFixed(2)))
+  })
+
+  test('flies SWOT on after its voice ends, until the change into the next slide', () => {
+    const [ended, later] = heard(slide => slide.querySelector('.craft')!.getAttribute('transform')!, [146.3, 146.95])
+    expect(later).not.toBe(ended)
   })
 
   test.for([
