@@ -1,12 +1,43 @@
 /**
- * The veil on slide 6's map: the land's own ground laid over the swaths inland,
- * cut clear along the shore and round each gauge.
+ * The picture of the veil on slide 6's map: the land's own ground laid over the
+ * swaths inland, cut clear along the shore and round each gauge. A page and a
+ * worker both draw it, so nothing here reads the document.
  */
 import type { Box } from '@tidemark/kit/drawing'
 
-import type { Scene } from '../../beats/scene.ts'
-import type * as site from '../../stage/site.ts'
 import type { Mark } from './data-dots.ts'
+
+type Ink = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
+
+/**
+ * A canvas of the page's or of a worker's.
+ */
+interface Sheet {
+  height: number
+  width: number
+  getContext(id: '2d'): Ink | null
+}
+
+/**
+ * What the veil's picture is drawn from: the plate's `box`, the `panel` it
+ * covers, the land's `shore` path in the box's units, the gauges it is cut
+ * round, and the ground's `color`.
+ */
+export interface Veil {
+  box: Box
+  color: string
+  marks: readonly Pick<Mark, 'gap' | 'x' | 'y'>[]
+  panel: Box
+  shore: string
+}
+
+/**
+ * A veil posted to the worker, with the canvas to draw it on.
+ */
+export interface Drawn {
+  canvas: OffscreenCanvas
+  veil: Veil
+}
 
 /**
  * The veil's lit reach from the shore, from each gauge, and past the box round
@@ -19,7 +50,7 @@ const VEIL = { band: 44, gauge: 46, gap: 30, soft: 14, strength: 0.88 } as const
  * The shape the veil is lit round: a disc on each gauge, and the Kennebec's as
  * one box, so the shade in its capsule reads whole.
  */
-function litOf(marks: readonly Mark[], [x0, y0]: Box): Path2D {
+function litOf(marks: Veil['marks'], [x0, y0]: Box): Path2D {
   const lit = new Path2D()
   for (const mark of marks) {
     const [x, y] = [mark.x - x0, mark.y - y0]
@@ -39,11 +70,10 @@ function litOf(marks: readonly Mark[], [x0, y0]: Box): Path2D {
 }
 
 /**
- * The hard-edged shape of what `ink`'s veil is cut by, the band along the
- * `coast` with the `lit` shape, on a canvas of the veil's own size and scale.
+ * Draws on `cuts` the hard-edged shape of what `ink`'s veil is cut by, the band
+ * along the `coast` with the `lit` shape, at the veil's own scale.
  */
-function cutsOf(ink: CanvasRenderingContext2D, coast: Path2D, lit: Path2D): HTMLCanvasElement {
-  const cuts = ink.canvas.cloneNode() as HTMLCanvasElement
+function cutsOf(coast: Path2D, cuts: Sheet, ink: Ink, lit: Path2D): Sheet {
   const pen = cuts.getContext('2d')!
   pen.setTransform(ink.getTransform())
   pen.lineJoin = 'round'
@@ -58,7 +88,7 @@ function cutsOf(ink: CanvasRenderingContext2D, coast: Path2D, lit: Path2D): HTML
  * blurred. The blur is the shadow of `cuts` drawn off the canvas, since
  * Safari's canvas takes no filter.
  */
-function lay(ink: CanvasRenderingContext2D, color: string, land: Path2D, cuts: HTMLCanvasElement): void {
+function lay(ink: Ink, color: string, land: Path2D, cuts: Sheet): void {
   ink.fillStyle = color
   ink.globalAlpha = VEIL.strength
   ink.fill(land, 'evenodd')
@@ -70,27 +100,33 @@ function lay(ink: CanvasRenderingContext2D, color: string, land: Path2D, cuts: H
   ink.shadowColor = '#000'
   ink.shadowBlur = 2 * scale * VEIL.soft
   ink.shadowOffsetX = cuts.width
-  ink.drawImage(cuts, -cuts.width, 0)
+  ink.drawImage(cuts as CanvasImageSource, -cuts.width, 0)
+}
+
+/**
+ * Draws the `veil` on a canvas `made` at twice its panel's size, or returns
+ * nothing where the canvas gives no context.
+ */
+export function inked<Made extends Sheet>(made: (width: number, height: number) => Made, veil: Veil): Made | undefined {
+  const { box, color, marks, panel, shore } = veil
+  const [x, y, width, height] = panel
+  const canvas = made(2 * width, 2 * height)
+  const ink = canvas.getContext('2d')
+  if (!ink) return undefined
+  ink.setTransform(2, 0, 0, 2, 2 * (box[0] - x), 2 * (box[1] - y))
+  const cuts = cutsOf(new Path2D(coastOf(shore)), made(2 * width, 2 * height), ink, litOf(marks, box))
+  lay(ink, color, new Path2D(shore), cuts)
+  return canvas
 }
 
 /**
  * The rings of a `shore` path, each its points in the order they are drawn.
  */
-const ringsIn = (shore: string): [number, number][][] =>
+export const ringsIn = (shore: string): [number, number][][] =>
   shore
     .split(/[MZ]/u)
     .filter(Boolean)
     .map(ring => ring.split('L').map(point => point.split(',').map(Number) as [number, number]))
-
-/**
- * The `shore` with the points on its western edge, where the land's data ends,
- * carried out to `west`.
- */
-export function carriedWest(shore: string, west: number): string {
-  const rings = ringsIn(shore)
-  const edge = rings.reduce((low, ring) => ring.reduce((a, [x]) => Math.min(a, x), low), Infinity)
-  return rings.map(ring => `M${ring.map(([x, y]) => `${x === edge ? west : x},${y}`).join('L')}Z`).join('')
-}
 
 /**
  * The line of the `shore`'s rings without the straight edges along their
@@ -124,36 +160,4 @@ export function coastOf(shore: string): string {
       return line
     })
     .join('')
-}
-
-/**
- * The veil over `panel` on a plate fitted to `box`, drawn once for each scheme
- * as a still, since a blurred mask over the whole coast would be painted again
- * on every frame a swath lands.
- */
-export function veilOf(
-  sc: Scene,
-  ch: site.Plated,
-  land: Element,
-  marks: readonly Mark[],
-  { box, panel }: { box: Box; panel: Box }
-): () => void {
-  const [x, y, width, height] = panel
-  const still = sc.el('image', { height, preserveAspectRatio: 'none', width, x: x - box[0], y: y - box[1] }, ch.world)
-  still.setAttribute('clip-path', land.getAttribute('clip-path')!)
-  let drawn = ''
-  return () => {
-    const color = getComputedStyle(land).fill
-    if (!color || color === drawn) return
-    const canvas = document.createElement('canvas')
-    canvas.width = 2 * width
-    canvas.height = 2 * height
-    const ink = canvas.getContext('2d')
-    if (!ink) return
-    drawn = color
-    ink.setTransform(2, 0, 0, 2, 2 * (box[0] - x), 2 * (box[1] - y))
-    const shore = land.getAttribute('d')!
-    lay(ink, color, new Path2D(shore), cutsOf(ink, new Path2D(coastOf(shore)), litOf(marks, box)))
-    still.setAttribute('href', canvas.toDataURL())
-  }
 }

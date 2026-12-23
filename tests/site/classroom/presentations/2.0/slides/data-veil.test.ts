@@ -1,11 +1,66 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest'
 
-import { carriedWest, coastOf, veilOf } from '../../../../../../docs/classroom/presentations/2.0/slides/data-veil.ts'
+import {
+  carriedWest,
+  veilAhead,
+  veilOf
+} from '../../../../../../docs/classroom/presentations/2.0/slides/data-veil-still.ts'
+import { coastOf, inked } from '../../../../../../docs/classroom/presentations/2.0/slides/data-veil.ts'
 
 import type { Mark } from '../../../../../../docs/classroom/presentations/2.0/slides/data-dots.ts'
 import type * as site from '../../../../../../docs/classroom/presentations/stage/site.ts'
 import type { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
+
+const BOXES = { box: [0, 0, 1600, 900], panel: [0, 0, 1600, 900] } as const
+
+/** A worker that answers each veil posted to it with a picture, keeping what was posted. */
+function workers(): unknown[] {
+  const posted: unknown[] = []
+  vi.stubGlobal('OffscreenCanvas', vi.fn<() => void>())
+  vi.stubGlobal(
+    'Worker',
+    vi.fn(function () {
+      let answer: ((message: { data: Blob }) => void) | undefined
+      return {
+        terminate: vi.fn<() => void>(),
+
+        addEventListener(type: string, listener: (message: { data: Blob }) => void): void {
+          if (type === 'message') answer = listener
+        },
+
+        postMessage(job: unknown): void {
+          posted.push(job)
+          queueMicrotask(() => answer?.({ data: new Blob() }))
+        }
+      }
+    })
+  )
+  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:veil')
+  return posted
+}
+
+/** Slide 6's veil over a land of `shore`, its still and its painter. */
+function veiled(shore: string): { still: SVGElement; paint: () => void } {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  const land = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  land.setAttribute('class', 'tk-dt-shore')
+  land.setAttribute('clip-path', 'url(#land)')
+  land.setAttribute('d', shore)
+  svg.append(land)
+  document.body.append(svg)
+  const still = document.createElementNS('http://www.w3.org/2000/svg', 'image')
+  const sc = { el: () => still } as unknown as Scene
+  const marks = [{ gap: true, x: 100, y: 200 }] as unknown as Mark[]
+  return { paint: veilOf(sc, { world: svg } as unknown as site.Plated, land, marks, BOXES), still }
+}
+
+/** Gives the land of slide 6 a fill, as its sheet does. */
+function sheeted(): void {
+  const sheet = document.createElement('style')
+  sheet.textContent = '.tk-dt-shore { fill: rgb(1, 2, 3); }'
+  document.head.append(sheet)
+}
 
 describe('the ground slide 6 lays past where its land data ends', () => {
   it('carries the points on the western edge out, and no other', () => {
@@ -33,24 +88,49 @@ describe('the veil over slide 6’s map', () => {
       stroke: vi.fn<() => void>()
     }
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ink as unknown as CanvasRenderingContext2D)
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-    const land = document.createElementNS('http://www.w3.org/2000/svg', 'path')
-    land.setAttribute('clip-path', 'url(#land)')
-    land.setAttribute('d', 'M0,0L0,900L1600,900Z')
-    land.style.fill = 'rgb(1, 2, 3)'
-    svg.append(land)
-    document.body.append(svg)
-    const sc = { el: () => document.createElementNS('http://www.w3.org/2000/svg', 'image') } as unknown as Scene
     const marks = [
       { gap: true, x: 100, y: 200 },
       { gap: false, x: 900, y: 700 },
       { gap: true, x: 160, y: 260 }
     ]
-    const boxes = { box: [0, 0, 1600, 900], panel: [0, 0, 1600, 900] } as const
 
-    veilOf(sc, { world: svg } as unknown as site.Plated, land, marks as unknown as Mark[], boxes)()
+    inked(() => document.createElement('canvas'), { ...BOXES, color: 'red', marks, shore: 'M0,0L0,900L1600,900Z' })
 
     expect(roundRect).toHaveBeenCalledExactlyOnceWith(70, 170, 120, 120, 30)
+  })
+})
+
+describe('the picture of slide 6’s veil', () => {
+  it('is drawn and encoded in a worker, its land’s fill read once a scheme', async () => {
+    sheeted()
+    const posted = workers()
+    const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
+    const encoded = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL')
+    const computed = vi.spyOn(globalThis, 'getComputedStyle')
+    const { paint, still } = veiled('M0,0L0,9L9,9Z')
+
+    paint()
+    paint()
+
+    await vi.waitFor(() => expect(still.getAttribute('href')).toBe('blob:veil'))
+    expect([posted.length, computed.mock.calls.length]).toEqual([1, 1])
+    expect(context).not.toHaveBeenCalled()
+    expect(encoded).not.toHaveBeenCalled()
+  })
+
+  it('is drawn once, ahead of the slide, for the slide to find', async () => {
+    sheeted()
+    const posted = workers()
+    const shore = 'M0,0L0,8L8,8Z'
+
+    await veilAhead(() => ({ ...BOXES, marks: [{ gap: true, x: 100, y: 200 }], shore }))
+    expect(posted).toHaveLength(1)
+
+    const { paint, still } = veiled(shore)
+    paint()
+
+    await vi.waitFor(() => expect(still.getAttribute('href')).toBe('blob:veil'))
+    expect(posted).toHaveLength(1)
   })
 })
 

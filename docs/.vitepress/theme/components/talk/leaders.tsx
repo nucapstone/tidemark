@@ -99,7 +99,8 @@ export const FactLeaders = defineComponent({
     useMutationObserver(
       host,
       records => {
-        if (records.some(moves)) measure()
+        // A beat whose facts name no row draws no leader, so its records go unread.
+        if (wide.value && facts.value.some(fact => FACT_ROWS[fact.value]) && records.some(moves)) measure()
       },
       { attributes: true, characterData: true, childList: true, subtree: true }
     )

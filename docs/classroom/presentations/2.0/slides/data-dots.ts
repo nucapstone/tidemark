@@ -88,6 +88,20 @@ function marksOf(sc: Scene, ch: site.Plated, starts: ReadonlyMap<number, number>
 }
 
 /**
+ * Whether no pass reaches the `gauge`.
+ */
+const inGap = (gauge: Gauge): boolean => IN_GAP.some(other => other.station === gauge.station)
+
+/**
+ * Where `place` puts each live gauge's dot, and whether no pass reaches it.
+ */
+export const spotsOf = (place: (gauge: Gauge) => readonly [x: number, y: number]) =>
+  ACTIVE.map(gauge => {
+    const [x, y] = place(gauge)
+    return { gap: inGap(gauge), x, y }
+  })
+
+/**
  * The radius of a gauge's dot: by the passes a cycle it holds, or the gap's
  * own where no pass reaches it.
  */
@@ -139,7 +153,7 @@ export const radius = (passes: number): number => 5 + 1.6 * passes
  * where no pass reaches it.
  */
 export function dot(sc: Scene, gauge: Gauge, parent: Element, x = 0, y = 0): { node: SVGGElement; gap: boolean } {
-  const gap = IN_GAP.some(other => other.station === gauge.station)
+  const gap = inGap(gauge)
   const node = sc.g({ transform: `translate(${fx(x)} ${fx(y)})` }, parent)
   sc.el(
     'circle',

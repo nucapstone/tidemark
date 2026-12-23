@@ -7,11 +7,11 @@ import { type Box, polygon } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import * as site from '../../stage/site.ts'
-import { gaugesOf } from './data-dots.ts'
+import { gaugesOf, spotsOf } from './data-dots.ts'
 import { MAINE } from './data-globe.ts'
 import * as dataPasses from './data-passes.ts'
 import { TILT, tiltAt, tilter } from './data-tilt.ts'
-import { carriedWest, veilOf } from './data-veil.ts'
+import { carriedWest, veilAhead, veilOf } from './data-veil-still.ts'
 import { fx, show } from './motion.ts'
 import { run } from './timeline.ts'
 
@@ -102,6 +102,23 @@ function fade(sc: Scene, ch: site.Plated, land: Element): void {
   land.setAttribute('clip-path', `url(#${id})`)
   land.setAttribute('d', carriedWest(ch.fit.shore, TIPPED[0] - BOX[0]))
 }
+
+/**
+ * What the veil's picture is drawn from, laid out as `map` lays its plate.
+ */
+function veiled() {
+  const fit = site.recorded.fitOf(BOX, undefined, 0)
+  const marks = spotsOf(gauge => {
+    const [x, y] = fit.at(gauge)
+    return [BOX[0] + x, BOX[1] + y]
+  })
+  return { box: BOX, marks, panel: TIPPED, shore: carriedWest(fit.shore, TIPPED[0] - BOX[0]) }
+}
+
+/**
+ * Draws the veil's picture before the slide is built.
+ */
+export const readyVeil = (): Promise<void> => veilAhead(veiled)
 
 /**
  * The map's passes and gauges, and its painter at `now`, with the passes
