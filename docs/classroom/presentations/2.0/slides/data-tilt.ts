@@ -5,30 +5,35 @@
 import type { Box, Point } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { fx } from './motion.ts'
+import { RADIANS, fx } from './motion.ts'
+import { EASE, run } from './timeline.ts'
 
 /**
  * How far the map tips back in degrees under the passes, its perspective in
  * stage units, and the seconds it takes to level, starting `hold` seconds after
  * the passes' landing span closes.
  */
-export const TILT = { angle: 50, distance: 1400, hold: 0.73, level: 1.6 } as const
+export const TILT = { angle: 50, distance: 1400, hold: 0.6, level: 1.6 } as const
 
 /**
- * A length across the stage as a share of its width.
+ * The map's tip in degrees at `now`, with the passes' landing span closing at
+ * `landed`.
  */
-const across = (units: number): string => `${fx(units / 16)}%`
+export const tiltAt = (now: number, landed: number): number =>
+  TILT.angle * (1 - run(now, landed + TILT.hold, TILT.level, EASE.inOut))
 
 /**
- * A length down the stage as a share of its height.
+ * A stage x and y as a share of the drawing's width and height.
  */
-const down = (units: number): string => `${fx(units / 9)}%`
+const across = (x: number): string => `${fx(x / 16)}%`
+const down = (y: number): string => `${fx(y / 9)}%`
 
 /**
- * A drawing of the map's own behind the slide's, tipping about `at`, in a frame
- * that fades in from the panel's left and top as far as `fade` names.
+ * The drawing the tipped map moves to: a copy of the slide's, on a sheet that
+ * tips about `at`, in a frame behind it that fades in from `panel`'s left and
+ * top as far as `fade` names.
  */
-function behind(sc: Scene, at: Point, fade: { left: number; top: number }, [x, y]: Box) {
+function drawingOf(sc: Scene, [left, top]: Point, fade: { left: number; top: number }, [x, y]: Box) {
   const frame = document.createElement('div')
   const sheet = document.createElement('div')
   const view = sc.svg.cloneNode(false) as SVGSVGElement
@@ -39,7 +44,7 @@ function behind(sc: Scene, at: Point, fade: { left: number; top: number }, [x, y
   Object.assign(sheet.style, {
     inset: '0',
     position: 'absolute',
-    transformOrigin: `${across(at[0])} ${down(at[1])}`
+    transformOrigin: `${across(left)} ${down(top)}`
   })
   Object.assign(frame.style, {
     inset: '0',
@@ -58,6 +63,17 @@ function behind(sc: Scene, at: Point, fade: { left: number; top: number }, [x, y
 }
 
 /**
+ * Where a point of the flat map shows once it is tipped back `angle` degrees
+ * about `at`.
+ */
+export function tipped([x, y]: Point, at: Point, angle: number): Point {
+  const [dx, dy] = [x - at[0], y - at[1]]
+  const turn = angle * RADIANS
+  const near = 1 - (dy * Math.sin(turn)) / TILT.distance
+  return [at[0] + dx / near, at[1] + (dy * Math.cos(turn)) / near]
+}
+
+/**
  * Tips the map back about `at` by `angle` degrees. An SVG group takes no 3D
  * transform, so the tipped map moves to a drawing of its own behind the
  * slide's, and moves back once level. The panel the map shows stays flat: the
@@ -71,17 +87,17 @@ export function tilter(
   group: SVGGElement,
   panel: Box
 ): (angle: number) => void {
-  const { frame, sheet, view } = behind(sc, at, fade, panel)
+  const { frame, sheet, view } = drawingOf(sc, at, fade, panel)
   const slot = sc.g()
   group.before(slot)
   const mask = group.getAttribute('mask')!
   return angle => {
-    const tipped = angle > 0.01
+    const tipping = angle > 0.01
     // The frame's z-index of -1 paints behind its layer's ground once the layer
     // loses its isolation, which a restyle or a move of the drawing does.
-    if (tipped) frame.parentElement!.style.isolation = 'isolate'
-    if (tipped !== (group.parentNode === view)) {
-      if (tipped) {
+    if (tipping) frame.parentElement!.style.isolation = 'isolate'
+    if (tipping !== (group.parentNode === view)) {
+      if (tipping) {
         group.removeAttribute('mask')
         view.append(group)
       } else {
@@ -89,7 +105,7 @@ export function tilter(
         slot.after(group)
       }
     }
-    sheet.style.transform = tipped
+    sheet.style.transform = tipping
       ? `perspective(${fx((TILT.distance * sheet.clientWidth) / 1600)}px) rotateX(${angle.toFixed(3)}deg)`
       : ''
   }

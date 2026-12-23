@@ -5,7 +5,7 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import { COUNT } from '../../stage/type.ts'
-import { type Mark, dot, pop, radius } from './data-marks.ts'
+import { type Mark, dot, pop, radius } from './data-dots.ts'
 import { SAID } from './data-said.ts'
 import { alpha, fx, rise, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
@@ -85,16 +85,16 @@ function widthOf(text: SVGTextElement): number {
 function days(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
   const label = sc.text(80, 300, 'DAY', 'tk-label tk-is-ink tk-halo', {}, group)
-  const count = sc.text(80, 368, '0', 'tk-fig-m tk-halo', {}, group)
-  const of = sc.text(80, 470, '21 days', 'tk-fig-s tk-is-toronto tk-halo', {}, group)
-  const again = sc.text(80, 508, 'THEN THE TRACKS REPEAT', 'tk-label tk-is-ink tk-halo', {}, group)
+  const count = sc.text(80, 366, '0', 'tk-fig-m tk-halo', {}, group)
+  const of = sc.text(80, 468, '21 days', 'tk-fig-s tk-is-toronto tk-halo', {}, group)
+  const again = sc.text(80, 506, 'THEN THE TRACKS REPEAT', 'tk-label tk-is-ink tk-halo', {}, group)
   return (now: number, day: number): void => {
     settle(label, run(now, SAID.swot, 0.6))
     settle(count, run(now, SAID.swot + 0.08, 0.6))
     settle(of, run(now, SAID.twentyOne - 0.2, 0.6))
     settle(again, run(now, SAID.twentyOne - 0.1, 0.6))
     count.textContent = String(Math.min(21, Math.floor(day)))
-    show(group, 1 - run(now, SAID.swaths - 0.1, 0.45))
+    show(group, 1 - run(now, SAID.swaths - 0.1, 0.5))
   }
 }
 
@@ -137,7 +137,7 @@ function sources(sc: Scene, marks: readonly Mark[], parent: Element) {
     dots.push(...rowOf(sc, list, parent, y))
     y += 64 + 32 * Math.ceil(list.length / 12)
   }
-  const key = [1, 2, 3, 4].map((passes, index) => {
+  for (const [index, passes] of [1, 2, 3, 4].entries()) {
     const x = 92 + 56 * index
     sc.el(
       'circle',
@@ -151,9 +151,8 @@ function sources(sc: Scene, marks: readonly Mark[], parent: Element) {
       group
     )
     sc.text(x + 16, y + 8, String(passes), 'tk-label tk-is-ink', {}, group)
-    return x
-  })
-  sc.text(key.at(-1)! + 46, y + 8, 'PASSES', 'tk-label', {}, group)
+  }
+  sc.text(320, y + 8, 'PASSES', 'tk-label', {}, group)
   return { dots, group, unders, y }
 }
 

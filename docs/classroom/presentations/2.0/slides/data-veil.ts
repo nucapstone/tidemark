@@ -6,7 +6,7 @@ import type { Box } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import type * as site from '../../stage/site.ts'
-import type { Mark } from './data-marks.ts'
+import type { Mark } from './data-dots.ts'
 
 /**
  * The veil's lit band along the shore and round each gauge, the softness of
