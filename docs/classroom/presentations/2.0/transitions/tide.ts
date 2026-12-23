@@ -104,16 +104,16 @@ function pooled(low: { bottom: number; east: number; top: number; west: number }
 }
 
 /**
- * The sea drawn on the veil, its color and its lines taking the casebook's,
- * and a painter of it on the frame's `pool`.
+ * The sea drawn on the veil, its color and its lines taking the casebook's: the
+ * group that holds it, and a painter of it on the frame's `pool`.
  */
-function sheet(layer: Element, casebook: ReturnType<typeof waterOf>, band: string): (ms: number, pool: Pool) => void {
+function sheet(layer: Element, casebook: ReturnType<typeof waterOf>, band: string) {
   const shore = shored(layer)
   const body = node('g', { mask: shore.seen }, layer)
   const sea = node('path', {}, body)
   const echo = node('path', { fill: 'none', stroke: casebook.ink, 'stroke-width': 1.5 }, body)
   const edge = node('path', { fill: 'none' }, body)
-  return (ms, pool) => {
+  const paint = (ms: number, pool: Pool): void => {
     const { bottom, east, west } = pool
     const amplitude = 4 * frame.move(ms, 250, 750) + 5 * swing((ms - 300) / 1500)
     const crested = surface(pool, 0, amplitude)
@@ -128,6 +128,24 @@ function sheet(layer: Element, casebook: ReturnType<typeof waterOf>, band: strin
     edge.style.stroke = `color-mix(in srgb, ${casebook.ink} ${fx(100 * lined)}%, ${frame.BLUE})`
     edge.style.strokeWidth = fx(lerp(1.5, 4, lined) + 2.5 * struck)
     edge.style.opacity = opacityOf(lined)
+  }
+  return { body, paint }
+}
+
+/**
+ * The slide's staff and sea come in on their own clock, inside the slide's,
+ * and the veil's `parts` give way to them over the second half of that rise.
+ * The painter returns how far the slide has come in.
+ */
+function handover(parts: SVGElement[], to: SVGSVGElement): (ms: number) => number {
+  const scene = to.querySelector('[data-tide]')
+  return ms => {
+    const slide = frame.move(ms, 1300, 2200)
+    const drawn = frame.move(ms, 1700, 2250)
+    const gone = opacityOf(1 - clamp((drawn - 0.5) / 0.5))
+    for (const part of parts) part.style.opacity = gone
+    away(scene, false, slide && Math.min(1, drawn / slide))
+    return slide
   }
 }
 
@@ -154,6 +172,7 @@ export function staff(parts: Reading): Moment {
   const board = node('rect', { stroke: frame.INK, 'stroke-width': 1.5 }, layer)
   const marks = MALLETS.map((at, i) => ({ at, rung: 3 * i + 1, tick: node('rect', { fill: frame.INK }, layer) }))
   const inset = locator(parts)
+  const yielding = handover([board, pour.body, ...marks.map(mark => mark.tick)], to)
   return (ms, next, last) => {
     const f = frame.move(ms, 150, 1350)
     const x = lerp(up!.x, left, f)
@@ -161,7 +180,7 @@ export function staff(parts: Reading): Moment {
     const w = lerp(up!.w, right - left, f)
     const base = lerp(up!.y + up!.h, bed, f)
     const pool = poolAt(ms)
-    pour(ms, pool)
+    pour.paint(ms, pool)
     inset(ms)
     away(up!.el)
     away(across!.el)
@@ -174,7 +193,7 @@ export function staff(parts: Reading): Moment {
       block(tick, x, line - 2, w * 0.45 * pop, line + 2)
     }
     last.style.opacity = opacityOf(1 - frame.move(ms, 80, 730))
-    next.style.opacity = opacityOf(frame.move(ms, 1450, 2300))
+    next.style.opacity = opacityOf(yielding(ms))
     layer.style.opacity = opacityOf(1 - frame.move(ms, 2200, 2400))
   }
 }

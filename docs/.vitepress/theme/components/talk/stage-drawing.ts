@@ -17,13 +17,30 @@ interface Cue {
 }
 
 /**
+ * The frames, at 60 a second, by which the talk’s video starts each change
+ * after the recording reaches the incoming slide, in the order of `GAPS`.
+ */
+const HELD_FRAMES = [1, 1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 0]
+
+/**
+ * Milliseconds into the change into `slide` as the video draws it, `ms` after
+ * the recording reaches the slide.
+ */
+function changeAt(ms: number, slide: number): number {
+  return ms - ((HELD_FRAMES[slide - 1] ?? 0) * 1000) / 60
+}
+
+/**
  * The cue drawn over `layer` at `seconds` into the recording: the transition
  * into its slide, the talk's opening, or, once `atEnd`, its closing.
  */
 function cueOver(atEnd: boolean, host: HTMLElement, layer: Layer, seconds: number, slide: number): Cue | undefined {
   const ms = (seconds - RECORDING.slides[slide]![0]!) * 1000
   const gap = GAPS[slide - 1]
-  if (gap && ms < gap.duration) return { at: ms, closing: false, draw: () => handoff(host, layer) }
+  const change = changeAt(ms, slide)
+  if (gap && change < gap.duration) {
+    return { at: Math.max(0, change), closing: false, draw: () => handoff(host, layer) }
+  }
   if (slide === 0 && ms < OPENING_CUE.duration) {
     return { at: ms, closing: false, draw: () => OPENING_CUE.draw(layer.scene.svg) }
   }
@@ -85,7 +102,7 @@ export function stage(host: HTMLElement) {
       const ms = (seconds - RECORDING.slides[slide]![0]!) * 1000
       const whole = seenWhole(ms, playing, stepped)
       if (stepped || beat !== again) again = stepped ? beat : 0
-      current.scene.landed = ms >= (GAPS[slide - 1]?.duration ?? 0)
+      current.scene.landed = changeAt(ms, slide) >= (GAPS[slide - 1]?.duration ?? 0)
       if (!whole && beat === again) {
         const opens = beat === 0 ? begins : RECORDING.slides[slide]![beat]!
         current.clocked.play(beat, (seconds - opens) * 1000, now)

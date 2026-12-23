@@ -26,6 +26,13 @@ export const SCENE = {
 } as const
 
 /**
+ * A damped spring over a move's own length, at 6.4 radians a length with a
+ * damping ratio of 0.84: it starts from rest and passes its end by under 1%.
+ */
+export const softSpring = (u: number): number =>
+  u >= 1 ? 1 : 1 - Math.exp(-5.4 * u) * (Math.cos(3.47 * u) + 1.56 * Math.sin(3.47 * u))
+
+/**
  * The left column's rows: the name, the figure's baseline, the unit, the
  * pictogram band, and SWOT's flag.
  */
@@ -35,6 +42,11 @@ export const COLUMN = { band: 482, flag: 608, figure: 382, name: 248, unit: 458 
  * The locator's tile and the row of cards along the foot.
  */
 export const LOCATOR = { height: 140, width: 280, x: 1240, y: 230 } as const
+
+/**
+ * How far below its place the tile stands until the cover's words lift it.
+ */
+export const LOCATOR_DROP = 16
 
 /**
  * The corners the locator's coast is fitted to.

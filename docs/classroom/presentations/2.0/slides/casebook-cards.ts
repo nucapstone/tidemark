@@ -99,14 +99,14 @@ export function cards(sc: Scene) {
         const fly = flyers[r]!
         const to = [one.x + 54 - 76, one.base - COLUMN.figure] as const
         const x = steps(now, 0, [
-          [at, 0.35, margin - 76],
+          [at, 0.45, margin - 76],
           [at + 0.75, 0.45, to[0], EASE.inOut]
         ])
         const y = steps(now, 0, [
           [at + 0.35, 0.4, LANE, EASE.inOut],
-          [at + 1.2, 0.25, to[1]]
+          [at + 1.2, 0.32, to[1]]
         ])
-        const k = steps(now, 1, [[at, 0.35, FIG / 140]])
+        const k = steps(now, 1, [[at, 0.45, FIG / 140]])
         place(fly, x, y, k)
         alpha(fly, now >= at && now < home ? 1 : 0)
       })

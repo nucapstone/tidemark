@@ -30,6 +30,22 @@ const figures = (svg: SVGSVGElement): string[] =>
     })
     .map(text => text.textContent!)
 
+/**
+ * The slide drawn at `at` seconds of its recording, in the beat `beat`.
+ */
+function drawn(at: number, beat = RECORDING.starts.findLastIndex(start => at >= start)): SVGSVGElement {
+  staging()
+  const sheet = Object.assign(document.createElement('style'), { textContent: OPAQUE })
+  const host = document.createElement('div')
+  document.body.append(sheet, host)
+  const scene = new Scene(host, CASEBOOK, { elapsed })
+  onTestFinished(() => {
+    scene.dispose()
+  })
+  scene.go(beat, true, at * 1000)
+  return scene.svg
+}
+
 describe('slide 10 of the 2.0 talk', () => {
   test.for([
     { at: 0, shown: ['4'] },
@@ -41,17 +57,25 @@ describe('slide 10 of the 2.0 talk', () => {
     { at: 41.4, shown: ['≤ 1.6'] },
     { at: 52.4, shown: ['+79.8'] }
   ])('shows only the open figure and a figure in flight at $at s under an opaque page sheet', ({ at, shown }) => {
-    staging()
-    const sheet = Object.assign(document.createElement('style'), { textContent: OPAQUE })
-    const host = document.createElement('div')
-    document.body.append(sheet, host)
-    const scene = new Scene(host, CASEBOOK, { elapsed })
-    onTestFinished(() => {
-      scene.dispose()
-    })
-    const beat = RECORDING.starts.findLastIndex(start => at >= start)
-    scene.go(beat, true, at * 1000)
+    expect(figures(drawn(at))).toStrictEqual(shown)
+  })
 
-    expect(figures(scene.svg)).toStrictEqual(shown)
+  test.for([
+    { at: 0.5, moved: 'translate(11.3px, 15.0px)' },
+    { at: 2, moved: 'translate(0.0px, 0.0px)' }
+  ])('draws the cover’s pins home on "turned" through their style at $at s', ({ at, moved }) => {
+    const pins = drawn(at).querySelector('g[data-cover]')!.firstElementChild as SVGGElement
+
+    expect(pins.style.transform).toBe(`${moved} scale(1.000, 1.000)`)
+  })
+
+  test.for([
+    { beat: 1, figure: '+73.3' },
+    { beat: 4, figure: '≤ 1.6' }
+  ])('holds beat $beat at its end short of the next sheet’s turn', ({ beat, figure }) => {
+    const svg = drawn(RECORDING.starts[beat + 1]!, beat)
+    const sheet = [...svg.querySelectorAll('text.tk-fig')].find(text => text.textContent === figure)!
+
+    expect(sheet.parentElement!.getAttribute('style')).toContain('transform: translate(0.0px, 0.0px)')
   })
 })
