@@ -15,7 +15,7 @@ import { chart } from './yardstick-chart.ts'
 import { coast } from './yardstick-coast.ts'
 import { OFFSET, type View } from './yardstick-data.ts'
 import { clipOf, dots } from './yardstick-dots.ts'
-import { RECORDING, SAID, takeAt } from './yardstick-said.ts'
+import { RECORDING, SAID } from './yardstick-said.ts'
 
 /**
  * The claim under the chart each beat makes, with the second it comes in and
@@ -52,7 +52,7 @@ export const YARDSTICK: Slide = {
     const clip = clipOf(sc)
     const lines = CLAIMS.map(([words]) => sc.text(80, 838, words, 'tk-lede tk-is-ink', { opacity: 0 }))
     sc.tick(s => {
-      const now = takeAt(read(s))
+      const now = read(s)
       const view: View = {
         part: sprung(now, SAID.within - 0.5, 0.18, 1.3),
         sh: OFFSET * sprung(now, SAID.those, 0.2, 1.4),

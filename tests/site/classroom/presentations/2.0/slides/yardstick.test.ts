@@ -1,8 +1,12 @@
 // @vitest-environment happy-dom
 import { describe, expect, onTestFinished } from 'vitest'
 
+import recording from '../../../../../../docs/.vitepress/lib/shared/talk/recording.json' with { type: 'json' }
+import { ANCHORS, DOTS } from '../../../../../../docs/classroom/presentations/2.0/slides/yardstick-data.ts'
+import { LEAVES } from '../../../../../../docs/classroom/presentations/2.0/slides/yardstick-dots.ts'
 import { RECORDING } from '../../../../../../docs/classroom/presentations/2.0/slides/yardstick-said.ts'
 import { YARDSTICK } from '../../../../../../docs/classroom/presentations/2.0/slides/yardstick.ts'
+import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
 import { staged, staging, test } from '../../../../common/presentations/stage.ts'
 
@@ -12,16 +16,26 @@ import { staged, staging, test } from '../../../../common/presentations/stage.ts
 const ENDS = [...RECORDING.starts.slice(1), RECORDING.total]
 
 /**
+ * The seconds into the beat at index `beat` that second `at` of the recording
+ * stands.
+ */
+const elapsed = (at: number, beat: number): number => Math.max(0, at - RECORDING.starts[beat]!)
+
+/**
+ * `part` with its attributes and words, or nothing once it has faded out.
+ */
+function read(part: Element): string {
+  if (part.getAttribute('opacity') !== null && Number(part.getAttribute('opacity')) === 0) return ''
+  const attributes = [...part.attributes].map(({ name, value }) => `${name}=${value}`).join(' ')
+  const words = part.children.length > 0 ? [...part.children].map(read).join('') : (part.textContent ?? '')
+  return `<${part.tagName} ${attributes}>${words}`
+}
+
+/**
  * What `scene` shows: every part not faded out with its attributes and words,
  * each generated id taken as its name.
  */
 function shown(scene: Scene): string[] {
-  const read = (part: Element): string => {
-    if (part.getAttribute('opacity') !== null && Number(part.getAttribute('opacity')) === 0) return ''
-    const attributes = [...part.attributes].map(({ name, value }) => `${name}=${value}`).join(' ')
-    const words = part.children.length ? [...part.children].map(read).join('') : (part.textContent ?? '')
-    return `<${part.tagName} ${attributes}>${words}`
-  }
   return read(scene.svg)
     .replaceAll(/(tk[a-z]+)\d+/gu, '$1')
     .replaceAll(' tk-instant', '')
@@ -48,8 +62,8 @@ function played(beat: number): Scene {
  * The slide on the recording's clock, drawn at each of `seconds` in turn.
  */
 function seeked(...seconds: readonly number[]): Scene {
-  const host = document.body.appendChild(document.createElement('div'))
-  const elapsed = (at: number, beat: number): number => Math.max(0, at - RECORDING.starts[beat]!)
+  const host = document.createElement('div')
+  document.body.append(host)
   const scene = new Scene(host, YARDSTICK, { elapsed })
   onTestFinished(() => {
     scene.dispose()
@@ -88,5 +102,34 @@ describe('slide 8 of the 2.0 talk', () => {
     const scene = staged(YARDSTICK)
     scene.go(beat, true)
     expect([words(scene, '.tk-ys-med'), words(scene, '.tk-fig-m')]).toStrictEqual([medians, [figure]])
+  })
+})
+
+describe('slide 8 against the recording', () => {
+  test('opens each beat, and ends its voice, on the seconds the recording does', () => {
+    const slide = SLIDES.findIndex(one => one.slide === YARDSTICK)
+    const [voice, end] = recording.voices[slide]!
+    const spoken = [...recording.slides[slide]!.slice(1), end!].map(second => (second - voice!).toFixed(2))
+    const ends = [...RECORDING.starts.slice(1), RECORDING.total - SLIDES[slide]!.rest!]
+
+    expect(ends.map(second => second.toFixed(2))).toStrictEqual(spoken)
+  })
+
+  test('sends the first anchor’s passes out in the order its seeded draw gives', () => {
+    const own = [...DOTS.keys()].filter(k => DOTS[k]!.anchor === ANCHORS[0])
+    const first = own.toSorted((a, b) => LEAVES[a]! - LEAVES[b]!).slice(0, 6)
+
+    expect(first.map(k => own.indexOf(k))).toStrictEqual([0, 6, 109, 13, 104, 58])
+  })
+
+  test.for([
+    { at: 0.15, drawn: [false, false] },
+    { at: 0.25, drawn: [true, false] },
+    { at: 0.35, drawn: [true, true] }
+  ])('has its base line and its zero showing $drawn at second $at', ({ at, drawn }) => {
+    staging()
+    const lines = [...seeked(at).svg.querySelectorAll('path.tk-ys-ink[pathLength="1"]')].slice(0, 2)
+
+    expect(lines.map(line => Number(line.getAttribute('opacity')) > 0)).toStrictEqual(drawn)
   })
 })

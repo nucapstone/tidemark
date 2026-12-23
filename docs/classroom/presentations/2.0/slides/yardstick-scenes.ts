@@ -210,9 +210,9 @@ export function scenes(sc: Scene, parent: Element, brace: { at: readonly [number
       staff.paint(now, phase)
       craft.paint(now, phase)
       pulsed.forEach(([node, ox, oy], k) => {
-        const from = SAID.satellite + 0.7 + 0.14 * k
-        const size = through(now, from, 0.7, [1, 1.18, 1], quadInOut).toFixed(3)
-        if (now > from || node === brace.node)
+        const start = SAID.satellite + 0.7 + 0.14 * k
+        const size = through(now, start, 0.7, [1, 1.18, 1], quadInOut).toFixed(3)
+        if (now > start || node === brace.node)
           node.setAttribute(
             'transform',
             `translate(${fx(ox)} ${fx(oy)}) scale(${size}) translate(${fx(-ox)} ${fx(-oy)})`

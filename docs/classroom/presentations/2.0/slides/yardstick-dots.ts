@@ -22,11 +22,16 @@ const STACKED = 3.2
  * The second each dot leaves its anchor: the anchors a beat apart, and the
  * dots of one in a fixed shuffle across the spread.
  */
-const LEAVES = DOTS.map(() => 0)
+export const LEAVES = DOTS.map(() => 0)
 let seed = 319
 for (const anchor of ANCHORS) {
-  DOTS.flatMap((dot, k) => (dot.anchor === anchor ? [k] : []))
-    .map(k => [k, (seed = (seed * 16_807) % 2_147_483_647)] as const)
+  const drawn: (readonly [number, number])[] = []
+  for (const [k, dot] of DOTS.entries()) {
+    if (dot.anchor !== anchor) continue
+    seed = (seed * 16_807) % 2_147_483_647
+    drawn.push([k, seed])
+  }
+  drawn
     .toSorted((a, b) => a[1] - b[1])
     .forEach(([k], rank, own) => {
       LEAVES[k] = LAUNCH + anchor.index * 0.38 + (rank / own.length) * SPREAD

@@ -73,6 +73,40 @@ function veiled(gap: number) {
   }
 }
 
+/**
+ * How far each pass falling into slide 8 has drifted sideways once lifted,
+ * named by its place in the record, where the pass at place `k` of `count`
+ * stands in the column of the pass at place `column(k, count)`.
+ */
+function recordDrifts(column: (k: number, count: number) => number): string[] {
+  const { at, outgoing } = veiled(7)
+  const passes = [...outgoing.querySelectorAll<SVGCircleElement>('circle.tk-rs-dot:not(.tk-rs-left)')]
+  const across = passes.map(pass => pass.getAttribute('cx')!)
+  passes.forEach((pass, k) => {
+    pass.style.fill = `rgb(${k}, 0, 0)`
+    pass.setAttribute('cx', across[column(k, passes.length)]!)
+  })
+  const chart = outgoing.querySelector<SVGSVGElement>('svg.tk-slide')!
+  for (const part of [chart, chart.querySelector<SVGPathElement>('.tk-rs-curve')!]) {
+    part.getScreenCTM = () => new DOMMatrix()
+  }
+  vi.spyOn(SVGGeometryElement.prototype, 'getPointAtLength').mockReturnValue(new DOMPoint(0, 0))
+  const places = (ms: number): [string, number][] =>
+    at(ms).map(dot => [(dot as SVGElement).style.fill, Number(dot.getAttribute('cx'))])
+  const rest = new Map(places(0))
+  return places(2065)
+    .map(([fill, x]) => `${fill} ${(x - rest.get(fill)!).toFixed(1)}`)
+    .toSorted()
+}
+
+describe('the passes falling into slide 8', () => {
+  test('drift by their place in the record, whichever column they stand in', () => {
+    const mirrored = recordDrifts((k, count) => count - 1 - k)
+
+    expect(mirrored).toStrictEqual(recordDrifts(k => k))
+  })
+})
+
 describe('the passes crossing the 2.0 talk', () => {
   test('lift from columns closed up to stand under the density curve', () => {
     const { at, outgoing } = veiled(7)
