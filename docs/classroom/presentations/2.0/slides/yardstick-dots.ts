@@ -24,14 +24,10 @@ const STACKED = 3.2
  */
 export const LEAVES = DOTS.map(() => 0)
 let seed = 319
+const draw = (): number => (seed = (seed * 16_807) % 2_147_483_647)
 for (const anchor of ANCHORS) {
-  const drawn: (readonly [number, number])[] = []
-  for (const [k, dot] of DOTS.entries()) {
-    if (dot.anchor !== anchor) continue
-    seed = (seed * 16_807) % 2_147_483_647
-    drawn.push([k, seed])
-  }
-  drawn
+  DOTS.flatMap((dot, k) => (dot.anchor === anchor ? [k] : []))
+    .map(k => [k, draw()] as const)
     .toSorted((a, b) => a[1] - b[1])
     .forEach(([k], rank, own) => {
       LEAVES[k] = LAUNCH + anchor.index * 0.38 + (rank / own.length) * SPREAD

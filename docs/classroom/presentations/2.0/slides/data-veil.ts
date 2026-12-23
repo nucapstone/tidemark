@@ -6,7 +6,7 @@ import type { Box } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import type * as site from '../../stage/site.ts'
-import type { Mark } from './data-map.ts'
+import type { Mark } from './data-dots.ts'
 
 /**
  * The veil's lit band along the shore and round each gauge, the softness of
@@ -82,7 +82,7 @@ function lay(ink: CanvasRenderingContext2D, color: string, land: Path2D, coast: 
  */
 const ringsIn = (shore: string): [number, number][][] =>
   shore
-    .split(/[MZ]/)
+    .split(/[MZ]/u)
     .filter(Boolean)
     .map(ring => ring.split('L').map(point => point.split(',').map(Number) as [number, number]))
 

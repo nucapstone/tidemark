@@ -12,6 +12,7 @@ import { setHundredths, uid } from '../stage/svg.ts'
 import { STAMP, chip } from '../stage/type.ts'
 import { PORTRAITS, type Speaker } from './portraits.ts'
 import * as rings from './rings.ts'
+import { UNITS } from './waves.ts'
 
 /**
  * An entrance under way: when the speaker lands, on the corner's clock, who
@@ -34,7 +35,8 @@ export const ENTRANCE = { chip: 0.15, exit: 0.5, lead: 1.1, tail: 0.55 } as cons
 
 /**
  * The corner on one frame: the portrait in its circle, the rings printed from
- * the voice around it, and the stamp naming the speaker.
+ * the voice around it, and the stamp naming the speaker. A corner on an
+ * external clock is the recorded talk's.
  */
 export class Corner implements loop.Framed {
   /** The clock the corner runs on, in seconds, which an entrance lands by. */
@@ -55,17 +57,19 @@ export class Corner implements loop.Framed {
   readonly #moves: Record<'from' | 'size' | 'slide' | 'to', SVGTransform>
   readonly #observer: UseResizeObserverReturn
   readonly #photo: SVGImageElement
+  readonly #recorded: boolean
   readonly #rim: SVGCircleElement
   readonly #rings = new rings.Printing()
   #shown = { alpha: 1, size: 1 }
   #tuck = [0, 0]
 
   constructor(frame: HTMLElement, externalClock = false) {
+    this.#recorded = externalClock
     const { cx, cy, r } = schemas.SPOT
     this.#canvas = rings.canvasIn(frame)
     this.svg = node('svg', { 'aria-hidden': 'true', class: 'tk-corner', viewBox: schemas.VIEW_BOX })
     const clip = uid('face')
-    const grown = `translate(${cx} ${cy}) scale(${rings.UNITS.toFixed(3)})`
+    const grown = `translate(${cx} ${cy}) scale(${UNITS.toFixed(3)})`
     frame.append(this.svg)
     node('circle', { cx, cy, r }, node('clipPath', { id: clip }, node('defs', {}, this.svg)))
     const extras = node('g', { transform: grown }, this.svg)
@@ -141,7 +145,8 @@ export class Corner implements loop.Framed {
   frame(now: number): void {
     this.clock = now / 1000
     if (this.#entry) this.#entering(this.clock)
-    this.voice?.read()
+    // A recorded voice is read by the rings, at the moments it was recorded at.
+    if (!this.voice?.every) this.voice?.read()
     this.#rings.draw(this.#canvas, now, this.voice, this.#shown)
   }
 
@@ -225,6 +230,9 @@ export class Corner implements loop.Framed {
       if (share < 1) {
         this.#chip(1 - clamp(share / 0.3))
         this.#pose(-ENTRANCE.lead * cubicInOut((share - 0.2) / 0.8))
+        // The talk's video fades a leaving portrait across the whole exit.
+        const standing = 1 - cubicInOut(share)
+        if (this.#recorded) this.#place(0.9 + 0.1 * standing, standing)
         return
       }
       entry.leave = null

@@ -5,14 +5,21 @@
  * the next lands over their ground, and SWOT's flag under the open case.
  */
 import type { Scene } from '../../beats/scene.ts'
-import { COLUMN, OPEN, SHEETS } from './casebook-data.ts'
-import { HUE, ICON, grayed, label, pivot, widthOf } from './casebook-icons.ts'
+import { COLUMN, OPEN, SHEETS, softSpring } from './casebook-data.ts'
+import { HUE, ICON, grayed, label, pivot, place, widthOf } from './casebook-icons.ts'
 import { PICS } from './casebook-pics.ts'
 import { SAID } from './casebook-said.ts'
-import { alpha, keyed, place, rise } from './motion.ts'
+import { alpha, keyed, rise } from './motion.ts'
 import { EASE, run, steps } from './timeline.ts'
 
 type Box = readonly [number, number, number, number] | null
+
+/**
+ * The cover's pins: they stand off their place by `off` across and down until
+ * "turned" draws them home, their gray copy comes over them ahead of SWOT's
+ * craft, and their color leaves only as Stonington's figure lands on its card.
+ */
+const PINS = { bare: OPEN[1] + 1.37, gray: SAID.swot - 0.48, off: [11.25, 15] } as const
 
 /**
  * A second before the recording, for what already stands as the slide opens.
@@ -90,6 +97,7 @@ function schedule(boxes: readonly (readonly Box[])[]): Timing {
       time.land[k]![i] = at
     })
   })
+  time.ghostIn[0]![0] = PINS.gray
   return time
 }
 
@@ -164,14 +172,14 @@ function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: num
     alpha(
       group,
       steps(now, cover ? 1 : 0, [
-        [inAt, 0.56, 1],
+        [inAt, 0.56, 1, softSpring],
         [out, 0.28, 0, EASE.in]
       ])
     )
     place(
       group,
       steps(now, cover ? 0 : 28, [
-        [inAt, 0.56, 0, EASE.spring],
+        [inAt, 0.56, 0, softSpring],
         [out, 0.28, -28, EASE.in]
       ]),
       0
@@ -184,14 +192,16 @@ function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: num
     lines.forEach((line, i) => {
       const land = time.land[k]![i]!
       const p = run(now, land, 0.56, EASE.spring)
+      const pins = cover && i === 0
       alpha(
         line,
         steps(now, 0, [
           [land, 0.3, 1],
-          [out, 0.4, 0]
+          [pins ? PINS.bare : out, pins ? 0.05 : 0.4, 0]
         ])
       )
-      place(line, 0, 12 * (1 - p), 0.9 + 0.1 * p)
+      const off = pins ? 1 - run(now, SAID.turned, 0.5) : 0
+      place(line, PINS.off[0] * off, PINS.off[1] * off + 12 * (1 - p), 0.9 + 0.1 * p)
       alpha(
         ghosts[i]!,
         steps(now, 0, [
@@ -224,7 +234,7 @@ export function column(sc: Scene) {
         FLAGS_OUT.flatMap(
           (out, i) =>
             [
-              [out, 0.4, 0],
+              [out, 0.1, 0, EASE.line],
               [FLAGS_IN[i + 1]!, 0.3, 1]
             ] as const
         )

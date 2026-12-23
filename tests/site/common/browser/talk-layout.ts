@@ -2,13 +2,59 @@ import { expect } from 'vitest'
 
 import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import type { Page } from './page.ts'
-import { moment, seekKey, TIMELINE } from './talk.ts'
+import { moment, seekKey, slideNumber, TIMELINE } from './talk.ts'
 
 /** The sides of one box on the page. */
 type Box = Pick<DOMRect, 'bottom' | 'left' | 'right' | 'top'>
 
 export const OPEN = 'button[aria-label="Open transcript"]'
 export const PAGE = '/background/talk'
+export const SPEAKER = 'figure .tk-corner .tk-label text'
+
+/**
+ * Measures, in the page, the tracks' bars against the parts they belong to and
+ * the playhead at `end`.
+ */
+function barsAgainstParts(drawing: Element, end: number) {
+  const marks = [...drawing.querySelectorAll('.tm-talk-voiced, .tm-talk-ahead')].map(node => ({
+    hue: [...node.classList].find(each => each.startsWith('tm-talk-hue-'))!,
+    node
+  }))
+  const bars = marks
+    .filter(({ node }) => node.matches('.tm-talk-voiced'))
+    .flatMap(({ hue, node }) =>
+      [...(node.getAttribute('d') ?? '').matchAll(/M([\d.]+)/gu)].map(found => ({ hue, x: Number(found[1]) }))
+    )
+  const parts = marks
+    .filter(({ node }) => node.matches('.tm-talk-ahead'))
+    .map(({ hue, node }) => ({
+      from: Number(node.getAttribute('x1')) - 1.5,
+      hue,
+      to: Number(node.getAttribute('x2')) + 1.5
+    }))
+  const within = (bar: (typeof bars)[number], part: (typeof parts)[number]): boolean =>
+    bar.hue === part.hue && bar.x >= part.from && bar.x <= part.to
+  return {
+    ahead: bars.filter(bar => bar.x > end + 0.1).length,
+    bare: parts.filter(part => part.to <= end + 0.1 && !bars.some(bar => within(bar, part))).length,
+    stray: bars.filter(bar => !parts.some(part => within(bar, part))).length
+  }
+}
+
+/**
+ * Jumps to a slide and waits for bars over every part before the playhead and
+ * none past it.
+ */
+export async function barsAfterJump(page: Page, slide: number): Promise<void> {
+  const at = RECORDING.slides[slide - 1]![0]!
+  await slideNumber(page, slide).click()
+  await expect.poll(() => page.locator(`${TIMELINE} [role="slider"]`).attribute('aria-valuenow')).toBe(String(at))
+  await expect
+    .poll(() => page.locator('.tm-talk-lines').evaluate(barsAgainstParts, (at / RECORDING.duration) * 1000), {
+      timeout: 20_000
+    })
+    .toEqual({ ahead: 0, bare: 0, stray: 0 })
+}
 
 /** Opens More where the row folds its buttons behind it, below 60rem. */
 export async function unfolded(page: Page, width: number): Promise<void> {

@@ -97,6 +97,7 @@
   & .tk-op-shallow {
     fill            : none;
     stroke          : var(--tk-op-blue);
+    stroke-linecap  : round;
     stroke-linejoin : round;
   }
 

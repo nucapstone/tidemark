@@ -8,6 +8,7 @@ import { HUE, pivot } from './casebook-icons.ts'
 import { COL, LAY, ROWS, mix } from './tried-data.ts'
 import type { Row } from './tried-data.ts'
 import { SAID } from './tried-said.ts'
+import * as eased from './eased.ts'
 import { alpha, place } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -15,12 +16,13 @@ const { bar, cell, left, ribbon, text, width } = LAY
 const FLOW = 16
 
 /**
- * A mark carried in from the left over 0.7 s at `at`, springing into place.
+ * A mark carried in from `dx` to the left over 0.7 s at `at`, springing into
+ * place and fading in as it comes.
  */
-function earned(part: SVGElement, now: number, at: number): void {
-  const p = run(now, at, 0.7, EASE.spring)
-  alpha(part, p * 2)
-  place(part, -30 * (1 - p), 0)
+function earned(part: SVGElement, now: number, at: number, bounce: number = 0.2, dx: number = 30): void {
+  const p = eased.sprung(now, at, bounce, 0.7)
+  alpha(part, p)
+  place(part, -dx * (1 - p), 0)
 }
 
 /**
@@ -122,8 +124,8 @@ function verdict(sc: Scene, gone: SVGGElement, verdicts: SVGGElement, r: Row, a0
 function settle(now: number, row: ReturnType<typeof verdict>, index: number): void {
   const { cells, edge, ex, label, lanes, num, r, rms, wipe } = row
   ex.forEach((part, j) => earned(part, now, FIGURES[index]![j]!))
-  if (rms) rms.textContent = (13.6 - 7.8 * run(now, SAID.seavey, 1.4)).toFixed(1)
-  wipe.setAttribute('width', ((ribbon - left - width) * run(now, r.at, 1.1, EASE.inOut)).toFixed(1))
+  if (rms) rms.textContent = (13.6 - 7.8 * run(now, SAID.seavey, 1.4, eased.quadOut)).toFixed(1)
+  wipe.setAttribute('width', ((ribbon - left - width) * run(now, r.at, 1.1, eased.quadInOut)).toFixed(1))
   const off = (-now * FLOW).toFixed(1)
   for (const lane of lanes) lane.setAttribute('stroke-dashoffset', off)
   const each = Math.max(0.6, r.n * 0.055) / r.n
@@ -132,9 +134,9 @@ function settle(now: number, row: ReturnType<typeof verdict>, index: number): vo
     alpha(c, p)
     place(c, 0, 0, p, 1)
   })
-  earned(label, now, r.at + 0.9)
+  earned(label, now, r.at + 0.9, 0.22, 24)
   num.textContent = String(Math.round(r.n * run(now, r.at + 0.9, each * r.n + 0.3, EASE.line)))
-  alpha(edge, run(now, r.at + 0.8, 0.7, EASE.inOut))
+  alpha(edge, run(now, r.at + 0.8, 0.7, eased.quadInOut))
 }
 
 /**
@@ -154,8 +156,6 @@ export function ledger(sc: Scene, gone: SVGGElement, verdicts: SVGGElement) {
       { d: `M${left} ${bar + i * cell}h${width}`, fill: 'none', 'stroke-width': 1.5, style: 'stroke:var(--tm-page)' },
       src
     )
-  pivot(src)
-  src.style.transformOrigin = 'center top'
   let a = bar
   const rows = ROWS.map(r => {
     const built = verdict(sc, gone, verdicts, r, a)
@@ -166,17 +166,14 @@ export function ledger(sc: Scene, gone: SVGGElement, verdicts: SVGGElement) {
     kick,
     rows,
     paint(now: number): void {
-      const shown = run(now, SAID.shrink, 0.7)
-      const out = run(now, SAID.every - 0.25, 0.45, EASE.inOut)
+      const shown = run(now, SAID.shrink, 0.5)
+      const out = run(now, SAID.every - 0.25, 0.45, eased.quadInOut)
       alpha(kick, shown * (1 - out))
       place(kick, 0, 10 * (1 - shown) - 10 * out)
       const up = run(now, SAID.n27, 0.5)
       alpha(head, up)
       head.setAttribute('transform', `translate(0 ${(10 * (1 - up)).toFixed(1)})`)
       n27.textContent = String(Math.round(27 * run(now, SAID.n27, 0.8)))
-      const grow = run(now, SAID.perPass, 0.9, EASE.spring)
-      alpha(src, grow * 3)
-      place(src, 0, 0, 1, grow)
       rows.forEach((row, i) => settle(now, row, i))
     }
   }

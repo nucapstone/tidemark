@@ -16,13 +16,13 @@ import { staged, staging, test } from '../../../../common/presentations/stage.ts
 const ENDS = [...RECORDING.starts.slice(1), RECORDING.total]
 
 /**
- * The seconds into the beat at index `beat` that second `at` of the recording
- * stands.
+ * The seconds `beat` has run for once the recording's clock reads `at`.
  */
 const elapsed = (at: number, beat: number): number => Math.max(0, at - RECORDING.starts[beat]!)
 
 /**
- * `part` with its attributes and words, or nothing once it has faded out.
+ * `part` and everything inside it that is not faded out, as tags, attributes,
+ * and words.
  */
 function read(part: Element): string {
   if (part.getAttribute('opacity') !== null && Number(part.getAttribute('opacity')) === 0) return ''

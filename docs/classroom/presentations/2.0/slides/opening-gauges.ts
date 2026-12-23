@@ -11,7 +11,7 @@ import * as gauges from '../../stage/gauges.ts'
 import { opacityOf } from '../../stage/svg.ts'
 import * as map from './opening-map.ts'
 import { glide, inOut, since } from './opening-motion.ts'
-import { SAID } from './opening-said.ts'
+import { SAID, heard } from './opening-said.ts'
 
 /**
  * NOAA's anchors and the lab's gauges, one mark to a pier, inside the chart.
@@ -56,11 +56,12 @@ export function marks(sc: Scene, clip: string) {
       const scale = 1 + 0.8 * inOut(1 - Math.abs(2 * share - 1))
       group.setAttribute('transform', `translate(${x * (1 - scale)} ${y * (1 - scale)}) scale(${scale})`)
     })
-    const first = SAID.tidemark * 1000 + 900 + map.TIDE / 2
-    const high = first + Math.floor((ms - first) / map.TIDE) * map.TIDE
+    const run = heard(ms)
+    const first = heard(SAID.tidemark * 1000) + 900 + map.TIDE / 2
+    const high = first + Math.floor((run - first) / map.TIDE) * map.TIDE
     ripples.forEach((ripple, index) => {
       const from = high + index * 30
-      const share = from >= net ? (ms - from) / 1600 : -1
+      const share = from >= heard(net) ? (run - from) / 1600 : -1
       ripple.setAttribute('r', (8 + 40 * glide(clamp(share))).toFixed(1))
       ripple.style.opacity = share > 0 && share < 1 ? opacityOf(0.9 * (1 - share)) : '0'
     })

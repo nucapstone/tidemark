@@ -7,6 +7,7 @@ import { clamp, lerp } from '@tidemark/kit/drawing'
 import type { Scene } from '../../beats/scene.ts'
 import { seeded } from '../../stage/random.ts'
 import * as cues from './measurement-cues.ts'
+import { SAID } from './measurement-said.ts'
 
 /**
  * The shore the window looks down on, and the island off it, as paths.
@@ -21,7 +22,7 @@ export const ISLAND = 'M220 -420C280 -470 380 -450 400 -390C420 -330 330 -300 27
  * The sea's crests, thin and thick, and the flecks on it, drawn into `slide`.
  */
 export function waves(sc: Scene, slide: Element): void {
-  const random = seeded(17)
+  const random = seeded(745_143)
   let thin = ''
   let thick = ''
   for (let n = -26; n <= 26; n++) {
@@ -72,11 +73,13 @@ export function swaths(sc: Scene, world: Element): SVGElement {
   const square = sc.el('rect', { class: 'tk-pixel', height: 40, width: 40, x: -20, y: -20 }, group)
   const pixel = cues.centered(square)
   const lit = cues.spring(0.35, 0.7)
+  const crossed = cues.into(3, SAID.crosses)
+  const equaled = cues.into(3, SAID.equals + 0.7)
   sc.tick(s => {
     const t = cues.since(s, 3)
-    const q = lit(t - 0.56)
+    const q = lit(t - crossed)
     pixel.style.opacity = clamp(q).toFixed(3)
-    const swell = 1 + 0.35 * cues.hop(0.7)(t - 5.28)
+    const swell = 1 + 0.35 * cues.hop(0.7)(t - equaled)
     pixel.style.transform = `scale(${(lerp(1.8, 1, q) * swell).toFixed(3)})`
   })
   return reveal
@@ -106,5 +109,5 @@ export function jetty(sc: Scene, world: Element): SVGElement[] {
  */
 export function survey(sc: Scene, world: Element): void {
   const mark = sc.el('circle', { class: 'tk-win-mark', r: 11 }, world)
-  cues.pop(sc, 1, 4.9, mark, 2.6, cues.spring(0.3, 0.9))
+  cues.pop(sc, 1, cues.into(1, SAID.survey - 0.1), mark, 2.6, cues.spring(0.3, 0.9))
 }

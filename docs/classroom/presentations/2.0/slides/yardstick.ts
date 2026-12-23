@@ -7,14 +7,12 @@
  */
 import type { Slide } from '../../beats/scene.ts'
 import { heading } from '../../stage/type.ts'
-import { sprung } from './eased.ts'
-import { EASE, clock, run } from './timeline.ts'
+import { clock } from './timeline.ts'
 import { bridge } from './yardstick-bridge.ts'
-import { chart, claims } from './yardstick-chart.ts'
+import { chart, claims, viewAt } from './yardstick-chart.ts'
 import { coast } from './yardstick-coast.ts'
-import { OFFSET, type View } from './yardstick-data.ts'
 import { clipOf, dots } from './yardstick-dots.ts'
-import { RECORDING, SAID, slideAt } from './yardstick-said.ts'
+import { RECORDING, SAID } from './yardstick-said.ts'
 
 /**
  * Slide 8 in its four beats: the anchors, the median, the band, and the
@@ -39,22 +37,16 @@ export const YARDSTICK: Slide = {
     // The chart's zero is drawn on the stage after the world, and the median line has to cross over it.
     sc.svg.append(world)
     const clip = clipOf(sc)
-    const said = claims(sc)
+    const claimed = claims(sc)
     sc.tick(s => {
       const now = read(s)
-      const moved = slideAt(s.beat, s.now, now)
-      const view: View = {
-        moved,
-        part: sprung(now, SAID.within - 0.5, 0.18, 1.3),
-        sh: OFFSET * sprung(moved, SAID.those, 0.2, 1.4),
-        z: run(now, SAID.each + 0.45, 1.6, EASE.line)
-      }
+      const view = viewAt(s.beat, s.now, now)
       shore.paint(now)
       first.paint(now)
       axis.paint(now, view)
       swarm.paint(now, view)
       world.setAttribute('clip-path', now >= SAID.each + 0.45 ? clip : 'none')
-      said(now)
+      claimed(now)
     })
   }
 }

@@ -12,10 +12,7 @@
 
   & text.tk-label { letter-spacing: 0.04em; }
 
-  & text.tk-title {
-    font-variant-numeric : proportional-nums;
-    letter-spacing       : -0.01em;
-  }
+  & text.tk-title { font-variant-numeric: proportional-nums; }
 
   & .tk-fig-m { font-variant-numeric: tabular-nums; }
 
@@ -101,9 +98,8 @@
   }
 
   & .tk-tg-ripple {
-    fill         : none;
-    stroke       : var(--tg-toronto);
-    stroke-width : 2;
+    fill   : none;
+    stroke : var(--tg-toronto);
   }
 
   & .tk-tg-leader {
@@ -122,6 +118,7 @@
     font-size      : 15px;
     font-weight    : 500;
     letter-spacing : 0.12em;
+    text-rendering : geometricPrecision;
   }
 
   & .tk-tg-off {
@@ -130,5 +127,6 @@
     font-size            : 26px;
     font-variant-numeric : tabular-nums;
     font-weight          : 700;
+    text-rendering       : geometricPrecision;
   }
 }

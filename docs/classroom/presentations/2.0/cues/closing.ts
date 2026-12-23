@@ -138,7 +138,7 @@ function wash(sea: SVGGElement): string {
  * the three smaller rings at the other notes.
  */
 function rings(layer: SVGGElement): (ms: number) => void {
-  const sea = node('g', {}, layer)
+  const sea = node('g', { 'data-water': '' }, layer)
   const pool = node('path', { fill: wash(sea), 'fill-rule': 'evenodd' }, sea)
   const line = (stroke: string, parent: Element = sea, style = '') =>
     node('path', { fill: 'none', style: `stroke:${stroke};stroke-linejoin:round;${style}` }, parent)

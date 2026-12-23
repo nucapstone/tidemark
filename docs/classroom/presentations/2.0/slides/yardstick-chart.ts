@@ -12,7 +12,7 @@ import { glide, lift, quadInOut, quadOut, sprung, through } from './eased.ts'
 import { drawn, fx, scaled, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 import { ANCHORS, CHART, LANES, OFFSET, type View, across, signed } from './yardstick-data.ts'
-import { SAID } from './yardstick-said.ts'
+import { SAID, slideAt } from './yardstick-said.ts'
 import { KEY, LAUNCH } from './yardstick-coast.ts'
 
 /**
@@ -210,17 +210,33 @@ function lane(sc: Scene, parent: Element, stage: Element, index: number) {
 const fixed = (value: number): string => (Math.abs(value) < 0.05 ? '0.0' : signed(value))
 
 /**
+ * Where the axis stands at `now`, on a scene standing at `beat` with its frame
+ * at `frame` milliseconds: parted into strips, zoomed, and slid onto the
+ * agency's zero.
+ */
+export function viewAt(beat: number, frame: number, now: number): View {
+  const moved = slideAt(beat, frame, now)
+  return {
+    moved,
+    part: sprung(now, SAID.within - 0.5, 0.18, 1.3),
+    sh: OFFSET * sprung(moved, SAID.those, 0.2, 1.4),
+    z: run(now, SAID.each + 0.45, 1.6, EASE.line)
+  }
+}
+
+/**
  * The claims under the chart, and a painter of them at `now`.
  */
-export function claims(sc: Scene) {
+export function claims(sc: Scene): (now: number) => void {
   const lines = CLAIMS.map(([words]) => sc.text(80, 838, words, 'tk-lede tk-is-ink', { opacity: 0 }))
-  return (now: number): void =>
+  return now => {
     lines.forEach((line, k) => {
       const [, from, until] = CLAIMS[k]!
       const p = sprung(now, from, 0.15, 0.7)
       line.setAttribute('transform', `translate(0 ${fx(10 * (1 - p))})`)
       line.setAttribute('opacity', (Math.min(1, p) * (1 - run(now, until, 0.35, quadOut))).toFixed(2))
     })
+  }
 }
 
 /**

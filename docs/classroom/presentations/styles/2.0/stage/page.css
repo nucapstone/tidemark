@@ -705,7 +705,7 @@
   font-family : var(--vp-font-family-base);
   font-size   : var(--tm-text-15\.68);
   line-height : var(--tm-leading-1\.55);
-  color       : var(--tm-ink);
+  color       : var(--tm-quiet);
 }
 
 .tm-talk-line {
@@ -772,7 +772,7 @@
 .tm-talk-facts {
   display       : grid;
   align-content : start;
-  border-top    : var(--tm-space-1) solid var(--tm-rule);
+  gap           : var(--tm-space-6);
 }
 
 .tm-talk .tm-talk-fact {
@@ -849,7 +849,6 @@
   }
 
   .tm-talk-facts {
-    border-top   : 0;
     padding-left : var(--tm-space-16);
     border-left  : var(--tm-space-1) solid var(--tm-rule);
   }
@@ -894,14 +893,6 @@
   /* A caption running on below its box fades out over its last line. */
   .vp-doc .tm-talk-words .tm-talk-caption[data-more] {
     mask-image : linear-gradient(var(--tm-ink) calc(100% - var(--tm-text-15\.68) * var(--tm-leading-1\.55)), transparent);
-  }
-}
-
-/* Beside the slide and on a phone, the fact cards stack under the words. */
-@media (width >= 80rem), (width < 48rem) {
-  .tm-talk-words .tm-talk-facts {
-    gap        : var(--tm-space-6);
-    border-top : 0;
   }
 }
 
@@ -1282,10 +1273,6 @@
 }
 
 /* A caption's words ink in as they are said. */
-.vp-doc .tm-talk-caption {
-  color : var(--tm-quiet);
-}
-
 .tm-talk-heard {
   color : var(--tm-ink);
 }
@@ -1358,10 +1345,11 @@
 }
 
 /*
- * Beside the slide a fact's sentence stays inside the words' column: whole below
- * its card where it fits, else whole above it. Where neither does, it scrolls
- * below the card, or above where little room is left below, so the card stays
- * in reach. The column's foot is the last fallback.
+ * Beside the slide a fact's sentence box stays inside the words' column: whole
+ * below its card where it fits, else whole above it. Where neither does, it
+ * stands below the card, or above where little room is left below, so the card
+ * stays in reach. The column's foot is the last fallback. A short box scrolls
+ * its quote and keeps the button whole.
  */
 @media (width >= 80rem) {
   .tm-talk-words .tm-talk-card {
@@ -1378,9 +1366,23 @@
   }
 
   .tm-talk-words .tm-talk-popsheet {
+    grid-template-rows  : auto minmax(0, auto);
+    gap                 : var(--tm-space-6);
     min-height          : 0;
+    padding             : var(--tm-space-10);
     overflow-y          : auto;
     overscroll-behavior : contain;
+  }
+
+  .vp-doc .tm-talk .tm-talk-words .tm-talk-quote {
+    overflow-y          : auto;
+    overscroll-behavior : contain;
+    font-size           : var(--tm-text-14);
+    line-height         : var(--tm-leading-1\.45);
+  }
+
+  .vp-doc .tm-talk .tm-talk-words .tm-talk-quote[data-more] {
+    mask-image : linear-gradient(var(--tm-ink) calc(100% - var(--tm-text-14) * var(--tm-leading-1\.45)), transparent);
   }
 
   @supports (anchor-scope: all) {
@@ -1398,6 +1400,27 @@
       bottom                 : auto;
       position-try-fallbacks : flip-block, --tm-talk-under, --tm-talk-over, --tm-talk-foot;
     }
+  }
+}
+
+/*
+ * Under 90rem the column is short, so the sentence box stops at a height that
+ * leaves the caption in view, and drops its line of time marks.
+ */
+@media (80rem <= width < 90rem) {
+  .tm-talk-words .tm-talk-pop {
+    max-height : var(--tm-space-140);
+  }
+
+  .tm-talk-words .tm-talk-quote + .tm-talk-popline {
+    display : none;
+  }
+}
+
+/* Under 80rem an open sentence box lies over the held fact's pills, and hides them. */
+@media (width < 80rem) {
+  .tm-talk-facts:has(.tm-talk-card:not([data-shut]):is(:hover, :focus-within)) .tm-talk-linked {
+    opacity : 0;
   }
 }
 
@@ -1509,6 +1532,11 @@
     line-height : var(--tm-leading-1);
   }
 
+  /* The arrows are drawn below the middle of a capital, so their chips raise them. */
+  .Layout:has(.tm-talk) .vp-doc table code.tm-talk-arrow {
+    padding-block : calc(var(--tm-space-5) - 0.1em) calc(var(--tm-space-5) + 0.1em);
+  }
+
   .tm-talk .tm-talk-fact {
     padding-block : var(--tm-space-10);
   }
@@ -1526,14 +1554,18 @@
 
 /* Without `text-box`, each line box centers its capitals this far low. */
 @supports not (text-box: trim-both cap alphabetic) {
-  .tm-talk-fkey,
   .tm-talk-linked span:not(.tm-talk-fdot, .tm-talk-linked-tag) {
     position : relative;
     top      : -0.07em;
   }
 
+  .tm-talk-fkey,
   .tm-talk-fval,
-  .tm-talk-fwhen,
+  .tm-talk-fwhen {
+    position : relative;
+    top      : -0.02em;
+  }
+
   .tm-talk-voice-head > span:not(.tm-talk-sp),
   .tm-talk-popline > span:not(.tm-talk-poprule),
   .tm-talk-ttip-tc {

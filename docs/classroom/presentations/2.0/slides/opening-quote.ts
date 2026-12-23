@@ -83,7 +83,7 @@ export function quote(sc: Scene): Paint {
     })
     words[1]!.classList.toggle('tk-op-swot-word', ms >= shown[1]!)
     words[8]!.classList.toggle('tk-op-survey-word', ms >= shown[8]!)
-    open.paint(ms, could - 550)
+    open.paint(ms, could - 510)
     fit()
     close.paint(ms, shown.at(-1)! + 200)
   }

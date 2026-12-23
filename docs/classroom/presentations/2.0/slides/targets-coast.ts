@@ -6,9 +6,9 @@
 import type { Scene } from '../../beats/scene.ts'
 import type { Located } from '../../stage/gauges.ts'
 import { fitOf } from '../../stage/site.ts'
-import { fx, show } from './motion.ts'
+import { alpha, fx, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
-import { glide } from './targets-motion.ts'
+import { glide, swell } from './targets-motion.ts'
 import { REGIONS, TARGETS, type Target } from './targets-data.ts'
 import { SAID } from './targets-said.ts'
 import { mark, sample } from './targets-marks.ts'
@@ -148,18 +148,14 @@ export function coast(sc: Scene) {
     paint(now: number): void {
       show(coastline.group, run(now, SAID.seventeen - 0.2, 0.9))
       show(leads, run(now, SAID.seventeen + 0.5, 0.4, glide))
-      names.setAttribute(
-        'opacity',
-        fx(run(now, SAID.seventeen + 1.6, 0.6, glide) * (1 - run(now, SAID.four - 0.4, 0.3, glide)))
-      )
+      alpha(names, run(now, SAID.seventeen + 1.6, 0.6, glide) * (1 - run(now, SAID.four - 0.4, 0.3, glide)))
       for (const pip of pips) {
         const k = lonward.indexOf(pip)
         const far = FAR.indexOf(pip.target)
         const land = run(now, SAID.seventeen + 0.3 + k * 0.06, 0.52, EASE.spring)
-        const swell =
-          far < 0 ? 1 : 1 + 0.5 * Math.sin(Math.PI * run(now, SAID.four - 0.3 + far * 0.09, 0.6, EASE.inOut))
+        const grown = far < 0 ? 1 : 1 + 0.5 * swell(run(now, SAID.four - 0.3 + far * 0.09, 0.6, EASE.line))
         pip.group.setAttribute('opacity', fx(Math.min(1, land * 2)))
-        pip.inner.setAttribute('transform', `scale(${(Math.max(0.2, 0.2 + 0.8 * land) * swell).toFixed(3)})`)
+        pip.inner.setAttribute('transform', `scale(${(Math.max(0.2, 0.2 + 0.8 * land) * grown).toFixed(3)})`)
         pip.it.paint(layersOf(now, pip.target, RANKS, MAP_PACE, 1.8))
       }
     }

@@ -72,25 +72,24 @@ function axis(sc: Scene, parent: Element) {
 }
 
 /**
- * The height each drop starts from on its way to its place, for a rain `span`
- * seconds long: below the `words`, and below the running median's `figure`
- * read where it stands as the drop sets out, halfway down, and as it lands.
+ * The height each drop starts from, the running median's figure read where it
+ * stands as the drop sets out, halfway down, and as it lands.
  */
-function starts(
-  places: readonly (readonly [number, number])[],
-  words: readonly SVGTextElement[],
+function startsOf(
+  falls: readonly { x: number; y: number }[],
   figure: SVGTextElement,
-  span: number
+  span: number,
+  words: readonly SVGTextElement[]
 ): number[] {
   const shown = figure.textContent
   figure.textContent = `${signed(0)} cm`
   const own = figure.getBBox()
   figure.textContent = shown
   const still = words.map(word => word.getBBox())
-  return places.map(([x, y], k) => {
-    const lands = SAID.passes + (span * (k + 1)) / places.length
+  return falls.map(({ x, y }, k) => {
+    const lands = SAID.passes + (span * (k + 1)) / falls.length
     const moving = [DROP.fall, DROP.fall / 2, 0].flatMap(lead => {
-      const n = Math.floor(k + 1 - (lead / span) * places.length)
+      const n = Math.floor(k + 1 - (lead / span) * falls.length)
       if (n <= 0 || lands - lead < SAID.median - 0.2) return []
       const left = bx(median(SHUFFLED.slice(0, n))!) - own.width / 2
       return [{ height: own.height, width: own.width, x: left, y: own.y }]
@@ -130,7 +129,7 @@ function drops(
     if (at === held) return
     held = at
     const span = end - SAID.passes
-    tops ??= starts(places, words, figure, span)
+    tops ??= startsOf(falls, figure, span, words)
     falls.forEach(({ drop, ring, x, y }, k) => {
       const lands = SAID.passes + (span * (k + 1)) / falls.length
       const share = clamp((at - (lands - DROP.fall)) / DROP.fall)
@@ -151,29 +150,10 @@ function drops(
 }
 
 /**
- * The running median's line over its halo, and its figure above them.
+ * A dot for each pass, hidden at its place in the swarm, and the rows the
+ * places stand on.
  */
-function running(sc: Scene, parent: Element) {
-  const rule = `M0 ${BASE - 210}V${BASE + 4}`
-  const halo = sc.el('path', { class: 'tk-ys-halo', d: rule, opacity: 0, 'stroke-width': 10 }, parent)
-  const line = sc.el('path', { class: 'tk-ys-water', d: rule, opacity: 0, 'stroke-width': 4 }, parent)
-  const label = sc.text(
-    0,
-    BASE - 226,
-    '',
-    'tk-fig-s tk-mid tk-is-toronto',
-    { opacity: 0, style: 'font-size:30px' },
-    parent
-  )
-  return { halo, label, line }
-}
-
-/**
- * The passes as dots on the swarm, each dropped in from above, the running
- * median's line and figure, and the brace over the gap from zero to the final
- * median.
- */
-function rain(sc: Scene, parent: Element, count: SVGTextElement, title: SVGTextElement) {
+function swarmed(sc: Scene, parent: Element) {
   const rows = swarm(SHUFFLED.map(bx), BASE - 100, 90, RADIUS)
   const dots = SHUFFLED.map((value, k) =>
     sc.el(
@@ -189,7 +169,27 @@ function rain(sc: Scene, parent: Element, count: SVGTextElement, title: SVGTextE
       parent
     )
   )
-  const { halo, label, line } = running(sc, parent)
+  return { dots, rows }
+}
+
+/**
+ * The passes as dots on the swarm, each dropped in from above, the running
+ * median's line and figure, and the brace over the gap from zero to the final
+ * median.
+ */
+function rain(sc: Scene, parent: Element, count: SVGTextElement, title: SVGTextElement) {
+  const { dots, rows } = swarmed(sc, parent)
+  const rule = `M0 ${BASE - 210}V${BASE + 4}`
+  const halo = sc.el('path', { class: 'tk-ys-halo', d: rule, opacity: 0, 'stroke-width': 10 }, parent)
+  const line = sc.el('path', { class: 'tk-ys-water', d: rule, opacity: 0, 'stroke-width': 4 }, parent)
+  const label = sc.text(
+    0,
+    BASE - 226,
+    '',
+    'tk-fig-s tk-mid tk-is-toronto',
+    { opacity: 0, style: 'font-size:30px' },
+    parent
+  )
   const fall = drops(
     sc,
     parent,

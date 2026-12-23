@@ -1,63 +1,66 @@
-import { clamp } from '@tidemark/kit/drawing'
-
 import type { Voice } from '../../../../classroom/presentations/corner/rings.ts'
+import { DECODED_RATE, HOP, type Heard, STEPS, type Share, WINDOW, blank } from './measure.ts'
+
+/** The steps one message to the worker measures, ten seconds of the recording. */
+const SHARE = 600
 
 /**
- * A copy of the player's own sound, where the browser can supply one.
+ * A voice off the recording, read at any moment of it once `loaded` settles.
  */
-interface Player extends HTMLAudioElement {
-  captureStream?: () => MediaStream
-  mozCaptureStream?: () => MediaStream
+export interface Recorded extends Voice {
+  every: number
+  loaded: Promise<void>
+  ready: boolean
 }
 
-/** Samples per second of a decoded copy, holding ten minutes in about 20 MB. */
-const DECODED_RATE = 8000
+/**
+ * Each recording by its address, fetched and decoded once for every reader, its
+ * samples dropped once measured.
+ */
+const copies = new Map<string, Promise<Heard>>()
 
 /**
- * Each recording by its address, fetched and decoded once for every reader of
- * its samples.
+ * Measures `samples` in a worker, posting the next share as each one is
+ * answered, so the page's own thread copies one share at a time.
  */
-const copies = new Map<string, Promise<Float32Array>>()
-
-/**
- * Reads the previous 2048 samples of the recording at 48 kHz, or the same span
- * at another rate. As in the original talk, the level spans −50 to −10 dBFS and
- * the brightness follows the difference power relative to the signal power,
- * scaled to 4 kHz.
- */
-function measured(fill: (samples: Float32Array<ArrayBuffer>) => void, sampleRate: number, size: number): Voice {
-  const samples = new Float32Array(size)
-  const scale = sampleRate / (2 * Math.PI * 4000)
-  return {
-    bright: 0.5,
-    level: 0,
-    pitch: 0.5,
-
-    read() {
-      fill(samples)
-      let power = 0
-      let difference = 0
-      for (let k = 0; k < samples.length; k++) {
-        power += samples[k]! ** 2
-        if (k > 0) difference += (samples[k]! - samples[k - 1]!) ** 2
-      }
-      const target = clamp((10 * Math.log10(power / samples.length + 1e-12) + 50) / 40)
-      this.level += (target - this.level) * (target > this.level ? 0.6 : 0.18)
-      this.bright = power ? clamp(scale * Math.sqrt(difference / power)) : 0.5
-    }
+async function measuring(samples: Float32Array): Promise<Heard> {
+  const heard = blank(Math.ceil(samples.length / HOP))
+  const worker = new Worker(new URL('./measure.worker.ts', import.meta.url), { type: 'module' })
+  let step = 0
+  const post = (): void => {
+    const lead = Math.min(step * HOP, WINDOW)
+    const share: Share = { lead: lead, samples: samples.slice(step * HOP - lead, (step + SHARE) * HOP) }
+    worker.postMessage(share, [share.samples.buffer])
   }
+  try {
+    await new Promise((resolve, reject) => {
+      worker.addEventListener('error', reject)
+      worker.addEventListener('message', ({ data }: MessageEvent<Heard>) => {
+        heard.bright.set(data.bright, step)
+        heard.level.set(data.level, step)
+        heard.power.set(data.power, step)
+        step += SHARE
+        if (step < heard.level.length) post()
+        else resolve(heard)
+      })
+      post()
+    })
+  } finally {
+    worker.terminate()
+  }
+  return heard
 }
 
-/** Fetches `source` and decodes its one channel at the decoding rate. */
-async function decode(source: string): Promise<Float32Array> {
+/** Fetches `source`, decodes its one channel, and measures it. */
+async function decode(source: string): Promise<Heard> {
   const response = await fetch(source)
   const context = new OfflineAudioContext(1, 1, DECODED_RATE)
   const buffer = await context.decodeAudioData(await response.arrayBuffer())
-  return buffer.getChannelData(0)
+  return measuring(buffer.getChannelData(0))
 }
 
 /** The copy of the recording at `source`, a failed one dropped for the next reader. */
-function decoded(source: string): Promise<Float32Array> {
+function decoded(source: string): Promise<Heard> {
   const address = new URL(source, location.href).href
   let copy = copies.get(address)
   if (!copy) {
@@ -74,85 +77,49 @@ function decoded(source: string): Promise<Float32Array> {
  */
 export async function loudness(perSecond: number, source: string): Promise<Float32Array | undefined> {
   if (typeof OfflineAudioContext === 'undefined') return undefined
-  const samples = await decoded(source)
-  const width = DECODED_RATE / perSecond
-  return Float32Array.from({ length: Math.ceil(samples.length / width) }, (_, index) => {
-    const span = samples.subarray(index * width, (index + 1) * width)
-    let power = 0
-    for (const sample of span) power += sample ** 2
-    return Math.sqrt(power / span.length)
+  const { power } = await decoded(source)
+  const width = STEPS / perSecond
+  return Float32Array.from({ length: Math.ceil(power.length / width) }, (_, index) => {
+    const span = power.subarray(index * width, (index + 1) * width)
+    let sum = 0
+    for (const step of span) sum += step
+    return Math.sqrt(sum / span.length)
   })
 }
 
 /**
- * Reads a decoded copy of the player's file at its playhead, for a browser that
- * cannot copy the player's stream. The player keeps its own output, since
- * WebKit hands Web Audio only silence for a WebM element and ignores the mute
- * of an element routed through it.
+ * Reads a decoded copy of the player's file, silent outside the spans of
+ * seconds in `spoken`, so a moment reads the same in every browser and at every
+ * frame rate. The player keeps its own output, and a browser with no decoder
+ * shows the portrait at rest. Nothing connects to the microphone.
  */
-function decodedVoice(audio: HTMLAudioElement): { close: () => void; voice: Voice } | undefined {
+export function recordedVoice(audio: HTMLAudioElement, spoken: readonly (readonly number[])[]): Recorded | undefined {
   const source = audio.currentSrc
-  if (!source) return undefined
-  let recording: Float32Array | undefined
-  const read = async (): Promise<void> => {
+  if (!source || typeof OfflineAudioContext === 'undefined') return undefined
+  let heard: Heard | undefined
+  const load = async (): Promise<void> => {
     try {
-      recording = await decoded(source)
+      heard = await decoded(source)
+      voice.ready = true
     } catch {
       // A file that will not decode leaves silence, and the player reports its own failure.
     }
   }
-  void read()
-  const fill = (samples: Float32Array): void => {
-    const from = Math.round(audio.currentTime * DECODED_RATE) - samples.length
-    for (let k = 0; k < samples.length; k++) samples[k] = recording?.[from + k] ?? 0
-  }
-  return { close: () => {}, voice: measured(fill, DECODED_RATE, Math.round((DECODED_RATE * 2048) / 48_000)) }
-}
+  const voice: Recorded = {
+    bright: 0.5,
+    every: 1 / STEPS,
+    level: 0,
+    loaded: Promise.resolve().then(load),
+    pitch: 0.5,
+    ready: false,
 
-/**
- * Reads only the recording, with no connection to the microphone. The player
- * sounds through its own element in every browser, and a browser with neither
- * capture nor a decoder shows the portrait at rest.
- */
-export function recordedVoice(audio: Player): { close: () => void; voice: Voice } | undefined {
-  const capture = audio.captureStream ?? audio.mozCaptureStream
-  if (!capture) return decodedVoice(audio)
-  let stream: MediaStream | undefined
-  let context: AudioContext | undefined
-  let stopWaiting: (() => void) | undefined
-  const close = (): void => {
-    stopWaiting?.()
-    for (const track of stream?.getTracks() ?? []) track.stop()
-    void context?.close()
-    context = undefined
-  }
-  try {
-    const copy = capture.call(audio)
-    stream = copy
-    context = new AudioContext()
-    if (context.state === 'suspended') void context.resume()
-    const analyser = new AnalyserNode(context, { fftSize: 2048 })
-    if (copy.getTracks().length > 0) context.createMediaStreamSource(copy).connect(analyser)
-    else {
-      // A play press can come before the browser has loaded the audio track.
-      const added = (): void => {
-        try {
-          context?.createMediaStreamSource(copy).connect(analyser)
-        } catch {
-          close()
-        }
-      }
-      copy.addEventListener('addtrack', added, { once: true })
-      stopWaiting = () => {
-        copy.removeEventListener('addtrack', added)
-      }
+    read(at = audio.currentTime) {
+      const step = Math.round(at * STEPS)
+      const speaking = spoken.some(([from, to]) => at >= from! && at < to!)
+      const target = speaking ? (heard?.level[step] ?? 0) : 0
+      this.level += (target - this.level) * (target > this.level ? 0.6 : 0.18)
+      this.bright = heard?.bright[step] ?? 0.5
     }
-    const fill = (samples: Float32Array<ArrayBuffer>): void => {
-      analyser.getFloatTimeDomainData(samples)
-    }
-    return { close, voice: measured(fill, analyser.context.sampleRate, analyser.fftSize) }
-  } catch {
-    close()
-    return undefined
   }
+  return voice
 }

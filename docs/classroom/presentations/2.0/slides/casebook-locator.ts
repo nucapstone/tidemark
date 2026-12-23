@@ -5,10 +5,10 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import * as site from '../../stage/site.ts'
-import { BAR, LOCATOR, LOCATOR_VIEW, PLACES } from './casebook-data.ts'
-import { ICON, target } from './casebook-icons.ts'
+import { BAR, LOCATOR, LOCATOR_DROP, LOCATOR_VIEW, OPEN, PLACES, softSpring } from './casebook-data.ts'
+import { ICON, place, target } from './casebook-icons.ts'
 import { SAID } from './casebook-said.ts'
-import { alpha, fx, keyed, place, popped } from './motion.ts'
+import { alpha, fx, keyed, popped } from './motion.ts'
 import { EASE, run, steps } from './timeline.ts'
 
 /**
@@ -50,13 +50,13 @@ function ringAt(now: number, pins: Pins): { k: number; o: number; x: number; y: 
     }
     const [px, py] = pins[pin]!
     if (on) {
-      x.push([at + 0.06, 0.76, px, EASE.spring])
-      y.push([at + 0.06, 0.76, py, EASE.spring])
+      x.push([at + 0.06, 0.76, px, softSpring])
+      y.push([at + 0.06, 0.76, py, softSpring])
     } else {
       x.push([at, 0.001, px])
       y.push([at, 0.001, py])
       o.push([at + 0.12, 0.62, 1])
-      k.push([at + 0.12, 0.001, 2], [at + 0.12, 0.62, 1, EASE.spring])
+      k.push([at + 0.12, 0.001, 2], [at + 0.12, 0.62, 1, softSpring])
     }
     on = true
   }
@@ -93,6 +93,7 @@ export function locator(sc: Scene) {
   const spots: Pins = pins.map(({ px, py }) => [px, py])
   return {
     paint(now: number): void {
+      place(group, 0, LOCATOR_DROP * (1 - run(now, OPEN[0] + 0.3, 0.62, EASE.spring)))
       pins.forEach(({ check, px, py }, i) => {
         const lit = run(now, CHECKS[i]!, 0.4)
         const beat = run(now, SAID.flag + i * 0.09, 0.6, EASE.line)

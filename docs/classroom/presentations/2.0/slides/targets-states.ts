@@ -4,9 +4,8 @@
  * the offset is named, the disc and the dash once the spread is, and a pulse
  * where the speaker names the target.
  */
-import { keyed } from './motion.ts'
 import { EASE, run } from './timeline.ts'
-import { glide } from './targets-motion.ts'
+import { glide, swell } from './targets-motion.ts'
 import { SAID } from './targets-said.ts'
 import { TARGETS, type Target } from './targets-data.ts'
 import type { Layers } from './targets-marks.ts'
@@ -71,7 +70,7 @@ export function layersOf(now: number, target: Target, order: Ranks, pace: Pace, 
   return {
     disc: held === undefined ? 0 : run(now, SAID.spread + pace.disc[0] + held * pace.disc[1], 0.6, glide),
     miss: lost === undefined ? 0 : run(now, SAID.nine + pace.dash[0] + lost * pace.dash[1], 0.5),
-    pulse: spot === undefined ? 1 : keyed([1, peak, 1], run(now, spot, 0.7, EASE.inOut)),
+    pulse: spot === undefined ? 1 : 1 + (peak - 1) * swell(run(now, spot, 0.7, EASE.line)),
     wash: wash === undefined ? 0 : run(now, SAID.ten + pace.wash[0] + wash * pace.wash[1], 0.5, glide) * (1 - leave)
   }
 }

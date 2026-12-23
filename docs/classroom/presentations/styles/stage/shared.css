@@ -38,9 +38,11 @@
   font-family             : initial;
   line-height             : initial;
   text-autospace          : initial;
-  text-rendering          : initial;
   -webkit-font-smoothing  : initial;
   -moz-osx-font-smoothing : initial;
+
+  /* Chrome on Linux rounds each letter's advance to a whole pixel under any other value. */
+  text-rendering: geometricPrecision;
 
   & > svg.tk-slide,
   & .tk-layer > svg.tk-slide {

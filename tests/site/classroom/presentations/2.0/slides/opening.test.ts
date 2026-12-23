@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect } from 'vitest'
 
+import { RECORDING, taken } from '../../../../../../docs/classroom/presentations/2.0/slides/opening-said.ts'
 import { OPENING } from '../../../../../../docs/classroom/presentations/2.0/slides/opening.ts'
 import { after } from '../../../../common/harness/mounting.ts'
 import { staged, staging, test } from '../../../../common/presentations/stage.ts'
@@ -92,4 +93,73 @@ describe('the 2.0 opening slide', () => {
       expect(crossings(scene.svg)).toStrictEqual([])
     }
   )
+})
+
+/**
+ * The slide drawn at the recorded talk's `second`, on the beat that holds it.
+ */
+function drawnAt(second: number): SVGSVGElement {
+  staging()
+  const scene = staged(OPENING)
+  const take = taken(second)
+  const beat = RECORDING.starts.findLastIndex(start => start <= take)
+  scene.go(beat, false, 1000)
+  scene.frame(1000 + (take - RECORDING.starts[beat]!) * 1000)
+  return scene.svg
+}
+
+const opacity = (part: Element): number => Number((part as SVGElement).style.opacity)
+
+describe('the 2.0 opening slide at a second of the recorded talk', () => {
+  test.for([
+    { second: 3.9, shown: 0, when: 'while the cue’s staff is still rising' },
+    { second: 3.97, shown: 1, when: 'once the staff has closed' }
+  ])('shows its own frame at opacity $shown $when', ({ second, shown }) => {
+    expect(opacity(drawnAt(second).querySelector('.tk-neat')!.parentElement!)).toBe(shown)
+  })
+
+  test.for([
+    { at: 'before it floats', height: 264, second: 18.41 },
+    { at: 'halfway up', height: 188, second: 19.0615 },
+    { at: 'once it has floated', height: 112, second: 19.72 }
+  ])('holds the banner $height high $at', ({ height, second }) => {
+    const band = drawnAt(second).querySelector('.tk-band')!
+    expect(Number(band.getAttribute('height'))).toBeCloseTo(height, 0)
+  })
+
+  test('sends the first ripple out 760 ms after the slide is uncovered', () => {
+    const ring = drawnAt(4.24).querySelector('.tk-op-ripple')!
+    expect(Number(ring.getAttribute('rx'))).toBeCloseTo(180, 0)
+  })
+})
+
+describe('the 2.0 opening chart at a second of the recorded talk', () => {
+  test.for([
+    { level: 1, second: 12.25, tide: 'high water' },
+    { level: 0.35, second: 17.75, tide: 'low water' },
+    { level: 0.675, second: 20.5, tide: 'half tide' },
+    { level: 1, second: 23.25, tide: 'the next high water' }
+  ])('holds the tide’s fringe at $level on $tide', ({ level, second }) => {
+    const fringe = drawnAt(second).querySelector('g[mask][opacity]:not([class])')!
+    expect(Number(fringe.getAttribute('opacity'))).toBeCloseTo(level, 2)
+  })
+
+  test.for([
+    { at: 'before it leaves', second: 19.7, shown: 0, y: 108 },
+    { at: 'as it leaves', second: 19.731, shown: 1, y: 108 },
+    { at: 'as it lands', second: 30.04, shown: 1, y: 940 }
+  ])('flies SWOT down the chart, $at', ({ second, shown, y }) => {
+    const craft = drawnAt(second).querySelector('text.tk-op-swot')!.previousElementSibling!
+    expect(opacity(craft)).toBe(shown)
+    expect(Number(/ ([\d.]+)\)/u.exec(craft.getAttribute('transform')!)![1])).toBeCloseTo(y, 0)
+  })
+
+  test.for([
+    { mark: 0, second: 26.8, shown: false, side: 'opening' },
+    { mark: 0, second: 26.95, shown: true, side: 'opening' },
+    { mark: 1, second: 30.15, shown: false, side: 'closing' },
+    { mark: 1, second: 30.3, shown: true, side: 'closing' }
+  ])('shows the $side quote mark at $second s: $shown', ({ mark, second, shown }) => {
+    expect(opacity(drawnAt(second).querySelectorAll('.tk-quote-mark')[mark]!) > 0).toBe(shown)
+  })
 })
