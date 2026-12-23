@@ -19,13 +19,13 @@ export interface Share {
   samples: Float32Array<ArrayBuffer>
 }
 
-/** Samples per second the recording is decoded at, as the talk's video read it. */
+/** Samples per second the recording is decoded at. */
 export const DECODED_RATE = 48_000
 
 /** The decibels between a level of zero and a level of one. */
 export const RANGE = 40
 
-/** Readings of the voice per second, one for each frame of the talk's video. */
+/** Readings of the voice per second, one for each frame at 60 a second. */
 export const STEPS = 60
 
 /** The samples each reading looks back over. */

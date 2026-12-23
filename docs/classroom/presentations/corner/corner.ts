@@ -236,7 +236,7 @@ export class Corner implements loop.Framed {
       if (share < 1) {
         this.#chip(1 - clamp(share / 0.3))
         this.#pose(-ENTRANCE.lead * cubicInOut((share - 0.2) / 0.8))
-        // The talk's video fades a leaving portrait across the whole exit.
+        // A leaving portrait fades across the whole exit.
         const standing = 1 - cubicInOut(share)
         if (this.#recorded) this.#place(0.9 + 0.1 * standing, standing)
         return

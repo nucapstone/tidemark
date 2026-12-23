@@ -18,8 +18,8 @@ import * as marks from './trail-marks.ts'
  */
 const END = 2200
 /**
- * How many milliseconds, one frame, the picture runs behind the take, as it
- * does in the talk's video.
+ * How many milliseconds, one frame at 60 a second, the picture runs behind the
+ * take.
  */
 const LATE = 1000 / 60
 
@@ -60,7 +60,7 @@ export function trail(reading: Reading): frame.Moment {
         lands ? '' : `translate(${fx(bx)} ${fx(by)}) scale(${size.toFixed(4)}) translate(${-LENS.cx} ${-LENS.cy})`
       )
     next.style.background = lands ? '' : 'transparent'
-    // Chrome keeps a `will-change` layer's first raster and stretches it, the soft coast of the video
+    // Chrome keeps a `will-change` layer's first raster and stretches it, which softens the coast
     last.style.willChange = 'transform'
     last.style.transformOrigin = '0 0'
     last.style.transform = `translate(${svg.across(dx)}, ${svg.down(dy)}) scale(${zoom})`

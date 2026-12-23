@@ -20,7 +20,7 @@ const FLIGHTS = [
   [859, 1342]
 ] as const
 const LABEL = [1409, 1612] as const
-// Milliseconds before the change's two held frames end at which the video starts it.
+// Milliseconds before the change's two held frames end at which its drawing starts.
 const LEAD = 10
 const TITLE = [1570, 1858] as const
 const SAMPLES = 71

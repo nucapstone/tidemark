@@ -3,14 +3,14 @@
  * seconds of the take it was drawn to. The recording runs at the take's
  * pace from the second its voice starts, less the part of the pause after
  * “datum” that it cuts, and holds another 56 frames at 60 a second past the
- * last word, until the outro takes over. “Thank you.” starts at the second the
- * video draws it rather than 0.1 s ahead of a word.
+ * last word, until the outro takes over. “Thank you.” starts at a second of its
+ * own rather than 0.1 s ahead of a word.
  */
 import type * as time from './timeline.ts'
 
 // Where on the slide's clock the recording cuts its pause, and the seconds it drops.
 export const CUT = { at: 9.3, length: 0.38 } as const
-// The seconds by which the video's frames run ahead of the recording's times on this slide.
+// The seconds by which this slide's frames are drawn ahead of the recording's times.
 export const LEAD = 1 / 300
 export const SAID = {
   baranes: 26.58,

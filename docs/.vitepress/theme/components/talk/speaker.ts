@@ -11,8 +11,8 @@ import { type Recorded, recordedVoice } from './recorded-voice.ts'
 const HANDOVER = ENTRANCE.exit + 0.15 + ENTRANCE.lead
 
 /**
- * The second of the recording at which each slide's portrait stands whole, read
- * off the talk's video, close to 1.75 s after the slide's first word.
+ * The second of the recording at which each slide's portrait stands whole, one
+ * for each slide in order, close to 1.75 s after the slide's first word.
  */
 const LANDS = [4.5, 35.55, 83.55, 114.305, 150.95, 202.925, 239.583, 286.098, 332.337, 386.127, 440.387, 495.297, 563.5]
 
@@ -28,8 +28,8 @@ const TAKES = (RECORDING.loudness ?? []).map((loudness, index) => ({
 }))
 
 /**
- * The previous portrait stays past the slide change until the video's leaves,
- * and the slide's speaker gathers, the same person included.
+ * The previous portrait stays past the slide change, leaving `HANDOVER` before
+ * the new one lands, and the slide's speaker gathers, the same person included.
  */
 function enter(corner: Corner, index: number, seconds: number): void {
   const previous = SLIDES[index - 1]

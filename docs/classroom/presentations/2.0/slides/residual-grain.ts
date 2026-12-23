@@ -1,7 +1,6 @@
 /**
- * The grain over slide 7's ground, as the talk's video draws it: two octaves
- * of fractal noise as specks of the page's ink, rastered once and drifting 6
- * units a second.
+ * The grain over slide 7's ground: two octaves of fractal noise as specks of
+ * the page's ink, rastered once and drifting 6 units a second.
  */
 import type { Scene } from '../../beats/scene.ts'
 import { seeded } from '../../stage/random.ts'
@@ -21,7 +20,7 @@ export interface Still {
 const DRIFT = 6
 
 /**
- * Pixels per unit of the video's raster, which decide where the noise is read.
+ * Pixels per unit of the raster, which decide where the noise is read.
  */
 const RATIO = 1.25
 
@@ -113,8 +112,7 @@ async function raster(): Promise<string> {
 /**
  * Lays the grain over the drawing's ground, on a layer of its own beneath the
  * drawing, so the drift repaints nothing. The painter it returns sets the drift
- * at `now` seconds into the take, counted from the first word as the video
- * counts it.
+ * at `now` seconds into the take, counted from the first word.
  */
 export function grain(sc: Scene, still: Still = STILL): (now: number) => void {
   const wash = document.createElement('div')

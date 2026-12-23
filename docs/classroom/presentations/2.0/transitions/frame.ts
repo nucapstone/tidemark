@@ -14,7 +14,7 @@ export type { Moment } from '../../transition/transition.ts'
 
 export const BLUE = 'var(--tm-toronto)'
 export const INK = 'var(--tm-ink)'
-/** How many ms before the chapter boundary the video starts some changes. */
+/** How many ms ahead of the recording's clock some changes are drawn. */
 export const LEAD = 10
 export const PAPER = 'var(--tm-page)'
 

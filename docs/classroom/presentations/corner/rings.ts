@@ -61,8 +61,8 @@ function ranked(values: readonly number[]): number[] {
 /**
  * Prints every wave of one take of a recording, heard whole first, since a
  * syllable's loudness and tone are its ranks among the take's own. Its
- * loudness is half its peak level and half that peak's rank, as the talk's
- * video draws it, and its tone is the rank of its brightness.
+ * loudness is half its peak level and half that peak's rank, and its tone is
+ * the rank of its brightness.
  */
 function printed(span: Span, voice: Voice): waves.Wave[] {
   const every = voice.every!
