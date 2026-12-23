@@ -7,7 +7,7 @@ import { quadOut, sprung } from '../../../../../../docs/classroom/presentations/
 import { framed, staged, staging, test } from '../../../../common/presentations/stage.ts'
 
 const { CUT, RECORDING, SAID } = said
-const THIRD = said.taken(RECORDING.starts[2]!)
+const THIRD = SAID.thanks
 
 /** A share of a spring `seconds` after its release, as an attribute holds it. */
 const spring = (seconds: number, bounce: number, length: number): string =>
@@ -100,7 +100,7 @@ const PARTS = [
 function drawnAt(drawn: number): SVGSVGElement {
   staging()
   const scene = staged(CLOSING, framed())
-  const now = drawn - (drawn < CUT.at ? 0 : CUT.length)
+  const now = drawn - (drawn < CUT.at ? 0 : CUT.length) - said.LEAD
   const beat = RECORDING.starts.findLastIndex(start => start <= now)
   scene.go(beat, false, 0)
   scene.frame((now - RECORDING.starts[beat]!) * 1000)
