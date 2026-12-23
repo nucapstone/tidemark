@@ -51,9 +51,9 @@ describe('the gauge’s ring turning into slide 6’s globe', () => {
 
   test('holds the heading back until the globe has opened, then brings it in', () => {
     const { draw, heading } = turned()
-    draw(1440)
+    draw(1497)
     const held = heading()
-    draw(1999)
+    draw(2000)
 
     expect(held).toStrictEqual(['0', '0'])
     expect(heading()).toStrictEqual(['', ''])
