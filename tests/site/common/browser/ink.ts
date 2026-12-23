@@ -10,14 +10,13 @@ export interface Chip {
   text?: string
 }
 
-/** Capturing past the viewport resizes the page, which drops a held hover. */
-async function capture(
-  page: Page,
-  clip: { height: number; scale: number; width: number; x: number; y: number },
-  still = false
-) {
+/**
+ * Captures a clip inside the viewport. Capturing past it resizes the page, which
+ * can cross a breakpoint and render a marked element anew, or drop a held hover.
+ */
+async function capture(page: Page, clip: { height: number; scale: number; width: number; x: number; y: number }) {
   const { data } = await page.command<{ data: string }>('Page.captureScreenshot', {
-    captureBeyondViewport: !still,
+    captureBeyondViewport: false,
     clip
   })
   return sharp(Buffer.from(data, 'base64')).removeAlpha().raw().toBuffer({ resolveWithObject: true })
@@ -46,8 +45,12 @@ function inkMiddle(
 }
 
 /**
- * Sets a chip's text to three capitals marked `data-ink`, then measures the box
- * inside its top and bottom borders in page coordinates.
+ * Sets a chip's text to three capitals marked `data-ink`, moves the chip's top
+ * onto a whole pixel, then measures the box inside its top and bottom borders in
+ * page coordinates.
+ *
+ * The page paints a baseline on a whole pixel, so a chip left between two reads
+ * off center by where it lies on the page.
  */
 function marked(page: Page, wanted: Chip) {
   return page.evaluate(({ chip, still, text }: Chip) => {
@@ -56,10 +59,14 @@ function marked(page: Page, wanted: Chip) {
     target.textContent = 'HHH'
     target.dataset['ink'] = ''
     if (!still) shown.scrollIntoView({ behavior: 'instant', block: 'center' })
+    const style = getComputedStyle(shown)
+    const { y } = shown.getBoundingClientRect()
+    const moved = (Number.parseFloat(style.top) || 0) + Math.round(y) - y
+    if (style.position === 'static') shown.style.position = 'relative'
+    shown.style.top = `${moved}px`
     const rect = shown.getBoundingClientRect()
-    const style = shown.computedStyleMap()
-    const top = rect.y + scrollY + (style.get('border-top-width') as CSSUnitValue).value
-    const bottom = rect.bottom + scrollY - (style.get('border-bottom-width') as CSSUnitValue).value
+    const top = rect.y + scrollY + Number.parseFloat(style.borderTopWidth)
+    const bottom = rect.bottom + scrollY - Number.parseFloat(style.borderBottomWidth)
     return { height: bottom - top, width: rect.width, x: rect.x + scrollX, y: top }
   }, wanted)
 }
@@ -77,11 +84,11 @@ export async function inkOffset(page: Page, chip: Chip): Promise<number> {
     x: box.x,
     y: Math.floor(box.y) - 3
   }
-  const shown = await capture(page, clip, chip.still)
+  const shown = await capture(page, clip)
   await page.locator('[data-ink]').evaluate(node => {
     node.style.color = 'transparent'
   })
-  const bare = await capture(page, clip, chip.still)
+  const bare = await capture(page, clip)
   await page.locator('[data-ink]').evaluate(node => {
     delete node.dataset['ink']
     node.style.color = ''
