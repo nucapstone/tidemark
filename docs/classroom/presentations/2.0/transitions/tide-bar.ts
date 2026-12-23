@@ -16,8 +16,6 @@ import { late, lifted, monotone, shored, waterOf } from './tide-sea.ts'
 
 const COUNT = ledger.ROWS.reduce((total, row) => total + row.n, 0)
 const FULL = 'light-dark(var(--tm-toronto), var(--tm-toronto-mid))'
-// Milliseconds before the chapter boundary at which the video starts this change.
-const LEAD = 10
 const LAND = [1035, 1100, 1186, 1301, 1366, 1440, 1525, 1606, 1856]
 /** The dividers that land short, by place from the floor, and the sound that opens each. */
 const OPENS: Partial<Record<number, number>> = {
@@ -224,7 +222,7 @@ export function bar({ defs, from, layer, veil }: Reading): Moment {
   return (ms, next, last) => {
     away(swell)
     away(numbers.own)
-    const at = ms + LEAD
+    const at = ms + frame.LEAD
     const level = fill(at)
     for (const paint of rules) paint(at, level)
     const sink = frame.move(at, 0, 650)

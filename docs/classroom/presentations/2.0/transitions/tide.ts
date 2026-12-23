@@ -188,28 +188,29 @@ export function staff(parts: Reading): Moment {
   unclipCorner(parts.defs, layer, parts.veil)
   layer.append(...made.children)
   return (ms, next, last) => {
-    const f = frame.move(ms, 150, 1350)
+    const now = ms + frame.LEAD
+    const f = frame.move(now, 150, 1350)
     const x = lerp(up!.x, left, f)
     const lift = 40 * Math.sin(Math.PI * f)
     const y = lerp(up!.y, top, f) - lift
     const w = lerp(up!.w, right - left, f)
     // The board's foot sits 40 under the sea bed, and the water's footing cuts it off there.
     const base = lerp(up!.y + up!.h, bed + 40, f) - lift
-    const pool = poolAt(ms)
-    pour.paint(ms, pool)
-    inset(ms)
+    const pool = poolAt(now)
+    pour.paint(now, pool)
+    inset(now)
     away(up!.el)
     away(across!.el)
     block(board, x, y, w, Math.min(base, pool.bottom))
-    coat(board, f, fills[0]!, ms)
+    coat(board, f, fills[0]!, now)
     for (const { at, rung, tick } of marks) {
       /* The marks ride the board's top, over its arc. */
       const line = y + bed - top + 7 - SCENE.cm * 10 * rung
-      const pop = frame.move(ms, at - 110, at) * (1.35 - 0.35 * frame.move(ms, at, at + 220))
+      const pop = frame.move(now, at - 110, at) * (1.35 - 0.35 * frame.move(now, at, at + 220))
       block(tick, x, line - 2, w * 0.45 * pop, line + 2)
     }
-    last.style.opacity = opacityOf(1 - frame.move(ms, 80, 730))
-    next.style.opacity = opacityOf(yielding(ms))
-    layer.style.opacity = opacityOf(1 - frame.move(ms, 2200, 2400))
+    last.style.opacity = opacityOf(1 - frame.move(now, 80, 730))
+    next.style.opacity = opacityOf(yielding(now))
+    layer.style.opacity = opacityOf(1 - frame.move(now, 2200, 2400))
   }
 }
