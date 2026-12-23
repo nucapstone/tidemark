@@ -12,6 +12,10 @@ import { RECORDING, SAID } from './residual-said.ts'
 import { EASE, run } from './timeline.ts'
 
 const DISC = { rx: 96, ry: 13 } as const
+/**
+ * How long after its datum is told each name rises, as its disc lands.
+ */
+const NAMED = 0.35
 const NAMES = ['WGS 84', 'NAD83(2011)', 'GEOID18', 'EPOCH 2010.0', 'NAVD 88'] as const
 export const BEAT5 = RECORDING.starts[4]!
 /**
@@ -57,14 +61,15 @@ export function surface(sc: Scene) {
   const surf = sc.g({})
   const levels = NAMES.map((words, k) => {
     const group = sc.g({}, surf)
-    if (k === 3) sc.el('path', { class: 'tk-rs-land', d: disc(row(3)) }, group)
+    const fill = k === 3 ? sc.el('path', { class: 'tk-rs-land', d: disc(row(3)) }, group) : null
     pen(
       sc,
       disc(row(k), k === 2 ? 5 : 0),
       `tk-rs-disc ${k === 1 ? 'tk-rs-quiet-s' : 'tk-rs-ink-s'}${k === 4 ? ' tk-rs-thick' : ''}`,
       group
     )
-    return { group, name: sc.text(LENS.cx + DISC.rx + 18, row(k) + 8, words, 'tk-label-ink', {}, group) }
+    const name = sc.text(LENS.cx + DISC.rx + 18, row(k) + 8, words, 'tk-label-ink', {}, group)
+    return { fill, group, name }
   })
   const bench = sc.el('circle', { class: 'tk-rs-bench', cx: LENS.cx + DISC.rx, cy: row(4), r: 8 }, levels[4]!.group)
   const pool = sc.g({}, surf)
@@ -77,20 +82,20 @@ export function surface(sc: Scene) {
 
 /**
  * The discs at `now`, each coming down from the one above, the pool rising
- * under them, and the gap drawn between the last datum and the water. The
- * second datum's name comes up 0.35 s after its stop, the others 0.1 s before.
+ * under them, and the gap drawn between the last datum and the water.
  */
 export function paintSurface(part: ReturnType<typeof surface>, now: number, lift: number): void {
   const away = gone(now)
   part.surf.setAttribute('transform', `translate(0 ${fx(-sunk(now))})`)
   show(part.surf, 1 - run(now, BEAT5 - 1.1, 0.6, glide))
-  part.levels.forEach(({ group, name }, k) => {
+  part.levels.forEach(({ fill, group, name }, k) => {
+    if (fill) show(fill, run(now, STOPS[k]! - 0.1, 0.5, glide))
     const came = run(now, STOPS[k]! - 0.4, 0.9, EASE.out)
     const base = came * (1 - (k < 4 ? 0.55 * run(now, STOPS[k + 1]! - 0.3, 0.4, glide) : 0))
     const target = k < 3 ? 0 : k === 3 ? 0.4 : base
     group.setAttribute('opacity', (base + (target - base) * away).toFixed(2))
     group.setAttribute('transform', `translate(0 ${fx(((k ? row(k - 1) : lift) - row(k)) * (1 - came))})`)
-    sprungUp(name, now, STOPS[k]! + (k === 1 ? 0.35 : -0.1), 8)
+    sprungUp(name, now, STOPS[k]! + NAMED, 8)
   })
   popped(part.bench, sprung(now, STOPS[4] + 0.2, 0.3, 0.52), 0.2, LENS.cx + DISC.rx, row(4))
   const filled = run(now, SAID.gauges - 0.35, 0.9)

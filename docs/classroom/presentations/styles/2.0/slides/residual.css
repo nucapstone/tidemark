@@ -32,7 +32,7 @@
 
   & .tk-rs-celadon-s { stroke: var(--tm-celadon-text); }
 
-  & .tk-rs-toronto-s { stroke: var(--tm-deep); }
+  & .tk-rs-toronto-s { stroke: var(--tk-toronto); }
 
   & .tk-rs-toronto-ink-s { stroke: var(--tm-deep); }
 
@@ -88,7 +88,7 @@
     stroke-width : 2.4;
   }
 
-  & .tk-rs-land { fill: color-mix(in srgb, var(--tm-cashmere-deep) 45%, transparent); }
+  & .tk-rs-land { fill: color-mix(in srgb, var(--tm-quiet) 24%, transparent); }
 
   & .tk-rs-pool {
     fill         : color-mix(in srgb, var(--tk-celadon) 34%, transparent);
@@ -111,7 +111,7 @@
   }
 
   & .tk-rs-bead {
-    fill         : var(--tm-deep);
+    fill         : var(--tk-toronto);
     stroke       : var(--tm-page);
     stroke-width : 3;
   }
@@ -167,7 +167,7 @@
   }
 
   & .tk-rs-dot {
-    fill         : var(--tm-deep);
+    fill         : var(--tk-toronto);
     stroke       : var(--tm-page);
     stroke-width : 1;
   }

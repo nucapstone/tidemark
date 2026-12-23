@@ -11,6 +11,7 @@ import { clamp } from '@tidemark/kit/drawing'
 import * as site from '../../stage/site.ts'
 import type { Scene } from '../../beats/scene.ts'
 import { OFFSET, RESIDUALS } from './bar-harbor.ts'
+import { glide, lift as sprungUp, sprung } from './eased.ts'
 import { alpha, drawn, fx, popped, scaled, show } from './motion.ts'
 import { FLIGHT } from './residual-chain.ts'
 import { CARD, HEAD, LEFT, RIGHT, fade, pen } from './residual-ink.ts'
@@ -186,7 +187,7 @@ const AIM = RESIDUALS.map(pass => [value(pass.cm) - day(pass.day), FLAT - 7 - le
  */
 function paintPlot(part: ReturnType<typeof plot>, now: number): void {
   fade(part.title, run(now, START + 0.3, 0.5), 8)
-  show(part.frame, 1 - run(now, SORTED - 0.2, 0.5))
+  show(part.frame, 1 - run(now, SORTED - 0.2, 0.5, glide))
   ;[part.floor, part.zero, ...part.rules].forEach((stroke, index) =>
     drawn(stroke, run(now, START - 0.5 + 0.06 * index, 0.48))
   )
@@ -228,7 +229,7 @@ function paintDot(dot: SVGElement, index: number, now: number): void {
     dy += (FLIGHT[1] - cy) * (1 - fly)
     scale = 1 + 1.2 * (1 - fly)
   }
-  const leave = pass.left ? run(now, SORTED - 0.2, 0.4) : run(now, SORTED + 1.35, 0.6)
+  const leave = pass.left ? run(now, SORTED - 0.2, 0.4, glide) : run(now, SORTED + 1.3, 0.6, glide)
   dot.setAttribute('opacity', (shown * (1 - leave)).toFixed(2))
   dot.setAttribute(
     'transform',
@@ -250,19 +251,19 @@ function grow(part: SVGElement, p: number, ox: number, oy: number): void {
  */
 function paintMelt(part: ReturnType<typeof melt>, now: number): void {
   show(part.axis, now >= SORTED ? 1 : 0)
-  drawn(part.shelf, run(now, SORTED - 0.06, 0.7))
-  fade(part.ticks, run(now, SORTED + 0.36, 0.5), 8)
-  scaled(part.zeroLine, 1, run(now, SORTED + 0.56, 0.7, EASE.out), 0, FLAT)
-  const swell = run(now, SORTED + 0.94, 1.1, EASE.out)
+  drawn(part.shelf, run(now, SORTED, 0.7, glide))
+  sprungUp(part.ticks, now, SORTED + 0.3, 8)
+  scaled(part.zeroLine, 1, run(now, SORTED + 0.5, 0.7, EASE.out), 0, FLAT)
+  const swell = run(now, SORTED + 0.9, 1.1, EASE.out)
   scaled(part.curve, 1, swell, 0, FLAT)
   alpha(part.curve, swell)
   scaled(part.middle, 1, run(now, MEDIAN - 0.7, 0.6, EASE.out), 0, FLAT)
-  drawn(part.arrow, run(now, MEDIAN - 0.24, 0.6))
-  fade(part.offset, run(now, MEDIAN, 0.5), 8)
-  grow(part.offNum, run(now, MEDIAN + 0.3, 0.5), value(OFFSET.median) + 18, OFFSET_Y)
-  drawn(part.bracket, run(now, SPREAD - 0.3, 0.6))
-  fade(part.spreadL, run(now, SPREAD, 0.5), 8)
-  grow(part.spreadN, run(now, SPREAD + 0.3, 0.5), value(OFFSET.median + OFFSET.mad) + 18, SPREAD_Y)
+  drawn(part.arrow, run(now, MEDIAN - 0.2, 0.6, glide))
+  sprungUp(part.offset, now, MEDIAN, 8)
+  grow(part.offNum, sprung(now, MEDIAN + 0.3, 0.3, 0.52), value(OFFSET.median) + 18, OFFSET_Y)
+  drawn(part.bracket, run(now, SPREAD - 0.3, 0.6, glide))
+  sprungUp(part.spreadL, now, SPREAD, 8)
+  grow(part.spreadN, sprung(now, SPREAD + 0.3, 0.3, 0.52), value(OFFSET.median + OFFSET.mad) + 18, SPREAD_Y)
 }
 
 /**
