@@ -62,7 +62,7 @@ describe('slide 9’s ring', () => {
 
     expect(ring.getAttribute('r')).toBe(r)
     expect(ring.getAttribute('opacity')).toBe(opacity)
-    expect(ring.style.strokeWidth).toBe(stroke)
+    expect(ring.style.strokeWidth).toBe(`${stroke}px`)
   })
 })
 
