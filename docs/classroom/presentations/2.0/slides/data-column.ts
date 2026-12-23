@@ -94,7 +94,7 @@ function days(sc: Scene, parent: Element) {
     settle(of, run(now, SAID.twentyOne - 0.2, 0.6))
     settle(again, run(now, SAID.twentyOne - 0.1, 0.6))
     count.textContent = String(Math.min(21, Math.floor(day)))
-    show(group, 1 - run(now, SAID.swaths - 0.1, 0.45))
+    show(group, 1 - run(now, SAID.swaths - 0.1, 0.5))
   }
 }
 
@@ -137,7 +137,7 @@ function sources(sc: Scene, marks: readonly Mark[], parent: Element) {
     dots.push(...rowOf(sc, list, parent, y))
     y += 64 + 32 * Math.ceil(list.length / 12)
   }
-  const key = [1, 2, 3, 4].map((passes, index) => {
+  for (const [index, passes] of [1, 2, 3, 4].entries()) {
     const x = 92 + 56 * index
     sc.el(
       'circle',
@@ -151,9 +151,8 @@ function sources(sc: Scene, marks: readonly Mark[], parent: Element) {
       group
     )
     sc.text(x + 16, y + 8, String(passes), 'tk-label tk-is-ink', {}, group)
-    return x
-  })
-  sc.text(key.at(-1)! + 46, y + 8, 'PASSES', 'tk-label', {}, group)
+  }
+  sc.text(320, y + 8, 'PASSES', 'tk-label', {}, group)
   return { dots, group, unders, y }
 }
 

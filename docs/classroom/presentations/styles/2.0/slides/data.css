@@ -2,6 +2,9 @@
    cycle's swaths, and each gauge in its source's hue, sized by its passes a cycle. */
 
 @utility tk-data {
+  --dt-shore-ink : light-dark(var(--tm-cashmere-ink), var(--tm-cashmere));
+  --dt-shore-out : light-dark(color-mix(in oklab, var(--tm-cashmere-ink) 50%, var(--tm-cashmere-deep)), color-mix(in oklab, var(--tm-cashmere) 50%, var(--tm-cashmere-ink)));
+
   & .tk-dt-lowcost { --dt-hue: var(--tk-toronto); --dt-hue-text: var(--tm-deep); }
 
   & .tk-dt-noaa { --dt-hue: light-dark(var(--tm-seacaller), var(--tm-seacaller-lift)); --dt-hue-text: var(--dt-hue); }
@@ -19,8 +22,11 @@
 
   & .tk-dt-under { fill: var(--dt-hue); }
 
+  & .tk-dt-lit { stop-color: var(--tm-raised); }
+
+  & .tk-dt-deep { stop-color: color-mix(in srgb, var(--tk-toronto) 22%, transparent); }
+
   & .tk-dt-disc {
-    fill          : light-dark(color-mix(in oklab, var(--tm-toronto) 16%, var(--tm-ground)), color-mix(in srgb, var(--tk-toronto) 35%, var(--tm-dark-lift)));
     stroke        : color-mix(in srgb, var(--tm-ink) 70%, transparent);
     stroke-width  : 1.5;
     vector-effect : non-scaling-stroke;
@@ -33,11 +39,9 @@
     vector-effect : non-scaling-stroke;
   }
 
-  & .tk-dt-night { stop-color: light-dark(transparent, var(--tm-dark)); }
-
   & .tk-dt-land {
-    fill            : light-dark(color-mix(in oklab, var(--tm-toronto-pale) 22%, var(--tm-ground-lift)), color-mix(in srgb, color-mix(in srgb, var(--tk-toronto) 23%, var(--tm-dark)) 63%, transparent));
-    stroke          : color-mix(in srgb, light-dark(var(--tm-cashmere-ink), var(--tm-cashmere)) 40%, transparent);
+    fill            : light-dark(color-mix(in oklab, var(--tm-toronto-pale) 22%, var(--tm-ground-lift)), color-mix(in oklab, var(--tm-toronto) 16%, var(--tm-dark-lift)));
+    stroke          : color-mix(in srgb, var(--dt-shore-out) 55%, transparent);
     stroke-linejoin : round;
     stroke-width    : 1;
     vector-effect   : non-scaling-stroke;
@@ -45,9 +49,15 @@
 
   & .tk-dt-maine {
     fill            : none;
-    stroke          : light-dark(var(--tm-cashmere-ink), var(--tm-cashmere));
+    stroke          : var(--dt-shore-out);
     stroke-linejoin : round;
-    stroke-width    : 1.1;
+    vector-effect   : non-scaling-stroke;
+  }
+
+  & .tk-dt-carried {
+    fill            : none;
+    stroke          : color-mix(in oklab, var(--dt-shore-ink) var(--dt-carried, 0%), var(--dt-shore-out));
+    stroke-linejoin : round;
     vector-effect   : non-scaling-stroke;
   }
 
@@ -100,7 +110,7 @@
 
   & .tk-dt-shore {
     fill            : light-dark(color-mix(in oklab, var(--tm-toronto-pale) 22%, var(--tm-ground-lift)), color-mix(in oklab, var(--tm-toronto) 16%, var(--tm-dark-lift)));
-    stroke          : light-dark(var(--tm-cashmere-ink), var(--tm-cashmere));
+    stroke          : var(--dt-shore-ink);
     stroke-linejoin : round;
     stroke-width    : 1.1;
     vector-effect   : non-scaling-stroke;

@@ -5,14 +5,33 @@
 import type { Box, Point } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { fx } from './motion.ts'
+import { RADIANS, fx } from './motion.ts'
+import { EASE, run } from './timeline.ts'
 
 /**
  * How far the map tips back in degrees under the passes, its perspective in
  * stage units, and the seconds it takes to level, starting `hold` seconds after
  * the passes' landing span closes.
  */
-export const TILT = { angle: 50, distance: 1400, hold: 0.73, level: 1.6 } as const
+export const TILT = { angle: 50, distance: 1400, hold: 0.57, level: 1.6 } as const
+
+/**
+ * The map's tip in degrees at `now`, with the passes' landing span closing at
+ * `landed`.
+ */
+export const tiltAt = (now: number, landed: number): number =>
+  TILT.angle * (1 - run(now, landed + TILT.hold, TILT.level, EASE.inOut))
+
+/**
+ * Where a point of the flat map shows once it is tipped back `angle` degrees
+ * about `at`.
+ */
+export function tipped([x, y]: Point, at: Point, angle: number): Point {
+  const [dx, dy] = [x - at[0], y - at[1]]
+  const turn = angle * RADIANS
+  const near = 1 - (dy * Math.sin(turn)) / TILT.distance
+  return [at[0] + dx / near, at[1] + (dy * Math.cos(turn)) / near]
+}
 
 /**
  * Tips the map back about `at` by `angle` degrees. An SVG group takes no 3D

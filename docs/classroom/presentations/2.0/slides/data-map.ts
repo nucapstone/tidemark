@@ -8,10 +8,12 @@ import { type Box, clamp, lerp, polygon } from '@tidemark/kit/drawing'
 import type { Scene } from '../../beats/scene.ts'
 import { ACTIVE, type Gauge, IN_GAP } from '../../stage/gauges.ts'
 import * as site from '../../stage/site.ts'
+import { swell } from './data-fall.ts'
+import { MAINE } from './data-globe.ts'
 import { SAID } from './data-said.ts'
-import { TILT, tilter } from './data-tilt.ts'
+import { TILT, tiltAt, tilter } from './data-tilt.ts'
 import { carriedWest, veilOf } from './data-veil.ts'
-import { sprung } from './eased.ts'
+import { glide, sprung } from './eased.ts'
 import { fx, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -24,23 +26,17 @@ import { EASE, run } from './timeline.ts'
  * swaths.
  */
 const BOX: Box = [551.6, 191.1, 921.2, 612.9]
-const PANEL: Box = [500, 160, 1100, 740]
+export const PANEL: Box = [500, 160, 1100, 740]
 const TIPPED: Box = [300, 0, 1500, 900]
 const DRAWN: Box = [300, -300, 1500, 1300]
 const ASHORE = 816.8 // the stage height the land and its veil end at
-/**
- * The craft's flight: the seconds it runs behind its swath, the share of its
- * track it eases over at the end, and the swaths' worth of time after which it
- * is hidden where no later pass has taken it.
- */
-const CRAFT = { ease: 1 / 3, hold: 2, lag: 0.015 } as const
-const CYCLE = { passes: 584, swath: 0.3 } as const
+const CYCLE = { passes: 584, swath: 0.9 } as const
 /**
  * The sweep that lights the gauges' dots under each pass: the seconds it takes
- * down the pass's whole track, the seconds it opens after the pass starts, and
- * the bounce and length of the spring each dot grows along.
+ * down the pass's whole track, and the bounce and length of the spring each dot
+ * grows along.
  */
-const DOTS = { bounce: 0.25, length: 0.43, swath: 0.9, wait: 0.04 } as const
+const DOTS = { bounce: 0.25, length: 0.43, swath: 0.9 } as const
 /**
  * How far the map fades in from the panel's left edge and from its top.
  */
@@ -84,11 +80,11 @@ export function dot(sc: Scene, gauge: Gauge, parent: Element, x = 0, y = 0): { n
 
 /**
  * A dot grown into place at (`x`, `y`), `seconds` after it lights,
- * overshooting and settling.
+ * overshooting and settling, `grown` times its size.
  */
-export function pop(node: SVGGElement, x: number, y: number, seconds: number): void {
+export function pop(node: SVGGElement, x: number, y: number, seconds: number, grown = 1): void {
   const p = sprung(seconds, 0, DOTS.bounce, DOTS.length)
-  node.setAttribute('transform', `translate(${fx(x)} ${fx(y)}) scale(${Math.max(p, 0.001).toFixed(3)})`)
+  node.setAttribute('transform', `translate(${fx(x)} ${fx(y)}) scale(${Math.max(p * grown, 0.001).toFixed(3)})`)
   node.setAttribute('opacity', fx(p * 3))
 }
 
@@ -121,20 +117,18 @@ function capsuleOf(sc: Scene, kennebec: readonly Mark[], parent: Element): SVGRe
 }
 
 /**
- * The craft flying the latest pass to have started, placed along that pass's
- * track at `now` with its boom level.
+ * The craft flying the latest pass still laying its swaths at `now`, placed at
+ * their far edge with its boom level.
  */
 function craftOf(sc: Scene, ch: site.Plated, passes: ReturnType<typeof passesOf>) {
   const craft = site.craft(ch.top, 0.62)
   const tracks = passes.map(pass => site.endsOf(ch, pass.number))
   return (now: number): void => {
-    const at = now - CRAFT.lag
-    const flying = passes.findLastIndex(pass => pass.start < at)
-    const flown = flying < 0 ? CRAFT.hold : (at - passes[flying]!.start) / CYCLE.swath
-    craft.setAttribute('opacity', flown < CRAFT.hold ? '1' : '0')
-    if (flown >= CRAFT.hold) return
+    const flying = passes.findLastIndex(({ start }) => start < now && now < start + CYCLE.swath)
+    craft.setAttribute('opacity', flying < 0 ? '0' : '1')
+    if (flying < 0) return
     const [[ax, ay], [cx, cy]] = tracks[flying]!
-    const share = craftShare(CRAFT.ease, flown)
+    const share = run(now, passes[flying]!.start, CYCLE.swath, glide)
     craft.setAttribute(
       'transform',
       `translate(${fx(BOX[0] + ax + (cx - ax) * share)} ${fx(BOX[1] + ay + (cy - ay) * share)})`
@@ -225,9 +219,7 @@ function marksOf(sc: Scene, ch: site.Plated, passes: ReturnType<typeof passesOf>
     const [x, y] = ch.P(gauge)
     const { gap, node } = dot(sc, gauge, ch.top, x, y)
     const landed = Math.min(
-      ...gauge.numbers.map(
-        number => starts.get(number)! + DOTS.wait + DOTS.swath * clamp(site.along(ch, number, gauge))
-      )
+      ...gauge.numbers.map(number => starts.get(number)! + DOTS.swath * clamp(site.along(ch, number, gauge)))
     )
     return { at: gap ? SAID.kennebec : landed, gap, gauge, node, x, y }
   })
@@ -292,13 +284,15 @@ function growth(ch: site.Plated, id: string, number: number): (share: number) =>
 }
 
 /**
- * The share of its track the craft has covered `flown` swaths' worth of time
- * into a pass: `flown` itself until `ease` of the track is left, then closing on
- * the end without reaching it.
+ * The capsule closing onto the Kennebec's gauges, `share` of the way in from a
+ * quarter larger.
  */
-export function craftShare(ease: number, flown: number): number {
-  const from = 1 - ease
-  return flown < from ? flown : 1 - ease * Math.exp((from - flown) / ease)
+function closeOn(capsule: SVGRectElement, share: number): void {
+  const [x, y, width, height] = ['x', 'y', 'width', 'height'].map(name => Number(capsule.getAttribute(name)))
+  const [cx, cy] = [x! + width! / 2, y! + height! / 2]
+  const scale = lerp(1.25, 1, share).toFixed(3)
+  capsule.setAttribute('transform', `translate(${fx(cx)} ${fx(cy)}) scale(${scale}) translate(${fx(-cx)} ${fx(-cy)})`)
+  show(capsule, share)
 }
 
 /**
@@ -322,30 +316,30 @@ export function map(sc: Scene, from: number, to: number) {
   const veil = veilOf(sc, ch, land, marks, { box: BOX, panel: TIPPED })
   const craft = craftOf(sc, ch, passes)
   const fadeMask = ch.group.getAttribute('mask')!
-  const tilt = tilter(sc, ch.P({ latitude: 44.4, longitude: -68.9 }), FADE, ch.group, PANEL)
+  const tilt = tilter(sc, ch.P(MAINE), FADE, ch.group, PANEL)
   return {
     capsule,
     ch,
     fadeMask,
     group: ch.group,
+    land: land as SVGPathElement,
     marks,
     paint(now: number): void {
       veil()
-      const level = run(now, to + TILT.hold, TILT.level, EASE.inOut)
-      tilt(now > from - 1.5 ? TILT.angle * (1 - level) : 0)
+      tilt(now > from - 1.5 ? tiltAt(now, to) : 0)
       for (const pass of passes) {
-        const share = run(now, pass.start, CYCLE.swath, EASE.line)
+        const share = run(now, pass.start, CYCLE.swath, glide)
         pass.group.setAttribute('opacity', share > 0 ? '1' : '0')
         pass.grow(share)
       }
       marks.forEach((mark, index) => {
-        pop(mark.node, mark.x, mark.y, now - mark.at)
+        pop(mark.node, mark.x, mark.y, now - mark.at, mark.gap ? swell(now - SAID.covers) : 1)
         const r = radius(mark.gauge.numbers.length) + 4
         ripple(rings[index]![0]!, now - NAMED[mark.gauge.network] - 0.06, r, 0.9, [1, 1.5, 2.6], 1.1)
         ripple(rings[index]![1]!, now - SAID.fresh - 0.04 * (index % 9), r, 0.7, [1, 1.4, 2.2], 1)
       })
       show(shade, run(now, to + TILT.hold + 0.1, 0.9))
-      show(capsule, run(now, SAID.gap - 0.2, 0.6))
+      closeOn(capsule, run(now, SAID.gap - 0.2, 0.6))
       craft(now)
     }
   }
