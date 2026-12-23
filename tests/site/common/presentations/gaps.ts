@@ -1,3 +1,5 @@
+import { vi } from 'vitest'
+
 import { SLIDES } from '../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { GAPS } from '../../../../docs/classroom/presentations/2.0/transitions/transitions.ts'
 import { veilIn } from '../../../../docs/classroom/presentations/transition/transition.ts'
@@ -10,6 +12,27 @@ function layered(beat: 'first' | 'last', frame: HTMLElement, index: number): HTM
   const scene = staged(SLIDES[index]!.slide, frame, index + 1)
   scene.go(beat === 'first' ? 0 : scene.last, true)
   return scene.svg.parentElement!
+}
+
+/**
+ * Draws the first moment of the 2.0 transition from slide `gap`, then counts
+ * the points between two style reads at which a node joins the page, beside
+ * whether the take drew its veil rather than falling back to a fade.
+ */
+export function interrupted(gap: number): [points: number, drawn: boolean] {
+  const { paint, veil } = moving(gap)
+  const append = Element.prototype.append
+  const reads = vi.spyOn(globalThis, 'getComputedStyle')
+  const joins = new Set<number>()
+  reads.mockClear()
+  vi.spyOn(Element.prototype, 'append').mockImplementation(function joining(this: Element, ...parts) {
+    if (this.isConnected) joins.add(reads.mock.calls.length)
+    append.apply(this, parts)
+  })
+  paint(0)
+  joins.delete(0)
+  joins.delete(reads.mock.calls.length)
+  return [joins.size, veil.querySelectorAll('path').length > 1]
 }
 
 /**

@@ -167,12 +167,15 @@ export function staff(parts: Reading): Moment {
   const low = { bottom: across!.y + across!.h, east: across!.x + across!.w, top: across!.y, west: across!.x }
   const fills = [up!, across!].map(({ el }) => getComputedStyle(el).fill)
   const poolAt = pooled(low)
-  unclipCorner(parts.defs, layer, parts.veil)
-  const pour = sheet(layer, casebook, fills[1]!)
-  const board = node('rect', { stroke: frame.INK, 'stroke-width': 1.5 }, layer)
-  const marks = MALLETS.map((at, i) => ({ at, rung: 3 * i + 1, tick: node('rect', { fill: frame.INK }, layer) }))
-  const inset = locator(parts)
+  // A node added to the page between two style reads makes it resolve every style again.
+  const made = node('g')
+  const pour = sheet(made, casebook, fills[1]!)
+  const board = node('rect', { stroke: frame.INK, 'stroke-width': 1.5 }, made)
+  const marks = MALLETS.map((at, i) => ({ at, rung: 3 * i + 1, tick: node('rect', { fill: frame.INK }, made) }))
+  const inset = locator({ ...parts, layer: made })
   const yielding = handover([board, pour.body, ...marks.map(mark => mark.tick)], to)
+  unclipCorner(parts.defs, layer, parts.veil)
+  layer.append(...made.children)
   return (ms, next, last) => {
     const f = frame.move(ms, 150, 1350)
     const x = lerp(up!.x, left, f)

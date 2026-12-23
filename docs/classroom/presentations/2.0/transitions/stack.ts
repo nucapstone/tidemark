@@ -175,9 +175,7 @@ function flight(
 ): (ms: number) => void {
   const at = matrixOf(area, from)
   const source = outline(area, at)
-  const probe = node('path', { d: landed }, defs)
-  const target = aligned(source, outline(probe))
-  probe.remove()
+  const target = aligned(source, outline(node('path', { d: landed })))
   const look = getComputedStyle(area)
   const own = node('path', { fill: look.fill }, layer)
   const shade = node('path', { fill: `url(#${id})` }, layer)
@@ -232,8 +230,12 @@ function shading(defs: Element, to: SVGSVGElement): string {
  * heading and the bar of slide 12.
  */
 export function stack(parts: Reading): Moment {
-  const roll = headings(parts)
-  const gather = blocks(parts)
+  /* A node added to the page between two style reads makes it resolve every style again. */
+  const [defs, layer] = [node('defs'), node('g')]
+  const roll = headings({ ...parts, defs, layer })
+  const gather = blocks({ ...parts, defs, layer })
+  parts.defs.append(...defs.children)
+  parts.layer.append(...layer.children)
   return (ms, next) => {
     const at = ms - LATE
     /* Slide 12 lies over slide 11, so its page fading in is what takes slide 11 out. */
