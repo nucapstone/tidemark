@@ -21,7 +21,7 @@ const FLIGHTS = [
 ] as const
 const LABEL = [1409, 1612] as const
 // Milliseconds past the chapter boundary at which the video starts this change.
-const LATE = 25
+const LATE = 23.3
 const TITLE = [1570, 1858] as const
 const SAMPLES = 71
 const LOOK = [
