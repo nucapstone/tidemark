@@ -9,8 +9,8 @@ import { COLUMN, OPEN, SHEETS, softSpring } from './casebook-data.ts'
 import { HUE, ICON, figureAt, grayed, label, pivot, place, widthOf } from './casebook-icons.ts'
 import { PICS } from './casebook-pics.ts'
 import { SAID } from './casebook-said.ts'
-import { lift, sprung } from './eased.ts'
-import { alpha, keyed } from './motion.ts'
+import { lift, quadInOut, sprung } from './eased.ts'
+import { alpha } from './motion.ts'
 import { EASE, run, steps } from './timeline.ts'
 
 type Box = readonly [number, number, number, number] | null
@@ -35,13 +35,13 @@ const SAYS = [
   [SAID.turned, SAID.swot],
   [SAID.published, SAID.bar],
   [SAID.steady, SAID.after, SAID.matches],
-  [SAID.october, SAID.reason, SAID.jump - 0.065],
+  [SAID.october, SAID.reason - 0.225, SAID.jump - 0.065],
   [SAID.gauge, SAID.main, SAID.harbor],
   [SAID.processing, SAID.sixteen],
   [SAID.rated, SAID.even]
 ] as const
 const FLAG_WORDS = 'FLAGGED BY SWOT'
-const FLAGS_IN = [SAID.matches + 0.2, SAID.same + 0.2, SAID.sees + 0.1, SAID.again + 0.6] as const
+const FLAGS_IN = [SAID.matches + 0.2, SAID.same + 0.135, SAID.sees + 0.085, SAID.again + 0.6] as const
 const FLAGS_OUT = [SAID.jonesport, SAID.lindsey, SAID.processing] as const
 
 /**
@@ -147,7 +147,7 @@ function sheetsOf(sc: Scene, left: SVGGElement) {
     const name = label(sc, 82, COLUMN.name, sheet.name, { hue: HUE.toronto }, group)
     // The handoff from slide 9 flies its own count and pins onto the cover's, which `data-cover` marks.
     const held: Record<string, string> = k === 0 ? { 'data-cover': '' } : {}
-    const figure = figureAt(sc, group, 76, COLUMN.figure, sheet.fig, 140, { ...held, style: 'font-size:140px' })
+    figureAt(sc, group, 76, COLUMN.figure, sheet.fig, 140, { ...held, style: 'font-size:140px' })
     const unit = label(sc, 82, COLUMN.unit, sheet.unit, { ink: true }, group)
     const band = sc.g({ ...held, transform: `translate(82 ${COLUMN.band})` }, left)
     const style = `${grayed(`gray-sheet-${k}`, sc)};opacity:.45`
@@ -161,12 +161,12 @@ function sheetsOf(sc: Scene, left: SVGGElement) {
     const lines = piece(band)
     const ghosts = piece(gray)
     pivot(lines)
-    return { boxes: lines.map(boxOf), figure, ghosts, group, lines, words: [name, unit] }
+    return { boxes: lines.map(boxOf), ghosts, group, lines, words: [name, unit] }
   })
 }
 
 function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: number): void {
-  sheets.forEach(({ figure, ghosts, group, lines, words }, k) => {
+  sheets.forEach(({ ghosts, group, lines, words }, k) => {
     const inAt = time.inAt[k]!
     const out = time.leave[k] ?? Infinity
     const cover = k === 0
@@ -177,19 +177,16 @@ function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: num
         [out, 0.28, 0, EASE.in]
       ])
     )
+    // Every sheet enters from 28 to the right, the cover's count landing there from slide 9.
     place(
       group,
-      steps(now, cover ? 0 : 28, [
+      steps(now, 28, [
         [inAt, 0.56, 0, softSpring],
         [out, 0.28, -28, EASE.in]
       ]),
       0
     )
-    if (cover) {
-      // The count lands from slide 9 centered on 147, then moves left as its words arrive.
-      place(figure, 28 * (1 - run(now, inAt, 0.56, EASE.inOut)), 0)
-      for (const word of words) alpha(word, run(now, inAt, 0.56))
-    }
+    if (cover) for (const word of words) alpha(word, run(now, inAt, 0.56))
     lines.forEach((line, i) => {
       const land = time.land[k]![i]!
       const p = sprung(now, land, 0.2, 0.56)
@@ -243,7 +240,11 @@ export function column(sc: Scene) {
         pill.group,
         0,
         0,
-        FLAGS_IN.slice(1).reduce((k, at) => k * keyed([1, 1.1, 1], run(now, at, 0.52, EASE.line)), grow)
+        // Each later pop grows the pill by a tenth and back, eased at both ends of each half.
+        FLAGS_IN.slice(1).reduce(
+          (k, at) => k * (1 + 0.1 * quadInOut(1 - Math.abs(2 * run(now, at, 0.52, EASE.line) - 1))),
+          grow
+        )
       )
     }
   }

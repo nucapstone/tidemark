@@ -115,7 +115,7 @@ function enlarged(fit: ReturnType<typeof site.fitOf>): number {
  * its center.
  */
 export function onLens(place: Located): Point {
-  const fit = site.fitOf(FRAME)
+  const fit = site.recorded.fitOf(FRAME)
   const full = enlarged(fit)
   const [[x, y], [px, py]] = [fit.at(place), fit.at(BAR_HARBOR)]
   return [LENS.cx + full * (x - px), LENS.cy + full * (y - py)]
@@ -127,7 +127,7 @@ export function onLens(place: Located): Point {
  * it the `data-map` group the transition into the slide moves as its camera.
  */
 function plate(sc: Scene) {
-  const ch = site.plate(sc, FRAME, 26, undefined, { land: 'tk-rs-shore', bare: true })
+  const ch = site.recorded.plate(sc, FRAME, 26, undefined, { land: 'tk-rs-shore', bare: true })
   const [px, py] = ch.local(BAR_HARBOR)
   const full = enlarged(ch.fit)
   ch.world.setAttribute(

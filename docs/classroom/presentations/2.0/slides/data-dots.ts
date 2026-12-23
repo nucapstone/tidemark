@@ -88,11 +88,22 @@ function marksOf(sc: Scene, ch: site.Plated, starts: ReadonlyMap<number, number>
 }
 
 /**
+ * The radius of a gauge's dot: by the passes a cycle it holds, or the gap's
+ * own where no pass reaches it.
+ */
+const dotRadius = (gap: boolean, gauge: Gauge): number => (gap ? 7.5 : radius(gauge.numbers.length))
+
+/**
+ * The radius a gauge's rings open to, clear of its dot.
+ */
+const ringOf = (mark: Mark): number => dotRadius(mark.gap, mark.gauge) + 4
+
+/**
  * Two rings on each gauge: one for its source's name, one for a fresh clone.
  */
 const ringsOf = (sc: Scene, marks: readonly Mark[], parent: Element): SVGCircleElement[][] =>
   marks.map(mark => {
-    const r = radius(mark.gauge.numbers.length) + 4
+    const r = ringOf(mark)
     const cls = `tk-dt-ping tk-dt-${mark.gauge.network}`
     return [0, 1].map(() => sc.el('circle', { class: cls, cx: mark.x, cy: mark.y, opacity: 0, r }, parent))
   })
@@ -134,7 +145,7 @@ export function dot(sc: Scene, gauge: Gauge, parent: Element, x = 0, y = 0): { n
     'circle',
     {
       class: `tk-dt-dot tk-dt-${gap ? 'gap' : gauge.network}`,
-      r: gap ? 7.5 : radius(gauge.numbers.length),
+      r: dotRadius(gap, gauge),
       style: gap ? '' : `fill:color-mix(in srgb, var(--dt-hue) ${44 + 14 * gauge.numbers.length}%, var(--tm-page))`
     },
     node
@@ -149,7 +160,7 @@ export function dot(sc: Scene, gauge: Gauge, parent: Element, x = 0, y = 0): { n
 export function pop(node: SVGGElement, x: number, y: number, seconds: number, grown = 1): void {
   const p = sprung(seconds, 0, DOTS.bounce, DOTS.length)
   node.setAttribute('transform', `translate(${fx(x)} ${fx(y)}) scale(${Math.max(p * grown, 0.001).toFixed(3)})`)
-  node.setAttribute('opacity', fx(p * 3))
+  node.setAttribute('opacity', fx(p))
 }
 
 /**
@@ -170,8 +181,8 @@ export function gaugesOf(sc: Scene, ch: site.Plated, starts: ReadonlyMap<number,
     paint(now: number): void {
       marks.forEach((mark, index) => {
         pop(mark.node, mark.x, mark.y, now - mark.at, mark.gap ? swell(now - SAID.covers) : 1)
-        const r = radius(mark.gauge.numbers.length) + 4
-        ripple(rings[index]![0]!, now - NAMED[mark.gauge.network] - 0.06, r, 0.9, [1, 1.5, 2.6], 1.1)
+        const r = ringOf(mark)
+        ripple(rings[index]![0]!, now - NAMED[mark.gauge.network], r, 0.9, [1, 1.5, 2.6], 1.1)
         ripple(rings[index]![1]!, now - SAID.fresh - 0.04 * (index % 9), r, 0.7, [1, 1.4, 2.2], 1)
       })
       closeOn(capsule, run(now, SAID.gap - 0.2, 0.6))

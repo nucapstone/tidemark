@@ -6,7 +6,7 @@ import type { Point } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import { stroke } from './casebook-icons.ts'
-import { quadInOut, quadOut } from './eased.ts'
+import { quadInOut, quadOut, sprung, through } from './eased.ts'
 import * as move from './motion.ts'
 import * as bars from './next-bars.ts'
 import * as data from './next-data.ts'
@@ -89,14 +89,15 @@ function medallion(sc: Scene, i: number, target: Point) {
   })
   return (now: number): void => {
     const t = now - at
-    grow(disc, run(t, 0.14, 0.4), 0.2, cx)
+    move.popped(disc, sprung(t, 0.07, 0.41, 0.76), 0.2, cx, y)
+    move.alpha(disc, run(t, 0.14, 0.4))
     if (filed) move.drawn(ring, run(t, 0.26, 0.9, quadInOut))
     else {
-      grow(ring, run(t, 0.28, 0.4), 0.85, cx)
+      grow(ring, sprung(t, 0.27, 0.3, 0.7), 0.85, cx)
       ring.setAttribute('stroke-dashoffset', move.fx(-now * 9))
     }
-    bars.settle(tag, bars.arrived(t, 0.16), 8)
-    bars.settle(lift, bars.arrived(t, 0.42), 22)
+    bars.settle(tag, sprung(t, 0.16, 0.18, 0.6), 8)
+    bars.settle(lift, sprung(t, 0.38, 0.18, 0.6), 22)
     loop(Math.max(0, t - 0.52))
     flash(t)
   }
@@ -112,7 +113,8 @@ function streak(sc: Scene, x: number, [cx, cy]: Point) {
   const ring = sc.el('circle', { cx, cy, fill: 'none', stroke: BLUE, 'stroke-width': 2.5 })
   return (t: number): void => {
     data.span(path, run(t, 0.5, 0.38, quadOut), run(t, 0.08, 0.42, EASE.in))
-    move.ping(ring, t - 0.48, 4.8, 20.8, 0.9)
+    bars.widen(ring, 8.2, quadOut((t - 0.58) / 0.85))
+    move.alpha(ring, through(t, 0.48, 0.88, [0, 1, 0], quadOut))
   }
 }
 
@@ -135,7 +137,10 @@ export function plan(sc: Scene, first: number) {
   })
   const group = sc.g({ 'clip-path': `url(#${clip.id})` })
   stroke(sc, group, `M${start} ${y}H${PLAN_X[0]}`, PEN, 3.5)
-  const ahead = stroke(sc, group, `M${PLAN_X[0]} ${y}H${end}`, PEN, 3.5, { 'stroke-dasharray': '10 8' })
+  const ahead = stroke(sc, group, `M${PLAN_X[0]} ${y}H${end}`, PEN, 3.5, {
+    'stroke-dasharray': '10 8',
+    'stroke-linecap': 'butt'
+  })
   const arrow = stroke(sc, sc.svg, `M${arrowTip - 13} ${y - 10}l13 10l-13 10`, PEN, 2.5)
   const bead = sc.g({ fill: DOT })
   sc.el('circle', { 'fill-opacity': 0.22, r: 15 }, bead)

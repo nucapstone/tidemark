@@ -197,26 +197,16 @@ function ground(sc: Scene, lines: readonly (readonly drop.Carried[])[], parent: 
 
 /**
  * The mesh on `parent` under the `focus` mask, and its painter at day `day` of
- * the cycle, each day's tracks fading in over their own day.
+ * the cycle, each day's tracks fading in over their own day. Each day is a path
+ * of its own, so the mesh brightens where the days' tracks cross.
  */
 function meshOf(sc: Scene, focus: string, parent: Element) {
   const group = sc.g({ mask: focus }, parent)
-  const each = days()
-  const total = ['']
-  for (const path of each) total.push(total.at(-1)! + path)
-  const done = sc.el('path', { class: 'tk-dt-mesh' }, group)
-  const fresh = sc.el('path', { class: 'tk-dt-mesh' }, group)
-  let shown = -1
+  const paths = days().map(d => sc.el('path', { class: 'tk-dt-mesh', d }, group))
   return {
     group,
     paint(day: number): void {
-      const k = Math.min(CYCLE.days, Math.floor(day))
-      if (k !== shown) {
-        shown = k
-        done.setAttribute('d', total[k]!)
-        fresh.setAttribute('d', k < CYCLE.days ? each[k]! : '')
-      }
-      fresh.setAttribute('opacity', fx(k < CYCLE.days ? clamp(day - k) : 0))
+      for (const [k, path] of paths.entries()) path.setAttribute('opacity', fx(clamp(day - k)))
     }
   }
 }

@@ -195,19 +195,21 @@ describe('what a 2.0 transition draws on its veil', () => {
     )
   })
 
-  test('lands the count on the casebook cover’s figure and hides the bands it carries', () => {
+  test('lands the count on the casebook cover’s figure and hides the bands and edges it carries', () => {
     const { frame, incoming, outgoing } = stacked(9)
     const veil = veilIn(frame)
     GAPS[8]!.draw(veil)(LAST, incoming, outgoing)
     const count = [...veil.querySelectorAll('text[text-anchor="middle"]')].find(text => text.textContent === '4')!
-    const bands = [...outgoing.querySelectorAll<SVGElement>('rect.tk-tg-band')]
+    const bands = [...outgoing.querySelectorAll<SVGElement>('rect.tk-tg-band, path.tk-tg-edge')]
     expect([
       count.getAttribute('x'),
       count.getAttribute('y'),
       new Set(bands.map(band => band.style.visibility))
     ]).toStrictEqual(['81.0', '376.0', new Set(['hidden'])])
   })
+})
 
+describe('what the transitions out of slides 9 and 10 draw on their veils', () => {
   test('draws the staff’s numbers over the sea that fills the ledger', () => {
     const { frame, incoming, outgoing } = stacked(10)
     const veil = veilIn(frame)
@@ -218,6 +220,20 @@ describe('what a 2.0 transition draws on its veil', () => {
       numbers.slice(0, 4).map(number => number.textContent),
       numbers.every(number => sea.compareDocumentPosition(number) & Node.DOCUMENT_POSITION_FOLLOWING)
     ]).toStrictEqual([['1', '2', '3', '4'], true])
+  })
+
+  test('paints the casebook inset over slide 9’s shore and lands each miss under the count', () => {
+    const { frame, incoming, outgoing } = stacked(9)
+    const veil = veilIn(frame)
+    GAPS[8]!.draw(veil)(LAST, incoming, outgoing)
+    const shore = veil.querySelector('.tk-tg-shore')!
+    const marks = [...veil.querySelectorAll('circle[cx="18"]')].map(badge =>
+      Array.from(badge.parentElement!.getAttribute('transform')!.matchAll(/[\d.]+/gu), hit => Number(hit[0]))
+    )
+    expect(shore.compareDocumentPosition(veil.querySelector('.plate')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(marks).toStrictEqual(
+      [119.5, 179.5, 239.5, 299.5].map(x => [expect.closeTo(x, 0), expect.closeTo(550, 0), expect.closeTo(1, 2)])
+    )
   })
 
   test('sets the ledger’s dividers a cell apart and leaves the next slide unmoved', () => {

@@ -42,6 +42,7 @@ export function trail(reading: Reading): frame.Moment {
   const path = trailCamera.camera(bay, full, places)
   const head = marks.headings(reading)
   const ring = marks.rings(layer, path, sites)
+  const wash = marks.washes()
   return (ms, next, last) => {
     const at = ms - LATE
     const u = trailCamera.way(at)
@@ -59,9 +60,11 @@ export function trail(reading: Reading): frame.Moment {
         lands ? '' : `translate(${fx(bx)} ${fx(by)}) scale(${size.toFixed(4)}) translate(${-LENS.cx} ${-LENS.cy})`
       )
     next.style.background = lands ? '' : 'transparent'
+    // Chrome keeps a `will-change` layer's first raster and stretches it, the soft coast of the video
+    last.style.willChange = 'transform'
     last.style.transformOrigin = '0 0'
     last.style.transform = `translate(${svg.across(dx)}, ${svg.down(dy)}) scale(${zoom})`
-    last.style.opacity = svg.opacityOf(1 - marks.smooth((at - 1000) / 1100))
+    wash(1 - marks.smooth((at - 1000) / 1100), last)
     const opened = marks.smooth((at - 700) / 1200)
     const corner: Point = [bx - size * LENS.cx, by - size * LENS.cy]
     marks.open(next, screen(...path.follow(u)), corner, full, opened, size)

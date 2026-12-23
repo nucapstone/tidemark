@@ -11,6 +11,7 @@ import { HUE, dimension, filled, head, label, pivot, place, sine, stroke, tag } 
 import { SAID } from './casebook-said.ts'
 import { sprung } from './eased.ts'
 import { alpha, drawn, popped } from './motion.ts'
+import { glide } from './opening-motion.ts'
 import { EASE, run } from './timeline.ts'
 
 const {
@@ -61,9 +62,9 @@ export function jonesport(sc: Scene, scene: SVGGElement) {
     paint(now: number): void {
       alpha(group, 1 - run(now, SAID.lindsey, 0.36))
       alpha(ghost, now >= SAID.dropped ? 1 : 0)
-      drawn(drop.shaft, run(now, SAID.dropped + 0.1, 0.7))
+      drawn(drop.shaft, run(now, SAID.dropped + 0.1, 0.7, glide))
       popped(drop.head, run(now, SAID.dropped + 0.7, 0.4), 0.4, gap, GAP.drop)
-      drawn(jump.shaft, run(now, SAID.jump - 0.2, 0.8))
+      drawn(jump.shaft, run(now, SAID.jump - 0.2, 0.8, glide))
       popped(jump.head, run(now, SAID.jump + 0.5, 0.4), 0.4, 1000, GAP.jonesport)
       const swell = 1 + 0.12 * Math.sin(Math.PI * run(now, SAID.same, 0.6, EASE.line))
       risen(dropL, now, SAID.dropped + 0.5, 10, swell)
@@ -150,7 +151,7 @@ export function lindsey(sc: Scene, scene: SVGGElement) {
     paint(now: number): void {
       alpha(group, 1 - run(now, SAID.processing, 0.42))
       const set = run(now, SAID.sits, 0.6)
-      drawn(wall, run(now, SAID.sits, 0.9))
+      drawn(wall, run(now, SAID.sits, 0.9, glide))
       alpha(wall, set)
       alpha(courses, set)
       alpha(brook, run(now, SAID.sits + 0.5, 0.5))
@@ -163,7 +164,7 @@ export function lindsey(sc: Scene, scene: SVGGElement) {
       const bay = run(now, SAID.harbor - 0.2, 0.6)
       place(harbor, 0, 0, 1, bay)
       alpha(harbor, bay)
-      drawn(harborW, run(now, SAID.harbor - 0.1, 0.6))
+      drawn(harborW, run(now, SAID.harbor - 0.1, 0.6, glide))
       risen(harborL, now, SAID.harbor)
       risen(harborS, now, SAID.sees - 0.1)
     }
@@ -206,7 +207,7 @@ export function processing(sc: Scene, scene: SVGGElement) {
       const bar = run(now, SAID.sixteen, 0.5)
       place(hair, 0, 0, bar, 1)
       alpha(hair, bar)
-      drawn(lead, run(now, SAID.sixteen + 0.2, 0.4))
+      drawn(lead, run(now, SAID.sixteen + 0.2, 0.4, glide))
       risen(named, now, SAID.sixteen + 0.3)
       alpha(ref, clamp(run(now, SAID.processing + 0.9, 0.5)))
       risen(refL, now, SAID.processing + 1.2)

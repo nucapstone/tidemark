@@ -142,8 +142,9 @@ export function rain({ from, layer, outgoing }: Reading): Moment {
       ball.style.opacity = opacityOf(ms <= note ? bright : 1 - frame.move(ms, note, note + 160))
     }
   })
-  return (ms, next, last) => {
-    last.style.opacity = opacityOf(1 - frame.move(ms, 100, 1000))
+  return (ms, next) => {
+    // Chrome darkens the page behind a whole slide layer at an opacity just under 1.
+    away(from, false, 1 - frame.move(ms, 100, 1000))
     next.style.opacity = opacityOf(frame.move(ms, 900, 1600))
     for (const paint of draw) paint(ms)
   }

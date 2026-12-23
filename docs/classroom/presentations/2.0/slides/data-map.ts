@@ -9,7 +9,7 @@ import type { Scene } from '../../beats/scene.ts'
 import * as site from '../../stage/site.ts'
 import { gaugesOf } from './data-dots.ts'
 import { MAINE } from './data-globe.ts'
-import { NUMBERS, passesOf } from './data-passes.ts'
+import * as dataPasses from './data-passes.ts'
 import { TILT, tiltAt, tilter } from './data-tilt.ts'
 import { carriedWest, veilOf } from './data-veil.ts'
 import { fx, show } from './motion.ts'
@@ -38,8 +38,8 @@ const FADE = { left: 60, top: 45 } as const
  */
 function shadeOf(sc: Scene, ch: site.Plated): SVGRectElement {
   const id = sc.id('nopass')
-  const holes = NUMBERS.flatMap(number =>
-    site.SWATH_OF.get(number)!.map(outline => `<path d="${polygon(outline.map(ch.degrees))}" fill="#000"/>`)
+  const holes = dataPasses.NUMBERS.flatMap(number =>
+    dataPasses.halvesOn(ch, number).map(corners => `<path d="${polygon(corners)}" fill="#000"/>`)
   ).join('')
   const [x, y] = [TIPPED[0] - BOX[0], TIPPED[1] - BOX[1]]
   const [, , width, height] = TIPPED
@@ -108,11 +108,11 @@ function fade(sc: Scene, ch: site.Plated, land: Element): void {
  * landing from `from` to `to`.
  */
 export function map(sc: Scene, from: number, to: number) {
-  const ch = site.plate(sc, BOX, 0, undefined, { land: 'tk-dt-shore', bare: true, shown: DRAWN })
+  const ch = site.recorded.plate(sc, BOX, 0, undefined, { land: 'tk-dt-shore', bare: true, shown: DRAWN })
   const land = ch.world.querySelector('.tk-dt-shore')!
   fade(sc, ch, land)
   const shade = shadeOf(sc, ch)
-  const passes = passesOf(sc, ch, from, to)
+  const passes = dataPasses.passesOf(sc, ch, from, to)
   const gauges = gaugesOf(sc, ch, passes.starts)
   const veil = veilOf(sc, ch, land, gauges.marks, { box: BOX, panel: TIPPED })
   const craft = passes.craft([BOX[0], BOX[1]])

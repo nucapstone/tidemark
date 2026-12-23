@@ -94,13 +94,19 @@ function clips(sc: Scene) {
 }
 
 /**
- * The sea's still shelf, its moving body, and the labels that ride with it.
+ * The sea bed, a hairline with a faint shelf of sand along it.
  */
-function tide(sc: Scene, scene: SVGGElement, ids: ReturnType<typeof clips>) {
+function seaBed(sc: Scene, scene: SVGGElement, ids: ReturnType<typeof clips>): void {
   const shelf = sc.g({ mask: ids.mask }, scene)
   const style = 'fill:color-mix(in srgb, var(--tm-cashmere, var(--tm-quiet)) 40%, transparent)'
   sc.el('rect', { height: 10, style, width: end - edge, x: edge, y: bed - 10 }, shelf)
   stroke(sc, shelf, `M${edge} ${bed}H${end}`, 'stroke:var(--tm-ink);opacity:.5', 2)
+}
+
+/**
+ * The sea's moving body and the labels that ride with it.
+ */
+function tide(sc: Scene, scene: SVGGElement, ids: ReturnType<typeof clips>) {
   const outer = sc.g({ 'clip-path': ids.sea }, scene)
   const masked = sc.g({ mask: ids.mask }, outer)
   const body = sc.g({}, masked)
@@ -132,7 +138,7 @@ function tide(sc: Scene, scene: SVGGElement, ids: ReturnType<typeof clips>) {
     16
   )
   pivot(named, noaa)
-  return { body, bed: shelf, labels, masked, named, noaa, swell }
+  return { body, labels, named, noaa, swell }
 }
 
 /**
@@ -223,6 +229,7 @@ function markings(now: number, { gapG, gauge, ghost, water0 }: Marked): void {
  */
 export function staffAndSea(sc: Scene, scene: SVGGElement) {
   const ids = clips(sc)
+  seaBed(sc, scene, ids)
   const outer = sc.g({ 'clip-path': ids.staff }, scene)
   const staff = sc.g({}, outer)
   const numerals = board(sc, staff)

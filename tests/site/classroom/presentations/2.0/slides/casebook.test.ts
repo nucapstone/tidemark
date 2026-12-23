@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, onTestFinished } from 'vitest'
 
+import { SCENE } from '../../../../../../docs/classroom/presentations/2.0/slides/casebook-data.ts'
 import { RECORDING } from '../../../../../../docs/classroom/presentations/2.0/slides/casebook-said.ts'
 import { CASEBOOK } from '../../../../../../docs/classroom/presentations/2.0/slides/casebook.ts'
 import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
@@ -58,6 +59,14 @@ describe('slide 10 of the 2.0 talk', () => {
     { at: 52.4, shown: ['+79.8'] }
   ])('shows only the open figure and a figure in flight at $at s under an opaque page sheet', ({ at, shown }) => {
     expect(figures(drawn(at))).toStrictEqual(shown)
+  })
+
+  test('draws the sea bed behind the staff, whose board covers the shelf', () => {
+    const svg = drawn(0)
+    const shelf = svg.querySelector(`rect[height="10"][y="${SCENE.bed - 10}"]`)!
+    const face = svg.querySelector(`rect[x="${SCENE.board[0]}"][y="${SCENE.top}"]`)!
+
+    expect(shelf.compareDocumentPosition(face) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   test.for([

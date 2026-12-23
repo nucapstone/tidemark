@@ -20,7 +20,7 @@ import { EASE, clock, run } from './timeline.ts'
  * Where the flat lens's center rises to, which the datum chain's first level
  * steps down from.
  */
-const LIFT = row(0) - 60
+const LIFT = row(0) - 66
 
 /**
  * Slide 7 in its five beats: the pass and its sorting, the median, the datum

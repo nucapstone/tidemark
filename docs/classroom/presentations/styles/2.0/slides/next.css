@@ -1,5 +1,7 @@
 /* Slide 12 of the 2.0 talk, where this goes next: its labels at the stage's size. */
 
 @utility tk-next {
+  & text.tk-title { letter-spacing: -0.01em; }
+
   & text:is(.tk-label, .tk-label-ink) { @apply stage-text-11; }
 }

@@ -9,72 +9,68 @@ import type * as site from '../../stage/site.ts'
 import type { Mark } from './data-dots.ts'
 
 /**
- * The veil's lit band along the shore and round each gauge, the softness of
- * their edges, and how strongly the veil lies on the land beyond, in stage
- * units.
+ * The veil's lit reach from the shore, from each gauge, and past the box round
+ * the Kennebec's, the blur that softens their edges, and how strongly the veil
+ * lies on the land beyond, the lengths in stage units.
  */
-const VEIL = { band: 44, gauge: 46, soft: 14, strength: 0.88 } as const
+const VEIL = { band: 44, gauge: 46, gap: 33, soft: 14, strength: 0.88 } as const
 
 /**
- * The share of the veil left `past` stage units beyond a cut's edge, close to a
- * normal distribution's share under it.
- */
-const left = (past: number): number => 0.5 + 0.5 * Math.tanh((1.2 * past) / VEIL.soft)
-
-/**
- * Cuts `path`, grown by `edge`, out of what `ink` holds, its rim softened by
- * strokes each narrower than the last.
- */
-function cut(ink: CanvasRenderingContext2D, edge: number, path: Path2D): void {
-  const step = 6
-  for (let past = 24; past >= -24; past -= step) {
-    ink.globalAlpha = 1 - left(past - step / 2) / left(past + step / 2)
-    ink.lineWidth = 2 * (edge + past)
-    ink.stroke(path)
-  }
-  ink.globalAlpha = 1
-}
-
-/**
- * The paths the veil is cut round: a disc on each gauge, and the Kennebec's as
+ * The shape the veil is lit round: a disc on each gauge, and the Kennebec's as
  * one box, so the shade in its capsule reads whole.
  */
-function litOf(marks: readonly Mark[], [x0, y0]: Box): readonly Path2D[] {
-  const discs = new Path2D()
+function litOf(marks: readonly Mark[], [x0, y0]: Box): Path2D {
+  const lit = new Path2D()
   for (const mark of marks) {
     const [x, y] = [mark.x - x0, mark.y - y0]
-    discs.moveTo(x + VEIL.gauge - 24, y)
-    discs.arc(x, y, VEIL.gauge - 24, 0, 2 * Math.PI)
+    lit.moveTo(x + VEIL.gauge, y)
+    lit.arc(x, y, VEIL.gauge, 0, 2 * Math.PI)
   }
   const xs = marks.filter(mark => mark.gap).map(mark => mark.x - x0)
   const ys = marks.filter(mark => mark.gap).map(mark => mark.y - y0)
-  const gap = new Path2D()
-  gap.roundRect(
-    Math.min(...xs) - 30,
-    Math.min(...ys) - 30,
-    Math.max(...xs) - Math.min(...xs) + 60,
-    Math.max(...ys) - Math.min(...ys) + 60,
-    30
+  lit.roundRect(
+    Math.min(...xs) - VEIL.gap,
+    Math.min(...ys) - VEIL.gap,
+    Math.max(...xs) - Math.min(...xs) + 2 * VEIL.gap,
+    Math.max(...ys) - Math.min(...ys) + 2 * VEIL.gap,
+    VEIL.gap
   )
-  return [discs, gap]
+  return lit
 }
 
 /**
- * Lays the veil's `color` over the `land`, then cuts the band along its `coast`
- * and each of the `lit` paths out of it.
+ * The hard-edged shape of what `ink`'s veil is cut by, the band along the
+ * `coast` with the `lit` shape, on a canvas of the veil's own size and scale.
  */
-function lay(ink: CanvasRenderingContext2D, color: string, land: Path2D, coast: Path2D, lit: readonly Path2D[]): void {
+function cutsOf(ink: CanvasRenderingContext2D, coast: Path2D, lit: Path2D): HTMLCanvasElement {
+  const cuts = ink.canvas.cloneNode() as HTMLCanvasElement
+  const pen = cuts.getContext('2d')!
+  pen.setTransform(ink.getTransform())
+  pen.lineJoin = 'round'
+  pen.lineWidth = 2 * VEIL.band
+  pen.stroke(coast)
+  pen.fill(lit)
+  return cuts
+}
+
+/**
+ * Lays the veil's `color` over the `land`, then takes `cuts` out of it,
+ * blurred. The blur is the shadow of `cuts` drawn off the canvas, since
+ * Safari's canvas takes no filter.
+ */
+function lay(ink: CanvasRenderingContext2D, color: string, land: Path2D, cuts: HTMLCanvasElement): void {
   ink.fillStyle = color
   ink.globalAlpha = VEIL.strength
   ink.fill(land, 'evenodd')
+  ink.globalAlpha = 1
   ink.globalCompositeOperation = 'destination-out'
-  ink.fillStyle = ink.strokeStyle = '#000'
-  ink.lineJoin = 'round'
-  cut(ink, VEIL.band, coast)
-  for (const path of lit) {
-    ink.fill(path)
-    cut(ink, 24, path)
-  }
+  // A shadow takes no transform, and its blur is twice its deviation in the canvas's pixels.
+  const scale = ink.getTransform().a
+  ink.setTransform(1, 0, 0, 1, 0, 0)
+  ink.shadowColor = '#000'
+  ink.shadowBlur = 2 * scale * VEIL.soft
+  ink.shadowOffsetX = cuts.width
+  ink.drawImage(cuts, -cuts.width, 0)
 }
 
 /**
@@ -157,7 +153,7 @@ export function veilOf(
     drawn = color
     ink.setTransform(2, 0, 0, 2, 2 * (box[0] - x), 2 * (box[1] - y))
     const shore = land.getAttribute('d')!
-    lay(ink, color, new Path2D(shore), new Path2D(coastOf(shore)), litOf(marks, box))
+    lay(ink, color, new Path2D(shore), cutsOf(ink, new Path2D(coastOf(shore)), litOf(marks, box)))
     still.setAttribute('href', canvas.toDataURL())
   }
 }

@@ -5,6 +5,7 @@
 import { clamp, lerp, node } from '@tidemark/kit/drawing'
 
 import { opacityOf } from '../../stage/svg.ts'
+import { copyOf } from '../../transition/look.ts'
 import { away, type Reading, unclipCorner } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
 import { SCENE } from '../slides/casebook-data.ts'
@@ -38,6 +39,50 @@ function block(part: SVGRectElement, left: number, top: number, width: number, b
   part.setAttribute('y', fx(top))
   part.setAttribute('width', fx(width))
   part.setAttribute('height', fx(Math.max(0, bottom - top)))
+}
+
+/**
+ * A rise to 1 over `rise` ms ending at `at`, then a fall to 0 over `fall` ms.
+ */
+function bump(ms: number, at: number, rise: number, fall: number): number {
+  return ms < at ? frame.move(ms, at - rise, at) : 1 - frame.move(ms, at, at + fall)
+}
+
+/**
+ * The dashed edge of one of slide 9's bands, copied into `parent`: a painter
+ * that stretches it from the band's own box onto another, its stroke kept.
+ *
+ * Args:
+ *   band : The band and its box on the stage.
+ *   parent : The veil's group the copy is drawn in.
+ *   slide : The slide the band is on.
+ */
+function carried(
+  band: { el: Element; h: number; w: number; x: number; y: number },
+  parent: Element,
+  slide: SVGSVGElement
+): (x: number, y: number, width: number, height: number, shown: number) => void {
+  const edge = band.el.nextElementSibling as SVGPathElement
+  const holder = node('g', {}, parent)
+  copyOf(edge, slide, holder).firstElementChild!.setAttribute('vector-effect', 'non-scaling-stroke')
+  return (x, y, width, height, shown) => {
+    const [across, down] = [width / band.w, height / band.h]
+    const [east, south] = [x - band.x * across, y - band.y * down]
+    away(edge)
+    holder.setAttribute('transform', `matrix(${across.toFixed(5)} 0 0 ${down.toFixed(5)} ${fx(east)} ${fx(south)})`)
+    holder.style.opacity = opacityOf(shown)
+  }
+}
+
+/**
+ * Turns the board from the band's `fill` to paper as `f` runs. The slide's own
+ * board comes in beneath, so this one's paper then clears off the numerals on
+ * it.
+ */
+function coat(board: SVGElement, f: number, fill: string, ms: number): void {
+  board.style.fill = `color-mix(in srgb, ${frame.PAPER} ${fx(100 * f)}%, ${fill})`
+  board.style.strokeOpacity = opacityOf(f)
+  board.style.fillOpacity = opacityOf(1 - frame.move(ms, 1700, 2250))
 }
 
 /**
@@ -111,6 +156,7 @@ function sheet(layer: Element, casebook: ReturnType<typeof waterOf>, band: strin
   const shore = shored(layer)
   const body = node('g', { mask: shore.seen }, layer)
   const sea = node('path', {}, body)
+  const flash = node('path', { fill: casebook.ink }, body)
   const echo = node('path', { fill: 'none', stroke: casebook.ink, 'stroke-width': 1.5 }, body)
   const edge = node('path', { fill: 'none' }, body)
   const paint = (ms: number, pool: Pool): void => {
@@ -118,9 +164,11 @@ function sheet(layer: Element, casebook: ReturnType<typeof waterOf>, band: strin
     const amplitude = 4 * frame.move(ms, 250, 750) + 5 * swing((ms - 300) / 1500)
     const crested = surface(pool, 0, amplitude)
     const lined = frame.move(ms, 250, 750)
-    const struck = ms < 1880 ? frame.move(ms, 1740, 1880) : 1 - frame.move(ms, 1880, 2140)
+    const struck = bump(ms, 1880, 140, 260)
+    const filled = `${crested}L${fx(east)} ${fx(bottom)}H${fx(west)}Z`
     shore.span(west, east, frame.move(ms, 250, 700))
-    sea.setAttribute('d', `${crested}L${fx(east)} ${fx(bottom)}H${fx(west)}Z`)
+    for (const part of [sea, flash]) part.setAttribute('d', filled)
+    flash.style.opacity = opacityOf(0.3 * bump(ms, 250, 120, 280))
     sea.style.fill = `color-mix(in srgb, ${casebook.body} ${fx(100 * frame.move(ms, 120, 500))}%, ${band})`
     echo.setAttribute('d', surface(pool, 8, amplitude))
     echo.style.opacity = opacityOf(0.8 * lined)
@@ -150,6 +198,25 @@ function handover(parts: SVGElement[], to: SVGSVGElement): (ms: number) => numbe
 }
 
 /**
+ * The four decimeter marks in `parent`, one to a mallet: their parts, and a
+ * painter of them on a board `width` wide from `x`, its top at `y`.
+ */
+function tallied(parent: Element) {
+  const marks = MALLETS.map((at, i) => ({ at, rung: 3 * i + 1, tick: node('rect', { fill: frame.INK }, parent) }))
+  return {
+    parts: marks.map(mark => mark.tick),
+    paint(ms: number, x: number, y: number, width: number): void {
+      for (const { at, rung, tick } of marks) {
+        /* The marks ride the board's top, over its arc. */
+        const line = y + SCENE.bed - SCENE.top + 7 - SCENE.cm * 10 * rung
+        const pop = frame.move(ms, at - 110, at) * (1.35 - 0.35 * frame.move(ms, at, at + 220))
+        block(tick, x, line - 2, width * 0.45 * pop, line + 2)
+      }
+    }
+  }
+}
+
+/**
  * Four decimeter marks climb the staff on four mallets. The printed number
  * and the chart underneath the pins travel with the casebook's locator.
  */
@@ -171,35 +238,33 @@ export function staff(parts: Reading): Moment {
   const made = node('g')
   const pour = sheet(made, casebook, fills[1]!)
   const board = node('rect', { stroke: frame.INK, 'stroke-width': 1.5 }, made)
-  const marks = MALLETS.map((at, i) => ({ at, rung: 3 * i + 1, tick: node('rect', { fill: frame.INK }, made) }))
+  const [upright, level] = [carried(up!, made, from), carried(across!, made, from)]
+  const marks = tallied(made)
   const inset = locator({ ...parts, layer: made })
-  const yielding = handover([board, pour.body, ...marks.map(mark => mark.tick)], to)
+  const yielding = handover([board, pour.body, ...marks.parts], to)
   unclipCorner(parts.defs, layer, parts.veil)
   layer.append(...made.children)
   return (ms, next, last) => {
-    const f = frame.move(ms, 150, 1350)
+    const now = ms + frame.LEAD
+    const f = frame.move(now, 150, 1350)
     const x = lerp(up!.x, left, f)
     const lift = 40 * Math.sin(Math.PI * f)
     const y = lerp(up!.y, top, f) - lift
     const w = lerp(up!.w, right - left, f)
     // The board's foot sits 40 under the sea bed, and the water's footing cuts it off there.
     const base = lerp(up!.y + up!.h, bed + 40, f) - lift
-    const pool = poolAt(ms)
-    pour.paint(ms, pool)
-    inset(ms)
+    const pool = poolAt(now)
+    pour.paint(now, pool)
+    inset(now)
     away(up!.el)
     away(across!.el)
     block(board, x, y, w, Math.min(base, pool.bottom))
-    board.style.fill = `color-mix(in srgb, ${frame.PAPER} ${fx(100 * f)}%, ${fills[0]})`
-    board.style.strokeOpacity = opacityOf(f)
-    for (const { at, rung, tick } of marks) {
-      /* The marks ride the board's top, over its arc. */
-      const line = y + bed - top + 7 - SCENE.cm * 10 * rung
-      const pop = frame.move(ms, at - 110, at) * (1.35 - 0.35 * frame.move(ms, at, at + 220))
-      block(tick, x, line - 2, w * 0.45 * pop, line + 2)
-    }
-    last.style.opacity = opacityOf(1 - frame.move(ms, 80, 730))
-    next.style.opacity = opacityOf(yielding(ms))
-    layer.style.opacity = opacityOf(1 - frame.move(ms, 2200, 2400))
+    coat(board, f, fills[0]!, now)
+    upright(x, y, w, base - y, 1 - frame.move(now, 150, 650))
+    level(pool.west, pool.mean, pool.east - pool.west, pool.bottom - pool.mean, 1 - frame.move(now, 190, 550))
+    marks.paint(now, x, y, w)
+    last.style.opacity = opacityOf(1 - frame.move(now, 80, 730))
+    next.style.opacity = opacityOf(yielding(now))
+    layer.style.opacity = opacityOf(1 - frame.move(now, 2200, 2400))
   }
 }
