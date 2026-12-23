@@ -26,6 +26,13 @@ export function fade(part: SVGElement, p: number, dy = 14): void {
 }
 
 /**
+ * Scrolls the card's tape up by `laps` of the card's height.
+ */
+export function scrolled(tape: SVGElement, laps: number): void {
+  tape.setAttribute('transform', `translate(0 ${fx(-CARD.height * laps)})`)
+}
+
+/**
  * The card at `now`, springing open from its left side since `from`.
  */
 export function unfold(card: SVGElement, from: number, now: number): void {

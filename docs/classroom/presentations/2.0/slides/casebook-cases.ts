@@ -3,8 +3,6 @@
  * Brook's culvert under the street, and the hairline SWOT's processing moved
  * a gauge by.
  */
-import { clamp } from '@tidemark/kit/drawing'
-
 import type { Scene } from '../../beats/scene.ts'
 import { GAP, SCENE } from './casebook-data.ts'
 import { HUE, dimension, filled, head, label, pivot, place, sine, stroke, tag } from './casebook-icons.ts'
@@ -154,8 +152,8 @@ export function lindsey(sc: Scene, scene: SVGGElement) {
       drawn(wall, run(now, SAID.sits, 0.9, glide))
       alpha(wall, set)
       alpha(courses, set)
-      alpha(brook, run(now, SAID.sits + 0.5, 0.5))
-      alpha(brookW, run(now, SAID.sits + 0.5, 0.5))
+      alpha(brook, run(now, SAID.sits + 0.5, 0.48, glide))
+      alpha(brookW, run(now, SAID.sits + 0.5, 0.48, glide))
       risen(brookL, now, SAID.sits + 0.7)
       const street = run(now, SAID.main - 0.2, 0.6)
       place(deck, 0, 0, street, 1)
@@ -209,7 +207,7 @@ export function processing(sc: Scene, scene: SVGGElement) {
       alpha(hair, bar)
       drawn(lead, run(now, SAID.sixteen + 0.2, 0.4, glide))
       risen(named, now, SAID.sixteen + 0.3)
-      alpha(ref, clamp(run(now, SAID.processing + 0.9, 0.5)))
+      alpha(ref, run(now, SAID.processing + 0.9, 0.5, glide))
       risen(refL, now, SAID.processing + 1.2)
     }
   }
