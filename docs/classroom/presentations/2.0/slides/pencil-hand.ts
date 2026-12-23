@@ -97,11 +97,7 @@ export class Written {
     this.#ink()
     for (const { at, box, share } of this.#glyphs) {
       if (share > 0 && share < 1) {
-        this.#pencil.reach(
-          box.x + share * box.width,
-          box.y + box.height * 0.62 + 3 * Math.sin(now * 43.5),
-          from + at
-        )
+        this.#pencil.reach(box.x + share * box.width, box.y + box.height * 0.62 + 3 * Math.sin(now * 43.5), from + at)
       }
     }
   }

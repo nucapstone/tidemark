@@ -42,8 +42,8 @@ describe('the words linked to each fact', () => {
 
   test('inks the words as they are said, lights each card, and plays from it', async () => {
     const chapter = CHAPTERS[3]!
-    const beat    = chapter.beats[1]!
-    const from    = vi.fn<(seconds: number) => void>()
+    const beat = chapter.beats[1]!
+    const from = vi.fn<(seconds: number) => void>()
     const caption = mount(BeatCaption, {
       props: {
         beat,
@@ -62,7 +62,12 @@ describe('the words linked to each fact', () => {
     expect(caption.findAll('.tm-talk-card-said')).toHaveLength(0)
     await caption.setProps({ time: chapter.end })
     expect(caption.get('.tm-talk-caption').text()).toBe(words)
-    expect(caption.findAll('.tm-talk-heard').map(span => span.text()).join('')).not.toBe('')
+    expect(
+      caption
+        .findAll('.tm-talk-heard')
+        .map(span => span.text())
+        .join('')
+    ).not.toBe('')
     expect(caption.findAll('.tm-talk-card-unsaid')).toHaveLength(0)
     const play = caption.get('.tm-talk-popplay')
     await play.trigger('click')

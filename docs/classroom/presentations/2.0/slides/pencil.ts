@@ -18,7 +18,7 @@ const BODY = 'M1 -9L6 -12L25 -41L18 -45Z'
  * The hand's face, asked for by name since no page text waits on it until the
  * first words are set.
  */
-const HAND  = '1em Kalam'
+const HAND = '1em Kalam'
 const POINT = 'M0 0L1 -9L6 -12Z'
 
 /**

@@ -173,7 +173,9 @@ export function staged(slide: Slide, parent: Element = document.body, printed?: 
  * Takes `scenes` off the page's frame loop, so their own frames write nothing
  * more.
  */
-export const still = (scenes: readonly Scene[]): void => { scenes.forEach(loop.drop) }
+export const still = (scenes: readonly Scene[]): void => {
+  scenes.forEach(loop.drop)
+}
 
 /**
  * Sets the page out as a browser would for a talk drawn on it: every face

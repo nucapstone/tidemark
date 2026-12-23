@@ -22,11 +22,11 @@ export const TILT = { angle: 50, distance: 1400, hold: 0.73, level: 1.6 } as con
  * far as `fade` names, in place of the group's own mask.
  */
 export function tilter(
-  sc    : Scene,
-  at    : Point,
-  fade  : { left: number; top: number },
-  group : SVGGElement,
-  panel : Box
+  sc: Scene,
+  at: Point,
+  fade: { left: number; top: number },
+  group: SVGGElement,
+  panel: Box
 ): (angle: number) => void {
   const host = sc.svg.parentElement!
   const frame = document.createElement('div')

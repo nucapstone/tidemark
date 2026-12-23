@@ -49,7 +49,10 @@ export const DATA: Slide = {
       // The falling globe takes the map's own fade at the panel's edges.
       if (share > 0.02) sky.setAttribute('mask', lower.fadeMask)
       else sky.removeAttribute('mask')
-      ball.ring.setAttribute('opacity', String(run(now, FALL.from - 0.5, 0.5) - run(now, FALL.from + 1, 0.2, EASE.line)))
+      ball.ring.setAttribute(
+        'opacity',
+        String(run(now, FALL.from - 0.5, 0.5) - run(now, FALL.from + 1, 0.2, EASE.line))
+      )
       ball.body.setAttribute('opacity', String(1 - gone))
       lower.group.setAttribute('opacity', String(gone))
       lower.paint(now)

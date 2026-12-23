@@ -3,7 +3,7 @@
  * a beat as a tape that scrolls up, and the pen strokes they draw with.
  */
 import type { Scene } from '../../beats/scene.ts'
-import { alpha, fx }  from './motion.ts'
+import { alpha, fx } from './motion.ts'
 
 /**
  * The card's box on the stage, its inner margins, the heading line each

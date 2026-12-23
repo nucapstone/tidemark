@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { flushPromises }                          from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { describe, expect, onTestFinished, vi } from 'vitest'
 
 import { RECORDING } from '../../../../../../docs/classroom/presentations/2.0/slides/feedback-said.ts'
@@ -19,7 +19,12 @@ const FACE = { fallback: 10, loaded: 14 } as const
 function setIn(advance: number): void {
   const span = (text: Element) => advance * (text.textContent?.length ?? 0)
   vi.spyOn(SVGTextElement.prototype, 'getExtentOfChar').mockImplementation(function letter(this: Element, index) {
-    return new DOMRect(Number(this.getAttribute('x') ?? 0) + advance * index, Number(this.getAttribute('y')), advance, 20)
+    return new DOMRect(
+      Number(this.getAttribute('x') ?? 0) + advance * index,
+      Number(this.getAttribute('y')),
+      advance,
+      20
+    )
   })
   vi.spyOn(SVGTextElement.prototype, 'getComputedTextLength').mockImplementation(function long(this: Element) {
     return span(this)

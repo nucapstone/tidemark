@@ -6,8 +6,8 @@
  */
 import { cubicInOut, node } from '@tidemark/kit/drawing'
 
-import * as schemas          from '../stage/schemas.ts'
-import { opacityOf, uid }    from '../stage/svg.ts'
+import * as schemas from '../stage/schemas.ts'
+import { opacityOf, uid } from '../stage/svg.ts'
 import type { Moment, Take } from './transition.ts'
 
 /**
@@ -16,7 +16,7 @@ import type { Moment, Take } from './transition.ts'
  * drawing for each moment.
  */
 interface Declared extends Omit<Take, 'draw'> {
-  build : (reading: Reading) => Moment
+  build: (reading: Reading) => Moment
 }
 
 /**
@@ -24,9 +24,9 @@ interface Declared extends Omit<Take, 'draw'> {
  * stage's units across the layer's box.
  */
 export interface Mask {
-  g     : SVGGElement
-  on    : (layer: HTMLElement) => void
-  whole : () => SVGRectElement
+  g: SVGGElement
+  on: (layer: HTMLElement) => void
+  whole: () => SVGRectElement
 }
 
 /**
@@ -35,13 +35,13 @@ export interface Mask {
  * layers, and both slides' drawings.
  */
 export interface Reading {
-  defs     : SVGDefsElement
-  from     : SVGSVGElement
-  incoming : HTMLElement
-  layer    : SVGGElement
-  outgoing : HTMLElement
-  to       : SVGSVGElement
-  veil     : SVGSVGElement
+  defs: SVGDefsElement
+  from: SVGSVGElement
+  incoming: HTMLElement
+  layer: SVGGElement
+  outgoing: HTMLElement
+  to: SVGSVGElement
+  veil: SVGSVGElement
 }
 
 /**
@@ -49,7 +49,14 @@ export interface Reading {
  * before leaves nothing behind.
  */
 const SHOWN = [
-  'clipPath', 'maskImage', 'transform', 'transformOrigin', 'opacity', 'filter', 'borderRadius', 'overflow',
+  'clipPath',
+  'maskImage',
+  'transform',
+  'transformOrigin',
+  'opacity',
+  'filter',
+  'borderRadius',
+  'overflow',
   'boxShadow'
 ] as const
 /**
@@ -57,7 +64,7 @@ const SHOWN = [
  * start of every moment and once the take has run, each faded one with its
  * own opacity and the one the take wrote over it.
  */
-const HIDDEN = new Map<HTMLElement | SVGElement, { own: string, written: string } | null>()
+const HIDDEN = new Map<HTMLElement | SVGElement, { own: string; written: string } | null>()
 
 /**
  * Clears what every moment draws afresh on `layer`, its own look and every
@@ -95,29 +102,40 @@ export function away(piece: Element | null | undefined, gone = true, part = 1): 
  * frame, clear until a take fades it in.
  */
 export function maskOf(defs: SVGDefsElement): Mask {
-  const id   = uid('mask')
-  const mask = node('mask', {
-    height           : 1,
-    id               : id,
-    maskContentUnits : 'objectBoundingBox',
-    maskUnits        : 'objectBoundingBox',
-    width            : 1,
-    x                : 0,
-    y                : 0
-  }, defs)
-  const g    = node('g', { transform: `scale(${1 / schemas.W} ${1 / schemas.H})` }, mask)
+  const id = uid('mask')
+  const mask = node(
+    'mask',
+    {
+      height: 1,
+      id: id,
+      maskContentUnits: 'objectBoundingBox',
+      maskUnits: 'objectBoundingBox',
+      width: 1,
+      x: 0,
+      y: 0
+    },
+    defs
+  )
+  const g = node('g', { transform: `scale(${1 / schemas.W} ${1 / schemas.H})` }, mask)
   const seen = `url(#${id})`
   return {
-    g     : g,
-    on    : layer => { layer.style.maskImage = seen },
-    whole : () => node('rect', {
-      fill    : '#fff',
-      height  : schemas.H + 20,
-      opacity : 0,
-      width   : schemas.W + 20,
-      x       : -10,
-      y       : -10
-    }, g)
+    g: g,
+    on: layer => {
+      layer.style.maskImage = seen
+    },
+    whole: () =>
+      node(
+        'rect',
+        {
+          fill: '#fff',
+          height: schemas.H + 20,
+          opacity: 0,
+          width: schemas.W + 20,
+          x: -10,
+          y: -10
+        },
+        g
+      )
   }
 }
 
@@ -130,16 +148,18 @@ export const take = ({ build, ...declared }: Declared): Take => ({
   ...declared,
 
   draw(veil) {
-    const defs     = node('defs', {}, veil)
-    const id       = uid('corner')
+    const defs = node('defs', {}, veil)
+    const id = uid('corner')
     const { x, y } = schemas.SPOT.clear
-    const clear    = `M-80 -80H${schemas.W + 80}V${y - 15}H${x - 15}V${schemas.H + 80}H-80Z`
+    const clear = `M-80 -80H${schemas.W + 80}V${y - 15}H${x - 15}V${schemas.H + 80}H-80Z`
     node('path', { d: clear }, node('clipPath', { clipPathUnits: 'userSpaceOnUse', id }, defs))
-    const layer              = node('g', { 'clip-path': `url(#${id})` }, veil)
+    const layer = node('g', { 'clip-path': `url(#${id})` }, veil)
     let frame: Moment | null = null
-    const fallBack           = (): void => {
+    const fallBack = (): void => {
       layer.replaceChildren()
-      frame = (t, incoming) => { incoming.style.opacity = opacityOf(cubicInOut(t)) }
+      frame = (t, incoming) => {
+        incoming.style.opacity = opacityOf(cubicInOut(t))
+      }
     }
     return (t, incoming, outgoing) => {
       bare(incoming)
@@ -151,13 +171,13 @@ export const take = ({ build, ...declared }: Declared): Take => ({
       }
       try {
         frame ??= build({
-          defs     : defs,
-          from     : outgoing.querySelector('svg.tk-slide')!,
-          incoming : incoming,
-          layer    : layer,
-          outgoing : outgoing,
-          to       : incoming.querySelector('svg.tk-slide')!,
-          veil     : veil
+          defs: defs,
+          from: outgoing.querySelector('svg.tk-slide')!,
+          incoming: incoming,
+          layer: layer,
+          outgoing: outgoing,
+          to: incoming.querySelector('svg.tk-slide')!,
+          veil: veil
         })
         frame(t, incoming, outgoing)
       } catch {
@@ -177,13 +197,13 @@ export function unclipCorner(defs: SVGDefsElement, layer: SVGGElement, veil: SVG
   const corner = veil.parentElement!.querySelector('.tk-corner')
   if (!corner) return layer.removeAttribute('clip-path')
   const { H, SPOT, W } = schemas
-  const id             = uid('badge')
-  const r              = SPOT.r + 3.5
-  let cut              = `M${SPOT.cx - r} ${SPOT.cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`
-  const stamp          = corner.querySelector<SVGRectElement>('.tk-label rect')
+  const id = uid('badge')
+  const r = SPOT.r + 3.5
+  let cut = `M${SPOT.cx - r} ${SPOT.cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`
+  const stamp = corner.querySelector<SVGRectElement>('.tk-label rect')
   if (stamp) {
     const { height, width, x, y } = stamp.getBBox()
-    const k                       = Number(stamp.getAttribute('rx')) + 2.5
+    const k = Number(stamp.getAttribute('rx')) + 2.5
     cut +=
       `M${x - 2.5 + k} ${y - 2.5}h${width + 5 - 2 * k}a${k} ${k} 0 0 1 ${k} ${k}v${height + 5 - 2 * k}` +
       `a${k} ${k} 0 0 1 ${-k} ${k}h${2 * k - width - 5}a${k} ${k} 0 0 1 ${-k} ${-k}v${2 * k - height - 5}` +

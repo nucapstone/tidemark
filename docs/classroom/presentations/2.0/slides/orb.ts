@@ -11,7 +11,21 @@ import { type Glyph, glyph } from './glyph.ts'
 import { fx, ping, prog, rest } from './motion.ts'
 import { buildCraft } from './orbit.ts'
 import { type Projector, type Spot, coastline, globe, graticule } from './sphere.ts'
-import { EVE, FAN, FOCUS, GLOBE, HAY, LEADS, MAINE, OPENS, RAY, TURN, VIEWS, type Moment, type View } from './studies.ts'
+import {
+  EVE,
+  FAN,
+  FOCUS,
+  GLOBE,
+  HAY,
+  LEADS,
+  MAINE,
+  OPENS,
+  RAY,
+  TURN,
+  VIEWS,
+  type Moment,
+  type View
+} from './studies.ts'
 
 /**
  * A turn of the globe: the seconds since it opened, negative before, and the

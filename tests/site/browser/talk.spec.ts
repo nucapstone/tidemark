@@ -50,9 +50,7 @@ if (!AVAILABLE) {
   )
 }
 
-test('sets the stage over its controls on a 390 px phone with no overflow', async ({
-  page
-}) => {
+test('sets the stage over its controls on a 390 px phone with no overflow', async ({ page }) => {
   await opened(page, PAGE, 390)
   await expect.poll(page.locator(TIMELINE).visible).toBe(true)
   await expect.poll(() => buttonName(page, '.tm-talk-play')).toBe('Play 0:00 / 9:59')

@@ -178,7 +178,7 @@ function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: num
     )
     if (cover) {
       // The count lands from slide 9 centered on 147, then moves left as its words arrive.
-      place(figure, 28 *(1 - run(now, inAt, 0.56, EASE.inOut)), 0)
+      place(figure, 28 * (1 - run(now, inAt, 0.56, EASE.inOut)), 0)
       for (const word of words) alpha(word, run(now, inAt, 0.56))
     }
     lines.forEach((line, i) => {

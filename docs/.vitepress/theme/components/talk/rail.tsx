@@ -33,7 +33,7 @@ interface Slice {
 const PER_SECOND = 20
 const SLICES = 260
 
-const across =(seconds: number): number => Number(svg.fixed((seconds / DURATION) * 1000, 1))
+const across = (seconds: number): number => Number(svg.fixed((seconds / DURATION) * 1000, 1))
 
 /** The middle of a speaker's track in the drawing, 24 units to a track. */
 const trackAt = (speaker: Speaker): number => 12 + 24 * SPEAKERS.indexOf(speaker)
@@ -156,12 +156,7 @@ function tracks(slices: readonly Slice[], time: number): VNode {
 }
 
 /** A clear button over a slide's stretch of its track, which plays that slide alone. */
-function segment(
-  each: Chapter,
-  k: number,
-  active: boolean,
-  press: ReturnType<typeof useScrub>['pressBlock']
-): VNode {
+function segment(each: Chapter, k: number, active: boolean, press: ReturnType<typeof useScrub>['pressBlock']): VNode {
   return (
     <button
       aria-current={active ? 'true' : undefined}
@@ -273,12 +268,7 @@ export const VoiceTracks = defineComponent({
           style={{ '--tm-level': ratio(Math.min(1, (heard ?? 0) * 5)) }}
         >
           {faces(CHAPTERS[shown.slide]!.speaker, playback.go)}
-          <div
-            aria-label='Three-speaker talk timeline'
-            class='tm-talk-tfield'
-            {...scrub.listeners}
-            role='group'
-          >
+          <div aria-label='Three-speaker talk timeline' class='tm-talk-tfield' {...scrub.listeners} role='group'>
             {tracks(slices.value, playback.time.value)}
             {playhead(playback)}
             {CHAPTERS.map((each, k) => segment(each, k, k === shown.slide, scrub.pressBlock))}

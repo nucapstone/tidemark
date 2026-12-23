@@ -63,13 +63,7 @@ function litOf(marks: readonly Mark[], [x0, y0]: Box): readonly Path2D[] {
  * Lays the veil's `color` over the `land`, then cuts the band along its `coast`
  * and each of the `lit` paths out of it.
  */
-function lay(
-  ink   : CanvasRenderingContext2D,
-  color : string,
-  land  : Path2D,
-  coast : Path2D,
-  lit   : readonly Path2D[]
-): void {
+function lay(ink: CanvasRenderingContext2D, color: string, land: Path2D, coast: Path2D, lit: readonly Path2D[]): void {
   ink.fillStyle = color
   ink.globalAlpha = VEIL.strength
   ink.fill(land, 'evenodd')
@@ -99,9 +93,7 @@ const ringsIn = (shore: string): [number, number][][] =>
 export function carriedWest(shore: string, west: number): string {
   const rings = ringsIn(shore)
   const edge = rings.reduce((low, ring) => ring.reduce((a, [x]) => Math.min(a, x), low), Infinity)
-  return rings
-    .map(ring => `M${ring.map(([x, y]) => `${x === edge ? west : x},${y}`).join('L')}Z`)
-    .join('')
+  return rings.map(ring => `M${ring.map(([x, y]) => `${x === edge ? west : x},${y}`).join('L')}Z`).join('')
 }
 
 /**
@@ -112,18 +104,18 @@ export function coastOf(shore: string): string {
   const rings = ringsIn(shore)
   const sides = ([0, 1] as const).flatMap(axis => {
     const [low, high] = rings.reduce(
-      (span, ring) =>
-        ring.reduce(([a, b], point) => [Math.min(a, point[axis]), Math.max(b, point[axis])], span),
+      (span, ring) => ring.reduce(([a, b], point) => [Math.min(a, point[axis]), Math.max(b, point[axis])], span),
       [Infinity, -Infinity]
     )
-    return [{ axis, at: low }, { axis, at: high }]
+    return [
+      { axis, at: low },
+      { axis, at: high }
+    ]
   })
   return rings
     .map(ring => {
       const next = (k: number) => ring[(k + 1) % ring.length]!
-      const cropped = ring.map((point, k) =>
-        sides.some(({ axis, at }) => point[axis] === at && next(k)[axis] === at)
-      )
+      const cropped = ring.map((point, k) => sides.some(({ axis, at }) => point[axis] === at && next(k)[axis] === at))
       const first = cropped.indexOf(true)
       if (first < 0) return `M${ring.join('L')}Z`
       let line = ''

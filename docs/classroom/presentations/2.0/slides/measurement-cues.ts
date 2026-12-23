@@ -45,8 +45,7 @@ export const recorded = (s: Scene): boolean => Math.abs(s.seconds() - spoken(s))
  * The seconds the slide's water has run: on the recorded talk, the talk's own
  * since the change into the slide ended.
  */
-export const running = (s: Scene): number =>
-  recorded(s) ? steps(s.seconds(), TALKED[0], PACE) : s.seconds()
+export const running = (s: Scene): number => (recorded(s) ? steps(s.seconds(), TALKED[0], PACE) : s.seconds())
 
 /**
  * Seconds since `beat` began, and before it begins, earlier than any motion,

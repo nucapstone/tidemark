@@ -63,10 +63,10 @@ function factChip(fact: FactChip, links: Links, when: string): VNode {
 
 /** The popover saying when and by whom a fact is said, with a button that plays from there. */
 function factPop(
-  chapter : Chapter,
-  fact    : FactChip,
-  said    : ReturnType<typeof momentOf>,
-  from    : (seconds: number) => void
+  chapter: Chapter,
+  fact: FactChip,
+  said: ReturnType<typeof momentOf>,
+  from: (seconds: number) => void
 ): VNode {
   const share = Math.max(0, Math.min(1, (said.at - chapter.at) / chapter.seconds))
   return (
@@ -117,13 +117,13 @@ const FLASH = 1.6
  * place in the slide, and a button that plays from there.
  */
 function factCard(
-  chapter : Chapter,
-  beat    : number,
-  fact    : FactChip,
-  links   : Links,
-  play    : { from: (seconds: number) => void, playing: boolean, time: number }
+  chapter: Chapter,
+  beat: number,
+  fact: FactChip,
+  links: Links,
+  play: { from: (seconds: number) => void; playing: boolean; time: number }
 ): VNode {
-  const said  = momentOf(chapter, beat, fact)
+  const said = momentOf(chapter, beat, fact)
   const heard = play.time >= said.at
   return (
     <div
@@ -148,11 +148,11 @@ function factCard(
 
 /** Keep the seek button beside the inline phrase controls, with focus on the whole line. */
 function timedLine(
-  line   : Beat['lines'][number],
-  links  : Links,
-  spoken : number,
-  seek   : (at: number) => void,
-  time   : number
+  line: Beat['lines'][number],
+  links: Links,
+  spoken: number,
+  seek: (at: number) => void,
+  time: number
 ): VNode {
   return (
     <span key={line.index}>
@@ -190,7 +190,7 @@ function followWords(caption: HTMLElement): void {
     caption.scrollTop = 0
     return
   }
-  const box  = caption.getBoundingClientRect()
+  const box = caption.getBoundingClientRect()
   const last = said.getBoundingClientRect()
   if (last.bottom > box.bottom || last.bottom <= box.top) caption.scrollTop += last.bottom - box.bottom
 }
@@ -242,17 +242,15 @@ export const BeatCaption = defineComponent({
   },
   setup(props) {
     const { selected } = props
-    const caption      = shallowRef<HTMLElement>()
-    const hovered      = shallowRef<FactChip>()
-    const follow       = (): void => {
+    const caption = shallowRef<HTMLElement>()
+    const hovered = shallowRef<FactChip>()
+    const follow = (): void => {
       if (caption.value) followWords(caption.value)
     }
     useResizeObserver(caption, follow)
-    watch(
-      () => props.beat.lines.reduce((heard, line) => heard + heardTo(line, props.time), 0),
-      follow,
-      { flush: 'post' }
-    )
+    watch(() => props.beat.lines.reduce((heard, line) => heard + heardTo(line, props.time), 0), follow, {
+      flush: 'post'
+    })
     return (): VNode => {
       const links: Links = {
         active: selected.value?.fact ?? hovered.value,
@@ -273,7 +271,9 @@ export const BeatCaption = defineComponent({
             <div class='tm-talk-voice-head'>
               <SpeakerDot decorative speaker={props.chapter.speaker} />
               <span class='tm-talk-speaker'>{PEOPLE[props.chapter.speaker].name}</span>
-              <span aria-hidden='true' class='tm-talk-voice-sep'>·</span>
+              <span aria-hidden='true' class='tm-talk-voice-sep'>
+                ·
+              </span>
               <span class='tm-talk-beatname'>{props.beat.name}</span>
             </div>
             <p class='tm-talk-caption' ref={caption}>

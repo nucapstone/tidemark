@@ -248,12 +248,12 @@ const ringsOf = (sc: Scene, marks: readonly Mark[], parent: Element): SVGCircleE
  * growing through the three multiples of `r` in `scales`, its stroke with it.
  */
 function ripple(
-  ring   : SVGElement,
-  at     : number,
-  r      : number,
-  peak   : number,
-  scales : readonly [number, number, number],
-  length : number
+  ring: SVGElement,
+  at: number,
+  r: number,
+  peak: number,
+  scales: readonly [number, number, number],
+  length: number
 ): void {
   const q = clamp(at / length)
   const opening = q < 0.5

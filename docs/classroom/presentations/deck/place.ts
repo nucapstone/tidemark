@@ -38,12 +38,7 @@ export function frameIn(host: HTMLElement): HTMLElement {
  * Draws `slide` on its own layer of `frame` under the corner's rings, `held`
  * on its first frame or else with its first beat complete.
  */
-export function placed(
-  folio: number | null,
-  frame: HTMLElement,
-  held: boolean,
-  slide: Slide
-): [HTMLElement, Scene] {
+export function placed(folio: number | null, frame: HTMLElement, held: boolean, slide: Slide): [HTMLElement, Scene] {
   const layer = Object.assign(document.createElement('div'), { className: 'tk-layer' })
   frame.insertBefore(layer, frame.querySelector('.tk-rings'))
   const scene = new Scene(layer, slide, { folio })

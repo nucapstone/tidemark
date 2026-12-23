@@ -211,11 +211,7 @@ export function controlRow(
 }
 
 /** Every slide by name, with the buttons a phone's row has no room for. */
-export function morePanel(
-  playback: Playback,
-  tools: VNode | null,
-  more: { id: string; open: Ref<boolean> }
-): VNode {
+export function morePanel(playback: Playback, tools: VNode | null, more: { id: string; open: Ref<boolean> }): VNode {
   const current = playback.shown.value.slide
   return (
     <div class='tm-talk-more' hidden={!more.open.value} id={more.id}>

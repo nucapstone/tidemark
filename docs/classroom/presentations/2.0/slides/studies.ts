@@ -58,10 +58,10 @@ export const TALK: {
   pace: readonly number[]
   said: Partial<Record<Moment, number>>
 } = {
-  beats : [0, 3.57, 13.5, 22.765, 28.36],
-  held  : 1.8,
-  pace  : [0, 3.59, 13.5, 22.83, 28.36, 33.75],
-  said  : { gap: 32.24, none: 28.515 }
+  beats: [0, 3.57, 13.5, 22.765, 28.36],
+  held: 1.8,
+  pace: [0, 3.59, 13.5, 22.83, 28.36, 33.75],
+  said: { gap: 32.24, none: 28.515 }
 }
 /**
  * How long each turn of the globe takes on the recorded talk.
