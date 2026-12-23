@@ -252,8 +252,8 @@ export function plan(sc: Scene, pencil: Pencil): { page: SVGGElement; paint: (no
   pencil.fit(() => caret2.shape(SHAPE.caret(second.info.bx - 4, baseline(3) + 4)))
   const third = struck(sc, pencil, page, 5, '3', '', 'Include the gauges far up the Kennebec', true)
   const notes = margin(pencil, page, [
-    { at: SAID.either + 0.35, from: () => first.info.end, line: 0, words: 'not needed' },
-    { at: SAID.datums - 0.1, from: () => PLAN.left + widthOf(truth.text), line: 2, words: 'datums fixed' },
+    { at: SAID.either + 0.32, from: () => first.info.end, line: 0, words: 'not needed' },
+    { at: SAID.datums - 0.13, from: () => PLAN.left + widthOf(truth.text), line: 2, words: 'datums fixed' },
     { at: SAID.km - 0.1, from: () => second.info.bx + widthOf(portland.text), line: 4, words: 'about 1 km away' },
     { at: SAID.kenn - 0.1, from: () => third.info.end, line: 5, words: 'left out' }
   ])
@@ -264,7 +264,7 @@ export function plan(sc: Scene, pencil: Pencil): { page: SVGGElement; paint: (no
     ;[first, second, third].forEach((one, index) => rise(one.group, run(now, 0.9 + index * 0.26, 0.8, EASE.spring), 10))
     first.run(now, SAID.either)
     caret.run(now, SAID.pub - 0.38, 0.22)
-    ours.run(now, SAID.pub - 0.1)
+    ours.run(now, SAID.pub - 0.12)
     plus[0].run(now, SAID.noaa - 0.52, 0.14)
     plus[1].run(now, SAID.noaa - 0.36, 0.14)
     truth.run(now, SAID.noaa - 0.16)
