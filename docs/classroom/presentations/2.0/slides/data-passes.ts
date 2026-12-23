@@ -35,6 +35,16 @@ export function flownOn(ch: site.Plated, number: number): (share: number) => Poi
 }
 
 /**
+ * A pass's two half swaths on the plate, each as its four corners, so its edges
+ * run straight as the talk's video draws them.
+ */
+export const halvesOn = (ch: site.Plated, number: number): Point[][] =>
+  site.SWATH_OF.get(number)!.map(outline => {
+    const half = outline.length / 2
+    return [outline[0]!, outline[half - 1]!, outline[half]!, outline.at(-1)!].map(ch.degrees)
+  })
+
+/**
  * Clips a pass's swaths to the share of its track already flown, through a rect
  * laid along the track whose far edge follows the craft.
  */
@@ -64,8 +74,8 @@ export function passesOf(sc: Scene, ch: site.Plated, from: number, to: number) {
   const passes = NUMBERS.map(number => {
     const id = sc.id(`grow${number}`)
     const group = sc.g({ 'clip-path': `url(#${id})`, opacity: '0' }, ch.world)
-    for (const outline of site.SWATH_OF.get(number)!)
-      sc.el('path', { class: 'tk-dt-swath', d: polygon(outline.map(ch.degrees)) }, group)
+    for (const corners of halvesOn(ch, number))
+      sc.el('path', { class: 'tk-dt-swath', d: polygon(corners) }, group)
     return { group, grow: growth(ch, id, number), number, start: from + ((to - from) * (number - 1)) / CYCLE.passes }
   })
   return {
