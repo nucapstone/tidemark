@@ -8,6 +8,7 @@ import { localTime } from '../../../../../docs/.vitepress/theme/components/talk/
 import { SLIDES } from '../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { GAPS } from '../../../../../docs/classroom/presentations/2.0/transitions/transitions.ts'
 import * as loop from '../../../../../docs/classroom/presentations/beats/loop.ts'
+import { Corner } from '../../../../../docs/classroom/presentations/corner/corner.ts'
 import { broken, framed, staging, test } from '../../../common/presentations/stage.ts'
 
 /**
@@ -90,6 +91,21 @@ describe('the recorded figures', () => {
 })
 
 describe('the recorded cues', () => {
+  test('sets the speaker’s corner under the closing’s water, and puts it back on a seek away', () => {
+    const { host, seek } = player()
+    const corner = new Corner(host, true)
+    onTestFinished(() => {
+      corner.dispose()
+    })
+    const rings = host.querySelector<HTMLCanvasElement>('.tk-rings')!
+    seek(RECORDING.duration - 1)
+    expect(corner.svg.nextElementSibling!.hasAttribute('data-water')).toBe(true)
+    expect(rings.style.visibility).toBe('hidden')
+    seek(RECORDING.slides.at(-1)![0]! + 1)
+    expect(corner.svg.parentElement).toBe(host)
+    expect(rings.style.visibility).toBe('')
+  })
+
   test('draws the opening cue while playing slide 1 and clears it once past its duration', () => {
     staging()
     const host = framed()

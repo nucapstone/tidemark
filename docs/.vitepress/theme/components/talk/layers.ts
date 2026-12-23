@@ -1,4 +1,5 @@
 import type { Drawing } from '../../../../classroom/presentations/2.0/cues/clock.ts'
+import { CLOSING_CUE } from '../../../../classroom/presentations/2.0/cues/closing.ts'
 import { OPENING_CUE } from '../../../../classroom/presentations/2.0/cues/opening.ts'
 import { SLIDES } from '../../../../classroom/presentations/2.0/talk/slides.ts'
 import { GAPS } from '../../../../classroom/presentations/2.0/transitions/transitions.ts'
@@ -50,6 +51,30 @@ export function firstBeatAt(index: number): number {
   if (DRAWN_UNDER_TRANSITION.has(index)) return start
   const lead = GAPS[index - 1]?.duration ?? OPENING_CUE.reveal
   return Math.max(RECORDING.voices?.[index]?.[0] ?? start, start + lead / 1000)
+}
+
+/**
+ * The closing drawn over `current`, with the speaker's portrait and stamp set
+ * under its water, so the wave runs over them, and the voice rings hidden.
+ * Disposing it puts both back.
+ */
+export function closingOver(host: HTMLElement, current: Layer): Drawing {
+  const drawing = CLOSING_CUE.draw(current.scene.svg)
+  const corner = host.querySelector<SVGSVGElement>('.tk-corner')
+  if (!corner) return drawing
+  const rings = host.querySelector<HTMLCanvasElement>('.tk-rings')
+  const next = corner.nextSibling
+  current.scene.svg.querySelector('[data-water]')!.before(corner)
+  if (rings) rings.style.visibility = 'hidden'
+  return {
+    dispose() {
+      // A corner disposed of first stays gone.
+      if (corner.parentNode) host.insertBefore(corner, next?.parentNode === host ? next : null)
+      if (rings) rings.style.visibility = ''
+      drawing.dispose()
+    },
+    frame: drawing.frame
+  }
 }
 
 /**
