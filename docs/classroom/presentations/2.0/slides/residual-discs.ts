@@ -4,7 +4,8 @@
  * between it and the last datum.
  */
 import type { Scene } from '../../beats/scene.ts'
-import { drawn, fx, popped, rise, show } from './motion.ts'
+import { lift as sprungUp, sprung } from './eased.ts'
+import { drawn, fx, popped, show } from './motion.ts'
 import { pen, row } from './residual-ink.ts'
 import { glide, LENS } from './residual-lens.ts'
 import { RECORDING, SAID } from './residual-said.ts'
@@ -40,7 +41,7 @@ function disc(y: number, wave = 0, rx: number = DISC.rx, ry: number = DISC.ry): 
 /**
  * How far the first levels have given way to the gauge's water at `now`.
  */
-export const gone = (now: number): number => run(now, SAID.gauges - 0.9, 0.5)
+export const gone = (now: number): number => run(now, SAID.gauges - 0.9, 0.5, glide)
 
 /**
  * How far the discs have scrolled up at `now`, over the same span as the
@@ -76,24 +77,25 @@ export function surface(sc: Scene) {
 
 /**
  * The discs at `now`, each coming down from the one above, the pool rising
- * under them, and the gap drawn between the last datum and the water.
+ * under them, and the gap drawn between the last datum and the water. The
+ * second datum's name comes up 0.35 s after its stop, the others 0.1 s before.
  */
 export function paintSurface(part: ReturnType<typeof surface>, now: number, lift: number): void {
   const away = gone(now)
   part.surf.setAttribute('transform', `translate(0 ${fx(-sunk(now))})`)
-  show(part.surf, 1 - run(now, BEAT5 - 1.1, 0.6))
+  show(part.surf, 1 - run(now, BEAT5 - 1.1, 0.6, glide))
   part.levels.forEach(({ group, name }, k) => {
     const came = run(now, STOPS[k]! - 0.4, 0.9, EASE.out)
-    const base = came * (1 - (k < 4 ? 0.55 * run(now, STOPS[k + 1]! - 0.3, 0.4) : 0))
+    const base = came * (1 - (k < 4 ? 0.55 * run(now, STOPS[k + 1]! - 0.3, 0.4, glide) : 0))
     const target = k < 3 ? 0 : k === 3 ? 0.4 : base
     group.setAttribute('opacity', (base + (target - base) * away).toFixed(2))
     group.setAttribute('transform', `translate(0 ${fx(((k ? row(k - 1) : lift) - row(k)) * (1 - came))})`)
-    rise(name, run(now, STOPS[k]! + 0.35, 0.5), 8)
+    sprungUp(name, now, STOPS[k]! + (k === 1 ? 0.35 : -0.1), 8)
   })
-  popped(part.bench, run(now, STOPS[4] + 0.2, 0.5, EASE.spring), 0.2, LENS.cx + DISC.rx, row(4))
+  popped(part.bench, sprung(now, STOPS[4] + 0.2, 0.3, 0.52), 0.2, LENS.cx + DISC.rx, row(4))
   const filled = run(now, SAID.gauges - 0.35, 0.9)
   part.pool.setAttribute('opacity', filled.toFixed(2))
   part.pool.setAttribute('transform', `translate(0 ${fx(90 * (1 - filled))})`)
-  drawn(part.gapLine, run(now, SAID.residual - 0.2, 0.5))
-  popped(part.bead, run(now, SAID.residual + 0.2, 0.5, EASE.spring), 0.2, LENS.cx, (row(4) + WATER) / 2)
+  drawn(part.gapLine, run(now, SAID.residual - 0.2, 0.5, glide))
+  popped(part.bead, sprung(now, SAID.residual + 0.2, 0.3, 0.52), 0.2, LENS.cx, (row(4) + WATER) / 2)
 }

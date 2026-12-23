@@ -82,7 +82,7 @@ const circles = (points: readonly (readonly [number, number])[], r: number): str
 
 /**
  * The pass's samples by cross-track line, each as the three classes' points:
- * beyond the ring (two of every three left out), within it but on or near the
+ * beyond the ring (the third of every three kept), within it but on or near the
  * shore, and kept.
  */
 function lines(): readonly (readonly (readonly [number, number])[][])[] {
@@ -92,7 +92,7 @@ function lines(): readonly (readonly (readonly [number, number])[][])[] {
   const by = new Map<number, [number, number][][]>()
   for (const sample of NARRATED.samples) {
     const at = sample.distance > RING * 1000 ? 0 : kept.has(sample) ? 2 : 1
-    if (at === 0 && far++ % 3) continue
+    if (at === 0 && far++ % 3 !== 2) continue
     if (!by.has(sample.line)) by.set(sample.line, [[], [], []])
     by.get(sample.line)![at]!.push([sample.east * u, -sample.north * u])
   }

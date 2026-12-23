@@ -17,7 +17,7 @@ export const SAID = {
   land: 27.96,
   mean: 14.79,
   median: 8.98,
-  north: 23.47,
+  north: 23.07,
   offset: 39.06,
   residual: 35.16,
   residuals: 39.98,

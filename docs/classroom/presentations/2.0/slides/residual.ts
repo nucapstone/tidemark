@@ -8,7 +8,7 @@
 import type { Slide } from '../../beats/scene.ts'
 import { heading } from '../../stage/type.ts'
 import { chain } from './residual-chain.ts'
-import { CARD, row } from './residual-ink.ts'
+import { CARD, row, unfold } from './residual-ink.ts'
 import { glide, lens } from './residual-lens.ts'
 import { record } from './residual-record.ts'
 import { RECORDED, RECORDING, SAID } from './residual-said.ts'
@@ -62,10 +62,7 @@ export const RESIDUAL: Slide = {
       const lap = run(now, SAID.ellipsoid - 1.3, 1, EASE.inOut) + run(now, last - 0.9, 1, EASE.inOut)
       const flash = run(now, SAID.stray - 0.86, 0.4) * (1 - run(now, SAID.stray + 0.44, 0.35))
       const kept = 1 - 0.55 * run(now, SAID.median - 0.7, 1.4, glide)
-      const opened = run(now, SAID.median - 1.1, 1)
-      const wide = 0.04 + 0.96 * opened
-      card.setAttribute('opacity', fx(opened))
-      card.setAttribute('transform', `translate(${fx(CARD.left * (1 - wide))} 0) scale(${wide.toFixed(4)} 1)`)
+      unfold(card, SAID.median - 1.1, now)
       ball.paint(now, { kept, lift: LIFT, shore: flash, tilt })
       tape.setAttribute('transform', `translate(0 ${fx(-CARD.height * lap)})`)
       hist.paint(now)

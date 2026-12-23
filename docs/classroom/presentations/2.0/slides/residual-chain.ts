@@ -7,9 +7,10 @@
 import { clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { drawn, fx, popped, rise, scaled, show } from './motion.ts'
+import { lift as sprungUp, quadOut, sprung } from './eased.ts'
+import { drawn, fx, popped, scaled, show } from './motion.ts'
 import * as under from './residual-discs.ts'
-import { CARD, HEAD, LEFT, fade, pen, row } from './residual-ink.ts'
+import { CARD, HEAD, LEFT, pen, row } from './residual-ink.ts'
 import { glide, LENS } from './residual-lens.ts'
 import { SAID } from './residual-said.ts'
 import { EASE, run } from './timeline.ts'
@@ -119,17 +120,16 @@ function ledger(sc: Scene, tape: Element) {
 function paintLedger(part: ReturnType<typeof ledger>, now: number): void {
   const away = under.gone(now)
   const { STOPS } = under
-  show(part.stair, 1 - run(now, LEAVE, 0.6) - (now < STOPS[0] - 1.3 ? 1 : 0))
-  rise(part.title, run(now, STOPS[0] - 0.92, 0.5), 8)
+  show(part.stair, 1 - run(now, LEAVE, 0.45, quadOut) - (now < STOPS[0] - 1.3 ? 1 : 0))
+  sprungUp(part.title, now, STOPS[0] - 0.9, 8)
   part.rows.forEach(({ group }, k) => {
     if (k < 5) {
       const told = now >= STOPS[k]! - 0.3
       group.setAttribute('opacity', (told ? (k < 3 ? 1 - away : k === 3 ? 1 - 0.6 * away : 1) : 0).toFixed(2))
-      part.strokes[k]!.forEach((stroke, j) => drawn(stroke, run(now, STOPS[k]! - 0.3 + 0.12 * j, 0.65)))
+      part.strokes[k]!.forEach((stroke, j) => drawn(stroke, run(now, STOPS[k]! - 0.3 + 0.12 * j, 0.65, glide)))
       const sign = part.signs[k]
-      if (sign) popped(sign, run(now, STOPS[k]! - 0.3, 0.5, EASE.spring), 0.4, SIGN, row(k))
-    } else if (k === 5) fade(group, run(now, SAID.gauges - 0.2, 0.5), 10)
-    else rise(group, run(now, SAID.residual - 0.1, 0.5), 10)
+      if (sign) popped(sign, sprung(now, STOPS[k]! - 0.3, 0.3, 0.52), 0.4, SIGN, row(k))
+    } else sprungUp(group, now, k === 5 ? SAID.gauges - 0.2 : SAID.residual - 0.1, 10)
   })
   part.rolls.setAttribute('transform', `translate(0 ${fx(-scrolled(now))})`)
   show(part.ghost, run(now, STOPS[1] - 0.25, 0.2))
@@ -140,10 +140,10 @@ function paintLedger(part: ReturnType<typeof ledger>, now: number): void {
     'transform',
     `translate(0 ${fx(bounce > 0 && bounce < 1 ? -6 * Math.abs(Math.sin(2 * Math.PI * bounce)) : 0)})`
   )
-  popped(part.mark, run(now, STOPS[4] + 0.2, 0.5, EASE.spring), 0.2, GLYPH.width - 22, 0)
-  drawn(part.wave, run(now, SAID.gauges - 0.35, 0.7))
+  popped(part.mark, sprung(now, STOPS[4] + 0.2, 0.3, 0.52), 0.2, GLYPH.width - 22, 0)
+  drawn(part.wave, run(now, SAID.gauges - 0.35, 0.7, glide))
   scaled(part.wet, 1, run(now, SAID.gauges + 0.1, 0.5, EASE.out), 0, 0)
-  drawn(part.gap, run(now, SAID.residual - 0.2, 0.5))
+  drawn(part.gap, run(now, SAID.residual - 0.2, 0.5, glide))
 }
 
 /**
@@ -167,13 +167,13 @@ function carrier(sc: Scene, surf: Element, tape: Element) {
 function hop(now: number, from: readonly [number, number]): { seen: number; x: number; y: number; a: number } {
   const { STOPS } = under
   let [x, y] = from
-  let seen = clamp((now - (STOPS[0] - 1.45)) / 0.3)
-  const a = run(now, STOPS[0] - 0.5, 0.7, EASE.inOut)
+  let seen = clamp((now - (STOPS[0] - 1.3)) / 0.3)
+  const a = run(now, STOPS[0] - 0.5, 0.7, glide)
   if (a > 0) {
     x += (MIDDLE - x) * a
     y += (row(0) - 25 + CARD.height - y) * a
     for (let i = 1; i < 5; i++) {
-      const q = run(now, STOPS[i]!, 0.6, EASE.inOut)
+      const q = run(now, STOPS[i]!, 0.6, glide)
       y += (row(i) - row(i - 1) + (i === 1 ? 6 : 0)) * q - 34 * Math.sin(Math.PI * q)
     }
   }
@@ -193,8 +193,8 @@ function paintCarrier(
   top: number
 ): void {
   const { BEAT5, STOPS, WATER } = under
-  const down = run(now, STOPS[0] - 1, 0.8, glide)
-  const out = 1 - run(now, BEAT5 - 1.1, 0.6, EASE.inOut)
+  const down = run(now, STOPS[0] - 0.9, 0.7, glide)
+  const out = 1 - run(now, BEAT5 - 1.1, 0.6, glide)
   const foot = row(4) + 34 + (WATER + 30 - row(4) - 34) * run(now, SAID.gauges - 0.35, 0.8, glide) - under.sunk(now)
   part.plumb.setAttribute('d', down > 0 && out > 0 ? `M${LENS.cx} ${fx(top)}V${fx(top + (foot - top) * down)}` : '')
   part.plumb.setAttribute('opacity', out.toFixed(2))
