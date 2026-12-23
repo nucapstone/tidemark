@@ -1,7 +1,7 @@
 /**
  * The camera tracks the coast from slide 6 to Bar Harbor, where slide 7 opens.
  */
-import { type Point, clamp, lerp, node } from '@tidemark/kit/drawing'
+import { clamp, lerp, node } from '@tidemark/kit/drawing'
 
 import { ACTIVE } from '../../stage/gauges.ts'
 import * as svg from '../../stage/svg.ts'
@@ -24,21 +24,47 @@ const LOOKS = [
   [0.392, 573, 496],
   [0.695, 756, 489]
 ] as const
+/**
+ * The time on the camera's clock at each time into the change, both in
+ * milliseconds, read off the talk's video. The rings and fades run on the
+ * change's own time.
+ */
+const PACE = [
+  [0, 0],
+  [200, 128],
+  [300, 254],
+  [400, 374],
+  [500, 489],
+  [600, 600],
+  [700, 707],
+  [800, 818],
+  [900, 922],
+  [1000, 1016],
+  [1050, 1069],
+  [1100, 1138],
+  [1170, 1241],
+  [1200, 1267],
+  [1300, 1352],
+  [1400, 1440],
+  [1600, 1618],
+  [1800, 1817],
+  [2200, 2217]
+] as const
 const STEPS = [136, 406, 646, 882, 1126, 1626]
 
 /**
- * The point the camera looks at `u` of its way through `LOOKS` to `end`.
+ * The values `knots` give at `at`, each linear between the two knots around it,
+ * where every knot is its position followed by its values.
  */
-function look(end: Point, u: number): Point {
-  const looks = [...LOOKS, [1, ...end] as const]
+function along(at: number, knots: readonly (readonly [number, ...number[]])[]): number[] {
   const i = Math.max(
     1,
-    looks.findIndex(([at]) => at >= u)
+    knots.findIndex(([position]) => position >= at)
   )
-  const [from, x0, y0] = looks[i - 1]!
-  const [to, x1, y1] = looks[i]!
-  const f = (u - from) / (to - from)
-  return [lerp(x0, x1, f), lerp(y0, y1, f)]
+  const [from, ...starts] = knots[i - 1]!
+  const [to, ...stops] = knots[i]!
+  const f = (at - from) / (to - from)
+  return starts.map((start, k) => lerp(start, stops[k]!, f))
 }
 
 /**
@@ -65,11 +91,11 @@ export function trail({ from, layer, outgoing }: Reading): frame.Moment {
     from.querySelector<SVGTextElement>('text.tk-end.tk-halo')!
   ].map(part => ({ copy: copyOf(part, from, layer), part }))
   return (ms, next, last) => {
-    const u = rest(clamp((ms - 44) / 1956))
+    const u = rest(clamp((along(ms, PACE)[0]! - 44) / 1956))
     const zoom = 7 ** (u ** 1.6)
-    const [x, y] = look([cx, cy], u)
-    const dx = lerp(x, LENS.cx, u) - x * zoom
-    const dy = lerp(y, LENS.cy, u) - y * zoom
+    const [x, y] = along(u, [...LOOKS, [1, cx, cy]])
+    const dx = lerp(x!, LENS.cx, u) - x! * zoom
+    const dy = lerp(y!, LENS.cy, u) - y! * zoom
     const lands = ms >= END
     const placed = `translate(${fx(dx + cx * zoom)} ${fx(dy + cy * zoom)}) scale(${(zoom / 7).toFixed(4)})`
     next

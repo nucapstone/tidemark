@@ -22,6 +22,6 @@ export const SAID = {
   spread: 42.38,
   stray: 11.52,
   thats: 29.85,
-  thousands: 1.14,
+  thousands: 1.124,
   within: 4.14
 } as const
