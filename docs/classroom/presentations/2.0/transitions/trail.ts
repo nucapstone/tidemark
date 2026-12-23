@@ -17,8 +17,8 @@ import * as marks from './trail-marks.ts'
  */
 const END = 2200
 /**
- * How many milliseconds, one frame, the picture runs behind the take, as it
- * does in the talk's video.
+ * How many milliseconds, one frame at 60 a second, the picture runs behind the
+ * take.
  */
 const LATE = 1000 / 60
 
@@ -55,7 +55,7 @@ export function trail(reading: Reading): frame.Moment {
     const opened = marks.smooth((at - 700) / 1200)
     const corner: Point = [bx - size * LENS.cx, by - size * LENS.cy]
     next.style.background = lands ? '' : 'transparent'
-    // Chrome keeps a `will-change` layer's first raster and stretches it, the soft coast of the video
+    // Chrome keeps a `will-change` layer's first raster and stretches it, which softens the coast
     next.style.willChange = lands ? '' : 'transform, opacity'
     next.style.transformOrigin = lands ? '' : '0 0'
     // The layer is unseen until its circle opens, so its first raster is at full size

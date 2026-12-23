@@ -17,15 +17,15 @@ interface Cue {
 }
 
 /**
- * The frames, at 60 a second, by which the talk’s video starts each change
- * after the recording reaches the incoming slide, in the order of `TURNS`. A
- * fraction of a frame covers a slide that starts between two of the video's.
+ * The frames, at 60 a second, that each change is held back after the
+ * recording reaches the incoming slide, in the order of `TURNS`. A fraction of
+ * a frame covers a slide that starts between two frames.
  */
 export const HELD_FRAMES = [0, 0, 0, 0, 0, 0, 1, 1.4, 2, 2, 2, 0]
 
 /**
- * Milliseconds into the change into `slide` as the video draws it, `ms` after
- * the recording reaches the slide.
+ * Milliseconds into the change into `slide`, its held frames taken off, `ms`
+ * after the recording reaches the slide.
  */
 function changeAt(ms: number, slide: number): number {
   return ms - ((HELD_FRAMES[slide - 1] ?? 0) * 1000) / 60

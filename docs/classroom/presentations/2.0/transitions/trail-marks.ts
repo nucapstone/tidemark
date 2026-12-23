@@ -150,9 +150,9 @@ export function rings(
 }
 
 /**
- * The grain over both slides and the page-colored sheet that fades slide 6, as
- * the talk's video draws them through the take. The painter it returns lays
- * both beside `last`, with `left` of slide 6 showing through the sheet.
+ * The grain over both slides and the page-colored sheet that fades slide 6
+ * through the take. The painter it returns lays both beside `last`, with
+ * `left` of slide 6 showing through the sheet.
  */
 export function washes(): (left: number, last: HTMLElement) => void {
   const id = svg.uid('grain')

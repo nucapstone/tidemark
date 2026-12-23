@@ -1,7 +1,7 @@
-/** Samples per second the recording is decoded at, as the talk's video read it. */
+/** Samples per second the recording is decoded at. */
 export const DECODED_RATE = 48_000
 
-/** Measured steps per second, one for each frame of the talk's video. */
+/** Measured steps per second, one for each frame at 60 a second. */
 export const STEPS = 60
 
 /** The samples from one step to the next. */

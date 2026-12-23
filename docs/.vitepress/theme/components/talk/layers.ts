@@ -11,7 +11,7 @@ import { CHAPTERS, localTime } from './stops.ts'
 
 /**
  * The indexes of the slides whose first beat runs from the start of their
- * chapter, under the transition into them, as the video plays slide 7.
+ * chapter, under the transition into them, which only slide 7 does.
  */
 const DRAWN_UNDER_TRANSITION: ReadonlySet<number> = new Set([6])
 

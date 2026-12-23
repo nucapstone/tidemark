@@ -36,7 +36,7 @@ export function flownOn(ch: site.Plated, number: number): (share: number) => Poi
 
 /**
  * A pass's two half swaths on the plate, each as its four corners, so its edges
- * run straight as the talk's video draws them.
+ * run straight from one corner to the next.
  */
 export const halvesOn = (ch: site.Plated, number: number): Point[][] =>
   site.SWATH_OF.get(number)!.map(outline => {

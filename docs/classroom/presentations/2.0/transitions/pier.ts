@@ -43,7 +43,7 @@ const MID = G.piles[1]
  */
 const NOTES = { datum: 978, left: 1128, right: 1278, sensor: 1576, swell: 1895, tone: 137 }
 /**
- * How far slide 2 sinks, in the stage's units: 50 of the video's 1080 lines.
+ * How far slide 2 sinks, in the stage's units: 50 lines of a picture 1080 tall.
  */
 const SINK = 50 / 1.2
 
