@@ -35,6 +35,14 @@ export const COLUMN = { band: 482, flag: 608, figure: 382, name: 248, unit: 458 
  * The locator's tile and the row of cards along the foot.
  */
 export const LOCATOR = { height: 140, width: 280, x: 1240, y: 230 } as const
+
+/**
+ * The corners the locator's coast is fitted to.
+ */
+export const LOCATOR_VIEW = [
+  { latitude: 44.25, longitude: -69.272 },
+  { latitude: 44.406, longitude: -67.116 }
+] as const
 export const CARDS = { gap: 18, height: 44, margin: 4, top: 678, width: 156 } as const
 
 /**
