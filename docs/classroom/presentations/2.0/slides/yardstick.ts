@@ -40,7 +40,7 @@ export const YARDSTICK: Slide = {
     const claimed = claims(sc)
     sc.tick(s => {
       const now = read(s)
-      const view = viewAt(now)
+      const view = viewAt(s.beat, s.now, now)
       shore.paint(now)
       first.paint(now)
       axis.paint(now, view)

@@ -4,7 +4,7 @@ import { describe, expect, onTestFinished } from 'vitest'
 import recording from '../../../../../../docs/.vitepress/lib/shared/talk/recording.json' with { type: 'json' }
 import { ANCHORS, DOTS } from '../../../../../../docs/classroom/presentations/2.0/slides/yardstick-data.ts'
 import { LEAVES } from '../../../../../../docs/classroom/presentations/2.0/slides/yardstick-dots.ts'
-import { RECORDING } from '../../../../../../docs/classroom/presentations/2.0/slides/yardstick-said.ts'
+import { RECORDING, SAID, slideAt } from '../../../../../../docs/classroom/presentations/2.0/slides/yardstick-said.ts'
 import { YARDSTICK } from '../../../../../../docs/classroom/presentations/2.0/slides/yardstick.ts'
 import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
@@ -115,6 +115,41 @@ describe('slide 8 against the recording', () => {
     expect(ends.map(second => second.toFixed(2))).toStrictEqual(spoken)
   })
 
+  test.for([
+    { beat: 2, frame: 36_010, moved: 36.01, now: 36.01, where: 'a recording playing into it' },
+    { beat: 2, frame: 5_000_000, moved: SAID.those, now: 36.01, where: 'a beat on its own clock' },
+    { beat: 2, frame: 36_040, moved: SAID.those, now: 36.04, where: 'the third beat held at its end' },
+    { beat: 3, frame: 36_040, moved: 36.04, now: 36.04, where: 'the recording opening the fourth beat' },
+    { beat: 3, frame: 5_000_000, moved: SAID.those, now: 36.04, where: 'the fourth beat opening on its own clock' },
+    { beat: 3, frame: 36_050, moved: 36.05, now: 36.05, where: 'the fourth beat' }
+  ])('has slid the reading as far as second $moved for $where', ({ beat, frame, moved, now }) => {
+    expect(slideAt(beat, frame, now)).toBe(moved)
+  })
+
+  test.for([
+    { at: 27.1, drawn: false },
+    { at: 27.2, drawn: true }
+  ])('has the first spread bar showing $drawn at second $at', ({ at, drawn }) => {
+    staging()
+    const bar = seeked(at).svg.querySelector('rect.tk-ys-fill + .tk-ys-halo')!.previousElementSibling!
+
+    expect(Number(bar.getAttribute('opacity')) > 0).toBe(drawn)
+  })
+})
+
+describe('slide 8 drawn at the recording’s seconds', () => {
+  test('stands the ripples open and the satellite on an arc about the corner before their words', () => {
+    staging()
+    const { svg } = seeked(SAID.misplaced - 0.3)
+    const craft = svg.querySelector('.tk-ys-wing')!.parentElement!.parentElement!
+    const rings = [...svg.querySelectorAll('ellipse.tk-ys-water')]
+
+    expect([craft.getAttribute('transform'), rings.map(ring => ring.getAttribute('opacity'))]).toStrictEqual([
+      'translate(-300.0 -70.0) rotate(-14.0)',
+      ['0.9', '0.9', '0.9', '0.9', '0.9']
+    ])
+  })
+
   test('sends the first anchor’s passes out in the order its seeded draw gives', () => {
     const own = [...DOTS.keys()].filter(k => DOTS[k]!.anchor === ANCHORS[0])
     const first = own.toSorted((a, b) => LEAVES[a]! - LEAVES[b]!).slice(0, 6)
@@ -131,5 +166,12 @@ describe('slide 8 against the recording', () => {
     const lines = [...seeked(at).svg.querySelectorAll('path.tk-ys-ink[pathLength="1"]')].slice(0, 2)
 
     expect(lines.map(line => Number(line.getAttribute('opacity')) > 0)).toStrictEqual(drawn)
+  })
+
+  test('draws the first coast name’s fade-in at two decimals of opacity', () => {
+    staging()
+    const name = seeked(SAID.anchors + 0.23).svg.querySelector('.tk-ys-place')!
+
+    expect(name.getAttribute('opacity')).toBe('0.25')
   })
 })
