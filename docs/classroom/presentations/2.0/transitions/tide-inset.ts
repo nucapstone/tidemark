@@ -74,9 +74,15 @@ function missed(parent: Element): SVGGElement {
 
 /**
  * The zoom that carries slide 9's shore onto the inset's, fitted on where each
- * draws the casebook's gauges, as a transform for each share of the way.
+ * draws the casebook's gauges, as transforms for each share of the way: the
+ * shore's, and the one the inset's frame is held by. The shore's middle
+ * travels a straight line while its size changes geometrically.
+ *
+ * Args:
+ *   there : Where the inset draws each gauge.
+ *   start : The middle of slide 9's shore.
  */
-function zoomed(there: (readonly [number, number])[]): (f: number) => string {
+function zoomed(there: (readonly [number, number])[], start: readonly [number, number]) {
   const { at } = framed()
   const here = PLACES.map(at)
   const middle = (points: typeof there | typeof here): [number, number] => [
@@ -87,10 +93,14 @@ function zoomed(there: (readonly [number, number])[]): (f: number) => string {
   const spread = (points: typeof there | typeof here, [x, y]: [number, number]): number =>
     sum(points, point => Math.hypot(point[0] - x, point[1] - y))
   const scale = spread(there, b) / spread(here, a)
-  const [x, y] = [(b[0] - scale * a[0]) / (1 - scale), (b[1] - scale * a[1]) / (1 - scale)]
-  return f => {
-    const k = scale ** f
-    return `translate(${fx(x * (1 - k))} ${fx(y * (1 - k))}) scale(${k.toFixed(4)})`
+  const end = [b[0] + scale * (start[0] - a[0]), b[1] + scale * (start[1] - a[1])] as const
+  const carried = (f: number, k: number, [x, y]: readonly [number, number]): string => {
+    const [across, down] = [lerp(start[0], end[0], f) - k * x, lerp(start[1], end[1], f) - k * y]
+    return `translate(${fx(across)} ${fx(down)}) scale(${k.toFixed(4)})`
+  }
+  return {
+    held: (f: number): string => carried(f, scale ** (f - 1), end),
+    shore: (f: number): string => carried(f, scale ** f, start)
   }
 }
 
@@ -239,16 +249,17 @@ export function locator(parts: Reading): (ms: number) => void {
   const marks = marksOf(parts, cover, pins)
   const arrived = [...to.querySelectorAll('[data-cover]')]
   const own = to.querySelector('rect.tk-card')!.parentElement
-  const zoom = zoomed(pins)
+  const { cx, cy } = frame.bounds(shore, parts.outgoing)
+  const zoom = zoomed(pins, [cx, cy])
   return ms => {
     const f = frame.move(ms, 300, 2150)
     away(shore)
     for (const part of arrived) away(part, ms < 2250)
     /* By opacity, since the veil's copy of the plate is cut by the clips the slide's own inset holds. */
     away(own, false, ms < 2250 ? 0 : 1)
-    map.setAttribute('transform', zoom(f))
-    /* One share behind the shore, the frame lands on the inset as the shore does. */
-    const held = zoom(f - 1)
+    map.setAttribute('transform', zoom.shore(f))
+    /* Held one size up and about where the shore ends, the frame lands on the inset as the shore does. */
+    const held = zoom.held(f)
     for (const part of [clip, card, inset]) part.setAttribute('transform', held)
     const shut = frame.move(ms, 300, 1700)
     const [cut0, cut1] = [lerp(-200, waiting.x, shut), lerp(-400, waiting.y, shut)]
