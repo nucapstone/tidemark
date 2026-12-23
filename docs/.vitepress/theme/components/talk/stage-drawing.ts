@@ -20,7 +20,7 @@ interface Cue {
  * The frames, at 60 a second, by which the talk’s video starts each change
  * after the recording reaches the incoming slide, in the order of `GAPS`.
  */
-const HELD_FRAMES = [1, 1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 0]
+export const HELD_FRAMES = [1, 1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 0]
 
 /**
  * Milliseconds into the change into `slide` as the video draws it, `ms` after
