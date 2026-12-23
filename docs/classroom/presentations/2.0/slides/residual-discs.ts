@@ -13,10 +13,10 @@ import { EASE, run } from './timeline.ts'
 
 const DISC = { rx: 96, ry: 13 } as const
 /**
- * How long after its datum is told each name rises: the first two as their
- * discs set off, and the rest once their discs have landed.
+ * How long after its datum is told each name rises: the first while its disc is
+ * still coming down, and the rest once their discs have landed.
  */
-const NAMED = [-0.1, -0.1, 0.35, 0.35, 0.35] as const
+const NAMED = [-0.1, 0.35, 0.35, 0.35, 0.35] as const
 const NAMES = ['WGS 84', 'NAD83(2011)', 'GEOID18', 'EPOCH 2010.0', 'NAVD 88'] as const
 export const BEAT5 = RECORDING.starts[4]!
 /**
