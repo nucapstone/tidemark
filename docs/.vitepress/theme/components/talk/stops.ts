@@ -131,12 +131,6 @@ export const numbered = (n: number): string => String(n).padStart(2, '0')
 export const hueClass = (speaker: Speaker): string => `tm-talk-hue-${PEOPLE[speaker].hue}`
 
 /**
- * Duration in seconds of `beatIndex` within `chapter`.
- */
-export const beatSpan = (chapter: Chapter, beatIndex: number): number =>
-  (chapter.beats[beatIndex + 1]?.at ?? chapter.seconds) - chapter.beats[beatIndex]!.at
-
-/**
  * Resolves a recording timestamp in seconds to its clamped time, stop, and chapter.
  */
 export function positionAtTime(seconds: number): { chapter: Chapter; clamped: number; stop: Stop } {

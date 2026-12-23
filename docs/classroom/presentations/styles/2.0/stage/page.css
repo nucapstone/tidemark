@@ -240,7 +240,6 @@
   flex    : none;
 }
 
-.tm-talk-counter,
 .tm-talk-mono {
   font-family          : var(--vp-font-family-mono);
   font-size            : var(--tm-text-10\.5);
