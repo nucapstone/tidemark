@@ -216,8 +216,8 @@ function ruledPage(sc: Scene) {
   return {
     page,
     paint(now: number): void {
-      rules.forEach((rule, index) => draw(rule, run(now, 0.2 + index * 0.09, 0.9, EASE.inOut)))
-      draw(side, run(now, 0.5, 0.9, EASE.inOut))
+      rules.forEach((rule, index) => draw(rule, sc.carried(run(now, 0.2 + index * 0.09, 0.9, EASE.inOut))))
+      draw(side, sc.carried(run(now, 0.5, 0.9, EASE.inOut)))
       rise(title, run(now, 0.4, 0.7, EASE.spring), 8)
       heads.forEach((head, index) => rise(head, run(now, 0.5 + index * 0.15, 0.7, EASE.spring), 8))
     }

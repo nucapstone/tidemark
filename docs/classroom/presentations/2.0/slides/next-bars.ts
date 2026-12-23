@@ -112,8 +112,8 @@ export function offset(sc: Scene) {
   const { EASE, run } = time
   return (now: number): void => {
     move.drawn(base, run(now, SAID.tell - 0.7, 0.7, glide))
-    move.scaled(group, 1, run(now, SAID.tell - 0.3, 1.1, EASE.spring), x, BASE)
-    move.alpha(group, run(now, SAID.tell - 0.3, 1.1))
+    move.scaled(group, 1, sc.carried(run(now, SAID.tell - 0.3, 1.1, EASE.spring)), x, BASE)
+    move.alpha(group, sc.carried(run(now, SAID.tell - 0.3, 1.1)))
     move.rise(label, run(now, SAID.tell, 0.7), 12)
     glint.setAttribute('y', move.fx(TOP - 160 + (((heard(now) * 1000) / 9) % (h + 300))))
     move.alpha(glint, run(now, SAID.error + 0.4, 0.4))
