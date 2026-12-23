@@ -2,16 +2,14 @@
  * Slide 13's six depth lines follow the chart ashore. A crest runs in
  * from beyond the outer line every nine seconds.
  */
-import { type Point, distance, lerp } from '@tidemark/kit/drawing'
-
 import { Plate } from '../../../../.vitepress/lib/shared/front/cycle/plate.ts'
 import { SETTLING } from '../../../../.vitepress/lib/shared/front/cycle/schemas.ts'
 import { SHORE } from '../../../../.vitepress/lib/shared/gauges/map/coast.ts'
 import type { Scene } from '../../beats/scene.ts'
 import { H, W } from '../../stage/schemas.ts'
 import { monoWidth } from '../../stage/type.ts'
-import * as geometry from '../../transition/geometry.ts'
 import { contours } from './closing-iso.ts'
+import { mainland } from './closing-shore.ts'
 import { alpha } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -53,43 +51,6 @@ function chart(sc: Scene) {
   const d = fit.traced(SHORE, 2.5)
   const path = sc.el('path', { d, id: sc.id('shore') }, sc.defs)
   return { d, offshore: contours(d, LATTICE), shore: `#${path.id}` }
-}
-
-/**
- * Follow the longest stretch of the mainland inside the frame. Splitting
- * the chart at each move keeps islands separate. The 600 samples are evenly
- * spaced along the shore, west to east.
- */
-export function mainland(d: string): Point[] {
-  const runs: Point[][] = []
-  for (const path of geometry.thinned(d, 0)) {
-    let run: Point[] | undefined
-    for (const point of path) {
-      const [x, y] = point
-      if (x < 0 || y < 0 || x > W || y > H) {
-        run = undefined
-        continue
-      }
-      if (!run) {
-        run = []
-        runs.push(run)
-      }
-      run.push(point)
-    }
-  }
-  const first = runs.toSorted((a, b) => b.length - a.length)[0]!
-  const shore = first[0]![0] < first.at(-1)![0] ? first : first.toReversed()
-  const at = [0]
-  for (let i = 1; i < shore.length; i++) at.push(at[i - 1]! + distance(shore[i]!, shore[i - 1]!))
-  let j = 1
-  return Array.from({ length: 600 }, (_, i) => {
-    const d0 = (at.at(-1)! * i) / 599
-    while (j < shore.length - 1 && at[j]! < d0) j++
-    const f = (d0 - at[j - 1]!) / (at[j]! - at[j - 1]! || 1)
-    const a = shore[j - 1]!
-    const b = shore[j]!
-    return [lerp(a[0], b[0], f), lerp(a[1], b[1], f)]
-  })
 }
 
 /**
@@ -163,8 +124,8 @@ export function coast(sc: Scene, parent: SVGGElement, labels: readonly SVGTextEl
     [35, 0.035],
     [14, 0.05]
   ] as const) {
-    const d = offshore(reach) + offshore(-reach)
-    sc.el('path', { d, fill: INK, 'fill-opacity': opacity, 'fill-rule': 'evenodd' }, parent)
+    const band = offshore(reach) + offshore(-reach)
+    sc.el('path', { d: band, fill: INK, 'fill-opacity': opacity, 'fill-rule': 'evenodd' }, parent)
   }
   const lines = DEPTHS.map(([width, opacity]) => contour(sc, parent, offshore(width / 2 + 0.75), opacity))
   cleared(sc, parent, labels)

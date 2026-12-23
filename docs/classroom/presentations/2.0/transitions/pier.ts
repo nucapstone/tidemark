@@ -40,6 +40,11 @@ const about = (sx: number, sy: number, x: number, y: number): string =>
   `translate(${fx(x * (1 - sx))} ${fx(y * (1 - sy))}) scale(${sx.toFixed(4)} ${sy.toFixed(4)})`
 
 /**
+ * The selector of the pile at `x` and its outline, which move as one.
+ */
+const pile = (x: number): string => `rect.tk-wood[x="${x}"], .tk-line-pile[d^="M${x} "]`
+
+/**
  * The share of a flight from `start` that first comes within 3% of its place on
  * `note`, its speed ramped in from zero over 30 ms and out to zero at its end.
  *
@@ -107,8 +112,6 @@ function raised(
     const y = lerp(post.y, head, f) - head * tall
     return `translate(${fx(x)} ${fx(y)}) scale(${f.toFixed(4)} ${tall.toFixed(4)})`
   }
-  // A pile and its outline move as one.
-  const pile = (x: number): string => `rect.tk-wood[x="${x}"], .tk-line-pile[d^="M${x} "]`
   const rules: [string, Raised['grow']][] = [
     [`path[d^="M0 ${G.bed}H"]`, spread],
     [pile(MID), stand],
@@ -121,6 +124,19 @@ function raised(
   return children
     .flatMap(child => (child === wood || child === horn ? [...child.children] : child.matches(LINES) ? [child] : []))
     .map(part => ({ grow: rules.find(([selector]) => part.matches(selector))?.[1] ?? spring, part }))
+}
+
+/**
+ * A copy of each of slide 3's pieces in `built`, each in a group of its own
+ * that takes its transform.
+ */
+function copied(built: Element, pieces: readonly Raised[]) {
+  return pieces.map(({ grow, part }) => {
+    const holder = node('g', {}, built)
+    const copy = part.cloneNode(true) as Element
+    holder.append(copy)
+    return { copy, grow, holder, live: part.matches(LIVE), part }
+  })
 }
 
 /**
@@ -146,12 +162,7 @@ export function pier({ from, layer, outgoing, to }: Reading): frame.Moment {
   // The gauge is carried under the pier, so the middle pile shows as it grows out of the post.
   const carried = node('g', { class: from.getAttribute('class')! }, layer)
   const built = node('g', { class: to.getAttribute('class')! }, layer)
-  const copies = pieces.map(({ grow, part }) => {
-    const holder = node('g', {}, built)
-    const copy = part.cloneNode(true) as Element
-    holder.append(copy)
-    return { copy, grow, holder, live: part.matches(LIVE), part }
-  })
+  const copies = copied(built, pieces)
   const hatch = to.querySelector('.tk-line-hatch')!
   const rest = children.filter(
     child =>

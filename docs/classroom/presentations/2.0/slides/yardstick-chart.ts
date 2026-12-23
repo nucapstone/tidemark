@@ -8,7 +8,7 @@
 import { clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { glide, lift, quadInOut, sprung, through } from './eased.ts'
+import { glide, lift, quadInOut, quadOut, sprung, through } from './eased.ts'
 import { drawn, fx, scaled, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 import { ANCHORS, CHART, LANES, OFFSET, type View, across, signed } from './yardstick-data.ts'
@@ -198,6 +198,43 @@ function lane(sc: Scene, parent: Element, stage: Element, index: number) {
 }
 
 const fixed = (value: number): string => (Math.abs(value) < 0.05 ? '0.0' : signed(value))
+
+/**
+ * Where the axis stands at `now`: parted into strips, zoomed, and slid onto the
+ * agency's zero.
+ */
+export function viewAt(now: number): View {
+  return {
+    part: sprung(now, SAID.within - 0.5, 0.18, 1.3),
+    sh: OFFSET * sprung(now, SAID.those, 0.2, 1.4),
+    z: run(now, SAID.each + 0.45, 1.6, EASE.line)
+  }
+}
+
+/**
+ * The claim under the chart each beat makes, with the second it comes in and
+ * the second it leaves.
+ */
+const CLAIMS = [
+  [`SWOT reads ${OFFSET.toFixed(1)} cm above the gauge at the median.`, SAID.medianClaim, SAID.within - 0.3],
+  ['All five within 5 cm, each from over a hundred passes.', SAID.within + 0.9, SAID.those - 0.3],
+  [`Those ${OFFSET.toFixed(1)} cm come off every other gauge’s reading.`, SAID.every, Infinity]
+] as const
+
+/**
+ * The claims under the chart, and a painter of them at `now`.
+ */
+export function claims(sc: Scene): (now: number) => void {
+  const lines = CLAIMS.map(([words]) => sc.text(80, 838, words, 'tk-lede tk-is-ink', { opacity: 0 }))
+  return now => {
+    lines.forEach((line, k) => {
+      const [, from, until] = CLAIMS[k]!
+      const p = sprung(now, from, 0.15, 0.7)
+      line.setAttribute('transform', `translate(0 ${fx(10 * (1 - p))})`)
+      line.setAttribute('opacity', (Math.min(1, p) * (1 - run(now, until, 0.35, quadOut))).toFixed(2))
+    })
+  }
+}
 
 /**
  * The chart's furniture on the stage, and its band under the dots and its

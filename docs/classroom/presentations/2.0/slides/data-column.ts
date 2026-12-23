@@ -5,7 +5,7 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import { COUNT } from '../../stage/type.ts'
-import { type Mark, dot, pop, radius } from './data-map.ts'
+import { type Mark, dot, pop, radius } from './data-marks.ts'
 import { SAID } from './data-said.ts'
 import { alpha, fx, rise, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'

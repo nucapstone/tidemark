@@ -15,28 +15,26 @@ import { fx } from './motion.ts'
 export const TILT = { angle: 50, distance: 1400, hold: 0.73, level: 1.6 } as const
 
 /**
- * Tips the map back about `at` by `angle` degrees. An SVG group takes no 3D
- * transform, so the tipped map moves to a drawing of its own behind the
- * slide's, and moves back once level. The panel the map shows stays flat: the
- * tipped drawing sits in a frame that fades in from the panel's left and top as
- * far as `fade` names, in place of the group's own mask.
+ * A length across the stage as a share of its width.
  */
-export function tilter(
-  sc: Scene,
-  at: Point,
-  fade: { left: number; top: number },
-  group: SVGGElement,
-  panel: Box
-): (angle: number) => void {
+const across = (units: number): string => `${fx(units / 16)}%`
+
+/**
+ * A length down the stage as a share of its height.
+ */
+const down = (units: number): string => `${fx(units / 9)}%`
+
+/**
+ * A drawing of the map's own behind the slide's, tipping about `at`, in a frame
+ * that fades in from the panel's left and top as far as `fade` names.
+ */
+function behind(sc: Scene, at: Point, fade: { left: number; top: number }, [x, y]: Box) {
   const frame = document.createElement('div')
   const sheet = document.createElement('div')
   const view = sc.svg.cloneNode(false) as SVGSVGElement
   view.removeAttribute('aria-label')
   view.removeAttribute('role')
   view.setAttribute('aria-hidden', 'true')
-  const [x, y] = panel
-  const across = (at: number): string => `${fx(at / 16)}%`
-  const down = (at: number): string => `${fx(at / 9)}%`
   Object.assign(view.style, { height: '100%', overflow: 'visible', width: '100%' })
   Object.assign(sheet.style, {
     inset: '0',
@@ -56,6 +54,24 @@ export function tilter(
   sheet.append(view)
   frame.append(sheet)
   sc.svg.after(frame)
+  return { frame, sheet, view }
+}
+
+/**
+ * Tips the map back about `at` by `angle` degrees. An SVG group takes no 3D
+ * transform, so the tipped map moves to a drawing of its own behind the
+ * slide's, and moves back once level. The panel the map shows stays flat: the
+ * tipped drawing sits in a frame that fades in from the panel's left and top as
+ * far as `fade` names, in place of the group's own mask.
+ */
+export function tilter(
+  sc: Scene,
+  at: Point,
+  fade: { left: number; top: number },
+  group: SVGGElement,
+  panel: Box
+): (angle: number) => void {
+  const { frame, sheet, view } = behind(sc, at, fade, panel)
   const slot = sc.g()
   group.before(slot)
   const mask = group.getAttribute('mask')!

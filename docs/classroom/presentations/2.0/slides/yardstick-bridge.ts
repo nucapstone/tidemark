@@ -72,6 +72,38 @@ function axis(sc: Scene, parent: Element) {
 }
 
 /**
+ * The height each drop starts from, the running median's figure read where it
+ * stands as the drop sets out, halfway down, and as it lands.
+ */
+function startsOf(
+  falls: readonly { x: number; y: number }[],
+  figure: SVGTextElement,
+  span: number,
+  words: readonly SVGTextElement[]
+): number[] {
+  const shown = figure.textContent
+  figure.textContent = `${signed(0)} cm`
+  const own = figure.getBBox()
+  figure.textContent = shown
+  const still = words.map(word => word.getBBox())
+  return falls.map(({ x, y }, k) => {
+    const lands = SAID.passes + (span * (k + 1)) / falls.length
+    const moving = [DROP.fall, DROP.fall / 2, 0].flatMap(lead => {
+      const n = Math.floor(k + 1 - (lead / span) * falls.length)
+      if (n <= 0 || lands - lead < SAID.median - 0.2) return []
+      const left = bx(median(SHUFFLED.slice(0, n))!) - own.width / 2
+      return [{ height: own.height, width: own.width, x: left, y: own.y }]
+    })
+    return Math.max(
+      DROP.top,
+      ...[...still, ...moving]
+        .filter(box => x > box.x - 12 && x < box.x + box.width + 12 && box.y < y)
+        .map(box => box.y + box.height + 10)
+    )
+  })
+}
+
+/**
  * A drop for each pass, falling to its place in the swarm on the second the
  * count takes it in, narrow in flight and round as it lands, then the ring it
  * leaves. A drop starts below any heading, count, or figure over its column.
@@ -92,39 +124,12 @@ function drops(
   let tops: number[] | undefined
   let held = -1
 
-  /**
-   * The height each drop starts from, the running median's figure read where
-   * it stands as the drop sets out, halfway down, and as it lands.
-   */
-  const under = (span: number): number[] => {
-    const shown = figure.textContent
-    figure.textContent = `${signed(0)} cm`
-    const own = figure.getBBox()
-    figure.textContent = shown
-    const still = words.map(word => word.getBBox())
-    return falls.map(({ x, y }, k) => {
-      const lands = SAID.passes + (span * (k + 1)) / falls.length
-      const moving = [DROP.fall, DROP.fall / 2, 0].flatMap(lead => {
-        const n = Math.floor(k + 1 - (lead / span) * falls.length)
-        if (n <= 0 || lands - lead < SAID.median - 0.2) return []
-        const left = bx(median(SHUFFLED.slice(0, n))!) - own.width / 2
-        return [{ height: own.height, width: own.width, x: left, y: own.y }]
-      })
-      return Math.max(
-        DROP.top,
-        ...[...still, ...moving]
-          .filter(box => x > box.x - 12 && x < box.x + box.width + 12 && box.y < y)
-          .map(box => box.y + box.height + 10)
-      )
-    })
-  }
-
   return (now: number, end: number): void => {
     const at = Math.min(now, end + DROP.ring)
     if (at === held) return
     held = at
     const span = end - SAID.passes
-    tops ??= under(span)
+    tops ??= startsOf(falls, figure, span, words)
     falls.forEach(({ drop, ring, x, y }, k) => {
       const lands = SAID.passes + (span * (k + 1)) / falls.length
       const share = clamp((at - (lands - DROP.fall)) / DROP.fall)
@@ -145,11 +150,10 @@ function drops(
 }
 
 /**
- * The passes as dots on the swarm, each dropped in from above, the running
- * median's line and figure, and the brace over the gap from zero to the final
- * median.
+ * A dot for each pass, hidden at its place in the swarm, and the rows the
+ * places stand on.
  */
-function rain(sc: Scene, parent: Element, count: SVGTextElement, title: SVGTextElement) {
+function swarmed(sc: Scene, parent: Element) {
   const rows = swarm(SHUFFLED.map(bx), BASE - 100, 90, RADIUS)
   const dots = SHUFFLED.map((value, k) =>
     sc.el(
@@ -165,6 +169,16 @@ function rain(sc: Scene, parent: Element, count: SVGTextElement, title: SVGTextE
       parent
     )
   )
+  return { dots, rows }
+}
+
+/**
+ * The passes as dots on the swarm, each dropped in from above, the running
+ * median's line and figure, and the brace over the gap from zero to the final
+ * median.
+ */
+function rain(sc: Scene, parent: Element, count: SVGTextElement, title: SVGTextElement) {
+  const { dots, rows } = swarmed(sc, parent)
   const rule = `M0 ${BASE - 210}V${BASE + 4}`
   const halo = sc.el('path', { class: 'tk-ys-halo', d: rule, opacity: 0, 'stroke-width': 10 }, parent)
   const line = sc.el('path', { class: 'tk-ys-water', d: rule, opacity: 0, 'stroke-width': 4 }, parent)
