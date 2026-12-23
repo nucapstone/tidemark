@@ -145,3 +145,53 @@ describe('the talk page’s drawings', () => {
     }
   )
 })
+
+/** A request that is never answered. */
+const unanswered = () => new Promise<never>(() => {})
+
+/** A page's drawings over a network that never answers for slide 4, index 3. */
+function hanging() {
+  const later = LATER.map(([slide, build], at) => [at + 1 === 3 ? unanswered : slide, build] as const)
+  const page = new Drawings(later)
+  /** Stands on the slide at `index`, then waits for the one at `arriving`. */
+  const reach = async (index: number, arriving: number) => {
+    void page.near(index)
+    await vi.waitFor(() => {
+      expect(page.holds(arriving)).toBe(true)
+    })
+  }
+  return { page, reach }
+}
+
+describe('a slide whose request hangs', () => {
+  it.each([
+    { from: 3, way: 'stood on' },
+    { from: 2, way: 'asked for ahead' }
+  ])('holds the next back no longer once the talk passes it, having been $way', async ({ from }) => {
+    const { page, reach } = hanging()
+    await reach(from, 2)
+    await reach(4, 4)
+    expect([page.near(4), page.holds(3)]).toStrictEqual([undefined, false])
+  })
+
+  it('is still passed once the network is said to be back', async () => {
+    const { page, reach } = hanging()
+    await reach(3, 2)
+    await reach(4, 4)
+    page.reconnect()
+    expect(page.near(4)).toBeUndefined()
+  })
+
+  it('is waited for where the talk goes back to it', async () => {
+    const { page, reach } = hanging()
+    await reach(3, 2)
+    await reach(4, 4)
+    expect(page.near(3)).toBeDefined()
+  })
+
+  it('is waited for where a jump past it is what first asks for it', async () => {
+    const { page, reach } = hanging()
+    await reach(4, 4)
+    expect(page.near(4)).toBeDefined()
+  })
+})

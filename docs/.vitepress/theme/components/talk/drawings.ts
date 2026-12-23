@@ -88,6 +88,8 @@ export class Drawings {
   private readonly loading = new Map<number, Promise<void>>()
   // Slides whose last request failed, asked for again only by `retry` or after `reconnect`.
   private readonly lost = new Set<number>()
+  // Slides on their way that were asked for before the talk had passed them.
+  private readonly coming = new Set<number>()
   private reconnections = 0
 
   // `later` loads each slide after the first.
@@ -118,10 +120,13 @@ export class Drawings {
    * Starts loading the slide at `index`, then the one before it, which the
    * change into it leaves, and the one after it. Returns what the stage waits
    * for, or nothing where it can draw at once. A slide before that has failed to
-   * load is not waited for.
+   * load is not waited for, and one still on its way once the talk has passed it
+   * counts as failed.
    */
   near(index: number): Promise<unknown> | undefined {
     for (const each of [index, index - 1, index + 1]) if (!this.lost.has(each)) this.load(each)
+    for (const each of this.coming) if (each < index) this.lost.add(each)
+    for (const each of [index, index + 1]) if (this.loading.has(each)) this.coming.add(each)
     const waited = this.lost.has(index - 1) ? [index] : [index - 1, index]
     const pending = waited.flatMap(each => this.loading.get(each) ?? [])
     return pending.length > 0 ? Promise.all(pending) : undefined
@@ -145,6 +150,7 @@ export class Drawings {
     void ringsOf(index).catch(() => false)
     const arrived = await Promise.all([slide(), build?.()]).catch(() => false as const)
     this.loading.delete(index)
+    this.coming.delete(index)
     if (!arrived) {
       // A request the network's return overtook does not count, so `near` sends it again.
       if (asked === this.reconnections) this.lost.add(index)

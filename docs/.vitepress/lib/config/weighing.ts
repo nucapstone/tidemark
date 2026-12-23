@@ -42,6 +42,8 @@ export interface Loads {
  */
 const AT_ONCE: Readonly<Record<string, readonly string[]>> = {
   'background/talk.md': [
+    'theme/components/talk/talk.tsx',
+    'classroom/presentations/2.0/slides/opening.ts',
     'classroom/presentations/2.0/slides/readers.ts',
     'classroom/presentations/2.0/transitions/plucks.ts'
   ]
