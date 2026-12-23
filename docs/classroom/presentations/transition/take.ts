@@ -81,6 +81,18 @@ export function lay(layer: Element, ...pieces: Element[]): void {
 }
 
 /**
+ * What a take has written on a slide's own parts, put back once it has run.
+ */
+const UNDONE = new Set<() => void>()
+
+/**
+ * Runs `undo` once the take ends, since no moment is painted at its end.
+ */
+export function afterwards(undo: () => void): void {
+  UNDONE.add(undo)
+}
+
+/**
  * Clears what every moment draws afresh on `layer`, its own look and every
  * part a take hid or faded. A part whose slide has written its opacity since
  * the take did keeps the slide's.
@@ -183,6 +195,8 @@ export const take = ({ build, ...declared }: Declared): Take => ({
         HIDDEN.clear()
         for (const piece of LAID) piece.remove()
         LAID.clear()
+        for (const undo of UNDONE) undo()
+        UNDONE.clear()
         return
       }
       try {

@@ -87,7 +87,13 @@ describe('the camera that follows the coast into slide 7', () => {
   })
 
   test('hands slide 7 back its own ground and place once the take ends', () => {
-    expect(followed(2200)).toEqual({ ground: '', moved: '' })
+    const { frame, last, next } = slides()
+    const draw = GAPS[5]!.draw(veilIn(frame))
+    draw(0.5, next, last)
+    const during = next.style.background
+    draw(1, next, last)
+    const { background, transform, willChange } = next.style
+    expect([during, background, transform, willChange]).toEqual(['transparent', '', '', ''])
   })
 })
 
