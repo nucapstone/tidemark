@@ -173,7 +173,7 @@ function locator({ from, incoming, layer, outgoing, to }: Reading): (ms: number)
   /* The count lands on the cover's own figure, at the size that one stands. */
   const stands = to.querySelector('text[data-cover]')!
   const landing = frame.bounds(stands, incoming)
-  const landed = Number.parseFloat(getComputedStyle(stands).fontSize) || 140
+  const landed = Number(getComputedStyle(stands).fontSize.replace('px', '')) || 140
   const count = node('text', { 'dominant-baseline': 'central', 'text-anchor': 'middle', text: '4' }, cover)
   count.style.fontFamily = look.fontFamily
   count.style.fontWeight = look.fontWeight

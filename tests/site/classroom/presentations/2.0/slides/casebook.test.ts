@@ -26,6 +26,11 @@ const figures = (svg: SVGSVGElement): string[] =>
     .map(text => text.textContent!)
 
 /**
+ * How long `beat` has stood at `seconds` of the recording.
+ */
+const elapsed = (seconds: number, beat: number): number => Math.max(0, seconds - RECORDING.starts[beat]!)
+
+/**
  * The slide drawn at `at` seconds of its recording, in the beat `beat`.
  */
 function drawn(at: number, beat = RECORDING.starts.findLastIndex(start => at >= start)): SVGSVGElement {
@@ -33,7 +38,6 @@ function drawn(at: number, beat = RECORDING.starts.findLastIndex(start => at >= 
   const sheet = Object.assign(document.createElement('style'), { textContent: OPAQUE })
   const host = document.createElement('div')
   document.body.append(sheet, host)
-  const elapsed = (seconds: number, beat: number): number => Math.max(0, seconds - RECORDING.starts[beat]!)
   const scene = new Scene(host, CASEBOOK, { elapsed })
   onTestFinished(() => {
     scene.dispose()
