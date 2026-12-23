@@ -2,14 +2,14 @@
  * The four pictures in slide 12's plan. Each uses the same schematic row
  * of five gauges and measures time from its medallion's arrival.
  */
-import { lerp } from '@tidemark/kit/drawing'
+import { lerp, smoothstep } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import { stroke } from './casebook-icons.ts'
 import * as move from './motion.ts'
 import * as bars from './next-bars.ts'
 import type { PLAN } from './next-data.ts'
-import { EASE, run } from './timeline.ts'
+import { run } from './timeline.ts'
 
 type Kind = (typeof PLAN)[number]['kind']
 type Row = readonly ReturnType<typeof bars.column>[]
@@ -22,6 +22,11 @@ const HEIGHTS = [
   [30, 14],
   [28, 18]
 ] as const
+
+/**
+ * How far a move or a fade of a looping picture has come, eased at both ends.
+ */
+const ramp = (now: number, from: number, length: number): number => run(now, from, length, smoothstep)
 
 /**
  * An outline follows the survey marks and leaves a tick above each one.
@@ -45,12 +50,12 @@ function check(sc: Scene, parent: Element, row: Row) {
     const j = Math.floor(k)
     const prev = row[Math.max(0, Math.min(4, j - 1))]!
     const here = row[Math.min(4, j)]!
-    const p = run(k % 1, 0, 0.45, EASE.inOut)
+    const p = ramp(k % 1, 0, 0.45)
     move.place(box, lerp(prev.cx, here.cx, p), lerp(prev.top, here.top, p) - 3)
     box.setAttribute('height', move.fx(lerp(prev.survey, here.survey, p) + 6))
-    move.alpha(box, run(k, 0, 0.3) - run(k, 5.2, 0.4))
+    move.alpha(box, ramp(k, 0, 0.3) - ramp(k, 5.2, 0.4))
     ticks.forEach((tick, i) => {
-      const on = run(k, i + 1.15, 0.35) * (1 - run(k, 7, 0.6))
+      const on = ramp(k, i + 1.15, 0.35) * (1 - ramp(k, 7, 0.6))
       move.alpha(tick, on)
       move.place(tick, 0, -5 * (1 - on))
     })
@@ -80,8 +85,8 @@ function frame(sc: Scene, parent: Element, row: Row) {
     const k = (t / 1.1) % row.length
     const j = Math.floor(k)
     const prev = Math.max(0, j - 1)
-    const p = run(k % 1, 0, 0.45, EASE.inOut)
-    const show = run(k, 0, 0.3) - run(k, row.length - 0.3, 0.3)
+    const p = ramp(k % 1, 0, 0.45)
+    const show = ramp(k, 0, 0.3) - ramp(k, row.length - 0.3, 0.3)
     move.place(box, lerp(row[prev]!.cx, row[j]!.cx, p), 0)
     move.alpha(box, show)
     row.forEach(({ group }, i) => {
@@ -144,7 +149,7 @@ export function miniature(sc: Scene, parent: Element, kind: Kind) {
   if (kind === 'pass') return pass(sc, parent, row)
   return (t: number): void => {
     row.forEach(({ high }, i) => {
-      const lift = run(t, i * 0.09, 0.7, EASE.inOut)
+      const lift = ramp(t, i * 0.09, 0.7)
       move.place(high, 0, -lift * (9 + 3.5 * Math.sin(t * 2.2 - i * 0.7)))
     })
   }
