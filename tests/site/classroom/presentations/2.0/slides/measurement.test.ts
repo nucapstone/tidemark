@@ -5,7 +5,8 @@ import { RECORDING as TALK } from '../../../../../../docs/.vitepress/lib/shared/
 import { localTime } from '../../../../../../docs/.vitepress/theme/components/talk/stops.ts'
 
 const SLIDE = 2
-const [voice, end] = TALK.voices![SLIDE]!
+const voice = TALK.voices![SLIDE]![0]!
+const end = TALK.voices![SLIDE]![1]!
 const opens = TALK.slides[SLIDE]!.map((at, beat) => (beat ? at : voice))
 const moments = opens.flatMap((at, beat) => {
   const until = opens[beat + 1] ?? end
@@ -13,12 +14,9 @@ const moments = opens.flatMap((at, beat) => {
 })
 
 describe('slide 3’s clock', () => {
-  it.each(moments)(
-    'runs beat $beat at the recording’s own pace at $second s',
-    ({ beat, second }) => {
-      expect(localTime({ beat, slide: SLIDE }, second)).toBeCloseTo(second - voice)
-    }
-  )
+  it.each(moments)('runs beat $beat at the recording’s own pace at $second s', ({ beat, second }) => {
+    expect(localTime({ beat, slide: SLIDE }, second)).toBeCloseTo(second - voice)
+  })
 
   it('keeps running through the rest after the voice ends', () => {
     const rested = TALK.slides[SLIDE + 1]![0]!

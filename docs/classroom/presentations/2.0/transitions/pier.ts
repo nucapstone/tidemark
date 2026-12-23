@@ -10,6 +10,16 @@ import { fx } from '../slides/motion.ts'
 import * as frame from './frame.ts'
 
 /**
+ * One part of the pier copied into the take's layer, under the group that takes
+ * its transform.
+ */
+interface Copy extends Raised {
+  copy: Element
+  holder: Element
+  live: boolean
+}
+
+/**
  * One part of slide 3's pier and the transform it takes at a time in
  * milliseconds.
  */
@@ -40,6 +50,16 @@ const about = (sx: number, sy: number, x: number, y: number): string =>
   `translate(${fx(x * (1 - sx))} ${fx(y * (1 - sy))}) scale(${sx.toFixed(4)} ${sy.toFixed(4)})`
 
 /**
+ * Copies one part into `built`, inside a group of its own.
+ */
+function copied(built: Element, { grow, part }: Raised): Copy {
+  const holder = node('g', {}, built)
+  const copy = part.cloneNode(true) as Element
+  holder.append(copy)
+  return { copy, grow, holder, live: part.matches(LIVE), part }
+}
+
+/**
  * The share of a flight from `start` that first comes within 3% of its place on
  * `note`, its speed ramped in from zero over 30 ms and out to zero at its end.
  *
@@ -67,7 +87,14 @@ function glide(note: number, over: number, start: number): (ms: number) => numbe
 }
 
 /**
- * Slide 3's pier in paint order, each part growing out of slide 2's gauge: the
+ * The selector of one pile and its outline, which move as one.
+ */
+function pile(x: number): string {
+  return `rect.tk-wood[x="${x}"], .tk-line-pile[d^="M${x} "]`
+}
+
+/**
+ * Slide 3's pier in paint order,each part growing out of slide 2's gauge: the
  * bed out from the gauge's datum, the middle pile out of its post, the other
  * piles off the middle one, the sensor out of the gauge's sensor on the arm's
  * end, the water up from the bed, and every other part, the radar's sounding
@@ -107,8 +134,6 @@ function raised(
     const y = lerp(post.y, head, f) - head * tall
     return `translate(${fx(x)} ${fx(y)}) scale(${f.toFixed(4)} ${tall.toFixed(4)})`
   }
-  // A pile and its outline move as one.
-  const pile = (x: number): string => `rect.tk-wood[x="${x}"], .tk-line-pile[d^="M${x} "]`
   const rules: [string, Raised['grow']][] = [
     [`path[d^="M0 ${G.bed}H"]`, spread],
     [pile(MID), stand],
@@ -146,12 +171,7 @@ export function pier({ from, layer, outgoing, to }: Reading): frame.Moment {
   // The gauge is carried under the pier, so the middle pile shows as it grows out of the post.
   const carried = node('g', { class: from.getAttribute('class')! }, layer)
   const built = node('g', { class: to.getAttribute('class')! }, layer)
-  const copies = pieces.map(({ grow, part }) => {
-    const holder = node('g', {}, built)
-    const copy = part.cloneNode(true) as Element
-    holder.append(copy)
-    return { copy, grow, holder, live: part.matches(LIVE), part }
-  })
+  const copies = pieces.map(piece => copied(built, piece))
   const hatch = to.querySelector('.tk-line-hatch')!
   const rest = children.filter(
     child =>

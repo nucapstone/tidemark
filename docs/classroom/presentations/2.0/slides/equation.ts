@@ -159,13 +159,7 @@ function overhead(sc: Scene): void {
  * An icon that drops into place over its letter at `second` of the recording,
  * in `beat`, and hops with it at the second `again`, in the fourth.
  */
-function drop(
-  sc     : Scene,
-  group  : SVGGElement,
-  beat   : number,
-  second : number,
-  again  : number
-): void {
+function drop(sc: Scene, group: SVGGElement, beat: number, second: number, again: number): void {
   const landing = cues.spring(0.4, 0.9)
   const delay = cues.into(beat, second)
   const after = cues.into(3, again)
