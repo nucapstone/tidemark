@@ -110,7 +110,7 @@ export function figures(sc: Scene) {
           alpha(line, Number(line.getAttribute('opacity')) * gone)
         }
       })
-      first.textContent = String(Math.round(17 * run(now, SAID.seventeen, 0.9, glide)))
+      first.textContent = String(Math.round(17 * run(now, SAID.seventeen, 0.9)))
     }
   }
 }

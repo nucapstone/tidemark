@@ -8,7 +8,7 @@ import { FIGURE, FRONT_PAGE } from '../../../docs/.vitepress/lib/shared/site/con
 import { DEFERS, OPENINGS, type Opening } from '../../../docs/.vitepress/lib/shared/site/content-schemas.ts'
 import { sectionPage } from '../../../docs/.vitepress/lib/shared/site/routes.ts'
 import { PAGES, markdownOf } from '../common/site/pages.ts'
-import { renderer } from '../common/site/renderer.ts'
+import { headed, renderer, section } from '../common/site/renderer.ts'
 
 // A region the page at `region.md` carries, which the rule places a drawing over beside the site's own pages.
 const REGION = 'identity-palette'
@@ -38,13 +38,8 @@ const PLACEMENTS = Object.entries(PLACED).flatMap(([page, placed]) => placed.map
 const drawnAt = (tokens: readonly Piece[], draw: Opening = closing.placement.draw): number =>
   tokens.findIndex(token => token.content.startsWith(`<${FIGURE} name="${draw}"`))
 
-const headed = (tokens: readonly Piece[], title: string): number =>
-  tokens.findIndex((token, index) => token.type === 'heading_open' && tokens[index + 1]?.content === title)
-
 const parsed = (relativePath: string, ...titles: string[]): Piece[] =>
   md.parse(titles.map(section).join(''), { relativePath })
-
-const section = (title: string): string => `## ${title}\n\nwhat ${title} is about\n\n`
 
 describe('placing a drawing inside the section it belongs to', () => {
   it('places a table on a page with no other drawing and keeps the pier on the front page', async () => {

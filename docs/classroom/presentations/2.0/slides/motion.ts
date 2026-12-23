@@ -4,7 +4,15 @@
  */
 import { clamp, cubicOut, lerp } from '@tidemark/kit/drawing'
 
+import type { Scene } from '../../beats/scene.ts'
+
 export const RADIANS = Math.PI / 180
+
+/**
+ * How far a carried part's entrance has come: `p`, or all of it once a
+ * transition has set the part down on `scene`.
+ */
+export const carried = (p: number, scene: Scene): number => (scene.landed ? 1 : p)
 
 /**
  * A number to one decimal, as an attribute holds it.

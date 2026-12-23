@@ -1,0 +1,144 @@
+/**
+ * What the take from slide 6 to slide 7 draws beside the camera: the headings'
+ * handover, the circle slide 7 opens through, and a ring at each note.
+ */
+import { type Point, clamp, distance, lerp, node } from '@tidemark/kit/drawing'
+import { least } from 'd3-array'
+
+import * as schemas from '../../stage/schemas.ts'
+import * as svg from '../../stage/svg.ts'
+import { copyOf } from '../../transition/look.ts'
+import { away, type Reading } from '../../transition/take.ts'
+import { rest } from '../slides/motion.ts'
+import * as frame from './frame.ts'
+import * as trailCamera from './trail-camera.ts'
+
+/**
+ * A gauge of slide 6: where its dot stands, how wide it is, and its fill.
+ */
+export interface Site {
+  color: string
+  cx: number
+  cy: number
+  w: number
+}
+
+/**
+ * The milliseconds at which the cue's low note rings a gauge.
+ */
+const MALLET = 1626
+/**
+ * The milliseconds at which each step of the cue's tone rings a gauge.
+ */
+const STEPS = [136, 406, 646, 882, 1126] as const
+
+/**
+ * The eased share of a move, held to none and all.
+ */
+export const smooth = (share: number): number => rest(clamp(share))
+
+/**
+ * Each slide's heading and folio at `ms`: slide 6's hand over to their copies
+ * as the camera leaves, and slide 7's copies come up, then hand back to the
+ * slide once the camera rests.
+ */
+export function headings({ from, layer, to }: Reading): (ms: number) => void {
+  const [left, ahead] = [from, to].map(drawing =>
+    [
+      drawing.querySelector('.tk-title')!.parentNode as SVGGElement,
+      [...drawing.querySelectorAll<SVGTextElement>('text.tk-end.tk-halo')].at(-1)
+    ].flatMap(part => (part ? [{ copy: copyOf(part, drawing, layer), part }] : []))
+  )
+  return ms => {
+    for (const [parts, own, copied] of [
+      [left!, 1 - smooth((ms - 100) / 100), smooth(ms / 100) * (1 - smooth((ms - 500) / 500))],
+      [ahead!, smooth((ms - 1960) / 100), smooth((ms - 1000) / 600) * (1 - smooth((ms - 2060) / 130))]
+    ] as const) {
+      for (const { copy, part } of parts) {
+        away(part, own <= 0, own)
+        copy.style.opacity = svg.opacityOf(copied)
+      }
+    }
+  }
+}
+
+/**
+ * Masks slide 7's `layer` to its opening: a circle about `center`, `opened` of
+ * the way past the frame's farthest corner and soft over its last 240 units,
+ * and the edges of the slide's own rectangle, from `corner` at `size` of the
+ * frame, feathered while it is the smaller of the two. The camera ends `full`
+ * times as close as it starts.
+ */
+export function open(
+  layer: HTMLElement,
+  center: Point,
+  corner: Point,
+  full: number,
+  opened: number,
+  size: number
+): void {
+  const images: string[] = []
+  const feather = 300 * clamp((1 - size) / (1 - 1 / full))
+  const far = Math.hypot(Math.max(center[0], schemas.W - center[0]), Math.max(center[1], schemas.H - center[1]))
+  const reach = opened < 1 ? lerp(0, far + 240, opened) : 0
+  if (reach > 0) {
+    const solid = ((Math.max(0, reach - 240) / reach) * 100).toFixed(3)
+    images.push(
+      `radial-gradient(ellipse ${svg.across(reach)} ${svg.down(reach)} at ` +
+        `${svg.across(center[0])} ${svg.down(center[1])}, #000 ${solid}%, transparent 100%)`
+    )
+  }
+  if (feather > 0.5) {
+    for (const [side, at, length, share] of [
+      ['right', corner[0], size * schemas.W, svg.across],
+      ['bottom', corner[1], size * schemas.H, svg.down]
+    ] as const) {
+      images.push(
+        `linear-gradient(to ${side}, transparent ${share(at)}, #000 ${share(at + feather)}, ` +
+          `#000 ${share(at + length - feather)}, transparent ${share(at + length)})`
+      )
+    }
+  }
+  layer.style.maskImage = images.join(', ')
+  layer.style.maskComposite = images.map(() => 'intersect').join(', ')
+}
+
+/**
+ * The rings on `layer`, one gauge of `sites` to a note: each step of the tone
+ * rings the gauge nearest the coast point the camera follows, and the low note
+ * the gauge nearest the frame's center. The painter it returns draws each ring
+ * `ms` into the take, where `screen` puts its gauge at the camera's `zoom`.
+ */
+export function rings(
+  layer: SVGGElement,
+  path: trailCamera.Camera,
+  sites: readonly Site[]
+): (ms: number, screen: (x: number, y: number) => Point, zoom: number) => void {
+  const left = new Set(sites)
+  const nearest = (point: Point): Site => {
+    const site = least(left, ({ cx, cy }) => distance([cx, cy], point))!
+    left.delete(site)
+    return site
+  }
+  const notes = [
+    ...STEPS.map(at => ({ at, fall: 260, grow: 9, site: nearest(path.follow(trailCamera.way(at))), top: 0.9 })),
+    { at: MALLET, fall: 380, grow: 22, site: nearest(path.view(trailCamera.way(MALLET))), top: 1 }
+  ]
+  const marked = notes.map(note =>
+    Object.assign(note, {
+      mark: node(
+        'circle',
+        { fill: 'none', stroke: note.site.color, 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke' },
+        layer
+      )
+    })
+  )
+  return (ms, screen, zoom) => {
+    for (const { at, fall, grow, mark, site, top } of marked) {
+      const [x, y] = screen(site.cx, site.cy)
+      const shown = ms < at ? smooth((ms - at + 40) / 40) : 1 - smooth((ms - at) / fall)
+      frame.dot(mark, x, y, (zoom * site.w) / 2 + (grow * zoom) / path.zoomAt(trailCamera.way(at)))
+      mark.style.opacity = svg.opacityOf(top * shown)
+    }
+  }
+}

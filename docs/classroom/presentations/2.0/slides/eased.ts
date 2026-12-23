@@ -8,21 +8,28 @@ import { clamp, lerp } from '@tidemark/kit/drawing'
 import type { Ease } from './timeline.ts'
 
 /**
+ * One coordinate at `t` of the cubic Bezier from 0 to 1 whose two control
+ * points take `a` and `b` on that axis.
+ */
+function coordinate(t: number, a: number, b: number): number {
+  return (((1 - 3 * b + 3 * a) * t + (3 * b - 6 * a)) * t + 3 * a) * t
+}
+
+/**
  * The cubic Bezier easing through the control points (`x1`, `y1`) and
  * (`x2`, `y2`), solved for the share of time by halving.
  */
 function bezier(x1: number, y1: number, x2: number, y2: number): Ease {
-  const at = (t: number, a: number, b: number): number => (((1 - 3 * b + 3 * a) * t + (3 * b - 6 * a)) * t + 3 * a) * t
   return share => {
     const x = clamp(share)
     if (x === 0 || x === 1) return x
     let [low, high] = [0, 1]
     for (let step = 0; step < 24; step++) {
       const mid = (low + high) / 2
-      if (at(mid, x1, x2) < x) low = mid
+      if (coordinate(mid, x1, x2) < x) low = mid
       else high = mid
     }
-    return at((low + high) / 2, y1, y2)
+    return coordinate((low + high) / 2, y1, y2)
   }
 }
 

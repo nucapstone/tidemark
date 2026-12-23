@@ -10,6 +10,7 @@ import * as site from '../../stage/site.ts'
 import * as cutaway from './cutaway.ts'
 import * as cues from './measurement-cues.ts'
 import * as lengths from './measurement-lengths.ts'
+import { SAID } from './measurement-said.ts'
 
 /**
  * The seventeen gauges that line up on the last beat, and how many hold the
@@ -28,15 +29,15 @@ const ICON = { row: 708, right: { d: 2.2, h: 1.7, z: 2.1 }, below: { d: -3.9, h:
 const SLOTS = ['h', '+', 'd', '=', 'z'] as const
 
 /**
- * One letter's flight into the equation: its slot, the beat and the seconds
- * into it at which it leaves, where it starts from its slot, and how high it
+ * One letter's flight into the equation: its slot, its beat, the second of the
+ * recording at which it leaves, where it starts from its slot, and how high it
  * holds on the way, if at all.
  */
 interface Flight {
   arc?: number
   beat: number
-  delay: number
   from: Point
+  leaves: number
   slot: number
 }
 
@@ -47,19 +48,19 @@ function flights(): Flight[] {
   const gauged = (cutaway.G.sensor.y + cutaway.G.surf) / 2 - cutaway.G.eq.y
   const measured = (cutaway.G.surf + cutaway.G.datum) / 2 - cutaway.G.eq.y
   return [
-    { beat: 0, delay: 6.206, from: [cutaway.G.dim.d - 30 - cutaway.G.eq.x[2], gauged], slot: 2 },
+    { beat: 0, from: [cutaway.G.dim.d - 30 - cutaway.G.eq.x[2], gauged], leaves: SAID.d - 0.2, slot: 2 },
     {
       arc: gauged - 60,
       beat: 1,
-      delay: 5.95,
       from: [cutaway.G.dim.z + 40 - cutaway.G.eq.x[4], gauged],
+      leaves: SAID.z - 0.2,
       slot: 4
     },
     {
       arc: -90,
       beat: 2,
-      delay: 2.432,
       from: [cutaway.G.dim.h - 30 - cutaway.G.eq.x[0], measured],
+      leaves: SAID.h,
       slot: 0
     }
   ]
@@ -90,23 +91,27 @@ function letters(sc: Scene): void {
   const flying = new Map(flights().map(flight => [flight.slot, flight]))
   const landing = cues.spring(0.42, 1.3)
   const growing = cues.spring(0.3, 0.52)
+  const hopped = cues.into(3, SAID.equals + 0.7)
+  const named = cues.into(3, SAID.zAgain)
   parts.forEach((part, index) => {
     const flight = flying.get(index)
+    const leaves = flight ? cues.into(flight.beat, flight.leaves) : 0
+    const grows = cues.into(3, index === 1 ? SAID.plus - 0.2 : SAID.equals)
     sc.tick(s => {
-      const lift = -18 * cues.hop(0.56)(cues.since(s, 3) - 5.387 - 0.08 * index)
-      const swell = index === 4 ? 1 + 0.16 * cues.hop(0.8)(cues.since(s, 3) - 5.087) : 1
+      const lift = -18 * cues.hop(0.56)(cues.since(s, 3) - hopped - 0.08 * index)
+      const swell = index === 4 ? 1 + 0.16 * cues.hop(0.8)(cues.since(s, 3) - named) : 1
       let x = 0
       let y = 0
       let scale: number
       let shown: number
       if (flight) {
-        const t = cues.since(s, flight.beat) - flight.delay
+        const t = cues.since(s, flight.beat) - leaves
         shown = cues.tween(1.2, cubicInOut)(t)
         x = lerp(flight.from[0], 0, shown)
         y = height(flight, t)
         scale = lerp(0.46, 1, landing(t))
       } else {
-        const q = growing(cues.since(s, 3) - (index === 1 ? 3.927 : 4.687))
+        const q = growing(cues.since(s, 3) - grows)
         shown = clamp(q)
         scale = lerp(0.2, 1, q)
       }
@@ -138,24 +143,26 @@ function overhead(sc: Scene): void {
   cues.cue(
     sc,
     2,
-    3.36,
+    cues.into(2, SAID.h + 0.9),
     cues.tween(1.6, u => u * (2 - u)),
     q => {
       group.style.opacity = q.toFixed(3)
       group.style.transform = `translateX(${(-90 * (1 - q)).toFixed(1)}px)`
     }
   )
-  cues.cue(sc, 3, 5.387, cues.hop(0.56), q => {
+  cues.cue(sc, 3, cues.into(3, SAID.equals + 0.7), cues.hop(0.56), q => {
     beam.style.opacity = (1 - 0.75 * q).toFixed(3)
   })
 }
 
 /**
- * An icon that drops into place over its letter and hops with it `after`
- * seconds into the fourth beat.
+ * An icon that drops into place over its letter at `second` of the recording,
+ * in `beat`, and hops with it at the second `again`, in the fourth.
  */
-function drop(sc: Scene, group: SVGGElement, beat: number, delay: number, after: number): void {
+function drop(sc: Scene, group: SVGGElement, beat: number, second: number, again: number): void {
   const landing = cues.spring(0.4, 0.9)
+  const delay = cues.into(beat, second)
+  const after = cues.into(3, again)
   sc.tick(s => {
     const q = landing(cues.since(s, beat) - delay)
     const lift = -26 * (1 - q) - 14 * cues.hop(0.56)(cues.since(s, 3) - after)
@@ -177,7 +184,7 @@ function sensor(sc: Scene): void {
     cues.cue(
       sc,
       0,
-      7.48 + 0.22 * k,
+      cues.into(0, SAID.d + 1.1) + 0.22 * k,
       t => clamp(t / 1.4),
       u => {
         const sounded = u < 0.5 ? cues.swing(2 * u) : lerp(1, 0.35, cues.swing(2 * u - 1))
@@ -185,7 +192,7 @@ function sensor(sc: Scene): void {
       }
     )
   }
-  drop(sc, group, 0, 7.08, 5.547)
+  drop(sc, group, 0, SAID.d + 0.7, SAID.equals + 0.86)
 }
 
 /**
@@ -196,7 +203,7 @@ function benchmark(sc: Scene): void {
   sc.el('circle', { class: 'tk-survey', r: 20 }, group)
   sc.el('path', { class: 'tk-fill-z', d: 'M0 -10L9 6H-9Z' }, group)
   sc.el('path', { class: 'tk-level', d: 'M-13 0H13' }, group)
-  drop(sc, group, 1, 7.015, 5.707)
+  drop(sc, group, 1, SAID.z + 0.9, SAID.equals + 1.02)
 }
 
 /**
@@ -205,16 +212,18 @@ function benchmark(sc: Scene): void {
  */
 function pips(sc: Scene): void {
   const landing = cues.spring(0.35, 0.6)
+  const lined = cues.into(4, SAID.within - 1.4)
+  const filled = cues.into(4, SAID.five + 0.3)
   for (let k = 0; k < PIPS.n; k++) {
     const at = `translate(${PIPS.x + k * PIPS.dx} ${PIPS.y})`
     const pip = cues.centered(sc.g({}, sc.g({ transform: at })))
-    cues.pop(sc, 4, 0.84 + 0.045 * k, pip, 0.2, landing)
+    cues.pop(sc, 4, lined + 0.045 * k, pip, 0.2, landing)
     const lifted = sc.g({}, pip)
     sc.el('circle', { class: 'tk-pip', r: PIPS.r }, lifted)
     if (k >= PIPS.met) continue
     const met = sc.el('circle', { class: 'tk-pip-met', r: PIPS.r }, lifted)
-    cues.fade(sc, 4, 2.86 + 0.07 * k, met, cues.tween(0.4))
-    cues.cue(sc, 4, 2.86 + 0.07 * k, cues.hop(0.5), q => {
+    cues.fade(sc, 4, filled + 0.07 * k, met, cues.tween(0.4))
+    cues.cue(sc, 4, filled + 0.07 * k, cues.hop(0.5), q => {
       lifted.style.transform = `translateY(${(-10 * q).toFixed(1)}px)`
     })
   }
@@ -228,7 +237,7 @@ function pips(sc: Scene): void {
   sc.el('path', { class: 'tk-bar tk-stroke-z', d: across }, bar)
   sc.el('path', { class: 'tk-fill-z', d: lengths.barb(left, y, length) + lengths.barb(right, y, -length) }, bar)
   sc.el('path', { class: 'tk-dim tk-dim-tick tk-stroke-z', d: ends }, bar)
-  cues.fade(sc, 4, 3.46, bar, cues.tween(0.5))
+  cues.fade(sc, 4, cues.into(4, SAID.five + 0.9), bar, cues.tween(0.5))
 }
 
 /**

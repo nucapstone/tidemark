@@ -42,15 +42,22 @@ export const MOMENTS = {
 export type Moment = keyof typeof MOMENTS
 
 /**
- * The take's beats: the second each opens at and the second it ends.
+ * The seconds the slide draws on for after its voice ends, until the change
+ * into the next slide begins.
  */
-export const TAKE: Recording = { starts: [0, 3.66, 13.58, 23.14, 28.98], total: 34.62 }
+export const REST = 0.9
+/**
+ * The take's beats: the second each opens at and the second it ends, the last
+ * one's rest included.
+ */
+export const TAKE: Recording = { starts: [0, 3.66, 13.58, 23.14, 28.98], total: 34.62 + REST }
 /**
  * The slide on the recorded talk, in seconds of the talk after the change into
  * the slide ends: the second each beat's moments are counted from, the second of
  * the opening that the change carries in, which the slide holds until the talk
- * passes it, where the talk's player puts each of the take's beat openings and
- * its end, and the moments spoken apart from their beats.
+ * passes it, where the talk's player puts each of the take's beat openings, the
+ * end of its voice, and the end of its rest, and the moments spoken apart from
+ * their beats.
  */
 export const TALK: {
   beats: readonly number[]
@@ -58,10 +65,10 @@ export const TALK: {
   pace: readonly number[]
   said: Partial<Record<Moment, number>>
 } = {
-  beats: [0, 3.57, 13.5, 22.765, 28.31],
+  beats: [0, 3.566, 13.5, 22.761, 28.31],
   held: 1.8,
-  pace: [0, 3.59, 13.5, 22.83, 28.36, 33.75],
-  said: { gap: 32.24, none: 28.515 }
+  pace: [0, 3.59, 13.5, 22.83, 28.36, 33.75, 33.75 + REST],
+  said: { gap: 32.24, none: 28.518 }
 }
 /**
  * How long each turn of the globe takes on the recorded talk.

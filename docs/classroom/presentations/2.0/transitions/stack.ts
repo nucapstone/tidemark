@@ -20,6 +20,8 @@ const FLIGHTS = [
   [859, 1342]
 ] as const
 const LABEL = [1409, 1612] as const
+// Milliseconds past the chapter boundary at which the video starts this change.
+const LATE = 25
 const TITLE = [1570, 1858] as const
 const SAMPLES = 71
 const LOOK = [
@@ -150,8 +152,11 @@ function blocks({ defs, from, layer, to }: Reading): (ms: number) => void {
     const landed = landing(base, i === ROWS.length - 1, foot)
     return flight(areas[i]!, defs, from, id, landed, layer, FLIGHTS[i]!)
   })
+  /* Slide 12 stands its bar from its first frame, which the flying blocks are still to make. */
+  const bar = to.querySelector<SVGElement>('path[fill*="mixed"]')!.parentElement!
   return ms => {
     for (const paint of paints) paint(ms)
+    away(bar)
   }
 }
 
@@ -229,10 +234,11 @@ function shading(defs: Element, to: SVGSVGElement): string {
 export function stack(parts: Reading): Moment {
   const roll = headings(parts)
   const gather = blocks(parts)
-  return (ms, next, last) => {
-    last.style.opacity = opacityOf(1 - frame.move(ms, 0, 380))
-    next.style.opacity = '1'
-    roll(ms)
-    gather(ms)
+  return (ms, next) => {
+    const at = ms - LATE
+    /* Slide 12 lies over slide 11, so its page fading in is what takes slide 11 out. */
+    next.style.opacity = opacityOf(frame.move(at, 0, 380))
+    roll(at)
+    gather(at)
   }
 }

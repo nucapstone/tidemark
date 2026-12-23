@@ -10,13 +10,14 @@ import { NARRATED } from '../../1.0/talk/pass.ts'
 import type { Scene } from '../../beats/scene.ts'
 import { alpha, fx, drawn, rise, scaled, show } from './motion.ts'
 import { CARD, HEAD, LEFT, RIGHT, pen } from './residual-ink.ts'
+import { glide } from './residual-lens.ts'
 import { SAID } from './residual-said.ts'
 import { EASE, run } from './timeline.ts'
 
 /**
  * The axis's heights in meters and its bins, and the box the bars stand in.
  */
-const AXIS = { bin: 0.02, high: -23.6, low: -24.4 } as const
+const AXIS = { bin: 0.02, high: -23.572, low: -24.372 } as const
 const BINS = Math.round((AXIS.high - AXIS.low) / AXIS.bin)
 const BASE = CARD.bottom - 58
 const FROM = LEFT + 24
@@ -130,16 +131,16 @@ function parts(sc: Scene, tape: Element) {
  */
 function paintParts(part: ReturnType<typeof parts>, now: number): void {
   const arrive = SAID.median
-  show(part.group, run(now, arrive - 0.95, 0.3) * (1 - run(now, SAID.ellipsoid - 1.4, 0.45)))
-  drawn(part.axis, run(now, arrive - 1.06, 0.6))
+  show(part.group, run(now, arrive - 0.7, 0.3) * (1 - run(now, SAID.ellipsoid - 1.3, 0.45)))
+  drawn(part.axis, run(now, arrive - 0.8, 0.6))
   part.bars.forEach(({ node }, index) => {
-    const risen = run(now, arrive - 0.57 + 0.018 * index, 0.6, EASE.out)
+    const risen = run(now, arrive - 0.5 + 0.018 * index, 0.6, EASE.out)
     scaled(node, 1, risen, 0, BASE)
     alpha(node, risen)
   })
   const entered = run(now, arrive, 0.5)
   rise(part.named, entered, 8)
-  show(part.named, Math.min(1, 2 * entered) * (1 - run(now, SAID.ellipsoid - 1.67, 0.25)))
+  show(part.named, Math.min(1, 2 * entered) * (1 - run(now, SAID.ellipsoid - 1.55, 0.25)))
   drawn(part.line, run(now, arrive + 0.1, 0.5))
   part.line.style.strokeWidth = (4 + 5 * Math.sin(Math.PI * run(now, SAID.stray + 0.4, 0.7, v => v))).toFixed(1)
   const strayed = run(now, SAID.stray - 0.1, 0.5)
@@ -148,7 +149,7 @@ function paintParts(part: ReturnType<typeof parts>, now: number): void {
   const shown = run(now, SAID.mean - 0.3, 0.3)
   show(part.meant, shown)
   show(part.meanLine, shown)
-  const slid = at(part.pulled + (part.drag - part.pulled) * run(now, SAID.mean, 0.9, EASE.inOut))
+  const slid = at(part.pulled + (part.drag - part.pulled) * run(now, SAID.mean, 0.9, glide))
   part.meanLine.setAttribute('transform', `translate(${fx(slid)} 0)`)
   part.meant.setAttribute('transform', `translate(${fx(slid)} 0)`)
   const reach = part.middle + 6

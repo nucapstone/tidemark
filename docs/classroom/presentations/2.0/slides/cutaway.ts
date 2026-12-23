@@ -5,6 +5,7 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import * as cues from './measurement-cues.ts'
+import { SAID } from './measurement-said.ts'
 
 /**
  * The cutaway's geometry: the deck and its piles, the sensor's column and its
@@ -30,7 +31,7 @@ export const G = {
  * under it and stands `tide` seconds along, nothing pings in the window, and
  * the gauge has no glint or light.
  */
-export const HELD = { tide: 2.4, until: 2.56 } as const
+export const HELD = { tide: 2.4, until: 2.32 } as const
 
 /**
  * Whether the pier still stands as the change into the slide leaves it.
@@ -110,7 +111,7 @@ function timber(sc: Scene): void {
 function datumLine(sc: Scene): void {
   const { datum } = G
   const line = cues.centered(sc.el('path', { class: 'tk-line tk-line-datum', d: `M0 ${datum}H1600` }))
-  cues.cue(sc, 1, 3.6, cues.hop(0.7), q => {
+  cues.cue(sc, 1, cues.into(1, SAID.navd + 0.4), cues.hop(0.7), q => {
     line.style.transform = `scale(${(1 + 0.02 * q).toFixed(4)})`
   })
 }
@@ -129,7 +130,8 @@ export function pier(sc: Scene): { surf: SVGPathElement; water: SVGPathElement }
   const seabed = line(`M0 ${bed}H1600`, 'tk-line-bed')
   line(hatch, 'tk-line-hatch')
   datumLine(sc)
-  cues.rise(sc, 1, 3, sc.text(96, datum - 16, 'NAVD 88', 'tk-label-ink tk-label-wide tk-halo'))
+  const name = sc.text(96, datum - 16, 'NAVD 88', 'tk-label-ink tk-label-wide tk-halo')
+  cues.rise(sc, 1, cues.into(1, SAID.navd - 0.2), name)
   line(`M${deck[0]} ${deckY}H${deck[1]}V${deckY + 22}H${deck[0]}Z`, 'tk-line-wood tk-line-deck')
   for (const x of piles) {
     const sides = `M${x} ${deckY + 22}V${bed + 16}M${x + 16} ${deckY + 22}V${bed + 16}`

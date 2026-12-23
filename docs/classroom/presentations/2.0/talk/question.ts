@@ -8,11 +8,11 @@ import { OPENING } from '../slides/opening.ts'
 import { OTHERS } from '../slides/others.ts'
 import { TAKE } from '../slides/readers-motion.ts'
 import { READERS } from '../slides/readers.ts'
-import { TAKE as STUDIES } from '../slides/studies.ts'
+import { REST, TAKE as STUDIES } from '../slides/studies.ts'
 
 export const QUESTION = [
   { recording: RECORDING, rest: 0.9, slide: OPENING, speaker: 'emma' },
   { recording: TAKE, slide: READERS, speaker: 'kaylee' },
-  { recording: LEVEL, slide: MEASUREMENT, speaker: 'emma' },
-  { recording: STUDIES, slide: OTHERS, speaker: 'emma' }
+  { recording: LEVEL, rest: 0.9, slide: MEASUREMENT, speaker: 'emma' },
+  { recording: STUDIES, rest: REST, slide: OTHERS, speaker: 'emma' }
 ] as const

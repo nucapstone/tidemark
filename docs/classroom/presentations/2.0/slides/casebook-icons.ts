@@ -100,6 +100,15 @@ export function pivot(...parts: (SVGElement | readonly SVGElement[])[]): void {
   }
 }
 
+/**
+ * A part moved to (`x`, `y`) and scaled `sx` across and `sy` down about the
+ * origin its box sets. The transform is written as a style, since not every
+ * engine applies a box's origin to the `transform` attribute.
+ */
+export function place(part: SVGElement, x: number, y: number, sx = 1, sy = sx): void {
+  part.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`
+}
+
 const ARROW = { head: 16, tick: 10, wide: 5.5 } as const
 
 /**

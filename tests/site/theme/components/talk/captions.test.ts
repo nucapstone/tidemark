@@ -7,29 +7,42 @@ import { BeatCaption, cueOf } from '../../../../../docs/.vitepress/theme/compone
 import { CHAPTERS, clock } from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
 import { test } from '../../../common/harness/mounting.ts'
 
+/**
+ * Mounts one beat's caption, silent and at the recording's start unless `props`
+ * says otherwise.
+ */
+function captioned(
+  beat: (typeof CHAPTERS)[number]['beats'][number],
+  chapter: (typeof CHAPTERS)[number],
+  props: { onPlayFrom?: (seconds: number) => void; playing?: boolean; time?: number } = {}
+) {
+  return mount(BeatCaption, {
+    props: {
+      beat,
+      chapter,
+      facts: cueOf(chapter, beat.index).facts,
+      onPlayFrom: vi.fn<(seconds: number) => void>(),
+      onSeek: vi.fn<(seconds: number) => void>(),
+      playing: false,
+      selected: shallowRef(),
+      spoken: -1,
+      time: 0,
+      ...props
+    }
+  })
+}
+
 describe('the words linked to each fact', () => {
   const cases = CHAPTERS.flatMap(chapter =>
     chapter.beats.flatMap(beat => {
       const facts = cueOf(chapter, beat.index).facts
-      return facts.map((fact, index) => ({ beat, chapter, fact, facts, index }))
+      return facts.map((fact, index) => ({ beat, chapter, fact, index }))
     })
   )
   test.each(cases)(
     'highlights the words of $fact.label at $beat.globalAt independently',
-    async ({ beat, chapter, fact, facts, index }) => {
-      const caption = mount(BeatCaption, {
-        props: {
-          beat,
-          chapter,
-          facts,
-          onPlayFrom: vi.fn<(seconds: number) => void>(),
-          onSeek: vi.fn<(seconds: number) => void>(),
-          playing: false,
-          selected: shallowRef(),
-          spoken: -1,
-          time: beat.globalAt
-        }
-      })
+    async ({ beat, chapter, fact, index }) => {
+      const caption = captioned(beat, chapter, { time: beat.globalAt })
       const button = caption.findAll('button.tm-talk-fact')[index]!
       await button.trigger('click')
       expect(caption.findAll('button[aria-pressed="true"]')).toHaveLength(1)
@@ -40,23 +53,16 @@ describe('the words linked to each fact', () => {
     }
   )
 
+  test('names the radar gauge in the pair that misses both thresholds', () => {
+    expect(cueOf(CHAPTERS[8]!, 3).facts.find(f => f.label === 'OFFSET + MAD')?.value).toBe('Fore River · Machias radar')
+  })
+})
+
+describe('a mounted fact card', () => {
   test('inks the words as they are said, lights each card, and plays from it', async () => {
     const chapter = CHAPTERS[3]!
-    const beat = chapter.beats[1]!
     const from = vi.fn<(seconds: number) => void>()
-    const caption = mount(BeatCaption, {
-      props: {
-        beat,
-        chapter,
-        facts: cueOf(chapter, 1).facts,
-        onPlayFrom: from,
-        onSeek: vi.fn<(seconds: number) => void>(),
-        playing: true,
-        selected: shallowRef(),
-        spoken: -1,
-        time: 0
-      }
-    })
+    const caption = captioned(chapter.beats[1]!, chapter, { onPlayFrom: from, playing: true })
     const words = caption.get('.tm-talk-caption').text()
     expect(caption.findAll('.tm-talk-heard')).toHaveLength(0)
     expect(caption.findAll('.tm-talk-card-said')).toHaveLength(0)
@@ -78,7 +84,16 @@ describe('the words linked to each fact', () => {
     expect(caption.get('.tm-talk-card').attributes('data-shut')).toBeUndefined()
   })
 
-  test('names the radar gauge in the pair that misses both thresholds', () => {
-    expect(cueOf(CHAPTERS[8]!, 3).facts.find(f => f.label === 'OFFSET + MAD')?.value).toBe('Fore River · Machias radar')
+  test('marks a card’s quote while more of it lies below its box', async () => {
+    const chapter = CHAPTERS[3]!
+    const caption = captioned(chapter.beats[1]!, chapter)
+    const card = caption.get('.tm-talk-card')
+    const quote = card.get('.tm-talk-quote')
+    Object.defineProperties(quote.element, { clientHeight: { value: 40 }, scrollHeight: { value: 80 } })
+    await card.trigger('mouseenter')
+    expect(quote.attributes('data-more')).toBe('')
+    quote.element.scrollTop = 40
+    await quote.trigger('scroll')
+    expect(quote.attributes('data-more')).toBeUndefined()
   })
 })

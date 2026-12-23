@@ -26,8 +26,8 @@ describe('the curves slide 8 moves on', () => {
   })
 
   test('passes through its stops one equal span at a time', () => {
-    const at = (now: number): number => eased.through(now, 1, 2, [2, 6, 4], eased.quadInOut)
-    expect([0, 1, 2, 3, 4].map(at)).toStrictEqual([2, 2, 6, 4, 4])
+    const stops = [0, 1, 2, 3, 4].map(now => eased.through(now, 1, 2, [2, 6, 4], eased.quadInOut))
+    expect(stops).toStrictEqual([2, 2, 6, 4, 4])
   })
 
   test('lifts a part into place as it fades in', () => {

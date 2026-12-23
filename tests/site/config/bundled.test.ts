@@ -93,7 +93,9 @@ describe('the packages the bundle carries', () => {
       tailwindcss: { copyrights: ['Copyright (c) Tailwind Labs, Inc.'], license: 'MIT' }
     })
   })
+})
 
+describe('the packages only a stylesheet brings in', () => {
   test('names a package only a sheet of the module graph comes from, passing over its other modules', ({
     checkout
   }) => {
@@ -131,6 +133,18 @@ describe('the packages the bundle carries', () => {
     ])
   })
 })
+
+/**
+ * Rewrites the record at `file` on one line, each package's fields reversed.
+ */
+function relaid(file: string): void {
+  const held = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, object>
+  const reversed = Object.entries(held).map(([name, carried]) => [
+    name,
+    Object.fromEntries(Object.entries(carried).toReversed())
+  ])
+  fs.writeFileSync(file, JSON.stringify(Object.fromEntries(reversed)))
+}
 
 /**
  * Runs the build of the environment `name` over an empty bundle and the module
@@ -176,19 +190,7 @@ describe('the plugin holding the record to the bundle', () => {
     const docs = path.join(root, 'docs')
 
     built(docs, root)
-    const file = recordIn(docs)
-    const held = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, object>
-    fs.writeFileSync(
-      file,
-      JSON.stringify(
-        Object.fromEntries(
-          Object.entries(held).map(([name, carried]) => [
-            name,
-            Object.fromEntries(Object.entries(carried).toReversed())
-          ])
-        )
-      )
-    )
+    relaid(recordIn(docs))
     expect(built(docs, root)).not.toHaveBeenCalled()
   })
 

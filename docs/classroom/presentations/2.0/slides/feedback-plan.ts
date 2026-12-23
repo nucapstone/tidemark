@@ -7,15 +7,11 @@
 import { clamp, lerp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
+import { PLAN, baseline, ruledPage } from './feedback-page.ts'
 import { SAID } from './feedback-said.ts'
 import { fx, rise } from './motion.ts'
-import { type Pencil, type Stroke, type Written, SHAPE } from './pencil.ts'
+import { type Pencil, type Stroke, type Written, SHAPE, widthOf } from './pencil.ts'
 import { EASE, run } from './timeline.ts'
-
-/**
- * The plan lines' left edge, their pitch, the first baseline, and how many.
- */
-const PLAN = { count: 6, left: 168, pitch: 46, top: 262 } as const
 
 /**
  * A box's position and size.
@@ -25,27 +21,6 @@ interface Box {
   width: number
   x: number
   y: number
-}
-
-/**
- * A plan line's baseline.
- */
-const baseline = (index: number): number => PLAN.top + index * PLAN.pitch
-
-const draw = (part: SVGElement, p: number): void => {
-  part.style.strokeDasharray = `${p.toFixed(4)} 2`
-  part.setAttribute('opacity', p > 0.002 ? '1' : '0')
-}
-
-/**
- * The width a line of words takes, measured once the faces load.
- */
-function widthOf(text: SVGTextElement): number {
-  try {
-    return text.getComputedTextLength()
-  } catch {
-    return 0
-  }
 }
 
 /**
@@ -106,7 +81,6 @@ interface Margin {
   shaft: Stroke
   stop?: number
   words: Written
-  x0: number
 }
 
 /**
@@ -127,8 +101,7 @@ function margin(
       anchor: 'end',
       cls: 'tk-hand-note',
       parent: page
-    }),
-    x0: 1400
+    })
   }))
 }
 
@@ -145,7 +118,7 @@ function noPass(sc: Scene, pencil: Pencil, page: Element, last: Margin) {
   const swaths = [-21, 21].map(() => sc.el('rect', { class: 'tk-fb-swath-bar', height: 44, rx: 3, width: 18 }, group))
   const dots = [-13, 0, 13].map(() => sc.el('circle', { class: 'tk-fb-dot', r: 4.5 }, group))
   pencil.fit(() => {
-    const left = Math.round(last.x0 - 24 - width)
+    const left = Math.round(noteBox(last).x - 24 - width)
     const gx = left - 46
     const cy = baseline(last.line) - 8
     body.setAttribute('x', String(left))
@@ -178,50 +151,29 @@ function boxOf(text: SVGTextElement, fallback: Box): Box {
 }
 
 /**
+ * The box of a note's words, ending at the margin until they lay out.
+ */
+function noteBox({ line, words }: Margin): Box {
+  return boxOf(words.text, { height: 40, width: 120, x: 1400, y: baseline(line) - 30 })
+}
+
+/**
  * Lays each note's marks and arrow along its edit, once the faces load.
  */
 function layNotes(pencil: Pencil, notes: readonly Margin[]): void {
   pencil.fit(() => {
     for (const note of notes) {
-      const box = boxOf(note.words.text, { height: 40, width: 120, x: 1400, y: baseline(note.line) - 30 })
-      note.x0 = box.x
+      const box = noteBox(note)
       const y = baseline(note.line) - 8
       const x1 = box.x + box.width
       note.marks[0]!.shape(SHAPE.swoosh(box.x, x1, baseline(note.line) + 9))
       note.marks[1]!.shape(SHAPE.swoosh(box.x + 10, x1 - 6, baseline(note.line) + 15, 2))
       const from = Math.round(note.from() + 18)
-      const to = Math.max(from + 40, (note.stop ?? note.x0 - 14) - 4)
+      const to = Math.max(from + 40, (note.stop ?? box.x - 14) - 4)
       note.shaft.shape(SHAPE.shaft(to, y, from, y))
       note.head.shape(SHAPE.head(from, y + 1, -1))
     }
   })
-}
-
-function ruledPage(sc: Scene) {
-  const page = sc.g()
-  const top = PLAN.top
-  const rules = [top - 34, top - 29].map(y =>
-    sc.el('path', { class: 'tk-fb-rule-book tk-fb-rule-head', d: `M80 ${y}H1520`, pathLength: 1 }, page)
-  )
-  const side = sc.el(
-    'path',
-    { class: 'tk-fb-rule-book', d: `M148 ${top - 29}V${baseline(PLAN.count - 1) + 26}`, pathLength: 1 },
-    page
-  )
-  const title = sc.text(PLAN.left, top - 44, 'OUR FIRST PLAN', 'tk-fb-label tk-is-quiet', { opacity: 0 }, page)
-  const heads = [
-    sc.text(132, top - 44, 'NO.', 'tk-fb-label tk-is-quiet tk-end', { opacity: 0 }, page),
-    sc.text(1520, top - 44, 'REMARKS', 'tk-fb-label tk-is-quiet tk-end', { opacity: 0 }, page)
-  ]
-  return {
-    page,
-    paint(now: number): void {
-      rules.forEach((rule, index) => draw(rule, run(now, 0.2 + index * 0.09, 0.9, EASE.inOut)))
-      draw(side, run(now, 0.5, 0.9, EASE.inOut))
-      rise(title, run(now, 0.4, 0.7, EASE.spring), 8)
-      heads.forEach((head, index) => rise(head, run(now, 0.5 + index * 0.15, 0.7, EASE.spring), 8))
-    }
-  }
 }
 
 /**
