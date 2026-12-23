@@ -141,16 +141,19 @@ export function veilOf(
   const [x, y, width, height] = panel
   const still = sc.el('image', { height, preserveAspectRatio: 'none', width, x: x - box[0], y: y - box[1] }, ch.world)
   still.setAttribute('clip-path', land.getAttribute('clip-path')!)
-  let drawn = ''
+  let drawn: boolean | undefined
   return () => {
+    // The stage's `color-scheme` follows the root's `dark` class, and reading a class forces no style.
+    const dark = document.documentElement.classList.contains('dark')
+    if (dark === drawn) return
     const color = getComputedStyle(land).fill
-    if (!color || color === drawn) return
+    if (!color) return
     const canvas = document.createElement('canvas')
     canvas.width = 2 * width
     canvas.height = 2 * height
     const ink = canvas.getContext('2d')
     if (!ink) return
-    drawn = color
+    drawn = dark
     ink.setTransform(2, 0, 0, 2, 2 * (box[0] - x), 2 * (box[1] - y))
     const shore = land.getAttribute('d')!
     lay(ink, color, new Path2D(shore), cutsOf(ink, new Path2D(coastOf(shore)), litOf(marks, box)))

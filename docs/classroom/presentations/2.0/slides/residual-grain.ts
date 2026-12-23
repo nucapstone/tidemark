@@ -51,6 +51,11 @@ const RATIO = 1.25
 const SEED = Math.floor(seeded(7)() * 1000)
 
 /**
+ * Each layer's width and height in CSS pixels, as last laid out.
+ */
+const SIZES = new WeakMap<Element, [number, number]>()
+
+/**
  * The raster every drawing of the slide shares.
  */
 const STILL: Still = {}
@@ -153,10 +158,21 @@ async function raster(): Promise<string> {
 }
 
 /**
- * The screen's pixels across and down `layer`.
+ * The screen's pixels across and down `layer`, whose size is read once and then
+ * again only as it changes.
  */
 function screened(layer: Element): [number, number] {
-  return [Math.round(layer.clientWidth * devicePixelRatio), Math.round(layer.clientHeight * devicePixelRatio)]
+  let size = SIZES.get(layer)
+  if (!size?.[0]) {
+    const laid = (): [number, number] => [layer.clientWidth, layer.clientHeight]
+    size = laid()
+    if ('ResizeObserver' in globalThis) {
+      // An observer's callback runs after layout, so its read forces none.
+      if (!SIZES.has(layer)) new ResizeObserver(() => SIZES.set(layer, laid())).observe(layer)
+      SIZES.set(layer, size)
+    }
+  }
+  return [Math.round(size[0] * devicePixelRatio), Math.round(size[1] * devicePixelRatio)]
 }
 
 /**

@@ -1,16 +1,27 @@
-import { useResizeObserver } from '@vueuse/core'
-import { type PropType, type Ref, type VNode, defineComponent, shallowRef, watch } from 'vue'
+import { useEventListener, useResizeObserver } from '@vueuse/core'
+import { type PropType, type Ref, type VNode, computed, defineComponent, shallowRef, watch } from 'vue'
 
 import type { FactChip } from './cues.ts'
 import { factCard, linkedSlot, linksOf } from './facts.tsx'
 import { SpeakerDot } from './icons.tsx'
 import { heardTo } from './moments.ts'
 import { type LinkedFact, type Links, annotateText } from './phrases.tsx'
-import { markRunOn, markScrolled } from './run-on.ts'
 import { type Beat, type Chapter, PEOPLE, clock } from './stops.ts'
 
 export { cueOf } from './cues.ts'
 export type { LinkedFact } from './phrases.tsx'
+
+/**
+ * What one layout of a caption holds, its lengths in CSS pixels, with each
+ * word's foot and the count of characters said before it.
+ */
+interface Laid {
+  at: number
+  height: number
+  line: number
+  most: number
+  words: { bottom: number; start: number }[]
+}
 
 /** Keep the seek button beside the inline phrase controls, with focus on the whole line. */
 function timedLine(
@@ -48,19 +59,68 @@ function timedLine(
 
 /**
  * Scrolls a caption in its own box by whole lines, leaving the page where it is,
- * until the line holding the last word said stands above the box's last line.
+ * until the line holding the last of the `heard` characters stands above the
+ * box's last line. It reads nothing from the page.
  */
-function followWords(caption: HTMLElement): void {
-  const said = [...caption.querySelectorAll('.tm-talk-heard')].at(-1)
-  if (said) {
-    const line = Number(getComputedStyle(caption).lineHeight.replace('px', ''))
-    const box = caption.getBoundingClientRect()
-    const last = said.getBoundingClientRect()
-    const foot = box.bottom - line
-    if (last.bottom > foot || last.bottom <= box.top)
-      caption.scrollTop = Math.ceil((caption.scrollTop + last.bottom - foot) / line) * line
-  } else caption.scrollTop = 0
-  markRunOn(caption)
+function followWords(caption: HTMLElement, heard: number, laid: Laid): void {
+  const said = laid.words.findLast(word => word.start < heard)
+  const foot = laid.height - laid.line
+  let next = heard ? laid.at : 0
+  if (said && (said.bottom - laid.at > foot || said.bottom <= laid.at))
+    next = Math.min(laid.most, Math.max(0, Math.ceil((said.bottom - foot) / laid.line) * laid.line))
+  if (next !== laid.at) caption.scrollTop = laid.at = next
+  caption.toggleAttribute('data-more', laid.most - laid.at > 1)
+}
+
+/** Reads a caption's box, and where each word stands where it overflows. */
+function laidOut(caption: HTMLElement): Laid {
+  const at = caption.scrollTop
+  const height = caption.clientHeight
+  const most = caption.scrollHeight - height
+  const words: Laid['words'] = []
+  if (most <= 1) return { at, height, line: 0, most, words }
+  const line = Number(getComputedStyle(caption).lineHeight.replace('px', ''))
+  const top = caption.getBoundingClientRect().top - at
+  const range = document.createRange()
+  let before = 0
+  for (const row of caption.querySelectorAll('.tm-talk-line')) {
+    const texts = document.createTreeWalker(row, NodeFilter.SHOW_TEXT)
+    for (let text = texts.nextNode() as Text | null; text; text = texts.nextNode() as Text | null) {
+      for (const word of text.data.matchAll(/\S+/gu)) {
+        range.setStart(text, word.index)
+        range.setEnd(text, word.index + word[0].length)
+        words.push({ bottom: range.getBoundingClientRect().bottom - top, start: before + word.index })
+      }
+      before += text.length
+    }
+  }
+  return { at, height, line, most, words }
+}
+
+/**
+ * Keeps `caption` following the words heard of its beat, measuring it once a
+ * beat and again as its box or a face changes. Returns what its scroll calls.
+ */
+function useFollowing(caption: Ref<HTMLElement | undefined>, beat: () => Beat, heard: () => number): () => void {
+  const said = computed(heard)
+  let laid: Laid | undefined
+  const follow = (): void => {
+    if (caption.value && laid) followWords(caption.value, said.value, laid)
+  }
+  const measure = (): void => {
+    if (caption.value) laid = laidOut(caption.value)
+    follow()
+  }
+  useResizeObserver(caption, measure)
+  useEventListener(globalThis.document?.fonts, 'loadingdone', measure)
+  watch(beat, measure, { flush: 'post' })
+  watch(said, follow, { flush: 'post' })
+  // A scroll by hand moves the place the next word is followed from.
+  return () => {
+    if (!caption.value || !laid) return
+    laid.at = caption.value.scrollTop
+    caption.value.toggleAttribute('data-more', laid.most - laid.at > 1)
+  }
 }
 
 /**
@@ -84,14 +144,10 @@ export const BeatCaption = defineComponent({
     const { selected } = props
     const caption = shallowRef<HTMLElement>()
     const hovered = shallowRef<FactChip>()
-    const follow = (): void => {
-      if (caption.value) followWords(caption.value)
-    }
-    useResizeObserver(caption, follow)
-    watch(
-      [() => props.beat, () => props.beat.lines.reduce((heard, line) => heard + heardTo(line, props.time), 0)],
-      follow,
-      { flush: 'post' }
+    const scrolled = useFollowing(
+      caption,
+      () => props.beat,
+      () => props.beat.lines.reduce((sum, line) => sum + heardTo(line, props.time), 0)
     )
     return (): VNode => {
       const links = linksOf(props.facts, hovered, selected)
@@ -106,7 +162,7 @@ export const BeatCaption = defineComponent({
               </span>
               <span class='tm-talk-beatname'>{props.beat.name}</span>
             </div>
-            <p class='tm-talk-caption' onScroll={markScrolled} ref={caption}>
+            <p class='tm-talk-caption' onScroll={scrolled} ref={caption}>
               {props.beat.lines.map(line => timedLine(line, links, props.spoken, props.onSeek, props.time))}
             </p>
           </div>
