@@ -348,7 +348,8 @@ function monotone(knots: readonly (readonly [number, number])[]): (ms: number) =
  * then climbs it, a step for each landing sound. Its three still lines, cut
  * into pieces, become the ledger's dividers from the floor up.
  */
-export function bar({ from, layer }: Reading): Moment {
+export function bar({ defs, from, layer, veil }: Reading): Moment {
+  unclipCorner(defs, layer, veil)
   const water = waterOf(from)
   const full = 'light-dark(var(--tm-toronto), var(--tm-toronto-mid))'
   const { bar: top, cell, left, width } = ledger.LAY
@@ -406,7 +407,9 @@ export function bar({ from, layer }: Reading): Moment {
       y
     }
   })
-  return (ms, next, last) => {
+  return (clock, next, last) => {
+    /* The recording's take opens 24 ms after the chapter boundary. */
+    const ms = clock - 24
     const p = frame.move(ms, 260, 1035)
     const amplitude = 6 * (1 - frame.move(ms, 1500, 2061))
     const half = lerp(wide / 2, width / 2, frame.move(ms, 260, narrowed))

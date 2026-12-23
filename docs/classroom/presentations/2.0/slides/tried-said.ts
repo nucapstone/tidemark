@@ -2,11 +2,12 @@
  * Slide 11's recording, in seconds of the edited talk counted from the slide's
  * first word at 438.61: where each beat opens, and the second at which the
  * motions each word cues begin. Each beat spans exactly its stretch of the
- * talk, which plays the slide at the recording's own pace.
+ * talk, which plays the slide at the recording's own pace, and the last one
+ * runs on to the next slide, 0.32 s past the last word.
  */
 import type { Recording } from './timeline.ts'
 
-export const RECORDING: Recording = { starts: [0, 3, 14.88, 35.46, 46.13], total: 52.38 }
+export const RECORDING: Recording = { starts: [0, 3, 14.88, 35.46, 46.13], total: 52.7 }
 
 export const SAID = {
   anchors: 35.91,
@@ -24,11 +25,11 @@ export const SAID = {
   n4: 5,
   n7: 28.94,
   p08: 38.78,
-  partner: 31.45,
+  partner: 31.38,
   rise: 18.19,
-  seavey: 10.2,
+  seavey: 10.22,
   shares: 42.98,
   shrink: 0.88,
   six: 19.69,
-  worse: 28.07
+  worse: 27.82
 } as const
