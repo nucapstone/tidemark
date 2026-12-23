@@ -12,7 +12,6 @@ import { fx } from '../slides/motion.ts'
 
 export type { Moment } from '../../transition/transition.ts'
 
-export const APRICOT = 'var(--tm-apricot)'
 export const BLUE = 'var(--tm-toronto)'
 export const INK = 'var(--tm-ink)'
 /** How many ms before the chapter boundary the video starts some changes. */

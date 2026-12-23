@@ -31,7 +31,7 @@ export const G = {
  * under it and stands `tide` seconds along, nothing pings in the window, and
  * the gauge has no glint or light.
  */
-export const HELD = { tide: 2.4, until: 2.32 } as const
+const HELD = { tide: 2.4, until: 2.32 } as const
 
 /**
  * Whether the pier still stands as the change into the slide leaves it.

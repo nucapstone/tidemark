@@ -52,7 +52,7 @@ export interface Plated {
  * the page, and the box it shows, which may run past the box its places are
  * fitted to.
  */
-export interface Penned {
+interface Penned {
   land: string
   bare?: boolean
   shown?: Box

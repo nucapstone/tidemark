@@ -5,7 +5,8 @@ import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/record
 import { stopAt } from '../../../../../docs/.vitepress/lib/shared/talk/recording.ts'
 import { stage } from '../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
 import { SLIDES } from '../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
-import { framed, staging, test } from '../../../common/presentations/stage.ts'
+import { holding } from '../../../common/harness/mounting.ts'
+import { broken, framed, staging, test } from '../../../common/presentations/stage.ts'
 
 /** A player, a spy on slide 5's builds, and the layer drawing it. */
 function watched() {
@@ -66,5 +67,65 @@ describe('the slide a transition leaves', () => {
     place(start - 0.1, false)
     place(start + 10, false)
     expect(host.querySelectorAll('.tk-layer')).toHaveLength(1)
+  })
+})
+
+/** The player part way into the transition into a slide, a half second by default. */
+function entering() {
+  staging()
+  const host = framed()
+  const view = stage(host)
+  onTestFinished(() => {
+    view.dispose()
+  })
+  return {
+    host,
+
+    enter(slide: number, into = 0.5) {
+      view.place({ beat: 0, slide }, RECORDING.slides[slide]![0]! + into, false, true)
+    }
+  }
+}
+
+describe('the recorded transitions', () => {
+  test('show slide 2 faintly 900 ms after the recording reaches it, as the video does', () => {
+    const { enter, host } = entering()
+    enter(1, 0.9)
+    const incoming = host.querySelector(`svg[aria-label="${SLIDES[1]!.slide.name}"]`)!
+
+    expect(Number(incoming.closest<HTMLElement>('.tk-layer')!.style.opacity)).toBeCloseTo(0.046, 2)
+  })
+
+  test('a stage with no width uses the fade until the next chapter', () => {
+    const { enter, host } = entering()
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect())
+    for (const slide of [1, 2, 4, 5, 6, 7, 8, 9]) {
+      enter(slide)
+      const veil = host.querySelector<SVGSVGElement>('svg.tk-veil')!
+      expect(broken(veil)).toStrictEqual([])
+      expect(veil.lastElementChild!.childElementCount).toBe(0)
+    }
+  })
+
+  test('missing SVG boxes leave a clean fade for the coin and the chart', () => {
+    const { enter, host } = entering()
+    vi.spyOn(SVGElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect())
+    for (const slide of [5, 9]) {
+      enter(slide)
+      const veil = host.querySelector<SVGSVGElement>('svg.tk-veil')!
+      expect(broken(veil)).toStrictEqual([])
+      expect(veil.lastElementChild!.childElementCount).toBe(0)
+    }
+  })
+
+  test('holding motion removes both the veil and the departing slide on the same beat', async () => {
+    const { enter, host } = entering()
+    enter(5)
+    expect(host.querySelectorAll('.tk-veil')).toHaveLength(1)
+    await holding()
+    enter(5)
+    expect(host.querySelectorAll('.tk-veil')).toHaveLength(0)
+    expect(host.querySelectorAll('.tk-layer')).toHaveLength(1)
+    expect(host.querySelector<HTMLElement>('.tk-layer')!.style.clipPath).toBe('')
   })
 })
