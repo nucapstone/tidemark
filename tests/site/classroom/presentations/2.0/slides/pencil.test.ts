@@ -79,6 +79,7 @@ describe('the pencil on a slide drawn by one frame', () => {
     await settled.load()
     setIn(FACE.fallback)
     const late = drawnOnce()
+    await flushPromises()
     expect(inked(late.scene)).toBe(true)
     setIn(FACE.loaded)
     await late.load()
