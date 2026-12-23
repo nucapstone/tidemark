@@ -381,4 +381,6 @@
   }
 
   & .tk-win-fig { fill: var(--tm-ink); }
+
+  & .tk-win-fig .tk-letter-z { font-size: inherit; }
 }

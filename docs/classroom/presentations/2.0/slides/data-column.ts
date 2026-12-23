@@ -144,7 +144,7 @@ function sources(sc: Scene, marks: readonly Mark[], parent: Element) {
     sc.text(x + 16, y + 8, String(passes), 'tk-label tk-is-ink', {}, group)
     return x
   })
-  sc.text(key.at(-1)! + 46, y + 8, 'PASSES', 'tk-label', {}, group)
+  sc.text(key.at(-1)! + 60, y + 8, 'PASSES', 'tk-label', {}, group)
   return { dots, group, unders, y }
 }
 
