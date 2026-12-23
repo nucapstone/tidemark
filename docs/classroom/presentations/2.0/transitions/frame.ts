@@ -20,15 +20,10 @@ export const LEAD = 10
 export const PAPER = 'var(--tm-page)'
 
 /**
- * The eased share of a move between two times in milliseconds.
- */
-export const move = (ms: number, start: number, stop: number): number => cubicInOut((ms - start) / (stop - start))
-
-/**
  * All the movements run in milliseconds from the chapter boundary. Rewinding
  * across the last frame restores the veil the stage hid at the end.
  */
-export function gap(name: string, duration: number, cue: string, build: (parts: Reading) => Moment): Take {
+function gap(name: string, duration: number, cue: string, build: (parts: Reading) => Moment): Take {
   return take({
     cue,
     cueAt: 0,
@@ -43,6 +38,11 @@ export function gap(name: string, duration: number, cue: string, build: (parts: 
     }
   })
 }
+
+/**
+ * The eased share of a move between two times in milliseconds.
+ */
+export const move = (ms: number, start: number, stop: number): number => cubicInOut((ms - start) / (stop - start))
 
 /**
  * The change `TURNS` lists at `index`, drawn by `build`.
