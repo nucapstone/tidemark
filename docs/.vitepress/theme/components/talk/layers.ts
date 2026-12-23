@@ -7,6 +7,7 @@ import { Scene } from '../../../../classroom/presentations/beats/scene.ts'
 import { ClockedBeat } from '../../../../classroom/presentations/deck/hold.ts'
 import { settle, veilIn } from '../../../../classroom/presentations/transition/transition.ts'
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
+import { localTime } from './stops.ts'
 
 /**
  * The indexes of the slides whose first beat runs from the start of their
@@ -94,7 +95,10 @@ function handoff(host: HTMLElement, current: Layer, held?: Layer): Drawing {
   previous.layer.setAttribute('aria-hidden', 'true')
   previous.layer.style.zIndex = '1'
   current.layer.style.zIndex = '2'
-  previous.scene.go(previous.scene.last, true, SLIDES[previous.index]!.recording.total * 1000)
+  const last = previous.scene.last
+  // The take runs on past its last word until the change starts, and is held where it stands then.
+  const stands = localTime({ beat: last, slide: previous.index }, RECORDING.slides[current.index]![0])
+  previous.scene.go(last, true, stands * 1000)
   const veil = veilIn(host)
   const draw = take.draw(veil)
   return {
