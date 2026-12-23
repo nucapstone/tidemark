@@ -28,7 +28,7 @@ describe('Port Clyde’s bar on slide 12', () => {
   test.for([
     { at: SAID.together + 0.25, shown: '1.00' },
     { at: SAID.together + 0.35, shown: '0.00' }
-  ])('gives way to its two parts at once, $shown of it left at $at', ({ at, shown }, { expect }) => {
+  ])('gives way to its two parts at once, $shown of it left at $at', ({ at, shown }) => {
     const whole = played(at, 1).svg.querySelector('path[fill*=mixed]')!
     expect(whole.getAttribute('opacity')).toBe(shown)
   })

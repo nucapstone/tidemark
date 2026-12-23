@@ -9,7 +9,11 @@ describe('the drawing slide 6 tips its map in', () => {
     const layer = document.createElement('div')
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     layer.append(svg)
-    const g = () => svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'g'))
+    const g = (): SVGGElement => {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+      svg.append(node)
+      return node
+    }
     const group = g()
     group.setAttribute('mask', 'url(#panel)')
     const sc = { g, svg } as unknown as Scene

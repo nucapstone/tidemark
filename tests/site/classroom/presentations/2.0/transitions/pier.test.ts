@@ -49,7 +49,7 @@ describe('the gauge building the pier', () => {
     expect(veil.querySelector('.tk-line-hatch, .tk-line-datum')).toBeNull()
   })
 
-  test.for(G.piles)('grows the pile at %d with its outline', (x, { expect }) => {
+  test.for(G.piles)('grows the pile at %d with its outline', x => {
     const { draw, veil } = carried()
     draw(1100)
 
@@ -63,7 +63,9 @@ describe('the gauge building the pier', () => {
     // The gauge carried over from slide 2 has a cone of its own.
     expect(grownBy(veil, '.tk-measurement .tk-cone')).toBe(grownBy(veil, '.tk-line-deck'))
   })
+})
 
+describe('the gauge carried into the pier', () => {
   test('clears slide 2’s gauge, the lines that set their own visibility with it', () => {
     const { art, draw } = carried()
     draw(200)
@@ -83,12 +85,12 @@ describe('the gauge building the pier', () => {
     const art = veil.querySelector('[data-mark=gauge]')!
     const [, ty, scale] = art
       .parentElement!.getAttribute('transform')!
-      .match(/translate\([^ ]+ ([^)]+)\) scale\(([^)]+)\)/)!
+      .match(/translate\([^ ]+ ([^)]+)\) scale\(([^)]+)\)/u)!
     const datum = Number(
       art
         .querySelector('[data-close=datum]')!
         .getAttribute('d')!
-        .match(/ ([\d.]+)H/)![1]
+        .match(/ ([\d.]+)H/u)![1]
     )
 
     expect(Number(ty) + Number(scale) * datum).toBeCloseTo(G.bed, 0)

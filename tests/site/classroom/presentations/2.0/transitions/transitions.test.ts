@@ -109,6 +109,9 @@ describe('the passes crossing the 2.0 talk', () => {
     expect(marks.filter(transform => transform.endsWith('scale(1.120)'))).toHaveLength(marks.length)
   })
 
+})
+
+describe('the passes falling back onto slide 8', () => {
   test('drop back onto slide 8 as its count takes each in, and are gone once landed', () => {
     staging()
     const scene = staged(SLIDES[7]!.slide, framed())
@@ -117,8 +120,10 @@ describe('the passes crossing the 2.0 talk', () => {
       scene.frame(ms)
       const drops = [...scene.svg.querySelectorAll('ellipse.tk-ys-fill')]
       const passes = drops[0]!.parentElement!.querySelectorAll(':scope > circle.tk-ys-fill')
-      const shown = drops.flatMap((drop, k) => (Number(drop.getAttribute('opacity')) > 0 ? [k] : []))
-      expect(shown.filter(k => passes[k]!.getAttribute('opacity') === '1')).toStrictEqual([])
+      const shown = drops
+        .map((drop, k) => ({ drop, pass: passes[k]! }))
+        .filter(({ drop }) => Number(drop.getAttribute('opacity')) > 0)
+      expect(shown.filter(({ pass }) => pass.getAttribute('opacity') === '1')).toStrictEqual([])
       return shown.length
     }
 
@@ -140,11 +145,11 @@ describe('each 2.0 transition', () => {
         await after(take.duration / 4)
         return [...seen, ...[...frame.querySelectorAll('svg')].flatMap(broken)]
       }, Promise.resolve([]))
-      const veiled = frame.querySelector('.tk-veil') !== null
+      const covered = frame.querySelector('.tk-veil') !== null
       await after(take.duration / 4 + FRAME)
       await running
       const left = [frame.querySelector('.tk-veil'), incoming.style.clipPath, outgoing.style.opacity]
-      expect([odd, veiled, left, audio.tones()]).toStrictEqual([
+      expect([odd, covered, left, audio.tones()]).toStrictEqual([
         [],
         true,
         [null, '', ''],
@@ -153,6 +158,9 @@ describe('each 2.0 transition', () => {
     }
   )
 
+})
+
+describe('what a 2.0 transition draws on its veil', () => {
   test('flies the craft that rules the page as an open outline at the stage’s weight', () => {
     const { frame, incoming, outgoing } = stacked(4)
     const veil = veilIn(frame)
@@ -190,6 +198,9 @@ describe('each 2.0 transition', () => {
     expect(incoming.style.transform).toBe('')
   })
 
+})
+
+describe('a 2.0 transition cut short', () => {
   test('drops the veil and leaves the cue silent when interrupted before the first frame', async () => {
     const audio = hearing({ sounds: SOUNDS })
     const { frame, incoming, outgoing } = stacked(1)

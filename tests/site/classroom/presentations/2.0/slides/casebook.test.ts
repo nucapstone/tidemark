@@ -13,6 +13,11 @@ import { staging, test } from '../../../../common/presentations/stage.ts'
 const OPAQUE = 'svg g, svg circle, svg path, svg rect, svg text { opacity: 1 }'
 
 /**
+ * The seconds `beat` has run for once the recording's clock reads `seconds`.
+ */
+const elapsed = (seconds: number, beat: number): number => Math.max(0, seconds - RECORDING.starts[beat]!)
+
+/**
  * The figures at the column's size that no part above them holds hidden.
  */
 const figures = (svg: SVGSVGElement): string[] =>
@@ -40,7 +45,6 @@ describe('slide 10 of the 2.0 talk', () => {
     const sheet = Object.assign(document.createElement('style'), { textContent: OPAQUE })
     const host = document.createElement('div')
     document.body.append(sheet, host)
-    const elapsed = (seconds: number, beat: number): number => Math.max(0, seconds - RECORDING.starts[beat]!)
     const scene = new Scene(host, CASEBOOK, { elapsed })
     onTestFinished(() => {
       scene.dispose()

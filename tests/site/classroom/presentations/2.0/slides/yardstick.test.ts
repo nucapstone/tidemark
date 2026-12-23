@@ -12,16 +12,26 @@ import { staged, staging, test } from '../../../../common/presentations/stage.ts
 const ENDS = [...RECORDING.starts.slice(1), RECORDING.total]
 
 /**
+ * The seconds `beat` has run for once the recording's clock reads `at`.
+ */
+const elapsed = (at: number, beat: number): number => Math.max(0, at - RECORDING.starts[beat]!)
+
+/**
+ * `part` and everything inside it that is not faded out, as tags, attributes,
+ * and words.
+ */
+function read(part: Element): string {
+  if (part.getAttribute('opacity') !== null && Number(part.getAttribute('opacity')) === 0) return ''
+  const attributes = [...part.attributes].map(({ name, value }) => `${name}=${value}`).join(' ')
+  const words = part.children.length > 0 ? [...part.children].map(read).join('') : (part.textContent ?? '')
+  return `<${part.tagName} ${attributes}>${words}`
+}
+
+/**
  * What `scene` shows: every part not faded out with its attributes and words,
  * each generated id taken as its name.
  */
 function shown(scene: Scene): string[] {
-  const read = (part: Element): string => {
-    if (part.getAttribute('opacity') !== null && Number(part.getAttribute('opacity')) === 0) return ''
-    const attributes = [...part.attributes].map(({ name, value }) => `${name}=${value}`).join(' ')
-    const words = part.children.length ? [...part.children].map(read).join('') : (part.textContent ?? '')
-    return `<${part.tagName} ${attributes}>${words}`
-  }
   return read(scene.svg)
     .replaceAll(/(tk[a-z]+)\d+/gu, '$1')
     .replaceAll(' tk-instant', '')
@@ -48,8 +58,8 @@ function played(beat: number): Scene {
  * The slide on the recording's clock, drawn at each of `seconds` in turn.
  */
 function seeked(...seconds: readonly number[]): Scene {
-  const host = document.body.appendChild(document.createElement('div'))
-  const elapsed = (at: number, beat: number): number => Math.max(0, at - RECORDING.starts[beat]!)
+  const host = document.createElement('div')
+  document.body.append(host)
   const scene = new Scene(host, YARDSTICK, { elapsed })
   onTestFinished(() => {
     scene.dispose()
