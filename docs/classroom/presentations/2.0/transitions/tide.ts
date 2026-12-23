@@ -20,11 +20,13 @@ const MALLETS = [430, 710, 990, 1270]
 
 /**
  * The sea on one frame: its footing, its ends east and west, its mean height,
- * the tilt across it, and the rise at its ends.
+ * the tilt across it, the rise at its ends, and how far east its swell stands
+ * of where the casebook's starts.
  */
 interface Pool {
   bottom: number
   cup: number
+  drift: number
   east: number
   mean: number
   tilt: number
@@ -75,14 +77,11 @@ function carried(
 }
 
 /**
- * Turns the board from the band's `fill` to paper as `f` runs. The slide's own
- * board comes in beneath, so this one's paper then clears off the numerals on
- * it.
+ * Turns the board from the band's `fill` to paper as `f` runs.
  */
-function coat(board: SVGElement, f: number, fill: string, ms: number): void {
+function coat(board: SVGElement, f: number, fill: string): void {
   board.style.fill = `color-mix(in srgb, ${frame.PAPER} ${fx(100 * f)}%, ${fill})`
   board.style.strokeOpacity = opacityOf(f)
-  board.style.fillOpacity = opacityOf(1 - frame.move(ms, 1700, 2250))
 }
 
 /**
@@ -113,13 +112,13 @@ function swing(e: number): number {
  * A path along the sea's surface, `depth` under its mean, with waves `height`
  * tall.
  */
-function surface({ bottom, cup, east, mean, tilt, west }: Pool, depth: number, height: number): string {
+function surface({ bottom, cup, drift, east, mean, tilt, west }: Pool, depth: number, height: number): string {
   let d = ''
   for (let i = 0; i <= 192; i++) {
     const at = lerp(west, east, i / 192)
     const slope = (tilt * (at - (west + east) / 2)) / Math.max(1, (east - west) / 2)
     const ends = cup * (Math.exp((west - at) / 28) + Math.exp((at - east) / 28))
-    const sine = height * Math.sin((at * Math.PI) / 40)
+    const sine = height * Math.sin(((at - drift) * Math.PI) / 40)
     d += `${i ? 'L' : 'M'}${fx(at)} ${fx(Math.min(bottom - 1, mean + depth + sine + slope - ends))}`
   }
   return d
@@ -140,6 +139,8 @@ function pooled(low: { bottom: number; east: number; top: number; west: number }
     return {
       bottom: lerp(low.bottom, bed, wider),
       cup: 5 * swing((ms - 250) / 1500),
+      /* The swell runs at the casebook's speed, onto its start as the change ends. */
+      drift: (SCENE.swell * (2400 - ms)) / 1000,
       east: lerp(low.east, SCENE.right, wider),
       mean: lerp(low.top, water, rose),
       tilt: lean * speed * toward,
@@ -157,7 +158,8 @@ function sheet(layer: Element, casebook: ReturnType<typeof waterOf>, band: strin
   const body = node('g', { mask: shore.seen }, layer)
   const sea = node('path', {}, body)
   const flash = node('path', { fill: casebook.ink }, body)
-  const echo = node('path', { fill: 'none', stroke: casebook.ink, 'stroke-width': 1.5 }, body)
+  const gleam = 'color-mix(in srgb, #fff 70%, transparent)'
+  const sheen = node('path', { fill: 'none', stroke: gleam, 'stroke-width': 2 }, body)
   const edge = node('path', { fill: 'none' }, body)
   const paint = (ms: number, pool: Pool): void => {
     const { bottom, east, west } = pool
@@ -170,8 +172,8 @@ function sheet(layer: Element, casebook: ReturnType<typeof waterOf>, band: strin
     for (const part of [sea, flash]) part.setAttribute('d', filled)
     flash.style.opacity = opacityOf(0.3 * bump(ms, 250, 120, 280))
     sea.style.fill = `color-mix(in srgb, ${casebook.body} ${fx(100 * frame.move(ms, 120, 500))}%, ${band})`
-    echo.setAttribute('d', surface(pool, 8, amplitude))
-    echo.style.opacity = opacityOf(0.8 * lined)
+    sheen.setAttribute('d', surface(pool, 7, amplitude))
+    sheen.style.opacity = opacityOf(0.55 * frame.move(ms, 250, 650))
     edge.setAttribute('d', crested)
     edge.style.stroke = `color-mix(in srgb, ${casebook.ink} ${fx(100 * lined)}%, ${frame.BLUE})`
     edge.style.strokeWidth = fx(lerp(1.5, 4, lined) + 2.5 * struck)
@@ -255,11 +257,12 @@ export function staff(parts: Reading): Moment {
     const base = lerp(up!.y + up!.h, bed + 40, f) - lift
     const pool = poolAt(now)
     pour.paint(now, pool)
+    casebook.swell.setAttribute('transform', `translate(${fx(pool.drift)} 0)`)
     inset(now)
     away(up!.el)
     away(across!.el)
     block(board, x, y, w, Math.min(base, pool.bottom))
-    coat(board, f, fills[0]!, now)
+    coat(board, f, fills[0]!)
     upright(x, y, w, base - y, 1 - frame.move(now, 150, 650))
     level(pool.west, pool.mean, pool.east - pool.west, pool.bottom - pool.mean, 1 - frame.move(now, 190, 550))
     marks.paint(now, x, y, w)
