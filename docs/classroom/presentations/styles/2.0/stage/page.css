@@ -705,7 +705,7 @@
   font-family : var(--vp-font-family-base);
   font-size   : var(--tm-text-15\.68);
   line-height : var(--tm-leading-1\.55);
-  color       : var(--tm-ink);
+  color       : var(--tm-quiet);
 }
 
 .tm-talk-line {
@@ -1273,10 +1273,6 @@
 }
 
 /* A caption's words ink in as they are said. */
-.vp-doc .tm-talk-caption {
-  color : var(--tm-quiet);
-}
-
 .tm-talk-heard {
   color : var(--tm-ink);
 }

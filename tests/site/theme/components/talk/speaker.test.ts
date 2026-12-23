@@ -129,12 +129,12 @@ describe('the recording’s voice', () => {
  */
 function uncopied(source = '/talk.webm') {
   const samples = Float32Array.from({ length: 16_000 }, (_, k) => (k < 8000 ? 0 : k % 2 ? 0.3 : -0.3))
-  const fetched = vi.fn<typeof fetch>(async () => new Response(new ArrayBuffer(8)))
+  const fetched = vi.fn<typeof fetch>(() => Promise.resolve(new Response(new ArrayBuffer(8))))
   vi.stubGlobal('fetch', fetched)
   vi.stubGlobal(
     'OfflineAudioContext',
     class {
-      decodeAudioData = async () => ({ getChannelData: () => samples })
+      decodeAudioData = () => Promise.resolve({ getChannelData: () => samples })
     }
   )
   const audio = Object.defineProperties(document.createElement('audio'), {
