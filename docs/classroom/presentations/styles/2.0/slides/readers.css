@@ -43,6 +43,11 @@
 
   & .tk-tick { font-weight: 400; }
 
+  /* The rail's and record's words take the stage's own sizes, below the board's. */
+  & .tk-label-ink,
+  & [data-mark] .tk-label { @apply stage-text-11; }
+  & .tk-lede:not(.tk-name) { @apply stage-text-14; }
+
   & .tk-tube {
     fill            : none;
     stroke          : var(--tk-toronto);
