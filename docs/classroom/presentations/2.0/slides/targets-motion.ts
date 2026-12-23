@@ -1,6 +1,6 @@
 /**
- * Slide 9's two easings: the glide its fades and draws run along, and the
- * spring its words and callouts rise on.
+ * Slide 9's motions: the glide its fades and draws run along, the spring its
+ * words and callouts rise on, and the swell and ring of a named mark.
  */
 import { clamp } from '@tidemark/kit/drawing'
 
@@ -53,6 +53,20 @@ export function glide(share: number): number {
 export function swell(share: number): number {
   const out = 1 - Math.abs(2 * clamp(share) - 1)
   return out < 0.5 ? 2 * out ** 2 : 1 - 2 * (1 - out) ** 2
+}
+
+/**
+ * The ring a mark sends out, `seconds` into its 0.9 s: it grows from 0.8 to
+ * 3.2 times the mark's radius of 9, its stroke with it, and fades in and then
+ * out, each half on its own quadratic.
+ */
+export function ripple(part: SVGElement, seconds: number): void {
+  const q = clamp(seconds / 0.9)
+  const size = 0.8 + 2.4 * (1 - (1 - q) ** 2)
+  const lit = q < 0.5 ? 1 - (1 - 2 * q) ** 2 : (2 - 2 * q) ** 2
+  part.setAttribute('r', fx(9 * size))
+  part.setAttribute('opacity', (0.8 * lit).toFixed(2))
+  part.style.strokeWidth = fx(2 * size)
 }
 
 /**

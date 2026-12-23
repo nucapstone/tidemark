@@ -6,9 +6,9 @@
 import { lerp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { drawn, fx, ping, rise } from './motion.ts'
+import { drawn, fx, rise } from './motion.ts'
 import { EASE, run } from './timeline.ts'
-import { glide } from './targets-motion.ts'
+import { glide, ripple } from './targets-motion.ts'
 import { REGIONS, TARGETS, type Target, type View, view } from './targets-data.ts'
 import { SAID } from './targets-said.ts'
 import { mark } from './targets-marks.ts'
@@ -59,7 +59,7 @@ export function points(sc: Scene, parent: Element, sites: ReadonlyMap<Target, re
         rise(one.drop, sc.carried(run(now, enter, 0.76, EASE.spring)), -46)
         const spot = SPOTS[one.target.name]
         const rung = spot !== undefined && now >= spot + 0.1 ? spot + 0.1 : enter + 0.26
-        ping(one.rip, now - rung, 7.2, 28.8, 0.9)
+        ripple(one.rip, now - rung)
         drawn(one.line, run(now, out, 0.5, glide))
         if (now > out) one.line.setAttribute('opacity', fx(1 - run(now, SAID.off + 2.6, 0.7, glide)))
         one.at.setAttribute('transform', `translate(${fx(v.sx(one.target.off))} ${fx(v.sy(one.target.mad))})`)
