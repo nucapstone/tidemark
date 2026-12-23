@@ -180,7 +180,8 @@ function marked(
     away(site?.star)
     label.style.opacity = opacityOf(1 - frame.move(u, 0, 0.4))
     ring.style.opacity = shown
-    const [ax, ay] = [lerp(sx, 119.5 + 60 * i, u), lerp(sy, 550, u)]
+    /* The flight sags under the straight line, by 12 units at its middle. */
+    const [ax, ay] = [lerp(sx, 119.5 + 60 * i, u), lerp(sy, 550, u) + 12 * Math.sin(Math.PI * u)]
     const at = `${fx(ax)} ${fx(ay)}`
     label.setAttribute('transform', `translate(${fx(ax - sx)} ${fx(ay - sy)})`)
     const settled = frame.move(ms, 1450 + 70 * i, 1900 + 70 * i)
