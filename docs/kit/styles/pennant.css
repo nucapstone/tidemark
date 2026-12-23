@@ -24,7 +24,7 @@
     background : var(--tm-cite);
   }
 
-  &:has(a:focus-visible) {
+  &[data-keyed] {
     border-radius  : var(--tm-radius-2);
     outline        : var(--tm-stroke-2) solid var(--tm-link);
     outline-offset : var(--tm-space-2);
@@ -70,10 +70,14 @@
 /* The cloth, holding each figure of the pennant on a panel of its own, every panel cut to a
    swallowtail and each after the first pointed at its hoist to sit in the notch of the one before
    it, a stroke of the page's ground apart, so a run reads as one flag pieced together from a flag
-   for each figure. A pointer or the focus on one figure pales the others to the wash. */
+   for each figure. A pointer or the focus on one figure pales the others to the wash, and the cloth
+   takes no pointer of its own, so it is hovered only while one of its links is. */
 .tm-pennant-cloth {
   display        : inline-block;
   vertical-align : top;
+  pointer-events : none;
+
+  a { pointer-events : auto; }
 
   .tm-pennant-figure {
     height     : var(--tm-pennant-hoist);
@@ -89,7 +93,7 @@
     clip-path    : var(--tm-pennant-pieced);
   }
 
-  &:has(a:is(:hover, :focus-visible)) a.tm-pennant-figure:not(:hover, :focus-visible) { background: var(--tm-cite-wash); }
+  &:is(:hover, [data-keyed]) a.tm-pennant-figure:not(:hover, :focus-visible) { background: var(--tm-cite-wash); }
 }
 
 /* A figure on its panel stands upright in the mono face's tabular figures, whatever the words around
@@ -135,7 +139,12 @@
     background     : var(--tm-cite-cloth);
   }
 
-  &:has(a:is(:hover, :focus-visible)) .tm-pennant-name { background: var(--tm-cite-band); }
+  > sup { pointer-events : none; }
+
+  > sup a { pointer-events : auto; }
+
+  > sup:hover ~ .tm-pennant-name,
+  &[data-keyed] .tm-pennant-name { background: var(--tm-cite-band); }
 }
 
 .tm-pennant-name {

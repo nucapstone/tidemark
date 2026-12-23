@@ -1,18 +1,18 @@
 import * as svg from '@tidemark/kit/drawing'
-import values    from '@tidemark/kit/paged.json' with { type: 'json' }
+import values from '@tidemark/kit/paged.json' with { type: 'json' }
 
-import { declared }                       from '../identity/declared.ts'
+import { declared } from '../identity/declared.ts'
 import type { Pair, PaletteName, Scheme } from '../identity/palette.ts'
-import { ROLES, SHOWN }                   from '../identity/roles.ts'
+import { ROLES, SHOWN } from '../identity/roles.ts'
 
 /**
  * A drawing before its root is written, which a page and a committed file each
  * write their own.
  */
 export interface Drawing {
-  box   : svg.Box
-  label : string
-  marks : readonly string[]
+  box: svg.Box
+  label: string
+  marks: readonly string[]
 }
 
 export type Focus = (typeof FOCUSES)[number]
@@ -29,9 +29,9 @@ export type Mix = keyof typeof MIXES
  * lies beneath it where it names nothing to mix into.
  */
 export interface Mixed {
-  color : PaletteName
-  into? : PaletteName
-  share : number
+  color: PaletteName
+  into?: PaletteName
+  share: number
 }
 
 export type Slot = (typeof SLOTS)[number]
@@ -52,26 +52,174 @@ export const LENGTHS = { d: 'stand', h: 'accent', z: 'solve' } as const satisfie
  * `theme/tailwind/paint.css`, from which the drawings' sheet is built.
  */
 export const MARKS = [
-  'anchor', 'arrow', 'arrow-unknown', 'band', 'bead', 'beam-stop', 'built',
-  'clone-band', 'clone-fold', 'clone-paper', 'clone-rule', 'clone-sheet', 'coast', 'coast-land', 'coast-sea',
-  'cone', 'cone-stop', 'craft', 'cycle-arrow', 'cycle-axis', 'cycle-burst', 'cycle-cell', 'cycle-craft',
-  'cycle-day', 'cycle-edge', 'cycle-flare', 'cycle-flare-core', 'cycle-flare-spike', 'cycle-flare-thread', 'cycle-fresh', 'cycle-glow', 'cycle-held', 'cycle-key-line',
-  'cycle-notch', 'cycle-number', 'cycle-pin', 'cycle-rail', 'cycle-reach', 'cycle-seat', 'cycle-stem',
-  'cycle-sky', 'cycle-star', 'cycle-star-cool', 'cycle-star-warm', 'cycle-swath', 'cycle-tick', 'cycle-trace', 'cycle-trace-north', 'cycle-trace-south', 'cycle-wash', 'dag', 'dag-box', 'dag-card', 'dag-edge',
-  'dag-feed', 'dag-fetch', 'dag-flow', 'dag-label', 'dag-name', 'dag-reach', 'dag-ring', 'dag-runs', 'dag-says',
-  'dag-setting', 'dag-sign', 'dag-sill', 'dag-split', 'dag-step', 'dag-tint', 'dag-toggle', 'dag-waterline',
-  'dag-words', 'datum', 'depth', 'disc', 'disk',
-  'disk-address', 'disk-bob', 'disk-cross', 'disk-dot', 'disk-face', 'disk-frame', 'disk-glide', 'disk-glyph',
-  'disk-grow', 'disk-inner', 'disk-leg', 'disk-link', 'disk-lip', 'disk-login', 'disk-mark', 'disk-name',
-  'disk-paper', 'disk-plate', 'disk-plumb', 'disk-reach', 'disk-reading', 'disk-rim', 'disk-rule',
-  'disk-said', 'dotted', 'edge', 'footprint', 'gap', 'gauge', 'gauge-anchor', 'gauge-retired', 'gauge-target',
-  'glow', 'ground', 'half', 'halo', 'here', 'here-dot', 'joined-arrow', 'joined-beam', 'joined-craft',
-  'joined-loop', 'joined-strip', 'joined-wing', 'key', 'known', 'land', 'land-wash', 'lantern',
-  'lantern-face', 'lantern-stem', 'lanterns', 'leader', 'leg', 'miss', 'numeral',
-  'orbit-band', 'orbit-swath', 'pair-cell', 'pair-edge', 'paper', 'pass-ring', 'pin', 'pulse', 'rail',
-  'reach', 'ring', 'sea', 'seat', 'sensor', 'serif', 'shade', 'shore', 'station', 'steps-seam', 'swath',
-  'target', 'terrain', 'terrain-land', 'terrain-land-step', 'terrain-sea', 'terrain-sea-step', 'tick',
-  'tick-mid', 'tick-top', 'trace', 'track', 'turned', 'unknown', 'wash-stop', 'witness'
+  'anchor',
+  'arrow',
+  'arrow-unknown',
+  'band',
+  'bead',
+  'beam-stop',
+  'built',
+  'clone-band',
+  'clone-fold',
+  'clone-paper',
+  'clone-rule',
+  'clone-sheet',
+  'coast',
+  'coast-land',
+  'coast-sea',
+  'cone',
+  'cone-stop',
+  'craft',
+  'cycle-arrow',
+  'cycle-axis',
+  'cycle-burst',
+  'cycle-cell',
+  'cycle-craft',
+  'cycle-day',
+  'cycle-edge',
+  'cycle-flare',
+  'cycle-flare-core',
+  'cycle-flare-spike',
+  'cycle-flare-thread',
+  'cycle-fresh',
+  'cycle-glow',
+  'cycle-held',
+  'cycle-key-line',
+  'cycle-notch',
+  'cycle-number',
+  'cycle-pin',
+  'cycle-rail',
+  'cycle-reach',
+  'cycle-seat',
+  'cycle-stem',
+  'cycle-sky',
+  'cycle-star',
+  'cycle-star-cool',
+  'cycle-star-warm',
+  'cycle-swath',
+  'cycle-tick',
+  'cycle-trace',
+  'cycle-trace-north',
+  'cycle-trace-south',
+  'cycle-wash',
+  'dag',
+  'dag-box',
+  'dag-card',
+  'dag-edge',
+  'dag-feed',
+  'dag-fetch',
+  'dag-flow',
+  'dag-label',
+  'dag-name',
+  'dag-reach',
+  'dag-ring',
+  'dag-runs',
+  'dag-says',
+  'dag-setting',
+  'dag-sign',
+  'dag-sill',
+  'dag-split',
+  'dag-step',
+  'dag-tint',
+  'dag-toggle',
+  'dag-waterline',
+  'dag-words',
+  'datum',
+  'depth',
+  'disc',
+  'disk',
+  'disk-address',
+  'disk-bob',
+  'disk-cross',
+  'disk-dot',
+  'disk-face',
+  'disk-frame',
+  'disk-glide',
+  'disk-glyph',
+  'disk-grow',
+  'disk-inner',
+  'disk-leg',
+  'disk-link',
+  'disk-links',
+  'disk-lip',
+  'disk-login',
+  'disk-mark',
+  'disk-name',
+  'disk-paper',
+  'disk-plate',
+  'disk-plumb',
+  'disk-reach',
+  'disk-reading',
+  'disk-rim',
+  'disk-rule',
+  'disk-said',
+  'dotted',
+  'edge',
+  'footprint',
+  'gap',
+  'gauge',
+  'gauge-anchor',
+  'gauge-retired',
+  'gauge-target',
+  'glow',
+  'ground',
+  'half',
+  'halo',
+  'here',
+  'here-dot',
+  'joined-arrow',
+  'joined-beam',
+  'joined-craft',
+  'joined-loop',
+  'joined-strip',
+  'joined-wing',
+  'key',
+  'known',
+  'land',
+  'land-wash',
+  'lantern',
+  'lantern-face',
+  'lantern-stem',
+  'lanterns',
+  'leader',
+  'leg',
+  'miss',
+  'numeral',
+  'orbit-band',
+  'orbit-swath',
+  'pair-cell',
+  'pair-edge',
+  'paper',
+  'pass-ring',
+  'pin',
+  'pulse',
+  'rail',
+  'reach',
+  'ring',
+  'sea',
+  'seat',
+  'sensor',
+  'serif',
+  'shade',
+  'shore',
+  'station',
+  'steps-seam',
+  'swath',
+  'target',
+  'terrain',
+  'terrain-land',
+  'terrain-land-step',
+  'terrain-sea',
+  'terrain-sea-step',
+  'tick',
+  'tick-mid',
+  'tick-top',
+  'trace',
+  'track',
+  'turned',
+  'unknown',
+  'wash-stop',
+  'witness'
 ] as const
 /**
  * Each slot no one palette color holds, under each scheme: the sea and the land
@@ -79,17 +227,17 @@ export const MARKS = [
  * its depth lays over the sea.
  */
 export const MIXES = {
-  land : {
-    dark  : { color: 'toronto-night', into: 'toronto-deep', share: 60 },
-    light : { color: 'toronto-pale', into: 'ground-lift', share: 14 }
+  land: {
+    dark: { color: 'toronto-night', into: 'toronto-deep', share: 60 },
+    light: { color: 'toronto-pale', into: 'ground-lift', share: 14 }
   },
-  sea : {
-    dark  : { color: 'toronto-night', into: 'dark-sink', share: 72 },
-    light : { color: 'toronto-pale', into: 'ground', share: 55 }
+  sea: {
+    dark: { color: 'toronto-night', into: 'dark-sink', share: 72 },
+    light: { color: 'toronto-pale', into: 'ground', share: 55 }
   },
-  sink : {
-    dark  : { color: 'dark-sink', share: 20 },
-    light : { color: 'toronto-deep', share: 8 }
+  sink: {
+    dark: { color: 'dark-sink', share: 20 },
+    light: { color: 'toronto-deep', share: 8 }
   }
 } as const satisfies Record<string, Record<Scheme, Mixed>>
 /**
@@ -100,20 +248,20 @@ export const MIXES = {
  * and the flame inside a jack-o'-lantern.
  */
 export const PAINTED = {
-  accent  : 'apricot',
-  deep    : ROLES.deep,
-  faint   : 'muted',
-  flame   : { dark: 'eureka', light: 'eureka' },
-  ground  : ROLES.raised,
-  ink     : { dark: 'ground', light: 'grid' },
-  lantern : 'october',
-  leg     : { dark: 'ground', light: 'ground-lift' },
-  pulse   : 'seacaller',
-  sand    : 'cashmere',
-  shore   : { dark: 'cashmere', light: 'cashmere' },
-  solve   : 'ube',
-  stand   : 'celadon',
-  trace   : 'toronto'
+  accent: 'apricot',
+  deep: ROLES.deep,
+  faint: 'muted',
+  flame: { dark: 'eureka', light: 'eureka' },
+  ground: ROLES.raised,
+  ink: { dark: 'ground', light: 'grid' },
+  lantern: 'october',
+  leg: { dark: 'ground', light: 'ground-lift' },
+  pulse: 'seacaller',
+  sand: 'cashmere',
+  shore: { dark: 'cashmere', light: 'cashmere' },
+  solve: 'ube',
+  stand: 'celadon',
+  trace: 'toronto'
 } as const satisfies Record<Slot, Pair | keyof typeof SHOWN>
 /**
  * The palette color each scheme gives each slot.
@@ -124,9 +272,21 @@ export const PAINTS = schemes(PAINTED)
  * `theme/styles/doc/prose.css` sizes to the width of the page's text column.
  */
 export const PLATE_MARK = 'tr-plate'
-export const SLOTS      = [
-  'accent', 'deep', 'faint', 'flame', 'ground', 'ink', 'lantern', 'leg', 'pulse', 'sand', 'shore', 'solve',
-  'stand', 'trace'
+export const SLOTS = [
+  'accent',
+  'deep',
+  'faint',
+  'flame',
+  'ground',
+  'ink',
+  'lantern',
+  'leg',
+  'pulse',
+  'sand',
+  'shore',
+  'solve',
+  'stand',
+  'trace'
 ] as const
 
 /**
@@ -135,9 +295,10 @@ export const SLOTS      = [
  * shown ramp step.
  */
 function schemes(painted: typeof PAINTED): Record<Scheme, Record<Slot, PaletteName>> {
-  const pairs = Object.entries(painted)
-    .map(([slot, paint]) => [slot, typeof paint === 'string' ? SHOWN[paint] : paint] as const)
-  const pick  = (scheme: Scheme) =>
+  const pairs = Object.entries(painted).map(
+    ([slot, paint]) => [slot, typeof paint === 'string' ? SHOWN[paint] : paint] as const
+  )
+  const pick = (scheme: Scheme) =>
     Object.fromEntries(pairs.map(([slot, pair]) => [slot, pair[scheme]])) as Record<Slot, PaletteName>
   return { dark: pick('dark'), light: pick('light') }
 }
@@ -168,7 +329,7 @@ export const of = (mark: Mark): string => `tr-${mark}`
  */
 export function opacityOf(shown: number, places = 2): string {
   const written = svg.fixed(shown, places)
-  const step    = Math.round(Number(written) * 100)
+  const step = Math.round(Number(written) * 100)
   return values.opacities.includes(step) ? declared(`opacity-${step}`) : written
 }
 
@@ -181,16 +342,12 @@ export function opacityOf(shown: number, places = 2): string {
  *   root : What the root carries beyond the drawing's label and its role.
  *   head : What the root holds ahead of the paper.
  */
-export function papered(
-  { box, label, marks } : Drawing,
-  root                  : svg.Attributes,
-  head                  : readonly string[] = []
-): string {
-  const mark  = of('paper')
+export function papered({ box, label, marks }: Drawing, root: svg.Attributes, head: readonly string[] = []): string {
+  const mark = of('paper')
   const [left, top, across, down] = box
   const named = { 'aria-label': label, class: 'tr', role: 'img', ...root }
   const shape = { height: down - 1, rx: 6, width: across - 1, x: left + 0.5, y: top + 0.5 }
-  const laid  = [
+  const laid = [
     ...head,
     svg.el('rect', { class: mark, ...shape }),
     svg.el('clipPath', { id: mark }, [svg.el('rect', shape)]),

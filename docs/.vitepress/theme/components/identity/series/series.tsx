@@ -1,13 +1,13 @@
-import { Switch }                                                       from '@tidemark/kit/controls'
-import * as svg                                                         from '@tidemark/kit/drawing'
-import { usePreferredReducedMotion }                                    from '@vueuse/core'
-import { bisectLeft, cumsum, pairs }                                    from 'd3-array'
-import { tv }                                                           from 'tailwind-variants/lite'
+import { Switch } from '@tidemark/kit/controls'
+import * as svg from '@tidemark/kit/drawing'
+import { usePreferredReducedMotion } from '@vueuse/core'
+import { bisectLeft, cumsum, pairs } from 'd3-array'
+import { tv } from 'tailwind-variants/lite'
 import { type PropType, type VNode, defineComponent, onUnmounted, ref } from 'vue'
 
 import * as palette from '../../../../lib/shared/identity/palette.ts'
-import { WIDGETS }  from '../../../../lib/shared/identity/schemas.ts'
-import { Pen }      from './pen.ts'
+import { WIDGETS } from '../../../../lib/shared/identity/schemas.ts'
+import { Pen } from './pen.ts'
 
 type Plot = Spec['chart']
 
@@ -21,14 +21,14 @@ type Spec = typeof WIDGETS.series
  *   points: The points the line runs through, in the order it draws them.
  */
 class Line {
-  readonly lengths : readonly number[]
-  readonly path    : string
-  readonly points  : readonly svg.Point[]
+  readonly lengths: readonly number[]
+  readonly path: string
+  readonly points: readonly svg.Point[]
 
   constructor(points: readonly svg.Point[]) {
     this.lengths = [0, ...cumsum(pairs(points), ([from, to]) => svg.distance(from, to))]
-    this.path    = svg.trail(points)
-    this.points  = points
+    this.path = svg.trail(points)
+    this.points = points
   }
 
   /**
@@ -37,11 +37,11 @@ class Line {
    */
   tipAt(share: number): svg.Point {
     const { lengths, points } = this
-    const reach               = share * lengths.at(-1)!
-    const after               = svg.clamp(bisectLeft(lengths, reach), 1, points.length - 1)
-    const [x0, y0]            = points[after - 1]!
-    const [x1, y1]            = points[after]!
-    const part                = (reach - lengths[after - 1]!) / (lengths[after]! - lengths[after - 1]!)
+    const reach = share * lengths.at(-1)!
+    const after = svg.clamp(bisectLeft(lengths, reach), 1, points.length - 1)
+    const [x0, y0] = points[after - 1]!
+    const [x1, y1] = points[after]!
+    const part = (reach - lengths[after - 1]!) / (lengths[after]! - lengths[after - 1]!)
     return [svg.lerp(x0, x1, part), svg.lerp(y0, y1, part)]
   }
 }
@@ -55,9 +55,9 @@ const FIGURE = new Intl.NumberFormat('en-US', { signDisplay: 'exceptZero', style
  * page, the ink, and the quiet text of the dark scheme.
  */
 const INKED = {
-  ground : palette.swatch(palette.ROLES.page.dark),
-  ink    : palette.swatch(palette.ROLES.ink.dark),
-  quiet  : palette.swatch(palette.ROLES.quiet.dark)
+  ground: palette.swatch(palette.ROLES.page.dark),
+  ink: palette.swatch(palette.ROLES.ink.dark),
+  quiet: palette.swatch(palette.ROLES.quiet.dark)
 }
 /**
  * The parts of the series widget, the full chart on a plate with the hairline
@@ -74,22 +74,22 @@ const INKED = {
  */
 const PARTS = tv({
   slots: {
-    base   : '@container grid gap-14',
-    chart  : 'block h-auto w-full',
-    foot   : 'flex justify-end',
-    height : 'font-numerals text-10',
-    line   : 'fill-none stroke-2.4',
-    name   : 'min-w-0 truncate caps text-quiet duration-move group-on:text-ink motion-safe:transition-colors',
-    nib    : 'stroke-1.5',
-    other  : 'pen-grid stroke-1.2 opacity-60',
-    own    : 'fill-none stroke-2',
-    plate  : 'block overflow-hidden rounded-6 border border-rule',
-    rules  : 'stroke-grid stroke-1 opacity-50',
-    tiles  : 'grid grid-cols-2 gap-8 @min-520:grid-cols-3',
+    base: '@container grid gap-14',
+    chart: 'block h-auto w-full',
+    foot: 'flex justify-end',
+    height: 'font-numerals text-10',
+    line: 'fill-none stroke-2.4',
+    name: 'min-w-0 truncate caps text-quiet duration-move group-on:text-ink motion-safe:transition-colors',
+    nib: 'stroke-1.5',
+    other: 'pen-grid stroke-1.2 opacity-60',
+    own: 'fill-none stroke-2',
+    plate: 'block overflow-hidden rounded-6 border border-rule',
+    rules: 'stroke-grid stroke-1 opacity-50',
+    tiles: 'grid grid-cols-2 gap-8 @min-520:grid-cols-3',
 
     small: [
       'col-span-full block overflow-hidden rounded-6 border border-rule motion-safe:transition',
-      'group-hover:ring-2 group-hover:ring-link group-has-focus-visible:ring-2 group-has-focus-visible:ring-link',
+      'group-hover:ring-2 group-hover:ring-link group-data-keyed:ring-2 group-data-keyed:ring-link',
       'group-not-on:opacity-35 group-not-on:grayscale-80'
     ],
 
@@ -133,7 +133,7 @@ const grounded = ({ height, width }: Plot): VNode => (
 function placed(hour: number, meters: number, plot: Plot, spec: Spec = WIDGETS.series): svg.Point {
   const { height, inset, width } = plot
   return [
-    inset.left + hour / spec.hours * (width - inset.left - inset.right),
+    inset.left + (hour / spec.hours) * (width - inset.left - inset.right),
     inset.top + (1 - (meters + spec.reach) / (2 * spec.reach)) * (height - inset.top - inset.bottom)
   ]
 }
@@ -152,7 +152,10 @@ function plotted(plot: Plot, trace: readonly svg.Point[]): svg.Point[] {
 function ruled({ inset, width }: Plot, spec: Spec = WIDGETS.series): VNode[] {
   const at = (meters: number): number => placed(0, meters, spec.chart, spec)[1]
   return [
-    <path class={PARTS().rules()} d={RULES.map(meters => svg.level(at(meters), inset.left, width - inset.right)).join(' ')} />,
+    <path
+      class={PARTS().rules()}
+      d={RULES.map(meters => svg.level(at(meters), inset.left, width - inset.right)).join(' ')}
+    />,
     ...RULES.map(meters => (
       <text
         class={PARTS().height()}
@@ -176,7 +179,13 @@ function ruled({ inset, width }: Plot, spec: Spec = WIDGETS.series): VNode[] {
 export function tile(name: palette.DeclaredName, on: boolean, place: number, flipped: (on: boolean) => void): VNode {
   const { height, width } = WIDGETS.series.tile
   return (
-    <Switch class={PARTS().tile()} on={on} onUpdate:on={flipped} style={{ '--tm-switch-hue': palette.swatch(name) }} tile={true}>
+    <Switch
+      class={PARTS().tile()}
+      on={on}
+      onUpdate:on={flipped}
+      style={{ '--tm-switch-hue': palette.swatch(name) }}
+      tile={true}
+    >
       {{
         default: () => [
           <span class={PARTS().name()}>
@@ -186,7 +195,7 @@ export function tile(name: palette.DeclaredName, on: boolean, place: number, fli
           <span class={PARTS().small()}>
             <svg aria-hidden='true' class={PARTS().chart()} viewBox={`0 0 ${width} ${height}`}>
               {grounded(WIDGETS.series.tile)}
-              {TILES.flatMap((d, at) => at === place ? [] : [<path class={PARTS().other()} d={d} />])}
+              {TILES.flatMap((d, at) => (at === place ? [] : [<path class={PARTS().other()} d={d} />]))}
               <path class={PARTS().own()} d={TILES[place]} style={{ stroke: palette.swatch(name) }} />
             </svg>
           </span>
@@ -201,8 +210,13 @@ export function tile(name: palette.DeclaredName, on: boolean, place: number, fli
  * its lunar and its solar tide together at each hour.
  */
 function traced(place: number, spec: Spec = WIDGETS.series): svg.Point[] {
-  return svg.sampled(0, spec.hours, spec.step, hour => [spec.lunar, spec.solar].reduce((sum, tide) =>
-    sum + (tide.height - place * tide.fall) * Math.sin(svg.TAU * hour / tide.period - place * tide.lag), 0))
+  return svg.sampled(0, spec.hours, spec.step, hour =>
+    [spec.lunar, spec.solar].reduce(
+      (sum, tide) =>
+        sum + (tide.height - place * tide.fall) * Math.sin((svg.TAU * hour) / tide.period - place * tide.lag),
+      0
+    )
+  )
 }
 
 /**
@@ -211,13 +225,18 @@ function traced(place: number, spec: Spec = WIDGETS.series): svg.Point[] {
  * at the line's end while the pen moves.
  */
 const Chart = defineComponent({
-  name  : 'SeriesChart',
-  props : { pens: { required: true, type: Array as PropType<readonly Pen[]> } },
+  name: 'SeriesChart',
+  props: { pens: { required: true, type: Array as PropType<readonly Pen[]> } },
 
   setup(props) {
     const { height, width } = WIDGETS.series.chart
     return () => (
-      <svg aria-label='Example traces in the series order' class={PARTS().chart()} role='img' viewBox={`0 0 ${width} ${height}`}>
+      <svg
+        aria-label='Example traces in the series order'
+        class={PARTS().chart()}
+        role='img'
+        viewBox={`0 0 ${width} ${height}`}
+      >
         {grounded(WIDGETS.series.chart)}
         {ruled(WIDGETS.series.chart)}
         {LINES.map((line, at) => (
@@ -264,10 +283,10 @@ export const Series = defineComponent({
 
   setup() {
     const motion = usePreferredReducedMotion()
-    const pens   = palette.SERIES.map(() => new Pen())
-    const shown  = ref(palette.SERIES.map(() => true))
-    const calm   = (): boolean => motion.value === 'reduce'
-    const again  = (): void => {
+    const pens = palette.SERIES.map(() => new Pen())
+    const shown = ref(palette.SERIES.map(() => true))
+    const calm = (): boolean => motion.value === 'reduce'
+    const again = (): void => {
       const lit = pens.filter((_, at) => shown.value[at])
       for (const [rank, pen] of lit.entries()) {
         pen.clear()
@@ -278,15 +297,25 @@ export const Series = defineComponent({
       shown.value[at] = on
       void pens[at]!.move(calm(), on)
     }
-    onUnmounted(() => { for (const pen of pens) pen.stop() })
+    onUnmounted(() => {
+      for (const pen of pens) pen.stop()
+    })
     return () => (
       <div class={PARTS().base()}>
-        <div class={PARTS().plate()}><Chart pens={pens} /></div>
+        <div class={PARTS().plate()}>
+          <Chart pens={pens} />
+        </div>
         <div class={PARTS().tiles()}>
-          {palette.SERIES.map((name, place) => tile(name, shown.value[place]!, place, on => { flip(place, on) }))}
+          {palette.SERIES.map((name, place) =>
+            tile(name, shown.value[place]!, place, on => {
+              flip(place, on)
+            })
+          )}
         </div>
         <div class={PARTS().foot()}>
-          <button class='tm-button' onClick={again} type='button'>Draw them again</button>
+          <button class='tm-button' onClick={again} type='button'>
+            Draw them again
+          </button>
         </div>
       </div>
     )
