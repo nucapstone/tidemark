@@ -10,8 +10,6 @@
   --tk-wood-deep : light-dark(var(--tm-cashmere-deep), var(--tm-cashmere-ink));
   --tk-wood-edge : light-dark(var(--tm-cashmere-deep), var(--tm-cashmere));
 
-  & text.tk-title { letter-spacing: -0.012em; }
-
   & .tk-blue {
     fill         : none;
     stroke       : var(--tk-line);
