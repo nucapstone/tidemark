@@ -150,8 +150,11 @@ function blocks({ defs, from, layer, to }: Reading): (ms: number) => void {
     const landed = landing(base, i === ROWS.length - 1, foot)
     return flight(areas[i]!, defs, from, id, landed, layer, FLIGHTS[i]!)
   })
+  /* Slide 12 stands its bar from its first frame, which the flying blocks are still to make. */
+  const bar = to.querySelector<SVGElement>('path[fill*="mixed"]')!.parentElement!
   return ms => {
     for (const paint of paints) paint(ms)
+    away(bar)
   }
 }
 

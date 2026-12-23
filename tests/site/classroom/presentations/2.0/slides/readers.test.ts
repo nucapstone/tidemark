@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, onTestFinished } from 'vitest'
 
+import { RECORDING } from '../../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { TAKE, spoken } from '../../../../../../docs/classroom/presentations/2.0/slides/readers-motion.ts'
 import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
 import { broken, staging, test } from '../../../../common/presentations/stage.ts'
@@ -12,6 +14,8 @@ const PRICES = ['$100', '$1K', '$10K', '$100K', '$1M']
 const STORM = ['+30 cm', 'Machias, January 2024', 'over the federal gauge 20 km east']
 const TRACES = ['Machias', 'Federal']
 
+const elapsed = (seconds: number, beat: number): number => Math.max(0, seconds - recording.starts[beat]!)
+
 /**
  * Slide 2 as the talk's page plays it, drawn at the second of the take the
  * playhead stands at.
@@ -19,7 +23,6 @@ const TRACES = ['Machias', 'Federal']
 function recorded(): { scene: Scene; seek: (t: number) => void } {
   const host = document.createElement('div')
   document.body.append(host)
-  const elapsed = (seconds: number, beat: number): number => Math.max(0, seconds - recording.starts[beat]!)
   const scene = new Scene(host, slide, { elapsed })
   onTestFinished(() => {
     scene.dispose()
@@ -94,6 +97,14 @@ describe('slide 2 of the 2.0 talk', () => {
     const { scene, seek } = recorded()
     seek(t)
     expect(words(scene.svg).toSorted()).toStrictEqual(read.toSorted())
+  })
+})
+
+describe('slide 2 of the 2.0 talk between its words', () => {
+  test.for([0, 1, 2, 3, 4])('runs the sea by the recording at the take’s mark %i', mark => {
+    const voice = RECORDING.voices![1]!
+    const said = [voice[0]!, ...RECORDING.slides[1]!.slice(1), voice[1]!]
+    expect(spoken([...TAKE.starts, TAKE.total][mark]!)).toBeCloseTo(said[mark]! - said[0]!, 2)
   })
 
   test('counts the lab’s places beside the price of each gauge', () => {

@@ -1,25 +1,63 @@
 /**
- * Slide 1's recording: where each beat opens, and the second each word the
- * motions follow is spoken, 0.1 s early as the beats are cued. The total runs
- * 0.9 s past the last word, while the closing quote mark settles.
+ * Slide 1's recording: where each beat of the take opens, how its seconds stand
+ * to the recorded talk's, and the second of the take each motion starts on. The
+ * total runs 0.9 s past the last word, while the closing quote mark settles.
  */
+import { RECORDING as TALK } from '../../../../.vitepress/lib/shared/talk/recorded.ts'
+import { OPENING_CUE } from '../cues/opening.ts'
 import type { Recording } from './timeline.ts'
 
 export const RECORDING: Recording = { starts: [0, 8.87, 17.41], total: 29.41 }
 
 /**
- * `quote` holds the second each word of the question arrives, in the order the
- * slide writes them, where "SWOT" is spoken ahead of "could".
+ * The second of the take at each beat and at the last word, beside the seconds
+ * the recorded talk has run there since its cue uncovered the slide.
+ */
+const HEARD = [
+  [0, 0],
+  ...RECORDING.starts.slice(1).map((take, i) => [take, TALK.slides[0]![i + 1]! - OPENING_CUE.reveal / 1000]),
+  [RECORDING.total - 0.9, TALK.voices![0]![1]! - OPENING_CUE.reveal / 1000]
+] as [number, number][]
+
+/**
+ * Reads `value` off one column of `HEARD` against the other, on the line through
+ * the pair of rows around it, and at one second a second past the last row.
+ */
+function across(from: 0 | 1, value: number): number {
+  const to = from === 0 ? 1 : 0
+  const found = HEARD.findIndex(row => row[from] > value)
+  const next = found < 0 ? HEARD.length : found
+  const low = HEARD[next - 1]!
+  const high = HEARD[next] ?? [low[0] + 1, low[1] + 1]
+  return low[to] + ((value - low[from]) / (high[from] - low[from])) * (high[to] - low[to])
+}
+
+/**
+ * The milliseconds the recorded talk has run when the take stands at `ms`, so a
+ * motion timed on it keeps its pace however the take's beats stretch.
+ */
+export const heard = (ms: number): number => 1000 * across(0, ms / 1000)
+
+/**
+ * The second of the take the slide stands at on the recorded talk's `second`.
+ */
+const taken = (second: number): number => across(1, second - OPENING_CUE.reveal / 1000)
+
+/**
+ * The second of the take on which each word's motion starts. A word written
+ * through `taken` is given as the second of the recorded talk on which its
+ * motion shows. `quote` holds each word of the question, in the order the slide
+ * writes them, where "SWOT" is spoken ahead of "could".
  */
 export const SAID = {
-  baranes: 10.11,
-  emma: 4.69,
-  gauges: 15.13,
-  james: 7.23,
-  kaylee: 6.03,
-  lowcost: 14.35,
+  baranes: taken(12.92),
+  emma: taken(7.51),
+  gauges: taken(17.92),
+  james: taken(10.05),
+  kaylee: taken(8.85),
+  lowcost: taken(17.15),
   question: 16.61,
   quote: [25.35, 25.41, 25.63, 25.91, 26.13, 26.43, 26.73, 27.13, 27.29, 27.61, 27.83, 27.95, 28.13],
-  tidemark: 3.03,
+  tidemark: taken(5.85),
   whether: 17.41
 } as const

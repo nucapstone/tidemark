@@ -16,6 +16,8 @@ type Rail = (ms: number) => { cos: number; h: number; sin: number; x: number; y:
 
 /* Where the low chord of the move's sound starts. */
 const CHORD = 1795
+/* How far behind the chapter boundary the recording's picture of this move runs, in milliseconds. */
+const LAG = 30
 const MARKS = [731, 838, 935, 1023, 1101, 1172, 1236, 1293, 1345, 1391]
 const RUN = 520
 const STRETCH = 700
@@ -64,7 +66,7 @@ function crossing({ mx, my, slope }: ReturnType<typeof direction>) {
  * The distances along a line, from `at` in steps of `step`, at which it meets
  * the two edges of a frame `size` across.
  */
-const reach = (at: number, size: number, step: number): number[] =>
+const reach = (at: number, step: number, size: number): number[] =>
   [-at / step, (size - at) / step].toSorted((p, q) => p - q)
 
 /**
@@ -204,7 +206,8 @@ export function coast({ from, layer, to }: Reading): frame.Moment {
   const run = beading(ink, layer, rail, rings)
   /* Slide 13 holds the same line past the run, so the veil's stands alone until then. */
   const held = to.querySelector('[data-mark=trace]')
-  return (ms, next, last) => {
+  return (elapsed, next, last) => {
+    const ms = elapsed - LAG
     bend(ms)
     run(ms)
     for (const part of [line, ...rings, held]) away(part)

@@ -10,7 +10,7 @@ import { clamp } from '@tidemark/kit/drawing'
 import type { Slide } from '../../beats/scene.ts'
 import { heading } from '../../stage/type.ts'
 import { fx } from './motion.ts'
-import { CUE, TAKE } from './readers-motion.ts'
+import { CUE, TAKE, spoken } from './readers-motion.ts'
 import * as rail from './readers-rail.ts'
 import * as record from './readers-record.ts'
 
@@ -42,7 +42,7 @@ export const READERS: Slide = {
       const from = TAKE.starts[beat]!
       const length = (TAKE.starts[beat + 1] ?? TAKE.total + 0.9) - from
       const t = from + length * s.p(beat, length, 0, clamp)
-      const sec = s.seconds() || t
+      const sec = spoken(s.seconds() || t)
       const at = record.camera(t)
       world.setAttribute('transform', `translate(${fx(-at)} 0)`)
       water(at, sec)

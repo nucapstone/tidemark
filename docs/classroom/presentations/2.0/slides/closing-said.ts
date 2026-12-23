@@ -21,8 +21,10 @@ export const SAID = {
   watching: 29.68
 } as const
 export const VOICE_END = SAID.watching + 0.32
+// The slide starts to move under the change into it, so its clock has run this long as the voice starts.
+const UNDER = 0.35
 export const RECORDING: time.Recording = {
-  starts: [0, 23.58, 25.64],
+  starts: [UNDER, 23.58, 25.64],
   total: VOICE_END + 0.93
 }
 

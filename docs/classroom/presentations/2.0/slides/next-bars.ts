@@ -4,7 +4,7 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import { stroke } from './casebook-icons.ts'
-import { glide } from './eased.ts'
+import { glide, sprung } from './eased.ts'
 import * as move from './motion.ts'
 import * as data from './next-data.ts'
 import { SAID, heard } from './next-said.ts'
@@ -80,7 +80,26 @@ function offsetBar(sc: Scene) {
     width: w,
     x
   })
-  return { glint, group, parts, upper, whole }
+  return { glint, parts, upper, whole }
+}
+
+/**
+ * The words beside Port Clyde's bar: its gauge, the question the shared passes
+ * answer, and the name of each part.
+ */
+function words(sc: Scene) {
+  const label = sc.text(x, 236, 'ONE GAUGE · PORT CLYDE', 'tk-label-ink')
+  const ask = sc.text(220, 432, 'Which part is which?', 'stage-text-14')
+  const survey = sc.text(220, TOP + 46, 'THE SURVEY’S PART', 'tk-label', {
+    style: 'fill:var(--tk-ube)'
+  })
+  const swot = sc.text(220, BASE - 67, 'SWOT’S PART', 'tk-label', { style: 'fill:var(--tm-link)' })
+  return (now: number, split: number): void => {
+    settle(label, arrived(now, SAID.tell), 12)
+    move.alpha(ask, arrived(now, SAID.same) - arrived(now, SAID.together))
+    settle(survey, arrived(now, SAID.together + 0.65), 12, -10 * split)
+    settle(swot, arrived(now, SAID.together + 0.8), 12)
+  }
 }
 
 /**
@@ -88,7 +107,7 @@ function offsetBar(sc: Scene) {
  * where the two parts separate, and the survey alone lights up on “compare”.
  */
 export function offset(sc: Scene) {
-  const { glint, group, parts, upper, whole } = offsetBar(sc)
+  const { glint, parts, upper, whole } = offsetBar(sc)
   const ink = 'stroke:var(--tm-ink)'
   const seam = stroke(sc, sc.svg, `M${x - 14} 0h${w + 28}`, ink, 3, { 'stroke-dasharray': '8 6' })
   const check = sc.el('rect', {
@@ -102,35 +121,40 @@ export function offset(sc: Scene) {
     y: TOP - 5
   })
   const base = stroke(sc, sc.svg, `M${x} ${BASE}H500`, AXIS, 1.5, { pathLength: 1 })
-  const label = sc.text(x, 236, 'ONE GAUGE · PORT CLYDE', 'tk-label-ink')
-  const ask = sc.text(220, 432, 'Which part is which?', 'stage-text-14')
-  const survey = sc.text(220, TOP + 46, 'THE SURVEY’S PART', 'tk-label', {
-    style: 'fill:var(--tk-ube)'
-  })
-  const swot = sc.text(220, BASE - 67, 'SWOT’S PART', 'tk-label', { style: 'fill:var(--tm-link)' })
+  const labels = words(sc)
   const lock = SAID.together
+  const parted = lock + 0.3
   const { EASE, run } = time
   return (now: number): void => {
+    const split = run(now, SAID.split, 1, EASE.spring)
     move.drawn(base, run(now, SAID.tell - 0.7, 0.7, glide))
-    move.scaled(group, 1, sc.carried(run(now, SAID.tell - 0.3, 1.1, EASE.spring)), x, BASE)
-    move.alpha(group, sc.carried(run(now, SAID.tell - 0.3, 1.1)))
-    move.rise(label, run(now, SAID.tell, 0.7), 12)
+    labels(now, split)
     glint.setAttribute('y', move.fx(TOP - 160 + (((heard(now) * 1000) / 9) % (h + 300))))
     move.alpha(glint, run(now, SAID.error + 0.4, 0.4))
     const p = run(now, SAID.error, lock - SAID.error, EASE.line)
     move.place(seam, 0, BASE - cut - 70 * (1 - p) * Math.sin((now - SAID.error) * 2.6))
-    move.alpha(seam, now < SAID.error + 0.6 ? 0 : 1 - run(now, lock + 0.2, 0.3))
-    move.rise(ask, run(now, SAID.same, 0.7) + run(now, lock - 0.2, 0.3))
-    move.alpha(ask, run(now, SAID.same, 0.35) - run(now, lock - 0.2, 0.3))
-    move.alpha(parts, now >= lock ? 1 : 0)
-    move.alpha(whole, 1 - run(now, lock, 0.5))
-    const split = run(now, SAID.split, 1, EASE.spring)
-    const lift = 20 * run(now, lock + 0.1, 0.9, EASE.spring)
+    move.alpha(seam, now < SAID.error + 0.55 ? 0 : 1 - run(now, lock + 0.4, 0.2, EASE.line))
+    move.alpha(parts, now >= parted ? 1 : 0)
+    move.alpha(whole, now >= parted ? 0 : 1)
+    const lift = 20 * sprung(now, parted, 0.38, 0.9)
     move.place(upper, 0, -lift - move.keyed([0, 20, 10], split))
-    move.rise(survey, run(now, lock + 0.4, 0.7) + (split * 10) / 12, 12)
-    move.rise(swot, run(now, lock + 0.54, 0.7), 12)
     move.alpha(check, pulse(now, SAID.compare, 1.3))
   }
+}
+
+/**
+ * How far a mark has arrived at `now`, having set out at `at`, on the fade the
+ * recording brings every mark in on.
+ */
+export const arrived = (now: number, at: number): number => time.run(now, at, 0.5)
+
+/**
+ * A mark at progress `p` of its arrival: as strong as it is far along, `dy`
+ * below its place at the start, and moved `shift` from that place.
+ */
+export function settle(part: SVGElement, p: number, dy = 0, shift = 0): void {
+  move.alpha(part, p)
+  move.place(part, 0, dy * (1 - p) + shift)
 }
 
 /**

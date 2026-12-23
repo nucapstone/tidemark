@@ -1,7 +1,8 @@
 /**
  * Slide 1's gauge rings leave their chart on the recorded mallets. Lab rings
  * arc to the Machias trace in order of distance. Each federal anchor holds
- * where its mallet found it and lands on its own answering note.
+ * where its mallet found it, lands as its own answering note rings, and lies
+ * over the lab rings.
  */
 import { cubicOut, lerp, node } from '@tidemark/kit/drawing'
 
@@ -14,6 +15,10 @@ import * as frame from './frame.ts'
 const BLIPS = [1470, 1524, 1564, 1590]
 const MALLETS = [520, 611, 702, 793]
 const PLUCKS = [130, 160, 189, 219, 249, 279, 308, 338, 368, 397, 427, 457, 487, 516, 546, 576, 606, 635, 665, 695, 724]
+/**
+ * How many milliseconds into its answering note a federal anchor lands.
+ */
+const RING = 100
 
 /**
  * The scale of the chart as the camera pulls back.
@@ -21,17 +26,21 @@ const PLUCKS = [130, 160, 189, 219, 249, 279, 308, 338, 368, 397, 427, 457, 487,
 const scale = (ms: number): number => 1 - 0.1 * frame.move(ms, 130, 1430)
 
 /**
- * Colors `mark` on its way from the fill and stroke of `own` to the fill of
+ * The color `share` of the way from `from` to `to`.
+ */
+const blend = (from: string, share: number, to: string): string =>
+  `color-mix(in srgb, ${to} ${(share * 100).toFixed(1)}%, ${from})`
+
+/**
+ * Colors `mark` on its way from the fill and stroke of `own` to those of
  * `head`.
  */
 function tinting(head: Element, mark: SVGElement, own: Element): (share: number) => void {
   const { fill, stroke } = getComputedStyle(own)
-  const ink = getComputedStyle(head).fill
-  const blend = (color: string, share: number): string =>
-    `color-mix(in srgb, ${ink} ${(share * 100).toFixed(1)}%, ${color})`
+  const { fill: headFill, stroke: headStroke } = getComputedStyle(head)
   return share => {
-    mark.style.fill = blend(fill, share)
-    mark.style.stroke = blend(stroke, share)
+    mark.style.fill = blend(fill, share, headFill)
+    mark.style.stroke = blend(stroke, share, headStroke)
   }
 }
 
@@ -55,10 +64,11 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
     .filter(g => g.anchor)
     .toSorted((x, y) => x.cx - y.cx)
     .slice(0, BLIPS.length)
-  const rings = [...pins, ...labs].map((g, i) => {
-    const k = i - pins.length
+  // The pins come last, so their marks are drawn over the lab rings'.
+  const rings = [...labs, ...pins].map((g, k) => {
+    const i = k - labs.length
     const at = g.anchor ? MALLETS[i]! : PLUCKS[Math.min(PLUCKS.length - 1, k)]!
-    const end = g.anchor ? BLIPS[i]! : lerp(360, 1310, k / Math.max(labs.length - 1, 1))
+    const end = g.anchor ? BLIPS[i]! + RING : lerp(360, 1310, k / Math.max(labs.length - 1, 1))
     const start = g.anchor ? end - 520 : at
     const target = g.anchor ? b : a
     const mark = node('circle', { 'stroke-width': 2.4 }, layer)
