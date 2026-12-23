@@ -4,8 +4,10 @@ import { share } from '../../../../classroom/presentations/2.0/cues/clock.ts'
 import { SLIDES } from '../../../../classroom/presentations/2.0/talk/slides.ts'
 import * as loop from '../../../../classroom/presentations/beats/loop.ts'
 import { Corner, ENTRANCE } from '../../../../classroom/presentations/corner/corner.ts'
+import type * as rings from '../../../../classroom/presentations/corner/rings.ts'
+import { printed } from '../../../../classroom/presentations/corner/waves.ts'
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
-import { type Recorded, recordedVoice } from './recorded-voice.ts'
+import RINGS from '../../../lib/shared/talk/rings.json' with { type: 'json' }
 
 /** How long before a speaker lands the one in the corner starts to leave. */
 const HANDOVER = ENTRANCE.exit + 0.15 + ENTRANCE.lead
@@ -17,15 +19,18 @@ const HANDOVER = ENTRANCE.exit + 0.15 + ENTRANCE.lead
 const LANDS = [4.5, 35.55, 83.55, 114.305, 150.95, 202.925, 239.583, 286.098, 332.337, 386.127, 440.387, 495.297, 563.5]
 
 /**
- * The takes the recording states a loudness for, one for each span. A later
- * take's rings show once the portrait before it has left, so no ring prints
- * over a leaving speaker.
+ * The recorded talk's voice rings, a take for each slide. A later take's rings
+ * show once the portrait before it has left, so no ring prints over a leaving
+ * speaker.
  */
-const TAKES = (RECORDING.loudness ?? []).map((loudness, index) => ({
-  lands: LANDS[index]!,
-  loudness: loudness,
-  shown: index ? LANDS[index]! - HANDOVER + ENTRANCE.exit : undefined
-}))
+function takes(): rings.Recorded {
+  return {
+    takes: RINGS.slides.map((rows, index) => ({
+      shown: index ? LANDS[index]! - HANDOVER + ENTRANCE.exit : 0,
+      waves: rows.map(printed)
+    }))
+  }
+}
 
 /**
  * The previous portrait stays past the slide change until the video's leaves,
@@ -40,15 +45,6 @@ function enter(corner: Corner, index: number, seconds: number): void {
 }
 
 /**
- * Draws `corner` again once `voice` is measured, where it is still the one
- * `held`, since a paused page draws only once.
- */
-async function redraw(corner: Corner, voice: Recorded, held: () => Recorded | undefined): Promise<void> {
-  await voice.loaded
-  if (held() === voice) corner.frame(corner.clock * 1000)
-}
-
-/**
  * The recorded talk drives one corner from the audio clock, and a paused one
  * stands as the recording does at that second, its rings included. A stepped
  * beat and reduced motion hold the slide's speaker at rest, as does the
@@ -57,7 +53,7 @@ async function redraw(corner: Corner, voice: Recorded, held: () => Recorded | un
 export function speaker(host: HTMLElement) {
   const corner = new Corner(host, true)
   const scheme = useMutationObserver(document.documentElement, () => corner.restyle(), { attributeFilter: ['class'] })
-  let feed: Recorded | undefined
+  const recorded = takes()
   let player: HTMLAudioElement | undefined
   let index = -1
   let moving = false
@@ -68,7 +64,6 @@ export function speaker(host: HTMLElement) {
   }
   return {
     dispose() {
-      feed = undefined
       scheme.stop()
       corner.dispose()
     },
@@ -79,7 +74,6 @@ export function speaker(host: HTMLElement) {
       if (moving !== animate || timed !== follows || player !== audio) {
         reset()
         player = audio
-        feed = undefined
         moving = animate
         timed = follows
       }
@@ -88,12 +82,7 @@ export function speaker(host: HTMLElement) {
         if (follows) enter(corner, slide, seconds)
         else corner.set(SLIDES[slide]!.speaker)
       }
-      // A player takes a moment to choose its source, and has no voice before it does.
-      if (follows && audio) {
-        feed ??= recordedVoice(audio, RECORDING.voices ?? [], TAKES)
-        if (feed && !feed.ready) void redraw(corner, feed, () => feed)
-      }
-      corner.voice = feed ?? null
+      corner.voice = follows && audio ? recorded : null
       corner.frame(seconds * 1000)
       const end = (RECORDING.voices?.[slide]?.[1] ?? RECORDING.duration) + (SLIDES[slide]!.rest ?? 0)
       const closing = slide === SLIDES.length - 1 && !stepped && !loop.paused()

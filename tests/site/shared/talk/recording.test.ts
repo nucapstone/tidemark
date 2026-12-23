@@ -24,10 +24,6 @@ describe('the 2.0 recording', () => {
     })
   })
 
-  it('states a loudness for every voice', () => {
-    expect(RECORDING.loudness).toHaveLength(RECORDING.voices!.length)
-  })
-
   it('ends the caption and spoken line when each voice falls silent', () => {
     const { lines, voices } = RECORDING
     const captions = recording.captions(RECORDING)

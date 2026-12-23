@@ -44,7 +44,7 @@ export class Corner implements loop.Framed {
   /** The person standing in the corner now. */
   person: Speaker | null = null
   /** The recorded or live voice the rings follow. */
-  voice: rings.Voice | null = null
+  voice: rings.Recorded | rings.Voice | null = null
 
   readonly svg: SVGSVGElement
 
@@ -145,8 +145,7 @@ export class Corner implements loop.Framed {
   frame(now: number): void {
     this.clock = now / 1000
     if (this.#entry) this.#entering(this.clock)
-    // A recorded voice is read by the rings, at the moments it was recorded at.
-    if (!this.voice?.every) this.voice?.read()
+    if (this.voice && 'read' in this.voice) this.voice.read()
     this.#rings.draw(this.#canvas, now, this.voice, this.#shown)
   }
 

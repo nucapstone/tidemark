@@ -93,13 +93,13 @@ export function draw(w: Wave, ctx: CanvasRenderingContext2D, age: number, share:
   const radius = lerp(w.start, w.end, share * (1.15 - 0.15 * share))
   const stretch = lerp(1, w.stretch, share)
   const span = w.span * (0.3 + 0.7 * cubicOut(age / 0.18))
-  const printed = Math.floor((clamp(age / WAVE.print) * WAVE.steps) / 2)
+  const last = Math.floor((clamp(age / WAVE.print) * WAVE.steps) / 2)
   ctx.beginPath()
   for (let j = 0; j <= WAVE.steps; j++) {
     const u = (2 * j) / WAVE.steps - 1
     const f = u * span
     const k = Math.abs(j - WAVE.steps / 2)
-    const level = k <= printed ? w.level[k]! : 0
+    const level = k <= last ? w.level[k]! : 0
     const thick = w.thick * Math.cos((u * Math.PI) / 2) ** 0.7 * (0.5 + 0.5 * level)
     const c = Math.cos(f)
     const s = Math.sin(f) * stretch
@@ -139,4 +139,37 @@ function limit(w: Wave, end: number): number {
     if (y > 0) end = Math.min(end, (H - 4 - SPOT.cy - w.thick / 2) / y)
   }
   return Math.max(w.start, end)
+}
+
+/**
+ * A recorded wave as the talk's data holds it: the second it is born, its angle
+ * on the rim and half span in degrees, its thickness and reach in stage units,
+ * its stretch, its tone from 0 to 10, its light, and its level at 0, 0.1, 0.2,
+ * and 0.3 s as one digit each.
+ */
+export type Row = readonly number[]
+
+/** The wave a row holds, printed whole. */
+export function printed(row: Row): Wave {
+  const [born, angle, span, thick, reach, stretch, tone, light, levels] = row as number[]
+  const w = emptyWave()
+  w.born = born!
+  w.dx = Math.cos(angle! * RAD)
+  w.dy = Math.sin(angle! * RAD)
+  w.span = span! * RAD
+  w.thick = thick!
+  w.start = WAVE.rim + thick! / 2
+  w.end = Math.max(w.start, reach!)
+  w.life = Math.max(0.3, (w.end - w.start) / WAVE.speed)
+  w.stretch = stretch!
+  w.tone = tone!
+  w.alpha = light!
+  const digits = [0, 1, 2, 3].map(i => (Math.floor(levels! / 10 ** (3 - i)) % 10) / 9)
+  w.level.forEach((_, k) => {
+    const at = (3 * k) / (w.level.length - 1)
+    const i = Math.min(2, Math.floor(at))
+    w.level[k] = lerp(digits[i]!, digits[i + 1]!, at - i)
+  })
+  w.printed = w.level.length
+  return w
 }
