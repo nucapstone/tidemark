@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, expect, onTestFinished } from 'vitest'
 
-import { RECORDING } from '../../../../../../docs/classroom/presentations/2.0/slides/tried-said.ts'
+import { RECORDING, SAID } from '../../../../../../docs/classroom/presentations/2.0/slides/tried-said.ts'
 import { TRIED } from '../../../../../../docs/classroom/presentations/2.0/slides/tried.ts'
 import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
+import { RECORDING as TALK } from '../../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { test } from '../../../../common/presentations/stage.ts'
 
 /**
@@ -36,33 +37,71 @@ function seeked(at: number): SVGSVGElement {
 const line = (svg: SVGSVGElement, words: string): Element =>
   [...svg.querySelectorAll('text')].find(text => text.textContent.startsWith(words))!
 
+/**
+ * The attribute `name` of the one mark `selector` finds, `at` seconds in.
+ */
+const read = (at: number, selector: string, name: string): string =>
+  seeked(at).querySelector(selector)!.getAttribute(name)!
+
 describe('slide 11', () => {
-  test('counts the judged corrections from just before their beat opens', () => {
-    expect(line(seeked(3.3), '11 ').textContent).toBe('11 JUDGED')
+  test('spans each beat exactly as long as the edited talk does', () => {
+    const [voiced, hushed] = TALK.voices![10]!
+    const opens = [voiced!, ...TALK.slides[10]!.slice(1), hushed!].map(second => +(second - voiced!).toFixed(2))
+    expect([...RECORDING.starts, RECORDING.total]).toEqual(opens)
   })
 
   test.for([
-    ['Every test', 48.8, '0.49'],
-    ['SHARED ERROR', 47.2, '0.00'],
-    ['SHARED ERROR', 47.32, '0.49'],
-    ['0.8 cm', 41.06, '0.49']
-  ] as const)('fades %s in over the whole of its rise, at %s s', ([words, at, opacity]) => {
+    [2.9, '0 JUDGED'],
+    [3.8, '27 JUDGED']
+  ] as const)('counts the judged corrections from their word, at %s s', ([at, words]) => {
+    expect(line(seeked(at), words).textContent).toBe(words)
+  })
+
+  test.for([
+    ['SHRINKING', 0.98, '0.49'],
+    ['SHRINKING', 46.045, '0.50'],
+    ['Every test', 46.37, '0.49'],
+    ['SHARED ERROR', 44.8, '0.00'],
+    ['SHARED ERROR', 44.98, '0.49'],
+    ['0.8 cm', 38.88, '0.49']
+  ] as const)('fades %s over the whole of its move, at %s s', ([words, at, opacity]) => {
     expect(line(seeked(at), words).getAttribute('opacity')).toBe(opacity)
+  })
+})
+
+describe("slide 11's marks", () => {
+  test('draws a ribbon halfway from the bar halfway through its wipe', () => {
+    expect(read(SAID.n4 - 0.3 + 0.55, 'clipPath[id*="rb-held"] rect', 'width')).toBe('155.0')
+  })
+
+  test.for([
+    [0.12, 'scale(2.600)'],
+    [0.75, 'scale(0.926)']
+  ] as const)('springs a pin’s ring past its size, %s s after the name', ([after, scale]) => {
+    const ring = 'clipPath[id*="loc-held"]'
+    const svg = seeked(SAID.seavey + after)
+    const tile = svg.querySelector(ring)!.parentElement!.parentElement!
+    expect(tile.querySelector('circle[r="9"]')!.getAttribute('transform')).toContain(scale)
+  })
+
+  test.for([
+    [2.3, 'M750.0 448.0'],
+    [3.3, 'M750.0 451.9']
+  ] as const)('sets the failed waves running %s s after six', ([after, start]) => {
+    expect(seeked(SAID.six + after).querySelector(`path[stroke-width="3"][d^="${start}"]`)).not.toBeNull()
   })
 
   test('rules the season’s zero line before its beat opens', () => {
-    expect(seeked(15.5).querySelector('path[d="M750 448H950"]')!.getAttribute('opacity')).toBe('1')
+    expect(read(14.85, 'path[d="M750 448H950"]', 'opacity')).toBe('1')
   })
 
-  test('starts the fold a quarter second before the floor’s beat', () => {
-    const held = line(seeked(37.79), '4 held').parentElement!.parentElement!
-    expect(held.getAttribute('transform')).toBe('translate(-94.7 4.1)')
+  test('starts the fold just before the floor’s beat', () => {
+    const held = line(seeked(35.79), '4 held').parentElement!.parentElement!
+    expect(held.getAttribute('transform')).toBe('translate(-185.0 8.0)')
   })
 
-  test('dims a picture along a swell that is whole halfway', () => {
-    const opacities = [48.77, 49.13, 49.5].map(at =>
-      seeked(at).querySelector('g[transform^="translate(96 "]')!.getAttribute('opacity')
-    )
+  test('dims a picture to the bottom of its dip and back', () => {
+    const opacities = [46.37, 46.72, 47.07].map(at => read(at, 'g[transform^="translate(96 "]', 'opacity'))
     expect(opacities).toEqual(['1.00', '0.45', '1.00'])
   })
 })
