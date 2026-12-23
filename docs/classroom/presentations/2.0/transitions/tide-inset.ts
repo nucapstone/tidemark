@@ -178,12 +178,14 @@ function marked(
     away(tag)
     away(lead)
     away(site?.star)
-    label.style.opacity = opacityOf(1 - frame.move(u, 0, 0.4))
+    /* The video's name pill flies straight, a little behind its star. */
+    const trail = frame.move(ms, 416 + 64 * i, 2266 + 64 * i)
+    label.style.opacity = opacityOf(1 - frame.move(trail, 0, 0.4))
+    label.setAttribute('transform', `translate(${fx((119.5 + 60 * i - sx) * trail)} ${fx((550 - sy) * trail)})`)
     ring.style.opacity = shown
     /* The flight sags under the straight line, by 12 units at its middle. */
     const [ax, ay] = [lerp(sx, 119.5 + 60 * i, u), lerp(sy, 550, u) + 12 * Math.sin(Math.PI * u)]
     const at = `${fx(ax)} ${fx(ay)}`
-    label.setAttribute('transform', `translate(${fx(ax - sx)} ${fx(ay - sy)})`)
     const settled = frame.move(ms, 1450 + 70 * i, 1900 + 70 * i)
     mark.setAttribute('transform', `translate(${at}) scale(${lerp(1.1, 1, settled).toFixed(3)})`)
     mark.style.opacity = opacityOf(pinned)
