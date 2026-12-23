@@ -41,6 +41,13 @@ function block(part: SVGRectElement, left: number, top: number, width: number, b
 }
 
 /**
+ * A rise to 1 over `rise` ms ending at `at`, then a fall to 0 over `fall` ms.
+ */
+function bump(ms: number, at: number, rise: number, fall: number): number {
+  return ms < at ? frame.move(ms, at - rise, at) : 1 - frame.move(ms, at, at + fall)
+}
+
+/**
  * Turns the board from the band's `fill` to paper as `f` runs. The slide's own
  * board comes in beneath, so this one's paper then clears off the numerals on
  * it.
@@ -122,6 +129,7 @@ function sheet(layer: Element, casebook: ReturnType<typeof waterOf>, band: strin
   const shore = shored(layer)
   const body = node('g', { mask: shore.seen }, layer)
   const sea = node('path', {}, body)
+  const flash = node('path', { fill: casebook.ink }, body)
   const echo = node('path', { fill: 'none', stroke: casebook.ink, 'stroke-width': 1.5 }, body)
   const edge = node('path', { fill: 'none' }, body)
   const paint = (ms: number, pool: Pool): void => {
@@ -129,9 +137,11 @@ function sheet(layer: Element, casebook: ReturnType<typeof waterOf>, band: strin
     const amplitude = 4 * frame.move(ms, 250, 750) + 5 * swing((ms - 300) / 1500)
     const crested = surface(pool, 0, amplitude)
     const lined = frame.move(ms, 250, 750)
-    const struck = ms < 1880 ? frame.move(ms, 1740, 1880) : 1 - frame.move(ms, 1880, 2140)
+    const struck = bump(ms, 1880, 140, 260)
+    const filled = `${crested}L${fx(east)} ${fx(bottom)}H${fx(west)}Z`
     shore.span(west, east, frame.move(ms, 250, 700))
-    sea.setAttribute('d', `${crested}L${fx(east)} ${fx(bottom)}H${fx(west)}Z`)
+    for (const part of [sea, flash]) part.setAttribute('d', filled)
+    flash.style.opacity = opacityOf(0.3 * bump(ms, 250, 120, 280))
     sea.style.fill = `color-mix(in srgb, ${casebook.body} ${fx(100 * frame.move(ms, 120, 500))}%, ${band})`
     echo.setAttribute('d', surface(pool, 8, amplitude))
     echo.style.opacity = opacityOf(0.8 * lined)
