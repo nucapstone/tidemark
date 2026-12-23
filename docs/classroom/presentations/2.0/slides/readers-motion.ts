@@ -9,9 +9,10 @@ import type { Scene } from '../../beats/scene.ts'
 import { fx } from './motion.ts'
 
 /**
- * The second each beat begins on the take and the second the take ends.
+ * The second of the take each beat begins, the second the camera's ride ends,
+ * and the second the take ends.
  */
-export const TAKE = { starts: [0, 14.94, 23.6, 40.34], total: 46.56 }
+export const TAKE = { ride: 47.92, starts: [0, 15.45, 24.1, 40.28], total: 46.66 }
 
 /**
  * The second each spoken word's motion begins, a tenth ahead of the word.
@@ -21,16 +22,16 @@ export const CUE = {
   dike: 37.9,
   every: 40.34,
   federal: 33.6,
-  five: 22.64,
-  hundreds: 25.16,
-  january: 27.86,
+  five: 23.2,
+  hundreds: 25.6,
+  january: 27.8,
   machias: 30.94,
-  million: 20.84,
-  noaa: 14.94,
-  price: 19.3,
-  sixteen: 11.56,
-  thinning: 13.2,
-  thirty: 31.76
+  million: 21.4,
+  noaa: 15.45,
+  price: 19.8,
+  sixteen: 11.97,
+  thinning: 13.6,
+  thirty: 31.8
 } as const
 
 /**

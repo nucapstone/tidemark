@@ -41,7 +41,7 @@ const swell = (x: number, sec: number): number =>
 export function camera(t: number): number {
   const storm = m.CUE.machias
   const ease = (u: number): number => clamp(u) * clamp(u) * (3 - 2 * clamp(u))
-  return t <= storm ? 1500 * ease(t / storm) : 1500 + 230 * ease((t - storm) / (m.TAKE.total + 0.9 - storm))
+  return t <= storm ? 1500 * ease(t / storm) : 1500 + 230 * ease((t - storm) / (m.TAKE.ride - storm))
 }
 
 /**
@@ -164,7 +164,7 @@ export function traces(sc: Scene, parent: Element): (t: number, sec: number, at:
     set(labName, head + 24, ly - 16, 'x', 'y')
     set(fedName, head + 24, fy + 30, 'x', 'y')
     const gone = m.run(t, m.CUE.every, 0.4)
-    ;[labName, fedName].forEach((name, i) => m.fade(name, m.run(t, 0.6 + i * 0.14, 0.6) * (1 - gone)))
+    ;[labName, fedName].forEach((name, i) => m.fade(name, m.run(t, 0.69 + i * 0.14, 0.6) * (1 - gone)))
     set(ask, head + 84, ly - 58, 'x', 'y')
     m.fade(ask, m.run(t, m.CUE.every + 0.5, 0.5))
     pointer.setAttribute('transform', `translate(${fx(head + 76)} ${fx(ly - 66)})`)

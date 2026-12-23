@@ -95,8 +95,8 @@ export function opening(sc: Scene): (t: number) => void {
     'Machias, and the federal gauge east of it'
   ])
   return t => {
-    arrive(part, t, 0.1, 0.3)
-    part.figure.textContent = `${Math.round(20 * m.run(t, 0.3, 0.9, u => m.out(u, 3)))} km`
+    arrive(part, t, 0.2, 0.4)
+    part.figure.textContent = `${Math.round(20 * m.run(t, 0.4, 0.9, u => m.out(u, 3)))} km`
     leave(stage, t, m.CUE.sixteen - 1.5, 0.6)
   }
 }
@@ -186,6 +186,9 @@ export function costs(sc: Scene, parent: Element, x: number): { parts: Block[]; 
     ['$100s', 'Each lab gauge', `${LAB} along the coast so far`],
     FLOOR + 6
   )
+  // WebKit scales a `text` about the wrong origin under `fill-box`, so the figure pops as a group.
+  const count = sc.g({}, five.words)
+  count.append(five.figure)
   const [pitch, half] = [21, 6]
   const first = hundreds.x - GUT - 14 - half - (LAB - 1) * pitch
   const lead = sc.el(
@@ -207,7 +210,7 @@ export function costs(sc: Scene, parent: Element, x: number): { parts: Block[]; 
       m.stroke(five.rule, m.run(t, m.CUE.price - 0.2, 0.6))
       m.rise(five.label, t, m.CUE.price, 14)
       m.rise(five.line, t, m.CUE.price + 0.16, 14)
-      m.pop(five.figure, t, m.CUE.five, 0.3)
+      m.pop(count, t, m.CUE.five, 0.3)
       m.fade(lead, m.run(t, m.CUE.hundreds - 0.3, 0.6))
       rings.forEach((ring, i) => m.pop(ring, t, m.CUE.hundreds - 0.2 + i * 0.045, 0.1))
       arrive(hundreds, t, m.CUE.hundreds - 0.2, m.CUE.hundreds)
