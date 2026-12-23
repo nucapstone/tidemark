@@ -64,7 +64,16 @@ describe('the slide a transition leaves', () => {
     expect(layer()).not.toBe(left)
   })
 
-  test('holds slide 1 on the frame it showed as the change began', () => {
+  test('is let go by a seek past the transition', () => {
+    const { host, place } = watched()
+    place(start - 0.1, false)
+    place(start + 10, false)
+    expect(host.querySelectorAll('.tk-layer')).toHaveLength(1)
+  })
+})
+
+describe('slide 1 as the next slide arrives', () => {
+  test('holds the frame it showed as the change began', () => {
     const next = RECORDING.slides[1]![0]!
     const { host, place } = watched()
     const marks = () =>
@@ -75,13 +84,6 @@ describe('the slide a transition leaves', () => {
     const live = marks()
     place(next + 0.001, true)
     expect(marks()).toEqual(live)
-  })
-
-  test('is let go by a seek past the transition', () => {
-    const { host, place } = watched()
-    place(start - 0.1, false)
-    place(start + 10, false)
-    expect(host.querySelectorAll('.tk-layer')).toHaveLength(1)
   })
 })
 
