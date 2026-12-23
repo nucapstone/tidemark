@@ -30,6 +30,12 @@ interface Leader {
   readonly label: string
 }
 
+/** Whether a change to the page can move a row or a card that a leader joins. */
+function moves({ target }: MutationRecord): boolean {
+  const at = target instanceof Element ? target : target.parentElement
+  return Boolean(at?.closest('.tk-entry-who, .tm-talk-facts') ?? at?.querySelector('.tk-entry-who, .tm-talk-card'))
+}
+
 /** `value` at one decimal place, as a path writes it. */
 const tenth = (value: number): number => Number(svg.fixed(value, 1))
 
@@ -38,6 +44,7 @@ const tenth = (value: number): number => Number(svg.fixed(value, 1))
  * there: across from the card, up or down a corridor, and along to the row.
  */
 function leadersIn(host: HTMLElement, facts: ReturnType<typeof cueOf>['facts']): Leader[] {
+  if (!facts.some(fact => FACT_ROWS[fact.value])) return []
   const slide = host.querySelector('.tm-talk-frame')?.getBoundingClientRect()
   if (!slide?.width) return []
   const names = [...host.querySelectorAll('.tm-talk-frame .tk-entry-who')]
@@ -81,8 +88,14 @@ export const FactLeaders = defineComponent({
       const next = wide.value && host.value ? leadersIn(host.value, facts.value) : []
       if (JSON.stringify(next) !== JSON.stringify(leaders.value)) leaders.value = next
     }
-    // The slide draws outside this component, so its rows are read again after each change it makes.
-    useMutationObserver(host, measure, { attributes: true, characterData: true, childList: true, subtree: true })
+    // The slide draws outside this component, so a change to a row or a card reads them again.
+    useMutationObserver(
+      host,
+      records => {
+        if (records.some(moves)) measure()
+      },
+      { attributes: true, characterData: true, childList: true, subtree: true }
+    )
     useResizeObserver(host, measure)
     useEventListener(host, ['animationend', 'transitionend'], measure)
     watch([facts, wide], measure, { flush: 'post' })

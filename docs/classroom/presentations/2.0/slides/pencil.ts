@@ -36,11 +36,18 @@ export class Pencil {
     this.#nib = sc.g({ opacity: 0 })
     sc.el('path', { class: 'tk-pencil-wood', d: BODY }, this.#nib)
     sc.el('path', { class: 'tk-pencil-point', d: POINT }, this.#nib)
-    void Promise.all([document.fonts?.load?.(HAND), document.fonts?.ready]).then(() => this.refit())
+    let measured = ''
+    // Queued here, so it runs once the slide has drawn and made its first fits.
+    queueMicrotask(() => {
+      measured = this.#widths()
+    })
+    void Promise.all([document.fonts?.load?.(HAND), document.fonts?.ready]).then(
+      () => this.#widths() !== measured && this.refit()
+    )
   }
 
   /**
-   * Runs `fit` now and again whenever the faces load.
+   * Runs `fit` now, and again where a face that loads changes a line's width.
    */
   fit(fit: () => void): void {
     fit()
@@ -120,5 +127,24 @@ export class Pencil {
       written.fit()
     })
     return written
+  }
+
+  /**
+   * The width of every line of words on the slide, which a face that loads
+   * changes.
+   */
+  #widths(): string {
+    return Array.from(this.#sc.svg.querySelectorAll('text'), widthOf).join()
+  }
+}
+
+/**
+ * The width a line of words takes, or zero before it lays out.
+ */
+export function widthOf(text: SVGTextElement): number {
+  try {
+    return text.getComputedTextLength()
+  } catch {
+    return 0
   }
 }

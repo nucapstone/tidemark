@@ -40,16 +40,16 @@ export class Written {
    * as far as the line has come.
    */
   fit(): void {
+    const words = this.text.textContent ?? ''
+    // Every box is read before the first write, so one layout serves the line.
+    const boxes = Array.from({ length: words.length }, (_, index) =>
+      words[index] === ' ' ? null : this.#extent(index)
+    )
     this.#mask.replaceChildren()
     this.#glyphs = []
-    const words = this.text.textContent ?? ''
     let at = 0
-    for (let index = 0; index < words.length; index++) {
-      if (words[index] === ' ') {
-        at += INK.space
-        continue
-      }
-      const box = this.#extent(index)
+    for (const [index, box] of boxes.entries()) {
+      if (words[index] === ' ') at += INK.space
       if (!box) continue
       const pad = 3
       const count = Math.max(2, Math.ceil((box.width + 2 * pad) / 7))
