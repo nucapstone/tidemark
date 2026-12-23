@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import type { Connect } from 'vite'
+import type { BuildOptions, Connect, ResolveModulePreloadDependenciesFn } from 'vite'
 import { describe, expect, it, vi } from 'vitest'
 
 import { recorded, talkDefines } from '../../../docs/.vitepress/lib/config/recording.ts'
@@ -121,5 +121,18 @@ describe('the facts the talk is built with', () => {
     )
     expect(defined['import.meta.env.TIDEMARK_HOST']).toBe(projectFacts(import.meta.url).host)
     expect(defined['import.meta.env.TIDEMARK_REPOSITORY']).toMatch(/^[^/]+\/[^/]+$/u)
+  })
+})
+
+describe('what the talk’s player preloads', () => {
+  const { build } = (recorded(import.meta.url).config as () => { build: BuildOptions })()
+  const { resolveDependencies } = build.modulePreload as { resolveDependencies: ResolveModulePreloadDependenciesFn }
+
+  it.each([
+    ['assets/chunks/talk.BNbIBnPf.js', ['assets/talk.css']],
+    ['assets/chunks/team.BNbIBnPf.js', ['assets/talk.css', 'assets/chunks/svg.js']]
+  ])('preloads beside %s only what its own imports leave out', (file, kept) => {
+    const deps = ['assets/talk.css', 'assets/chunks/svg.js']
+    expect(resolveDependencies(file, deps, { hostId: 'theme.js', hostType: 'js' })).toStrictEqual(kept)
   })
 })
