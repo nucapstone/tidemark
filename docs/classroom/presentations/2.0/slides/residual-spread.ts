@@ -8,6 +8,7 @@ import { mean } from 'd3-array'
 import { median } from '../../../../.vitepress/lib/shared/heights/statistics.ts'
 import { NARRATED } from '../../1.0/talk/pass.ts'
 import type { Scene } from '../../beats/scene.ts'
+import { quadOut } from './eased.ts'
 import { alpha, fx, drawn, rise, scaled, show } from './motion.ts'
 import { CARD, HEAD, LEFT, RIGHT, pen } from './residual-ink.ts'
 import { glide } from './residual-lens.ts'
@@ -131,7 +132,7 @@ function parts(sc: Scene, tape: Element) {
  */
 function paintParts(part: ReturnType<typeof parts>, now: number): void {
   const arrive = SAID.median
-  show(part.group, run(now, arrive - 0.7, 0.3) * (1 - run(now, SAID.ellipsoid - 1.3, 0.45)))
+  alpha(part.group, run(now, arrive - 0.7, 0.3, glide) * (1 - run(now, SAID.ellipsoid - 1.3, 0.45, quadOut)))
   drawn(part.axis, run(now, arrive - 0.8, 0.6))
   part.bars.forEach(({ node }, index) => {
     const risen = run(now, arrive - 0.5 + 0.018 * index, 0.6, EASE.out)

@@ -213,7 +213,7 @@ function paintDot(dot: SVGElement, index: number, now: number): void {
   const [mx, my] = AIM[index]!
   const go = run(
     now,
-    SORTED + 0.05 + 0.6 * clamp((value(pass.cm) - FRAME.left) / (FRAME.right - FRAME.left)) + (index % 7) * 0.012,
+    SORTED + 0.6 * clamp((value(pass.cm) - FRAME.left) / (FRAME.right - FRAME.left)) + (index % 7) * 0.012,
     1,
     EASE.inOut
   )
