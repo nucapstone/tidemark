@@ -2,7 +2,7 @@
  * The three lengths slide 3 reads off its cutaway: their dimensions, letters,
  * and arrowheads, and the radar's pings on the moving tide.
  */
-import { clamp } from '@tidemark/kit/drawing'
+import { clamp, lerp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import * as cutaway from './cutaway.ts'
@@ -71,6 +71,13 @@ const DIMENSIONED = {
 } as const
 
 /**
+ * The radar's first sounding: the share of their strength the cone and pings
+ * stand at before it, the seconds into the first beat it comes at, and how long
+ * they take to reach their full strength.
+ */
+const SOUNDING = { at: 2.58, faint: 0.34, length: 0.04 } as const
+
+/**
  * One length's dimension: its shaft, its heads and ticks, and its letter, set
  * between `y0` and `y1`.
  */
@@ -133,10 +140,12 @@ export function radar(sc: Scene) {
   const ext = sc.el('path', { class: 'tk-line tk-line-ext', d: `M${x + 18} ${y}H${cutaway.G.dim.z + 14}` })
   cues.draw(sc, 0, 4.56, ext)
   const cone = sc.el('path', { class: 'tk-cone' })
-  cues.fade(sc, 0, 2.42, cone, cues.tween(0.3))
   const pings = [0, 1, 2].map(() => sc.el('path', { class: 'tk-ping' }))
   const ripples = [0, 1, 2].map(() => sc.el('ellipse', { class: 'tk-ripple' }))
-  for (const ping of pings) cues.fade(sc, 0, 2.42, ping, cues.tween(0.3))
+  for (const part of [cone, ...pings])
+    cues.cue(sc, 0, SOUNDING.at, cues.tween(SOUNDING.length), q => {
+      part.style.opacity = lerp(SOUNDING.faint, 1, q).toFixed(3)
+    })
   for (const ripple of ripples) cues.fade(sc, 0, 2.92, ripple, cues.tween(0.3))
   return { cone, pings, ripples }
 }

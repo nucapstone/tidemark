@@ -69,7 +69,7 @@ export const MEASUREMENT: Slide = {
     const tide = { cone, dimD, dimH, light, pings, ripples, surf, water }
 
     sc.tick(s => {
-      lengths.flowTide(tide, s.seconds())
+      lengths.flowTide(tide, cutaway.tideTime(s))
       const { shown, x } = fly(s)
       foldWindow(win, s)
       lookDown(win, s, shown, (x - cutaway.G.sensor.x) * 0.55)

@@ -7,8 +7,8 @@ import { CURVE, clamp, lerp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import { bezier } from '../../transition/geometry.ts'
-import { RECORDING } from './measurement-said.ts'
-import { clock } from './timeline.ts'
+import { RECORDING, TALKED } from './measurement-said.ts'
+import { EASE, clock, steps } from './timeline.ts'
 
 /**
  * How far a motion has come `t` seconds after it starts: none before, and all
@@ -27,6 +27,28 @@ const MINUTE = 60
 const spoken = clock(RECORDING)
 
 /**
+ * Each of the take's beats as a move from the talk's second it opens at to the
+ * one it ends at.
+ */
+const PACE = RECORDING.starts.map((from, beat) => {
+  const length = (RECORDING.starts[beat + 1] ?? RECORDING.total) - from
+  return [from, length, TALKED[beat + 1]!, EASE.line] as const
+})
+
+/**
+ * Whether the scene follows the recorded talk, whose clock is the take's
+ * second.
+ */
+export const recorded = (s: Scene): boolean => Math.abs(s.seconds() - spoken(s)) < 1e-3
+
+/**
+ * The seconds the slide's water has run: on the recorded talk, the talk's own
+ * since the change into the slide ended.
+ */
+export const running = (s: Scene): number =>
+  recorded(s) ? steps(s.seconds(), TALKED[0], PACE) : s.seconds()
+
+/**
  * Seconds since `beat` began, and before it begins, earlier than any motion,
  * save on the recorded talk's clock, which counts down to the next beat while
  * the one before it plays, so a motion can start ahead of its beat. A beat at
@@ -35,9 +57,8 @@ const spoken = clock(RECORDING)
 export function since(s: Scene, beat: number): number {
   if (s.beat >= beat) return s.p(beat, MINUTE, 0, share => share) * MINUTE
   if (s.beat !== beat - 1) return -Infinity
-  const now = spoken(s)
-  const left = now - RECORDING.starts[beat]!
-  return left < 0 && Math.abs(s.seconds() - now) < 1e-3 ? left : -Infinity
+  const left = spoken(s) - RECORDING.starts[beat]!
+  return left < 0 && recorded(s) ? left : -Infinity
 }
 
 /**

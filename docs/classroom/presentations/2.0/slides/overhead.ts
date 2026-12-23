@@ -230,7 +230,7 @@ function camera(zoom: number): { k: number; ox: number; oy: number } {
  * each letter set by the gauge.
  */
 export function lookDown(win: Overhead, s: Scene, shown: number, track: number): void {
-  const sec = s.seconds()
+  const sec = cutaway.tideTime(s)
   const { k, ox, oy } = camera(cubicInOut((cues.since(s, 2) - CAMERA.from) / CAMERA.length))
   const toScreen = (px: number, py: number): Point => [CENTER[0] + k * (px - ox), CENTER[1] + k * (py - oy)]
   win.world.setAttribute(
@@ -240,7 +240,7 @@ export function lookDown(win: Overhead, s: Scene, shown: number, track: number):
   win.slide.setAttribute('transform', `translate(${(sec * 14).toFixed(2)} 0)`)
   const pinging = cues.since(s, 0) - 2.42
   win.pings.forEach((ping, index) => {
-    if (pinging < 0) {
+    if (pinging < 0 || cutaway.held(s)) {
       ping.setAttribute('r', '0')
       return
     }
