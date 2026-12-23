@@ -2,64 +2,123 @@
 import { describe, expect, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
+import { type Share, measured } from '../../../../../docs/.vitepress/theme/components/talk/measure.ts'
 import { loudness, recordedVoice } from '../../../../../docs/.vitepress/theme/components/talk/recorded-voice.ts'
 import { speaker } from '../../../../../docs/.vitepress/theme/components/talk/speaker.ts'
 import { Corner } from '../../../../../docs/classroom/presentations/corner/corner.ts'
 import { holding } from '../../../common/harness/mounting.ts'
-import { hearing } from '../../../common/presentations/audio.ts'
 import { BLUE, framed, staging, test } from '../../../common/presentations/stage.ts'
 
+const RATE = 48_000
+
 /**
- * The badge on the page with a copy of the recording's sound.
+ * A player of a recording at `source`, silent for its first `quiet` seconds and
+ * then speaking a syllable every 0.3 s to `seconds`, with the fetch and decoder
+ * the page would use.
  */
-function speaking() {
+function recorded(source: string, seconds = 2, quiet = 1) {
+  const samples = Float32Array.from({ length: seconds * RATE }, (_, k) => {
+    const spoken = k >= quiet * RATE && (k / RATE) % 0.3 < 0.15
+    return spoken ? (k % 2 ? 0.3 : -0.3) : 0
+  })
+  const fetched = vi.fn<typeof fetch>(() => Promise.resolve(new Response(new ArrayBuffer(8))))
+  const contexts = vi.fn<() => void>()
+  vi.stubGlobal('fetch', fetched)
+  vi.stubGlobal('AudioContext', contexts)
+  vi.stubGlobal(
+    'OfflineAudioContext',
+    class {
+      decodeAudioData = () => Promise.resolve({ getChannelData: () => samples })
+    }
+  )
+  vi.stubGlobal('Worker', function Measurer() {
+    const worker = new EventTarget()
+    return Object.assign(worker, {
+      terminate: vi.fn<() => void>(),
+      postMessage: (share: Share) => {
+        queueMicrotask(() => worker.dispatchEvent(new MessageEvent('message', { data: measured(share) })))
+      }
+    })
+  })
+  const audio = Object.defineProperties(document.createElement('audio'), {
+    currentSrc: { value: source },
+    currentTime: { value: 0, writable: true }
+  })
+  return { audio, contexts, fetched, samples }
+}
+
+/**
+ * The badge on the page over a player of the recording.
+ */
+function speaking(source = '/talk.webm') {
   staging()
   vi.spyOn(window, 'getComputedStyle').mockReturnValue({ stroke: BLUE } as CSSStyleDeclaration)
   const host = framed()
   const badge = speaker(host)
-  const sound = hearing()
-  const stream = vi.fn<() => MediaStream>(() => sound.stream as unknown as MediaStream)
-  const player = Object.assign(document.createElement('audio'), { captureStream: stream })
+  const played = recorded(source, 8)
   onTestFinished(() => {
     badge.dispose()
   })
   return {
+    ...played,
     badge,
+    canvas: () => host.querySelector('canvas')!.getContext('2d')!,
     name: () => host.querySelector('.tk-label text')?.textContent,
-    opacity: () => host.querySelector<SVGSVGElement>('.tk-corner')!.style.opacity,
-    player,
-    sound
+    opacity: () => host.querySelector<SVGSVGElement>('.tk-corner')!.style.opacity
   }
 }
 
 describe('the speaker beside the recorded figure', () => {
   test('follows the recording through a handoff, a backward seek, a pause and a stepped beat', () => {
-    const { badge, name, player, sound } = speaking()
-    badge.place(0, 28, true, player)
-    badge.place(1, 30.9, true, player)
+    const { audio, badge, contexts, name } = speaking()
+    badge.place(0, 28, true, audio)
+    badge.place(1, 30.9, true, audio)
     expect(name()).toBe('Emma')
-    badge.place(1, 36, true, player)
+    badge.place(1, 36, true, audio)
     expect(name()).toBe('Kaylee')
     badge.reset()
-    badge.place(1, 30.9, true, player)
+    badge.place(1, 30.9, true, audio)
     expect(name()).toBe('Emma')
-    badge.place(1, 30.9, false, player)
+    badge.place(1, 30.9, false, audio)
     expect(name()).toBe('Emma')
-    badge.place(4, 160, false, player)
+    badge.place(4, 160, false, audio)
     expect(name()).toBe('James')
-    expect(player.captureStream).toHaveBeenCalledTimes(1)
-    expect(sound.stream.tracks[0]!.stop).toHaveBeenCalledTimes(1)
-    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
+    expect(contexts).not.toHaveBeenCalled()
+  })
+
+  test('draws the rings of the second a paused page opens on, once the recording is measured', async () => {
+    const { audio, badge, canvas } = speaking('/paused.webm')
+    const fill = vi.spyOn(canvas(), 'fill')
+    badge.place(0, 6, false, audio)
+    expect(fill).not.toHaveBeenCalled()
+    await vi.waitFor(() => {
+      expect(fill).toHaveBeenCalled()
+    })
   })
 
   test('fades at the closing cue and shows the portrait at rest when motion is off', async () => {
-    const { badge, name, opacity, player } = speaking()
-    badge.place(12, 598, true, player)
+    const { audio, badge, name, opacity } = speaking()
+    badge.place(12, 598, true, audio)
     expect(opacity()).toBe('0')
     await holding()
-    badge.place(1, 30.9, true, player)
+    badge.place(1, 30.9, true, audio)
     expect([name(), opacity()]).toStrictEqual(['Kaylee', '1'])
-    expect(player.captureStream).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the rings at a handover', () => {
+  test('print nothing from the next voice until the portrait before it has left', async () => {
+    const { badge, canvas } = speaking('/handover.webm')
+    const { audio } = recorded('/handover.webm', 40)
+    const fill = vi.spyOn(canvas(), 'fill')
+    badge.place(1, 35.4, false, audio)
+    await vi.waitFor(() => {
+      expect(fill).toHaveBeenCalled()
+    })
+    badge.reset()
+    fill.mockClear()
+    badge.place(1, 34.1, false, audio)
+    expect(fill).not.toHaveBeenCalled()
   })
 })
 
@@ -77,112 +136,124 @@ describe('the portrait when the page changes', () => {
   })
 
   test('restores a paused portrait on a step and on a change to reduced motion', async () => {
-    const { badge, opacity, player } = speaking()
-    badge.place(12, 598, false, player)
+    const { audio, badge, opacity } = speaking()
+    badge.place(12, 598, false, audio)
     expect(opacity()).toBe('0')
-    badge.place(12, 598, false, player, true)
+    badge.place(12, 598, false, audio, true)
     expect(opacity()).toBe('1')
-    badge.place(12, 598, false, player)
+    badge.place(12, 598, false, audio)
     expect(opacity()).toBe('0')
     await holding()
-    badge.place(12, 598, false, player)
+    badge.place(12, 598, false, audio)
     expect(opacity()).toBe('1')
   })
 })
 
 describe('the recording’s voice', () => {
-  test('waits for a late track and drops that listener when the page closes first', () => {
-    const { player, sound } = speaking()
-    const stream = Object.assign(new EventTarget(), sound.stream)
-    stream.getTracks = () => []
-    player.captureStream.mockReturnValue(stream as unknown as MediaStream)
-    const first = recordedVoice(player)!
-    expect(sound.nodes(sound.contexts[0]!, 'MediaStreamAudioSourceNode')).toHaveLength(0)
-    first.close()
-    const second = recordedVoice(player)!
-    stream.getTracks = () => sound.stream.tracks
-    stream.dispatchEvent(new Event('addtrack'))
-    expect(sound.nodes(sound.contexts[0]!, 'MediaStreamAudioSourceNode')).toHaveLength(0)
-    expect(sound.nodes(sound.contexts[1]!, 'MediaStreamAudioSourceNode')).toHaveLength(1)
-    second.close()
-    expect(sound.stream.tracks[0]!.stop).toHaveBeenCalledTimes(1)
+  test.for([
+    { at: 0.5, heard: false, spoken: [[0, 2]], title: 'silence' },
+    { at: 1.3, heard: true, spoken: [[0, 2]], title: 'a syllable' },
+    { at: 1.3, heard: false, spoken: [[1.4, 2]], title: 'a sound outside the voice’s span' }
+  ])('reads $title at any moment of the decoded copy', async ({ at, heard, spoken }) => {
+    const voice = recordedVoice(recorded('/talk.webm').audio, spoken)!
+    await voice.loaded
+    voice.read(at)
+    expect(voice.level > 0).toBe(heard)
   })
 
-  test('reads only the copied track, and shows the portrait without it when capture fails', () => {
-    const { player, sound } = speaking()
-    sound.stream.level = 0.4
-    const copy = recordedVoice(player)!
-    copy.voice.read()
-    expect(copy.voice.level).toBeGreaterThan(0)
-    copy.close()
-    player.captureStream.mockImplementation(() => {
-      throw new Error('Unavailable')
-    })
-    expect(recordedVoice(player)).toBeUndefined()
-    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
+  test('reads at the playhead where no moment is named', async () => {
+    const { audio } = recorded('/talk.webm')
+    const voice = recordedVoice(audio, [[0, 2]])!
+    await voice.loaded
+    audio.currentTime = 1.3
+    voice.read()
+    expect(voice.level).toBeGreaterThan(0)
   })
-})
 
-/**
- * A player that cannot be copied, over a recording silent for one second and
- * then loud, with the fetch and decoder the page would use.
- */
-function uncopied(source = '/talk.webm') {
-  const samples = Float32Array.from({ length: 16_000 }, (_, k) => (k < 8000 ? 0 : k % 2 ? 0.3 : -0.3))
-  const fetched = vi.fn<typeof fetch>(async () => new Response(new ArrayBuffer(8)))
-  vi.stubGlobal('fetch', fetched)
-  vi.stubGlobal(
-    'OfflineAudioContext',
-    class {
-      decodeAudioData = async () => ({ getChannelData: () => samples })
-    }
-  )
-  const audio = Object.defineProperties(document.createElement('audio'), {
-    captureStream: { value: undefined },
-    currentSrc: { value: source },
-    currentTime: { value: 0.5, writable: true }
-  })
-  return { audio, fetched }
-}
-
-describe('the voice of a player that cannot be copied', () => {
-  test('reads a decoded copy at the playhead, decoding it once and leaving the player’s output alone', async () => {
-    const { sound } = speaking()
-    const { audio, fetched } = uncopied()
-    const first = recordedVoice(audio)!
-    first.close()
-    const second = recordedVoice(audio)!
-    audio.currentTime = 1.5
-    await vi.waitFor(() => {
-      second.voice.read()
-      expect(second.voice.level).toBeGreaterThan(0)
-    })
-    second.close()
-    expect(fetched).toHaveBeenCalledExactlyOnceWith('/talk.webm')
-    expect(sound.contexts).toHaveLength(0)
+  test('decodes once for the voice and the tracks, leaving the player’s output alone', async () => {
+    const { audio, contexts, fetched } = recorded('/shared.webm')
+    const tracks = loudness(20, new URL('/shared.webm', location.href).href)
+    await recordedVoice(audio, [])!.loaded
+    const levels = await tracks
+    expect([levels!.length, levels![0], levels![24]! > 0]).toStrictEqual([40, 0, true])
+    expect(fetched).toHaveBeenCalledExactlyOnceWith(new URL('/shared.webm', location.href).href)
+    expect(contexts).not.toHaveBeenCalled()
   })
 
   test('rests where the file cannot be fetched and tries again on the next play', async () => {
-    const { audio, fetched } = uncopied('/offline.webm')
+    const { audio, fetched } = recorded('/offline.webm')
     fetched.mockRejectedValue(new TypeError('offline'))
-    const first = recordedVoice(audio)!
-    first.voice.read()
-    expect(first.voice.level).toBe(0)
-    await vi.waitFor(() => {
-      recordedVoice(audio)
-      expect(fetched).toHaveBeenCalledTimes(2)
+    const first = recordedVoice(audio, [[0, 2]])!
+    await first.loaded
+    first.read(1.3)
+    expect([first.ready, first.level]).toStrictEqual([false, 0])
+    await recordedVoice(audio, [])!.loaded
+    expect(fetched).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('a take’s stated loudness', () => {
+  /** The level a syllable reads at in the file, a square wave of amplitude 0.3. */
+  const FILE = (10 * Math.log10(0.3 ** 2) + 50) / 40
+
+  test.for([
+    { decibels: 0, takes: [], title: 'as the file where none is stated' },
+    { decibels: -20, takes: [{ lands: -1, loudness: -20 }], title: 'under the file past the climb' },
+    { decibels: -9, takes: [{ lands: 1.5, loudness: 0 }], title: '9 dB down before the speaker lands' },
+    { decibels: -4.5, takes: [{ lands: 0.3, loudness: 0 }], title: '4.5 dB down halfway up the climb' },
+    { decibels: 20, takes: [{ lands: -1, loudness: 20 }], title: 'no louder than full' }
+  ])('reads a syllable $title', async ({ decibels, takes }) => {
+    const voice = recordedVoice(recorded('/talk.webm').audio, [[0, 2]], takes)!
+    await voice.loaded
+    voice.read(1.3)
+    expect(voice.level).toBeCloseTo(0.6 * Math.min(1, FILE + decibels / 40), 4)
+  })
+})
+
+describe('the recording’s brightness', () => {
+  test('is the difference power against the signal power, read as a frequency', () => {
+    const tones = [500, 3000]
+    const samples = Float32Array.from({ length: RATE / 10 }, (_, k) =>
+      tones.reduce((sum, hertz) => sum + 0.2 * Math.sin((2 * Math.PI * hertz * k) / RATE), 0)
+    )
+    const ratio = Math.hypot(...tones.map(hertz => 2 * Math.sin((Math.PI * hertz) / RATE))) / Math.SQRT2
+    expect(measured({ lead: 0, samples: samples }).bright[5]).toBeCloseTo((ratio * RATE) / (2 * Math.PI * 4000), 2)
+  })
+
+  test('holds its last reading while the voice is too quiet to judge', async () => {
+    const voice = recordedVoice(recorded('/quiet.webm').audio, [[1.4, 2]])!
+    await voice.loaded
+    voice.read(1.3)
+    const held = voice.bright
+    voice.read(1.6)
+    expect([held, voice.bright]).toStrictEqual([0.5, 1])
+  })
+})
+
+describe('a recording measured a share at a time', () => {
+  test('reads past the first share as it would read the recording measured whole', async () => {
+    const { audio, samples } = recorded('/long.webm', 12)
+    const whole = measured({ lead: 0, samples: samples })
+    const voice = recordedVoice(audio, [[0, 12]])!
+    await voice.loaded
+    const steps = [0, 599, 600, 601, 719]
+    const brightness = steps.map(step => {
+      voice.read(step / 60)
+      return voice.bright
     })
+    expect(brightness).toStrictEqual(steps.map(step => whole.bright[step]))
+    expect(await loudness(60, '/long.webm')).toStrictEqual(whole.power.map(Math.sqrt))
   })
+})
 
-  test('shares one fetch and decode with the loudness the tracks are drawn from', async () => {
-    const { audio, fetched } = uncopied('/shared.webm')
-    const tracks = loudness(1, new URL('/shared.webm', location.href).href)
-    recordedVoice(audio)!.close()
-    expect(await tracks).toHaveLength(2)
-    expect(fetched).toHaveBeenCalledTimes(1)
-  })
-
+describe('a player or browser with nothing to read', () => {
   test('has no voice before the player has chosen its source', () => {
-    expect(recordedVoice(uncopied('').audio)).toBeUndefined()
+    expect(recordedVoice(recorded('').audio, [])).toBeUndefined()
+  })
+
+  test('has neither voice nor loudness in a browser with no decoder', async () => {
+    const { audio } = recorded('/talk.webm')
+    Reflect.deleteProperty(globalThis, 'OfflineAudioContext')
+    expect([recordedVoice(audio, []), await loudness(1, '/talk.webm')]).toStrictEqual([undefined, undefined])
   })
 })

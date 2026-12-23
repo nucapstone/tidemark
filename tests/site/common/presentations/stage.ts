@@ -5,7 +5,7 @@ import * as loop from '../../../../docs/classroom/presentations/beats/loop.ts'
 import { Scene, type Slide } from '../../../../docs/classroom/presentations/beats/scene.ts'
 import { define } from '../../../../docs/classroom/presentations/stage/defs.ts'
 import { H, W } from '../../../../docs/classroom/presentations/stage/schemas.ts'
-import { numbers } from '../../../../docs/classroom/presentations/transition/geometry.ts'
+import { cornersIn, numbers } from '../../../../docs/classroom/presentations/transition/geometry.ts'
 import { measuring, test as page } from '../harness/mounting.ts'
 
 /**
@@ -27,7 +27,7 @@ const BOXES: Readonly<Record<string, (part: Element) => readonly number[]>> = {
     return [cx! - r!, cy! - r!, cx! + r!, cy! + r!]
   },
   line: part => ['x1', 'y1', 'x2', 'y2'].map(name => Number(part.getAttribute(name) ?? 0)),
-  path: part => numbers(part.getAttribute('d') ?? ''),
+  path: part => cornersIn(part.getAttribute('d') ?? '').flat(),
   polygon: part => numbers(part.getAttribute('points') ?? ''),
   polyline: part => numbers(part.getAttribute('points') ?? ''),
   rect: part => {
@@ -41,9 +41,10 @@ const BOXES: Readonly<Record<string, (part: Element) => readonly number[]>> = {
   tspan: part => [...BOXES['text']!(part.parentElement!)]
 }
 /**
- * The value a browser computes for an opacity and a visibility no sheet sets.
+ * The values a browser computes for an opacity, a stroke width, and a
+ * visibility no sheet sets.
  */
-const INITIAL = { opacity: '1', visibility: 'visible' } as const
+const INITIAL = { opacity: '1', strokeWidth: '1px', visibility: 'visible' } as const
 
 /**
  * A page like every component test's whose frames fire on its stopped clock,
@@ -149,7 +150,9 @@ export function laying(): void {
     (part, pseudo) =>
       new Proxy(computing(part, pseudo), {
         get: (style, key) =>
-          key === 'opacity' || key === 'visibility' ? style[key] || INITIAL[key] : Reflect.get(style, key, style)
+          key === 'opacity' || key === 'strokeWidth' || key === 'visibility'
+            ? style[key] || INITIAL[key]
+            : Reflect.get(style, key, style)
       })
   )
 }

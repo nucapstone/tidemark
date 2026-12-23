@@ -68,6 +68,8 @@ export const barD = (x: number, top: number, w: number, h: number, r: number): s
  * A stroke of length one drawn between `from` and `to` along itself.
  */
 export function span(part: SVGElement, from: number, to: number): void {
-  part.setAttribute('stroke-dasharray', `0 ${from.toFixed(3)} ${Math.max(0, to - from).toFixed(3)} 2`)
+  /* An offset places the dash, since a leading dash of no length draws its round cap as a dot. */
+  part.setAttribute('stroke-dasharray', `${Math.max(0, to - from).toFixed(3)} 2`)
+  part.setAttribute('stroke-dashoffset', (-from).toFixed(3))
   part.setAttribute('opacity', to > from ? '1' : '0')
 }

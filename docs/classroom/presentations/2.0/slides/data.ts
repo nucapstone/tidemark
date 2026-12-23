@@ -39,7 +39,6 @@ export const DATA: Slide = {
     const ball = globe(sc, lower.ch, sky)
     const about = lower.ch.P(MAINE)
     heading(sc, 'DATA', 'Where SWOT sees Maine')
-    sc.svg.querySelector<SVGTextElement>('.tk-title')!.style.letterSpacing = '-0.0125em'
     const words = column(sc, lower.marks, sc.svg)
     sc.tick(s => {
       const now = read(s)

@@ -2,8 +2,12 @@
 import { describe, expect } from 'vitest'
 
 import { BASE, BIG } from '../../../../../../docs/classroom/presentations/2.0/slides/next-data.ts'
-import { moving } from '../../../../common/presentations/gaps.ts'
+import { interrupted, moving } from '../../../../common/presentations/gaps.ts'
 import { test } from '../../../../common/presentations/stage.ts'
+
+test('reads every style of slide 11 before a mark of the stack joins the page', () => {
+  expect(interrupted(11)).toStrictEqual([0, true])
+})
 
 describe('the columns of slide 11 stacking into slide 12’s bar', () => {
   test('rolls each line of the heading over in a window holding both lines whole', () => {
@@ -30,6 +34,13 @@ describe('the columns of slide 11 stacking into slide 12’s bar', () => {
       true,
       ['hidden', 'hidden']
     ])
+  })
+
+  test('keeps slide 12’s own bar out of sight while the areas are still in flight', () => {
+    const { incoming, paint } = moving(11)
+    paint(0.3)
+    const bar = incoming.querySelector<SVGElement>('path[fill*="mixed"]')!.parentElement!
+    expect(bar.style.visibility).toBe('hidden')
   })
 
   test('lands the three shaded areas as the two-color bar, one on another', () => {

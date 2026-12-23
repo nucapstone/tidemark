@@ -17,7 +17,7 @@
   :where(&) text.tk-title {
     @apply stage-text-32 tk-halo;
     font-variant-numeric : tabular-nums;
-    letter-spacing       : -0.02em;
+    letter-spacing       : -0.01em;
   }
 
   :where(&) text.tk-lede { @apply stage-text-16; }

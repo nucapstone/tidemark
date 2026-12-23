@@ -74,7 +74,8 @@ export function quote(sc: Scene): Paint {
   const fit = (): void => {
     close.mark.setAttribute('x', (QUOTE.left + last.getComputedTextLength() + 14).toFixed(1))
   }
-  void document.fonts?.ready.then(fit)
+  // The `ready` getter resolves every style, as the next frame does anyway.
+  requestAnimationFrame(() => void document.fonts?.ready.then(fit))
 
   return ms => {
     words.forEach((word, index) => {
@@ -83,7 +84,7 @@ export function quote(sc: Scene): Paint {
     })
     words[1]!.classList.toggle('tk-op-swot-word', ms >= shown[1]!)
     words[8]!.classList.toggle('tk-op-survey-word', ms >= shown[8]!)
-    open.paint(ms, could - 550)
+    open.paint(ms, could - 510)
     fit()
     close.paint(ms, shown.at(-1)! + 200)
   }

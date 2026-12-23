@@ -98,7 +98,7 @@ function stacks<T extends { cx: number; cy: number; w: number }>(
 ): (T & { k: number; rank: number; x: number; y: number })[] {
   const width = passes[0]!.w
   const columns = group(
-    passes.toSorted((a, b) => a.cx - b.cx),
+    passes.map((pass, k) => Object.assign(pass, { k })).toSorted((a, b) => a.cx - b.cx),
     pass => Math.round(pass.cx / width) * width
   )
   const column = [...columns].flatMap(([x, list]) => {
@@ -110,7 +110,7 @@ function stacks<T extends { cx: number; cy: number; w: number }>(
   const low = Math.max(...column.map(d => d.y))
   const tall = Math.max(1, low - Math.min(...column.map(d => d.y)))
   return column
-    .map((d, k) => Object.assign(d, { k: k, rank: 0.7 * (1 - (low - d.y) / tall) + 0.3 * drift(k) }))
+    .map(d => Object.assign(d, { rank: 0.7 * (1 - (low - d.y) / tall) + 0.3 * drift(d.k) }))
     .toSorted((a, b) => a.rank - b.rank)
 }
 
@@ -124,7 +124,7 @@ export function rain({ from, layer, outgoing }: Reading): Moment {
   )
   const vapor = stacks(profile(from.querySelector<SVGPathElement>('.tk-rs-curve')!, from), passes)
   const draw = vapor.map(({ el, fill, k, w, x, y }, i) => {
-    const note = NOTES[Math.floor((i * NOTES.length) / vapor.length)]!
+    const note = NOTES[Math.ceil(((i + 1) * NOTES.length) / vapor.length) - 1]!
     const off = note - 600 * 0.897
     const ball = node('circle', { fill: fill }, layer)
     return (ms: number): void => {
@@ -160,11 +160,11 @@ function targets(to: SVGSVGElement, layer: SVGGElement) {
     .map(target => ({ region: target.region, x: first.sx(target.off), y: first.sy(target.mad) }))
     .toSorted((a, b) => a.y - b.y || a.x - b.x)
   const sites = marks.map(({ region, x, y }, i) => {
-    const mark = copied(REGIONS[region].hue, to)
-    layer.append(mark)
     const note = Math.round((i * (RUN.length - 1)) / (marks.length - 1))
-    return { again: undefined as number | undefined, mark, note, passes: 0, x, y }
+    return { again: undefined as number | undefined, mark: copied(REGIONS[region].hue, to), note, passes: 0, x, y }
   })
+  // One append after every style is read, since appending between reads restyles the page for each mark.
+  layer.append(...sites.map(site => site.mark))
   const apart = (site: (typeof sites)[number]): number =>
     Math.min(...sites.filter(o => o !== site).map(o => Math.hypot(o.x - site.x, o.y - site.y)))
   const lonely = sites.toSorted((a, b) => apart(b) - apart(a))
@@ -182,17 +182,17 @@ function targets(to: SVGSVGElement, layer: SVGGElement) {
  * size on its note, swells on a second, and swells with the rest at the end.
  */
 export function stream({ from, layer, outgoing, to }: Reading): Moment {
-  const sites = targets(to, layer)
   const passes = [...from.querySelectorAll('circle.tk-ys-fill')]
-    .filter(el => shown(el, from))
-    .map((el, k) => Object.assign(frame.bounds(el, outgoing), { el, k }))
+    .filter(el => shown(el, from) && getComputedStyle(el).fillOpacity !== '0')
+    .map((el, k) => Object.assign(frame.bounds(el, outgoing), { el, fill: getComputedStyle(el).fill, k }))
     .filter(d => d.w > 0)
     .toSorted((a, b) => a.cx - b.cx)
+  const sites = targets(to, layer)
   const flights = passes.map((pass, i) => {
     const end = sites[Math.floor((i * sites.length) / passes.length)]!
     const note = RUN[end.again !== undefined && end.passes++ % 2 ? end.again : end.note]!
     const late = seeded(pass.k, 39.3467)
-    return { ...pass, arrive: note + 24 * late - 12, end, late, note, seed: seeded(pass.k, 12.9898) }
+    return Object.assign(pass, { arrive: note + 24 * late - 12, end, late, note, seed: seeded(pass.k, 12.9898) })
   })
   const punctual = new Set(
     [...group(flights, flight => flight.note).values()].flatMap(mine =>
@@ -203,10 +203,10 @@ export function stream({ from, layer, outgoing, to }: Reading): Moment {
   free.forEach((flight, i) => {
     flight.arrive = 650 + (1350 * (i + 0.5 + 0.8 * (flight.seed - 0.5))) / free.length
   })
-  const draw = flights.map(({ arrive, cx, cy, el, end, seed, w }) => {
+  const draw = flights.map(({ arrive, cx, cy, el, end, fill, seed, w }) => {
     const length = Math.min(arrive - 325, 420 + 340 * seed)
     const start = arrive - length
-    const mark = node('circle', { fill: getComputedStyle(el).fill }, layer)
+    const mark = node('circle', { fill: fill }, layer)
     return (ms: number): void => {
       const share = clamp((ms - start) / length)
       const f = frame.move(ms, start, arrive)

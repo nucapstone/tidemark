@@ -7,6 +7,7 @@ import { clamp, lerp } from '@tidemark/kit/drawing'
 import type { Scene } from '../../beats/scene.ts'
 import * as cutaway from './cutaway.ts'
 import * as cues from './measurement-cues.ts'
+import { SAID } from './measurement-said.ts'
 
 /**
  * A length the slide dimensions: the gauge's distance, SWOT's height, or the
@@ -61,21 +62,21 @@ const ticks = (x: number, y0: number, y1: number): string =>
   `M${x - HEAD.tick} ${y0.toFixed(1)}H${x + HEAD.tick}M${x - HEAD.tick} ${y1.toFixed(1)}H${x + HEAD.tick}`
 
 /**
- * When each length is dimensioned: its beat, and the seconds into it at which
- * its shaft, its ends, and its letter come in, and how long the shaft draws.
+ * When each length is dimensioned: its beat, the seconds of the recording at
+ * which its shaft, its ends, and its letter come in, and how long the shaft
+ * draws.
  */
 const DIMENSIONED = {
-  d: { beat: 0, ends: 5.31, length: 0.9, letter: 5.43, shaft: 4.825 },
-  h: { beat: 2, ends: 2.76, length: 0.9, letter: 2.86, shaft: 2.16 },
-  z: { beat: 1, ends: 5.475, length: 1, letter: 5.475, shaft: 4.73 }
+  d: { beat: 0, ends: SAID.distance + 0.6, length: 0.9, letter: SAID.distance + 0.7, shaft: SAID.distance + 0.16 },
+  h: { beat: 2, ends: SAID.h + 0.3, length: 0.9, letter: SAID.h + 0.4, shaft: SAID.h - 0.3 },
+  z: { beat: 1, ends: SAID.survey + 0.4, length: 1, letter: SAID.survey + 0.4, shaft: SAID.survey - 0.3 }
 } as const
 
 /**
  * The radar's first sounding: the share of their strength the cone and pings
- * stand at before it, the seconds into the first beat it comes at, and how long
- * they take to reach their full strength.
+ * stand at before it, and how long they take to reach their full strength.
  */
-const SOUNDING = { at: 2.58, faint: 0.34, length: 0.04 } as const
+const SOUNDING = { faint: 0.34, length: 0.04 } as const
 
 /**
  * One length's dimension: its shaft, its heads and ticks, and its letter, set
@@ -98,10 +99,10 @@ function dimension(sc: Scene, length: Length, parent: Element) {
     `tk-halo tk-dim-letter ${length === 'z' ? '' : 'tk-end'}`,
     mark
   )
-  cues.draw(sc, when.beat, when.shaft, pole, when.length)
-  cues.fade(sc, when.beat, when.ends, tip, cues.tween(0.3))
-  cues.fade(sc, when.beat, when.ends, tick, cues.tween(0.3))
-  cues.pop(sc, when.beat, when.letter, mark, 0.3)
+  cues.draw(sc, when.beat, cues.into(when.beat, when.shaft), pole, when.length)
+  cues.fade(sc, when.beat, cues.into(when.beat, when.ends), tip, cues.tween(0.3))
+  cues.fade(sc, when.beat, cues.into(when.beat, when.ends), tick, cues.tween(0.3))
+  cues.pop(sc, when.beat, cues.into(when.beat, when.letter), mark, 0.3)
   const set = (y0: number, y1: number, middle: number = (y0 + y1) / 2): void => {
     pole.setAttribute('d', shaft(x, y0, y1))
     tip.setAttribute('d', heads(x, y0, y1))
@@ -122,11 +123,11 @@ export function dimensions(sc: Scene) {
   const d = dimension(sc, 'd', stack)
   const h = dimension(sc, 'h', dims)
   dimension(sc, 'z', dims).set(cutaway.G.datum, cutaway.G.sensor.y, (cutaway.G.sensor.y + cutaway.G.surf) / 2)
-  cues.cue(sc, 3, 4.31, cues.spring(0.25, 1), q => {
+  cues.cue(sc, 3, cues.into(3, SAID.equals - 0.3), cues.spring(0.25, 1), q => {
     stack.setAttribute('transform', `translate(${((cutaway.G.dim.h - cutaway.G.dim.d) * q).toFixed(1)} 0)`)
   })
   for (const [index, part] of [d.pole, d.tip, h.pole, h.tip].entries())
-    cues.cue(sc, 3, 4.02 + 0.14 * index, cues.hop(0.8), q => {
+    cues.cue(sc, 3, cues.into(3, SAID.plus) + 0.14 * index, cues.hop(0.8), q => {
       part.style.transform = `scale(${(1 + 0.06 * q).toFixed(4)})`
     })
   return { dimD: d.set, dimH: h.set }
@@ -139,15 +140,15 @@ export function dimensions(sc: Scene) {
 export function radar(sc: Scene) {
   const { x, y } = cutaway.G.sensor
   const ext = sc.el('path', { class: 'tk-line tk-line-ext', d: `M${x + 18} ${y}H${cutaway.G.dim.z + 14}` })
-  cues.draw(sc, 0, 4.56, ext)
+  cues.draw(sc, 0, cues.into(0, SAID.distance), ext)
   const cone = sc.el('path', { class: 'tk-cone' })
   const pings = [0, 1, 2].map(() => sc.el('path', { class: 'tk-ping' }))
   const ripples = [0, 1, 2].map(() => sc.el('ellipse', { class: 'tk-ripple' }))
   for (const part of [cone, ...pings])
-    cues.cue(sc, 0, SOUNDING.at, cues.tween(SOUNDING.length), q => {
+    cues.cue(sc, 0, cues.into(0, SAID.down), cues.tween(SOUNDING.length), q => {
       part.style.opacity = lerp(SOUNDING.faint, 1, q).toFixed(3)
     })
-  for (const ripple of ripples) cues.fade(sc, 0, 2.92, ripple, cues.tween(0.3))
+  for (const ripple of ripples) cues.fade(sc, 0, cues.into(0, SAID.down + 0.5), ripple, cues.tween(0.3))
   return { cone, pings, ripples }
 }
 

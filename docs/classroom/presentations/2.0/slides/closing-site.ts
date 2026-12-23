@@ -7,7 +7,8 @@ import { clamp, lerp } from '@tidemark/kit/drawing'
 import type { Scene } from '../../beats/scene.ts'
 import { H, W } from '../../stage/schemas.ts'
 import { monoWidth } from '../../stage/type.ts'
-import { RECORDING, SAID } from './closing-said.ts'
+import { RECORDING, SAID, taken } from './closing-said.ts'
+import { lift } from './eased.ts'
 import * as move from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -113,9 +114,9 @@ function replay(sc: Scene) {
   )
   const typed = (letters.length - 1) * 0.04 + 0.09
   const blink = SAID.replay + typed + 0.2
-  const end = blink + Math.floor((RECORDING.total - blink) / 1.06) * 1.06
+  const end = blink + Math.floor((taken(RECORDING.total) - blink) / 1.06) * 1.06
   return (now: number): void => {
-    move.alpha(group, run(now, SAID.release, 0.4))
+    move.alpha(group, run(now, SAID.release, 0.28))
     const count = Math.round(letters.length * run(now, SAID.replay, typed, EASE.line))
     cursor.setAttribute('x', move.fx(x + count * glyph))
     const phase = ((now - blink) / 1.06) % 1
@@ -143,16 +144,16 @@ function squares(sc: Scene, parent: Element) {
   )
   let last = Number.NaN
   return (now: number): void => {
-    const at = Math.min(now, SAID.findings + 0.62 + dots.length * 0.002)
+    const at = Math.min(now, SAID.findings + 0.17 + 0.32 + dots.length * 0.002)
     if (last === at) return
     if (last < SAID.reproduces && at < SAID.reproduces) return
     dots.forEach(({ cx, cy, from, node }, i) => {
-      const pulse = SAID.findings + 0.2 + i * 0.002
+      const pulse = SAID.findings + 0.17 + i * 0.002
       if (last < from && at < from) return
       if (last >= from + 0.32 && at >= from + 0.32 && last < pulse && at < pulse) return
-      if (last >= pulse + 0.42 && at >= pulse + 0.42) return
+      if (last >= pulse + 0.32 && at >= pulse + 0.32) return
       const p = run(at, from, 0.32)
-      const k = move.keyed([1, 0.8, 1], run(at, pulse, 0.42))
+      const k = move.keyed([1, 0.8, 1], run(at, pulse, 0.32, EASE.line))
       const scale = (0.2 + 0.8 * p) * k
       move.scaled(node, scale, scale, cx, cy)
       move.alpha(node, p)
@@ -201,6 +202,6 @@ export function site(sc: Scene) {
     edge.setAttribute('width', move.fx(clamp(pass(now) - LEFT + 2, 0, WIDTH + 4)))
     code(now)
     command(now)
-    move.rise(address, run(now, RECORDING.starts[1]! - 0.4, 0.9, EASE.spring), 18)
+    lift(address, now, SAID.site, 18, 0.24, 0.9)
   }
 }

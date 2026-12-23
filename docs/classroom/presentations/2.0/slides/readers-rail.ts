@@ -159,7 +159,7 @@ function staffAt(sc: Scene, parent: Element, x: number): (t: number) => void {
     m.fade(group, m.run(t, cue, 0.3))
     m.stroke(tube, m.run(t, cue, 0.9))
     rungs.forEach((rung, i) => m.stroke(rung, m.run(t, m.CUE.noaa + i * 0.14, 0.42)))
-    ticks.forEach((tick, i) => m.rise(tick, t, m.CUE.noaa + 0.1 + i * 0.14, 8))
+    ticks.forEach((tick, i) => m.rise(tick, t, m.CUE.noaa + 0.06 + i * 0.14, 8))
     const grown = m.run(t, m.CUE.price, m.CUE.million - m.CUE.price + 0.6, inOut)
     m.fade(span, grown)
     span.style.transform = `scaleY(${(0.12 + 0.88 * grown).toFixed(3)})`
@@ -209,8 +209,8 @@ export function costs(sc: Scene, parent: Element, x: number): { parts: Block[]; 
     paint(t) {
       staff(t)
       m.stroke(five.rule, m.run(t, m.CUE.price - 0.2, 0.6))
-      m.rise(five.label, t, m.CUE.price, 14)
-      m.rise(five.line, t, m.CUE.price + 0.16, 14)
+      m.rise(five.label, t, m.CUE.price - 0.03, 14)
+      m.rise(five.line, t, m.CUE.price + 0.13, 14)
       m.pop(count, t, m.CUE.five, 0.3)
       m.fade(lead, m.run(t, m.CUE.hundreds - 0.3, 0.6))
       rings.forEach((ring, i) => m.pop(ring, t, m.CUE.hundreds - 0.2 + i * 0.045, 0.1))
@@ -266,7 +266,7 @@ export function closing(sc: Scene): (t: number) => void {
     m.fade(beam, m.run(t, cue + 0.1, 0.4))
     m.stroke(level, m.run(t, cue + 0.15, 0.3))
     m.stroke(rise.shaft, m.run(t, cue + 0.2, 0.5))
-    m.pop(rise.head, t, cue + 0.65)
+    m.pop(rise.head, t, cue + 0.69)
     arrive(unknown, t, cue - 0.3, cue, 16)
   }
 }

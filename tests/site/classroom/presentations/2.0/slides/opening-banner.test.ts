@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect } from 'vitest'
 
-import { heard } from '../../../../../../docs/classroom/presentations/2.0/slides/opening-banner.ts'
+import { SAID, heard } from '../../../../../../docs/classroom/presentations/2.0/slides/opening-said.ts'
 import { OPENING } from '../../../../../../docs/classroom/presentations/2.0/slides/opening.ts'
 import { staged, staging, test } from '../../../../common/presentations/stage.ts'
 
@@ -29,5 +29,20 @@ describe('the clock of the banner’s light', () => {
     { at: 'a second past the last word', ms: 29_510, run: 28_180 }
   ])('stands where the recording does at $at', ({ ms, run }) => {
     expect(heard(ms)).toBeCloseTo(run, 6)
+  })
+})
+
+describe('the words slide 1’s motions start on', () => {
+  test.for([
+    { second: 5.85, word: 'tidemark' },
+    { second: 7.48, word: 'emma' },
+    { second: 8.82, word: 'kaylee' },
+    { second: 10.02, word: 'james' },
+    { second: 12.89, word: 'baranes' },
+    { second: 17, word: 'lowcost' },
+    { second: 17.82, word: 'gauges' }
+  ] as const)('starts on $word at $second s of the recorded talk', ({ second, word }) => {
+    // The cue uncovers the slide 3.2 s into the recorded talk
+    expect(heard(SAID[word] * 1000) / 1000 + 3.2).toBeCloseTo(second, 6)
   })
 })

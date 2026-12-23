@@ -1,39 +1,43 @@
 /**
- * Slide 10's recording: where each beat opens, and the second each word the
- * motions follow is spoken, 0.1 s early as the beats are cued.
+ * Slide 10's recording, in seconds of the edited talk counted from the slide's
+ * first word at 384.4: where each beat opens, and the second at which the
+ * motions each word cues begin. Each beat spans exactly its stretch of the
+ * talk, which plays the slide at the recording's own pace, and the last one
+ * runs on through the slide's 0.9 s of rest. The sheets for Stonington,
+ * Jonesport, and Stonington again turn just before their beats open.
  */
 import type { Recording } from './timeline.ts'
 
-export const RECORDING: Recording = { starts: [0, 3.62, 17.82, 28.96, 37.16, 43.18], total: 54.34 }
+export const RECORDING: Recording = { starts: [0, 3.57, 17.01, 27.63, 35.81, 41.53], total: 52.42 }
 
 export const SAID = {
-  after: 12.22,
-  again: 43.18,
-  bar: 10.8,
-  dropped: 18.34,
-  even: 47.98,
-  flag: 51.14,
+  after: 11.91,
+  again: 41.42,
+  bar: 10.37,
+  dropped: 17.43,
+  even: 46.12,
+  flag: 49.28,
   four: 0.24,
-  gauge: 30.02,
-  harbor: 34,
-  jonesport: 17.82,
-  jump: 26.68,
-  lindsey: 28.96,
-  main: 32.06,
-  matches: 14.3,
-  n73: 7.58,
-  n80: 6.92,
-  october: 20.2,
-  processing: 37.16,
-  published: 5.86,
-  rated: 46.2,
-  reason: 22.78,
-  same: 27.52,
-  sees: 34.62,
-  sits: 30.22,
-  sixteen: 41.17,
-  steady: 11.54,
-  stonington: 3.62,
+  gauge: 28.69,
+  harbor: 32.62,
+  jonesport: 16.92,
+  jump: 25.45,
+  lindsey: 27.65,
+  main: 30.73,
+  matches: 13.83,
+  n73: 7.52,
+  n80: 6.89,
+  october: 19.3,
+  processing: 35.82,
+  published: 5.79,
+  rated: 44.54,
+  reason: 21.97,
+  same: 26.28,
+  sees: 33.33,
+  sits: 28.9,
+  sixteen: 39.68,
+  steady: 11.22,
+  stonington: 3.55,
   swot: 2.34,
   turned: 1.12
 } as const

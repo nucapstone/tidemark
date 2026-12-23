@@ -1,7 +1,6 @@
 /**
- * Slide 7, from a pass to one residual: Maine's coast falls to Bar Harbor,
- * where one real pass's samples sweep in and the 5 km ring and the coast sort
- * them. Beside it a card on a tape holds the kept heights with their median
+ * Slide 7, from a pass to one residual: on Maine's coast at Bar Harbor, one
+ * real pass's samples sweep in and the 5 km ring and the coast sort them. Beside it a card on a tape holds the kept heights with their median
  * held against the mean, the datum chain the h hops down to the gauge's water
  * and the residual, and Bar Harbor's record of residuals with its offset and
  * spread.
@@ -9,10 +8,10 @@
 import type { Slide } from '../../beats/scene.ts'
 import { heading } from '../../stage/type.ts'
 import { chain } from './residual-chain.ts'
-import { CARD, row } from './residual-ink.ts'
+import { CARD, row, unfold } from './residual-ink.ts'
 import { glide, lens } from './residual-lens.ts'
 import { record } from './residual-record.ts'
-import { RECORDING, SAID } from './residual-said.ts'
+import { RECORDED, RECORDING, SAID } from './residual-said.ts'
 import { spread } from './residual-spread.ts'
 import { fx } from './motion.ts'
 import { EASE, clock, run } from './timeline.ts'
@@ -34,7 +33,7 @@ export const RESIDUAL: Slide = {
 
   draw(sc) {
     const read = clock(RECORDING)
-    const last = RECORDING.starts[4]!
+    const last = RECORDED
     const ball = lens(sc)
     heading(sc, 'METHODS', 'From a pass to one residual')
     const card = sc.el('rect', {
@@ -54,19 +53,16 @@ export const RESIDUAL: Slide = {
     const tape = sc.g({}, sc.g({ 'clip-path': `url(#${clipId})` }))
     const hist = spread(sc, tape)
     const flat = (now: number): number =>
-      run(now, SAID.ellipsoid - 1.52, 1.15, glide) * (1 - run(now, last - 1.3, 0.7, EASE.inOut))
+      run(now, SAID.ellipsoid - 1.4, 1.1, glide) * (1 - run(now, last - 1, 1.1, glide))
     const datums = chain(sc, tape, hist.head, LIFT, flat)
     const tally = record(sc, tape)
     sc.tick(s => {
       const now = read(s)
       const tilt = flat(now)
-      const lap = run(now, SAID.ellipsoid - 1.37, 0.95, EASE.inOut) + run(now, last - 1.01, 1.07, EASE.inOut)
+      const lap = run(now, SAID.ellipsoid - 1.3, 1, EASE.inOut) + run(now, last - 0.9, 1, EASE.inOut)
       const flash = run(now, SAID.stray - 0.86, 0.4) * (1 - run(now, SAID.stray + 0.44, 0.35))
       const kept = 1 - 0.55 * run(now, SAID.median - 0.7, 1.4, glide)
-      const opened = run(now, SAID.median - 1.35, 1)
-      const wide = 0.04 + 0.96 * opened
-      card.setAttribute('opacity', fx(opened))
-      card.setAttribute('transform', `translate(${fx(CARD.left * (1 - wide))} 0) scale(${wide.toFixed(4)} 1)`)
+      unfold(card, SAID.median - 1.1, now)
       ball.paint(now, { kept, lift: LIFT, shore: flash, tilt })
       tape.setAttribute('transform', `translate(0 ${fx(-CARD.height * lap)})`)
       hist.paint(now)

@@ -11,10 +11,11 @@ import { clamp } from '@tidemark/kit/drawing'
 import * as site from '../../stage/site.ts'
 import type { Scene } from '../../beats/scene.ts'
 import { OFFSET, RESIDUALS } from './bar-harbor.ts'
+import { glide, lift as sprungUp, sprung } from './eased.ts'
 import { alpha, drawn, fx, popped, scaled, show } from './motion.ts'
 import { FLIGHT } from './residual-chain.ts'
 import { CARD, HEAD, LEFT, RIGHT, fade, pen } from './residual-ink.ts'
-import { RECORDING, SAID } from './residual-said.ts'
+import { RECORDED, SAID } from './residual-said.ts'
 import { EASE, run } from './timeline.ts'
 
 /**
@@ -56,10 +57,10 @@ function density(height: number): { area: string; line: string } {
  * When the record's marks are told: the beat's start, the passes laying down
  * and the second they sort, and when the offset and the spread are named.
  */
-const START = RECORDING.starts[4]!
-const LAID = { from: START + 0.25, to: SAID.residuals + 0.6 } as const
+const START = RECORDED
+const LAID = { from: START + 0.3, to: SAID.residuals + 0.6 } as const
 const SORTED = LAID.to + 0.3
-const MEDIAN = Math.max(SORTED + 1.18, SAID.offset)
+const MEDIAN = Math.max(SORTED + 1.1, SAID.offset)
 const SPREAD = Math.max(SAID.spread, MEDIAN + 0.9)
 const TOP = FLAT - 136
 const OFFSET_Y = TOP - 118
@@ -186,9 +187,9 @@ const AIM = RESIDUALS.map(pass => [value(pass.cm) - day(pass.day), FLAT - 7 - le
  */
 function paintPlot(part: ReturnType<typeof plot>, now: number): void {
   fade(part.title, run(now, START + 0.3, 0.5), 8)
-  show(part.frame, 1 - run(now, SORTED - 0.2, 0.5))
+  show(part.frame, 1 - run(now, SORTED - 0.2, 0.5, glide))
   ;[part.floor, part.zero, ...part.rules].forEach((stroke, index) =>
-    drawn(stroke, run(now, START - 0.55 + 0.06 * index, 0.48))
+    drawn(stroke, run(now, START - 0.5 + 0.06 * index, 0.48))
   )
   fade(part.rows, run(now, START - 0.2, 0.5), 8)
   fade(part.cols, run(now, START - 0.1, 0.5), 8)
@@ -213,7 +214,7 @@ function paintDot(dot: SVGElement, index: number, now: number): void {
   const [mx, my] = AIM[index]!
   const go = run(
     now,
-    SORTED + 0.05 + 0.6 * clamp((value(pass.cm) - FRAME.left) / (FRAME.right - FRAME.left)) + (index % 7) * 0.012,
+    SORTED + 0.6 * clamp((value(pass.cm) - FRAME.left) / (FRAME.right - FRAME.left)) + (index % 7) * 0.012,
     1,
     EASE.inOut
   )
@@ -222,13 +223,13 @@ function paintDot(dot: SVGElement, index: number, now: number): void {
   let dy = my * go
   let scale = 1
   if (index === 0) {
-    const fly = run(now, START - 0.8, 1.07, EASE.inOut)
+    const fly = run(now, START - 0.7, 1, EASE.inOut)
     shown = Math.max(run(now, SAID.residual + 0.2, 0.3), shown)
     dx += (FLIGHT[0] - cx) * (1 - fly)
     dy += (FLIGHT[1] - cy) * (1 - fly)
     scale = 1 + 1.2 * (1 - fly)
   }
-  const leave = pass.left ? run(now, SORTED - 0.2, 0.4) : run(now, SORTED + 1.35, 0.6)
+  const leave = pass.left ? run(now, SORTED - 0.2, 0.4, glide) : run(now, SORTED + 1.3, 0.6, glide)
   dot.setAttribute('opacity', (shown * (1 - leave)).toFixed(2))
   dot.setAttribute(
     'transform',
@@ -250,19 +251,19 @@ function grow(part: SVGElement, p: number, ox: number, oy: number): void {
  */
 function paintMelt(part: ReturnType<typeof melt>, now: number): void {
   show(part.axis, now >= SORTED ? 1 : 0)
-  drawn(part.shelf, run(now, SORTED - 0.06, 0.7))
-  fade(part.ticks, run(now, SORTED + 0.36, 0.5), 8)
-  scaled(part.zeroLine, 1, run(now, SORTED + 0.56, 0.7, EASE.out), 0, FLAT)
-  const swell = run(now, SORTED + 0.94, 1.1, EASE.out)
+  drawn(part.shelf, run(now, SORTED, 0.7, glide))
+  sprungUp(part.ticks, now, SORTED + 0.3, 8)
+  scaled(part.zeroLine, 1, run(now, SORTED + 0.5, 0.7, EASE.out), 0, FLAT)
+  const swell = run(now, SORTED + 0.9, 1.1, EASE.out)
   scaled(part.curve, 1, swell, 0, FLAT)
   alpha(part.curve, swell)
   scaled(part.middle, 1, run(now, MEDIAN - 0.7, 0.6, EASE.out), 0, FLAT)
-  drawn(part.arrow, run(now, MEDIAN - 0.24, 0.6))
-  fade(part.offset, run(now, MEDIAN, 0.5), 8)
-  grow(part.offNum, run(now, MEDIAN + 0.3, 0.5), value(OFFSET.median) + 18, OFFSET_Y)
-  drawn(part.bracket, run(now, SPREAD - 0.3, 0.6))
-  fade(part.spreadL, run(now, SPREAD, 0.5), 8)
-  grow(part.spreadN, run(now, SPREAD + 0.3, 0.5), value(OFFSET.median + OFFSET.mad) + 18, SPREAD_Y)
+  drawn(part.arrow, run(now, MEDIAN - 0.2, 0.6, glide))
+  sprungUp(part.offset, now, MEDIAN, 8)
+  grow(part.offNum, sprung(now, MEDIAN + 0.3, 0.3, 0.52), value(OFFSET.median) + 18, OFFSET_Y)
+  drawn(part.bracket, run(now, SPREAD - 0.3, 0.6, glide))
+  sprungUp(part.spreadL, now, SPREAD, 8)
+  grow(part.spreadN, sprung(now, SPREAD + 0.3, 0.3, 0.52), value(OFFSET.median + OFFSET.mad) + 18, SPREAD_Y)
 }
 
 /**

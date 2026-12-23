@@ -9,10 +9,9 @@ import type { Scene, Slide } from '../../beats/scene.ts'
 import { opacityOf } from '../../stage/svg.ts'
 import { banner } from './opening-banner.ts'
 import { chart } from './opening-chart.ts'
-import { glide, since } from './opening-motion.ts'
-import { type Paint, inked } from './opening-parts.ts'
+import type { Paint } from './opening-parts.ts'
 import { credit, quote } from './opening-quote.ts'
-import { RECORDING } from './opening-said.ts'
+import { FRAMED, RECORDING } from './opening-said.ts'
 import { clock } from './timeline.ts'
 
 /**
@@ -26,17 +25,19 @@ const RULES = [
 const frameD = (inset: number): string => `M${24 + inset} ${24 + inset}H${1576 - inset}V${876 - inset}H${24 + inset}Z`
 
 /**
- * The neatlines, inked as the slide opens, and the scale ladder between them.
+ * The neatlines and the scale ladder between them, which the slide's cue draws
+ * as its staff, so they stand whole from the moment the staff closes.
  */
 function neatlines(sc: Scene): Paint {
-  const rules = RULES.map(({ cls, inset }) => inked(sc.el('path', { class: `tk-neat ${cls}`, d: frameD(inset) })))
+  const frame = sc.g()
+  for (const { cls, inset } of RULES) sc.el('path', { class: `tk-neat ${cls}`, d: frameD(inset) }, frame)
   const corners = [
     [30, 30],
     [1570, 30],
     [1570, 870],
     [30, 870]
   ] as const
-  const ladder = sc.g()
+  const ladder = sc.g({}, frame)
   sc.el(
     'path',
     {
@@ -53,9 +54,7 @@ function neatlines(sc: Scene): Paint {
   for (const [x, y] of corners)
     sc.el('rect', { class: 'tk-ladder-corner', height: 12, width: 12, x: x - 6, y: y - 6 }, ladder)
   return ms => {
-    const share = glide(since(ms, 0, 1400))
-    for (const rule of rules) rule(share)
-    ladder.style.opacity = opacityOf(glide(since(ms, 300, 900)))
+    frame.style.opacity = opacityOf(Number(ms >= FRAMED * 1000))
   }
 }
 

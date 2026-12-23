@@ -5,6 +5,9 @@
   --tk-graphite : light-dark(color-mix(in srgb, var(--tm-quiet) 77%, var(--tm-toronto-haze)), color-mix(in srgb, color-mix(in srgb, var(--tm-quiet) 70%, var(--tm-ground)) 75%, var(--tm-toronto-pale)));
   --tk-line     : light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale));
 
+  /* Linux Chrome otherwise rounds each letter's advance to a whole pixel, which narrows the plan's lines. */
+  text-rendering: geometricPrecision;
+
   & .tk-fb-toronto { --hue: var(--tk-toronto); --hue-text: var(--tm-deep); }
 
   & .tk-fb-celadon { --hue: var(--tk-celadon); --hue-text: var(--tm-celadon-text); }

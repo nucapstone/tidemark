@@ -10,7 +10,7 @@ import type { Scene } from '../../beats/scene.ts'
 import { opacityOf, ramp } from '../../stage/svg.ts'
 import * as map from './opening-map.ts'
 import { glide, inOut, since } from './opening-motion.ts'
-import { SAID } from './opening-said.ts'
+import { SAID, heard } from './opening-said.ts'
 
 /**
  * The wipe that uncovers the coast: its direction in degrees, its soft edge,
@@ -33,23 +33,51 @@ const FRINGE = [
   [40, 0.34]
 ] as const
 /**
- * The spacing of the shore's points under those strokes. WebKit leaves the
- * whole drawing blank under a wide stroke of the fully detailed shore, about
- * 7,500 points, and draws it at this spacing, about 1,200.
+ * The most points one path under those strokes holds. WebKit leaves the whole
+ * drawing blank under a wide stroke of one path holding all of the detailed
+ * shore, about 7,500 points, and draws a path of 1,200.
  */
-const SOFT_GAP = 6
+const PATH_POINTS = 1200
 
-const shoreline = (gap: number): string => {
-  const thin = thinning(gap)
-  return geoPath({ stream: out => map.projection.stream(thin.stream(out)) }).digits(1)(SHORE)!
+/**
+ * The rings the path data `d` traces, as path data of at most `PATH_POINTS`
+ * points each. Every ring is drawn back to its first point, and one that
+ * overfills a path goes on in the next from the point it stopped on.
+ */
+function bundled(d: string): string[] {
+  const paths = ['']
+  let held = 0
+  for (const ring of d.split(/[MZ]/u).filter(Boolean)) {
+    const points = ring.split('L')
+    points.push(points[0]!)
+    for (let from = 0; from < points.length - 1;) {
+      if (PATH_POINTS - held < 2) {
+        paths.push('')
+        held = 0
+      }
+      const part = points.slice(from, from + PATH_POINTS - held)
+      paths[paths.length - 1] += `M${part.join('L')}`
+      held += part.length
+      from += part.length - 1
+    }
+  }
+  return paths
 }
 
 /**
- * Strokes of the shoreline at each width and opacity of `strokes`.
+ * Strokes of the paths at `hrefs` at each width and opacity of `strokes`, each
+ * width's opacity set on its group so that where two paths overlap it shows as
+ * one.
  */
-function shallows(sc: Scene, href: string, parent: Element, strokes: readonly (readonly [number, number])[]): void {
+function shallows(
+  sc: Scene,
+  hrefs: readonly string[],
+  parent: Element,
+  strokes: readonly (readonly [number, number])[]
+): void {
   for (const [width, opacity] of strokes) {
-    sc.el('use', { class: 'tk-op-shallow', href, 'stroke-opacity': opacity, 'stroke-width': width }, parent)
+    const group = sc.g({ opacity }, parent)
+    for (const href of hrefs) sc.el('use', { class: 'tk-op-shallow', href, 'stroke-width': width }, group)
   }
 }
 
@@ -92,14 +120,18 @@ export function bounds(sc: Scene): { clip: string; fade: string } {
  */
 export function coast(sc: Scene, clip: string, fade: string): (ms: number) => void {
   const id = sc.id('shore')
-  sc.el('path', { d: shoreline(SETTLING.plate.thin), id }, sc.defs)
-  const soft = sc.id('soft-shore')
-  sc.el('path', { d: shoreline(SOFT_GAP), id: soft }, sc.defs)
+  const thin = thinning(SETTLING.plate.thin)
+  const d = geoPath({ stream: out => map.projection.stream(thin.stream(out)) }).digits(1)(SHORE)!
+  sc.el('path', { d, id }, sc.defs)
+  const lines = bundled(d).map((part, k) => {
+    const line = sc.id(`shore-${k}`)
+    sc.el('path', { d: part, id: line }, sc.defs)
+    return `#${line}`
+  })
   const held = (): SVGGElement => sc.g({ mask: fade }, sc.g({ 'clip-path': clip }))
   const fringe = held()
-  shallows(sc, `#${soft}`, fringe, FRINGE)
-  const still = held()
-  shallows(sc, `#${soft}`, still, SHOALS)
+  shallows(sc, lines, fringe, FRINGE)
+  shallows(sc, lines, held(), SHOALS)
   sc.el('use', { class: 'tk-op-land', 'fill-rule': 'evenodd', href: `#${id}` }, held())
   const edge = ramp(
     'linearGradient',
@@ -125,12 +157,14 @@ export function coast(sc: Scene, clip: string, fade: string): (ms: number) => vo
   const travel = Math.max(...reaches) - start
 
   return ms => {
-    const share = since(ms, SAID.tidemark * 1000 + 300, WIPE.length)
+    const run = heard(ms)
+    const spoken = heard(SAID.tidemark * 1000)
+    const share = since(run, spoken + 300, WIPE.length)
     const along = start + travel * inOut(share, 1.6)
     curtain.style.display = share < 1 ? '' : 'none'
     curtain.setAttribute('transform', `translate(${ux * along} ${uy * along}) rotate(${WIPE.angle})`)
-    const low = SAID.tidemark * 1000 + 900
-    const level = ms < low ? 0 : (1 - Math.cos((2 * Math.PI * (ms - low)) / map.TIDE)) / 2
-    fringe.setAttribute('opacity', opacityOf((0.35 + 0.65 * level) * glide(since(ms, low, 1500))))
+    const low = spoken + 900
+    const level = run < low ? 0 : (1 - Math.cos((2 * Math.PI * (run - low)) / map.TIDE)) / 2
+    fringe.setAttribute('opacity', opacityOf((0.35 + 0.65 * level) * glide(since(run, low, 1500))))
   }
 }

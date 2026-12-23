@@ -7,9 +7,9 @@ import type { Scene } from '../../beats/scene.ts'
 import { stroke } from './casebook-icons.ts'
 import { COL, ROWS, mix } from './tried-data.ts'
 import { SAID } from './tried-said.ts'
-import { glide } from './eased.ts'
+import { glide, sprung } from './eased.ts'
 import { alpha, drawn, popped } from './motion.ts'
-import { EASE, run } from './timeline.ts'
+import { run } from './timeline.ts'
 
 const { x0, x1 } = COL
 const TAU = 2 * Math.PI
@@ -43,7 +43,7 @@ export function tide(sc: Scene, parent: Element) {
   const model = stroke(sc, group, '', 'stroke:var(--tk-toronto)', 3.5, { 'stroke-dasharray': '10 7' })
   return {
     paint(now: number): void {
-      const slide = 0.14 + (0.025 - 0.14) * run(now, SAID.seavey, 1.4, EASE.spring)
+      const slide = 0.14 + (0.025 - 0.14) * sprung(now, SAID.seavey, 0.18, 1.4)
       const drift = Math.max(0, now - SAID.seavey - 1.5) * 0.03
       const water = wave(HELD, 30, 1.5, drift)
       const back = points(HELD, 30, 1.5, slide + drift)
@@ -83,7 +83,7 @@ export function waves(sc: Scene, parent: Element) {
     paint(now: number): void {
       const six = SAID.six
       const drift = Math.max(0, now - six - 2.3) * 0.03
-      const grow = 1 + 0.9 * run(now, six + 0.7, 1.5, EASE.spring)
+      const grow = 1 + 0.9 * sprung(now, six + 0.7, 0.25, 1.5)
       alpha(group, run(now, SAID.blewitt, 0.4))
       drawn(zero, run(now, SAID.blewitt, 0.6, glide))
       swing.setAttribute('d', wave(FAIL, 14, 1.5, drift))

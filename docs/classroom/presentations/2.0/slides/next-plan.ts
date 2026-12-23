@@ -8,13 +8,14 @@ import type { Scene } from '../../beats/scene.ts'
 import { stroke } from './casebook-icons.ts'
 import { quadInOut, quadOut } from './eased.ts'
 import * as move from './motion.ts'
-import { BLUE, DOT, PEN } from './next-bars.ts'
+import * as bars from './next-bars.ts'
 import * as data from './next-data.ts'
 import { miniature } from './next-mini.ts'
-import { RECORDING, SAID, heard } from './next-said.ts'
+import { RECORDING, SAID } from './next-said.ts'
 import * as time from './timeline.ts'
 
 const { BASE, BIG, LINE, PLAN, PLAN_X, RAIL, ROW } = data
+const { BLUE, DOT, PEN } = bars
 const {
   arrowTip,
   ends: [start, end],
@@ -42,6 +43,15 @@ function stepRing(sc: Scene, cx: number, filed: boolean) {
     'stroke-width': 3,
     ...(filed ? { pathLength: 1, transform: `rotate(-90 ${cx} ${y})` } : { 'stroke-dasharray': '7 7' })
   })
+}
+
+/**
+ * A round part of a step at progress `p`, growing from `from` of its size about
+ * the step's place on the thread as it fades in.
+ */
+function grow(part: SVGElement, p: number, from: number, cx: number): void {
+  move.popped(part, p, from, cx, y)
+  move.alpha(part, p)
 }
 
 /**
@@ -78,15 +88,15 @@ function medallion(sc: Scene, i: number, target: Point) {
     style: filed ? 'fill:var(--tm-link)' : ''
   })
   return (now: number): void => {
-    const t = heard(now) - heard(at)
-    move.popped(disc, run(t, 0.2, 0.8, EASE.spring), 0.2, cx, y)
+    const t = now - at
+    grow(disc, run(t, 0.14, 0.4), 0.2, cx)
     if (filed) move.drawn(ring, run(t, 0.26, 0.9, quadInOut))
     else {
-      move.popped(ring, run(t, 0.32, 0.7, EASE.spring), 0.85, cx, y)
-      ring.setAttribute('stroke-dashoffset', move.fx(-heard(now) * 9))
+      grow(ring, run(t, 0.28, 0.4), 0.85, cx)
+      ring.setAttribute('stroke-dashoffset', move.fx(-now * 9))
     }
-    move.rise(tag, run(t, 0.22, 0.7), 8)
-    move.rise(lift, run(t, 0.42, 0.7), 22)
+    bars.settle(tag, bars.arrived(t, 0.16), 8)
+    bars.settle(lift, bars.arrived(t, 0.42), 22)
     loop(Math.max(0, t - 0.52))
     flash(t)
   }
@@ -139,7 +149,7 @@ export function plan(sc: Scene, first: number) {
     const arrived = run(now, LAST + 0.7, 0.5)
     move.drawn(track, run(now, THIRD - 0.5, 0.9, quadInOut))
     done.setAttribute('width', move.fx(width))
-    ahead.setAttribute('stroke-dashoffset', move.fx(-heard(now) * 14))
+    ahead.setAttribute('stroke-dashoffset', move.fx(-now * 14))
     move.place(bead, x, y, pulse)
     move.alpha(bead, run(now, THIRD - 0.1, 0.4))
     move.place(arrow, -10 * (1 - arrived), 0)

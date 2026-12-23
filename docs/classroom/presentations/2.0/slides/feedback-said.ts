@@ -2,7 +2,8 @@
  * Slide 5's recording: where each beat opens, and the second each word the
  * motions follow is spoken, 0.1 s early as the beats are cued. The seconds are
  * the edited recording's, counted from the slide's first word, so a motion
- * lands on its word on either side of each cut pause.
+ * lands on its word on either side of each cut pause. Where the recorded talk
+ * draws a word's motion at another second, that second stands here.
  */
 import type { Recording } from './timeline.ts'
 
@@ -10,15 +11,15 @@ export const RECORDING: Recording = { starts: [0, 20.1, 30.21, 43.03], total: 49
 
 export const SAID = {
   back: 44.22,
-  base: 33.87,
+  base: 33.86,
   datums: 18.08,
-  either: 9.25,
+  either: 9.22,
   kenn: 26.82,
   km: 23.43,
   leave: 25.36,
   less: 39.71,
   lower: 42.96,
-  map: 28.61,
+  map: 28.54,
   noaa: 13.9,
   nov: 30.36,
   pier: 22.43,
@@ -29,5 +30,5 @@ export const SAID = {
   truth: 15.76,
   trust: 36.19,
   usgs: 14.69,
-  cover: 27.87
+  cover: 27.81
 } as const

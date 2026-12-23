@@ -1,8 +1,6 @@
 // @vitest-environment happy-dom
-import { describe, expect, onTestFinished, vi } from 'vitest'
+import { describe, expect, vi } from 'vitest'
 
-import { RECORDING } from '../../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { stage } from '../../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
 import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { SOUNDS } from '../../../../../../docs/classroom/presentations/2.0/talk/sounds.ts'
 import { GAPS } from '../../../../../../docs/classroom/presentations/2.0/transitions/transitions.ts'
@@ -13,26 +11,6 @@ import { broken, framed, staged, staging, still, test } from '../../../../common
 
 /** The last moment a take draws, since at 1 it clears the veil and draws nothing. */
 const LAST = 1 - 1e-6
-
-/**
- * The player a half second into an incoming transition, or the settled
- * drawing at the same time once the reader holds motion.
- */
-function player() {
-  staging()
-  const host = framed()
-  const view = stage(host)
-  onTestFinished(() => {
-    view.dispose()
-  })
-  return {
-    host,
-
-    enter(slide: number) {
-      view.place({ beat: 0, slide }, RECORDING.slides[slide]![0]! + 0.5, false, true)
-    }
-  }
-}
 
 /**
  * 2.0 slide `index` drawn at its first or last beat in a layer of its own on `frame`.
@@ -73,6 +51,40 @@ function veiled(gap: number) {
   }
 }
 
+/**
+ * How far each of the first three passes of the record falling into slide 8 has
+ * drifted sideways once lifted, where the pass at place `k` of `count` stands
+ * in the column of the pass at place `column(k, count)`.
+ */
+function recordDrifts(column: (k: number, count: number) => number): string[] {
+  const { at, outgoing } = veiled(7)
+  const passes = [...outgoing.querySelectorAll<SVGCircleElement>('circle.tk-rs-dot:not(.tk-rs-left)')]
+  const across = passes.map(pass => pass.getAttribute('cx')!)
+  passes.forEach((pass, k) => {
+    pass.style.fill = `rgb(${k}, 0, 0)`
+    pass.setAttribute('cx', across[column(k, passes.length)]!)
+  })
+  const chart = outgoing.querySelector<SVGSVGElement>('svg.tk-slide')!
+  for (const part of [chart, chart.querySelector<SVGPathElement>('.tk-rs-curve')!]) {
+    part.getScreenCTM = () => new DOMMatrix()
+  }
+  vi.spyOn(SVGGeometryElement.prototype, 'getPointAtLength').mockReturnValue(new DOMPoint(0, 0))
+  const places = (ms: number): Map<string | null, number> =>
+    new Map(at(ms).map(dot => [dot.getAttribute('fill'), Number(dot.getAttribute('cx'))]))
+  const rest = places(0)
+  const lifted = places(1300)
+  return [0, 1, 2].map(k => (lifted.get(`rgb(${k}, 0, 0)`)! - rest.get(`rgb(${k}, 0, 0)`)!).toFixed(1))
+}
+
+describe('the passes falling into slide 8', () => {
+  test.for([
+    { column: (k: number) => k, order: 'their own' },
+    { column: (k: number, count: number) => count - 1 - k, order: 'mirrored' }
+  ])('drift by their place in the record with the passes in $order columns', ({ column }) => {
+    expect(recordDrifts(column)).toStrictEqual(['5.1', '0.3', '4.8'])
+  })
+})
+
 describe('the passes crossing the 2.0 talk', () => {
   test('lift from columns closed up to stand under the density curve', () => {
     const { at, outgoing } = veiled(7)
@@ -109,6 +121,22 @@ describe('the passes crossing the 2.0 talk', () => {
     expect(marks.filter(transform => transform.endsWith('scale(1.120)'))).toHaveLength(marks.length)
   })
 
+  test.for([1, 8])('read every style before a mark joins the veil out of slide %d', gap => {
+    const { frame, incoming, outgoing } = stacked(gap)
+    const draw = GAPS[gap - 1]!.draw(veilIn(frame))
+    const layer = frame.querySelector('.tk-veil g[clip-path]')
+    const reads = vi.spyOn(globalThis, 'getComputedStyle')
+    const joins = vi.spyOn(Element.prototype, 'append')
+
+    draw(0, incoming, outgoing)
+
+    const joined = joins.mock.invocationCallOrder.filter((_, call) => joins.mock.contexts[call] === layer)
+    expect(layer!.querySelectorAll('circle').length).toBeGreaterThan(0)
+    expect(Math.max(...reads.mock.invocationCallOrder)).toBeLessThan(Math.min(...joined))
+  })
+})
+
+describe('the passes falling back onto slide 8', () => {
   test('drop back onto slide 8 as its count takes each in, and are gone once landed', () => {
     staging()
     const scene = staged(SLIDES[7]!.slide, framed())
@@ -117,8 +145,10 @@ describe('the passes crossing the 2.0 talk', () => {
       scene.frame(ms)
       const drops = [...scene.svg.querySelectorAll('ellipse.tk-ys-fill')]
       const passes = drops[0]!.parentElement!.querySelectorAll(':scope > circle.tk-ys-fill')
-      const shown = drops.flatMap((drop, k) => (Number(drop.getAttribute('opacity')) > 0 ? [k] : []))
-      expect(shown.filter(k => passes[k]!.getAttribute('opacity') === '1')).toStrictEqual([])
+      const shown = drops
+        .map((drop, k) => ({ drop, pass: passes[k]! }))
+        .filter(({ drop }) => Number(drop.getAttribute('opacity')) > 0)
+      expect(shown.filter(({ pass }) => pass.getAttribute('opacity') === '1')).toStrictEqual([])
       return shown.length
     }
 
@@ -140,11 +170,11 @@ describe('each 2.0 transition', () => {
         await after(take.duration / 4)
         return [...seen, ...[...frame.querySelectorAll('svg')].flatMap(broken)]
       }, Promise.resolve([]))
-      const veiled = frame.querySelector('.tk-veil') !== null
+      const covered = frame.querySelector('.tk-veil') !== null
       await after(take.duration / 4 + FRAME)
       await running
       const left = [frame.querySelector('.tk-veil'), incoming.style.clipPath, outgoing.style.opacity]
-      expect([odd, veiled, left, audio.tones()]).toStrictEqual([
+      expect([odd, covered, left, audio.tones()]).toStrictEqual([
         [],
         true,
         [null, '', ''],
@@ -152,8 +182,20 @@ describe('each 2.0 transition', () => {
       ])
     }
   )
+})
 
-  test('stands the count over the casebook’s misses and hides the bands it carries', () => {
+describe('what a 2.0 transition draws on its veil', () => {
+  test('flies the craft that rules the page as an open outline at the stage’s weight', () => {
+    const { frame, incoming, outgoing } = stacked(4)
+    const veil = veilIn(frame)
+    GAPS[3]!.draw(veil)(0.5, incoming, outgoing)
+    const parts = [...veil.querySelectorAll<SVGElement>('g.craft path, g.craft rect')]
+    expect(new Set(parts.map(({ style }) => `${style.fill} ${style.stroke} ${style.strokeWidth}`))).toStrictEqual(
+      new Set(['none var(--tm-ink) 2.2px'])
+    )
+  })
+
+  test('lands the count on the casebook cover’s figure and hides the bands it carries', () => {
     const { frame, incoming, outgoing } = stacked(9)
     const veil = veilIn(frame)
     GAPS[8]!.draw(veil)(LAST, incoming, outgoing)
@@ -163,7 +205,7 @@ describe('each 2.0 transition', () => {
       count.getAttribute('x'),
       count.getAttribute('y'),
       new Set(bands.map(band => band.style.visibility))
-    ]).toStrictEqual(['147.0', '357.0', new Set(['hidden'])])
+    ]).toStrictEqual(['81.0', '376.0', new Set(['hidden'])])
   })
 
   test('sets the ledger’s dividers a cell apart and leaves the next slide unmoved', () => {
@@ -179,7 +221,9 @@ describe('each 2.0 transition', () => {
     draw(1, incoming, outgoing)
     expect(incoming.style.transform).toBe('')
   })
+})
 
+describe('a 2.0 transition cut short', () => {
   test('drops the veil and leaves the cue silent when interrupted before the first frame', async () => {
     const audio = hearing({ sounds: SOUNDS })
     const { frame, incoming, outgoing } = stacked(1)
@@ -222,40 +266,5 @@ describe('each 2.0 transition', () => {
     await after(20)
     await running
     expect(frame.querySelector('.tk-veil')).toBeNull()
-  })
-})
-
-describe('the recorded transitions', () => {
-  test('a stage with no width uses the fade until the next chapter', () => {
-    const { enter, host } = player()
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect())
-    for (const slide of [1, 2, 4, 5, 6, 7, 8, 9]) {
-      enter(slide)
-      const veil = host.querySelector<SVGSVGElement>('svg.tk-veil')!
-      expect(broken(veil)).toStrictEqual([])
-      expect(veil.lastElementChild!.childElementCount).toBe(0)
-    }
-  })
-
-  test('missing SVG boxes leave a clean fade for the coin and the chart', () => {
-    const { enter, host } = player()
-    vi.spyOn(SVGElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect())
-    for (const slide of [5, 9]) {
-      enter(slide)
-      const veil = host.querySelector<SVGSVGElement>('svg.tk-veil')!
-      expect(broken(veil)).toStrictEqual([])
-      expect(veil.lastElementChild!.childElementCount).toBe(0)
-    }
-  })
-
-  test('holding motion removes both the veil and the departing slide on the same beat', async () => {
-    const { enter, host } = player()
-    enter(5)
-    expect(host.querySelectorAll('.tk-veil')).toHaveLength(1)
-    await holding()
-    enter(5)
-    expect(host.querySelectorAll('.tk-veil')).toHaveLength(0)
-    expect(host.querySelectorAll('.tk-layer')).toHaveLength(1)
-    expect(host.querySelector<HTMLElement>('.tk-layer')!.style.clipPath).toBe('')
   })
 })

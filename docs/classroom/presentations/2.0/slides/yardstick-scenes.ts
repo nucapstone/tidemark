@@ -132,6 +132,20 @@ function gauge(sc: Scene, parent: Element) {
 }
 
 /**
+ * The satellite's body in `craft`, with its struts, and its two wings, which
+ * it returns.
+ */
+function winged(sc: Scene, craft: Element) {
+  const body = sc.g({}, craft)
+  sc.el('path', { class: 'tk-ys-ink', d: 'M1356 366h22M1402 366h22', 'stroke-width': 2 }, body)
+  const wings = [1334, 1420].map(x =>
+    sc.el('rect', { class: 'tk-ys-wing', height: 14, rx: 2, width: 26, x, y: 359 }, body)
+  )
+  sc.el('rect', { class: 'tk-ys-staff', height: 24, rx: 4, width: 28, x: 1376, y: 354 }, body)
+  return wings
+}
+
+/**
  * The satellite's scene: a body and two wings that fly in on an arc, a beam
  * to the sea whose ping lands as the reading the gap above the water, and the
  * bracket over the gap.
@@ -139,12 +153,7 @@ function gauge(sc: Scene, parent: Element) {
 function satellite(sc: Scene, parent: Element) {
   const sea = ground(sc, SAT, parent)
   const craft = sc.g({ opacity: 0 }, sea.group)
-  const body = sc.g({}, craft)
-  sc.el('path', { class: 'tk-ys-ink', d: 'M1356 366h22M1402 366h22', 'stroke-width': 2 }, body)
-  const wings = [1334, 1420].map(x =>
-    sc.el('rect', { class: 'tk-ys-wing', height: 14, rx: 2, width: 26, x, y: 359 }, body)
-  )
-  sc.el('rect', { class: 'tk-ys-staff', height: 24, rx: 4, width: 28, x: 1376, y: 354 }, body)
+  const wings = winged(sc, craft)
   const beam = sc.el('path', { class: 'tk-ys-water', d: '', 'stroke-width': 2 }, sea.group)
   const ping = sc.el(
     'circle',
@@ -210,9 +219,9 @@ export function scenes(sc: Scene, parent: Element, brace: { at: readonly [number
       staff.paint(now, phase)
       craft.paint(now, phase)
       pulsed.forEach(([node, ox, oy], k) => {
-        const from = SAID.satellite + 0.7 + 0.14 * k
-        const size = through(now, from, 0.7, [1, 1.18, 1], quadInOut).toFixed(3)
-        if (now > from || node === brace.node)
+        const beat = SAID.satellite + 0.7 + 0.14 * k
+        const size = through(now, beat, 0.7, [1, 1.18, 1], quadInOut).toFixed(3)
+        if (now > beat || node === brace.node)
           node.setAttribute(
             'transform',
             `translate(${fx(ox)} ${fx(oy)}) scale(${size}) translate(${fx(-ox)} ${fx(-oy)})`

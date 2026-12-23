@@ -5,6 +5,7 @@ import { nextTick } from 'vue'
 
 import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { localTime } from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
+import { RECORDING as CLOSE, VOICE_END } from '../../../../../docs/classroom/presentations/2.0/slides/closing-said.ts'
 import { test } from '../../../common/harness/mounting.ts'
 import { mounted, staged } from './mounted.ts'
 
@@ -255,16 +256,16 @@ describe('the clocks of the edited talk', () => {
     const last = { beat: 3, slide: 11 }
     expect(localTime(first, 491.31)).toBe(0)
     expect(localTime(first, 493.52)).toBe(0)
-    expect(localTime(first, 501.95)).toBeCloseTo(8.6)
-    expect(localTime(last, 553.85)).toBeCloseTo(64.04)
-    expect(localTime(last, 559.02)).toBeCloseTo(69.34)
-    expect(localTime(last)).toBeCloseTo(69.34)
+    expect(localTime(first, 501.95)).toBeCloseTo(8.43)
+    expect(localTime(last, 553.85)).toBeCloseTo(60.33)
+    expect(localTime(last, 559.02)).toBeCloseTo(65.5)
+    expect(localTime(last)).toBeCloseTo(65.5)
   })
 
   test('lets the last frame of the closing slide settle after the last word', () => {
     const closing = { beat: 2, slide: 12 }
-    expect(localTime(closing, 591.35)).toBeCloseTo(30)
-    expect(localTime(closing, 598)).toBeCloseTo(30.93)
+    expect(localTime(closing, 591.35)).toBeCloseTo(VOICE_END)
+    expect(localTime(closing, 598)).toBeCloseTo(CLOSE.total)
   })
 })
 

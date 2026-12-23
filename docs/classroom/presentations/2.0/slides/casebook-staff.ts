@@ -5,10 +5,10 @@
  * riding the staff with the gap between the two.
  */
 import type { Scene } from '../../beats/scene.ts'
-import { HUE, dimension, label, pivot, sine, stroke, tag } from './casebook-icons.ts'
-import { SCENE, levels } from './casebook-data.ts'
+import { HUE, dimension, label, pivot, place, sine, stroke, tag } from './casebook-icons.ts'
+import { SCENE, levels, springOver } from './casebook-data.ts'
 import { SAID } from './casebook-said.ts'
-import { alpha, fx, keyed, place } from './motion.ts'
+import { alpha, fx, keyed } from './motion.ts'
 import { EASE, run, steps } from './timeline.ts'
 
 const {
@@ -24,6 +24,7 @@ const {
 } = SCENE
 const SINK = 112
 const INK = 'color-mix(in srgb, var(--tm-ink) '
+const settle = springOver(0.14)
 
 /**
  * The staff's pile, cap, bolts and graduated board, with the numeral each
@@ -242,8 +243,8 @@ export function staffAndSea(sc: Scene, scene: SVGGElement) {
     paint(now: number, t: number): void {
       const level = levels(now)
       const dive = steps(now, 0, [
-        [SAID.sits - 0.2, 0.9, SINK, EASE.spring],
-        [SAID.processing + 0.2, 0.9, 0, EASE.spring]
+        [SAID.sits - 0.2, 0.9, SINK, settle],
+        [SAID.processing + 0.2, 0.9, 0, settle]
       ])
       place(staff, 0, dive)
       place(nums, 0, dive)
