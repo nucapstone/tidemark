@@ -3,38 +3,18 @@
  * each handoff starts its sound. The stage can also seek by the same clock
  * while the recording supplies the sound.
  */
-import { take, type Reading } from '../../transition/take.ts'
-import type { Moment, Take } from '../../transition/transition.ts'
 import { coins, page } from './book.ts'
-import { coast, trail } from './coast.ts'
+import { coast } from './coast.ts'
+import { gap } from './frame.ts'
 import { pier } from './pier.ts'
 import { planet } from './planet.ts'
 import { plucks } from './plucks.ts'
 import { rain, stream } from './rain.ts'
 import { stack } from './stack.ts'
 import * as tide from './tide.ts'
+import { trail } from './trail.ts'
 
-/**
- * All the movements run in milliseconds from the chapter boundary. Rewinding
- * across the last frame restores the veil the stage hid at the end.
- */
-function gap(name: string, duration: number, cue: string, build: (parts: Reading) => Moment): Take {
-  return take({
-    cue,
-    cueAt: 0,
-    duration,
-    name,
-    build(parts) {
-      const paint = build(parts)
-      return (t, incoming, outgoing) => {
-        parts.layer.style.display = ''
-        paint(t * duration, incoming, outgoing)
-      }
-    }
-  })
-}
-
-export const GAPS: Take[] = [
+export const GAPS = [
   gap('Each Gauge Plucked as It Leaves', 3000, 's12EachPlucks', plucks),
   gap('The Gauge Builds the Pier', 2400, 's23PierRises', pier),
   gap('Up Over the Pier, Out to the Earth', 3700, 's34UpAndOut', planet),

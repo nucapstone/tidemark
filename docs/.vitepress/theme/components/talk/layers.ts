@@ -8,6 +8,12 @@ import { settle, veilIn } from '../../../../classroom/presentations/transition/t
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
 
 /**
+ * The indexes of the slides the video shows already drawn as the transition
+ * into them ends: slides 4 and 7.
+ */
+const DRAWN_UNDER_TRANSITION: ReadonlySet<number> = new Set([3, 6])
+
+/**
  * A layer carries one slide. Unlike the standalone step-through, the page
  * sends each drawing its frame from the audio playhead, so even a backward
  * seek inside a beat draws the same moment as playing through it.
@@ -36,10 +42,12 @@ export type Layer = ReturnType<typeof layerIn>
 /**
  * The second of the recording at which a slide's first beat begins, once the
  * transition into it has ended, or the opening cue has started to uncover it,
- * and its voice has started.
+ * and its voice has started. A slide in `DRAWN_UNDER_TRANSITION` begins with
+ * its chapter.
  */
 export function firstBeatAt(index: number): number {
   const start = RECORDING.slides[index]![0]!
+  if (DRAWN_UNDER_TRANSITION.has(index)) return start
   const lead = GAPS[index - 1]?.duration ?? OPENING_CUE.reveal
   return Math.max(RECORDING.voices?.[index]?.[0] ?? start, start + lead / 1000)
 }

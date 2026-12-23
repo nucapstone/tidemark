@@ -6,6 +6,8 @@ import { cubicInOut } from '@tidemark/kit/drawing'
 
 import { across, down } from '../../stage/svg.ts'
 import { boxOf } from '../../transition/geometry.ts'
+import { take, type Reading } from '../../transition/take.ts'
+import type { Moment, Take } from '../../transition/transition.ts'
 import { fx } from '../slides/motion.ts'
 
 export type { Moment } from '../../transition/transition.ts'
@@ -19,6 +21,26 @@ export const PAPER = 'var(--tm-page)'
  * The eased share of a move between two times in milliseconds.
  */
 export const move = (ms: number, start: number, stop: number): number => cubicInOut((ms - start) / (stop - start))
+
+/**
+ * All the movements run in milliseconds from the chapter boundary. Rewinding
+ * across the last frame restores the veil the stage hid at the end.
+ */
+export function gap(name: string, duration: number, cue: string, build: (parts: Reading) => Moment): Take {
+  return take({
+    cue,
+    cueAt: 0,
+    duration,
+    name,
+    build(parts) {
+      const paint = build(parts)
+      return (t, incoming, outgoing) => {
+        parts.layer.style.display = ''
+        paint(t * duration, incoming, outgoing)
+      }
+    }
+  })
+}
 
 /**
  * A slide can enter before its layer has a width. A missing shape can also
