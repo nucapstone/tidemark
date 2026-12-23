@@ -25,4 +25,21 @@ describe('the drawing slide 6 tips its map in', () => {
 
     expect(layer.style.isolation).toBe('isolate')
   })
+
+  it('cuts the tipped map at its drawing’s own edges', () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    const g = (): SVGGElement => {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+      svg.append(node)
+      return node
+    }
+    document.createElement('div').append(svg)
+    const group = g()
+    group.setAttribute('mask', 'url(#panel)')
+    const sc = { g, svg } as unknown as Scene
+
+    tilter(sc, [800, 450], { left: 60, top: 45 }, group, [500, 160, 1100, 740])(TILT.angle)
+
+    expect((group.parentNode as SVGSVGElement).style.overflow).toBe('hidden')
+  })
 })
