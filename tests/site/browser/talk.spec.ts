@@ -1,7 +1,6 @@
 import { describe, expect, inject } from 'vitest'
 
 import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { lineAt } from '../../../docs/.vitepress/lib/shared/talk/recording.ts'
 import { audit, opened, test } from '../common/browser/fixtures.ts'
 import {
   chapterButton,
@@ -18,12 +17,12 @@ import {
   playbackKeys,
   recordingTracks,
   sliderKeys,
-  slideNumber,
   stageRecording,
   tapeEdges,
   TIMELINE
 } from '../common/browser/talk.ts'
 import {
+  barsAfterJump,
   buttonName,
   chapterTargets,
   dragToClosing,
@@ -32,19 +31,17 @@ import {
   OPEN,
   PAGE,
   pauseAcrossBeat,
+  SPEAKER,
   trackBeat,
   unfolded,
   wideStage
 } from '../common/browser/talk-layout.ts'
+import { CLOSING, closingTranscript, transcriptJumps } from '../common/browser/talk-transcript.ts'
 
 const AVAILABLE = stageRecording()
-const SHEET = 'section[aria-label="Transcript"]'
-const LINES = `${SHEET} button.tm-talk-tbeat`
 const READERS = RECORDING.slides[1]![0]!
 const MEASURE = RECORDING.slides[2]![0]!
-const CLOSING = RECORDING.slides[12]![0]!
 const FIGURE = 'figure .tk-layer:not([aria-hidden]) svg.tk-slide'
-const SPEAKER = 'figure .tk-corner .tk-label text'
 if (!AVAILABLE) {
   console.warn(
     `${process.env.GITHUB_ACTIONS ? '::warning title=Talk playback untested::' : ''}Skipping talk playback and seeking. Set TIDEMARK_TALK_MASTER to the pinned master.`
@@ -121,41 +118,8 @@ test.skipIf(!AVAILABLE)('scrolls a long caption to the words being said over a s
 
 test.skipIf(!AVAILABLE)('draws bars over every part before the playhead after a jump', async ({ page }) => {
   await opened(page, PAGE, 1280)
-  for (const slide of [11, 4]) {
-    const at = RECORDING.slides[slide - 1]![0]!
-    await slideNumber(page, slide).click()
-    await expect.poll(() => page.locator(`${TIMELINE} [role="slider"]`).attribute('aria-valuenow')).toBe(String(at))
-    await expect
-      .poll(
-        () =>
-          page.locator('.tm-talk-lines').evaluate(
-            (drawing, end) => {
-              const hue = (node: Element): string => [...node.classList].find(each => each.startsWith('tm-talk-hue-'))!
-              const bars = [...drawing.querySelectorAll('.tm-talk-voiced')].flatMap(path =>
-                [...(path.getAttribute('d') ?? '').matchAll(/M([\d.]+)/gu)].map(found => ({
-                  hue: hue(path),
-                  x: Number(found[1])
-                }))
-              )
-              const parts = [...drawing.querySelectorAll('.tm-talk-ahead')].map(line => ({
-                from: Number(line.getAttribute('x1')) - 1.5,
-                hue: hue(line),
-                to: Number(line.getAttribute('x2')) + 1.5
-              }))
-              const within = (bar: (typeof bars)[number], part: (typeof parts)[number]): boolean =>
-                bar.hue === part.hue && bar.x >= part.from && bar.x <= part.to
-              return {
-                ahead: bars.filter(bar => bar.x > end + 0.1).length,
-                bare: parts.filter(part => part.to <= end + 0.1 && !bars.some(bar => within(bar, part))).length,
-                stray: bars.filter(bar => !parts.some(part => within(bar, part))).length
-              }
-            },
-            (at / RECORDING.duration) * 1000
-          ),
-        { timeout: 20_000 }
-      )
-      .toEqual({ ahead: 0, bare: 0, stray: 0 })
-  }
+  await barsAfterJump(page, 11)
+  await barsAfterJump(page, 4)
 })
 
 test('exposes the speaker and narration once alongside timestamp controls', async ({ page }) => {
@@ -316,49 +280,13 @@ for (const width of [390, 1920] as const) {
     test('reveals the closing chapter on pointer open, seeks by line, and returns focus on close', async ({ page }) => {
       await opened(page, `${PAGE}#t=${CLOSING}`, width)
       await loaded(page)
-      await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(CLOSING, 2)
-      await expect.poll(page.locator('.tm-talk-caption').text).toContain("crew's job,")
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-      await expect.poll(page.locator(SPEAKER).text).toBe('James')
-      await unfolded(page, width)
-      const trigger = page.locator(OPEN)
-      await trigger.click()
-      const lines = page.locator(LINES)
-      await expect.poll(lines.count).toBe(RECORDING.lines.length)
-      const index = RECORDING.lines.findIndex(line => line.at >= CLOSING)
-      await expect.poll(page.locator(LINES, index).intersection).toBeGreaterThan(0)
-      const line = page.locator(LINES, index + 1)
-      await line.click()
-      const at = RECORDING.lines[index + 1]!.at
-      await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(at, 2)
-      await expect.poll(() => line.attribute('aria-current')).toBe('true')
-      await page.press('KeyT')
-      await expect.poll(trigger.focused).toBe(true)
+      await closingTranscript(page, width)
     })
 
     test('marks the line spanning a beat at 304 seconds and follows keyboard transcript jumps', async ({ page }) => {
       await opened(page, `${PAGE}#t=304`, width)
       await loaded(page)
-      const index = lineAt(RECORDING.lines, 304, RECORDING.voices)
-      const caption = page.locator('.tm-talk-caption [aria-current]')
-      await expect.poll(caption.text).toBe(RECORDING.lines[index]!.words)
-      await page.press('KeyT')
-      const active = page.locator(`${SHEET} button[aria-current]`)
-      await expect.poll(active.focused).toBe(true)
-      await expect.poll(active.intersection).toBeGreaterThan(0)
-      await page.press('Enter')
-      await expect.poll(() => moment(page)).toBe(RECORDING.lines[index]!.at)
-      const other = RECORDING.lines[3]!
-      const line = page.locator(LINES, 3)
-      await expect.poll(page.locator(`${LINES} .tm-talk-twords`, 3).text).toBe(other.words)
-      await line.focus()
-      await page.press('Enter')
-      await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(other.at, 2)
-      await expect.poll(() => line.attribute('aria-current')).toBe('true')
-      await expect.poll(caption.text).toBe(other.words)
-      await page.locator(`${SHEET} button[aria-label="Close transcript"]`).click()
-      // Below 60rem the trigger sits in the closed More panel, so focus returns to More.
-      await expect.poll(page.locator(width < 960 ? '.tm-talk-bar-more' : OPEN).focused).toBe(true)
+      await transcriptJumps(page, width)
     })
   })
 }

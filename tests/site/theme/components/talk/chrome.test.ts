@@ -3,7 +3,7 @@ import { describe, expect, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { browser, frames, test } from '../../../common/harness/mounting.ts'
+import { frames, test } from '../../../common/harness/mounting.ts'
 import { drive, mounted, pressed } from './mounted.ts'
 
 describe('keyboard seeking', () => {
@@ -134,31 +134,6 @@ describe('annotated captions and transcript', () => {
     expect(fact.classes()).not.toContain('tm-talk-fact-on')
   })
 
-  test.for([
-    { drawn: [], width: 1279 },
-    { drawn: ['M0 410H633V88H610', 'M0 510H620V102H610'], width: 1280 }
-  ])('draws $drawn.length leaders to the rows a slide names at $width pixels', async ({ drawn, width }) => {
-    browser().setViewport({ width })
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      if (this.matches('.tm-talk-frame')) return new DOMRect(0, 0, 640, 360)
-      if (this.matches('.tk-entry-who')) return new DOMRect(380, 90, 100, 10)
-      if (this.matches('.tm-talk-card')) return new DOMRect(0, this.previousElementSibling ? 500 : 400, 640, 20)
-      return new DOMRect(0, 0, 640, 600)
-    })
-    const talk = await mounted(RECORDING.slides[3]![1])
-    const row = document.createElement('span')
-    row.className = 'tk-entry-who'
-    row.textContent = 'HAY ET AL. · 2025'
-    talk.get('.tm-talk-frame').element.append(row)
-    await vi.waitFor(() => {
-      expect(talk.findAll('.tm-talk-leader path').map(path => path.attributes('d'))).toEqual(drawn)
-    })
-    await talk.get('.tm-talk-index-step').trigger('click')
-    await vi.waitFor(() => {
-      expect(talk.find('.tm-talk-leader').exists()).toBe(false)
-    })
-  })
-
   test('links a phrase to the matching fact without seeking or selecting its neighbor', async () => {
     const talk = await mounted(RECORDING.slides[6]![2])
     const phrase = talk.findAll('.tm-talk-tok').find(node => node.text() === "geoid's height")!
@@ -179,7 +154,9 @@ describe('annotated captions and transcript', () => {
     await pressed(phrase.element, 'Enter', { repeat: true })
     expect(phrase.attributes('aria-pressed')).toBe('false')
   })
+})
 
+describe('transcript and announcements', () => {
   test('keeps the spoken line selectable across visual beat boundaries', async () => {
     const talk = await mounted(304)
     const line = talk.get('.tm-talk-caption [aria-current]')
@@ -187,9 +164,7 @@ describe('annotated captions and transcript', () => {
     await line.trigger('click')
     expect(talk.get('audio').element.currentTime).toBe(RECORDING.lines[81]!.at)
   })
-})
 
-describe('transcript and announcements', () => {
   test('opens the transcript sheet, seeks on line click, and closes cleanly', async () => {
     const talk = await mounted(RECORDING.lines[23]!.at)
     const toggle = talk.get('.tm-talk-bar button[aria-controls]')

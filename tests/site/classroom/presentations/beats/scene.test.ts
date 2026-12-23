@@ -97,7 +97,9 @@ describe('a scene’s beats', () => {
     scene.dispose()
     expect(share).toBe(1)
   })
+})
 
+describe('a scene’s step', () => {
   test('runs its hooks on each beat it steps to, and whether it skips the parts’ own easing', () => {
     const { hooked, scene } = staged()
     scene.go(9, true)

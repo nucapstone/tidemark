@@ -32,6 +32,30 @@ function player() {
   }
 }
 
+/**
+ * Places a player at each moment of `moments` in turn, then reads how long the
+ * eased parts have run and which parts of the second slide have begun.
+ */
+function shown(...moments: (readonly [seconds: number, playing: boolean])[]) {
+  const easing = {
+    cancel: vi.fn<() => void>(),
+    currentTime: 0,
+    pause: vi.fn<() => void>(),
+    transitionProperty: 'opacity'
+  }
+  vi.spyOn(Element.prototype, 'getAnimations').mockReturnValue([easing as unknown as Animation])
+  const { host } = player()
+  const view = stage(host)
+  onTestFinished(() => {
+    view.dispose()
+  })
+  for (const [seconds, playing] of moments) view.place(stopAt(RECORDING.slides, seconds), seconds, false, playing)
+  // A transition under way draws the slide before over this one.
+  const slide = host.querySelector(`svg[aria-label="${SLIDES[1]!.slide.name}"]`)!
+  const parts = [...slide.querySelectorAll('[data-at="0"]')]
+  return { on: parts.filter(part => part.classList.contains('on')).length, ran: easing.currentTime }
+}
+
 /** The parts a transition lands on a slide, by its index, each with how it stands at rest. */
 const CARRIED = [
   {
@@ -139,7 +163,7 @@ describe('the recorded cues', () => {
     })
     const rings = host.querySelector<HTMLCanvasElement>('.tk-rings')!
     seek(RECORDING.duration - 1)
-    expect(corner.svg.nextElementSibling!.hasAttribute('data-water')).toBe(true)
+    expect((corner.svg.nextElementSibling as HTMLElement).dataset.water).toBeDefined()
     expect(rings.style.visibility).toBe('hidden')
     seek(RECORDING.slides.at(-1)![0]! + 1)
     expect(corner.svg.parentElement).toBe(host)
@@ -174,25 +198,6 @@ describe('the first beat of a recorded slide', () => {
       sc.at(0, sc.g())
     })
   })
-
-  /**
-   * Places a player at each moment of `moments` in turn, then reads how long
-   * the eased parts have run and which parts of the slide have begun.
-   */
-  function shown(...moments: (readonly [seconds: number, playing: boolean])[]) {
-    const easing = { cancel: vi.fn(), currentTime: 0, pause: vi.fn(), transitionProperty: 'opacity' }
-    vi.spyOn(Element.prototype, 'getAnimations').mockReturnValue([easing as unknown as Animation])
-    const { host } = player()
-    const view = stage(host)
-    onTestFinished(() => {
-      view.dispose()
-    })
-    for (const [seconds, playing] of moments) view.place(stopAt(RECORDING.slides, seconds), seconds, false, playing)
-    // A transition under way draws the slide before over this one.
-    const slide = host.querySelector(`svg[aria-label="${SLIDES[1]!.slide.name}"]`)!
-    const parts = [...slide.querySelectorAll('[data-at="0"]')]
-    return { on: parts.filter(part => part.classList.contains('on')).length, ran: easing.currentTime }
-  }
 
   test('holds its first frame until the transition into it has ended', () => {
     expect(shown([begins - 0.2, true]).on).toBe(0)
