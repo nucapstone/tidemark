@@ -17,9 +17,9 @@ import { LENS, onLens } from '../slides/residual-lens.ts'
  * slide 6 there.
  */
 export interface Camera {
-  follow : (u: number) => Point
-  view   : (u: number) => Point
-  zoomAt : (u: number) => number
+  follow: (u: number) => Point
+  view: (u: number) => Point
+  zoomAt: (u: number) => number
 }
 
 /**

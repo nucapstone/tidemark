@@ -70,12 +70,12 @@ export function headings({ from, layer, to }: Reading): (ms: number) => void {
  * times as close as it starts.
  */
 export function open(
-  layer  : HTMLElement,
-  center : Point,
-  corner : Point,
-  full   : number,
-  opened : number,
-  size   : number
+  layer: HTMLElement,
+  center: Point,
+  corner: Point,
+  full: number,
+  opened: number,
+  size: number
 ): void {
   const images: string[] = []
   const feather = 300 * clamp((1 - size) / (1 - 1 / full))
