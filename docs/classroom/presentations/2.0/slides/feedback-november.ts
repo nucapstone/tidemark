@@ -199,12 +199,16 @@ export function november(sc: Scene, page: SVGGElement): (now: number) => void {
   const stonington = cards[1]!.gauges[1]!
   const mark = sc.el('path', { class: 'tk-fb-fill tk-fb-toronto', d: 'M0 0h24v36l-12-9-12 9z', opacity: 0 }, sc.g())
   const back = sc.text(0, CARD.top + 201, 'COMES BACK', 'tk-fb-label tk-is-ink', { opacity: 0 })
+  let named = 0
   return now => {
     rise(rated, run(now, SAID.nov - 0.1, 0.7, EASE.spring), 8)
     for (const one of cards) paint(now, one)
     let end = cards[1]!.info.x + 54
     try {
-      end += stonington.text.getComputedTextLength()
+      const width = named || stonington.text.getComputedTextLength()
+      // A width read while a face loads is the fallback face's, so it is read again.
+      if (document.fonts?.status !== 'loading') named = width
+      end += width
     } catch {
       end += 200
     }
