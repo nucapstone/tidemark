@@ -35,7 +35,7 @@ const SAYS = [
   [SAID.turned, SAID.swot],
   [SAID.published, SAID.bar],
   [SAID.steady, SAID.after, SAID.matches],
-  [SAID.october, SAID.reason, SAID.jump - 0.065],
+  [SAID.october, SAID.reason - 0.225, SAID.jump - 0.065],
   [SAID.gauge, SAID.main, SAID.harbor],
   [SAID.processing, SAID.sixteen],
   [SAID.rated, SAID.even]
