@@ -184,7 +184,7 @@ function targets(to: SVGSVGElement, layer: SVGGElement) {
 export function stream({ from, layer, outgoing, to }: Reading): Moment {
   const sites = targets(to, layer)
   const passes = [...from.querySelectorAll('circle.tk-ys-fill')]
-    .filter(el => shown(el, from))
+    .filter(el => shown(el, from) && getComputedStyle(el).fillOpacity !== '0')
     .map((el, k) => Object.assign(frame.bounds(el, outgoing), { el, k }))
     .filter(d => d.w > 0)
     .toSorted((a, b) => a.cx - b.cx)
