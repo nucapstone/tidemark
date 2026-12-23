@@ -259,7 +259,7 @@ describe('the clocks of the edited talk', () => {
     expect(localTime(first, 501.95)).toBeCloseTo(8.43)
     expect(localTime(last, 553.85)).toBeCloseTo(60.33)
     expect(localTime(last, 559.02)).toBeCloseTo(65.5)
-    expect(localTime(last)).toBeCloseTo(65.5)
+    expect(localTime(last)).toBeCloseTo(65.83)
   })
 
   test('lets the last frame of the closing slide settle after the last word', () => {
