@@ -223,6 +223,22 @@ function markings(now: number, { gapG, gauge, ghost, water0 }: Marked): void {
 }
 
 /**
+ * A clock giving the seconds `swell` has run at `t` seconds on the page's clock,
+ * counted from the last frame a change marked it before the slide landed.
+ */
+function swellClock(sc: Scene, swell: SVGElement): (t: number) => number {
+  let from = 0
+  return t => {
+    // A change marks the swell on each frame it draws, and the mark is spent here.
+    if (swell.dataset.held !== undefined) {
+      if (!sc.landed) from = t
+      delete swell.dataset.held
+    }
+    return t - from
+  }
+}
+
+/**
  * The staff, the sea, the mark, and the gap between the mark and the water
  * line, with a painter of them at `now` and `t` seconds on the page's clock,
  * the sea and the mark standing at `level`.
@@ -246,6 +262,7 @@ export function staffAndSea(sc: Scene, scene: SVGGElement) {
   stroke(sc, ghost, `M${left - 6} ${water - 73.3 * cm}H${right + 6}`, faded, 3)
   pivot(ghost, gauge.group)
   const sunk = numerals.filter(numeral => +numeral.getAttribute('y')! + SINK > bed)
+  const swum = swellClock(sc, water0.swell)
   return {
     paint(now: number, t: number): void {
       const level = levels(now)
@@ -256,7 +273,7 @@ export function staffAndSea(sc: Scene, scene: SVGGElement) {
       place(staff, 0, dive)
       place(nums, 0, dive)
       const shift = `translate(0 ${fx(level.sea - water)})`
-      water0.swell.setAttribute('transform', `translate(${(-(t * SCENE.swell) % 80).toFixed(2)} 0)`)
+      water0.swell.setAttribute('transform', `translate(${(-(swum(t) * SCENE.swell) % 80).toFixed(2)} 0)`)
       water0.body.setAttribute('transform', shift)
       water0.labels.setAttribute('transform', shift)
       gauge.move.setAttribute('transform', `translate(0 ${fx(level.mark - water)})`)

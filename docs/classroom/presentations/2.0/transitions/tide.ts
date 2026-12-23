@@ -257,7 +257,7 @@ export function staff(parts: Reading): Moment {
     const base = lerp(up!.y + up!.h, bed + 40, f) - lift
     const pool = poolAt(now)
     pour.paint(now, pool)
-    casebook.swell.setAttribute('transform', `translate(${fx(pool.drift)} 0)`)
+    casebook.hold(pool.drift)
     inset(now)
     away(up!.el)
     away(across!.el)
