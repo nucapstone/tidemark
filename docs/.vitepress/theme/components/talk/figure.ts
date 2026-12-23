@@ -4,16 +4,37 @@ import { speaker } from './speaker.ts'
 import { stage } from './stage-drawing.ts'
 
 /**
+ * Tells whether a slide can be drawn now. It asks for a failed load again as
+ * the talk reaches another slide, and calls `arrived` once an awaited load ends.
+ */
+function gate(arrived: () => void): (slide: number) => boolean {
+  let awaited: number | undefined
+  let reached: number | undefined
+  return slide => {
+    if (reached !== slide) {
+      reached = slide
+      drawings.retry(slide)
+    }
+    const pending = drawings.near(slide)
+    if (pending) {
+      if (awaited !== slide) void pending.finally(() => (awaited = undefined)).then(arrived)
+      awaited = slide
+      return false
+    }
+    return drawings.holds(slide)
+  }
+}
+
+/**
  * The stage's drawing and the portrait in its corner. While a slide loads, or
  * after its load has failed, both stand as they were, and `arrived` is called
  * once a load ends, to place them where the player is by then. A failed load is
  * asked for again when the talk reaches another slide, and on `reconnect`.
  */
 export function figure(arrived: () => void) {
+  const drawable = gate(arrived)
   let showing: ReturnType<typeof stage> | undefined
   let portrait: ReturnType<typeof speaker> | undefined
-  let awaited: number | undefined
-  let reached: number | undefined
   let sought = false
   return {
     dispose(): void {
@@ -30,17 +51,7 @@ export function figure(arrived: () => void) {
     },
 
     place(stop: Stop, seconds: number, stepped: boolean, playing: boolean, audio?: HTMLAudioElement): void {
-      if (showing && reached !== stop.slide) {
-        reached = stop.slide
-        drawings.retry(stop.slide)
-      }
-      const pending = showing && drawings.near(stop.slide)
-      if (pending) {
-        if (awaited !== stop.slide) void pending.finally(() => (awaited = undefined)).then(arrived)
-        awaited = stop.slide
-        return
-      }
-      if (showing && !drawings.holds(stop.slide)) return
+      if (showing && !drawable(stop.slide)) return
       if (sought) portrait?.reset()
       sought = false
       showing?.place(stop, seconds, stepped, playing)
