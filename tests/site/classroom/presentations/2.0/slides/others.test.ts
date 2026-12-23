@@ -45,7 +45,9 @@ describe('slide 4 on the recorded talk', () => {
   })
 
   test('places its clock on the recording, from its voice to the change that follows', () => {
-    const [from, until] = RECORDING.voices![3]!
+    const voice = RECORDING.voices![3]!
+    const from = voice[0]!
+    const until = voice[1]!
     const marks = [from, ...RECORDING.slides[3]!.slice(1), until, RECORDING.slides[4]![0]!]
     expect(TALK.pace.map(second => (from + second).toFixed(2))).toStrictEqual(marks.map(second => second.toFixed(2)))
   })
