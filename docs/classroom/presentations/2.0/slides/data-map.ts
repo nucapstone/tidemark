@@ -22,7 +22,7 @@ import { run } from './timeline.ts'
  * inside it, the wider box the plate draws so the tipped map still fills the
  * panel, and the stage height the land and its veil end at.
  */
-const BOX: Box = [551.6, 191.1, 921.2, 612.9]
+const BOX: Box = [551.6, 192.4, 921.2, 612.4]
 export const PANEL: Box = [500, 160, 1100, 740]
 const TIPPED: Box = [300, 0, 1500, 900]
 const DRAWN: Box = [300, -300, 1500, 1300]

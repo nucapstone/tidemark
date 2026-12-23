@@ -8,6 +8,10 @@ import { ACTIVE } from '../../../../../../docs/classroom/presentations/stage/gau
 import { veilIn } from '../../../../../../docs/classroom/presentations/transition/transition.ts'
 import { framed, staged, staging, test } from '../../../../common/presentations/stage.ts'
 
+/**
+ * The one frame the picture runs behind the take, in milliseconds.
+ */
+const FRAME = 1000 / 60
 const SVG = 'http://www.w3.org/2000/svg'
 
 /**
@@ -79,8 +83,8 @@ describe('slide 7’s opening', () => {
     [700, '0', false],
     [1300, '1', true],
     [1900, '1', false]
-  ] as const)('at %i ms shows the slide at %s, its circle open: %s', ([ms, opacity, circled]) => {
-    const { next } = taken(ms)
+  ] as const)('a frame past %i ms shows the slide at %s, its circle open: %s', ([ms, opacity, circled]) => {
+    const { next } = taken(ms + FRAME)
     expect(next.style.opacity).toBe(opacity)
     expect(next.style.maskImage.includes('radial-gradient')).toBe(circled)
   })
@@ -95,8 +99,8 @@ describe('the rings on the cue’s notes', () => {
     [882, 3],
     [1126, 4],
     [1626, 5]
-  ] as const)('at %i ms shows ring %i alone at its strongest', ([ms, sounding]) => {
-    const strongest = taken(ms).rings.map(ring => Number(ring.style.opacity) >= 0.9)
+  ] as const)('a frame past %i ms shows ring %i alone at its strongest', ([ms, sounding]) => {
+    const strongest = taken(ms + FRAME).rings.map(ring => Number(ring.style.opacity) >= 0.9)
     expect(strongest).toEqual([0, 1, 2, 3, 4, 5].map(i => i === sounding))
   })
 })
