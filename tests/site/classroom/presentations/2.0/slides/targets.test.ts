@@ -1,9 +1,30 @@
 // @vitest-environment happy-dom
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 import { RECORDING as TALK } from '../../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { feathered } from '../../../../../../docs/classroom/presentations/2.0/slides/targets-coast.ts'
 import { ripple, swell } from '../../../../../../docs/classroom/presentations/2.0/slides/targets-motion.ts'
 import { RECORDING } from '../../../../../../docs/classroom/presentations/2.0/slides/targets-said.ts'
+
+describe('slide 9’s coast window', () => {
+  test('lands the shadow alone on the canvas, its shape drawn one width off', () => {
+    const pen = { fill: vi.fn(), setTransform: vi.fn(), shadowBlur: 0, shadowOffsetX: 0 }
+    vi.stubGlobal('Path2D', vi.fn())
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as never)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,AA==')
+    expect(feathered()).toBe('data:image/png;base64,AA==')
+    expect([pen.shadowBlur, pen.shadowOffsetX, pen.setTransform.mock.calls[0]]).toEqual([
+      6,
+      185,
+      [0.25, 0, 0, 0.25, -394, -92.75]
+    ])
+  })
+
+  test('gives no image where there is no canvas context', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    expect(feathered()).toBeUndefined()
+  })
+})
 
 describe('slide 9’s ring', () => {
   test.each([

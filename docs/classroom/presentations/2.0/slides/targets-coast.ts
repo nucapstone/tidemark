@@ -19,6 +19,19 @@ import { FAR, MAP_PACE, layersOf, ranks } from './targets-states.ts'
  */
 const CLEAR = 'M884 419H1526V631H1226V829H884Z'
 /**
+ * Stage units to one pixel of the window's still image, fine enough for a blur
+ * of `SOFT` units.
+ */
+const COARSE = 4
+/**
+ * Where the window's still image lies on the stage, taking in the whole blur.
+ */
+const FEATHER = { height: 508, width: 740, x: 836, y: 371 } as const
+/**
+ * The standard deviation of the blur at the window's edges, in stage units.
+ */
+const SOFT = 12
+/**
  * The map's place on the stage: the longitude and latitude at one point of it,
  * the stage units a degree of longitude spans, and the stage point that place
  * falls on.
@@ -40,6 +53,28 @@ const PLATE = [0, 0, 700, 440] as const
 const RANKS = ranks(TARGETS)
 
 type Site = { at: [number, number]; target: Target; x: number; y: number }
+
+/**
+ * The feathered window as a PNG data URL, so that repainting what it masks runs
+ * no blur, or `undefined` where no canvas context is to be had.
+ */
+export function feathered(): string | undefined {
+  const canvas = document.createElement('canvas')
+  canvas.height = FEATHER.height / COARSE
+  canvas.width = FEATHER.width / COARSE
+  const pen = canvas.getContext('2d')
+  if (!pen) return undefined
+  // A shadow blurs by half its `shadowBlur`, and the shape casting it is drawn one width off the canvas.
+  Object.assign(pen, {
+    fillStyle: '#fff',
+    shadowBlur: (2 * SOFT) / COARSE,
+    shadowColor: '#fff',
+    shadowOffsetX: canvas.width
+  })
+  pen.setTransform(1 / COARSE, 0, 0, 1 / COARSE, -FEATHER.x / COARSE - canvas.width, -FEATHER.y / COARSE)
+  pen.fill(new Path2D(CLEAR))
+  return canvas.toDataURL()
+}
 
 /**
  * The sites pushed apart until no two marks stand closer than `GAP`.
@@ -89,9 +124,14 @@ function shore(sc: Scene) {
   const id = sc.id('coast')
   const names = { clip: `${id}k`, edge: `${id}e`, fade: `${id}f`, shore: `${id}s` }
   const group = sc.g({ mask: `url(#${id}m)`, opacity: 0 })
+  const still = feathered()
+  const { height, width, x, y } = FEATHER
+  const soft = still
+    ? `<image href="${still}" x="${x}" y="${y}" width="${width}" height="${height}" preserveAspectRatio="none"/>`
+    : `<path d="${CLEAR}" fill="#fff" filter="url(#${id}b)"/>`
   group.insertAdjacentHTML(
     'afterbegin',
-    `<defs><filter id="${id}b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="12"/></filter><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900"><path d="${CLEAR}" fill="#fff" filter="url(#${id}b)"/></mask>${fit.defined(names, { height: PLATE[3], top: 0 })}</defs>`
+    `<defs><filter id="${id}b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${SOFT}"/></filter><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">${soft}</mask>${fit.defined(names, { height: PLATE[3], top: 0 })}</defs>`
   )
   const place = sc.g({ transform: `translate(${dx.toFixed(2)} ${dy.toFixed(2)}) scale(${scale.toFixed(4)})` }, group)
   const kept = sc.g({ 'clip-path': `url(#${names.clip})` }, place)
