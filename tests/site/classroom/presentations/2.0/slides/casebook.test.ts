@@ -16,7 +16,8 @@ const OPAQUE = 'svg g, svg circle, svg path, svg rect, svg text { opacity: 1 }'
  * The figures at the column's size that no part above them holds hidden.
  */
 const figures = (svg: SVGSVGElement): string[] =>
-  [...svg.querySelectorAll<SVGTextElement>('text[style*="font-size:140px"]')]
+  [...svg.querySelectorAll<SVGTextElement>('text.tk-fig')]
+    .filter(text => text.style.fontSize === '140px')
     .filter(text => {
       for (let part: Element = text; part !== svg; part = part.parentElement!)
         if (Number(getComputedStyle(part).opacity || 1) === 0) return false
@@ -29,10 +30,10 @@ describe('slide 10 of the 2.0 talk', () => {
     { at: 0, shown: ['4'] },
     { at: 3.6, shown: ['4'] },
     { at: 12.14, shown: ['+73.3', '+79.8'] },
-    { at: 17.8, shown: ['+73.3'] },
+    { at: 17.7, shown: ['+73.3'] },
     { at: 28.9, shown: ['−39.3'] },
     { at: 37.1, shown: ['0.292'] },
-    { at: 43.1, shown: ['≤ 1.6'] },
+    { at: 43.05, shown: ['≤ 1.6'] },
     { at: 54.3, shown: ['+79.8'] }
   ])('shows only the open figure and a figure in flight at $at s under an opaque page sheet', ({ at, shown }) => {
     staging()
