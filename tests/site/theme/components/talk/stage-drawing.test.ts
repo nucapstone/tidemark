@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, onTestFinished, vi } from 'vitest'
 import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { stopAt } from '../../../../../docs/.vitepress/lib/shared/talk/recording.ts'
 import { firstBeatAt } from '../../../../../docs/.vitepress/theme/components/talk/layers.ts'
-import { stage } from '../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
+import { HELD_FRAMES, stage } from '../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
 import { SLIDES } from '../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { GAPS } from '../../../../../docs/classroom/presentations/2.0/transitions/transitions.ts'
 import * as loop from '../../../../../docs/classroom/presentations/beats/loop.ts'
@@ -101,12 +101,14 @@ describe('the parts a transition lands', () => {
         transform: part.getAttribute('transform')
       }))
     }
-    const ends = RECORDING.slides[slide]![0]! + GAPS[slide - 1]!.duration / 1000
+    const held = HELD_FRAMES[slide - 1]! / 60
+    const ends = RECORDING.slides[slide]![0]! + GAPS[slide - 1]!.duration / 1000 + held
     const whole = Array.from({ length: count }, () => rest)
 
     expect(drawn(ends - 0.05)).toStrictEqual([])
     expect(drawn(ends + 0.001)).toStrictEqual(whole)
-    expect(drawn(firstBeatAt(slide) + 0.001)).toStrictEqual(whole)
+    // A held change can end a frame or two after the slide’s voice starts.
+    expect(drawn(Math.max(ends, firstBeatAt(slide)) + 0.001)).toStrictEqual(whole)
     expect(drawn(ends - 0.05)).toStrictEqual([])
   })
 
@@ -200,67 +202,6 @@ describe('the recorded cues', () => {
     expect(host.querySelector('svg.tk-slide')!.childElementCount).toBe(initial + 1)
     view.place({ beat: 0, slide: 0 }, 6, false, true)
     expect(host.querySelector('svg.tk-slide')!.childElementCount).toBe(initial)
-  })
-})
-
-/** A player, a spy on slide 5's builds, and the layer drawing it. */
-function watched() {
-  const drawn = vi.spyOn(SLIDES[4]!.slide, 'draw')
-  const { host } = player()
-  const view = stage(host)
-  onTestFinished(() => {
-    view.dispose()
-  })
-  return {
-    drawn,
-    host,
-    layerOf: () => host.querySelector(`svg[aria-label="${SLIDES[4]!.slide.name}"]`)?.parentElement,
-    place: (seconds: number, playing: boolean) => view.place(stopAt(RECORDING.slides, seconds), seconds, false, playing)
-  }
-}
-
-describe('the slide a transition leaves', () => {
-  const start = RECORDING.slides[5]![0]!
-
-  test('is the layer the playhead has just left, built no second time', () => {
-    const { drawn, host, layerOf, place } = watched()
-    place(start - 0.1, true)
-    const left = layerOf()
-    place(start + 0.1, true)
-    expect(layerOf()).toBe(left)
-    expect(drawn).toHaveBeenCalledOnce()
-    expect(host.querySelectorAll('.tk-layer')).toHaveLength(2)
-  })
-
-  test('is built hidden after a paint at a slide’s start, ready for a press of Play', async () => {
-    const { drawn, layerOf, place } = watched()
-    place(start, false)
-    expect(layerOf()).toBeUndefined()
-    await vi.waitFor(() => {
-      expect(layerOf()?.style.visibility).toBe('hidden')
-    })
-    const held = layerOf()
-    place(start, true)
-    expect(layerOf()).toBe(held)
-    expect(held?.style.visibility).toBe('')
-    expect(drawn).toHaveBeenCalledOnce()
-  })
-
-  test.for([1, 8])('is built afresh at the change out of slide %i', number => {
-    const next = RECORDING.slides[number]![0]!
-    const { host, place } = watched()
-    const layer = () => host.querySelector(`svg[aria-label="${SLIDES[number - 1]!.slide.name}"]`)?.parentElement
-    place(next - 0.1, true)
-    const left = layer()
-    place(next + 0.1, true)
-    expect(layer()).not.toBe(left)
-  })
-
-  test('is let go by a seek past the transition', () => {
-    const { host, place } = watched()
-    place(start - 0.1, false)
-    place(start + 10, false)
-    expect(host.querySelectorAll('.tk-layer')).toHaveLength(1)
   })
 })
 

@@ -15,7 +15,7 @@ export const SAID = {
   closer: 50.03,
   eight: 19.58,
   fore: 35.01,
-  four: 46.38,
+  four: 46.363,
   machias: 28.79,
   median: 21.76,
   nine: 25.05,

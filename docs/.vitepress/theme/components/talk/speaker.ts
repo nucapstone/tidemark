@@ -14,7 +14,9 @@ const HANDOVER = ENTRANCE.exit + 0.15 + ENTRANCE.lead
  * The second of the recording at which each slide's portrait stands whole, read
  * off the talk's video, close to 1.75 s after the slide's first word.
  */
-const LANDS = [4.5, 35.55, 83.55, 114.305, 150.95, 202.925, 239.6, 286.115, 332.32, 386.11, 440.37, 495.28, 563.5]
+const LANDS = [
+  4.5, 35.567, 83.55, 114.305, 150.95, 202.925, 239.583, 286.098, 332.337, 386.127, 440.387, 495.297, 563.5
+]
 
 /**
  * The spans of the recording the rings follow, each later one opening once the
