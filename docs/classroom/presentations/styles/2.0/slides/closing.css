@@ -4,4 +4,7 @@
   & text:is(.tk-label, .tk-label-ink) { @apply stage-text-11; }
 
   & .tk-fig { font-variant-numeric: tabular-nums; }
+
+  /* The recording sets the end card's name at whole-pixel advances. */
+  & [data-cue='closing'] text:not([class]) { text-rendering: auto; }
 }

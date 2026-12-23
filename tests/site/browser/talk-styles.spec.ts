@@ -16,7 +16,7 @@ describe("a slide on the talk page, under the site's own sheets", () => {
       ladder: await styled(`${FIGURE} .tk-ladder`, 'stroke-width', 'stroke-dasharray'),
       neatline: await styled(`${FIGURE} .tk-neat-outer`, 'stroke-width')
     }).toStrictEqual({
-      box: ['normal', 'auto', 'content-box', 'none'],
+      box: ['normal', 'geometricprecision', 'content-box', 'none'],
       gauge: ['2.4px'],
       ladder: ['12px', '48px, 48px'],
       neatline: ['2px']
