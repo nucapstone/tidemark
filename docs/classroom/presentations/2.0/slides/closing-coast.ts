@@ -27,7 +27,7 @@ const EDGE = [
   [-13, 1]
 ] as const
 const INK = 'var(--tk-toronto)'
-const SWELL = 0.9 + (DEPTHS.length - 1) * 1.1 + 2.5
+const SWELL = 0.9 + (DEPTHS.length - 1) * 1.1 + 2.52
 // The bare shore line the move from slide 12 ends on.
 export const TRACE = { opacity: 0.6, width: 1.5 } as const
 
@@ -82,7 +82,8 @@ function contour(sc: Scene, parent: Element, d: string, opacity: number) {
 /**
  * The closing chart fades in shore first, as the mainland line the move from
  * slide 12 leaves fades out. Once the outer contour has appeared the crest
- * brightens each line in turn, then lets it settle.
+ * brightens each line in turn, then lets it settle. `now` is the recording's
+ * own clock, which runs on through the pause the voice cuts.
  */
 export function coast(sc: Scene, parent: SVGGElement, labels: readonly SVGTextElement[]) {
   const { d, offshore, shore } = chart(sc)

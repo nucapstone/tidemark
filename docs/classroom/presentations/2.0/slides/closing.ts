@@ -148,8 +148,9 @@ export const CLOSING: Slide = {
     const close = thanks(sc)
     const address = site(sc)
     sc.tick(scene => {
-      const now = taken(read(scene))
-      swell(now)
+      const clock = read(scene)
+      const now = taken(clock)
+      swell(clock)
       tally.paint(now)
       close(now)
       address(now)
