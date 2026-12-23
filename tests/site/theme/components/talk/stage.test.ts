@@ -7,7 +7,6 @@ import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/record
 
 import { Scene } from '../../../../../docs/classroom/presentations/beats/scene.ts'
 import { drawings } from '../../../../../docs/.vitepress/theme/components/talk/drawings.ts'
-import type { Playback } from '../../../../../docs/.vitepress/theme/components/talk/playback.ts'
 import { useStage } from '../../../../../docs/.vitepress/theme/components/talk/stage.ts'
 import { NAMES } from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
 import { hearing } from '../../../common/presentations/audio.ts'
@@ -27,10 +26,7 @@ function hosted(readyState = 0) {
   const audio = ref<HTMLAudioElement | undefined>(player)
   Object.defineProperty(player, 'currentTime', { configurable: true, value: 0, writable: true })
   Object.defineProperty(player, 'readyState', { value: readyState })
-  const playback: Pick<Playback, 'playing' | 'stepped'> = {
-    playing,
-    stepped: computed(() => stepped.value)
-  }
+  const playback = { playing, stepped: computed(() => stepped.value) }
   const Host = defineComponent({
     setup() {
       const frame = ref<HTMLElement>()
@@ -84,6 +80,22 @@ describe('the talk page stage hook', () => {
     expect(wrapper.find('svg.tk-slide').exists()).toBe(false)
   })
 
+  test('keeps the slide on the stage until a jump’s slide has loaded', async () => {
+    const { shown, stepped, wrapper } = hosted()
+    await nextTick()
+    const labels = () => wrapper.findAll('svg.tk-slide').map(svg => svg.attributes('aria-label'))
+    await vi.waitFor(() => expect(labels()).toStrictEqual([NAMES[0]]))
+    stepped.value = true
+    shown.value = { beat: 0, slide: 5 }
+    await nextTick()
+    expect(labels()).toStrictEqual([NAMES[0]])
+    await vi.waitFor(() => expect(labels()).toContain(NAMES[5]))
+    expect(labels()).not.toContain(NAMES[0])
+    wrapper.unmount()
+  })
+})
+
+describe('the talk page stage on a change around it', () => {
   test('forgets failed loads when the browser comes back online, until unmounted', async () => {
     const reconnect = vi.spyOn(drawings, 'reconnect')
     const { wrapper } = hosted()
@@ -103,19 +115,5 @@ describe('the talk page stage hook', () => {
     await vi.waitFor(() => expect(drew).toHaveBeenCalled())
     wrapper.unmount()
     document.documentElement.classList.remove('dark')
-  })
-
-  test('keeps the slide on the stage until a jump’s slide has loaded', async () => {
-    const { shown, stepped, wrapper } = hosted()
-    await nextTick()
-    const labels = () => wrapper.findAll('svg.tk-slide').map(svg => svg.attributes('aria-label'))
-    await vi.waitFor(() => expect(labels()).toStrictEqual([NAMES[0]]))
-    stepped.value = true
-    shown.value = { beat: 0, slide: 5 }
-    await nextTick()
-    expect(labels()).toStrictEqual([NAMES[0]])
-    await vi.waitFor(() => expect(labels()).toContain(NAMES[5]))
-    expect(labels()).not.toContain(NAMES[0])
-    wrapper.unmount()
   })
 })

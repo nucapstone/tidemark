@@ -13,7 +13,7 @@ import { type Wave, printed } from '../../../../classroom/presentations/corner/w
 type Columns = readonly (readonly number[])[]
 
 /** Each slide's rings, in a chunk of its own read once they are asked for. */
-const PARTS = import.meta.glob<Columns>('../../../lib/shared/talk/rings-*.json', {
+const PARTS = import.meta.glob<Columns>('../../../lib/shared/talk/rings/*.json', {
   import: 'default'
 })
 
@@ -36,7 +36,7 @@ function unpack([since, ...fields]: Columns): Wave[] {
 export function ringsOf(index: number): Promise<readonly Wave[]> {
   let waves = loaded.get(index)
   if (!waves) {
-    waves = PARTS[`../../../lib/shared/talk/rings-${index}.json`]!().then(unpack)
+    waves = PARTS[`../../../lib/shared/talk/rings/${index}.json`]!().then(unpack)
     loaded.set(index, waves)
     waves.catch(() => loaded.delete(index))
   }
