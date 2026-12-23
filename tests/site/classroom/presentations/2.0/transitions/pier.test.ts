@@ -10,6 +10,21 @@ import { framed, staged, staging, test } from '../../../../common/presentations/
 const TAKE = GAPS[1]!
 
 /**
+ * The height the take's copy of the gauge sets its datum at.
+ */
+function datumHeight(veil: SVGSVGElement): number {
+  const art = veil.querySelector('[data-mark=gauge]')!
+  const [, ty, scale] = art
+    .parentElement!.getAttribute('transform')!
+    .match(/translate\([^ ]+ ([^)]+)\) scale\(([^)]+)\)/u)!
+  const datum = art
+    .querySelector('[data-close=datum]')!
+    .getAttribute('d')!
+    .match(/ ([\d.]+)H/u)![1]
+  return Number(ty) + Number(scale) * Number(datum)
+}
+
+/**
  * The move from slide 2 to slide 3 laid over both slides, drawn at any
  * millisecond before its end.
  */
@@ -82,17 +97,6 @@ describe('the gauge carried into the pier', () => {
   test('seats the gauge’s datum on the pier’s bed', () => {
     const { draw, veil } = carried()
     draw(TAKE.duration - 1)
-    const art = veil.querySelector('[data-mark=gauge]')!
-    const [, ty, scale] = art
-      .parentElement!.getAttribute('transform')!
-      .match(/translate\([^ ]+ ([^)]+)\) scale\(([^)]+)\)/u)!
-    const datum = Number(
-      art
-        .querySelector('[data-close=datum]')!
-        .getAttribute('d')!
-        .match(/ ([\d.]+)H/u)![1]
-    )
-
-    expect(Number(ty) + Number(scale) * datum).toBeCloseTo(G.bed, 0)
+    expect(datumHeight(veil)).toBeCloseTo(G.bed, 0)
   })
 })

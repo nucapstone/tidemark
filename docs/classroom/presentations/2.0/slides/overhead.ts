@@ -11,6 +11,7 @@ import * as cutaway from './cutaway.ts'
 import * as coast from './measurement-coast.ts'
 import * as cues from './measurement-cues.ts'
 import * as lengths from './measurement-lengths.ts'
+import { LEAD, SAID } from './measurement-said.ts'
 
 /**
  * The window from above, the card it folds into, and the header of both.
@@ -20,26 +21,21 @@ const CARD = { h: 232, y: 320 } as const
 const HEADER = 62
 
 /**
- * The window's two cameras, close on the pier and wide over the coast, and
- * when the pull back from one to the other starts in the third beat.
+ * The window's two cameras, close on the pier and wide over the coast, and the
+ * second of the recording the pull back from one to the other starts at.
  */
 const CAMERA = {
   close: { k: 2.4, x: 4, y: 6 },
-  from: -0.5,
+  from: SAID.swot - 0.5,
   length: 2.6,
   wide: { k: 0.7, x: 30, y: -50 }
 } as const
 
 /**
- * When the window folds into the card in the last beat, and how long it takes.
+ * The second of the recording the window folds into the card at, and how long
+ * it takes.
  */
-const FOLD = { at: 1.86, length: 0.9 } as const
-
-/**
- * The second the gauge's first ping leaves in the window: on the recorded talk
- * by the water's clock, and otherwise into the first beat.
- */
-const PINGED = { beat: 2.42, running: 2.37 } as const
+const FOLD = { at: SAID.five - 0.7, length: 0.9 } as const
 
 /**
  * The window's center, and the rotation of the satellite's track.
@@ -55,14 +51,16 @@ function titles(sc: Scene, band: Element): void {
   const rising = cues.spring(0.18, 0.6)
   const leaving = cues.tween(0.3)
   for (const { from, name, until } of [
-    { from: [0, 2.03], name: 'FROM THE PIER', until: [2, -0.355] },
-    { from: [2, 0.157], name: 'FROM ORBIT', until: [4, 1.76] },
-    { from: [4, 2.625], name: 'THE BAR', until: null }
+    { from: [0, SAID.pier], name: 'FROM THE PIER', until: [2, SAID.swot - 0.3] },
+    { from: [2, SAID.swot + 0.2], name: 'FROM ORBIT', until: [4, FOLD.at - 0.1] },
+    { from: [4, FOLD.at + 0.7], name: 'THE BAR', until: null }
   ] as const) {
     const part = sc.text(WINDOW.x + 24, WINDOW.y + 42, name, 'tk-label-ink tk-label-wide', {}, band)
+    const risen = cues.into(from[0], from[1])
+    const left = until ? cues.into(until[0], until[1]) : 0
     sc.tick(s => {
-      const up = rising(cues.since(s, from[0]) - from[1])
-      const gone = until ? leaving(cues.since(s, until[0]) - until[1]) : 0
+      const up = rising(cues.since(s, from[0]) - risen)
+      const gone = until ? leaving(cues.since(s, until[0]) - left) : 0
       part.style.opacity = (clamp(up) * (1 - gone)).toFixed(3)
       part.style.transform = `translateY(${(10 * (1 - up) - 8 * gone).toFixed(2)}px)`
     })
@@ -85,8 +83,8 @@ function chrome(sc: Scene) {
   sc.el('path', { class: 'tk-win-rule', d: `M${x} ${y + HEADER}H${x + w}` }, band)
   titles(sc, band)
   const edge = sc.el('rect', { class: 'tk-win-edge', height: WINDOW.h, rx: 10, width: w, x, y }, box)
-  cues.pop(sc, 0, 1.73, box, 0.92, cues.spring(0.25, 0.7))
-  cues.cue(sc, 4, FOLD.at + 0.1, cues.tween(0.45), q => {
+  cues.pop(sc, 0, cues.into(0, SAID.pier - 0.3), box, 0.92, cues.spring(0.25, 0.7))
+  cues.cue(sc, 4, cues.into(4, FOLD.at + 0.1), cues.tween(0.45), q => {
     frame.style.fillOpacity = q.toFixed(3)
   })
   return { band, edge, frame }
@@ -100,15 +98,17 @@ function letters(sc: Scene, parent: Element) {
   const marks = { d: sc.g({}, parent), h: sc.g({}, parent), z: sc.g({}, parent) }
   const popping = cues.spring(0.3, 0.52)
   const leaving = cues.tween(0.3)
-  for (const [name, cls, beat, delay, gone] of [
-    ['d', 'tk-win-letter tk-halo', 0, 5.55, true],
-    ['z', 'tk-win-letter tk-halo', 1, 5.575, true],
-    ['h', 'tk-win-letter tk-halo tk-end', 2, 2.76, false]
+  const passed = cues.into(2, SAID.swot - 0.2)
+  for (const [name, cls, beat, second, gone] of [
+    ['d', 'tk-win-letter tk-halo', 0, SAID.distance + 0.8, true],
+    ['z', 'tk-win-letter tk-halo', 1, SAID.survey + 0.5, true],
+    ['h', 'tk-win-letter tk-halo tk-end', 2, SAID.h + 0.3, false]
   ] as const) {
     const part = cues.centered(lengths.letter(sc, 0, 0, name, cls, marks[name]))
+    const delay = cues.into(beat, second)
     sc.tick(s => {
       const q = popping(cues.since(s, beat) - delay)
-      const left = gone ? leaving(cues.since(s, 2) + 0.2) : 0
+      const left = gone ? leaving(cues.since(s, 2) - passed) : 0
       part.style.opacity = (clamp(q) * (1 - left)).toFixed(3)
       part.style.transform = `scale(${lerp(0.3, 1, q).toFixed(3)})`
     })
@@ -136,12 +136,14 @@ export function above(sc: Scene) {
     x: WINDOW.x + 7,
     y: WINDOW.y + 7
   })
-  cues.fade(sc, 0, 1.93, shadow, cues.tween(0.6))
+  cues.fade(sc, 0, cues.into(0, SAID.pier - 0.1), shadow, cues.tween(0.6))
   const outer = sc.g({ 'clip-path': `url(#${clipId})` })
   const shown = cues.tween(0.7)
   const folded = cues.tween(0.45, u => u * (2 - u))
+  const opened = cues.into(0, SAID.pier - 0.15)
+  const folds = cues.into(4, FOLD.at)
   sc.tick(s => {
-    const opacity = shown(cues.since(s, 0) - 1.88) * (1 - folded(cues.since(s, 4) - FOLD.at))
+    const opacity = shown(cues.since(s, 0) - opened) * (1 - folded(cues.since(s, 4) - folds))
     outer.style.opacity = opacity.toFixed(3)
   })
   sc.el('rect', { class: 'tk-win-page', height: WINDOW.h, width: WINDOW.w, x: WINDOW.x, y: WINDOW.y }, outer)
@@ -176,24 +178,26 @@ export function card(sc: Scene): void {
   const band = sc.el('rect', { class: 'tk-band-z', height: 24, rx: 4, width: 40, ...at })
   cues.centered(band)
   const framing = cues.spring(0.3, 0.52)
+  const framed = cues.into(4, SAID.five - 0.2)
+  const barred = cues.into(4, SAID.bar)
   sc.tick(s => {
     const t = cues.since(s, 4)
-    const q = framing(t - 2.36)
+    const q = framing(t - framed)
     band.style.opacity = clamp(q).toFixed(3)
-    band.style.transform = `scale(${(lerp(0.1, 1, q) * (1 + 0.3 * cues.hop(0.8)(t - 4.34))).toFixed(3)})`
+    band.style.transform = `scale(${(lerp(0.1, 1, q) * (1 + 0.3 * cues.hop(0.8)(t - barred))).toFixed(3)})`
   })
   const fig = sc.text(x + 24, y + 138, '', 'tk-fig-m tk-win-fig')
   sc.el('tspan', { class: 'tk-math-l tk-letter-z', text: 'z' }, fig)
   sc.el('tspan', { text: ' ± 5 cm' }, fig)
-  cues.rise(sc, 4, 2.625, fig)
-  cues.rise(sc, 4, 3.98, sc.text(x + 24, y + 196, 'with no crew', 'tk-note'))
+  cues.rise(sc, 4, cues.into(4, SAID.five), fig)
+  cues.rise(sc, 4, cues.into(4, SAID.our - 0.2), sc.text(x + 24, y + 196, 'with no crew', 'tk-note'))
   const lead = sc.el('path', {
     class: 'tk-line tk-line-lead',
     d: `M${dim.z + 22} ${sensor.y}H${x - 44}V${y + 30}H${x - lengths.HEAD.length * 0.7}`
   })
-  cues.fade(sc, 4, 2.54, lead, cues.tween(0.5))
+  cues.fade(sc, 4, cues.into(4, SAID.within + 0.3), lead, cues.tween(0.5))
   const tip = sc.el('path', { class: 'tk-ink-fill', d: lengths.barb(x, y + 30, -lengths.HEAD.length) })
-  cues.pop(sc, 4, 2.94, tip)
+  cues.pop(sc, 4, cues.into(4, SAID.within + 0.7), tip)
 }
 
 /**
@@ -201,7 +205,7 @@ export function card(sc: Scene): void {
  * shorter, and its band moved up with it.
  */
 export function foldWindow(win: Overhead, s: Scene): void {
-  const fold = cubicInOut((cues.since(s, 4) - FOLD.at) / FOLD.length)
+  const fold = cubicInOut((cues.since(s, 4) - cues.into(4, FOLD.at)) / FOLD.length)
   const y = lerp(WINDOW.y, CARD.y, fold)
   const h = lerp(WINDOW.h, CARD.h, fold)
   for (const part of [win.frame, win.clip, win.edge]) {
@@ -233,14 +237,17 @@ function camera(zoom: number): { k: number; ox: number; oy: number } {
  */
 export function lookDown(win: Overhead, s: Scene, shown: number, track: number): void {
   const sec = cutaway.tideTime(s)
-  const { k, ox, oy } = camera(cubicInOut((cues.since(s, 2) - CAMERA.from) / CAMERA.length))
+  const pulled = cues.since(s, 2) - cues.into(2, CAMERA.from)
+  const { k, ox, oy } = camera(cubicInOut(pulled / CAMERA.length))
   const toScreen = (px: number, py: number): Point => [CENTER[0] + k * (px - ox), CENTER[1] + k * (py - oy)]
   win.world.setAttribute(
     'transform',
     `translate(${(CENTER[0] - k * ox).toFixed(2)} ${(CENTER[1] - k * oy).toFixed(2)}) scale(${k.toFixed(4)})`
   )
   win.slide.setAttribute('transform', `translate(${(sec * 14).toFixed(2)} 0)`)
-  const pinging = cues.recorded(s) ? cues.running(s) - PINGED.running : cues.since(s, 0) - PINGED.beat
+  // The first ping leaves on "down", by the water's clock on the recorded talk.
+  const elapsed = cues.recorded(s) ? cues.running(s) - LEAD : cues.since(s, 0)
+  const pinging = elapsed - cues.into(0, SAID.down)
   win.pings.forEach((ping, index) => {
     if (pinging < 0 || cutaway.held(s)) {
       ping.setAttribute('r', '0')

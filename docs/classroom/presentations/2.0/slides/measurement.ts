@@ -15,15 +15,16 @@ import { heading } from '../../stage/type.ts'
 import * as cutaway from './cutaway.ts'
 import * as cues from './measurement-cues.ts'
 import * as lengths from './measurement-lengths.ts'
+import { SAID } from './measurement-said.ts'
 import { equation } from './equation.ts'
 import { above, card, foldWindow, lookDown } from './overhead.ts'
 
 /**
- * The pass along the drawing, at one steady speed: the seconds into the third
- * beat at which SWOT sets out from off the stage's left edge and at which it
- * stands over the gauge.
+ * The pass along the drawing, at one steady speed: the seconds of the recording
+ * at which SWOT sets out from off the stage's left edge and at which it stands
+ * over the gauge.
  */
-const PASS = { crosses: 3.8, from: -80, sets: -0.2, to: 1700 } as const
+const PASS = { crosses: SAID.crosses, from: -80, sets: SAID.swot - 0.2, to: 1700 } as const
 
 /**
  * SWOT's craft and its beam over the pier. Returns the step that moves them and
@@ -35,14 +36,19 @@ function craftOf(sc: Scene): (s: Scene) => { shown: number; x: number } {
   const beam = sc.el('path', { class: 'tk-beam', d: `M-6 16L6 16L40 ${reach}L-40 ${reach}Z` }, craft)
   site.craft(craft, 0.7)
   const speed = (cutaway.G.sensor.x - PASS.from) / (PASS.crosses - PASS.sets)
+  const sets = cues.into(2, PASS.sets)
+  const named = cues.into(2, SAID.swot)
+  const lit = cues.into(2, PASS.crosses - 1.2)
+  const dimmed = cues.into(3, SAID.equals - 0.4)
+  const gone = cues.into(3, SAID.equals - 0.2)
   return s => {
     const passing = cues.since(s, 2)
     const closing = cues.since(s, 3)
-    const x = clamp(PASS.from + speed * (passing - PASS.sets), PASS.from, PASS.to)
+    const x = clamp(PASS.from + speed * (passing - sets), PASS.from, PASS.to)
     craft.setAttribute('transform', `translate(${x.toFixed(1)} ${cutaway.G.craft})`)
-    craft.style.opacity = passing >= PASS.sets ? '1' : '0'
-    beam.style.opacity = (clamp((passing - 2.6) / 0.5) * (1 - clamp((closing - 4.18) / 0.6))).toFixed(3)
-    return { shown: clamp(passing / 0.6) * (1 - clamp((closing - 4.38) / 0.6)), x }
+    craft.style.opacity = passing >= sets ? '1' : '0'
+    beam.style.opacity = (clamp((passing - lit) / 0.5) * (1 - clamp((closing - dimmed) / 0.6))).toFixed(3)
+    return { shown: clamp((passing - named) / 0.6) * (1 - clamp((closing - gone) / 0.6)), x }
   }
 }
 

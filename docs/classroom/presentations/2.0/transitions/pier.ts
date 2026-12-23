@@ -10,6 +10,16 @@ import { fx } from '../slides/motion.ts'
 import * as frame from './frame.ts'
 
 /**
+ * One part of the pier copied into the take's layer, under the group that takes
+ * its transform.
+ */
+interface Copy extends Raised {
+  copy: Element
+  holder: Element
+  live: boolean
+}
+
+/**
  * One part of slide 3's pier and the transform it takes at a time in
  * milliseconds.
  */
@@ -40,9 +50,14 @@ const about = (sx: number, sy: number, x: number, y: number): string =>
   `translate(${fx(x * (1 - sx))} ${fx(y * (1 - sy))}) scale(${sx.toFixed(4)} ${sy.toFixed(4)})`
 
 /**
- * The selector of the pile at `x` and its outline, which move as one.
+ * Copies one part into `built`, inside a group of its own.
  */
-const pile = (x: number): string => `rect.tk-wood[x="${x}"], .tk-line-pile[d^="M${x} "]`
+function copied(built: Element, { grow, part }: Raised): Copy {
+  const holder = node('g', {}, built)
+  const copy = part.cloneNode(true) as Element
+  holder.append(copy)
+  return { copy, grow, holder, live: part.matches(LIVE), part }
+}
 
 /**
  * The share of a flight from `start` that first comes within 3% of its place on
@@ -69,6 +84,13 @@ function glide(note: number, over: number, start: number): (ms: number) => numbe
     const x = clamp((ms - start) / length)
     return ease((x <= share ? (x * x) / (2 * share) : x - share / 2) / (1 - share / 2))
   }
+}
+
+/**
+ * The selector of one pile and its outline, which move as one.
+ */
+function pile(x: number): string {
+  return `rect.tk-wood[x="${x}"], .tk-line-pile[d^="M${x} "]`
 }
 
 /**
@@ -127,19 +149,6 @@ function raised(
 }
 
 /**
- * A copy of each of slide 3's pieces in `built`, each in a group of its own
- * that takes its transform.
- */
-function copied(built: Element, pieces: readonly Raised[]) {
-  return pieces.map(({ grow, part }) => {
-    const holder = node('g', {}, built)
-    const copy = part.cloneNode(true) as Element
-    holder.append(copy)
-    return { copy, grow, holder, live: part.matches(LIVE), part }
-  })
-}
-
-/**
  * The gauge slide 2 closes on lifts out and grows, its word "Datum" as written,
  * seating its datum on the pier's bed as the bed runs out to its whole width.
  * Its post stands as the middle pile on the pulse at 978 ms, the other two split
@@ -162,7 +171,7 @@ export function pier({ from, layer, outgoing, to }: Reading): frame.Moment {
   // The gauge is carried under the pier, so the middle pile shows as it grows out of the post.
   const carried = node('g', { class: from.getAttribute('class')! }, layer)
   const built = node('g', { class: to.getAttribute('class')! }, layer)
-  const copies = copied(built, pieces)
+  const copies = pieces.map(piece => copied(built, piece))
   const hatch = to.querySelector('.tk-line-hatch')!
   const rest = children.filter(
     child =>
