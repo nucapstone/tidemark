@@ -219,9 +219,7 @@ export function bar({ defs, from, layer, veil }: Reading): Moment {
   const rules = rulesOf(body, tank).map(piece => ruler(piece, tank, water.ink))
   const fill = filler({ clip, edge, ends, sea }, tank, water)
   const numbers = lifted(layer, from)
-  return (clock, next, last) => {
-    /* The recording's take opens 24 ms after the chapter boundary. */
-    const ms = clock - 24
+  return (ms, next, last) => {
     away(swell)
     away(numbers.own)
     const level = fill(ms)
