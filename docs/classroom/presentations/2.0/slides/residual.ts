@@ -8,7 +8,7 @@
 import type { Slide } from '../../beats/scene.ts'
 import { heading } from '../../stage/type.ts'
 import { chain } from './residual-chain.ts'
-import { grain, rasterAhead } from './residual-grain.ts'
+import * as grains from './residual-grain.ts'
 import { CARD, row, scrolled, unfold } from './residual-ink.ts'
 import { glide, lens } from './residual-lens.ts'
 import { record } from './residual-record.ts'
@@ -27,7 +27,10 @@ const LIFT = row(0) - 66
  * chain, the gauge and the residual, and the record.
  */
 export const RESIDUAL: Slide = {
-  ahead: () => rasterAhead(),
+  ahead: () => {
+    grains.washAhead()
+    return grains.rasterAhead()
+  },
   beats: ['The pass', 'The median', 'The datum chain', 'The residual', 'The record'],
   cls: 'tk-residual',
   name: 'From a pass to one residual',
@@ -35,7 +38,7 @@ export const RESIDUAL: Slide = {
   draw(sc) {
     const read = clock(RECORDING)
     const last = RECORDED
-    const drift = grain(sc)
+    const drift = grains.grain(sc)
     const ball = lens(sc)
     heading(sc, 'METHODS', 'From a pass to one residual')
     const card = sc.el('rect', {

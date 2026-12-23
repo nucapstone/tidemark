@@ -47,6 +47,8 @@ function drawingOf(sc: Scene, [left, top]: Point, fade: { left: number; top: num
     transformOrigin: `${across(left)} ${down(top)}`
   })
   Object.assign(frame.style, {
+    // Empty while the map lies flat, and Safari composites even an empty mask slowly.
+    display: 'none',
     inset: '0',
     maskComposite: 'intersect',
     maskImage:
@@ -96,6 +98,7 @@ export function tilter(
     // The frame's z-index of -1 paints behind its layer's ground once the layer
     // loses its isolation, which a restyle or a move of the drawing does.
     if (tipping) frame.parentElement!.style.isolation = 'isolate'
+    frame.style.display = tipping ? '' : 'none'
     if (tipping !== (group.parentNode === view)) {
       if (tipping) {
         group.removeAttribute('mask')
