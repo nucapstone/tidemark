@@ -111,7 +111,7 @@ function zoomed(there: (readonly [number, number])[], start: readonly [number, n
 function insetOf({ from, to }: Reading, cover: Element) {
   const shore = from.querySelector('.tk-tg-shore')!
   const cut = uid('inset')
-  const clip = node('rect', { rx: 14 }, node('clipPath', { clipPathUnits: 'userSpaceOnUse', id: cut }, cover))
+  const clip = node('rect', {}, node('clipPath', { clipPathUnits: 'userSpaceOnUse', id: cut }, cover))
   const map = node('g', {}, node('g', { 'clip-path': `url(#${cut})` }, cover))
   const kept = shore.parentElement!
   const placed = kept.parentElement!
@@ -260,13 +260,12 @@ export function locator(parts: Reading): (ms: number) => void {
     map.setAttribute('transform', zoom.shore(f))
     /* Held one size up and about where the shore ends, the frame lands on the inset as the shore does. */
     const held = zoom.held(f)
-    for (const part of [clip, card, inset]) part.setAttribute('transform', held)
-    const shut = frame.move(ms, 300, 1700)
-    const [cut0, cut1] = [lerp(-200, waiting.x, shut), lerp(-400, waiting.y, shut)]
-    clip.setAttribute('x', fx(cut0))
-    clip.setAttribute('y', fx(cut1))
-    clip.setAttribute('width', fx(lerp(schemas.W + 200, waiting.x + waiting.width, shut) - cut0))
-    clip.setAttribute('height', fx(lerp(schemas.H + 200, waiting.y + waiting.height, shut) - cut1))
+    for (const part of [card, inset]) part.setAttribute('transform', held)
+    /* The cut closes in the stage's own units, from the whole frame to the card's place. */
+    clip.setAttribute('x', fx(lerp(0, waiting.x, f)))
+    clip.setAttribute('y', fx(lerp(0, waiting.y, f)))
+    clip.setAttribute('width', fx(lerp(schemas.W, waiting.width, f)))
+    clip.setAttribute('height', fx(lerp(schemas.H, waiting.height, f)))
     /* The inset comes up over slide 9's shore as that fades out beneath it. */
     const shown = opacityOf(frame.move(f, 0.3, 0.75))
     card.style.opacity = shown
