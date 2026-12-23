@@ -34,6 +34,12 @@ const PLOT: Box = {
 const FLIGHT = { after: [1.8, 2, 2.1, 2.3], length: 1.1 } as const
 
 /**
+ * The seconds by which the recorded talk's ledger trails a spoken moment the
+ * rest of the slide follows.
+ */
+const LATE: Partial<Record<Moment, number>> = { ray: 0.016 }
+
+/**
  * An entry's ring class: the new gauge's is warm, the studies' blue.
  */
 const ringOf = (index: number): string => (index === 3 ? 'tk-ring-warm' : 'tk-ring-blue')
@@ -90,7 +96,8 @@ export function buildLedger(sc: Scene, lapse: Lapse): { entries: Entry[]; ledger
  * One entry laid at `y`: opened by its own moment and shut by the next's, with
  * its figure and note rising and its plot stepped. Returns its height.
  */
-function layEntry(en: Entry, index: number, y: number, lapse: Lapse): number {
+function layEntry(en: Entry, index: number, y: number, spoken: Lapse): number {
+  const lapse: Lapse = key => spoken(key) - (LATE[key] ?? 0)
   const open = prog(lapse(OPENS[index]!), 0.9, true) - (index < 3 ? prog(lapse(OPENS[index + 1]!), 0.9, true) : 0)
   const h = lerp(LEDGER.row, LEDGER.open, open)
   en.group.setAttribute('transform', `translate(0 ${fx(y)})`)
