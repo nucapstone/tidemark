@@ -39,7 +39,7 @@ const STILL: Still = {}
  * The units one tile of the raster covers, few enough that a machine four times
  * slower than a desktop draws one well inside a frame.
  */
-const TILE = { tall: 100, wide: 200 } as const
+const TILE = { tall: 100, wide: 100 } as const
 
 /**
  * The units after which the drift starts over, which the raster holds off the

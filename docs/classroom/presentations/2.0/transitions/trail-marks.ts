@@ -44,12 +44,15 @@ export const smooth = (share: number): number => rest(clamp(share))
  * slide once the camera rests.
  */
 export function headings({ from, layer, to }: Reading): (ms: number) => void {
+  // An append between two copies' style reads restyles the whole page, so the copies join `layer` together.
+  const held = node('g')
   const [left, ahead] = [from, to].map(drawing =>
     [
       drawing.querySelector('.tk-title')!.parentNode as SVGGElement,
       [...drawing.querySelectorAll<SVGTextElement>('text.tk-end.tk-halo')].at(-1)
-    ].flatMap(part => (part ? [{ copy: copyOf(part, drawing, layer), part }] : []))
+    ].flatMap(part => (part ? [{ copy: copyOf(part, drawing, held), part }] : []))
   )
+  layer.append(...held.children)
   return ms => {
     for (const [parts, own, copied] of [
       [left!, 1 - smooth((ms - 100) / 100), smooth(ms / 100) * (1 - smooth((ms - 500) / 500))],

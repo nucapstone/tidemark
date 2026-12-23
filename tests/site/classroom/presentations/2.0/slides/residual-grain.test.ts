@@ -62,7 +62,7 @@ describe('the grain over slide 7', () => {
     const { log } = drawingByHand()
     const still: Still = {}
     await rasterAhead(still)
-    const corners = Array.from({ length: 90 }, (_, k) => `${(k % 10) * 250},${Math.floor(k / 10) * 125}`)
+    const corners = Array.from({ length: 180 }, (_, k) => `${(k % 20) * 125},${Math.floor(k / 20) * 125}`)
     expect(log).toStrictEqual(corners.flatMap(corner => ['idle', corner]))
   })
 
