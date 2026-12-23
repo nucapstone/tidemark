@@ -24,6 +24,7 @@ function recorded(source: string, seconds = 2) {
   })
   const fetched = vi.fn<typeof fetch>(() => Promise.resolve(new Response(new ArrayBuffer(8))))
   const contexts = vi.fn<() => void>()
+  const terminate = vi.fn<() => void>()
   vi.stubGlobal('fetch', fetched)
   vi.stubGlobal('AudioContext', contexts)
   vi.stubGlobal(
@@ -35,7 +36,7 @@ function recorded(source: string, seconds = 2) {
   vi.stubGlobal('Worker', function Measurer() {
     const worker = new EventTarget()
     return Object.assign(worker, {
-      terminate: vi.fn<() => void>(),
+      terminate,
       postMessage: (share: Float32Array) => {
         queueMicrotask(() => worker.dispatchEvent(new MessageEvent('message', { data: measured(share) })))
       }
@@ -45,7 +46,7 @@ function recorded(source: string, seconds = 2) {
     currentSrc: { value: source },
     currentTime: { value: 0, writable: true }
   })
-  return { audio, contexts, fetched, samples }
+  return { audio, contexts, fetched, samples, terminate }
 }
 
 /**
@@ -165,6 +166,12 @@ describe('the recording’s loudness', () => {
     await expect(loudness(1, '/offline.webm')).rejects.toThrow('offline')
     await loudness(1, '/offline.webm')
     expect(fetched).toHaveBeenCalledTimes(2)
+  })
+
+  test('ends its measuring worker once the recording is measured', async () => {
+    const { terminate } = recorded('/measured.webm')
+    await loudness(1, '/measured.webm')
+    expect(terminate).toHaveBeenCalledOnce()
   })
 
   test('is absent in a browser with no decoder', async () => {

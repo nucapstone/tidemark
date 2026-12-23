@@ -3,9 +3,10 @@ import { beforeAll, describe, expect, onTestFinished, vi } from 'vitest'
 
 import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { stopAt } from '../../../../../docs/.vitepress/lib/shared/talk/recording.ts'
+import { outgoing } from '../../../../../docs/.vitepress/theme/components/talk/layers.ts'
 import { stage } from '../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
 import { SLIDES } from '../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
-import { holding } from '../../../common/harness/mounting.ts'
+import { after, holding } from '../../../common/harness/mounting.ts'
 import { broken, everyDrawing, framed, staging, test } from '../../../common/presentations/stage.ts'
 
 beforeAll(everyDrawing)
@@ -68,6 +69,22 @@ describe('the slide a transition leaves', () => {
     const { host, place } = watched()
     place(start - 0.1, false)
     place(start + 10, false)
+    expect(host.querySelectorAll('.tk-layer')).toHaveLength(1)
+  })
+})
+
+describe('the slide queued to be built hidden', () => {
+  test('is never built once another slide is entered before it is due', async () => {
+    staging()
+    const host = framed()
+    const slides = outgoing(host)
+    slides.ready(5, true)
+    const entered = slides.enter(8)
+    onTestFinished(() => {
+      slides.drop()
+      entered.dispose()
+    })
+    await after(32)
     expect(host.querySelectorAll('.tk-layer')).toHaveLength(1)
   })
 })

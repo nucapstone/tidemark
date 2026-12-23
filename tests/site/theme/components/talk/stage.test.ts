@@ -6,6 +6,7 @@ import { type VNode, computed, defineComponent, h, nextTick, ref } from 'vue'
 import type { Playback } from '../../../../../docs/.vitepress/theme/components/talk/playback.ts'
 import { useStage } from '../../../../../docs/.vitepress/theme/components/talk/stage.ts'
 import { NAMES } from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
+import { Corner } from '../../../../../docs/classroom/presentations/corner/corner.ts'
 import { after } from '../../../common/harness/mounting.ts'
 import { hearing } from '../../../common/presentations/audio.ts'
 import { framed, staging, test } from '../../../common/presentations/stage.ts'
@@ -19,7 +20,7 @@ function hosted() {
   const shown = ref({ beat: 0, slide: 0 })
   const player = document.createElement('audio')
   const audio = ref<HTMLAudioElement | undefined>(player)
-  Object.defineProperty(player, 'currentTime', { value: 0, writable: true })
+  Object.defineProperty(player, 'currentTime', { configurable: true, value: 0, writable: true })
   const playback: Pick<Playback, 'playing' | 'stepped'> = {
     playing,
     stepped: computed(() => stepped.value)
@@ -47,9 +48,14 @@ describe('the talk page stage hook', () => {
     await nextTick()
     audio.value!.dispatchEvent(new Event('seeked'))
     await nextTick()
-    playing.value = false
-    await nextTick()
+    const read = vi.fn<() => number>(() => 0)
+    Object.defineProperty(audio.value!, 'currentTime', { get: read })
+    await after(32)
+    expect(read).toHaveBeenCalled()
     wrapper.unmount()
+    read.mockClear()
+    await after(32)
+    expect(read).not.toHaveBeenCalled()
     expect(wrapper.find('svg.tk-slide').exists()).toBe(false)
   })
 
@@ -63,6 +69,23 @@ describe('the talk page stage hook', () => {
     expect(labels()).toStrictEqual([NAMES[0]])
     await vi.waitFor(() => expect(labels()).toContain(NAMES[5]))
     expect(labels()).not.toContain(NAMES[0])
+    wrapper.unmount()
+  })
+})
+
+describe('the corner beside the talk page stage', () => {
+  test('resets the corner’s portrait on a native seek within one slide', async () => {
+    const { audio, wrapper } = hosted()
+    await nextTick()
+    const jump = async (seconds: number) => {
+      audio.value!.currentTime = seconds
+      audio.value!.dispatchEvent(new Event('seeked'))
+      await nextTick()
+    }
+    await jump(10)
+    const reset = vi.spyOn(Corner.prototype, 'reset')
+    await jump(20)
+    expect(reset).toHaveBeenCalledOnce()
     wrapper.unmount()
   })
 })
