@@ -1,8 +1,8 @@
 /**
  * Slide 1's gauge rings leave their chart on the recorded mallets. Lab rings
  * arc to the Machias trace in order of distance. Each federal anchor holds
- * where its mallet found it, lands as its own answering note rings, and lies
- * over the lab rings.
+ * where its mallet found it, flies in its own time, and lies over the lab
+ * rings.
  */
 import { cubicOut, lerp, node } from '@tidemark/kit/drawing'
 
@@ -12,15 +12,17 @@ import { away, type Reading } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
 import * as frame from './frame.ts'
 
-const BLIPS = [1470, 1524, 1564, 1590]
+/**
+ * When each federal anchor's flight begins and ends, west to east.
+ */
+const FLIGHTS = [
+  [1050, 1556],
+  [1115, 1632],
+  [1146, 1672],
+  [1172, 1703]
+] as const
 const MALLETS = [520, 611, 702, 793]
 const PLUCKS = [130, 160, 189, 219, 249, 279, 308, 338, 368, 397, 427, 457, 487, 516, 546, 576, 606, 635, 665, 695, 724]
-/**
- * A federal anchor's flight: how long it takes, and how many milliseconds into
- * its answering note it lands.
- */
-const FLIGHT = 650
-const RING = 170
 /**
  * When the first lab ring lands and when the last does, the rest spaced evenly
  * between them.
@@ -70,13 +72,12 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
   const pins = all
     .filter(g => g.anchor)
     .toSorted((x, y) => x.cx - y.cx)
-    .slice(0, BLIPS.length)
+    .slice(0, FLIGHTS.length)
   // The pins come last, so their marks are drawn over the lab rings'.
   const rings = [...labs, ...pins].map((g, k) => {
     const i = k - labs.length
     const at = g.anchor ? MALLETS[i]! : PLUCKS[Math.min(PLUCKS.length - 1, k)]!
-    const end = g.anchor ? BLIPS[i]! + RING : lerp(...LANDINGS, k / Math.max(labs.length - 1, 1))
-    const start = g.anchor ? end - FLIGHT : at
+    const [start, end] = g.anchor ? FLIGHTS[i]! : [at, lerp(...LANDINGS, k / Math.max(labs.length - 1, 1))]
     const target = g.anchor ? b : a
     const mark = node('circle', { 'stroke-width': 2.4 }, layer)
     const tint = tinting(g.anchor ? fed : lab, mark, g.el)

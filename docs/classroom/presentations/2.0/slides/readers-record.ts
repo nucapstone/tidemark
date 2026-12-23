@@ -181,8 +181,8 @@ export function traces(sc: Scene, parent: Element): (t: number, sec: number, at:
     seat(ask, head + 84, ly - 58, 'x', 'y')
     m.fade(ask, m.run(t, m.CUE.every + 0.5, 0.5))
     pointer.setAttribute('transform', `translate(${fx(head + 76)} ${fx(ly - 66)})`)
-    m.fade(pointer, m.run(t, m.CUE.every + 0.6, 0.3))
-    m.stroke(arrow.shaft, m.run(t, m.CUE.every + 0.6, 0.6))
+    m.fade(pointer, m.run(t, m.CUE.every + 0.56, 0.3))
+    m.stroke(arrow.shaft, m.run(t, m.CUE.every + 0.56, 0.6))
     m.pop(arrow.head, t, m.CUE.every + 1.05)
   }
 }
@@ -232,7 +232,7 @@ export function storm(sc: Scene, parent: Element): { part: Block; paint: (t: num
         m.shift(part.words, 1 - gone, -24 * gone)
         m.shift(part.rule, 1 - gone, -24 * gone)
       } else part.rule.style.cssText = ''
-      part.figure.textContent = `+${Math.round(30 * m.run(t, thirty - 0.1, 0.8, u => m.out(u, 3)))} cm`
+      part.figure.textContent = `+${Math.round(30 * m.run(t, thirty - 0.115, 0.8, u => m.out(u, 3)))} cm`
     }
   }
 }

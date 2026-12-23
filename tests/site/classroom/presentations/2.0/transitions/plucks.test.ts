@@ -35,8 +35,8 @@ describe('the change from slide 1 into slide 2', () => {
   test.for([
     ['the first lab ring', 'labs', 0, 410],
     ['the last lab ring', 'labs', -1, 1450],
-    ['the first anchor, into its answering note', 'anchors', 0, 1640],
-    ['the last anchor', 'anchors', -1, 1760]
+    ['the first anchor', 'anchors', 0, 1556],
+    ['the last anchor', 'anchors', -1, 1703]
   ] as const)('lands %s on its millisecond', ([, kind, index, end]) => {
     const at = marks()
     const place = (ms: number): string | undefined => places(at(ms)[kind]).at(index)
