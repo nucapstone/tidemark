@@ -2,7 +2,7 @@ import sharp from 'sharp'
 import { expect, vi } from 'vitest'
 
 import { SLIDES } from '../../../../docs/classroom/presentations/2.0/talk/slides.ts'
-import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
 import { opened } from './fixtures.ts'
 import type { Page } from './page.ts'
 import { PAGE } from './talk-layout.ts'
