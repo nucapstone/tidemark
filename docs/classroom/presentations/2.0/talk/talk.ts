@@ -12,7 +12,6 @@ import { SOUNDS } from './sounds.ts'
 export const TALK: Talk = {
   closing: CLOSING_CUE,
   gaps: GAPS,
-  holds: true,
   opening: OPENING_CUE,
   slides: SLIDES,
   sounds: SOUNDS

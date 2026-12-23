@@ -1,6 +1,5 @@
 /**
- * A slide's first frame, for a talk that holds each slide still through the
- * transition into it, and a beat drawn from a recording's clock.
+ * A beat drawn from a recording's clock, and the frame before it.
  */
 import type { Scene } from '../beats/scene.ts'
 
@@ -70,7 +69,7 @@ function easings(scene: Scene): Animation[] {
 /**
  * Sets every part of `scene` at once where it stands before `beat` begins.
  */
-export function hold(scene: Scene, beat = 0): void {
+function hold(scene: Scene, beat: number): void {
   if (beat > 0) scene.go(beat - 1, true, scene.now)
   else {
     scene.svg.classList.add('tk-instant')
