@@ -12,10 +12,16 @@ import type { Moment } from '../../transition/transition.ts'
 import * as frame from './frame.ts'
 
 /**
- * When the first and the last lab ring land, and each anchor, on the recorded
- * talk's picture.
+ * When each anchor lands, and each lab ring from the farthest to the nearest, on
+ * the recorded talk's picture.
  */
-const LANDINGS = { anchors: [1575, 1629, 1669, 1695], labs: [400, 1450] } as const
+const LANDINGS = {
+  anchors: [1575, 1629, 1669, 1695],
+
+  labs: [
+    408, 471, 510, 573, 614, 681, 716, 769, 821, 933, 929, 976, 1032, 1082, 1127, 1183, 1256, 1273, 1408, 1464, 1524
+  ]
+} as const
 const MALLETS = [520, 611, 702, 793]
 const PLUCKS = [130, 160, 189, 219, 249, 279, 308, 338, 368, 397, 427, 457, 487, 516, 546, 576, 606, 635, 665, 695, 724]
 
@@ -25,17 +31,17 @@ const PLUCKS = [130, 160, 189, 219, 249, 279, 308, 338, 368, 397, 427, 457, 487,
 const scale = (ms: number): number => 1 - 0.1 * frame.move(ms, 130, 1430)
 
 /**
- * Colors `mark` on its way from the fill and stroke of `own` to the fill of
+ * Colors `mark` on its way from the fill and stroke of `own` to those of
  * `head`.
  */
 function tinting(head: Element, mark: SVGElement, own: Element): (share: number) => void {
-  const { fill, stroke } = getComputedStyle(own)
-  const ink = getComputedStyle(head).fill
-  const blend = (color: string, share: number): string =>
-    `color-mix(in srgb, ${ink} ${(share * 100).toFixed(1)}%, ${color})`
+  const from = getComputedStyle(own)
+  const to = getComputedStyle(head)
+  const blend = (part: 'fill' | 'stroke', share: number): string =>
+    `color-mix(in srgb, ${to[part]} ${(share * 100).toFixed(1)}%, ${from[part]})`
   return share => {
-    mark.style.fill = blend(fill, share)
-    mark.style.stroke = blend(stroke, share)
+    mark.style.fill = blend('fill', share)
+    mark.style.stroke = blend('stroke', share)
   }
 }
 
@@ -62,7 +68,7 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
   const rings = [...pins, ...labs].map((g, i) => {
     const k = i - pins.length
     const at = g.anchor ? MALLETS[i]! : PLUCKS[Math.min(PLUCKS.length - 1, k)]!
-    const end = g.anchor ? LANDINGS.anchors[i]! : lerp(...LANDINGS.labs, k / Math.max(labs.length - 1, 1))
+    const end = g.anchor ? LANDINGS.anchors[i]! : LANDINGS.labs[Math.min(LANDINGS.labs.length - 1, k)]!
     const start = g.anchor ? end - 520 : at
     const target = g.anchor ? b : a
     const mark = node('circle', { 'stroke-width': 2.4 }, layer)
@@ -81,8 +87,11 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
   return (ms, next, last) => {
     last.style.transformOrigin = frame.origin(a.cx, a.cy)
     last.style.transform = `scale(${scale(ms)})`
-    last.style.opacity = opacityOf(1 - frame.move(ms, 208, 1248))
-    next.style.opacity = opacityOf(cubicOut((ms - 900) / 900))
+    // The incoming slide lies over the leaving one, which is written stronger to show through at its own strength.
+    const coming = cubicOut((ms - 884) / 1040)
+    const leaving = 1 - frame.move(ms, 208, 1248)
+    last.style.opacity = opacityOf(leaving && leaving / (1 - coming))
+    next.style.opacity = opacityOf(coming)
     for (const ring of rings) ring(ms)
     away(lab)
     away(fed)
