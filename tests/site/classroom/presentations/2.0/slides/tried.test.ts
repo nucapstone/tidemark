@@ -62,7 +62,7 @@ describe('slide 11', () => {
   test.for([
     ['SHRINKING', 0.98, '0.49'],
     ['SHRINKING', 46.045, '0.50'],
-    ['Every test', 46.37, '0.49'],
+    ['Every test', 46.435, '0.49'],
     ['SHARED ERROR', 44.8, '0.00'],
     ['SHARED ERROR', 44.98, '0.49'],
     ['0.8 cm', 38.88, '0.49']
