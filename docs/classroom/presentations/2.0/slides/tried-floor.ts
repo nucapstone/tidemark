@@ -10,7 +10,7 @@ import type { Scene } from '../../beats/scene.ts'
 import { HUE, pivot, stroke } from './casebook-icons.ts'
 import * as eased from './eased.ts'
 import { FLOOR, FOLD, LAY, ROWS } from './tried-data.ts'
-import { RECORDING, SAID } from './tried-said.ts'
+import { RECORDING, SAID, heard } from './tried-said.ts'
 import { alpha, drawn, keyed, place, popped, rise } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -91,11 +91,12 @@ export function floor(sc: Scene) {
       place(shown, 0, 0, run(now, SAID.average, 0.9), 1)
       rise(tag, run(now, SAID.away, 0.7), 10)
       rise(close, run(now, SAID.every + 0.2, 0.7), 14)
-      const p = (Math.max(0, now - SAID.away - 0.3) / 5.2) % 1
+      const ridden = heard(now) - heard(SAID.away + 0.4)
+      const p = (Math.max(0, ridden) / 5.2) % 1
       const n = 1 + 13 * (1 - (1 - p) * (1 - p))
       rider.setAttribute('cx', at(n).toFixed(1))
       rider.setAttribute('cy', err(n).toFixed(1))
-      alpha(rider, now < SAID.away + 0.3 ? 0 : Math.min(1, (now - SAID.away - 0.3) / 0.4, (1 - p) * 6, p * 12))
+      alpha(rider, ridden < 0 ? 0 : Math.min(1, ridden / 0.4, (1 - p) * 6, p * 12))
     }
   }
 }
