@@ -27,12 +27,24 @@
 }
 
 .Layout:has(.tm-talk) .vp-doc h1 + p {
-  max-width     : min(100%, var(--tm-space-1280));
-  margin-top    : var(--tm-space-2);
-  margin-bottom : var(--tm-space-8);
-  font-size     : var(--tm-text-14\.5);
-  line-height   : var(--tm-leading-1\.45);
-  color         : var(--tm-quiet);
+  margin-top     : var(--tm-space-8);
+  margin-bottom  : var(--tm-space-24);
+  font-family    : var(--vp-font-family-mono);
+  font-size      : var(--tm-text-11\.2);
+  line-height    : var(--tm-leading-1\.45);
+  letter-spacing : var(--tm-tracking-0\.1);
+  text-transform : uppercase;
+  color          : var(--tm-quiet);
+}
+
+.Layout:has(.tm-talk) .vp-doc h1 + p code {
+  font                 : inherit;
+  font-weight          : var(--tm-weight-600);
+  font-variant-numeric : lining-nums tabular-nums;
+  background           : transparent;
+  border               : 0;
+  padding              : 0;
+  color                : var(--tm-ink);
 }
 
 .Layout:has(.tm-talk) .vp-doc table code {
@@ -240,7 +252,6 @@
   flex    : none;
 }
 
-.tm-talk-counter,
 .tm-talk-mono {
   font-family          : var(--vp-font-family-mono);
   font-size            : var(--tm-text-10\.5);

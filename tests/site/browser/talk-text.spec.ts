@@ -1,19 +1,21 @@
 import { describe, expect } from 'vitest'
 
+import { SLIDES } from '../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { opened, test } from '../common/browser/fixtures.ts'
+import { playhead } from '../common/browser/talk.ts'
 
 const PAGE = '/background/talk'
 const SLIDE = 'figure .tk-layer:not([aria-hidden]) svg.tk-slide'
 
 /**
- * Every beat of slides 11, 12, and 13, each with the second on the recording
- * just before it ends.
+ * Every beat of every slide, each with the second on the recording just before
+ * it ends.
  */
-const BEATS = [11, 12, 13].flatMap(slide =>
-  RECORDING.slides[slide - 1]!.map((_, beat) => {
-    const next = RECORDING.slides[slide - 1]![beat + 1] ?? RECORDING.slides[slide]?.[0] ?? RECORDING.duration
-    return { at: (next - 0.1).toFixed(2), beat: beat + 1, slide }
+const BEATS = RECORDING.slides.flatMap((beats, index) =>
+  beats.map((_, beat) => {
+    const next = beats[beat + 1] ?? RECORDING.slides[index + 1]?.[0] ?? RECORDING.duration
+    return { at: (next - 0.1).toFixed(2), beat: beat + 1, slide: index + 1 }
   })
 )
 
@@ -39,9 +41,12 @@ function collisions(selector: string): string[] {
   )
 }
 
-describe('the talk’s last three slides', () => {
-  test.for(BEATS)('sets no text of slide $slide over another at beat $beat', async ({ at }, { page }) => {
+describe('the talk’s slides', () => {
+  test.for(BEATS)('sets no text of slide $slide over another at beat $beat', async ({ at, beat, slide }, { page }) => {
     await opened(page, `${PAGE}#t=${at}`, 1440)
+    await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(Number(at), 1)
+    await expect.poll(() => page.locator(SLIDE).attribute('aria-label')).toBe(SLIDES[slide - 1]!.slide.name)
+    await expect.poll(page.locator('.tm-talk-beatno').text).toContain(`BEAT ${String(beat).padStart(2, '0')} /`)
     await expect.poll(page.locator(`${SLIDE} text`).count).toBeGreaterThan(0)
     const hits = await page.evaluate(collisions, SLIDE)
     expect(hits).toStrictEqual([])

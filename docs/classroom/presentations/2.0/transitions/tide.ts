@@ -158,8 +158,10 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
   const clip = node('rect', { rx: 14 }, node('clipPath', { clipPathUnits: 'userSpaceOnUse', id: cut }, cover))
   const map = node('g', {}, node('g', { 'clip-path': `url(#${cut})` }, cover))
   const kept = shore.parentElement!
-  const placed = kept.parentElement!.getAttribute('transform')!
-  node('g', { 'clip-path': kept.getAttribute('clip-path')!, transform: placed }, map).append(inked(shore))
+  const placed = kept.parentElement!
+  const feathered = node('g', { mask: placed.parentElement!.getAttribute('mask')! }, map)
+  const fitted = { 'clip-path': kept.getAttribute('clip-path')!, transform: placed.getAttribute('transform')! }
+  node('g', fitted, feathered).append(inked(shore))
   const card = node('rect', { fill: 'none', rx: 14, stroke: frame.INK, 'stroke-opacity': 0.2 }, cover)
   for (const [key, value] of Object.entries(LOCATOR)) card.setAttribute(key, String(value))
   const source = [...from.querySelectorAll('.tk-is-apricot')].findLast(part => part.textContent === '4')!
@@ -173,14 +175,19 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
     .map(chip => ({ ...frame.bounds(chip, outgoing), chip }))
     .toSorted((a, b) => a.cx - b.cx)
   const sited = [...from.querySelectorAll('[data-far]')].map(star => ({ ...frame.bounds(star, outgoing), star }))
-  const marks = cards.map(({ chip, cx, cy }, i) => {
+  const starts = cards.map(({ chip, cx, cy }) => {
+    const reach = frame.bounds(chip.parentElement!.previousElementSibling!, outgoing)
+    const end = [reach.cx > cx ? reach.x + reach.w : reach.x, reach.cy > cy ? reach.y + reach.h : reach.y] as const
+    const site = least(sited, one => Math.hypot(one.cx - end[0], one.cy - end[1]))
+    return { end, site }
+  })
+  const marks = cards.map(({ chip }, i) => {
     const spot = pins[[3, 0, 1, 2][i]!]!
     const label = node('g', {}, cover)
     const tag = chip.parentElement!
     const lead = tag.previousElementSibling!
-    const reach = frame.bounds(lead, outgoing)
-    const end = [reach.cx > cx ? reach.x + reach.w : reach.x, reach.cy > cy ? reach.y + reach.h : reach.y] as const
-    const site = least(sited, one => Math.hypot(one.cx - end[0], one.cy - end[1]))
+    /* The westmost mark leaves from its neighbor's star, so two set out together. */
+    const { end, site } = starts[Math.max(i, 1)]!
     const [sx, sy] = site ? [site.cx, site.cy] : end
     label.append(inked(lead), inked(tag))
     const ring = node(
@@ -198,15 +205,18 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
     const flown = node('g', {}, cover)
     if (site) flown.append(inked(site.star))
     const mark = missed(cover)
-    return (ms: number): void => {
+    return (held: string, ms: number, shown: string): void => {
       const u = frame.move(ms, 400 + 70 * i, 2250 + 70 * i)
+      ring.setAttribute('transform', held)
       const pinned = site ? frame.move(ms, 1250, 1550) : frame.move(ms, 250, 650)
       away(tag)
       away(lead)
       away(site?.star)
       label.style.opacity = opacityOf(1 - frame.move(u, 0, 0.4))
-      ring.style.opacity = opacityOf(frame.move(u, 0.45, 0.9))
-      const at = `${fx(lerp(sx, 120 + 67.7 * i, u))} ${fx(lerp(sy, 551, u))}`
+      ring.style.opacity = shown
+      const [ax, ay] = [lerp(sx, 120 + 67.7 * i, u), lerp(sy, 551, u)]
+      const at = `${fx(ax)} ${fx(ay)}`
+      label.setAttribute('transform', `translate(${fx(ax - sx)} ${fx(ay - sy)})`)
       mark.setAttribute('transform', `translate(${at}) scale(${lerp(0.5, 1, u).toFixed(3)})`)
       mark.style.opacity = opacityOf(pinned)
       flown.setAttribute('transform', `translate(${at})`)
@@ -220,12 +230,18 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
     away(shore)
     for (const part of arrived) away(part, ms < 2250)
     map.setAttribute('transform', zoom(f))
-    clip.setAttribute('x', fx(lerp(0, LOCATOR.x, f)))
-    clip.setAttribute('y', fx(lerp(0, LOCATOR.y, f)))
-    clip.setAttribute('width', fx(lerp(schemas.W, LOCATOR.width, f)))
-    clip.setAttribute('height', fx(lerp(schemas.H, LOCATOR.height, f)))
+    /* One share behind the shore, the frame lands on the inset as the shore does. */
+    const held = zoom(f - 1)
+    for (const part of [clip, card, inset]) part.setAttribute('transform', held)
+    const shut = frame.move(ms, 300, 1700)
+    const [cut0, cut1] = [lerp(-200, LOCATOR.x, shut), lerp(-400, LOCATOR.y, shut)]
+    clip.setAttribute('x', fx(cut0))
+    clip.setAttribute('y', fx(cut1))
+    clip.setAttribute('width', fx(lerp(schemas.W + 200, LOCATOR.x + LOCATOR.width, shut) - cut0))
+    clip.setAttribute('height', fx(lerp(schemas.H + 200, LOCATOR.y + LOCATOR.height, shut) - cut1))
     card.style.opacity = opacityOf(frame.move(f, 0.3, 0.75))
-    inset.style.opacity = opacityOf(frame.move(f, 0.55, 0.95))
+    const shown = opacityOf(frame.move(f, 0.3, 0.65))
+    inset.style.opacity = shown
     const u = frame.move(ms, 250, 2100)
     away(source)
     count.setAttribute('x', fx(lerp(figure.cx, 147, u)))
@@ -233,7 +249,7 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
     count.setAttribute('font-size', fx(size * (150 / size) ** u))
     count.style.fill = `color-mix(in srgb, ${frame.INK} ${fx(100 * u)}%, ${look.fill})`
     cover.style.opacity = opacityOf(frame.move(ms, 0, 150))
-    for (const paint of marks) paint(ms)
+    for (const paint of marks) paint(held, ms, shown)
   }
 }
 
@@ -472,33 +488,10 @@ export function staff(parts: Reading): Moment {
   const shore = shored(layer)
   const body = node('g', { mask: shore.seen }, layer)
   const sea = node('path', {}, body)
-  const swells = SWELLS.map(([depth, ink]) => ({
-    depth,
-    ink,
-    line: node('path', { fill: 'none', stroke: sea0.ink, 'stroke-width': 2 }, body)
-  }))
+  const echo = node('path', { fill: 'none', stroke: sea0.ink, 'stroke-width': 1.5 }, body)
   const edge = node('path', { fill: 'none' }, body)
   const board = node('rect', { stroke: frame.INK, 'stroke-width': 1.5 }, layer)
   const marks = MALLETS.map((at, i) => ({ at, rung: 3 * i + 1, tick: node('rect', { fill: frame.INK }, layer) }))
-  const scale = node('g', { fill: frame.INK }, layer)
-  const numeral = [...to.querySelectorAll('text')].find(text => text.textContent === '13')
-  const face = numeral && getComputedStyle(numeral)
-  for (let n = 1; n <= 13; n++) {
-    const y = bed + 7 - SCENE.cm * 10 * n
-    node(
-      'path',
-      { d: `M${left + 8} ${fx(y - 7)}v14m0-13h26m-26 6h26m-26 6h26`, stroke: frame.INK, 'stroke-width': 3 },
-      scale
-    )
-    const text = node(
-      'text',
-      { x: left + 75, y, 'dominant-baseline': 'central', 'text-anchor': 'end', text: `${n}` },
-      scale
-    )
-    text.style.fontFamily = face?.fontFamily ?? ''
-    text.style.fontSize = face?.fontSize ?? ''
-    text.style.fontWeight = face?.fontWeight ?? ''
-  }
   const inset = locator(parts)
   return (ms, next, last) => {
     const f = frame.move(ms, 150, 1350)
@@ -527,15 +520,12 @@ export function staff(parts: Reading): Moment {
     }
     const crested = surface(0, amplitude)
     const lined = frame.move(ms, 250, 750)
-    const swelled = frame.move(ms, 1700, 2250)
     const struck = ms < 1880 ? frame.move(ms, 1740, 1880) : 1 - frame.move(ms, 1880, 2140)
     shore.span(west, east, frame.move(ms, 250, 700))
     sea.setAttribute('d', `${crested}L${fx(east)} ${fx(bottom)}H${fx(west)}Z`)
     sea.style.fill = `color-mix(in srgb, ${sea0.body} ${fx(100 * frame.move(ms, 120, 500))}%, ${fills[1]})`
-    for (const { depth, ink, line } of swells) {
-      line.setAttribute('d', surface(depth, 2.5))
-      line.style.opacity = opacityOf(ink * swelled)
-    }
+    echo.setAttribute('d', surface(8, amplitude))
+    echo.style.opacity = opacityOf(0.8 * lined)
     edge.setAttribute('d', crested)
     edge.style.stroke = `color-mix(in srgb, ${sea0.ink} ${fx(100 * lined)}%, ${frame.BLUE})`
     edge.style.strokeWidth = fx(lerp(1.5, 4, lined) + 2.5 * struck)
@@ -550,11 +540,9 @@ export function staff(parts: Reading): Moment {
       const line = base + 7 * f - SCENE.cm * 10 * rung
       const pop = frame.move(ms, at - 110, at) * (1.35 - 0.35 * frame.move(ms, at, at + 220))
       block(tick, x, line - 2, w * 0.45 * pop, line + 2)
-      tick.style.opacity = opacityOf(1 - swelled)
     }
-    scale.style.opacity = opacityOf(swelled)
     last.style.opacity = opacityOf(1 - frame.move(ms, 80, 730))
-    next.style.opacity = opacityOf(frame.move(ms, 1300, 2200))
+    next.style.opacity = opacityOf(frame.move(ms, 1450, 2300))
     layer.style.opacity = opacityOf(1 - frame.move(ms, 2200, 2400))
   }
 }

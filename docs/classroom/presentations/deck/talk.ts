@@ -18,17 +18,12 @@ export interface Cue {
 
 /**
  * A talk: its slides in order, each with its speaker, the transition after each
- * slide but the last, its two cues, and its sounds. Where it `holds`, a slide
- * stepped forward into keeps its first frame until the transition ends or the
- * opening cue uncovers it, then plays its first beat, and the talk opens on the
- * first slide's first frame unless the address names a later stop. Otherwise a
- * slide arrives with that beat complete.
+ * slide but the last, its two cues, and its sounds.
  */
 export interface Talk {
   closing: Cue
   gaps: readonly Take[]
-  holds?: boolean
-  opening: Cue & { lead: number; reveal?: number }
+  opening: Cue & { lead: number }
   slides: readonly { slide: Slide; speaker: Speaker }[]
   sounds: Sounds
 }

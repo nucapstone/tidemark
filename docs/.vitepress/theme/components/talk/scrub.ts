@@ -12,16 +12,14 @@ interface Gesture {
   last: number | undefined
 }
 
-type Axis = 'x' | 'y'
-
-function pointerTime(box: DOMRect, axis: Axis, event: PointerEvent): number {
-  const fraction = axis === 'x' ? (event.clientX - box.left) / box.width : (event.clientY - box.top) / box.height
+function pointerTime(box: DOMRect, event: PointerEvent): number {
+  const fraction = (event.clientX - box.left) / box.width
   return Math.max(0, Math.min(1, fraction)) * DURATION
 }
 
-function update(drag: Gesture | undefined, axis: Axis, event: PointerEvent, playback: Playback): number {
+function update(drag: Gesture | undefined, event: PointerEvent, playback: Playback): number {
   const box = drag?.box ?? (event.currentTarget as HTMLElement).getBoundingClientRect()
-  const time = pointerTime(box, axis, event)
+  const time = pointerTime(box, event)
   if (drag) {
     const { block, down, last } = drag
     if (last === undefined) {
@@ -67,7 +65,7 @@ function chapterPress(playback: Playback) {
  * Capture on the pressed button so a tap still activates it. Keep the field's
  * initial bounds throughout the gesture, even as the caption reflows below it.
  */
-export function useScrub(axis: Axis, playback: Playback, scrubbing: Ref<boolean>) {
+export function useScrub(playback: Playback, scrubbing: Ref<boolean>) {
   const hoverTime = ref<number | null>(null)
   let gesture: Gesture | undefined
   const chapters = chapterPress(playback)
@@ -78,13 +76,13 @@ export function useScrub(axis: Axis, playback: Playback, scrubbing: Ref<boolean>
     if (!gesture) return
     chapters.consume(null)
     scrubbing.value = true
-    hoverTime.value = update(gesture, axis, event, playback)
+    hoverTime.value = update(gesture, event, playback)
   }
 
   function onPointermove(event: PointerEvent): void {
     if (gesture && gesture.down.pointerId !== event.pointerId) return
     if (!gesture && scrubbing.value) return
-    hoverTime.value = update(gesture, axis, event, playback)
+    hoverTime.value = update(gesture, event, playback)
   }
 
   function finish(event: PointerEvent): void {
@@ -96,7 +94,7 @@ export function useScrub(axis: Axis, playback: Playback, scrubbing: Ref<boolean>
     // Cancellation and lost capture can carry meaningless coordinates.
     if (last !== undefined) {
       chapters.consume(block)
-      playback.seek(event.type === 'pointerup' ? pointerTime(box, axis, event) : last)
+      playback.seek(event.type === 'pointerup' ? pointerTime(box, event) : last)
     }
   }
 

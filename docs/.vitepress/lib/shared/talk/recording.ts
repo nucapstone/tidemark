@@ -17,6 +17,11 @@ export interface Line {
  * beats begins, the first being the slide's own.
  */
 export interface Recording {
+  /**
+   * The version the talk's findings are as of, which the pages naming the talk
+   * state and which can be earlier than the `release` holding the file.
+   */
+  readonly asOf?: string
   readonly duration: number
   readonly file: string
   readonly lines: readonly Line[]

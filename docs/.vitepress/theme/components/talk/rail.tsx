@@ -253,7 +253,7 @@ export const VoiceTracks = defineComponent({
   },
   setup(props) {
     const { playback, scrubbing } = props
-    const scrub = useScrub('x', playback, scrubbing)
+    const scrub = useScrub(playback, scrubbing)
     const field = shallowRef<HTMLElement>()
     const { width } = useElementSize(field)
     const levels = shallowRef<Float32Array>()
