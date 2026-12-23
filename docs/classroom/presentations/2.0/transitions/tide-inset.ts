@@ -171,7 +171,7 @@ function marked(
   if (site) flown.append(inked(site.star))
   const mark = missed(cover)
   return (held: string, ms: number, shown: string): void => {
-    const u = frame.move(ms, 387 + 70 * i, 2237 + 70 * i)
+    const u = frame.move(ms, 370 + 70 * i, 2220 + 70 * i)
     ring.setAttribute('transform', held)
     /* West to east, each star turns into its ring as its flight gets going. */
     const pinned = site ? cubicOut((ms - 1307 - 70 * i) / 200) : frame.move(ms, 250, 650)
