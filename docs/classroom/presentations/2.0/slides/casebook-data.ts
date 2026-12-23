@@ -26,6 +26,13 @@ export const SCENE = {
 } as const
 
 /**
+ * A damped spring over a move's own length, at 6.4 radians a length with a
+ * damping ratio of 0.84: it starts from rest and passes its end by under 1%.
+ */
+export const softSpring = (u: number): number =>
+  u >= 1 ? 1 : 1 - Math.exp(-5.4 * u) * (Math.cos(3.47 * u) + 1.56 * Math.sin(3.47 * u))
+
+/**
  * The left column's rows: the name, the figure's baseline, the unit, the
  * pictogram band, and SWOT's flag.
  */

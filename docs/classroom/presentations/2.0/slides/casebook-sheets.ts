@@ -5,7 +5,7 @@
  * the next lands over their ground, and SWOT's flag under the open case.
  */
 import type { Scene } from '../../beats/scene.ts'
-import { COLUMN, OPEN, SHEETS } from './casebook-data.ts'
+import { COLUMN, OPEN, SHEETS, softSpring } from './casebook-data.ts'
 import { HUE, ICON, grayed, label, pivot, place, widthOf } from './casebook-icons.ts'
 import { PICS } from './casebook-pics.ts'
 import { SAID } from './casebook-said.ts'
@@ -172,14 +172,14 @@ function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: num
     alpha(
       group,
       steps(now, cover ? 1 : 0, [
-        [inAt, 0.56, 1],
+        [inAt, 0.56, 1, softSpring],
         [out, 0.28, 0, EASE.in]
       ])
     )
     place(
       group,
       steps(now, cover ? 0 : 28, [
-        [inAt, 0.56, 0, EASE.spring],
+        [inAt, 0.56, 0, softSpring],
         [out, 0.28, -28, EASE.in]
       ]),
       0
@@ -234,7 +234,7 @@ export function column(sc: Scene) {
         FLAGS_OUT.flatMap(
           (out, i) =>
             [
-              [out, 0.4, 0],
+              [out, 0.1, 0, EASE.line],
               [FLAGS_IN[i + 1]!, 0.3, 1]
             ] as const
         )
