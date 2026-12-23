@@ -201,7 +201,7 @@ export function processing(sc: Scene, scene: SVGGElement) {
   hair.style.transformOrigin = 'center left'
   return {
     paint(now: number): void {
-      alpha(group, 1 - run(now, SAID.again, 0.36))
+      alpha(group, 1 - run(now, SAID.again, 0.16))
       const bar = run(now, SAID.sixteen, 0.5)
       place(hair, 0, 0, bar, 1)
       alpha(hair, bar)

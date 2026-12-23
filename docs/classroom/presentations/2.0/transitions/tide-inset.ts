@@ -182,7 +182,8 @@ function marked(
     const [ax, ay] = [lerp(sx, 119.5 + 60 * i, u), lerp(sy, 550, u)]
     const at = `${fx(ax)} ${fx(ay)}`
     label.setAttribute('transform', `translate(${fx(ax - sx)} ${fx(ay - sy)})`)
-    mark.setAttribute('transform', `translate(${at}) scale(${lerp(0.5, 1, u).toFixed(3)})`)
+    const settled = frame.move(ms, 1450 + 70 * i, 1900 + 70 * i)
+    mark.setAttribute('transform', `translate(${at}) scale(${lerp(1.1, 1, settled).toFixed(3)})`)
     mark.style.opacity = opacityOf(pinned)
     flown.setAttribute('transform', `translate(${at})`)
     flown.style.opacity = opacityOf(1 - pinned)
@@ -243,7 +244,6 @@ export function locator(parts: Reading): (ms: number) => void {
     const shown = opacityOf(frame.move(f, 0.3, 0.65))
     inset.style.opacity = shown
     count(ms)
-    cover.style.opacity = opacityOf(frame.move(ms, 0, 150))
     for (const paint of marks) paint(held, ms, shown)
   }
 }

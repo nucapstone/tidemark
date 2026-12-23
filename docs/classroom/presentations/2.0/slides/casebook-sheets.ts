@@ -9,8 +9,8 @@ import { COLUMN, OPEN, SHEETS, softSpring } from './casebook-data.ts'
 import { HUE, ICON, grayed, label, pivot, place, widthOf } from './casebook-icons.ts'
 import { PICS } from './casebook-pics.ts'
 import { SAID } from './casebook-said.ts'
-import { sprung } from './eased.ts'
-import { alpha, keyed, rise } from './motion.ts'
+import { lift, sprung } from './eased.ts'
+import { alpha, keyed } from './motion.ts'
 import { EASE, run, steps } from './timeline.ts'
 
 type Box = readonly [number, number, number, number] | null
@@ -115,11 +115,11 @@ function boxOf(part: SVGGraphicsElement): Box {
 }
 
 /**
- * SWOT's flag, a Toronto pill led by the craft, in color and in gray.
+ * SWOT's flag, a Toronto pill led by the craft, in color over its gray copy.
  */
 function flag(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
-  const [hot, cold] = [{}, { style: `${grayed('gray-flag', sc)};opacity:.45` }].map(attributes => {
+  const [, hot] = [{ style: `${grayed('gray-flag', sc)};opacity:.45` }, {}].map(attributes => {
     const piece = sc.g({}, sc.g(attributes, group))
     sc.el(
       'rect',
@@ -138,7 +138,7 @@ function flag(sc: Scene, parent: Element) {
     return piece
   }) as [SVGGElement, SVGGElement]
   pivot(group)
-  return { cold, group, hot }
+  return { group, hot }
 }
 
 function sheetsOf(sc: Scene, left: SVGGElement) {
@@ -234,9 +234,8 @@ export function column(sc: Scene) {
             ] as const
         )
       )
-      rise(close, run(now, SAID.flag - 0.3, 0.5), 14)
+      lift(close, now, SAID.flag - 0.3, 14)
       alpha(pill.hot, lit)
-      alpha(pill.cold, 1 - lit)
       const popped = sprung(now, FLAGS_IN[0]! - 0.06, 0.32, 0.52)
       alpha(pill.group, popped)
       const grow = 0.6 + 0.4 * popped

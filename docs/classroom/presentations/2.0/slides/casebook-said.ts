@@ -14,7 +14,7 @@ export const SAID = {
   after: 11.91,
   again: 41.42,
   bar: 10.37,
-  dropped: 17.53,
+  dropped: 17.43,
   even: 46.12,
   flag: 49.28,
   four: 0.24,
