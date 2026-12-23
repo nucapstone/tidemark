@@ -47,13 +47,26 @@ function timedLine(
 }
 
 /**
+ * Cuts a caption longer than its room to a whole number of `line` heights, so
+ * no line stands in part under the speaker's heading once it scrolls.
+ */
+function holdWholeLines(caption: HTMLElement, line: number): void {
+  const scrolled = caption.scrollTop
+  caption.style.maxHeight = ''
+  if (caption.scrollHeight - caption.clientHeight > 1)
+    caption.style.maxHeight = `${Math.max(1, Math.floor(caption.clientHeight / line)) * line}px`
+  caption.scrollTop = scrolled
+}
+
+/**
  * Scrolls a caption in its own box by whole lines, leaving the page where it is,
  * until the line holding the last word said stands above the box's last line.
  */
 function followWords(caption: HTMLElement): void {
+  const line = Number(getComputedStyle(caption).lineHeight.replace('px', ''))
+  holdWholeLines(caption, line)
   const said = [...caption.querySelectorAll('.tm-talk-heard')].at(-1)
   if (said) {
-    const line = Number(getComputedStyle(caption).lineHeight.replace('px', ''))
     const box = caption.getBoundingClientRect()
     const last = said.getBoundingClientRect()
     const foot = box.bottom - line
@@ -87,7 +100,8 @@ export const BeatCaption = defineComponent({
     const follow = (): void => {
       if (caption.value) followWords(caption.value)
     }
-    useResizeObserver(caption, follow)
+    // Resizing the observed box inside its observer's callback raises a loop error.
+    useResizeObserver(caption, () => requestAnimationFrame(follow))
     watch(
       [() => props.beat, () => props.beat.lines.reduce((heard, line) => heard + heardTo(line, props.time), 0)],
       follow,

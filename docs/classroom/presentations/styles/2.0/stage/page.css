@@ -402,12 +402,15 @@
   font-size     : var(--tm-text-11);
 }
 
+/* Each side of the timeline keeps room for half the playhead's portrait. */
 .tm-talk-tracks {
   --tm-row              : var(--tm-space-24);
+  --tm-side             : var(--tm-space-14);
   display               : grid;
   grid-template-columns : auto minmax(0, 1fr);
   align-items           : start;
-  column-gap            : var(--tm-space-14);
+  column-gap            : var(--tm-side);
+  padding-inline-end    : var(--tm-side);
   min-width             : 0;
 }
 
@@ -988,7 +991,7 @@
   }
 
   .tm-talk-tracks {
-    column-gap : var(--tm-space-10);
+    --tm-side : var(--tm-space-10);
   }
 
   .tm-talk .tm-talk-index-minor {
