@@ -109,18 +109,19 @@ async function raster(): Promise<string> {
 }
 
 /**
- * An SVG of the noise in the tile whose corner is at `left` and `top`, its
- * filter spanning the whole raster so every tile reads one field.
+ * An SVG of the noise in the tile whose corner is at `left` and `top`. The
+ * filter covers that tile alone, and reads the noise in the drawing's units, so
+ * the tiles join into one field.
  */
 function tile(left: number, top: number): string {
-  const whole = `width="${WIDE}" height="${schemas.H}"`
+  const region = `x="${left}" y="${top}" width="${TILE.wide}" height="${TILE.tall}"`
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE.wide * RATIO}" height="${TILE.tall * RATIO}" viewBox="${left} ${top} ${TILE.wide} ${TILE.tall}">` +
-    `<filter id="g" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" ${whole} color-interpolation-filters="sRGB">` +
-    `<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="${SEED}" stitchTiles="stitch" result="noise"/>` +
+    `<filter id="g" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" ${region} color-interpolation-filters="sRGB">` +
+    `<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="${SEED}" result="noise"/>` +
     '<feColorMatrix in="noise" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 -0.55" result="alpha"/>' +
     '<feFlood flood-color="white" result="ink"/><feComposite in="ink" in2="alpha" operator="in"/></filter>' +
-    `<rect ${whole} filter="url(#g)"/></svg>`
+    `<rect ${region} filter="url(#g)"/></svg>`
   )
 }
 
