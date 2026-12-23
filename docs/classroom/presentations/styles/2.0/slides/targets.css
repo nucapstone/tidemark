@@ -101,9 +101,8 @@
   }
 
   & .tk-tg-ripple {
-    fill         : none;
-    stroke       : var(--tg-toronto);
-    stroke-width : 2;
+    fill   : none;
+    stroke : var(--tg-toronto);
   }
 
   & .tk-tg-leader {
