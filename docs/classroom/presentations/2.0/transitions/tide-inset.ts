@@ -98,7 +98,12 @@ function insetOf({ from, to }: Reading, cover: Element) {
   const shore = from.querySelector('.tk-tg-shore')!
   const inset = node('g', {}, cover)
   const plate = to.querySelector('.plate')
-  if (plate) node('g', { transform: `translate(0 ${LOCATOR_DROP})` }, inset).append(inked(plate))
+  if (plate) {
+    const stood = node('g', { transform: `translate(0 ${LOCATOR_DROP})` }, inset)
+    const paper = inked(to.querySelector('rect.tk-card')!) as SVGElement
+    paper.style.stroke = 'none'
+    stood.append(paper, inked(plate))
+  }
   const cut = uid('inset')
   const clip = node('rect', { rx: 14 }, node('clipPath', { clipPathUnits: 'userSpaceOnUse', id: cut }, cover))
   const map = node('g', {}, node('g', { 'clip-path': `url(#${cut})` }, cover))
@@ -129,12 +134,15 @@ function counted({ from, incoming, outgoing, to }: Reading, cover: Element): (ms
   count.style.fontFamily = look.fontFamily
   count.style.fontWeight = look.fontWeight
   return ms => {
-    const u = frame.move(ms, 250, 2100)
+    const u = frame.move(ms, 225, 2075)
+    /* The words beside the count go ahead of the rest of their slide, which fades over them. */
+    const kept = 1 - frame.move(ms, 80, 580)
+    away(source.parentElement, false, kept && kept / (1 - frame.move(ms, 80, 730)))
     away(source)
     count.setAttribute('x', fx(lerp(figure.cx, landing.cx, u)))
     count.setAttribute('y', fx(lerp(figure.cy, landing.cy, u)))
     count.setAttribute('font-size', fx(size * (landed / size) ** u))
-    count.style.fill = `color-mix(in srgb, ${frame.INK} ${fx(100 * u)}%, ${look.fill})`
+    count.style.fill = `color-mix(in srgb, ${frame.INK} ${fx(100 * frame.move(u, 0.3, 0.75))}%, ${look.fill})`
   }
 }
 
@@ -171,7 +179,7 @@ function marked(
   if (site) flown.append(inked(site.star))
   const mark = missed(cover)
   return (held: string, ms: number, shown: string): void => {
-    const u = frame.move(ms, 370 + 70 * i, 2220 + 70 * i)
+    const u = frame.move(ms, 382 + 70 * i, 2232 + 70 * i)
     ring.setAttribute('transform', held)
     /* West to east, each star turns into its ring as its flight gets going. */
     const pinned = site ? cubicOut((ms - 1307 - 70 * i) / 200) : frame.move(ms, 250, 650)
@@ -180,8 +188,7 @@ function marked(
     away(site?.star)
     label.style.opacity = opacityOf(1 - frame.move(u, 0, 0.4))
     ring.style.opacity = shown
-    /* The flight sags under the straight line, by 12 units at its middle. */
-    const [ax, ay] = [lerp(sx, 119.5 + 60 * i, u), lerp(sy, 550, u) + 12 * Math.sin(Math.PI * u)]
+    const [ax, ay] = [lerp(sx, 119.5 + 60 * i, u), lerp(sy, 550, u)]
     const at = `${fx(ax)} ${fx(ay)}`
     label.setAttribute('transform', `translate(${fx(ax - sx)} ${fx(ay - sy)})`)
     const settled = frame.move(ms, 1450 + 70 * i, 1900 + 70 * i)
@@ -227,11 +234,14 @@ export function locator(parts: Reading): (ms: number) => void {
   const count = counted(parts, cover)
   const marks = marksOf(parts, cover, pins)
   const arrived = [...to.querySelectorAll('[data-cover]')]
+  const own = to.querySelector('rect.tk-card')!.parentElement
   const zoom = zoomed(pins)
   return ms => {
     const f = frame.move(ms, 300, 2150)
     away(shore)
     for (const part of arrived) away(part, ms < 2250)
+    /* By opacity, since the veil's copy of the plate is cut by the clips the slide's own inset holds. */
+    away(own, false, ms < 2250 ? 0 : 1)
     map.setAttribute('transform', zoom(f))
     /* One share behind the shore, the frame lands on the inset as the shore does. */
     const held = zoom(f - 1)
@@ -242,9 +252,11 @@ export function locator(parts: Reading): (ms: number) => void {
     clip.setAttribute('y', fx(cut1))
     clip.setAttribute('width', fx(lerp(schemas.W + 200, waiting.x + waiting.width, shut) - cut0))
     clip.setAttribute('height', fx(lerp(schemas.H + 200, waiting.y + waiting.height, shut) - cut1))
-    card.style.opacity = opacityOf(frame.move(f, 0.3, 0.75))
-    const shown = opacityOf(frame.move(f, 0.3, 0.65))
+    /* The inset comes up as slide 9's shore fades off it. */
+    const shown = opacityOf(frame.move(f, 0.3, 0.75))
+    card.style.opacity = shown
     inset.style.opacity = shown
+    map.style.opacity = opacityOf(1 - frame.move(f, 0.45, 0.9))
     count(ms)
     for (const paint of marks) paint(held, ms, shown)
   }
