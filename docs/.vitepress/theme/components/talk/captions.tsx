@@ -180,19 +180,27 @@ function timedLine(
   )
 }
 
+/** Marks a caption with more below its box, whose last line then fades out. */
+function markRunOn(caption: HTMLElement): void {
+  caption.toggleAttribute('data-more', caption.scrollHeight - caption.clientHeight - caption.scrollTop > 1)
+}
+
 /**
- * Scrolls a caption in its own box, leaving the page where it is, until the line
- * holding the last word said is in view.
+ * Scrolls a caption in its own box by whole lines, leaving the page where it is,
+ * until the line holding the last word said stands above the box's last line.
  */
 function followWords(caption: HTMLElement): void {
   const said = [...caption.querySelectorAll('.tm-talk-heard')].at(-1)
-  if (!said) {
-    caption.scrollTop = 0
-    return
+  if (!said) caption.scrollTop = 0
+  else {
+    const line = Number.parseFloat(getComputedStyle(caption).lineHeight)
+    const box  = caption.getBoundingClientRect()
+    const last = said.getBoundingClientRect()
+    const foot = box.bottom - line
+    if (last.bottom > foot || last.bottom <= box.top)
+      caption.scrollTop = Math.ceil((caption.scrollTop + last.bottom - foot) / line) * line
   }
-  const box  = caption.getBoundingClientRect()
-  const last = said.getBoundingClientRect()
-  if (last.bottom > box.bottom || last.bottom <= box.top) caption.scrollTop += last.bottom - box.bottom
+  markRunOn(caption)
 }
 
 /**
@@ -249,7 +257,7 @@ export const BeatCaption = defineComponent({
     }
     useResizeObserver(caption, follow)
     watch(
-      () => props.beat.lines.reduce((heard, line) => heard + heardTo(line, props.time), 0),
+      [() => props.beat, () => props.beat.lines.reduce((heard, line) => heard + heardTo(line, props.time), 0)],
       follow,
       { flush: 'post' }
     )
@@ -276,7 +284,13 @@ export const BeatCaption = defineComponent({
               <span aria-hidden='true' class='tm-talk-voice-sep'>·</span>
               <span class='tm-talk-beatname'>{props.beat.name}</span>
             </div>
-            <p class='tm-talk-caption' ref={caption}>
+            <p
+              class='tm-talk-caption'
+              onScroll={event => {
+                markRunOn(event.currentTarget as HTMLElement)
+              }}
+              ref={caption}
+            >
               {props.beat.lines.map(line => timedLine(line, links, props.spoken, props.onSeek, props.time))}
             </p>
           </div>

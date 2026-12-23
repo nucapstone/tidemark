@@ -879,6 +879,11 @@
     overflow-y          : auto;
     overscroll-behavior : contain;
   }
+
+  /* A caption running on below its box fades out over its last line. */
+  .vp-doc .tm-talk-words .tm-talk-caption[data-more] {
+    mask-image : linear-gradient(var(--tm-ink) calc(100% - var(--tm-text-15\.68) * var(--tm-leading-1\.55)), transparent);
+  }
 }
 
 /* Beside the slide and on a phone, the fact cards stack under the words. */
@@ -1342,20 +1347,33 @@
 }
 
 /*
- * Beside the slide a fact's sentence opens above or below its card, whichever
- * leaves it more of the words' column, and above where anchors are unsupported.
+ * Beside the slide a fact's sentence stays inside the words' column: whole below
+ * its card where it fits, else whole above it. Where neither does, it scrolls
+ * below the card, or above where little room is left below, so the card stays
+ * in reach. The column's foot is the last fallback.
  */
 @media (width >= 80rem) {
+  .tm-talk-words .tm-talk-card {
+    position : static;
+  }
+
   .tm-talk-words .tm-talk-pop {
+    display        : flex;
+    flex-direction : column;
     top            : auto;
-    bottom         : 100%;
-    padding-top    : 0;
-    padding-bottom : var(--tm-space-6);
+    bottom         : 0;
+    max-height     : 100%;
+    padding-block  : var(--tm-space-6);
+  }
+
+  .tm-talk-words .tm-talk-popsheet {
+    min-height          : 0;
+    overflow-y          : auto;
+    overscroll-behavior : contain;
   }
 
   @supports (anchor-scope: all) {
     .tm-talk-words .tm-talk-card {
-      position     : static;
       anchor-scope : --tm-talk-said;
     }
 
@@ -1365,12 +1383,28 @@
 
     .tm-talk-words .tm-talk-pop {
       position-anchor        : --tm-talk-said;
-      bottom                 : anchor(top);
-      padding-block          : var(--tm-space-6);
-      position-try-order     : most-height;
-      position-try-fallbacks : flip-block;
+      top                    : anchor(bottom);
+      bottom                 : auto;
+      position-try-fallbacks : flip-block, --tm-talk-under, --tm-talk-over, --tm-talk-foot;
     }
   }
+}
+
+@position-try --tm-talk-under {
+  top        : anchor(bottom);
+  bottom     : 0;
+  min-height : var(--tm-space-128);
+}
+
+@position-try --tm-talk-over {
+  top        : 0;
+  bottom     : anchor(top);
+  min-height : var(--tm-space-128);
+}
+
+@position-try --tm-talk-foot {
+  top    : auto;
+  bottom : 0;
 }
 
 .tm-talk-popsheet {
