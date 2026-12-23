@@ -1,6 +1,7 @@
 /**
  * What the take from slide 6 to slide 7 draws beside the camera: the headings'
- * handover, the circle slide 7 opens through, and a ring at each note.
+ * handover, the circle slide 7 opens through, a ring at each note, and the
+ * grain and sheet beside the two layers.
  */
 import { type Point, clamp, distance, lerp, node } from '@tidemark/kit/drawing'
 import { least } from 'd3-array'
@@ -8,7 +9,7 @@ import { least } from 'd3-array'
 import * as schemas from '../../stage/schemas.ts'
 import * as svg from '../../stage/svg.ts'
 import { copyOf } from '../../transition/look.ts'
-import { away, type Reading } from '../../transition/take.ts'
+import { away, lay, type Reading } from '../../transition/take.ts'
 import { rest } from '../slides/motion.ts'
 import * as frame from './frame.ts'
 import * as trailCamera from './trail-camera.ts'
@@ -70,12 +71,12 @@ export function headings({ from, layer, to }: Reading): (ms: number) => void {
  * times as close as it starts.
  */
 export function open(
-  layer  : HTMLElement,
-  center : Point,
-  corner : Point,
-  full   : number,
-  opened : number,
-  size   : number
+  layer: HTMLElement,
+  center: Point,
+  corner: Point,
+  full: number,
+  opened: number,
+  size: number
 ): void {
   const images: string[] = []
   const feather = 300 * clamp((1 - size) / (1 - 1 / full))
@@ -140,5 +141,58 @@ export function rings(
       frame.dot(mark, x, y, (zoom * site.w) / 2 + (grow * zoom) / path.zoomAt(trailCamera.way(at)))
       mark.style.opacity = svg.opacityOf(top * shown)
     }
+  }
+}
+
+/**
+ * The grain over both slides and the page-colored sheet that fades slide 6, as
+ * the talk's video draws them through the take. The painter it returns lays
+ * both beside `last`, with `left` of slide 6 showing through the sheet.
+ */
+export function washes(): (left: number, last: HTMLElement) => void {
+  const id = svg.uid('grain')
+  const [sheet, grain] = [
+    'background:var(--tm-page)',
+    'z-index:3;opacity:0.05;pointer-events:none;will-change:transform'
+  ].map(look => {
+    const wash = document.createElement('div')
+    wash.style.cssText = `position:absolute;inset:0;${look}`
+    return wash
+  }) as [HTMLDivElement, HTMLDivElement]
+  const field = node(
+    'svg',
+    {
+      height: '100%',
+      preserveAspectRatio: 'none',
+      viewBox: `0 0 ${schemas.W} ${schemas.H}`,
+      width: '100%'
+    },
+    grain
+  )
+  const filter = node(
+    'filter',
+    {
+      'color-interpolation-filters': 'sRGB',
+      height: '100%',
+      id: id,
+      width: '100%',
+      x: 0,
+      y: 0
+    },
+    field
+  )
+  node('feTurbulence', { baseFrequency: 0.85, numOctaves: 2, seed: 7, type: 'fractalNoise' }, filter)
+  const speck = '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 -0.55'
+  node('feColorMatrix', { result: 'speck', type: 'matrix', values: speck }, filter)
+  node('feFlood', { result: 'ink', style: 'flood-color:var(--tm-ink)' }, filter)
+  node('feComposite', { in: 'ink', in2: 'speck', operator: 'in' }, filter)
+  node('rect', { filter: `url(#${id})`, height: schemas.H, width: schemas.W }, field)
+  return (left, last) => {
+    if (!sheet.isConnected) {
+      sheet.style.zIndex = last.style.zIndex
+      lay(last, sheet, grain)
+    }
+    last.style.opacity = left > 0.002 ? '' : '0'
+    sheet.style.opacity = left < 0.998 ? svg.opacityOf(1 - left) : '0'
   }
 }
