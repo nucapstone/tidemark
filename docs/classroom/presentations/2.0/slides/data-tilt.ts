@@ -28,7 +28,6 @@ export function tilter(
   group : SVGGElement,
   panel : Box
 ): (angle: number) => void {
-  const host = sc.svg.parentElement!
   const frame = document.createElement('div')
   const sheet = document.createElement('div')
   const view = sc.svg.cloneNode(false) as SVGSVGElement
@@ -57,12 +56,14 @@ export function tilter(
   sheet.append(view)
   frame.append(sheet)
   sc.svg.after(frame)
-  host.setAttribute('style', `${host.getAttribute('style') ?? ''};isolation:isolate`)
   const slot = sc.g()
   group.before(slot)
   const mask = group.getAttribute('mask')!
   return angle => {
     const tipped = angle > 0.01
+    // The frame's z-index of -1 paints behind its layer's ground once the layer
+    // loses its isolation, which a restyle or a move of the drawing does.
+    if (tipped) frame.parentElement!.style.isolation = 'isolate'
     if (tipped !== (group.parentNode === view)) {
       if (tipped) {
         group.removeAttribute('mask')
