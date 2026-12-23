@@ -182,7 +182,7 @@ export function gaugesOf(sc: Scene, ch: site.Plated, starts: ReadonlyMap<number,
       marks.forEach((mark, index) => {
         pop(mark.node, mark.x, mark.y, now - mark.at, mark.gap ? swell(now - SAID.covers) : 1)
         const r = ringOf(mark)
-        ripple(rings[index]![0]!, now - NAMED[mark.gauge.network] - 0.06, r, 0.9, [1, 1.5, 2.6], 1.1)
+        ripple(rings[index]![0]!, now - NAMED[mark.gauge.network], r, 0.9, [1, 1.5, 2.6], 1.1)
         ripple(rings[index]![1]!, now - SAID.fresh - 0.04 * (index % 9), r, 0.7, [1, 1.4, 2.2], 1)
       })
       closeOn(capsule, run(now, SAID.gap - 0.2, 0.6))
