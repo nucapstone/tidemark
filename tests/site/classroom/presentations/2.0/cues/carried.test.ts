@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect } from 'vitest'
+import { describe, expect, vi } from 'vitest'
 
 import { ordered } from '../../../../../../docs/classroom/presentations/2.0/cues/carried.ts'
 import { CLOSING_CUE } from '../../../../../../docs/classroom/presentations/2.0/cues/closing.ts'
@@ -19,6 +19,24 @@ describe('the letters the last drop carries', () => {
     ]
     ordered<typeof near & { next?: typeof near }>([near, far, aside, mid])
     expect([near, mid, far, aside].map(p => (p as { next?: object }).next)).toEqual([mid, far, undefined, undefined])
+  })
+})
+
+describe('the last drop’s copies', () => {
+  test('are added once every box has been read, so the drawing is laid out once', () => {
+    staging()
+    const scene = staged(CLOSING, framed())
+    scene.go(scene.last, true)
+    const added = () => scene.svg.querySelectorAll('[data-cue="closing"] g > g').length
+    const addedAtRead: number[] = []
+    vi.spyOn(SVGGraphicsElement.prototype, 'getBBox').mockImplementation(() => {
+      addedAtRead.push(added())
+      return { height: 10, width: 10, x: 0, y: 0 } as DOMRect
+    })
+    const drawing = CLOSING_CUE.draw(scene.svg)
+    const copied = added()
+    drawing.dispose()
+    expect([copied > 0, Math.max(...addedAtRead)]).toEqual([true, 0])
   })
 })
 
