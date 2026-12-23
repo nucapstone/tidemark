@@ -21,7 +21,7 @@ import { EASE, clock, run } from './timeline.ts'
  * begin and end landing on the map.
  */
 const CLOSED = SAID.swaths - 0.3
-const LANDED = { from: SAID.swaths + 1.15, to: SAID.kennebec - 2.8 } as const
+const LANDED = { from: SAID.swaths + 1.15, to: SAID.kennebec - 2.825 } as const
 
 /**
  * Slide 6 in its four beats: the mesh and the fall, the gap, the record's

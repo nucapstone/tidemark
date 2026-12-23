@@ -65,8 +65,8 @@
 
   & .tk-dt-mesh {
     fill          : none;
-    stroke        : color-mix(in srgb, var(--tk-toronto) 60%, transparent);
-    stroke-width  : 1.1;
+    stroke        : color-mix(in srgb, color-mix(in srgb, var(--tk-toronto) 72%, var(--tm-quiet)) 52%, transparent);
+    stroke-width  : 1.5;
     vector-effect : non-scaling-stroke;
   }
 
