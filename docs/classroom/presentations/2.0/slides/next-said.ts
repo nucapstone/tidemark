@@ -8,15 +8,6 @@ import * as time from './timeline.ts'
 
 export const RECORDING: time.Recording = { starts: [0, 8.6, 37.28, 64.04], total: 69.34 }
 
-const [voiced, hushed] = TALK.voices![11]!
-/**
- * The moves taking the slide's clock to the seconds its voice has played.
- */
-const VOICED = [...TALK.slides[11]!.slice(1), hushed!].map((end, i) => {
-  const from = RECORDING.starts[i]!
-  return [from, (RECORDING.starts[i + 1] ?? RECORDING.total) - from, end - voiced!, time.EASE.line] as const
-})
-
 export const SAID = {
   add: 50.58,
   agency: 33.54,
@@ -37,7 +28,6 @@ export const SAID = {
 } as const
 
 /**
- * The seconds the voice has played once the slide's clock reads `now`. What
- * loops on the slide runs on these, at the pace the talk is recorded.
+ * The seconds the voice has played once the slide's clock reads `now`.
  */
-export const heard = (now: number): number => time.steps(now, 0, VOICED)
+export const heard = time.paced(TALK.slides[11]!, RECORDING, TALK.voices![11]!)
