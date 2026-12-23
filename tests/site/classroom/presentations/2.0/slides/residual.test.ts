@@ -1,10 +1,17 @@
 // @vitest-environment happy-dom
 import { describe, expect, onTestFinished } from 'vitest'
 
+import recording from '../../../../../../docs/.vitepress/lib/shared/talk/recording.json' with { type: 'json' }
 import { RECORDING, SAID } from '../../../../../../docs/classroom/presentations/2.0/slides/residual-said.ts'
 import { RESIDUAL } from '../../../../../../docs/classroom/presentations/2.0/slides/residual.ts'
+import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
 import { staging, test } from '../../../../common/presentations/stage.ts'
+
+/**
+ * How long slide 7 holds after its voice ends.
+ */
+const REST = SLIDES[6]!.rest!
 
 /**
  * How long `beat` has stood at `seconds` on the recording's clock.
@@ -54,16 +61,22 @@ const lifted = (part: Element): number => -Number(/ (-?[\d.]+)\)/u.exec(part.get
 
 describe('slide 7 beside the talk’s video', () => {
   test('opens on the lines the camera carries in, then sweeps at a steady pace', () => {
-    const [opening, early, late] = [lit(0), lit(2.2), lit(2.6)]
+    const [opening, early, late] = [lit(0), lit(2.4), lit(2.8)]
     expect(opening).toBe(30)
-    expect(late - early).toBeGreaterThanOrEqual(19)
-    expect(late - early).toBeLessThanOrEqual(21)
-    expect(lit(3.1)).toBe(85)
+    expect(late - early).toBeGreaterThanOrEqual(18)
+    expect(late - early).toBeLessThanOrEqual(20)
+    expect(lit(3.2)).toBe(85)
   })
 
   test('names the gauge once the camera has landed', () => {
-    expect(named(SAID.thousands + 0.75)).toBe(0)
-    expect(named(SAID.thousands + 1.3)).toBe(1)
+    expect(named(SAID.thousands + 0.45)).toBe(0)
+    expect(named(SAID.thousands + 1)).toBe(1)
+  })
+
+  test('runs every beat on the recording’s own span', () => {
+    const [starts, voice] = [recording.slides[6]!, recording.voices[6]!]
+    const ends = [...RECORDING.starts, RECORDING.total - REST].map(second => Number((starts[0]! + second).toFixed(2)))
+    expect(ends).toEqual([...starts, voice[1]])
   })
 
   test('brings the lens’s labels back before the record opens', () => {
