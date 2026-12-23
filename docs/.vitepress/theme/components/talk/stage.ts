@@ -27,6 +27,10 @@ export function useStage(
     const next = stepped ? stop() : stopAt(RECORDING.slides, seconds)
     drawn.place(next, seconds, stepped, playback.playing.value, audio.value)
   }
+  const restyle = (): void => {
+    drawn.restyle()
+    place()
+  }
   const running = { frame: place }
   useEventListener(audio, 'seeked', () => {
     drawn.seek()
@@ -48,7 +52,7 @@ export function useStage(
       { immediate: true }
     )
     watch([stop, playback.stepped, loop.paused], place)
-    useMutationObserver(document.documentElement, place, { attributeFilter: ['class'] })
+    useMutationObserver(document.documentElement, restyle, { attributeFilter: ['class'] })
   })
   onBeforeUnmount(() => {
     loop.drop(running)

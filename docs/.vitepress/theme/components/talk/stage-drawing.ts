@@ -135,6 +135,11 @@ export function stage(host: HTMLElement) {
       const atEnd = slide === OUTLINE.length - 1 && now >= OUTLINE[slide]!.recording.total * 1000
       over.show(atEnd, cueOver(atEnd, before, current, seconds, slide))
       before.drop()
+    },
+
+    restyle() {
+      over.clear()
+      before.drop()
     }
   }
 }

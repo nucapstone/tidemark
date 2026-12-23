@@ -40,6 +40,12 @@ export function figure(arrived: () => void) {
       portrait?.place(stop.slide, seconds, playing, audio, stepped)
     },
 
+    /** Lets go of what holds the old scheme's colors, ahead of the next `place`. */
+    restyle(): void {
+      showing?.restyle()
+      portrait?.restyle()
+    },
+
     seek(): void {
       sought = true
     }
