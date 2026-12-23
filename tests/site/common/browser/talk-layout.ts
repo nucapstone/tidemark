@@ -134,6 +134,31 @@ export async function wideStage(page: Page): Promise<void> {
   expect(row.x + row.width).toBeGreaterThanOrEqual(words.x + words.width - 1)
 }
 
+/**
+ * Plays on into a caption longer than the room beside the slide, which scrolls
+ * in its own box to the words being said and leaves the row where it stands.
+ */
+export async function longCaption(page: Page, at: number): Promise<void> {
+  await page.evaluate(async () => {
+    await document.fonts.ready
+  })
+  const row = await page.locator('.tm-talk-bar').boundingBox()
+  await page.locator('audio').evaluate((player, time) => Object.assign(player, { currentTime: time }).paused, at)
+  await expect
+    .poll(() =>
+      page.locator('.tm-talk-caption').evaluate(box => {
+        const said = [...box.querySelectorAll('.tm-talk-heard')].at(-1)!.getBoundingClientRect()
+        const room = box.getBoundingClientRect()
+        return { scrolled: box.scrollTop > 0, seen: said.bottom <= room.bottom + 1 && said.bottom > room.top }
+      })
+    )
+    .toEqual({ scrolled: true, seen: true })
+  const slide = await page.locator('.tm-talk-slide').boundingBox()
+  const words = await page.locator('.tm-talk-words').boundingBox()
+  expect(words.height).toBeCloseTo(slide.height, 0)
+  expect(await page.locator('.tm-talk-bar').boundingBox()).toEqual(row)
+}
+
 /** A caption change during a drag must leave the original time axis in place. */
 export async function dragToClosing(page: Page): Promise<void> {
   const field = page.locator(TIMELINE)

@@ -851,8 +851,32 @@
     align-items           : start;
   }
 
+  /* The words stand exactly as tall as the slide, and a longer caption scrolls in its own box. */
+  .tm-talk-words {
+    position   : relative;
+    align-self : stretch;
+  }
+
   .tm-talk-words .tm-talk-readout {
-    padding-top : 0;
+    position           : absolute;
+    inset              : 0;
+    grid-template-rows : minmax(0, 1fr) auto;
+    padding            : 0;
+  }
+
+  .tm-talk-words .tm-talk-voice {
+    display        : flex;
+    flex-direction : column;
+    min-height     : 0;
+  }
+
+  /* The side padding keeps a focused word's outline inside the box that scrolls. */
+  .vp-doc .tm-talk-words .tm-talk-caption {
+    min-height          : 0;
+    margin-inline       : calc(-1 * var(--tm-space-4));
+    padding-inline      : var(--tm-space-4);
+    overflow-y          : auto;
+    overscroll-behavior : contain;
   }
 }
 

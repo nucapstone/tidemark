@@ -26,6 +26,7 @@ import {
   buttonName,
   chapterTargets,
   dragToClosing,
+  longCaption,
   narration,
   OPEN,
   PAGE,
@@ -111,6 +112,12 @@ for (const width of [1280, 1920] as const) {
 test('keeps the timeline under a drag to 571 seconds as captions change', async ({ page }) => {
   await opened(page, PAGE, 1280)
   await dragToClosing(page)
+})
+
+test.skipIf(!AVAILABLE)('scrolls a long caption to the words being said over a still row', async ({ page }) => {
+  await opened(page, `${PAGE}#t=455`, 1280)
+  await loaded(page)
+  await longCaption(page, 473)
 })
 
 test('exposes the speaker and narration once alongside timestamp controls', async ({ page }) => {
