@@ -47,10 +47,10 @@ const PATH_POINTS = 1200
 function bundled(d: string): string[] {
   const paths = ['']
   let held = 0
-  for (const ring of d.split(/[MZ]/).filter(Boolean)) {
+  for (const ring of d.split(/[MZ]/u).filter(Boolean)) {
     const points = ring.split('L')
     points.push(points[0]!)
-    for (let from = 0; from < points.length - 1; ) {
+    for (let from = 0; from < points.length - 1;) {
       if (PATH_POINTS - held < 2) {
         paths.push('')
         held = 0
@@ -70,10 +70,10 @@ function bundled(d: string): string[] {
  * one.
  */
 function shallows(
-  sc      : Scene,
-  hrefs   : readonly string[],
-  parent  : Element,
-  strokes : readonly (readonly [number, number])[]
+  sc: Scene,
+  hrefs: readonly string[],
+  parent: Element,
+  strokes: readonly (readonly [number, number])[]
 ): void {
   for (const [width, opacity] of strokes) {
     const group = sc.g({ opacity }, parent)
@@ -131,8 +131,7 @@ export function coast(sc: Scene, clip: string, fade: string): (ms: number) => vo
   const held = (): SVGGElement => sc.g({ mask: fade }, sc.g({ 'clip-path': clip }))
   const fringe = held()
   shallows(sc, lines, fringe, FRINGE)
-  const still = held()
-  shallows(sc, lines, still, SHOALS)
+  shallows(sc, lines, held(), SHOALS)
   sc.el('use', { class: 'tk-op-land', 'fill-rule': 'evenodd', href: `#${id}` }, held())
   const edge = ramp(
     'linearGradient',
