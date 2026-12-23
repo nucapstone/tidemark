@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect } from 'vitest'
 
-import { arrived, settle } from '../../../../../../docs/classroom/presentations/2.0/slides/next-bars.ts'
+import { arrived, pulse, settle } from '../../../../../../docs/classroom/presentations/2.0/slides/next-bars.ts'
 import { RECORDING, SAID } from '../../../../../../docs/classroom/presentations/2.0/slides/next-said.ts'
 import { NEXT } from '../../../../../../docs/classroom/presentations/2.0/slides/next.ts'
 import type { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
@@ -26,8 +26,8 @@ describe('Port Clyde’s bar on slide 12', () => {
   })
 
   test.for([
-    { at: SAID.together + 0.25, shown: '1.00' },
-    { at: SAID.together + 0.35, shown: '0.00' }
+    { at: SAID.together + 0.05, shown: '1.00' },
+    { at: SAID.together + 0.15, shown: '0.00' }
   ])('gives way to its two parts at once, $shown of it left at $at', ({ at, shown }) => {
     const whole = played(at, 1).svg.querySelector('path[fill*=mixed]')!
     expect(whole.getAttribute('opacity')).toBe(shown)
@@ -42,6 +42,17 @@ describe('a mark arriving on slide 12', () => {
       '0.88',
       'translate(0.0 1.5) scale(1.000 1.000)'
     ])
+  })
+})
+
+describe('a mark flashing once on slide 12', () => {
+  test.for([
+    { at: 0.125, strength: 0.125 },
+    { at: 0.375, strength: 0.875 },
+    { at: 0.5, strength: 1 },
+    { at: 0.875, strength: 0.125 }
+  ])('eases in and out over each half, $strength of it at $at of its length', ({ at, strength }) => {
+    expect(pulse(at, 0, 1)).toBeCloseTo(strength)
   })
 })
 

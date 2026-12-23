@@ -7,11 +7,11 @@ import { lerp } from '@tidemark/kit/drawing'
 import type { Scene } from '../../beats/scene.ts'
 import { BOX } from '../../stage/schemas.ts'
 import { stroke } from './casebook-icons.ts'
-import { glide, quadInOut, sprung } from './eased.ts'
+import { glide, quadInOut, quadOut, sprung, through } from './eased.ts'
 import * as move from './motion.ts'
 import * as bars from './next-bars.ts'
 import * as data from './next-data.ts'
-import { RECORDING, SAID, heard } from './next-said.ts'
+import { RECORDING, SAID } from './next-said.ts'
 import { EASE, run } from './timeline.ts'
 
 const { BASE, COVERED, HUB_AT, PASSES, RAIL, ROW, SLOTS } = data
@@ -75,6 +75,17 @@ function columns(sc: Scene) {
 }
 
 /**
+ * A ring widening from a gauge's foot, its stroke growing with it, as it
+ * flashes, holds, and fades.
+ */
+function wave(ring: SVGElement, now: number, start: number): void {
+  const grown = lerp(1, 2.4, quadOut((now - start) / 1.3))
+  ring.setAttribute('r', move.fx(11 * grown))
+  ring.setAttribute('stroke-width', (2.5 * grown).toFixed(2))
+  ring.setAttribute('opacity', through(now, start, 1.3, [0, 1, 0.6, 0], quadOut).toFixed(2))
+}
+
+/**
  * The survey portion of each bar rises as the two sources part.
  */
 function gauges(sc: Scene) {
@@ -104,13 +115,12 @@ function gauges(sc: Scene) {
       const named = bars.arrived(now, SAID.any + 0.7)
       bars.settle(label, named + fade, 10)
       move.alpha(label, named - fade)
-      bars.settle(title, bars.arrived(now, SECOND + 0.85), 10)
+      bars.settle(title, bars.arrived(now, SECOND + 0.75), 10)
       row.forEach((bar, i) => {
-        const start = bar === port ? SAID.any + 0.35 : SECOND + 0.2 + i * 0.036
+        const start = bar === port ? SAID.any + 0.3 : SECOND + 0.15 + i * 0.036
         const lift =
-          3 * run(now, SAID.unknown - 0.2 + i * 0.02, 0.6) +
-          5 * run(now, SAID.split + 0.1 + i * 0.018, 0.7, EASE.spring)
-        move.scaled(bar.group, 1, sprung(now, start, 0.18, 0.6), bar.cx, BASE)
+          3 * run(now, SAID.unknown - 0.2 + i * 0.02, 0.6) + 5 * sprung(now, SAID.split + 0.1 + i * 0.018, 0.3, 0.7)
+        move.scaled(bar.group, 1, sprung(now, start, 0.3, 0.7), bar.cx, BASE)
         move.alpha(bar.group, bars.arrived(now, start))
         move.place(bar.high, 0, -lift)
         move.alpha(bar.check, bars.pulse(now, SAID.compare + 0.2 + i * 0.036, 0.9))
@@ -118,7 +128,7 @@ function gauges(sc: Scene) {
       fixed.forEach(({ cap, cx }, i) => {
         move.popped(cap!, run(now, SAID.agency - 0.2 + i * 0.09, 0.7, EASE.spring), 0.2, cx, BASE + 9)
       })
-      for (const { ring, start } of rings) move.ping(ring, now - start, 11, 26.4, 1.3)
+      for (const { ring, start } of rings) wave(ring, now, start)
     }
   }
 }
@@ -137,25 +147,25 @@ function rail(sc: Scene, most: number) {
     const dot = sc.el('circle', { cx, cy: RAIL, fill: DOT, r: 11 }, group)
     const style = pass === null ? 'fill:var(--tm-link)' : ''
     const label = sc.text(cx, RAIL - 36, String(pass ?? 'NEW'), 'tk-label tk-mid', { style })
-    const start = pass === null ? SAID.add + 0.14 : SAID.pass + i * 0.07
-    const named = pass === null ? SAID.add + 0.35 : SAID.pass + 0.2 + i * 0.05
+    const start = pass === null ? SAID.add : SAID.pass - 0.2 + i * 0.07
+    const named = pass === null ? SAID.add + 0.2 : SAID.pass + i * 0.05
     return (now: number): void => {
       const pulse =
         pass === null
           ? 0
           : 0.25 * bars.pulse(now, SAID.two - 0.1 + i * 0.05, 0.65) +
             0.25 * bars.pulse(now, SAID.add + 0.3 + i * 0.05, 0.65) +
-            (pass === most ? 0.4 * bars.pulse(now, SAID.crosses, 0.7) : 0)
+            (pass === most ? 0.4 * bars.pulse(now, SAID.crosses - 0.2, 0.7) : 0)
       const p = run(now, start, 0.4)
       move.popped(group, p + pulse / 0.7, 0.3, cx, RAIL)
       move.alpha(group, p)
       bars.settle(label, bars.arrived(now, named), 8)
-      dot.setAttribute('r', move.fx(11 + 1.4 * Math.sin(heard(now) * 1.8 + i * 0.7)))
+      dot.setAttribute('r', move.fx(11 + 1.4 * Math.sin(now * 1.8 + i * 0.7)))
     }
   })
   return (now: number): void => {
-    move.drawn(line, run(now, SAID.pass - 0.22, 1, glide))
-    bars.settle(name, bars.arrived(now, SAID.pass), 8)
+    move.drawn(line, run(now, SAID.pass - 0.4, 1, glide))
+    bars.settle(name, bars.arrived(now, SAID.pass - 0.2), 8)
     for (const paint of hubs) paint(now)
   }
 }
@@ -182,7 +192,7 @@ function connections(
       const d = `M${hub} ${RAIL + 20}C${hub} ${RAIL + 110} ${x} ${bar.top - 90} ${x} ${bar.top - 8}`
       const line = stroke(sc, links, d, PEN, 1.2, { pathLength: 1, 'stroke-opacity': 0.4 })
       const glow = stroke(sc, glows, d, PEN, 4.5, { pathLength: 1 })
-      const seen = n === most ? SAID.crosses + 0.2 + cross++ * 0.06 : Infinity
+      const seen = n === most ? SAID.crosses + cross++ * 0.06 : Infinity
       const hold = picks.includes(bar) ? SAID.leave + picks.indexOf(bar) * each + 0.04 : Infinity
       return { glow, hold, i, line, seen }
     })
@@ -229,9 +239,9 @@ export function network(sc: Scene) {
       move.alpha(frame, run(now, SAID.leave, 0.3) - run(now, SAID.leave + picks.length * each, 0.26))
       if (now >= at) move.alpha(pick.group, 1 - 0.75 * bars.pulse(now, at, each))
       paths.forEach(({ glow, hold, i, line, seen }, j) => {
-        move.drawn(line, run(now, SAID.pass + 0.47 + j * 0.014, 0.8, glide))
+        move.drawn(line, run(now, SAID.pass + 0.3 + j * 0.014, 0.8, glide))
         if (now < SAID.leave) {
-          data.span(glow, run(now, SAID.which + 0.45, 0.7, EASE.in), run(now, seen, 0.9, quadInOut))
+          data.span(glow, run(now, SAID.which + 0.3, 0.7, EASE.in), run(now, seen, 0.9, quadInOut))
         } else {
           const to = run(now, hold + i * 0.04, each * 0.5, quadInOut)
           data.span(glow, run(now, hold + each * 0.5 + 0.08, each * 0.3, EASE.in), to)

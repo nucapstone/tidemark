@@ -4,10 +4,10 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import { stroke } from './casebook-icons.ts'
-import { glide, sprung } from './eased.ts'
+import { glide, quadInOut, sprung, through } from './eased.ts'
 import * as move from './motion.ts'
 import * as data from './next-data.ts'
-import { SAID, heard } from './next-said.ts'
+import { SAID } from './next-said.ts'
 import * as time from './timeline.ts'
 
 const { BASE, BIG } = data
@@ -96,9 +96,9 @@ function words(sc: Scene) {
   const swot = sc.text(220, BASE - 67, 'SWOT’S PART', 'tk-label', { style: 'fill:var(--tm-link)' })
   return (now: number, split: number): void => {
     settle(label, arrived(now, SAID.tell), 12)
-    move.alpha(ask, arrived(now, SAID.same) - arrived(now, SAID.together))
-    settle(survey, arrived(now, SAID.together + 0.65), 12, -10 * split)
-    settle(swot, arrived(now, SAID.together + 0.8), 12)
+    move.alpha(ask, arrived(now, SAID.same) - arrived(now, SAID.together - 0.2))
+    settle(survey, arrived(now, SAID.together + 0.4), 12, -10 * split)
+    settle(swot, arrived(now, SAID.together + 0.54), 12)
   }
 }
 
@@ -123,21 +123,21 @@ export function offset(sc: Scene) {
   const base = stroke(sc, sc.svg, `M${x} ${BASE}H500`, AXIS, 1.5, { pathLength: 1 })
   const labels = words(sc)
   const lock = SAID.together
-  const parted = lock + 0.3
+  const parted = lock + 0.1
   const { EASE, run } = time
   return (now: number): void => {
     const split = run(now, SAID.split, 1, EASE.spring)
     move.drawn(base, run(now, SAID.tell - 0.7, 0.7, glide))
     labels(now, split)
-    glint.setAttribute('y', move.fx(TOP - 160 + (((heard(now) * 1000) / 9) % (h + 300))))
+    glint.setAttribute('y', move.fx(TOP - 160 + (((now * 1000) / 9) % (h + 300))))
     move.alpha(glint, run(now, SAID.error + 0.4, 0.4))
     const p = run(now, SAID.error, lock - SAID.error, EASE.line)
     move.place(seam, 0, BASE - cut - 70 * (1 - p) * Math.sin((now - SAID.error) * 2.6))
-    move.alpha(seam, now < SAID.error + 0.55 ? 0 : 1 - run(now, lock + 0.4, 0.2, EASE.line))
+    move.alpha(seam, now < SAID.error + 0.6 ? 0 : 1 - run(now, lock + 0.2, 0.2, EASE.line))
     move.alpha(parts, now >= parted ? 1 : 0)
     move.alpha(whole, now >= parted ? 0 : 1)
     const lift = 20 * sprung(now, parted, 0.38, 0.9)
-    move.place(upper, 0, -lift - move.keyed([0, 20, 10], split))
+    move.place(upper, 0, -lift - through(now, SAID.split, 1, [0, 20, 10], EASE.spring))
     move.alpha(check, pulse(now, SAID.compare, 1.3))
   }
 }
@@ -158,8 +158,9 @@ export function settle(part: SVGElement, p: number, dy = 0, shift = 0): void {
 }
 
 /**
- * The rise and fall of a mark that flashes once.
+ * The rise and fall of a mark that flashes once, eased in and out over each
+ * half.
  */
 export function pulse(now: number, start: number, length: number): number {
-  return move.keyed([0, 1, 0], time.run(now, start, length, time.EASE.inOut))
+  return quadInOut(move.keyed([0, 1, 0], time.run(now, start, length, time.EASE.line)))
 }

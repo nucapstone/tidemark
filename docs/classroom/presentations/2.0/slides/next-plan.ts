@@ -11,7 +11,7 @@ import * as move from './motion.ts'
 import * as bars from './next-bars.ts'
 import * as data from './next-data.ts'
 import { miniature } from './next-mini.ts'
-import { RECORDING, SAID, heard } from './next-said.ts'
+import { RECORDING, SAID } from './next-said.ts'
 import * as time from './timeline.ts'
 
 const { BASE, BIG, LINE, PLAN, PLAN_X, RAIL, ROW } = data
@@ -88,12 +88,12 @@ function medallion(sc: Scene, i: number, target: Point) {
     style: filed ? 'fill:var(--tm-link)' : ''
   })
   return (now: number): void => {
-    const t = heard(now) - heard(at)
+    const t = now - at
     grow(disc, run(t, 0.14, 0.4), 0.2, cx)
     if (filed) move.drawn(ring, run(t, 0.26, 0.9, quadInOut))
     else {
       grow(ring, run(t, 0.28, 0.4), 0.85, cx)
-      ring.setAttribute('stroke-dashoffset', move.fx(-heard(now) * 9))
+      ring.setAttribute('stroke-dashoffset', move.fx(-now * 9))
     }
     bars.settle(tag, bars.arrived(t, 0.16), 8)
     bars.settle(lift, bars.arrived(t, 0.42), 22)
@@ -149,7 +149,7 @@ export function plan(sc: Scene, first: number) {
     const arrived = run(now, LAST + 0.7, 0.5)
     move.drawn(track, run(now, THIRD - 0.5, 0.9, quadInOut))
     done.setAttribute('width', move.fx(width))
-    ahead.setAttribute('stroke-dashoffset', move.fx(-heard(now) * 14))
+    ahead.setAttribute('stroke-dashoffset', move.fx(-now * 14))
     move.place(bead, x, y, pulse)
     move.alpha(bead, run(now, THIRD - 0.1, 0.4))
     move.place(arrow, -10 * (1 - arrived), 0)
