@@ -49,8 +49,8 @@ export function glide(u: number): number {
  * and the outside closes. The first `held` lines show from the start, as the
  * camera from the slide before carries them in.
  */
-const SWEEP = { from: SAID.thousands + 0.19, held: 30, length: 1.7 } as const
-const NAMED = SAID.thousands + 0.79
+const SWEEP = { from: SAID.thousands - 0.1, held: 30, length: 1.8 } as const
+const NAMED = SAID.thousands + 0.51
 const CLOSE = { from: SAID.coastline + 0.4, length: 1 } as const
 
 /**
@@ -206,7 +206,7 @@ export function lens(sc: Scene) {
           ? `translate(0 ${fx((lift - LENS.cy) * flat)}) translate(${LENS.cx} ${LENS.cy}) scale(1 ${(1 - 0.84 * flat).toFixed(4)}) translate(${-LENS.cx} ${-LENS.cy})`
           : ''
       )
-      show(field.labels, 1 - run(now, SAID.ellipsoid - 1.63, 0.4) + run(now, RECORDING.starts[4]! - 0.42, 0.4))
+      show(field.labels, 1 - run(now, SAID.ellipsoid - 1.5, 0.4) + run(now, RECORDING.starts[4]! - 0.3, 0.4))
     }
   }
 }

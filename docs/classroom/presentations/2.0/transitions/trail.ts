@@ -65,7 +65,7 @@ export function trail({ from, layer, outgoing }: Reading): frame.Moment {
     from.querySelector<SVGTextElement>('text.tk-end.tk-halo')!
   ].map(part => ({ copy: copyOf(part, from, layer), part }))
   return (ms, next, last) => {
-    const u = rest(clamp((ms - 44) / 1956))
+    const u = rest(clamp((ms - 44) / 1936))
     const zoom = 7 ** (u ** 1.6)
     const [x, y] = look([cx, cy], u)
     const dx = lerp(x, LENS.cx, u) - x * zoom

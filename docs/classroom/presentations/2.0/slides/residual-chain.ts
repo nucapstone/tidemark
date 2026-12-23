@@ -41,12 +41,12 @@ function swell(n: number, a: number): string {
 /**
  * When the ledger and the h begin to fade, as the tape starts for the record.
  */
-const LEAVE = under.BEAT5 - 0.98
+const LEAVE = under.BEAT5 - 0.9
 
 /**
  * How far the tape's rows have scrolled up at `now`.
  */
-const scrolled = (now: number): number => under.SCROLL * run(now, SAID.gauges - 1, 0.85, EASE.inOut)
+const scrolled = (now: number): number => under.SCROLL * run(now, SAID.gauges - 0.9, 0.8, EASE.inOut)
 
 /**
  * The survey mark on the last datum's glyph, a ringed cross.
@@ -194,7 +194,7 @@ function paintCarrier(
 ): void {
   const { BEAT5, STOPS, WATER } = under
   const down = run(now, STOPS[0] - 1, 0.8, glide)
-  const out = 1 - run(now, BEAT5 - 1.3, 0.6, EASE.inOut)
+  const out = 1 - run(now, BEAT5 - 1.1, 0.6, EASE.inOut)
   const foot = row(4) + 34 + (WATER + 30 - row(4) - 34) * run(now, SAID.gauges - 0.35, 0.8, glide) - under.sunk(now)
   part.plumb.setAttribute('d', down > 0 && out > 0 ? `M${LENS.cx} ${fx(top)}V${fx(top + (foot - top) * down)}` : '')
   part.plumb.setAttribute('opacity', out.toFixed(2))

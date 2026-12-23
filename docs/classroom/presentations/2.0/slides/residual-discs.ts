@@ -40,13 +40,13 @@ function disc(y: number, wave = 0, rx: number = DISC.rx, ry: number = DISC.ry): 
 /**
  * How far the first levels have given way to the gauge's water at `now`.
  */
-export const gone = (now: number): number => run(now, SAID.gauges - 1, 0.5)
+export const gone = (now: number): number => run(now, SAID.gauges - 0.9, 0.5)
 
 /**
  * How far the discs have scrolled up at `now`, over the same span as the
  * ledger's rows, leaving faster and settling longer.
  */
-export const sunk = (now: number): number => SCROLL * run(now, SAID.gauges - 1, 0.85, glide)
+export const sunk = (now: number): number => SCROLL * run(now, SAID.gauges - 0.9, 0.8, glide)
 
 /**
  * The datums as discs under the lens, each level with its ledger row and
@@ -81,7 +81,7 @@ export function surface(sc: Scene) {
 export function paintSurface(part: ReturnType<typeof surface>, now: number, lift: number): void {
   const away = gone(now)
   part.surf.setAttribute('transform', `translate(0 ${fx(-sunk(now))})`)
-  show(part.surf, 1 - run(now, BEAT5 - 1.3, 0.6))
+  show(part.surf, 1 - run(now, BEAT5 - 1.1, 0.6))
   part.levels.forEach(({ group, name }, k) => {
     const came = run(now, STOPS[k]! - 0.4, 0.9, EASE.out)
     const base = came * (1 - (k < 4 ? 0.55 * run(now, STOPS[k + 1]! - 0.3, 0.4) : 0))
