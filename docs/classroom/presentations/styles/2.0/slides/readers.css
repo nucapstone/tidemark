@@ -43,10 +43,11 @@
 
   & .tk-tick { font-weight: 400; }
 
-  /* The kicker and the rail's and record's words take the stage's own sizes, below the board's. */
+  /* The kicker, the slide's number, and the rail's and record's words take the stage's own sizes,
+     below the board's. */
   & .tk-label-ink,
   & [data-mark] .tk-label,
-  & text.tk-label:has(+ .tk-title) { @apply stage-text-11; }
+  & text.tk-label:is(:has(+ .tk-title), .tk-end.tk-halo) { @apply stage-text-11; }
   & .tk-lede:not(.tk-name) { @apply stage-text-14; }
 
   & .tk-tube {

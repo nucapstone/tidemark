@@ -123,7 +123,9 @@ function result(sc: Scene) {
  * The closing words arrive letter by letter, then the lab's credit rises.
  */
 function thanks(sc: Scene) {
-  const title = sc.text(left - 8, 404, '', 'tk-fig', { style: 'font-size:212px;white-space:pre' })
+  const title = sc.text(left - 8, 404, '', 'tk-fig', {
+    style: 'font-kerning:none;font-size:212px;white-space:pre'
+  })
   const chars = [...'Thank you.'].map(text => sc.el('tspan', { text }, title))
   const lab = sc.text(left, 476, 'To Dr. Baranes, her lab, and all of you.', 'tk-lede', DETAIL)
   return (now: number): void => {
