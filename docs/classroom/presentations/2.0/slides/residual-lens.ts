@@ -5,13 +5,13 @@
  * lens. Later beats tilt the lens flat into the sea's surface over the datum
  * chain.
  */
-import { type Box, type Point, clamp } from '@tidemark/kit/drawing'
+import { type Box, type Point, clamp, distance } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import { BY_STATION, type Located } from '../../stage/gauges.ts'
 import * as site from '../../stage/site.ts'
 import { NARRATED } from '../../1.0/talk/pass.ts'
-import { fx, drawn, rise, show } from './motion.ts'
+import { RADIANS, fx, drawn, rise, show } from './motion.ts'
 import { fade } from './residual-ink.ts'
 import { RECORDED, SAID } from './residual-said.ts'
 import { EASE, run } from './timeline.ts'
@@ -100,9 +100,15 @@ function lines(): readonly (readonly (readonly [number, number])[][])[] {
 }
 
 /**
- * How many times its size the coast plate fitted by `fit` draws under the lens.
+ * How many times its size the coast plate fitted by `fit` draws under the lens,
+ * whose kilometer runs east along Bar Harbor's parallel, at 111.32 km to a
+ * degree of longitude on the equator.
  */
-const enlarged = (fit: ReturnType<typeof site.fitOf>): number => LENS.km / site.kilometer(fit, BAR_HARBOR)
+function enlarged(fit: ReturnType<typeof site.fitOf>): number {
+  const { latitude, longitude } = BAR_HARBOR
+  const east = { latitude, longitude: longitude + 1 / (111.32 * Math.cos(latitude * RADIANS)) }
+  return LENS.km / distance(fit.at(BAR_HARBOR), fit.at(east))
+}
 
 /**
  * Where `place` stands on the stage under the lens, which holds Bar Harbor at
