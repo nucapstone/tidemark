@@ -51,9 +51,7 @@ if (!AVAILABLE) {
   )
 }
 
-test('sets the stage over its controls on a 390 px phone with no overflow', async ({
-  page
-}) => {
+test('sets the stage over its controls on a 390 px phone with no overflow', async ({ page }) => {
   await opened(page, PAGE, 390)
   await expect.poll(page.locator(TIMELINE).visible).toBe(true)
   await expect.poll(() => buttonName(page, '.tm-talk-play')).toBe('Play 0:00 / 9:59')
@@ -130,27 +128,30 @@ test.skipIf(!AVAILABLE)('draws bars over every part before the playhead after a 
     await expect
       .poll(
         () =>
-          page.locator('.tm-talk-lines').evaluate((drawing, end) => {
-            const hue = (node: Element): string => [...node.classList].find(each => each.startsWith('tm-talk-hue-'))!
-            const bars = [...drawing.querySelectorAll('.tm-talk-voiced')].flatMap(path =>
-              [...(path.getAttribute('d') ?? '').matchAll(/M([\d.]+)/gu)].map(found => ({
-                hue: hue(path),
-                x: Number(found[1])
+          page.locator('.tm-talk-lines').evaluate(
+            (drawing, end) => {
+              const hue = (node: Element): string => [...node.classList].find(each => each.startsWith('tm-talk-hue-'))!
+              const bars = [...drawing.querySelectorAll('.tm-talk-voiced')].flatMap(path =>
+                [...(path.getAttribute('d') ?? '').matchAll(/M([\d.]+)/gu)].map(found => ({
+                  hue: hue(path),
+                  x: Number(found[1])
+                }))
+              )
+              const parts = [...drawing.querySelectorAll('.tm-talk-ahead')].map(line => ({
+                from: Number(line.getAttribute('x1')) - 1.5,
+                hue: hue(line),
+                to: Number(line.getAttribute('x2')) + 1.5
               }))
-            )
-            const parts = [...drawing.querySelectorAll('.tm-talk-ahead')].map(line => ({
-              from: Number(line.getAttribute('x1')) - 1.5,
-              hue: hue(line),
-              to: Number(line.getAttribute('x2')) + 1.5
-            }))
-            const within = (bar: (typeof bars)[number], part: (typeof parts)[number]): boolean =>
-              bar.hue === part.hue && bar.x >= part.from && bar.x <= part.to
-            return {
-              ahead: bars.filter(bar => bar.x > end + 0.1).length,
-              bare: parts.filter(part => part.to <= end + 0.1 && !bars.some(bar => within(bar, part))).length,
-              stray: bars.filter(bar => !parts.some(part => within(bar, part))).length
-            }
-          }, (at / RECORDING.duration) * 1000),
+              const within = (bar: (typeof bars)[number], part: (typeof parts)[number]): boolean =>
+                bar.hue === part.hue && bar.x >= part.from && bar.x <= part.to
+              return {
+                ahead: bars.filter(bar => bar.x > end + 0.1).length,
+                bare: parts.filter(part => part.to <= end + 0.1 && !bars.some(bar => within(bar, part))).length,
+                stray: bars.filter(bar => !parts.some(part => within(bar, part))).length
+              }
+            },
+            (at / RECORDING.duration) * 1000
+          ),
         { timeout: 20_000 }
       )
       .toEqual({ ahead: 0, bare: 0, stray: 0 })

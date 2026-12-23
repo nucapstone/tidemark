@@ -198,10 +198,12 @@ export async function pauseAcrossBeat(page: Page): Promise<void> {
  */
 export async function collisions(page: Page): Promise<string[]> {
   const { controls, sides } = await page.locator('.tm-talk').evaluate(talk => {
-    const marks =
-      'button, input, [role="button"], .tm-talk-time, .tm-talk-mono, .tm-talk-linked-tag, .tm-talk-caption'
+    const marks = 'button, input, [role="button"], .tm-talk-time, .tm-talk-mono, .tm-talk-linked-tag, .tm-talk-caption'
     const shown = [...talk.querySelectorAll(marks)].filter(
-      node => node.checkVisibility({ visibilityProperty: true }) && !node.closest('.tm-talk-frame') && !node.matches('.tm-talk-sr')
+      node =>
+        node.checkVisibility({ visibilityProperty: true }) &&
+        !node.closest('.tm-talk-frame') &&
+        !node.matches('.tm-talk-sr')
     )
     return {
       controls: shown.map(node => ({

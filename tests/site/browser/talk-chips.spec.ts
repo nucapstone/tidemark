@@ -54,7 +54,7 @@ for (const width of [390, 768, 1024, 1440, 1920]) {
   test(`keeps the talk's controls apart and inside it at ${width} px`, async ({ page }) => {
     await opened(page, PAGE, width)
     await expect.poll(() => collisions(page)).toEqual([])
-      await slideNumber(page, 10).click()
+    await slideNumber(page, 10).click()
     await expect.poll(() => page.locator('.tm-talk-tblock', 9).attribute('aria-current')).toBe('true')
     await page.evaluate(async () => {
       await document.fonts.ready

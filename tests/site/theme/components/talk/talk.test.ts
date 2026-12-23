@@ -54,20 +54,17 @@ describe('the recording and its tracks', () => {
 })
 
 describe('the recorded talk', () => {
-  test.each(['.tm-talk-tblock'])(
-    'marks the current chapter and adjacent pairs in %s',
-    async selector => {
-      const talk = await mounted(RECORDING.slides[2]![1])
-      const blocks = talk.findAll(`button${selector}`)
-      expect(blocks).toHaveLength(13)
-      expect(blocks.findIndex(block => block.attributes('aria-current') === 'true')).toBe(2)
-      expect(
-        blocks
-          .filter(block => block.classes().includes('tm-talk-block-pair'))
-          .map(block => block.attributes('aria-label')?.slice(6, 8))
-      ).toEqual(['03', '06'])
-    }
-  )
+  test.each(['.tm-talk-tblock'])('marks the current chapter and adjacent pairs in %s', async selector => {
+    const talk = await mounted(RECORDING.slides[2]![1])
+    const blocks = talk.findAll(`button${selector}`)
+    expect(blocks).toHaveLength(13)
+    expect(blocks.findIndex(block => block.attributes('aria-current') === 'true')).toBe(2)
+    expect(
+      blocks
+        .filter(block => block.classes().includes('tm-talk-block-pair'))
+        .map(block => block.attributes('aria-label')?.slice(6, 8))
+    ).toEqual(['03', '06'])
+  })
 
   test('counts the beat, marks the beats ahead, tri-dot TEAM highlights, and attached punctuation', async () => {
     const talk = await mounted(0)

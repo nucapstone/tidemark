@@ -38,7 +38,7 @@ const PER_SECOND = 20
 const PITCH = 3
 const SLICES = 260
 
-const across =(seconds: number): number => Number(svg.fixed((seconds / DURATION) * 1000, 1))
+const across = (seconds: number): number => Number(svg.fixed((seconds / DURATION) * 1000, 1))
 
 /** The middle of a speaker's track in the drawing, 24 units to a track. */
 const trackAt = (speaker: Speaker): number => 12 + 24 * SPEAKERS.indexOf(speaker)
@@ -161,12 +161,7 @@ function tracks(slices: readonly Slice[], time: number): VNode {
 }
 
 /** A clear button over a slide's stretch of its track, which plays that slide alone. */
-function segment(
-  each: Chapter,
-  k: number,
-  active: boolean,
-  press: ReturnType<typeof useScrub>['pressBlock']
-): VNode {
+function segment(each: Chapter, k: number, active: boolean, press: ReturnType<typeof useScrub>['pressBlock']): VNode {
   return (
     <button
       aria-current={active ? 'true' : undefined}
@@ -259,11 +254,11 @@ export const VoiceTracks = defineComponent({
   setup(props) {
     const { playback, scrubbing } = props
     const scrub = useScrub('x', playback, scrubbing)
-    const field     = shallowRef<HTMLElement>()
+    const field = shallowRef<HTMLElement>()
     const { width } = useElementSize(field)
-    const levels    = shallowRef<Float32Array>()
-    const count     = computed(() => Math.min(SLICES, Math.floor(width.value / PITCH) || SLICES))
-    const slices    = computed(() => (levels.value ? slicesOf(count.value, levels.value) : []))
+    const levels = shallowRef<Float32Array>()
+    const count = computed(() => Math.min(SLICES, Math.floor(width.value / PITCH) || SLICES))
+    const slices = computed(() => (levels.value ? slicesOf(count.value, levels.value) : []))
     onMounted(async () => {
       try {
         levels.value = await loudness(PER_SECOND, withBase(`/${FOLDER}/${FILE}`))

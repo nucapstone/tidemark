@@ -2,7 +2,7 @@
 import { describe, expect, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { loudness, recordedVoice } from'../../../../../docs/.vitepress/theme/components/talk/recorded-voice.ts'
+import { loudness, recordedVoice } from '../../../../../docs/.vitepress/theme/components/talk/recorded-voice.ts'
 import { speaker } from '../../../../../docs/.vitepress/theme/components/talk/speaker.ts'
 import { Corner } from '../../../../../docs/classroom/presentations/corner/corner.ts'
 import { holding } from '../../../common/harness/mounting.ts'

@@ -185,10 +185,10 @@ function useFolding() {
 
 /** The slide over its words and controls, with the leaders from the fact cards. */
 function instrument(
-  playback : ReturnType<typeof usePlayback>,
-  parts    : Parts,
-  tools    : Parameters<typeof controlRow>[2],
-  more     : Parameters<typeof controlRow>[3]
+  playback: ReturnType<typeof usePlayback>,
+  parts: Parts,
+  tools: Parameters<typeof controlRow>[2],
+  more: Parameters<typeof controlRow>[3]
 ): VNode {
   const { frame, scrubbing, selected, zoomed } = parts
   return (
