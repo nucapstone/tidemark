@@ -29,10 +29,10 @@ const RAISED = (BANNER.top + BANNER.float) / 2 - LETTERS * SHRUNK
  * reaches, and its opacity as it leaves.
  */
 const RINGS = [
-  [760, 200, 0.5],
-  [840, 260, 0.5],
-  [920, 320, 0.5],
-  [1000, 560, 0.9]
+  [780, 200, 0.5],
+  [860, 260, 0.5],
+  [940, 320, 0.5],
+  [1020, 560, 0.9]
 ] as const
 /**
  * A light crossing the banner every seven seconds and the rings sent out from

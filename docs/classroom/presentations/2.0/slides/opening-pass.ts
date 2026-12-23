@@ -19,7 +19,7 @@ type Targets = ReturnType<typeof marks>['targets']
  * two swaths begin and end off the nadir, and the craft's flight.
  */
 const PASS = {
-  flight: 10_900,
+  flight: 10_300,
   foot: 900,
   from: 108,
   inner: 24 * 0.72,
@@ -81,7 +81,7 @@ export function pass(sc: Scene, clip: string, targets: Targets): (ms: number) =>
   sc.el('path', { class: 'tk-op-track', d: line }, swaths)
 
   // The flight is timed on the recorded talk, where it runs across the take's beats at one pace
-  const departs = heard(SAID.whether * 1000) - 50
+  const departs = heard(SAID.whether * 1000) - 120
   const lands = departs + PASS.flight
   const height = (run: number): number => lerp(PASS.from, PASS.to, glide(since(run, departs, PASS.flight)))
   const crossed = crossings(departs, height, lands, sc, targets, track)

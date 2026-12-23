@@ -140,7 +140,7 @@
   & .tk-op-swath { fill: color-mix(in srgb, var(--tk-op-blue) 22%, transparent); }
 
   & .tk-op-swot {
-    fill      : var(--tm-deep);
+    fill      : var(--tm-ink);
     font-size : 24px;
   }
 

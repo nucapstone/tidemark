@@ -35,12 +35,12 @@ describe('the clock of the banner’s light', () => {
 describe('the words slide 1’s motions start on', () => {
   test.for([
     { second: 5.85, word: 'tidemark' },
-    { second: 7.51, word: 'emma' },
-    { second: 8.85, word: 'kaylee' },
-    { second: 10.05, word: 'james' },
-    { second: 12.92, word: 'baranes' },
-    { second: 17.15, word: 'lowcost' },
-    { second: 17.92, word: 'gauges' }
+    { second: 7.48, word: 'emma' },
+    { second: 8.82, word: 'kaylee' },
+    { second: 10.02, word: 'james' },
+    { second: 12.89, word: 'baranes' },
+    { second: 17, word: 'lowcost' },
+    { second: 17.82, word: 'gauges' }
   ] as const)('starts on $word at $second s of the recorded talk', ({ second, word }) => {
     // The cue uncovers the slide 3.2 s into the recorded talk
     expect(heard(SAID[word] * 1000) / 1000 + 3.2).toBeCloseTo(second, 6)
