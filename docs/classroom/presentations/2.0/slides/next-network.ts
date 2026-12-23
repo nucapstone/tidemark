@@ -28,11 +28,14 @@ const SECOND = RECORDING.starts[1]!
 function gap(sc: Scene) {
   const slots = SLOTS.map(cx => {
     const d = `M${move.fx(cx - ROW.width / 2)} ${BASE}v-60h${ROW.width}v60`
-    return stroke(sc, sc.svg, d, `stroke:${INK}`, 2, { 'stroke-dasharray': '4 4' })
+    return stroke(sc, sc.svg, d, `stroke:${INK}`, 2, { 'stroke-dasharray': '4 4', 'stroke-linecap': 'butt' })
   })
   const x = SLOTS.reduce((sum, cx) => sum + cx, 0) / Math.max(1, SLOTS.length)
   const d = `M${ROW.hub1} ${RAIL + 22}C${ROW.hub1} 390 ${x} 420 ${x} ${BASE - 104}`
-  const reach = stroke(sc, sc.svg, d, `stroke:${INK}`, 2, { 'stroke-dasharray': '7 6' })
+  const reach = stroke(sc, sc.svg, d, `stroke:${INK}`, 2, {
+    'stroke-dasharray': '7 6',
+    'stroke-linecap': 'butt'
+  })
   const label = sc.text(ROW.end + ROW.width / 2, BASE - 74, 'NO PASS YET', 'tk-label-ink tk-end')
   return (now: number): void => {
     slots.forEach((slot, i) => move.alpha(slot, run(now, SAID.kennebec - 0.3 + i * 0.07, 0.5)))
@@ -79,10 +82,8 @@ function columns(sc: Scene) {
  * flashes, holds, and fades.
  */
 function wave(ring: SVGElement, now: number, start: number): void {
-  const grown = lerp(1, 2.4, quadOut((now - start) / 1.3))
-  ring.setAttribute('r', move.fx(11 * grown))
-  ring.setAttribute('stroke-width', (2.5 * grown).toFixed(2))
-  ring.setAttribute('opacity', through(now, start, 1.3, [0, 1, 0.6, 0], quadOut).toFixed(2))
+  bars.widen(ring, 11, quadOut((now - start) / 1.6))
+  move.alpha(ring, 0.86 * through(now, start - 0.05, 1.5, [0, 1, 0.6, 0], EASE.line))
 }
 
 /**
@@ -103,21 +104,23 @@ function gauges(sc: Scene) {
   const spread = row.toSorted((a, b) => near(a.cx) - near(b.cx))
   const rings = [...fixed, ...spread].map(({ cx }, i) => ({
     ring: sc.el('circle', { cx, cy: BASE, fill: 'none', stroke: 'var(--tk-celadon)', 'stroke-width': 2.5 }),
-    start: SAID.agency + (i < fixed.length ? 0.3 + i * 0.034 : 1.1 + (i - fixed.length) * 0.034)
+    start: SAID.agency + (i < fixed.length ? 0.15 + i * 0.034 : 0.95 + (i - fixed.length) * 0.034)
   }))
+  /* The gauges beside Port Clyde rise one after another, so their count skips its column. */
+  const others = row.filter(bar => bar !== port)
   return {
     row,
     paint(now: number): void {
       move.drawn(base, run(now, SAID.any - 0.2, 1, glide))
       move.drawn(box, run(now, SAID.any + 0.5, 0.7, glide))
-      const fade = bars.arrived(now, SECOND)
+      const fade = run(now, SECOND + 0.05, 0.3, glide)
       move.alpha(box, now < SAID.any + 0.5 ? 0 : 1 - fade)
       const named = bars.arrived(now, SAID.any + 0.7)
-      bars.settle(label, named + fade, 10)
+      bars.settle(label, named, 10, -8 * fade)
       move.alpha(label, named - fade)
       bars.settle(title, bars.arrived(now, SECOND + 0.75), 10)
       row.forEach((bar, i) => {
-        const start = bar === port ? SAID.any + 0.3 : SECOND + 0.15 + i * 0.036
+        const start = bar === port ? SAID.any + 0.3 : SECOND + 0.15 + others.indexOf(bar) * 0.036
         const lift =
           3 * run(now, SAID.unknown - 0.2 + i * 0.02, 0.6) + 5 * sprung(now, SAID.split + 0.1 + i * 0.018, 0.3, 0.7)
         move.scaled(bar.group, 1, sprung(now, start, 0.3, 0.7), bar.cx, BASE)
@@ -156,7 +159,7 @@ function rail(sc: Scene, most: number) {
           : 0.25 * bars.pulse(now, SAID.two - 0.1 + i * 0.05, 0.65) +
             0.25 * bars.pulse(now, SAID.add + 0.3 + i * 0.05, 0.65) +
             (pass === most ? 0.4 * bars.pulse(now, SAID.crosses - 0.2, 0.7) : 0)
-      const p = run(now, start, 0.4)
+      const p = sprung(now, start, 0.3, 0.52)
       move.popped(group, p + pulse / 0.7, 0.3, cx, RAIL)
       move.alpha(group, p)
       bars.settle(label, bars.arrived(now, named), 8)
@@ -208,7 +211,8 @@ export function network(sc: Scene) {
   const chart = gauges(sc)
   const { row } = chart
   const picks = row.filter((_, i) => i % 3 === 1)
-  const each = Math.max(0.42, (SAID.compare - SAID.leave - 0.2) / picks.length)
+  // 0.21 s off the stretch gives the recording's step of 0.9625 s between gauges.
+  const each = Math.max(0.42, (SAID.compare - SAID.leave - 0.21) / picks.length)
   const count = (n: number) => row.filter(bar => bar.g.numbers.includes(n)).length
   const most = PASSES.reduce((a, b) => (count(b) > count(a) ? b : a))
   const hubs = rail(sc, most)
@@ -235,7 +239,7 @@ export function network(sc: Scene) {
       const at = SAID.leave + index * each
       const from = picks[Math.max(0, index - 1)]!.cx
       const pick = picks[index]!
-      move.place(frame, lerp(from, pick.cx, run(now, at, Math.min(0.3, each * 0.4))), 0)
+      move.place(frame, lerp(from, pick.cx, run(now, at, Math.min(0.3, each * 0.4), glide)), 0)
       move.alpha(frame, run(now, SAID.leave, 0.3) - run(now, SAID.leave + picks.length * each, 0.26))
       if (now >= at) move.alpha(pick.group, 1 - 0.75 * bars.pulse(now, at, each))
       paths.forEach(({ glow, hold, i, line, seen }, j) => {
