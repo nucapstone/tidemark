@@ -5,7 +5,7 @@
 import type { Scene, Slide } from '../../beats/scene.ts'
 import { BOARD_HEAD, BOX } from '../../stage/schemas.ts'
 import { coast } from './closing-coast.ts'
-import { RECORDING, SAID, taken } from './closing-said.ts'
+import { LEAD, RECORDING, SAID, taken } from './closing-said.ts'
 import { site } from './closing-site.ts'
 import { lift, quadOut, sprung } from './eased.ts'
 import * as move from './motion.ts'
@@ -19,7 +19,6 @@ const BLUE = 'var(--tm-link)'
 const DETAIL = { style: 'font-size:34px;font-style:italic;fill:var(--tm-ink)' }
 const HITS = TARGETS.filter(target => target.both).length
 const MISSES = TARGETS.filter(target => target.far).length
-const THIRD = taken(RECORDING.starts[2]!)
 const Y = 262
 const FIRST = TARGETS.length - MISSES
 
@@ -112,7 +111,7 @@ function result(sc: Scene) {
       lift(miss, now, SAID.datum + 0.1, 8)
       lift(answer, now, SAID.gauges - 0.1, 14)
       lift(sub, now, SAID.satellite, 12)
-      const exit = run(now, THIRD - 0.51, 0.4, quadOut)
+      const exit = run(now, SAID.thanks - 0.5, 0.4, quadOut)
       move.alpha(group, 1 - exit)
       move.place(group, 0, -12 * exit)
     }
@@ -129,8 +128,8 @@ function thanks(sc: Scene) {
   const chars = [...'Thank you.'].map(text => sc.el('tspan', { text }, title))
   const lab = sc.text(left, 476, 'To Dr. Baranes, her lab, and all of you.', 'tk-lede', DETAIL)
   return (now: number): void => {
-    move.place(title, 0, 20 * (1 - sprung(now, THIRD, 0.2, 1)))
-    chars.forEach((letter, i) => move.alpha(letter, run(now, THIRD + i * 0.055, 0.3, quadOut)))
+    move.place(title, 0, 20 * (1 - sprung(now, SAID.thanks, 0.2, 1)))
+    chars.forEach((letter, i) => move.alpha(letter, run(now, SAID.thanks + i * 0.055, 0.3, quadOut)))
     lift(lab, now, SAID.baranes - 0.2, 10)
   }
 }
@@ -151,7 +150,7 @@ export const CLOSING: Slide = {
     const address = site(sc)
     sc.tick(scene => {
       const clock = read(scene)
-      const now = taken(clock)
+      const now = taken(clock + LEAD)
       swell(clock)
       tally.paint(now)
       close(now)
