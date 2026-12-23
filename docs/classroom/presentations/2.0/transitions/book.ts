@@ -72,7 +72,7 @@ export function coins({ from, incoming, layer, outgoing, to }: Reading): Moment 
     ring.setAttribute('ry', fx(ry))
     ring.style.stroke = `color-mix(in srgb, ${frame.INK} ${fx(100 * f)}%, ${coinInk})`
     ring.style.strokeWidth = `${fx(lerp(coinWidth, RIM, f) * (1 + 0.5 * face))}px`
-    for (const part of heading) away(part, false, cubicOut(clamp((ms - 1480) / 500)))
+    for (const part of heading) away(part, false, cubicOut(clamp((ms - 1500) / 500)))
     ring.style.opacity = svg.opacityOf((0.75 + 0.25 * flash) * clamp((2000 - at) / 120))
     next.style.clipPath = at < 1480 ? `ellipse(${radii} at ${frame.origin(x, y)})` : ''
     last.style.opacity = svg.opacityOf(1 - frame.move(at, 80, 980))
