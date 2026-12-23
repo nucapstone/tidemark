@@ -3,6 +3,7 @@ import { describe, expect, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { measured } from '../../../../../docs/.vitepress/theme/components/talk/measure.ts'
+import { ringsOf } from '../../../../../docs/.vitepress/theme/components/talk/recorded-rings.ts'
 import { loudness } from '../../../../../docs/.vitepress/theme/components/talk/recorded-voice.ts'
 import { speaker } from '../../../../../docs/.vitepress/theme/components/talk/speaker.ts'
 import { Corner } from '../../../../../docs/classroom/presentations/corner/corner.ts'
@@ -86,10 +87,12 @@ describe('the speaker beside the recorded figure', () => {
     expect(contexts).not.toHaveBeenCalled()
   })
 
-  test('draws the rings of the second a paused page opens on, fetching nothing', () => {
+  test('draws a paused page’s rings once its slide’s take is read, fetching nothing', async () => {
     const { audio, badge, canvas, fetched } = speaking()
     const fill = vi.spyOn(canvas(), 'fill')
     badge.place(0, 10, false, audio)
+    expect(fill).not.toHaveBeenCalled()
+    await ringsOf(0)
     expect(fill).toHaveBeenCalled()
     expect(fetched).not.toHaveBeenCalled()
   })
@@ -108,10 +111,11 @@ describe('the rings at a handover', () => {
   test.for([
     { drawn: false, seconds: 34.1 },
     { drawn: true, seconds: 40 }
-  ])('print from the next voice at $seconds s: $drawn', ({ drawn, seconds }) => {
+  ])('print from the next voice at $seconds s: $drawn', async ({ drawn, seconds }) => {
     const { audio, badge, canvas } = speaking()
     const fill = vi.spyOn(canvas(), 'fill')
     badge.place(1, seconds, false, audio)
+    await Promise.all([ringsOf(0), ringsOf(1)])
     expect(fill.mock.calls.length > 0).toBe(drawn)
   })
 })

@@ -5,9 +5,8 @@ import { SLIDES } from '../../../../classroom/presentations/2.0/talk/slides.ts'
 import * as loop from '../../../../classroom/presentations/beats/loop.ts'
 import { Corner, ENTRANCE } from '../../../../classroom/presentations/corner/corner.ts'
 import type * as rings from '../../../../classroom/presentations/corner/rings.ts'
-import { printed } from '../../../../classroom/presentations/corner/waves.ts'
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
-import RINGS from '../../../lib/shared/talk/rings.json' with { type: 'json' }
+import { ringsOf } from './recorded-rings.ts'
 
 /** How long before a speaker lands the one in the corner starts to leave. */
 const HANDOVER = ENTRANCE.exit + 0.15 + ENTRANCE.lead
@@ -19,17 +18,33 @@ const HANDOVER = ENTRANCE.exit + 0.15 + ENTRANCE.lead
 const LANDS = [4.5, 35.55, 83.55, 114.305, 150.95, 202.925, 239.583, 286.098, 332.337, 386.127, 440.387, 495.297, 563.5]
 
 /**
- * The recorded talk's voice rings, a take for each slide. A later take's rings
- * show once the portrait before it has left, so no ring prints over a leaving
- * speaker.
+ * The recorded talk's voice rings, a take for each slide, empty until its rings
+ * are read. A later take's rings show once the portrait before it has left, so
+ * no ring prints over a leaving speaker.
  */
 function takes(): rings.Recorded {
   return {
-    takes: RINGS.slides.map((rows, index) => ({
-      shown: index ? LANDS[index]! - HANDOVER + ENTRANCE.exit : 0,
-      waves: rows.map(printed)
+    takes: LANDS.map((land, index) => ({
+      shown: index ? land - HANDOVER + ENTRANCE.exit : 0,
+      waves: []
     }))
   }
+}
+
+/**
+ * Reads the take of `slide` into `recorded` and draws the corner's frame again,
+ * since a paused one draws no other. A take that fails to load has no rings
+ * until its slide is next reached.
+ */
+async function hear(corner: Corner, recorded: rings.Recorded, slide: number): Promise<void> {
+  const take = recorded.takes[slide]
+  if (!take || take.waves.length > 0) return
+  try {
+    take.waves = await ringsOf(slide)
+  } catch {
+    return
+  }
+  corner.frame(corner.clock * 1000)
 }
 
 /**
@@ -79,6 +94,9 @@ export function speaker(host: HTMLElement) {
       }
       if (index !== slide) {
         index = slide
+        // A slide opens on the take before it, which shows until the portrait has left.
+        void hear(corner, recorded, slide - 1)
+        void hear(corner, recorded, slide)
         if (follows) enter(corner, slide, seconds)
         else corner.set(SLIDES[slide]!.speaker)
       }
