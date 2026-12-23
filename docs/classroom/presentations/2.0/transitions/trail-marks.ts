@@ -11,6 +11,7 @@ import * as svg from '../../stage/svg.ts'
 import { copyOf } from '../../transition/look.ts'
 import { away, lay, type Reading } from '../../transition/take.ts'
 import { rest } from '../slides/motion.ts'
+import { TAKE_SEED, washAt } from '../slides/residual-grain.ts'
 import * as frame from './frame.ts'
 import * as trailCamera from './trail-camera.ts'
 
@@ -155,7 +156,6 @@ export function rings(
  * `left` of slide 6 showing through the sheet.
  */
 export function washes(): (left: number, last: HTMLElement) => void {
-  const id = svg.uid('grain')
   const [sheet, grain] = [
     'background:var(--tm-page)',
     'z-index:3;opacity:0.05;pointer-events:none;will-change:transform'
@@ -164,6 +164,23 @@ export function washes(): (left: number, last: HTMLElement) => void {
     wash.style.cssText = `position:absolute;inset:0;${look}`
     return wash
   }) as [HTMLDivElement, HTMLDivElement]
+  return (left, last) => {
+    if (!sheet.isConnected) {
+      sheet.style.zIndex = last.style.zIndex
+      lay(last, sheet, grain)
+      speckle(grain, washAt(last))
+    }
+    last.style.opacity = left > 0.002 ? '' : '0'
+    sheet.style.opacity = left < 0.998 ? svg.opacityOf(1 - left) : '0'
+  }
+}
+
+/**
+ * The grain as a filter over the whole stage, which `wash` draws as it first
+ * paints.
+ */
+function filtered(wash: HTMLElement): void {
+  const id = svg.uid('grain')
   const field = node(
     'svg',
     {
@@ -172,7 +189,7 @@ export function washes(): (left: number, last: HTMLElement) => void {
       viewBox: `0 0 ${schemas.W} ${schemas.H}`,
       width: '100%'
     },
-    grain
+    wash
   )
   const filter = node(
     'filter',
@@ -186,18 +203,26 @@ export function washes(): (left: number, last: HTMLElement) => void {
     },
     field
   )
-  node('feTurbulence', { baseFrequency: 0.85, numOctaves: 2, seed: 7, type: 'fractalNoise' }, filter)
+  node('feTurbulence', { baseFrequency: 0.85, numOctaves: 2, seed: TAKE_SEED, type: 'fractalNoise' }, filter)
   const speck = '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 -0.55'
   node('feColorMatrix', { result: 'speck', type: 'matrix', values: speck }, filter)
   node('feFlood', { result: 'ink', style: 'flood-color:var(--tm-ink)' }, filter)
   node('feComposite', { in: 'ink', in2: 'speck', operator: 'in' }, filter)
   node('rect', { filter: `url(#${id})`, height: schemas.H, width: schemas.W }, field)
-  return (left, last) => {
-    if (!sheet.isConnected) {
-      sheet.style.zIndex = last.style.zIndex
-      lay(last, sheet, grain)
-    }
-    last.style.opacity = left > 0.002 ? '' : '0'
-    sheet.style.opacity = left < 0.998 ? svg.opacityOf(1 - left) : '0'
-  }
+}
+
+/**
+ * Fills `wash` with the take's specks in the page's ink, from the raster `made`
+ * ahead, or else through the filter.
+ */
+function speckle(wash: HTMLElement, made: HTMLCanvasElement | undefined): void {
+  if (!made) return filtered(wash)
+  const canvas = Object.assign(document.createElement('canvas'), { height: made.height, width: made.width })
+  canvas.style.cssText = 'display:block;width:100%;height:100%;color:var(--tm-ink)'
+  wash.append(canvas)
+  const pen = canvas.getContext('2d')!
+  pen.drawImage(made, 0, 0)
+  pen.globalCompositeOperation = 'source-in'
+  pen.fillStyle = getComputedStyle(canvas).color
+  pen.fillRect(0, 0, canvas.width, canvas.height)
 }

@@ -1,6 +1,7 @@
 /**
  * The grain over slide 7's ground: two octaves of fractal noise as specks of
- * the page's ink, rastered once and drifting 6 units a second.
+ * the page's ink, rastered once and drifting 6 units a second. The take into
+ * the slide lays a grain of its own over the whole stage, rastered here too.
  */
 import type { Scene } from '../../beats/scene.ts'
 import { seeded } from '../../stage/random.ts'
@@ -12,6 +13,26 @@ import { SAID } from './residual-said.ts'
  */
 export interface Still {
   address?: Promise<string>
+}
+
+/**
+ * A field of noise to raster: its seed, the units it covers, and its pixels to
+ * a unit across and down.
+ */
+interface Field {
+  across: number
+  down: number
+  seed: number
+  tall: number
+  wide: number
+}
+
+/**
+ * The take's grain and the size in pixels it was last asked for at.
+ */
+interface Wash {
+  canvas?: HTMLCanvasElement | undefined
+  size?: string
 }
 
 /**
@@ -35,10 +56,20 @@ const SEED = Math.floor(seeded(7)() * 1000)
 const STILL: Still = {}
 
 /**
- * The units one tile of the raster covers, few enough that a machine four times
- * slower than a desktop draws one well inside a frame.
+ * The seed of the noise in the take's grain.
  */
-const TILE = { tall: 100, wide: 100 } as const
+export const TAKE_SEED = 7
+
+/**
+ * The pixels across and down one tile of a raster, which keeps each idle
+ * stretch's filtering short.
+ */
+const TILE = 125
+
+/**
+ * The raster of the take's grain, for one size of stage at a time.
+ */
+const WASH: Wash = {}
 
 /**
  * The units after which the drift starts over, which the raster holds off the
@@ -52,23 +83,25 @@ const WRAP = 400
 const WIDE = schemas.W + WRAP
 
 /**
- * Draws the tiles from the `k`th on through `pen`, one to each idle stretch.
+ * Draws the tiles of `field` from the `k`th on through `pen`, one to each idle
+ * stretch.
  */
-async function drawn(pen: CanvasRenderingContext2D | null, k: number): Promise<void> {
-  const across = WIDE / TILE.wide
-  if (k === (across * schemas.H) / TILE.tall) return
-  const left = (k % across) * TILE.wide
-  const top = Math.floor(k / across) * TILE.tall
+async function drawn(field: Field, k: number, pen: CanvasRenderingContext2D | null): Promise<void> {
+  const [width, height] = pixels(field)
+  const across = Math.ceil(width / TILE)
+  if (k === across * Math.ceil(height / TILE)) return
+  const left = (k % across) * TILE
+  const top = Math.floor(k / across) * TILE
   const image = new Image()
   await new Promise(done => {
     image.addEventListener('load', done, { once: true })
-    image.src = `data:image/svg+xml,${encodeURIComponent(tile(left, top))}`
+    image.src = `data:image/svg+xml,${encodeURIComponent(tile(field, left, top))}`
   })
   await idle()
-  pen?.drawImage(image, left * RATIO, top * RATIO)
+  pen?.drawImage(image, left, top)
   // A canvas puts its draws off until it is read, so this read draws the tile in this turn.
   pen?.getImageData(0, 0, 1, 1)
-  await drawn(pen, k + 1)
+  await drawn(field, k + 1, pen)
 }
 
 /**
@@ -91,15 +124,27 @@ async function masked(address: Promise<string>, specks: HTMLElement, wash: HTMLE
 }
 
 /**
- * The address of the whole raster, clear but for the specks, so that it masks a
- * fill of any ink.
+ * A canvas of the whole of `field`, clear but for white specks.
+ */
+async function noise(field: Field): Promise<HTMLCanvasElement> {
+  const [width, height] = pixels(field)
+  const canvas = Object.assign(document.createElement('canvas'), { height: height, width: width })
+  await drawn(field, 0, canvas.getContext('2d', { willReadFrequently: true }))
+  return canvas
+}
+
+/**
+ * The pixels across and down the raster of `field`.
+ */
+function pixels({ across, down, tall, wide }: Field): [number, number] {
+  return [Math.round(wide * across), Math.round(tall * down)]
+}
+
+/**
+ * The address of slide 7's whole raster, which masks a fill of any ink.
  */
 async function raster(): Promise<string> {
-  const canvas = Object.assign(document.createElement('canvas'), {
-    height: schemas.H * RATIO,
-    width: WIDE * RATIO
-  })
-  await drawn(canvas.getContext('2d', { willReadFrequently: true }), 0)
+  const canvas = await noise({ across: RATIO, down: RATIO, seed: SEED, tall: schemas.H, wide: WIDE })
   return new Promise(done => {
     canvas.toBlob(blob => {
       if (blob) done(URL.createObjectURL(blob))
@@ -108,19 +153,45 @@ async function raster(): Promise<string> {
 }
 
 /**
- * An SVG of the noise in the tile whose corner is at `left` and `top`, its
- * filter spanning the whole raster so every tile reads one field.
+ * The screen's pixels across and down `layer`.
  */
-function tile(left: number, top: number): string {
-  const whole = `width="${WIDE}" height="${schemas.H}"`
+function screened(layer: Element): [number, number] {
+  return [Math.round(layer.clientWidth * devicePixelRatio), Math.round(layer.clientHeight * devicePixelRatio)]
+}
+
+/**
+ * An SVG of the noise of `field` in the tile whose corner is at the pixel
+ * `left` and `top`. The filter covers that tile alone, and reads the noise in
+ * the drawing's units, so the tiles join into one field.
+ */
+function tile(field: Field, left: number, top: number): string {
+  const [all, down] = pixels(field)
+  const width = Math.min(TILE, all - left)
+  const height = Math.min(TILE, down - top)
+  const [x, y] = [left / field.across, top / field.down]
+  const [wide, tall] = [width / field.across, height / field.down]
+  const region = `x="${x}" y="${y}" width="${wide}" height="${tall}"`
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE.wide * RATIO}" height="${TILE.tall * RATIO}" viewBox="${left} ${top} ${TILE.wide} ${TILE.tall}">` +
-    `<filter id="g" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" ${whole} color-interpolation-filters="sRGB">` +
-    `<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="${SEED}" stitchTiles="stitch" result="noise"/>` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${x} ${y} ${wide} ${tall}" preserveAspectRatio="none">` +
+    `<filter id="g" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" ${region} color-interpolation-filters="sRGB">` +
+    `<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="${field.seed}" result="noise"/>` +
     '<feColorMatrix in="noise" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 -0.55" result="alpha"/>' +
     '<feFlood flood-color="white" result="ink"/><feComposite in="ink" in2="alpha" operator="in"/></filter>' +
-    `<rect ${whole} filter="url(#g)"/></svg>`
+    `<rect ${region} filter="url(#g)"/></svg>`
   )
+}
+
+/**
+ * Rasters the take's grain at `width` by `height` pixels, and keeps it unless
+ * another size has been asked for since.
+ */
+async function washed(width: number, height: number): Promise<void> {
+  const size = `${width}x${height}`
+  WASH.size = size
+  WASH.canvas = undefined
+  const field = { across: width / schemas.W, down: height / schemas.H, seed: TAKE_SEED }
+  const canvas = await noise({ ...field, tall: schemas.H, wide: schemas.W })
+  if (WASH.size === size) WASH.canvas = canvas
 }
 
 /**
@@ -148,4 +219,22 @@ export function grain(sc: Scene, still: Still = STILL): (now: number) => void {
  */
 export function rasterAhead(still: Still = STILL): Promise<string> {
   return (still.address ??= raster())
+}
+
+/**
+ * Starts the raster of the take's grain at the screen's pixels across `layer`,
+ * a slide's layer on the stage, unless that size is rastered or under way.
+ */
+export function washAhead(layer: Element | null = document.querySelector('.tk-layer')): void {
+  if (!layer) return
+  const [width, height] = screened(layer)
+  if (width && height && WASH.size !== `${width}x${height}`) void washed(width, height)
+}
+
+/**
+ * The take's grain where it has been rastered at the screen's pixels across
+ * `layer`.
+ */
+export function washAt(layer: Element): HTMLCanvasElement | undefined {
+  return WASH.size === screened(layer).join('x') ? WASH.canvas : undefined
 }

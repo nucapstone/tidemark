@@ -1,18 +1,15 @@
 import * as svg from '@tidemark/kit/drawing'
 import { useElementSize } from '@vueuse/core'
-import { withBase } from 'vitepress'
 import { type PropType, type Ref, type VNode, computed, defineComponent, onMounted, shallowRef } from 'vue'
 
-import { FOLDER } from '../../../lib/shared/talk/tracks.ts'
 import { SpeakerDot } from './icons.tsx'
 import type { Playback } from './playback.ts'
-import { loudness } from './recorded-voice.ts'
+import { PER_SECOND, loudness } from './recorded-voice.ts'
 import { useScrub } from './scrub.ts'
 import {
   CHAPTERS,
   type Chapter,
   DURATION,
-  FILE,
   PEOPLE,
   PORTRAITS,
   SPEAKERS,
@@ -30,11 +27,7 @@ interface Slice {
   readonly speaker: Speaker
 }
 
-/**
- * Loudness readings per second, the pixels each bar takes, and the most bars
- * the whole recording is drawn in.
- */
-const PER_SECOND = 20
+/** The pixels each bar takes and the most bars the whole recording is drawn in. */
 const PITCH = 3
 const SLICES = 260
 
@@ -261,9 +254,9 @@ export const VoiceTracks = defineComponent({
     const slices = computed(() => (levels.value ? slicesOf(count.value, levels.value) : []))
     onMounted(async () => {
       try {
-        levels.value = await loudness(PER_SECOND, withBase(`/${FOLDER}/${FILE}`))
+        levels.value = await loudness()
       } catch {
-        // A recording that will not decode leaves the hairlines, and the player reports its own failure.
+        // A chunk that fails to load leaves the hairlines.
       }
     })
     return (): VNode => {

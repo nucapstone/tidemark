@@ -4,7 +4,9 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   type Still,
   grain,
-  rasterAhead
+  rasterAhead,
+  washAhead,
+  washAt
 } from '../../../../../../docs/classroom/presentations/2.0/slides/residual-grain.ts'
 import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
 
@@ -34,8 +36,9 @@ async function laid(): Promise<{ host: HTMLElement; paint: (now: number) => void
  * Stands in for the browser's idle stretches, image loads, and canvas, noting
  * the order of each stretch and each tile drawn.
  */
-function drawingByHand(): { log: string[] } {
+function drawingByHand(): { log: string[]; tiles: string[] } {
   const log: string[] = []
+  const tiles: string[] = []
   vi.stubGlobal('requestIdleCallback', (done: () => void) => {
     log.push('idle')
     queueMicrotask(done)
@@ -46,6 +49,17 @@ function drawingByHand(): { log: string[] } {
       addEventListener(_: string, done: () => void) {
         queueMicrotask(done)
       }
+
+      #address = ''
+
+      get src() {
+        return this.#address
+      }
+
+      set src(address: string) {
+        this.#address = address
+        tiles.push(decodeURIComponent(address.slice(address.indexOf(',') + 1)))
+      }
     }
   )
   const pen = {
@@ -54,7 +68,17 @@ function drawingByHand(): { log: string[] } {
   }
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as never)
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(done => done(new Blob()))
-  return { log }
+  return { log, tiles }
+}
+
+/**
+ * A layer of the stage `width` by `height` pixels across the screen.
+ */
+function layerOf(width: number, height: number): HTMLElement {
+  return Object.defineProperties(document.createElement('div'), {
+    clientHeight: { value: height },
+    clientWidth: { value: width }
+  })
 }
 
 describe('the grain over slide 7', () => {
@@ -64,6 +88,41 @@ describe('the grain over slide 7', () => {
     await rasterAhead(still)
     const corners = Array.from({ length: 180 }, (_, k) => `${(k % 20) * 125},${Math.floor(k / 20) * 125}`)
     expect(log).toStrictEqual(corners.flatMap(corner => ['idle', corner]))
+  })
+})
+
+describe('each tile of the grain over slide 7', () => {
+  it('filters no more than the tile shows', async () => {
+    const { tiles } = drawingByHand()
+    await rasterAhead({})
+    const spans = tiles.map(svg => ({
+      covered: Array.from(svg.matchAll(/ x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/gu), span =>
+        span.slice(1).join(' ')
+      ),
+      viewed: /viewBox="([^"]+)"/u.exec(svg)![1]
+    }))
+    expect(spans).toHaveLength(180)
+    for (const { covered, viewed } of spans) expect(covered).toStrictEqual([viewed, viewed])
+  })
+})
+
+describe('the take’s grain, once for each layer', () => {
+  it('rasters the take’s grain once, at the pixels its layer covers', async () => {
+    const { log } = drawingByHand()
+    const layer = layerOf(300, 200)
+    washAhead(layer)
+    washAhead(layer)
+    await vi.waitFor(() => expect(washAt(layer)).toBeDefined())
+    expect([washAt(layer)!.width, washAt(layer)!.height]).toStrictEqual([300, 200])
+    expect(log.filter(each => each !== 'idle')).toStrictEqual(['0,0', '125,0', '250,0', '0,125', '125,125', '250,125'])
+    expect(washAt(layerOf(600, 400))).toBeUndefined()
+  })
+
+  it('rasters no grain for the take where no layer is laid out', () => {
+    const { log } = drawingByHand()
+    washAhead(null)
+    washAhead(layerOf(0, 0))
+    expect(log).toStrictEqual([])
   })
 
   it('lies beneath the drawing', async () => {
