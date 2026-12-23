@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 import { describe, expect, onTestFinished, vi } from 'vitest'
-import { nextTick } from 'vue'
 
 import { ringsOf } from '../../../../../docs/.vitepress/theme/components/talk/recorded-rings.ts'
 import { speaker } from '../../../../../docs/.vitepress/theme/components/talk/speaker.ts'
@@ -97,15 +96,11 @@ describe('the rings at a handover', () => {
 })
 
 describe('the portrait when the page changes', () => {
-  test('reads the palette again when the page changes its scheme', async () => {
+  test('reads the palette again when the stage restyles it', () => {
     const colors = vi.spyOn(Corner.prototype, 'restyle')
-    speaking()
-    await nextTick()
+    const { badge } = speaking()
     colors.mockClear()
-    const root = document.documentElement
-    root.classList.toggle('dark')
-    await Promise.resolve()
-    root.classList.toggle('dark')
+    badge.restyle()
     expect(colors).toHaveBeenCalledOnce()
   })
 

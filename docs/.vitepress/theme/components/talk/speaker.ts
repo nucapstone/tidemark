@@ -1,5 +1,3 @@
-import { useMutationObserver } from '@vueuse/core'
-
 import { share } from '../../../../classroom/presentations/2.0/cues/clock.ts'
 import { OUTLINE } from '../../../../classroom/presentations/2.0/talk/outline.ts'
 import * as loop from '../../../../classroom/presentations/beats/loop.ts'
@@ -67,7 +65,6 @@ function enter(corner: Corner, index: number, seconds: number): void {
  */
 export function speaker(host: HTMLElement) {
   const corner = new Corner(host, true)
-  const scheme = useMutationObserver(document.documentElement, () => corner.restyle(), { attributeFilter: ['class'] })
   const recorded = takes()
   let player: HTMLAudioElement | undefined
   let index = -1
@@ -79,7 +76,6 @@ export function speaker(host: HTMLElement) {
   }
   return {
     dispose() {
-      scheme.stop()
       corner.dispose()
     },
 
@@ -107,6 +103,10 @@ export function speaker(host: HTMLElement) {
       corner.fade(closing ? 1 - share((seconds - end) * 1000, 900, 1600) : 1)
     },
 
-    reset
+    reset,
+
+    restyle() {
+      corner.restyle()
+    }
   }
 }

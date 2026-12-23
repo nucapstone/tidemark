@@ -4,6 +4,8 @@
  * median and the median absolute deviation the record reduces to.
  */
 
+import { ANCHORS } from './yardstick-data.ts'
+
 /**
  * One pass's residual: the day it flew, the residual, and whether the gauge's
  * check leaves it out.
@@ -15,10 +17,15 @@ export interface Residual {
 }
 
 /**
+ * Bar Harbor among the anchors, whose residuals are the passes the record keeps.
+ */
+const BAR_HARBOR = ANCHORS.find(anchor => anchor.gauge.station === 'NWLON_8413320')!
+
+/**
  * The record's median residual, which is the gauge's offset, and the median
  * absolute deviation about it, which is its spread, in centimeters.
  */
-export const OFFSET = { mad: 2.6, median: 3 } as const
+export const OFFSET = { mad: BAR_HARBOR.mad, median: BAR_HARBOR.median } as const
 
 const RECORD = `28.9:1.3 41.3:-2.9 49.7:2.9 59.6:2.1 62.2:4.8 70.6:5.6 80.5:12.9 91.4:6.6 101.4:5.8 103.9:2.5 112.3:-3.5
 122.2:5.6 124.8:2.2 133.2:-1 143.1:2.8 145.7:5.6 164:12 166.5:0.5 174.9:-0.4 184.8:-1.4 187.4:0.1 195.8:7.7 205.7:1.5

@@ -106,13 +106,30 @@ describe('the talk page stage on a change around it', () => {
     window.dispatchEvent(new Event('online'))
     expect(reconnect).toHaveBeenCalledOnce()
   })
+})
 
+describe('the talk page stage when the color scheme changes', () => {
   test('draws the paused slide again when the page changes color scheme', async () => {
     const { wrapper } = hosted()
     await nextTick()
     const drew = vi.spyOn(Scene.prototype, 'frame')
     document.documentElement.classList.add('dark')
     await vi.waitFor(() => expect(drew).toHaveBeenCalled())
+    wrapper.unmount()
+    document.documentElement.classList.remove('dark')
+  })
+
+  test('builds a change paused midway again from the new color scheme', async () => {
+    const { audio, wrapper } = hosted()
+    await nextTick()
+    audio.value!.currentTime = RECORDING.slides[1]![0]! + 0.5
+    audio.value!.dispatchEvent(new Event('seeked'))
+    const leaving = () => wrapper.element.querySelector(`svg[aria-label="${NAMES[0]}"]`)
+    await vi.waitFor(() => expect(wrapper.findAll('svg.tk-slide')).toHaveLength(2))
+    const drawn = leaving()
+    document.documentElement.classList.add('dark')
+    await vi.waitFor(() => expect(leaving()).not.toBe(drawn))
+    expect(leaving()).not.toBeNull()
     wrapper.unmount()
     document.documentElement.classList.remove('dark')
   })

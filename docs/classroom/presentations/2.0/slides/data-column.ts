@@ -22,8 +22,11 @@ interface Dotted {
   y: number
 }
 
-const DUE = 3309
-const HELD = 3173
+/**
+ * The times a pass was due over a gauge, and the looks the fetched passes hold.
+ */
+export const DUE = 3309
+export const HELD = 3173
 const NETS = [
   ['lowcost', 'NERACOOS', SAID.neracoos],
   ['noaa', 'NOAA', SAID.noaa],
