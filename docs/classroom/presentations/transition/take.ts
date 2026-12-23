@@ -67,6 +67,20 @@ const SHOWN = [
 const HIDDEN = new Map<HTMLElement | SVGElement, { own: string; written: string } | null>()
 
 /**
+ * What a take has laid beside either slide's layer, taken away once it has run.
+ */
+const LAID = new Set<Element>()
+
+/**
+ * Lays `pieces` after `layer`, outside the veil, where a take draws under or
+ * over a slide's layer. They stay until the take has run.
+ */
+export function lay(layer: Element, ...pieces: Element[]): void {
+  layer.after(...pieces)
+  for (const piece of pieces) LAID.add(piece)
+}
+
+/**
  * Clears what every moment draws afresh on `layer`, its own look and every
  * part a take hid or faded. A part whose slide has written its opacity since
  * the take did keeps the slide's.
@@ -167,6 +181,8 @@ export const take = ({ build, ...declared }: Declared): Take => ({
       if (t >= 1) {
         layer.style.display = 'none'
         HIDDEN.clear()
+        for (const piece of LAID) piece.remove()
+        LAID.clear()
         return
       }
       try {

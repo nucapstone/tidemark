@@ -4,6 +4,7 @@ import { describe, expect } from 'vitest'
 import { LENS, onLens } from '../../../../../../docs/classroom/presentations/2.0/slides/residual-lens.ts'
 import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { trail } from '../../../../../../docs/classroom/presentations/2.0/transitions/trail.ts'
+import { GAPS } from '../../../../../../docs/classroom/presentations/2.0/transitions/transitions.ts'
 import { ACTIVE } from '../../../../../../docs/classroom/presentations/stage/gauges.ts'
 import { veilIn } from '../../../../../../docs/classroom/presentations/transition/transition.ts'
 import { framed, staged, staging, test } from '../../../../common/presentations/stage.ts'
@@ -21,6 +22,19 @@ const SVG = 'http://www.w3.org/2000/svg'
  * cannot read from the slide.
  */
 function taken(ms: number): { next: HTMLElement; rings: SVGCircleElement[] } {
+  const { after, before, frame, last, next } = slides()
+  const veil = veilIn(frame)
+  const [defs, layer] = [document.createElementNS(SVG, 'defs'), document.createElementNS(SVG, 'g')]
+  veil.append(defs, layer)
+  trail({ defs, from: before.svg, incoming: next, layer, outgoing: last, to: after.svg, veil })(ms, next, last)
+  return { next, rings: [...layer.querySelectorAll<SVGCircleElement>(':scope > circle')] }
+}
+
+/**
+ * Slides 6 and 7 staged in one frame, each gauge's dot on slide 6 moved as
+ * `taken` describes.
+ */
+function slides() {
   staging()
   const frame = framed()
   const before = staged(SLIDES[5]!.slide, frame)
@@ -38,11 +52,7 @@ function taken(ms: number): { next: HTMLElement; rings: SVGCircleElement[] } {
   const after = staged(SLIDES[6]!.slide, frame)
   after.go(0, true)
   const [next, last] = [after.svg.parentElement!, before.svg.parentElement!]
-  const veil = veilIn(frame)
-  const [defs, layer] = [document.createElementNS(SVG, 'defs'), document.createElementNS(SVG, 'g')]
-  veil.append(defs, layer)
-  trail({ defs, from: before.svg, incoming: next, layer, outgoing: last, to: after.svg, veil })(ms, next, last)
-  return { next, rings: [...layer.querySelectorAll<SVGCircleElement>(':scope > circle')] }
+  return { after, before, frame, last, next }
 }
 
 /**
@@ -102,5 +112,19 @@ describe('the rings on the cue’s notes', () => {
   ] as const)('a frame past %i ms shows ring %i alone at its strongest', ([ms, sounding]) => {
     const strongest = taken(ms + FRAME).rings.map(ring => Number(ring.style.opacity) >= 0.9)
     expect(strongest).toEqual([0, 1, 2, 3, 4, 5].map(i => i === sounding))
+  })
+})
+
+describe('the sheet and grain beside the two layers', () => {
+  test.for([
+    [0.5, 4],
+    [1, 2]
+  ] as const)('a take drawn to %f leaves %i elements in the frame besides the veil', ([share, count]) => {
+    const { frame, last, next } = slides()
+    const veil = veilIn(frame)
+    const draw = GAPS[5]!.draw(veil)
+    draw(0.5, next, last)
+    draw(share, next, last)
+    expect([...frame.children].filter(child => child !== veil)).toHaveLength(count)
   })
 })
