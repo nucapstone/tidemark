@@ -9,12 +9,14 @@
 
   & .tk-shade-stop { stop-color: var(--tm-page); }
 
-  /* The globe as the change into the slide carries it: no washes, and SWOT's lines at their
-     weight on screen. */
+  /* The globe as the change into the slide carries it: no washes or clip, so the far shores lie
+     along the limb, and every line at its weight on screen. */
   & .tk-carried {
-    & [fill^='url'] { display: none; }
+    & * { vector-effect: non-scaling-stroke; }
 
-    & .craft * { vector-effect: non-scaling-stroke; }
+    & [clip-path] { clip-path: none; }
+
+    & [fill^='url'] { display: none; }
   }
 
   & .tk-globe-sea {
