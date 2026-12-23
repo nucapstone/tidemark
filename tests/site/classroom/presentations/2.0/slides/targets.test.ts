@@ -5,6 +5,24 @@ import { RECORDING as TALK } from '../../../../../../docs/.vitepress/lib/shared/
 import { feathered } from '../../../../../../docs/classroom/presentations/2.0/slides/targets-coast.ts'
 import { ripple, swell } from '../../../../../../docs/classroom/presentations/2.0/slides/targets-motion.ts'
 import { RECORDING } from '../../../../../../docs/classroom/presentations/2.0/slides/targets-said.ts'
+import { TARGETS_SLIDE } from '../../../../../../docs/classroom/presentations/2.0/slides/targets.ts'
+import { staged } from '../../../../common/presentations/stage.ts'
+
+describe('slide 9 while held', () => {
+  test.each([0, 1, 2, 3, 4])('writes nothing as beat %i draws the same moment again', beat => {
+    const scene = staged(TARGETS_SLIDE)
+    scene.go(beat, true, 60_000)
+    scene.frame(60_000)
+    const watch = new MutationObserver(() => {})
+    watch.observe(scene.svg, { attributes: true, characterData: true, childList: true, subtree: true })
+    scene.frame(60_000)
+    const written = watch.takeRecords().map(({ attributeName, target }) => {
+      const part = target as Element
+      return `${part.tagName} ${part.getAttribute('class')} in ${part.parentElement?.getAttribute('class')} ${attributeName}`
+    })
+    expect([...new Set(written)]).toEqual([])
+  })
+})
 
 describe('slide 9’s coast window', () => {
   test('lands the shadow alone on the canvas, its shape drawn one width off', () => {

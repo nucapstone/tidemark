@@ -6,7 +6,7 @@
 import { clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { fx, show } from './motion.ts'
+import { fx, show, write } from './motion.ts'
 import { glide, lift } from './targets-motion.ts'
 import { run } from './timeline.ts'
 import { PLOT, type View, onPlot, signed } from './targets-data.ts'
@@ -26,9 +26,9 @@ const tick = (sc: Scene, words: string, anchor: string, parent: Element): SVGTex
  * A tick placed at (`x`, `y`) at opacity `o`.
  */
 function level(node: SVGElement, x: number, y: number, o: number): void {
-  node.setAttribute('x', fx(x))
-  node.setAttribute('y', fx(y))
-  node.setAttribute('opacity', o.toFixed(2))
+  write(node, 'x', fx(x))
+  write(node, 'y', fx(y))
+  write(node, 'opacity', o.toFixed(2))
 }
 
 /**
@@ -53,17 +53,17 @@ export function axes(sc: Scene, parent: Element) {
       const zin = clamp(z * 2 - 1)
       const zout = clamp(1 - z * 3)
       show(near, run(now, 0.1, 0.6, glide))
-      base.setAttribute('opacity', fx(run(now, 0.1, 0.6, glide)))
+      write(base, 'opacity', fx(run(now, 0.1, 0.6, glide)))
       lift(yCap, now - 0.3, 8)
       lift(xCap, now - 0.34, 8)
-      zero.setAttribute('d', `M${fx(v.sx(0))} ${PLOT.base}V${PLOT.top}`)
-      zero.setAttribute('stroke-dasharray', '1')
-      zero.setAttribute('stroke-dashoffset', (1 - drawn).toFixed(3))
-      zero.setAttribute('opacity', drawn > 0 ? '1' : '0')
+      write(zero, 'd', `M${fx(v.sx(0))} ${PLOT.base}V${PLOT.top}`)
+      write(zero, 'stroke-dasharray', '1')
+      write(zero, 'stroke-dashoffset', (1 - drawn).toFixed(3))
+      write(zero, 'opacity', drawn > 0 ? '1' : '0')
       grid.forEach((line, k) => {
         const row = k < 3 ? YA[k + 1]! : YB[k - 3]!
-        line.setAttribute('d', `M${PLOT.left} ${fx(v.sy(row))}H${PLOT.right}`)
-        line.setAttribute('opacity', k < 3 ? '1' : zin.toFixed(2))
+        write(line, 'd', `M${PLOT.left} ${fx(v.sy(row))}H${PLOT.right}`)
+        write(line, 'opacity', k < 3 ? '1' : zin.toFixed(2))
       })
       for (const { node, value } of xa) level(node, v.sx(value), PLOT.base + 38, zout)
       for (const { node, value } of xb) level(node, v.sx(value), PLOT.base + 38, zin * onPlot(v.sx(value) - PLOT.left))

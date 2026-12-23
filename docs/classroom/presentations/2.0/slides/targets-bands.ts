@@ -6,7 +6,7 @@
 import { clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { alpha, drawn, fx, show } from './motion.ts'
+import { alpha, drawn, fx, show, write } from './motion.ts'
 import { glide, lift } from './targets-motion.ts'
 import { run } from './timeline.ts'
 import { PLOT, type View, view } from './targets-data.ts'
@@ -29,9 +29,9 @@ function labels(sc: Scene, parent: Element) {
   return (now: number, z: number): void => {
     const fade = fx(clamp(1 - z * 4))
     lift(textV, now - SAID.ten, 8)
-    labV.setAttribute('opacity', fade)
+    write(labV, 'opacity', fade)
     lift(textH, now - SAID.eight, 8)
-    labH.setAttribute('opacity', fade)
+    write(labH, 'opacity', fade)
   }
 }
 
@@ -55,21 +55,22 @@ export function bands(sc: Scene, parent: Element) {
       const h = 5 * v.ky
       const p = run(now, SAID.ten - 0.3, 0.8)
       const q = run(now, SAID.eight - 0.4, 0.8)
-      across.setAttribute('x', fx(x + (w * (1 - p)) / 2))
-      across.setAttribute('width', fx(w * p))
+      write(across, 'x', fx(x + (w * (1 - p)) / 2))
+      write(across, 'width', fx(w * p))
       show(across, p)
-      edgeV.setAttribute(
+      write(
+        edgeV,
         'd',
         `M${fx(x + (w * (1 - p)) / 2)} ${PLOT.top}V${PLOT.base}M${fx(x + (w * (1 + p)) / 2)} ${PLOT.top}V${PLOT.base}`
       )
       alpha(edgeV, p)
-      edgeV.setAttribute('stroke-width', (2 * p).toFixed(2))
-      upward.setAttribute('y', fx(y + h * (1 - q)))
-      upward.setAttribute('height', fx(h * q))
+      write(edgeV, 'stroke-width', (2 * p).toFixed(2))
+      write(upward, 'y', fx(y + h * (1 - q)))
+      write(upward, 'height', fx(h * q))
       show(upward, q)
-      edgeH.setAttribute('d', `M${PLOT.left} ${fx(y)}H${PLOT.right}`)
+      write(edgeH, 'd', `M${PLOT.left} ${fx(y)}H${PLOT.right}`)
       alpha(edgeH, q)
-      edgeH.setAttribute('stroke-width', (2 * q).toFixed(2))
+      write(edgeH, 'stroke-width', (2 * q).toFixed(2))
       paintLabels(now, z)
       for (const part of [fill, pen]) {
         for (const [name, value] of [
@@ -78,7 +79,7 @@ export function bands(sc: Scene, parent: Element) {
           ['width', w],
           ['height', h]
         ] as const)
-          part.setAttribute(name, fx(value))
+          write(part, name, fx(value))
       }
       show(fill, run(now, SAID.spread, 0.5, glide))
       drawn(pen, run(now, SAID.spread, 0.9, glide))

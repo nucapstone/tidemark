@@ -4,7 +4,7 @@
  */
 import { clamp } from '@tidemark/kit/drawing'
 
-import { fx } from './motion.ts'
+import { fx, write } from './motion.ts'
 
 /**
  * The share of its own speed the rising spring is damped by, a bounce of 0.18
@@ -64,18 +64,19 @@ export function ripple(part: SVGElement, seconds: number): void {
   const q = clamp(seconds / 0.9)
   const size = 0.8 + 2.4 * (1 - (1 - q) ** 2)
   const lit = q < 0.5 ? 1 - (1 - 2 * q) ** 2 : (2 - 2 * q) ** 2
-  part.setAttribute('r', fx(9 * size))
-  part.setAttribute('opacity', (0.8 * lit).toFixed(2))
-  part.style.strokeWidth = fx(2 * size)
+  write(part, 'r', fx(9 * size))
+  write(part, 'opacity', (0.8 * lit).toFixed(2))
+  const width = fx(2 * size)
+  if (Number.parseFloat(part.style.strokeWidth) !== Number(width)) part.style.strokeWidth = width
 }
 
 /**
  * A word or card `seconds` into its rise: fading in as it settles `dy` down
- * into place on the spring.
+ * into place on the spring, at `shown` of the opacity the rise gives it.
  */
-export function lift(part: SVGElement, seconds: number, dy: number): void {
+export function lift(part: SVGElement, seconds: number, dy: number, shown = 1): void {
   const t = Math.max(seconds, 0)
   const p = 1 - Math.exp(-DECAY * t) * (Math.cos(RING * t) + (DECAY / RING) * Math.sin(RING * t))
-  part.setAttribute('opacity', clamp(p).toFixed(2))
-  part.setAttribute('transform', `translate(0 ${fx(dy * (1 - p))})`)
+  write(part, 'opacity', (Number(clamp(p).toFixed(2)) * shown).toFixed(2))
+  write(part, 'transform', `translate(0 ${fx(dy * (1 - p))})`)
 }

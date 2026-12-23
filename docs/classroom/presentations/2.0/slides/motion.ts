@@ -46,15 +46,15 @@ export function keyed(stops: readonly number[], p: number): number {
 /**
  * A part faded in over progress `p`.
  */
-export const show = (part: SVGElement, p: number): void => part.setAttribute('opacity', fx(clamp(p)))
+export const show = (part: SVGElement, p: number): void => write(part, 'opacity', fx(clamp(p)))
 
 /**
  * A mark risen to progress `p`: fading in over the first half while it settles
  * `dy` down into place.
  */
 export function rise(part: SVGElement, p: number, dy = 14): void {
-  part.setAttribute('opacity', fx(clamp(p * 2)))
-  part.setAttribute('transform', `translate(0 ${fx(dy * (1 - p))})`)
+  write(part, 'opacity', fx(clamp(p * 2)))
+  write(part, 'transform', `translate(0 ${fx(dy * (1 - p))})`)
 }
 
 /**
@@ -63,18 +63,18 @@ export function rise(part: SVGElement, p: number, dy = 14): void {
  */
 export function ping(part: SVGElement, at: number, r0: number, r1: number, length = 1): void {
   const q = clamp(at / length)
-  part.setAttribute('r', fx(lerp(r0, r1, cubicOut(q))))
-  part.setAttribute('opacity', fx(q < 1 && at > 0 ? 0.9 * (1 - q) * clamp(q * 8) : 0))
+  write(part, 'r', fx(lerp(r0, r1, cubicOut(q))))
+  write(part, 'opacity', fx(q < 1 && at > 0 ? 0.9 * (1 - q) * clamp(q * 8) : 0))
 }
 
 /**
  * A stroke drawn along its length to progress `p`, for a part whose
- * `pathLength` is one.
+ * `pathLength` is one, at `opacity`, which shows it once any of it is drawn.
  */
-export function drawn(part: SVGElement, p: number): void {
-  part.setAttribute('stroke-dasharray', '1')
-  part.setAttribute('stroke-dashoffset', (1 - clamp(p)).toFixed(3))
-  part.setAttribute('opacity', p > 0 ? '1' : '0')
+export function drawn(part: SVGElement, p: number, opacity = p > 0 ? '1' : '0'): void {
+  write(part, 'stroke-dasharray', '1')
+  write(part, 'stroke-dashoffset', (1 - clamp(p)).toFixed(3))
+  write(part, 'opacity', opacity)
 }
 
 /**
@@ -82,11 +82,12 @@ export function drawn(part: SVGElement, p: number): void {
  * once either is above zero.
  */
 export function scaled(part: SVGElement, sx: number, sy: number, ox: number, oy: number): void {
-  part.setAttribute(
+  write(
+    part,
     'transform',
     `translate(${fx(ox)} ${fx(oy)}) scale(${Math.max(sx, 1e-3).toFixed(3)} ${Math.max(sy, 1e-3).toFixed(3)}) translate(${fx(-ox)} ${fx(-oy)})`
   )
-  part.setAttribute('opacity', sx > 0 && sy > 0 ? '1' : '0')
+  write(part, 'opacity', sx > 0 && sy > 0 ? '1' : '0')
 }
 
 /**
@@ -95,22 +96,27 @@ export function scaled(part: SVGElement, sx: number, sy: number, ox: number, oy:
  */
 export function popped(part: SVGElement, p: number, from: number, ox: number, oy: number): void {
   const k = from + (1 - from) * p
-  part.setAttribute(
-    'transform',
-    `translate(${fx(ox)} ${fx(oy)}) scale(${k.toFixed(3)}) translate(${fx(-ox)} ${fx(-oy)})`
-  )
-  part.setAttribute('opacity', clamp(p * 3).toFixed(2))
+  write(part, 'transform', `translate(${fx(ox)} ${fx(oy)}) scale(${k.toFixed(3)}) translate(${fx(-ox)} ${fx(-oy)})`)
+  write(part, 'opacity', clamp(p * 3).toFixed(2))
 }
 
 /**
  * A part's opacity set to `value` between none and all, to two places.
  */
-export const alpha = (part: SVGElement, value: number): void => part.setAttribute('opacity', clamp(value).toFixed(2))
+export const alpha = (part: SVGElement, value: number): void => write(part, 'opacity', clamp(value).toFixed(2))
 
 /**
  * A part moved to (`x`, `y`) and scaled `sx` across and `sy` down, about the
  * origin its box sets.
  */
 export function place(part: SVGElement, x: number, y: number, sx = 1, sy = sx): void {
-  part.setAttribute('transform', `translate(${fx(x)} ${fx(y)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)})`)
+  write(part, 'transform', `translate(${fx(x)} ${fx(y)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)})`)
+}
+
+/**
+ * Sets the attribute `name` of `part` to `value` where it holds another, since
+ * a browser restyles the part on every write, changed or not.
+ */
+export function write(part: Element, name: string, value: string): void {
+  if (part.getAttribute(name) !== value) part.setAttribute(name, value)
 }
