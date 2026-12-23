@@ -45,7 +45,8 @@ export function keyed(stops: readonly number[], p: number): number {
 
 /**
  * Writes `value` as the attribute `name` on `part`, only where it differs from
- * the value standing there.
+ * the value standing there, since a browser restyles the part on every write,
+ * changed or not.
  */
 export function put(part: Element, name: string, value: string): void {
   if (part.getAttribute(name) !== value) part.setAttribute(name, value)
@@ -85,11 +86,11 @@ export function ping(part: SVGElement, at: number, r0: number, r1: number, lengt
 
 /**
  * A stroke drawn along its length to progress `p`, for a part whose
- * `pathLength` is one.
+ * `pathLength` is one, at `opacity`, which shows it once any of it is drawn.
  */
-export function drawn(part: SVGElement, p: number): void {
+export function drawn(part: SVGElement, p: number, opacity = p > 0 ? '1' : '0'): void {
   trimmed(part, p)
-  put(part, 'opacity', p > 0 ? '1' : '0')
+  put(part, 'opacity', opacity)
 }
 
 /**

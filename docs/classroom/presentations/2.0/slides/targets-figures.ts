@@ -5,7 +5,7 @@
  * spread, the nine that miss, and the four that miss by tens of centimeters.
  */
 import type { Scene } from '../../beats/scene.ts'
-import { alpha, fx } from './motion.ts'
+import { alpha, fx, write } from './motion.ts'
 import { glide, lift } from './targets-motion.ts'
 import { run } from './timeline.ts'
 import { SAID } from './targets-said.ts'
@@ -98,19 +98,16 @@ export function figures(sc: Scene) {
     paint(now: number): void {
       parts.forEach(({ lines, node, readout }, k) => {
         const gone = 1 - run(now, readout.until - 0.2, 0.2, glide)
-        if (k === 0) lift(node, now - readout.from, 16)
+        if (k === 0) lift(node, now - readout.from, 16, gone)
         else {
           const p = run(now, readout.from, 0.5, glide)
-          alpha(node, p)
-          node.setAttribute('transform', `translate(0 ${fx(12 * (1 - p))})`)
+          alpha(node, Number(p.toFixed(2)) * gone)
+          write(node, 'transform', `translate(0 ${fx(12 * (1 - p))})`)
         }
-        alpha(node, Number(node.getAttribute('opacity')) * gone)
-        for (const { at, node: line } of lines) {
-          lift(line, now - at, 10)
-          alpha(line, Number(line.getAttribute('opacity')) * gone)
-        }
+        for (const { at, node: line } of lines) lift(line, now - at, 10, gone)
       })
-      first.textContent = String(Math.round(17 * run(now, SAID.seventeen, 0.9)))
+      const count = String(Math.round(17 * run(now, SAID.seventeen, 0.9)))
+      if (first.textContent !== count) first.textContent = count
     }
   }
 }

@@ -6,7 +6,7 @@
 import { lerp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { carried, drawn, fx, rise } from './motion.ts'
+import { carried, drawn, fx, rise, write } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 import { glide, ripple } from './targets-motion.ts'
 import { REGIONS, TARGETS, type Target, type View, view } from './targets-data.ts'
@@ -60,19 +60,20 @@ export function points(sc: Scene, parent: Element, sites: ReadonlyMap<Target, re
         const spot = SPOTS[one.target.name]
         const rung = spot !== undefined && now >= spot + 0.1 ? spot + 0.1 : enter + 0.26
         ripple(one.rip, now - rung)
-        drawn(one.line, run(now, out, 0.5, glide))
-        if (now > out) one.line.setAttribute('opacity', fx(1 - run(now, SAID.off + 2.6, 0.7, glide)))
-        one.at.setAttribute('transform', `translate(${fx(v.sx(one.target.off))} ${fx(v.sy(one.target.mad))})`)
+        const faded = now > out ? fx(1 - run(now, SAID.off + 2.6, 0.7, glide)) : undefined
+        drawn(one.line, run(now, out, 0.5, glide), faded)
+        write(one.at, 'transform', `translate(${fx(v.sx(one.target.off))} ${fx(v.sy(one.target.mad))})`)
         one.it.paint(layersOf(now, one.target, RANKS, CHART_PACE, 1.6))
       }
       far.forEach(({ at, drop, target }, i) => {
         const f = run(now, SAID.four + 0.3 + i * 0.16, 1, EASE.inOut)
         const [px, py] = sites.get(target)!
-        at.setAttribute(
+        write(
+          at,
           'transform',
           `translate(${fx(lerp(px, v.sx(target.off), f))} ${fx(lerp(py, v.sy(target.mad), f) - Math.sin(Math.PI * f) * 60)})`
         )
-        drop.setAttribute('opacity', f > 0 ? '1' : '0')
+        write(drop, 'opacity', f > 0 ? '1' : '0')
       })
     }
   }
