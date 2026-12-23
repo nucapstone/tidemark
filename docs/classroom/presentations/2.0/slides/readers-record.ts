@@ -160,7 +160,8 @@ export function traces(sc: Scene, parent: Element): (t: number, sec: number, at:
   return (t, sec, at) => {
     const head = at + HEAD
     const since = t - m.CUE.every
-    const float = since > 0 ? 14 * Math.sin((sec - m.CUE.every) * 2) * clamp(since / 0.9) : 0
+    // The float swings by the take's seconds, unlike the sea under it.
+    const float = since > 0 ? 14 * Math.sin(since * 2) * clamp(since / 0.9) : 0
     let fedPath = ''
     let labPath = ''
     for (let x = at - 20; x < head; x += 8) {

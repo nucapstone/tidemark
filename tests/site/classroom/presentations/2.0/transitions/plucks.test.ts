@@ -32,11 +32,17 @@ const places = (parts: readonly Element[]): string[] =>
   parts.map(part => `${part.getAttribute('cx')} ${part.getAttribute('cy')}`)
 
 describe('the change from slide 1 into slide 2', () => {
-  test('lands the first anchor a tenth into its answering note', () => {
+  test.for([
+    ['the first lab ring', 'labs', 0, 410],
+    ['the last lab ring', 'labs', -1, 1450],
+    ['the first anchor, into its answering note', 'anchors', 0, 1640],
+    ['the last anchor', 'anchors', -1, 1760]
+  ] as const)('lands %s on its millisecond', ([, kind, index, end]) => {
     const at = marks()
-    const early = places(at(1520).anchors)[0]
-    const landed = places(at(1570).anchors)[0]
-    expect(places(at(2000).anchors)[0]).toBe(landed)
+    const place = (ms: number): string | undefined => places(at(ms)[kind]).at(index)
+    const early = place(end - 60)
+    const landed = place(end)
+    expect(place(2600)).toBe(landed)
     expect(early).not.toBe(landed)
   })
 

@@ -16,9 +16,16 @@ const BLIPS = [1470, 1524, 1564, 1590]
 const MALLETS = [520, 611, 702, 793]
 const PLUCKS = [130, 160, 189, 219, 249, 279, 308, 338, 368, 397, 427, 457, 487, 516, 546, 576, 606, 635, 665, 695, 724]
 /**
- * How many milliseconds into its answering note a federal anchor lands.
+ * A federal anchor's flight: how long it takes, and how many milliseconds into
+ * its answering note it lands.
  */
-const RING = 100
+const FLIGHT = 650
+const RING = 170
+/**
+ * When the first lab ring lands and when the last does, the rest spaced evenly
+ * between them.
+ */
+const LANDINGS = [410, 1450] as const
 
 /**
  * The scale of the chart as the camera pulls back.
@@ -68,8 +75,8 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
   const rings = [...labs, ...pins].map((g, k) => {
     const i = k - labs.length
     const at = g.anchor ? MALLETS[i]! : PLUCKS[Math.min(PLUCKS.length - 1, k)]!
-    const end = g.anchor ? BLIPS[i]! + RING : lerp(360, 1310, k / Math.max(labs.length - 1, 1))
-    const start = g.anchor ? end - 520 : at
+    const end = g.anchor ? BLIPS[i]! + RING : lerp(...LANDINGS, k / Math.max(labs.length - 1, 1))
+    const start = g.anchor ? end - FLIGHT : at
     const target = g.anchor ? b : a
     const mark = node('circle', { 'stroke-width': 2.4 }, layer)
     const tint = tinting(g.anchor ? fed : lab, mark, g.el)
