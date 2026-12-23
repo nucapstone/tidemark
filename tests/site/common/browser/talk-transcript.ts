@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 
-import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { lineAt } from '../../../../docs/.vitepress/lib/shared/talk/recording.ts'
+import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
+import { lineAt } from '../../../../docs/.vitepress/lib/shared/talk/recording/recording.ts'
 import type { Page } from './page.ts'
 import { OPEN, SPEAKER, unfolded } from './talk-layout.ts'
 import { moment, playhead } from './talk.ts'

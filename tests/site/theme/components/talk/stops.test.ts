@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { stopAt } from '../../../../../docs/.vitepress/lib/shared/talk/recording.ts'
+import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
+import { stopAt } from '../../../../../docs/.vitepress/lib/shared/talk/recording/recording.ts'
 import { localTime } from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
 import { SLIDES } from '../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 

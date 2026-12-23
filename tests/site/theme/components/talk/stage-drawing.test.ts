@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { beforeAll, beforeEach, describe, expect, onTestFinished, vi } from 'vitest'
 
-import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { stopAt } from '../../../../../docs/.vitepress/lib/shared/talk/recording.ts'
+import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
+import { stopAt } from '../../../../../docs/.vitepress/lib/shared/talk/recording/recording.ts'
 import { firstBeatAt } from '../../../../../docs/.vitepress/theme/components/talk/layers.ts'
 import { HELD_FRAMES, stage } from '../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
 import { SLIDES } from '../../../../../docs/classroom/presentations/2.0/talk/slides.ts'

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { PER_SECOND, loudness } from '../../../../../docs/.vitepress/theme/components/talk/recorded-voice.ts'
-import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import levels from '../../../../../docs/.vitepress/lib/shared/talk/levels.json' with { type: 'json' }
+import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
+import levels from '../../../../../docs/.vitepress/lib/shared/talk/recording/levels.json' with { type: 'json' }
 
 describe('the recording’s loudness', () => {
   it('was measured from the recording the page plays', () => {

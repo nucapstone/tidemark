@@ -6,6 +6,8 @@ export const PER_SECOND = 20
  * share of full scale, from a chunk of its own read once it is asked for.
  */
 export async function loudness(): Promise<Float32Array> {
-  const { default: recorded } = await import('../../../lib/shared/talk/levels.json', { with: { type: 'json' } })
+  const { default: recorded } = await import('../../../lib/shared/talk/recording/levels.json', {
+    with: { type: 'json' }
+  })
   return Float32Array.from(recorded.levels, level => level / 1_000_000)
 }

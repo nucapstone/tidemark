@@ -5,8 +5,8 @@ import { figures } from '../../common/listed.ts'
 import { OVERALL, PLACED } from '../../front/pier/passes.ts'
 import { tideOf } from '../../front/pier/tide.ts'
 import { SOUNDINGS } from '../../front/plate/schemas.ts'
-import { RECORDING } from '../../talk/recorded.ts'
-import { chapters } from '../../talk/recording.ts'
+import { RECORDING } from '../../talk/recording/recorded.ts'
+import { chapters } from '../../talk/recording/recording.ts'
 import { type Drawing, rule, swell, tile } from '../frame/kit.ts'
 
 /**

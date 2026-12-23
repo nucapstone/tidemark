@@ -1,7 +1,7 @@
 import { describe, expect } from 'vitest'
 
 import { SLIDES } from '../../../docs/classroom/presentations/2.0/talk/slides.ts'
-import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
 import { opened, test } from '../common/browser/fixtures.ts'
 import { crossings } from '../common/browser/letters.ts'
 import { PAGE } from '../common/browser/talk-layout.ts'

@@ -2,7 +2,7 @@
 import { describe, expect, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
 import { frames, test } from '../../../common/harness/mounting.ts'
 import { drive, mounted, pressed } from './mounted.ts'
 

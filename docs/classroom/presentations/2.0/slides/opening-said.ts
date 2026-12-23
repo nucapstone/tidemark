@@ -3,7 +3,7 @@
  * to the recorded talk's, and the second of the take each motion starts on. The
  * total runs 0.9 s past the last word, while the closing quote mark settles.
  */
-import { RECORDING as TALK } from '../../../../.vitepress/lib/shared/talk/recorded.ts'
+import { RECORDING as TALK } from '../../../../.vitepress/lib/shared/talk/recording/recorded.ts'
 import { OPENING_CUE } from '../cues/opening.ts'
 import { MARKS } from '../cues/staff.ts'
 import type { Recording } from './timeline.ts'

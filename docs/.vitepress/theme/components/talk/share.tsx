@@ -1,6 +1,6 @@
 import { type PropType, type Ref, type VNode, defineComponent, ref } from 'vue'
 
-import { addressOf, standingAt } from '../../../lib/shared/talk/recording.ts'
+import { addressOf, standingAt } from '../../../lib/shared/talk/recording/recording.ts'
 import { IconCheck, IconLink } from './icons.tsx'
 
 /**

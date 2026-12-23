@@ -2,8 +2,9 @@ import * as svg from '@tidemark/kit/drawing'
 import { useEventListener, useTimeoutFn } from '@vueuse/core'
 import { type ComputedRef, type Ref, computed, ref, shallowRef, watch } from 'vue'
 
-import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
-import { FIRST_SOUND, type Stop, addressOf, heldIn, lineAt, stopAt } from '../../../lib/shared/talk/recording.ts'
+import { RECORDING } from '../../../lib/shared/talk/recording/recorded.ts'
+import * as recording from '../../../lib/shared/talk/recording/recording.ts'
+import type { Stop } from '../../../lib/shared/talk/recording/recording.ts'
 import { followAudio } from './audio.ts'
 import { STOPS, indexOfStop } from './stops.ts'
 
@@ -237,16 +238,16 @@ function position(
   }
   // A reader who has picked no moment, not even zero, starts where the sound does.
   const open = (): void => {
-    if (!chosen && audio.value && !audio.value.currentTime) audio.value.currentTime = FIRST_SOUND
+    if (!chosen && audio.value && !audio.value.currentTime) audio.value.currentTime = recording.FIRST_SOUND
   }
   // Seeking ahead of a press fetches a WebM's index, which the press would wait on.
   const opened = (): void => {
-    const held = heldIn(location.hash)
+    const held = recording.heldIn(location.hash)
     if (held === undefined) open()
     else if (!previewing && !onStep(stepped.value, held)) move(Math.min(held, RECORDING.duration))
   }
   const written = (): void => {
-    const hash = addressOf(currentTime.value)
+    const hash = recording.addressOf(currentTime.value)
     if (!previewing && location.hash !== hash) history.replaceState(history.state, '', hash)
   }
   const seek = (seconds: number): void => {
@@ -273,7 +274,7 @@ function position(
 export function usePlayback(audio: Ref<HTMLAudioElement | undefined>): Playback {
   const { currentTime, error, muted, playing, readTime, startPlayback, waiting } = followAudio(audio)
   const stepped = ref<Stop>()
-  const at = computed(() => stopAt(RECORDING.slides, currentTime.value))
+  const at = computed(() => recording.stopAt(RECORDING.slides, currentTime.value))
   const shown = computed(() => (playing.value ? at.value : (stepped.value ?? at.value)))
   const { move, open, previewSeek, seek } = position(audio, stepped, currentTime, readTime)
   watch(playing, active => {
@@ -288,7 +289,7 @@ export function usePlayback(audio: Ref<HTMLAudioElement | undefined>): Playback 
     previewSeek,
     seek,
     shown,
-    spoken: computed(() => lineAt(RECORDING.lines, currentTime.value, RECORDING.voices)),
+    spoken: computed(() => recording.lineAt(RECORDING.lines, currentTime.value, RECORDING.voices)),
     step: by => {
       stepped.value = STOPS[svg.clamp(indexOfStop(shown.value) + by, 0, STOPS.length - 1)]
     },

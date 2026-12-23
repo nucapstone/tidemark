@@ -6,8 +6,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { recorded, talkDefines } from '../../../docs/.vitepress/lib/config/recording.ts'
 import { projectFacts } from '../../../docs/.vitepress/lib/shared/site/manifest.ts'
-import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { TALK_SHEET, TRACKS } from '../../../docs/.vitepress/lib/shared/talk/tracks.ts'
+import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
+import { TALK_SHEET, TRACKS } from '../../../docs/.vitepress/lib/shared/talk/recording/tracks.ts'
 import { NAMES } from '../../../docs/.vitepress/theme/components/talk/stops.ts'
 import { test } from '../common/harness/checkout.ts'
 

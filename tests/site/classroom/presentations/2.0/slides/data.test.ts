@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, onTestFinished } from 'vitest'
 
-import { RECORDING as TALK } from '../../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { RECORDING as TALK } from '../../../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
 import { firstBeatAt } from '../../../../../../docs/.vitepress/theme/components/talk/layers.ts'
 import { RECORDING, SAID } from '../../../../../../docs/classroom/presentations/2.0/slides/data-said.ts'
 import { DATA } from '../../../../../../docs/classroom/presentations/2.0/slides/data.ts'

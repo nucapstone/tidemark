@@ -1,7 +1,7 @@
 import { OUTLINE } from '../../../../classroom/presentations/2.0/talk/outline.ts'
 import { PORTRAITS, type Speaker } from '../../../../classroom/presentations/corner/portraits.ts'
-import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
-import { type Stop, captions, chapters, stopAt } from '../../../lib/shared/talk/recording.ts'
+import { RECORDING } from '../../../lib/shared/talk/recording/recorded.ts'
+import { type Stop, captions, chapters, stopAt } from '../../../lib/shared/talk/recording/recording.ts'
 
 export { PORTRAITS }
 export type { Speaker }

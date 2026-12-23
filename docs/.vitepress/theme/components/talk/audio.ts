@@ -1,7 +1,7 @@
 import { useEventListener } from '@vueuse/core'
 import { type Ref, onScopeDispose, shallowRef, watch } from 'vue'
 
-import { standingAt } from '../../../lib/shared/talk/recording.ts'
+import { standingAt } from '../../../lib/shared/talk/recording/recording.ts'
 
 /** Has the player buffer the recording ahead of a press once the page itself has loaded. */
 function bufferOnceLoaded(audio: Ref<HTMLAudioElement | undefined>): void {
