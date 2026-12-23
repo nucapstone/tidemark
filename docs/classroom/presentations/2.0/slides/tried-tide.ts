@@ -82,7 +82,7 @@ export function waves(sc: Scene, parent: Element) {
   return {
     paint(now: number): void {
       const six = SAID.six
-      const drift = Math.max(0, heard(now) - heard(six + 2.3)) * 0.03
+      const drift = Math.max(0, heard(now) - heard(six + 2.7)) * 0.03
       const grow = 1 + 0.9 * run(now, six + 0.7, 1.5, EASE.spring)
       alpha(group, run(now, SAID.blewitt, 0.4))
       drawn(zero, run(now, SAID.blewitt, 0.6, glide))

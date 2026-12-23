@@ -1,13 +1,13 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
 import type { DefaultTheme, MarkdownRenderer } from 'vitepress'
 
-import { TERM }          from '../markdown/glossary.ts'
+import { TERM } from '../markdown/glossary.ts'
 import * as plateSchemas from '../shared/front/plate/schemas.ts'
-import { SECTIONS }      from '../shared/site/registries.ts'
-import * as routes       from '../shared/site/routes.ts'
-import { rendering }     from './rendering.ts'
+import { SECTIONS } from '../shared/site/registries.ts'
+import * as routes from '../shared/site/routes.ts'
+import { rendering } from './rendering.ts'
 
 type Token = ReturnType<MarkdownRenderer['parse']>[number]
 
@@ -44,11 +44,11 @@ const imaged = (inline: Token | undefined): boolean => {
  * plate reads how long the page runs and the head its description.
  */
 export class ParsedPage {
-  readonly #env    : { relativePath: string }
-  readonly #tokens : readonly Token[]
+  readonly #env: { relativePath: string }
+  readonly #tokens: readonly Token[]
 
   constructor(md: MarkdownRenderer, text: string, relativePath: string) {
-    this.#env    = { relativePath }
+    this.#env = { relativePath }
     this.#tokens = md.parse(text, this.#env)
   }
 
@@ -68,10 +68,15 @@ export class ParsedPage {
    *   Error: Where the page holds no paragraph.
    */
   get opening(): string {
-    const [, , inline] = [...this.#opened()].find(([, token, after]) =>
-      token.type === 'paragraph_open' && !dated(after) && !imaged(after)) ?? []
+    const [, , inline] =
+      [...this.#opened()].find(
+        ([, token, after]) => token.type === 'paragraph_open' && !dated(after) && !imaged(after)
+      ) ?? []
     if (!inline) throw new Error(`${this.#env.relativePath} holds no paragraph to open on`)
-    return inline.children!.filter(piece => WORDED.has(piece.type)).map(piece => piece.content).join('')
+    return inline
+      .children!.filter(piece => WORDED.has(piece.type))
+      .map(piece => piece.content)
+      .join('')
   }
 
   /**
@@ -95,7 +100,7 @@ export class ParsedPage {
    * Each token that opens or stands as a block at the top of the page, beside
    * its place among the page's tokens and the run of words after it.
    */
-  * #opened(): Generator<[number, Token, Token | undefined]> {
+  *#opened(): Generator<[number, Token, Token | undefined]> {
     for (const [at, token] of this.#tokens.entries()) {
       if (token.level === 0 && token.nesting !== -1) yield [at, token, this.#tokens[at + 1]]
     }
@@ -111,11 +116,18 @@ export class ParsedPage {
  *   srcDir  : The folder the site's pages sit in.
  */
 export const sectionOpenings = (
-  sidebar : DefaultTheme.SidebarMulti,
-  srcDir  : string
-): Promise<ReadonlyMap<string, string>> => rendering(srcDir, md => new Map(SECTIONS
-  .flatMap(({ slug }) => routes.pagesOf(sidebar, slug).map(({ link }) => routes.fileOf(link)))
-  .map((file): [string, string] => [file, ParsedPage.read(md, srcDir, file).opening])))
+  sidebar: DefaultTheme.SidebarMulti,
+  srcDir: string
+): Promise<ReadonlyMap<string, string>> =>
+  rendering(
+    srcDir,
+    md =>
+      new Map(
+        SECTIONS.flatMap(({ slug }) => routes.pagesOf(sidebar, slug).map(({ link }) => routes.fileOf(link))).map(
+          (file): [string, string] => [file, ParsedPage.read(md, srcDir, file).opening]
+        )
+      )
+  )
 
 /**
  * Reads the description of every page in a section, under the file each page is
@@ -127,10 +139,12 @@ export const sectionOpenings = (
  *   srcDir  : The folder the site's pages sit in.
  */
 export async function sectionDescriptions(
-  sidebar : DefaultTheme.SidebarMulti,
-  srcDir  : string
+  sidebar: DefaultTheme.SidebarMulti,
+  srcDir: string
 ): Promise<ReadonlyMap<string, string>> {
-  const questions = SECTIONS.map(({ asks, slug }): [string, string] =>
-    [routes.fileOf(routes.sectionRoute(slug)), `${asks}?`])
-  return new Map([...questions, ...await sectionOpenings(sidebar, srcDir)])
+  const questions = SECTIONS.map(({ asks, slug }): [string, string] => [
+    routes.fileOf(routes.sectionRoute(slug)),
+    `${asks}?`
+  ])
+  return new Map([...questions, ...(await sectionOpenings(sidebar, srcDir))])
 }

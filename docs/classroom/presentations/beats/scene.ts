@@ -6,13 +6,8 @@ import { type Live, clamp, cubicOut, node } from '@tidemark/kit/drawing'
 
 import * as schemas from '../stage/schemas.ts'
 import { uid } from '../stage/svg.ts'
+import { type Arrival, ARRIVALS } from './arrivals.ts'
 import * as loop from './loop.ts'
-
-/**
- * How a part comes in on its beat: fading, rising, growing, drawing along its
- * length, or sliding out from beneath the slide's first card.
- */
-export type Arrival = keyof typeof ARRIVALS
 
 /**
  * A slide may carry a page number and follow a recording. Its playhead
@@ -45,18 +40,6 @@ interface Tick {
   settled: boolean
   step: (sc: Scene) => void
 }
-
-/**
- * The class each way of coming in on a beat takes, written out whole so the
- * sheet builds each one.
- */
-const ARRIVALS = {
-  draw: 'tk-bt-draw',
-  fade: 'tk-bt-fade',
-  grow: 'tk-bt-grow',
-  rise: 'tk-bt-rise',
-  unstack: 'tk-bt-unstack'
-} as const
 
 /**
  * A slide drawn on the stage, stepping through its beats.

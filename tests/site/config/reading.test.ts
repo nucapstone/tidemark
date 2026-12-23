@@ -1,12 +1,12 @@
-import type { MarkdownRenderer }           from 'vitepress'
+import type { MarkdownRenderer } from 'vitepress'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { ParsedPage, sectionOpenings } from '../../../docs/.vitepress/lib/config/reading.ts'
-import { markdownRules }               from '../../../docs/.vitepress/lib/markdown/rules.ts'
-import { pagesDir }                    from '../../../docs/.vitepress/lib/shared/site/paths.ts'
-import { PAGES }                       from '../common/site/pages.ts'
-import { SIDEBAR }                     from '../common/site/sidebar.ts'
-import { renderer }                    from '../common/site/renderer.ts'
+import { markdownRules } from '../../../docs/.vitepress/lib/markdown/rules.ts'
+import { pagesDir } from '../../../docs/.vitepress/lib/shared/site/paths.ts'
+import { PAGES } from '../common/site/pages.ts'
+import { SIDEBAR } from '../common/site/sidebar.ts'
+import { renderer } from '../common/site/renderer.ts'
 
 /**
  * A page holding a cited and linked opening, headings, a code block, a table,
@@ -49,7 +49,9 @@ const PAGE = [
 ].join('\n')
 
 let md: MarkdownRenderer
-beforeAll(async () => { md = await renderer(markdownRules) })
+beforeAll(async () => {
+  md = await renderer(markdownRules)
+})
 
 /**
  * Whether `page` is the overview of a section whose folder holds no other page.
@@ -66,13 +68,11 @@ const alone = (page: string): boolean => {
  */
 const OPENED = PAGES.filter(page => /^[^/]+\/(?!index\.md$)(?![^[]*\[)/u.test(page) || alone(page))
 
-const parsed = (text = PAGE, relativePath = 'methods/graph.md'): ParsedPage =>
-  new ParsedPage(md, text, relativePath)
+const parsed = (text = PAGE, relativePath = 'methods/graph.md'): ParsedPage => new ParsedPage(md, text, relativePath)
 
 describe('a parsed page', () => {
   it('counts the words of its prose, headings, lists, and tables, and none of its code blocks', () => {
-    const text = '# One Two\n\nthree, four’s `five`.\n\n```bash\nsix seven\n```\n\n'
-               + '| eight |\n|---|\n| nine-ten |'
+    const text = '# One Two\n\nthree, four’s `five`.\n\n```bash\nsix seven\n```\n\n' + '| eight |\n|---|\n| nine-ten |'
     expect(parsed(text, 'data/records.md').words).toBe(7)
   })
 
@@ -97,19 +97,20 @@ describe('a parsed page’s opening', () => {
     { opening: 'Words after.', text: '# T\n\n![A drawing](../figures/measurement_sum.svg)\n\nWords after.' },
     { opening: 'Words under the release.', text: '# T\n\nas of `2.0.0`\n\nWords under the release.' },
     { opening: 'Heard as of 2.0.0.', text: '# T\n\nHeard as of `2.0.0`.' }
-  ])('opens on its first paragraph’s words, with no link, citation mark, or emphasis: $opening',
+  ])(
+    'opens on its first paragraph’s words, with no link, citation mark, or emphasis: $opening',
     ({ opening, text }) => {
       expect(parsed(text, 'data/records.md').opening).toBe(opening)
-    })
+    }
+  )
 
   it('stops where it holds no paragraph to open on', () => {
     expect(() => parsed('# T\n\n- a list', 'data/records.md').opening).toThrow('holds no paragraph')
   })
 
-  it('reads the opening of every page in a section but an overview beside others, under each one’s file',
-    async () => {
-      const read  = await sectionOpenings(SIDEBAR, pagesDir(import.meta.url))
-      expect([...read.keys()].toSorted()).toStrictEqual(OPENED.toSorted())
-      expect([...read.values()]).not.toContain('')
-    })
+  it('reads the opening of every page in a section but an overview beside others, under each one’s file', async () => {
+    const read = await sectionOpenings(SIDEBAR, pagesDir(import.meta.url))
+    expect([...read.keys()].toSorted()).toStrictEqual(OPENED.toSorted())
+    expect([...read.values()]).not.toContain('')
+  })
 })

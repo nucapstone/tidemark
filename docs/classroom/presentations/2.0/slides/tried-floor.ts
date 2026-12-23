@@ -11,7 +11,7 @@ import { HUE, pivot, stroke } from './casebook-icons.ts'
 import * as eased from './eased.ts'
 import { FLOOR, FOLD, LAY, ROWS } from './tried-data.ts'
 import { RECORDING, SAID, heard } from './tried-said.ts'
-import { alpha, drawn, keyed, place, popped, rise } from './motion.ts'
+import { alpha, drawn, place, popped } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
 const { cm, own, shared, zero } = FLOOR
@@ -59,6 +59,22 @@ function plot(sc: Scene) {
 }
 
 /**
+ * A line of type risen into place from `dy` below over half a second from
+ * `from`, fading in over the whole of its rise.
+ */
+function surface(part: SVGElement, now: number, from: number, dy: number): void {
+  const p = run(now, from, 0.5)
+  alpha(part, p)
+  place(part, 0, dy * (1 - p))
+}
+
+/**
+ * How far a 0.7 s swell beginning at `from` stands at `now`, rising from none
+ * to all and settling back.
+ */
+const swell = (now: number, from: number): number => Math.sin(Math.PI * run(now, from, 0.7, EASE.line)) ** 2
+
+/**
  * The plot's lines and anchors, the reading at the left, the shared error's
  * tag, and the correction that rides the curve down, with a painter at `now`.
  */
@@ -80,18 +96,19 @@ export function floor(sc: Scene) {
   shown.style.transformBox = 'fill-box'
   return {
     paint(now: number): void {
-      drawn(rule, run(now, SAID.five - 0.49, 0.76, eased.glide))
+      drawn(rule, run(now, SAID.five - 0.46, 0.62, eased.glide))
       dots.forEach((dot, i) => popped(dot, run(now, SAID.five + i * 0.09, 0.4), 0.3, at(i + 1), err(i + 1)))
       drawn(line, run(now, SAID.anchors, 0.9, eased.quadInOut))
       alpha(arrow, run(now, SAID.p08 - 0.2, 0.5))
-      rise(figure, run(now, SAID.p08, 0.7), 14)
-      place(reads, 0, 0, keyed([1, 1.12, 1], run(now, SAID.bar, 0.7, EASE.inOut)))
+      surface(figure, now, SAID.p08, 14)
+      place(reads, 0, 0, 1 + 0.12 * swell(now, SAID.bar))
       drawn(more, run(now, SAID.shares, 1.6, eased.quadOut))
-      alpha(shown, run(now, SAID.average, 0.9))
-      place(shown, 0, 0, run(now, SAID.average, 0.9), 1)
-      rise(tag, run(now, SAID.away, 0.7), 10)
-      rise(close, run(now, SAID.every + 0.2, 0.7), 14)
-      const ridden = heard(now) - heard(SAID.away + 0.4)
+      const spread = run(now, SAID.average, 1, eased.quadOut)
+      alpha(shown, spread)
+      place(shown, 0, 0, spread, 1)
+      surface(tag, now, SAID.away, 10)
+      surface(close, now, SAID.every + 0.2, 14)
+      const ridden = heard(now) - heard(SAID.away + 0.3)
       const p = (Math.max(0, ridden) / 5.2) % 1
       const n = 1 + 13 * (1 - (1 - p) * (1 - p))
       rider.setAttribute('cx', at(n).toFixed(1))
@@ -112,7 +129,7 @@ export function fold(
   verdicts: readonly SVGElement[],
   sides: readonly SVGElement[]
 ): void {
-  const start = RECORDING.starts[3]! - 0.2
+  const start = RECORDING.starts[3]! - 0.25
   const out = 1 - run(now, RECORDING.starts[3]! - 0.59, 0.42, eased.quadInOut)
   alpha(gone, out)
   ROWS.forEach((r, i) => {
@@ -120,7 +137,7 @@ export function fold(
     const glide = run(now, start + FOLD.delay[i]!, 1, EASE.inOut)
     const lift = FOLD.rise * (1 - run(now, start + FOLD.delay[i]! + 1, FOLD.back, EASE.inOut))
     const back = run(now, start + FOLD.delay[i]! + 1, FOLD.back, eased.quadInOut)
-    const pulse = keyed([1, 0.45, 1], run(now, SAID.bar - 0.2 + i * 0.14, 0.7, EASE.inOut))
+    const pulse = 1 - 0.55 * swell(now, SAID.bar - 0.2 + i * 0.14)
     verdicts[i]!.setAttribute(
       'transform',
       `translate(${((col - LAY.text) * glide).toFixed(1)} ${((FOLD.verdict - r.mid - 20) * glide).toFixed(1)})`

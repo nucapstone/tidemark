@@ -6,13 +6,19 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import { COLUMN, OPEN, SHEETS } from './casebook-data.ts'
-import { HUE, ICON, grayed, label, pivot, widthOf } from './casebook-icons.ts'
+import { HUE, ICON, grayed, label, pivot, place, widthOf } from './casebook-icons.ts'
 import { PICS } from './casebook-pics.ts'
 import { SAID } from './casebook-said.ts'
-import { alpha, keyed, place, rise } from './motion.ts'
+import { alpha, keyed, rise } from './motion.ts'
 import { EASE, run, steps } from './timeline.ts'
 
 type Box = readonly [number, number, number, number] | null
+
+/**
+ * The cover's pins: their gray copy comes over them ahead of SWOT's craft, and
+ * their color leaves only as Stonington's figure lands on its card.
+ */
+const PINS = { bare: OPEN[1] + 1.37, gray: SAID.swot - 0.48 } as const
 
 /**
  * A second before the recording, for what already stands as the slide opens.
@@ -90,6 +96,7 @@ function schedule(boxes: readonly (readonly Box[])[]): Timing {
       time.land[k]![i] = at
     })
   })
+  time.ghostIn[0]![0] = PINS.gray
   return time
 }
 
@@ -184,11 +191,12 @@ function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: num
     lines.forEach((line, i) => {
       const land = time.land[k]![i]!
       const p = run(now, land, 0.56, EASE.spring)
+      const pins = cover && i === 0
       alpha(
         line,
         steps(now, 0, [
           [land, 0.3, 1],
-          [out, 0.4, 0]
+          [pins ? PINS.bare : out, pins ? 0.05 : 0.4, 0]
         ])
       )
       place(line, 0, 12 * (1 - p), 0.9 + 0.1 * p)

@@ -84,7 +84,12 @@ describe('the gauge building the pier', () => {
     const [, ty, scale] = art
       .parentElement!.getAttribute('transform')!
       .match(/translate\([^ ]+ ([^)]+)\) scale\(([^)]+)\)/)!
-    const datum = Number(art.querySelector('[data-close=datum]')!.getAttribute('d')!.match(/ ([\d.]+)H/)![1])
+    const datum = Number(
+      art
+        .querySelector('[data-close=datum]')!
+        .getAttribute('d')!
+        .match(/ ([\d.]+)H/)![1]
+    )
 
     expect(Number(ty) + Number(scale) * datum).toBeCloseTo(G.bed, 0)
   })

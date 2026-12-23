@@ -8,6 +8,7 @@ import { HUE, pivot } from './casebook-icons.ts'
 import { COL, LAY, ROWS, mix } from './tried-data.ts'
 import type { Row } from './tried-data.ts'
 import { SAID, heard } from './tried-said.ts'
+import * as eased from './eased.ts'
 import { alpha, place } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -15,11 +16,12 @@ const { bar, cell, left, ribbon, text, width } = LAY
 const FLOW = 16
 
 /**
- * A mark carried in from the left over 0.7 s at `at`, springing into place.
+ * A mark carried in from the left over 0.7 s at `at`, springing into place and
+ * fading in as it comes.
  */
 function earned(part: SVGElement, now: number, at: number): void {
   const p = run(now, at, 0.7, EASE.spring)
-  alpha(part, p * 2)
+  alpha(part, p)
   place(part, -30 * (1 - p), 0)
 }
 
@@ -46,8 +48,8 @@ function held(sc: Scene, figure: SVGTextElement): SVGElement {
  * When each row's figure and tag come in, in seconds on the recording.
  */
 const FIGURES = [
-  [SAID.seavey - 0.3, SAID.seavey + 0.2],
-  [SAID.worse - 0.2, SAID.worse + 0.1],
+  [SAID.seavey - 0.1, SAID.seavey + 0.45],
+  [SAID.worse + 0.2, SAID.worse + 0.45],
   [SAID.partner, SAID.harbor + 0.2]
 ] as const
 
@@ -122,8 +124,8 @@ function verdict(sc: Scene, gone: SVGGElement, verdicts: SVGGElement, r: Row, a0
 function settle(now: number, row: ReturnType<typeof verdict>, index: number): void {
   const { cells, edge, ex, label, lanes, num, r, rms, wipe } = row
   ex.forEach((part, j) => earned(part, now, FIGURES[index]![j]!))
-  if (rms) rms.textContent = (13.6 - 7.8 * run(now, SAID.seavey, 1.4)).toFixed(1)
-  wipe.setAttribute('width', ((ribbon - left - width) * run(now, r.at, 1.1, EASE.inOut)).toFixed(1))
+  if (rms) rms.textContent = (13.6 - 7.8 * run(now, SAID.seavey, 1.4, eased.quadOut)).toFixed(1)
+  wipe.setAttribute('width', ((ribbon - left - width) * run(now, r.at, 1.15, eased.quadInOut)).toFixed(1))
   const off = (-heard(now) * FLOW).toFixed(1)
   for (const lane of lanes) lane.setAttribute('stroke-dashoffset', off)
   const each = Math.max(0.6, r.n * 0.055) / r.n
@@ -164,8 +166,8 @@ export function ledger(sc: Scene, gone: SVGGElement, verdicts: SVGGElement) {
     kick,
     rows,
     paint(now: number): void {
-      const shown = run(now, SAID.shrink, 0.7)
-      const out = run(now, SAID.every - 0.25, 0.45, EASE.inOut)
+      const shown = run(now, SAID.shrink, 0.53)
+      const out = run(now, SAID.every - 0.29, 0.46, eased.quadInOut)
       alpha(kick, shown * (1 - out))
       place(kick, 0, 10 * (1 - shown) - 10 * out)
       const up = run(now, SAID.n27, 0.5)

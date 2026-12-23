@@ -1,32 +1,12 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { effectScope, nextTick, shallowRef } from 'vue'
+import { nextTick } from 'vue'
 
 import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { usePlayback } from '../../../../../docs/.vitepress/theme/components/talk/playback.ts'
 import { stage } from '../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
 import { SLIDES } from '../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { framed, staging, test } from '../../../common/presentations/stage.ts'
-
-/**
- * An audio element with a clock the test advances between media events.
- */
-async function player(hash = '') {
-  history.replaceState(null, '', '/background/talk' + hash)
-  const audio = document.createElement('audio')
-  Object.defineProperty(audio, 'currentTime', { configurable: true, value: 0, writable: true })
-  const play = vi.spyOn(audio, 'play').mockResolvedValue()
-  const pause = vi.spyOn(audio, 'pause').mockImplementation(() => {})
-  const scope = effectScope()
-  onTestFinished(() => {
-    scope.stop()
-    history.replaceState(null, '', '/')
-  })
-  const element = shallowRef<HTMLAudioElement | undefined>(audio)
-  const playback = scope.run(() => usePlayback(element))!
-  await nextTick()
-  return { audio, element, pause, play, playback }
-}
+import { player } from './player.ts'
 
 describe('the recording’s playhead', () => {
   it('opens at the chapter pressed before metadata arrives, ahead of the original shared time', async () => {
@@ -207,153 +187,6 @@ describe('playback between native events', () => {
     vi.advanceTimersByTime(12)
     expect(pause).toHaveBeenCalledOnce()
     expect(audio.currentTime).toBe(108.54)
-  })
-})
-
-describe('changes to the audio element during playback', () => {
-  it('ignores an interrupted play request and a late failure from a replaced player', async () => {
-    const { element, pause, play, playback } = await player()
-    play.mockRejectedValueOnce(new DOMException('Playback interrupted', 'AbortError'))
-    playback.togglePlay()
-    await nextTick()
-    expect(playback.error.value).toBe('')
-
-    const pending = Promise.withResolvers<void>()
-    play.mockReturnValueOnce(pending.promise)
-    playback.togglePlay()
-    const replacement = document.createElement('audio')
-    const stop = vi.spyOn(replacement, 'pause')
-    element.value = replacement
-    pending.reject(new Error('Previous recording failed'))
-    await nextTick()
-    expect(playback.error.value).toBe('')
-    expect(pause).not.toHaveBeenCalled()
-    expect(stop).not.toHaveBeenCalled()
-  })
-
-  it('reads the native clock between events and stops scheduling frames when the element leaves', async () => {
-    vi.useFakeTimers()
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
-    const { audio, element, playback } = await player()
-    const frames = vi.spyOn(window, 'requestAnimationFrame')
-    Object.defineProperty(audio, 'paused', { value: false })
-    audio.dispatchEvent(new Event('playing'))
-    audio.currentTime = 15
-    vi.advanceTimersToNextFrame()
-    expect(playback.time.value).toBe(15)
-    element.value = undefined
-    audio.currentTime = 16
-    vi.advanceTimersToNextFrame()
-    expect(playback.time.value).toBe(15)
-    expect(frames).toHaveBeenCalledTimes(2)
-  })
-})
-
-describe('native media synchronization', () => {
-  it('writes currentTime once on seek without queuing a second reactive seek', async () => {
-    const { audio, playback } = await player()
-    let time = 0
-    const writes: number[] = []
-    Object.defineProperty(audio, 'currentTime', {
-      configurable: true,
-      get: () => time,
-      set: (seconds: number) => {
-        time = seconds
-        writes.push(seconds)
-      }
-    })
-    playback.playSlide(1)
-    await nextTick()
-    expect(writes).toStrictEqual([30.8])
-  })
-
-  it('reads playing state from the element across late play events, buffering, and end', async () => {
-    const { audio, playback } = await player()
-    let paused = true
-    let ended = false
-    Object.defineProperties(audio, {
-      ended: { configurable: true, get: () => ended },
-      paused: { configurable: true, get: () => paused }
-    })
-    playback.step(1)
-    audio.dispatchEvent(new Event('play'))
-    expect([playback.playing.value, playback.stepped.value]).toStrictEqual([false, true])
-    paused = false
-    audio.dispatchEvent(new Event('play'))
-    await nextTick()
-    expect([playback.playing.value, playback.stepped.value]).toStrictEqual([true, false])
-    audio.dispatchEvent(new Event('waiting'))
-    expect(playback.playing.value).toBe(true)
-    audio.dispatchEvent(new Event('pause'))
-    expect(playback.playing.value).toBe(true)
-    ended = true
-    audio.dispatchEvent(new Event('ended'))
-    expect(playback.playing.value).toBe(false)
-  })
-})
-
-describe('the first press of Play', () => {
-  it.each([
-    { from: 0.55, hash: '', picked: undefined, reader: 'picked no moment' },
-    { from: 0, hash: '#t=0', picked: undefined, reader: 'opened the address at zero' },
-    { from: 420, hash: '#t=420', picked: undefined, reader: 'opened a shared moment' },
-    { from: 0, hash: '', picked: 0, reader: 'scrubbed back to zero' }
-  ])('starts at $from seconds for a reader who $reader', async ({ from, hash, picked }) => {
-    const { audio, play, playback } = await player(hash)
-    audio.dispatchEvent(new Event('loadedmetadata'))
-    if (picked !== undefined) playback.seek(picked)
-    playback.togglePlay()
-    expect(play).toHaveBeenCalledOnce()
-    expect(audio.currentTime).toBe(from)
-  })
-
-  it('rests on the first sound while the page still shows the start', async () => {
-    const { audio, playback } = await player('')
-    audio.dispatchEvent(new Event('loadedmetadata'))
-    audio.dispatchEvent(new Event('seeking'))
-    expect([audio.currentTime, playback.time.value]).toStrictEqual([0.55, 0])
-  })
-})
-
-describe('loading and waiting', () => {
-  it('buffers the recording only once the page has loaded', async () => {
-    const state = vi.spyOn(document, 'readyState', 'get').mockReturnValue('interactive')
-    const { audio } = await player()
-    audio.preload = 'metadata'
-    expect(audio.preload).toBe('metadata')
-    state.mockReturnValue('complete')
-    window.dispatchEvent(new Event('load'))
-    expect(audio.preload).toBe('auto')
-  })
-
-  it('waits from a press until sound moves, and again through a stall until a pause', async () => {
-    const { audio, playback } = await player()
-    let paused = true
-    Object.defineProperty(audio, 'paused', { configurable: true, get: () => paused })
-    const after = (event: string): boolean => {
-      audio.dispatchEvent(new Event(event))
-      return playback.waiting.value
-    }
-    playback.togglePlay()
-    expect(playback.waiting.value).toBe(true)
-    paused = false
-    expect(['play', 'pause', 'playing', 'waiting'].map(after)).toStrictEqual([true, true, false, true])
-    playback.playSlide(1)
-    paused = true
-    expect(after('pause')).toBe(false)
-    expect(after('waiting')).toBe(false)
-  })
-
-  it('stops waiting when the browser refuses to play', async () => {
-    const { play, playback } = await player()
-    play.mockRejectedValue(new DOMException('refused', 'NotAllowedError'))
-    playback.togglePlay()
-    await vi.waitFor(() => {
-      expect(playback.error.value).not.toBe('')
-    })
-    expect(playback.waiting.value).toBe(false)
   })
 })
 

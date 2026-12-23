@@ -32,6 +32,12 @@ function player() {
   }
 }
 
+/**
+ * Whether a part is drawn, its own opacity above none and nothing over it hidden.
+ */
+const shows = (part: Element): boolean =>
+  Number(part.getAttribute('opacity')) > 0 && !part.closest('[style*="visibility: hidden"]')
+
 /** The parts a transition lands on a slide, by its index, each with how it stands at rest. */
 const CARRIED = [
   {
@@ -51,8 +57,8 @@ const CARRIED = [
   {
     count: 1,
     name: 'slide 12’s bar',
-    parts: 'g[transform*="scale("]:has(> path[fill^="url(#mixed"])',
-    rest: { dashes: '', opacity: '1.00', transform: expect.stringMatching(/scale\(1\.000 1\.000\)/u) },
+    parts: 'path[fill*="mixed"]',
+    rest: { dashes: '', opacity: '1.00', transform: null },
     slide: 11
   }
 ]
@@ -64,13 +70,11 @@ describe('the parts a transition lands', () => {
       seek(seconds, true)
       // A transition under way also draws the slide before, so the slide is found by name.
       const carried = [...host.querySelector(`svg[aria-label="${SLIDES[slide]!.slide.name}"]`)!.querySelectorAll(parts)]
-      return carried
-        .filter(part => Number(part.getAttribute('opacity')) > 0)
-        .map(part => ({
-          dashes: (part as SVGElement).style.strokeDasharray,
-          opacity: part.getAttribute('opacity'),
-          transform: part.getAttribute('transform')
-        }))
+      return carried.filter(shows).map(part => ({
+        dashes: (part as SVGElement).style.strokeDasharray,
+        opacity: part.getAttribute('opacity'),
+        transform: part.getAttribute('transform')
+      }))
     }
     const ends = RECORDING.slides[slide]![0]! + GAPS[slide - 1]!.duration / 1000
     const whole = Array.from({ length: count }, () => rest)

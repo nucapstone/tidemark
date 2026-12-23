@@ -7,9 +7,9 @@ import { clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import { GAP, SCENE } from './casebook-data.ts'
-import { HUE, dimension, filled, head, label, pivot, sine, stroke, tag } from './casebook-icons.ts'
+import { HUE, dimension, filled, head, label, pivot, place, sine, stroke, tag } from './casebook-icons.ts'
 import { SAID } from './casebook-said.ts'
-import { alpha, drawn, popped, place } from './motion.ts'
+import { alpha, drawn, popped } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
 const {

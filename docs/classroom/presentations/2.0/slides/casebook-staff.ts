@@ -5,10 +5,10 @@
  * riding the staff with the gap between the two.
  */
 import type { Scene } from '../../beats/scene.ts'
-import { HUE, dimension, label, pivot, sine, stroke, tag } from './casebook-icons.ts'
+import { HUE, dimension, label, pivot, place, sine, stroke, tag } from './casebook-icons.ts'
 import { SCENE, levels } from './casebook-data.ts'
 import { SAID } from './casebook-said.ts'
-import { alpha, fx, keyed, place } from './motion.ts'
+import { alpha, fx, keyed } from './motion.ts'
 import { EASE, run, steps } from './timeline.ts'
 
 const {

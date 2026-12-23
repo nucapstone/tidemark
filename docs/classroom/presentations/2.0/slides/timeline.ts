@@ -69,9 +69,9 @@ export function steps(
  * the talk is recorded.
  */
 export function paced(
-  beats     : readonly number[],
-  recording : Recording,
-  voice     : readonly number[]
+  beats: readonly number[],
+  recording: Recording,
+  voice: readonly number[]
 ): (now: number) => number {
   const [voiced, hushed] = voice
   const moves = [...beats.slice(1), hushed!].map((end, i) => {

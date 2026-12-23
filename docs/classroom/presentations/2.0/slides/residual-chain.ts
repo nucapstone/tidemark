@@ -2,34 +2,32 @@
  * Slide 7's second widget: the datum chain as a ledger of the equation, one
  * glyph and sign a row, which the h hops down. Under the lens laid flat, each
  * datum splits off the one above as a disc on a plumb line from the gauge,
- * level with its row and named; then the gauge's water and the residual
- * between it and the last datum.
+ * level with its row, as `residual-discs.ts` draws them.
  */
 import { clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { glide, LENS } from './residual-lens.ts'
 import { drawn, fx, popped, rise, scaled, show } from './motion.ts'
+import * as under from './residual-discs.ts'
 import { CARD, HEAD, LEFT, fade, pen, row } from './residual-ink.ts'
-import { RECORDING, SAID } from './residual-said.ts'
+import { glide, LENS } from './residual-lens.ts'
+import { SAID } from './residual-said.ts'
 import { EASE, run } from './timeline.ts'
 
 /**
  * A glyph's width, where it stands, and the signs between the rows.
  */
 const GLYPH = { left: 968, width: 280 } as const
+const HATCH = Array.from({ length: Math.ceil((GLYPH.width - 12) / 18) }, (_, i) => `M${12 + 18 * i} 2l-10 12`).join('')
 const MIDDLE = GLYPH.left + GLYPH.width / 2
 const SIGN = GLYPH.left - 52
 const SIGNS = ['', '+', '−', '+', '=', '−', '='] as const
-const NAMES = ['WGS 84', 'NAD83(2011)', 'GEOID18', 'EPOCH 2010.0', 'NAVD 88'] as const
-const SCROLL = 128
 
 /**
  * Where the residual's row stands in the record's frame on the tape, which the
  * first pass's dot flies from.
  */
-export const FLIGHT: readonly [number, number] = [MIDDLE, row(6) - SCROLL - CARD.height]
-const DISC = { rx: 96, ry: 13 } as const
+export const FLIGHT: readonly [number, number] = [MIDDLE, row(6) - under.SCROLL - CARD.height]
 
 /**
  * A swell of `n` waves across a glyph, amplitude `a`, as one smooth path.
@@ -41,32 +39,24 @@ function swell(n: number, a: number): string {
 }
 
 /**
- * A disc seen nearly edge on, centered on the lens at height `y`, its rim
- * wavering by `wave` as the geoid does.
- */
-function disc(y: number, wave = 0, rx: number = DISC.rx, ry: number = DISC.ry): string {
-  let d = ''
-  for (let i = 0; i <= 72; i++) {
-    const a = (2 * Math.PI * i) / 72
-    d += `${i ? 'L' : 'M'}${fx(LENS.cx + rx * Math.cos(a))} ${fx(y + ry * Math.sin(a) + wave * Math.sin(5 * a))}`
-  }
-  return `${d}Z`
-}
-
-const STOPS = [SAID.ellipsoid, SAID.north, SAID.geoid, SAID.land, SAID.thats] as const
-const BEAT5 = RECORDING.starts[4]!
-/**
  * When the ledger and the h begin to fade, as the tape starts for the record.
  */
-const LEAVE = BEAT5 - 0.98
-const WATER = row(5)
+const LEAVE = under.BEAT5 - 0.98
 
 /**
- * How far the tape's rows have scrolled up at `now`, and how far the first
- * levels have given way to the gauge's water.
+ * How far the tape's rows have scrolled up at `now`.
  */
-const scrolled = (now: number): number => SCROLL * run(now, SAID.gauges - 0.9, 0.8, EASE.inOut)
-const gone = (now: number): number => run(now, SAID.gauges - 0.9, 0.5)
+const scrolled = (now: number): number => under.SCROLL * run(now, SAID.gauges - 1, 0.85, EASE.inOut)
+
+/**
+ * The survey mark on the last datum's glyph, a ringed cross.
+ */
+function benchmark(sc: Scene, glyph: Element): SVGGElement {
+  const mark = sc.g({}, glyph)
+  sc.el('circle', { class: 'tk-rs-bench', cx: GLYPH.width - 22, r: 10 }, mark)
+  pen(sc, `M${GLYPH.width - 29} 0h14M${GLYPH.width - 22} -7v14`, 'tk-rs-ink-s tk-rs-thin', mark)
+  return mark
+}
 
 /**
  * The ledger's rows: a glyph and a sign each, the pen strokes the glyphs are
@@ -106,15 +96,11 @@ function ledger(sc: Scene, tape: Element) {
   )
   const axes = ink(1, `M10 -30V0H${GLYPH.width - 10}m-8 -6l8 6-8 6`)
   ink(2, swell(2, 12))
-  let hatch = ''
-  for (let x = 12; x < GLYPH.width; x += 18) hatch += `M${x} 2l-10 12`
   ink(3, `M0 0H${GLYPH.width}`)
-  ink(3, hatch, 'tk-rs-quiet-s tk-rs-fine')
+  ink(3, HATCH, 'tk-rs-quiet-s tk-rs-fine')
   const bounce = ink(3, `M${GLYPH.width - 22} -4V-30M${GLYPH.width - 30} -22l8 -8 8 8`)
   ink(4, `M0 0H${GLYPH.width}`, 'tk-rs-ink-s')
-  const mark = sc.g({}, rows[4]!.glyph)
-  sc.el('circle', { class: 'tk-rs-bench', cx: GLYPH.width - 22, r: 10 }, mark)
-  pen(sc, `M${GLYPH.width - 29} 0h14M${GLYPH.width - 22} -7v14`, 'tk-rs-ink-s tk-rs-thin', mark)
+  const mark = benchmark(sc, rows[4]!.glyph)
   const wet = sc.el('rect', { class: 'tk-rs-f-celadon', height: 22, rx: 3, width: GLYPH.width }, rows[5]!.glyph)
   const wave = pen(sc, swell(2, 4), 'tk-rs-celadon-s tk-rs-light', rows[5]!.glyph)
   const gap = pen(
@@ -131,7 +117,8 @@ function ledger(sc: Scene, tape: Element) {
  * residual's.
  */
 function paintLedger(part: ReturnType<typeof ledger>, now: number): void {
-  const away = gone(now)
+  const away = under.gone(now)
+  const { STOPS } = under
   show(part.stair, 1 - run(now, LEAVE, 0.6) - (now < STOPS[0] - 1.3 ? 1 : 0))
   rise(part.title, run(now, STOPS[0] - 0.92, 0.5), 8)
   part.rows.forEach(({ group }, k) => {
@@ -160,56 +147,6 @@ function paintLedger(part: ReturnType<typeof ledger>, now: number): void {
 }
 
 /**
- * The datums as discs under the lens, each level with its ledger row and
- * named, the gauge's pool, and the gap between the last datum and the water.
- */
-function surface(sc: Scene) {
-  const surf = sc.g({})
-  const levels = NAMES.map((words, k) => {
-    const group = sc.g({}, surf)
-    if (k === 3) sc.el('path', { class: 'tk-rs-land', d: disc(row(3)) }, group)
-    pen(
-      sc,
-      disc(row(k), k === 2 ? 5 : 0),
-      `tk-rs-disc ${k === 1 ? 'tk-rs-quiet-s' : 'tk-rs-ink-s'}${k === 4 ? ' tk-rs-thick' : ''}`,
-      group
-    )
-    return { group, name: sc.text(LENS.cx + DISC.rx + 18, row(k) + 8, words, 'tk-label-ink', {}, group) }
-  })
-  const bench = sc.el('circle', { class: 'tk-rs-bench', cx: LENS.cx + DISC.rx, cy: row(4), r: 8 }, levels[4]!.group)
-  const pool = sc.g({}, surf)
-  sc.el('path', { class: 'tk-rs-pool', d: disc(WATER, 0, 124, 16) }, pool)
-  sc.text(LENS.cx + 124 + 18, WATER + 8, 'GAUGE', 'tk-label tk-is-celadon', {}, pool)
-  const gapLine = pen(sc, `M${LENS.cx} ${row(4)}V${WATER}`, 'tk-rs-toronto-s tk-rs-gap', surf)
-  const bead = sc.el('circle', { class: 'tk-rs-bead', cx: LENS.cx, cy: (row(4) + WATER) / 2, r: 9 }, surf)
-  return { bead, bench, gapLine, levels, pool, surf }
-}
-
-/**
- * The discs at `now`, each coming down from the one above, the pool rising
- * under them, and the gap drawn between the last datum and the water.
- */
-function paintSurface(part: ReturnType<typeof surface>, now: number, lift: number): void {
-  const away = gone(now)
-  part.surf.setAttribute('transform', `translate(0 ${fx(-scrolled(now))})`)
-  show(part.surf, 1 - run(now, BEAT5 - 1.3, 0.6))
-  part.levels.forEach(({ group, name }, k) => {
-    const came = run(now, STOPS[k]! - 0.4, 0.9, EASE.out)
-    const base = came * (1 - (k < 4 ? 0.55 * run(now, STOPS[k + 1]! - 0.3, 0.4) : 0))
-    const target = k < 3 ? 0 : k === 3 ? 0.4 : base
-    group.setAttribute('opacity', (base + (target - base) * away).toFixed(2))
-    group.setAttribute('transform', `translate(0 ${fx(((k ? row(k - 1) : lift) - row(k)) * (1 - came))})`)
-    rise(name, run(now, STOPS[k]! + 0.35, 0.5), 8)
-  })
-  popped(part.bench, run(now, STOPS[4] + 0.2, 0.5, EASE.spring), 0.2, LENS.cx + DISC.rx, row(4))
-  const filled = run(now, SAID.gauges - 0.35, 0.9)
-  part.pool.setAttribute('opacity', filled.toFixed(2))
-  part.pool.setAttribute('transform', `translate(0 ${fx(90 * (1 - filled))})`)
-  drawn(part.gapLine, run(now, SAID.residual - 0.2, 0.5))
-  popped(part.bead, run(now, SAID.residual + 0.2, 0.5, EASE.spring), 0.2, LENS.cx, (row(4) + WATER) / 2)
-}
-
-/**
  * The plumb line from the lens, drawn under `surf`, the dot that rides it, and
  * the h that hops from the histogram down the ledger.
  */
@@ -228,6 +165,7 @@ function carrier(sc: Scene, surf: Element, tape: Element) {
  * it shows.
  */
 function hop(now: number, from: readonly [number, number]): { seen: number; x: number; y: number; a: number } {
+  const { STOPS } = under
   let [x, y] = from
   let seen = clamp((now - (STOPS[0] - 1.45)) / 0.3)
   const a = run(now, STOPS[0] - 0.5, 0.7, EASE.inOut)
@@ -239,7 +177,7 @@ function hop(now: number, from: readonly [number, number]): { seen: number; x: n
       y += (row(i) - row(i - 1) + (i === 1 ? 6 : 0)) * q - 34 * Math.sin(Math.PI * q)
     }
   }
-  y -= scrolled(now)
+  y -= under.sunk(now)
   if (now > LEAVE) seen = 1 - clamp((now - LEAVE) / 0.43)
   return { a, seen, x, y }
 }
@@ -254,9 +192,10 @@ function paintCarrier(
   from: readonly [number, number],
   top: number
 ): void {
+  const { BEAT5, STOPS, WATER } = under
   const down = run(now, STOPS[0] - 1, 0.8, glide)
   const out = 1 - run(now, BEAT5 - 1.3, 0.6, EASE.inOut)
-  const foot = row(4) + 34 + (WATER + 30 - row(4) - 34) * run(now, SAID.gauges - 0.35, 0.8, glide) - scrolled(now)
+  const foot = row(4) + 34 + (WATER + 30 - row(4) - 34) * run(now, SAID.gauges - 0.35, 0.8, glide) - under.sunk(now)
   part.plumb.setAttribute('d', down > 0 && out > 0 ? `M${LENS.cx} ${fx(top)}V${fx(top + (foot - top) * down)}` : '')
   part.plumb.setAttribute('opacity', out.toFixed(2))
   part.plumb.setAttribute('stroke-dasharray', '1')
@@ -279,12 +218,12 @@ export function chain(
   flat: (now: number) => number
 ) {
   const rows = ledger(sc, tape)
-  const discs = surface(sc)
+  const discs = under.surface(sc)
   const hopper = carrier(sc, discs.surf, tape)
   return {
     paint(now: number): void {
       paintLedger(rows, now)
-      paintSurface(discs, now, lift)
+      under.paintSurface(discs, now, lift)
       paintCarrier(hopper, now, from, LENS.cy + (lift - LENS.cy) * flat(now))
     }
   }

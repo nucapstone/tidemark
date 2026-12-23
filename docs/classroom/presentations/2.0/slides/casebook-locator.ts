@@ -6,9 +6,9 @@
 import type { Scene } from '../../beats/scene.ts'
 import * as site from '../../stage/site.ts'
 import { BAR, LOCATOR, LOCATOR_VIEW, PLACES } from './casebook-data.ts'
-import { ICON, target } from './casebook-icons.ts'
+import { ICON, place, target } from './casebook-icons.ts'
 import { SAID } from './casebook-said.ts'
-import { alpha, fx, keyed, place, popped } from './motion.ts'
+import { alpha, fx, keyed, popped } from './motion.ts'
 import { EASE, run, steps } from './timeline.ts'
 
 /**

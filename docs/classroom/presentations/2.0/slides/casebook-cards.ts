@@ -6,10 +6,10 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import { CARDS, COLUMN, OPEN, ROWS, ROW_OF } from './casebook-data.ts'
-import { grayed, pivot } from './casebook-icons.ts'
+import { grayed, pivot, place } from './casebook-icons.ts'
 import { GLYPHS } from './casebook-pics.ts'
 import { SAID } from './casebook-said.ts'
-import { alpha, keyed, place } from './motion.ts'
+import { alpha, keyed } from './motion.ts'
 import { EASE, run, steps } from './timeline.ts'
 
 const { gap, height, margin, top, width } = CARDS

@@ -34,6 +34,13 @@ function cueOver(atEnd: boolean, host: HTMLElement, layer: Layer, seconds: numbe
 }
 
 /**
+ * Whether the reader sees the beat whole, not following the recording.
+ */
+function seenWhole(ms: number, playing: boolean, stepped: boolean): boolean {
+  return stepped || loop.paused() || (!playing && ms === 0)
+}
+
+/**
  * Brings `layer` to `beat` at `now`, cutting to it where the reader sees it
  * `whole` or a clocked beat was still held.
  */
@@ -76,8 +83,7 @@ export function stage(host: HTMLElement) {
       const begins = firstBeatAt(slide)
       const now = localTime(stop, stepped ? undefined : seconds, begins) * 1000
       const ms = (seconds - RECORDING.slides[slide]![0]!) * 1000
-      // A reader who is not following the recording sees the beat whole.
-      const whole = stepped || loop.paused() || (!playing && ms === 0)
+      const whole = seenWhole(ms, playing, stepped)
       if (stepped || beat !== again) again = stepped ? beat : 0
       current.scene.landed = ms >= (GAPS[slide - 1]?.duration ?? 0)
       if (!whole && beat === again) {
