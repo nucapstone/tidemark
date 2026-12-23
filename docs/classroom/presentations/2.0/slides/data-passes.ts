@@ -74,8 +74,7 @@ export function passesOf(sc: Scene, ch: site.Plated, from: number, to: number) {
   const passes = NUMBERS.map(number => {
     const id = sc.id(`grow${number}`)
     const group = sc.g({ 'clip-path': `url(#${id})`, opacity: '0' }, ch.world)
-    for (const corners of halvesOn(ch, number))
-      sc.el('path', { class: 'tk-dt-swath', d: polygon(corners) }, group)
+    for (const corners of halvesOn(ch, number)) sc.el('path', { class: 'tk-dt-swath', d: polygon(corners) }, group)
     return { group, grow: growth(ch, id, number), number, start: from + ((to - from) * (number - 1)) / CYCLE.passes }
   })
   return {
