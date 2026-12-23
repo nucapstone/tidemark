@@ -236,7 +236,7 @@ export function column(sc: Scene) {
       )
       lift(close, now, SAID.flag - 0.3, 14)
       alpha(pill.hot, lit)
-      const popped = sprung(now, FLAGS_IN[0]! - 0.045, 0.32, 0.52)
+      const popped = sprung(now, FLAGS_IN[0]! - 0.065, 0.32, 0.52)
       alpha(pill.group, popped)
       const grow = 0.6 + 0.4 * popped
       place(
