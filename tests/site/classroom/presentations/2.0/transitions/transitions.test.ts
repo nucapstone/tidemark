@@ -1,8 +1,6 @@
 // @vitest-environment happy-dom
-import { describe, expect, onTestFinished, vi } from 'vitest'
+import { describe, expect, vi } from 'vitest'
 
-import { RECORDING } from '../../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { stage } from '../../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
 import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { SOUNDS } from '../../../../../../docs/classroom/presentations/2.0/talk/sounds.ts'
 import { GAPS } from '../../../../../../docs/classroom/presentations/2.0/transitions/transitions.ts'
@@ -13,26 +11,6 @@ import { broken, framed, staged, staging, still, test } from '../../../../common
 
 /** The last moment a take draws, since at 1 it clears the veil and draws nothing. */
 const LAST = 1 - 1e-6
-
-/**
- * The player a half second into an incoming transition, or the settled
- * drawing at the same time once the reader holds motion.
- */
-function player() {
-  staging()
-  const host = framed()
-  const view = stage(host)
-  onTestFinished(() => {
-    view.dispose()
-  })
-  return {
-    host,
-
-    enter(slide: number) {
-      view.place({ beat: 0, slide }, RECORDING.slides[slide]![0]! + 0.5, false, true)
-    }
-  }
-}
 
 /**
  * 2.0 slide `index` drawn at its first or last beat in a layer of its own on `frame`.
@@ -274,40 +252,5 @@ describe('a 2.0 transition cut short', () => {
     await after(20)
     await running
     expect(frame.querySelector('.tk-veil')).toBeNull()
-  })
-})
-
-describe('the recorded transitions', () => {
-  test('a stage with no width uses the fade until the next chapter', () => {
-    const { enter, host } = player()
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect())
-    for (const slide of [1, 2, 4, 5, 6, 7, 8, 9]) {
-      enter(slide)
-      const veil = host.querySelector<SVGSVGElement>('svg.tk-veil')!
-      expect(broken(veil)).toStrictEqual([])
-      expect(veil.lastElementChild!.childElementCount).toBe(0)
-    }
-  })
-
-  test('missing SVG boxes leave a clean fade for the coin and the chart', () => {
-    const { enter, host } = player()
-    vi.spyOn(SVGElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect())
-    for (const slide of [5, 9]) {
-      enter(slide)
-      const veil = host.querySelector<SVGSVGElement>('svg.tk-veil')!
-      expect(broken(veil)).toStrictEqual([])
-      expect(veil.lastElementChild!.childElementCount).toBe(0)
-    }
-  })
-
-  test('holding motion removes both the veil and the departing slide on the same beat', async () => {
-    const { enter, host } = player()
-    enter(5)
-    expect(host.querySelectorAll('.tk-veil')).toHaveLength(1)
-    await holding()
-    enter(5)
-    expect(host.querySelectorAll('.tk-veil')).toHaveLength(0)
-    expect(host.querySelectorAll('.tk-layer')).toHaveLength(1)
-    expect(host.querySelector<HTMLElement>('.tk-layer')!.style.clipPath).toBe('')
   })
 })

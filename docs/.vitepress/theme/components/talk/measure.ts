@@ -5,9 +5,9 @@ import { clamp } from '@tidemark/kit/drawing'
  * ending there is, and the mean square of the step that opens there.
  */
 export interface Heard {
-  bright : Float32Array<ArrayBuffer>
-  level  : Float32Array<ArrayBuffer>
-  power  : Float32Array<ArrayBuffer>
+  bright: Float32Array<ArrayBuffer>
+  level: Float32Array<ArrayBuffer>
+  power: Float32Array<ArrayBuffer>
 }
 
 /**
@@ -15,8 +15,8 @@ export interface Heard {
  * in, after the samples its window looks back over.
  */
 export interface Share {
-  lead    : number
-  samples : Float32Array<ArrayBuffer>
+  lead: number
+  samples: Float32Array<ArrayBuffer>
 }
 
 /** Samples per second the recording is decoded at, as the talk's video read it. */
@@ -40,9 +40,9 @@ function energy(samples: Float32Array, from: number, to: number): number {
 
 /** Silent readings for `steps` steps. */
 export const blank = (steps: number): Heard => ({
-  bright : new Float32Array(steps),
-  level  : new Float32Array(steps),
-  power  : new Float32Array(steps)
+  bright: new Float32Array(steps),
+  level: new Float32Array(steps),
+  power: new Float32Array(steps)
 })
 
 /**

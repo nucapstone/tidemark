@@ -33,5 +33,4 @@ export const SAID = {
  * before the fourth beat opens, and stays at rest until it does, so a press to
  * the third beat lands on its settled figures.
  */
-export const slideAt = (now: number): number =>
-  now > RECORDING.starts[3]! + 0.001 ? now : Math.min(now, SAID.those)
+export const slideAt = (now: number): number => (now > RECORDING.starts[3]! + 0.001 ? now : Math.min(now, SAID.those))
