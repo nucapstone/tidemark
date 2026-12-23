@@ -160,7 +160,7 @@
     stroke-width : 2.5;
   }
 
-  & .tk-op-swot-word { fill: var(--tm-toronto-shown); }
+  & .tk-op-swot-word { fill: var(--tm-deep); }
 
   & .tk-op-survey-word { fill: var(--tm-cashmere-text); }
 }
