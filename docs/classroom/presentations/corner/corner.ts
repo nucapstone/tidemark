@@ -209,11 +209,7 @@ export class Corner implements loop.Framed {
    * reading its box brings the page's styles up to date.
    */
   #behind(): readonly number[] {
-    if (this.#tuck) return this.#tuck
-    const box = this.#label.getBBox()
-    const { cx, cy } = schemas.SPOT
-    const [mx, my] = [box.x + box.width / 2, box.y + box.height / 2]
-    return (this.#tuck = box.width ? [(cx - mx) * 0.66, (cy - my) * 0.66] : [0, 0])
+    return (this.#tuck ??= schemas.behind(this.#label.getBBox()))
   }
 
   /**

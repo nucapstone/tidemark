@@ -39,3 +39,12 @@ export const HEAD = { kicker: BOX.head, title: BOX.head + 64 } as const
  */
 export const SPOT = { clear: { x: 1320, y: 640 }, cx: BOX.right - 75, cy: BOX.foot - 75, r: 75 } as const
 export const VIEW_BOX = `0 0 ${W} ${H}`
+
+/**
+ * How far a mark drawn in `box` stands back toward the portrait's middle while
+ * behind it, two thirds of the way, and nothing for a box with no width.
+ */
+export function behind(box: DOMRect): readonly number[] {
+  const [mx, my] = [box.x + box.width / 2, box.y + box.height / 2]
+  return box.width ? [(SPOT.cx - mx) * 0.66, (SPOT.cy - my) * 0.66] : [0, 0]
+}

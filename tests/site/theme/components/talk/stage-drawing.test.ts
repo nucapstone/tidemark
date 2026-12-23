@@ -54,9 +54,9 @@ function shown(...moments: (readonly [seconds: number, playing: boolean])[]) {
   const slide = host.querySelector(`svg[aria-label="${SLIDES[1]!.slide.name}"]`)!
   const parts = [...slide.querySelectorAll('[data-at="0"]')]
   return {
-    instant : slide.classList.contains('tk-instant'),
-    on      : parts.filter(part => part.classList.contains('on')).length,
-    ran     : easing.currentTime
+    instant: slide.classList.contains('tk-instant'),
+    on: parts.filter(part => part.classList.contains('on')).length,
+    ran: easing.currentTime
   }
 }
 
@@ -220,10 +220,34 @@ describe('the recorded cues', () => {
   })
 })
 
+// The second slide follows a transition, and its first beat begins once that has ended.
+const [start] = RECORDING.slides[1]!
+const begins = Math.max(RECORDING.voices![1]![0]!, start! + GAPS[0]!.duration / 1000)
+
+/**
+ * The ways of reaching one moment of the first beat other than playing to it.
+ */
+const ROUTES = [
+  ['a seek', [[begins + 0.25, false]]],
+  [
+    'a pause and resume',
+    [
+      [begins + 0.1, true],
+      [begins + 0.25, false],
+      [begins + 0.25, true]
+    ]
+  ],
+  [
+    'a seek back',
+    [
+      [begins + 3, true],
+      [begins + 0.25, false]
+    ]
+  ]
+] as const
+
 describe('the first beat of a recorded slide', () => {
-  // The second slide follows a transition, and is given a part that arrives on its first beat.
-  const [start] = RECORDING.slides[1]!
-  const begins = Math.max(RECORDING.voices![1]![0]!, start! + GAPS[0]!.duration / 1000)
+  // The second slide is given a part that arrives on its first beat.
   const drawn = SLIDES[1]!.slide.draw
 
   beforeEach(() => {
@@ -257,24 +281,7 @@ describe('the first beat of a recorded slide', () => {
     expect(ran).toBeCloseTo(250)
   })
 
-  test.for([
-    ['a seek', [[begins + 0.25, false]]],
-    [
-      'a pause and resume',
-      [
-        [begins + 0.1, true],
-        [begins + 0.25, false],
-        [begins + 0.25, true]
-      ]
-    ],
-    [
-      'a seek back',
-      [
-        [begins + 3, true],
-        [begins + 0.25, false]
-      ]
-    ]
-  ] as const)('draws after %s the frame that playing to the moment draws', ([, moments]) => {
+  test.for(ROUTES)('draws after %s the frame that playing to the moment draws', ([, moments]) => {
     const [seek, played] = [shown(...moments), shown([begins - 0.2, true], [begins + 0.25, true])]
     expect(seek).toStrictEqual(played)
   })
