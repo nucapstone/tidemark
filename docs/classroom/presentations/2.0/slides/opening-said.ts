@@ -54,7 +54,7 @@ export const FRAMED = taken(MARKS.at(-1)! / 1000)
  * The second of the take on which each word's motion starts. A word written
  * through `taken` is given as the second of the recorded talk on which its
  * motion shows. `quote` holds each word of the question, in the order the slide
- * writes them, where "SWOT" is spoken ahead of "could".
+ * writes them.
  */
 export const SAID = {
   baranes: taken(12.89),
@@ -64,7 +64,21 @@ export const SAID = {
   kaylee: taken(8.82),
   lowcost: taken(17),
   question: 16.61,
-  quote: [25.31, 25.41, 25.63, 25.91, 26.13, 26.43, 26.73, 27.13, 27.29, 27.61, 27.83, 27.95, 28.13],
+  quote: [
+    taken(27.355),
+    taken(27.412),
+    taken(27.633),
+    taken(27.901),
+    taken(28.138),
+    taken(28.437),
+    taken(28.736),
+    taken(29.021),
+    taken(29.187),
+    taken(29.5),
+    taken(29.722),
+    taken(29.838),
+    taken(30.018)
+  ],
   tidemark: taken(5.85),
   whether: 17.41
 } as const

@@ -1,8 +1,8 @@
 /**
  * Slide 1's gauge rings leave their chart on the recorded mallets. Lab rings
  * arc to the Machias trace in order of distance. Each federal anchor holds
- * where its mallet found it, flies in its own time, and lies over the lab
- * rings.
+ * where its mallet found it, lands in turn after its own answering note, and
+ * lies over the lab rings.
  */
 import { cubicOut, lerp, node } from '@tidemark/kit/drawing'
 
@@ -13,21 +13,29 @@ import type { Moment } from '../../transition/transition.ts'
 import * as frame from './frame.ts'
 
 /**
- * When each federal anchor's flight begins and ends, west to east.
+ * When each anchor lands, and each lab ring from the farthest to the nearest, on
+ * the recorded talk's picture.
  */
-const FLIGHTS = [
-  [1050, 1556],
-  [1115, 1632],
-  [1146, 1672],
-  [1172, 1703]
-] as const
+const LANDINGS = {
+  anchors: [1575, 1629, 1669, 1695],
+
+  labs: [
+    408, 471, 510, 573, 614, 681, 716, 769, 821, 933, 929, 976, 1032, 1082, 1127, 1183, 1256, 1273, 1408, 1464, 1524
+  ]
+} as const
 const MALLETS = [520, 611, 702, 793]
 const PLUCKS = [130, 160, 189, 219, 249, 279, 308, 338, 368, 397, 427, 457, 487, 516, 546, 576, 606, 635, 665, 695, 724]
+
 /**
- * When the first lab ring lands and when the last does, the rest spaced evenly
- * between them.
+ * Fades the slide `last` leaves as `next` comes in. The incoming slide lies over
+ * the leaving one, which is written stronger to show through at its own strength.
  */
-const LANDINGS = [410, 1450] as const
+function fade(last: HTMLElement, ms: number, next: HTMLElement): void {
+  const coming = cubicOut((ms - 884) / 1040)
+  const leaving = 1 - frame.move(ms, 208, 1248)
+  last.style.opacity = opacityOf(leaving && leaving / (1 - coming))
+  next.style.opacity = opacityOf(coming)
+}
 
 /**
  * The scale of the chart as the camera pulls back.
@@ -60,7 +68,7 @@ function gauges(from: Reading['from'], middle: ReturnType<typeof frame.bounds>, 
     pins: all
       .filter(g => g.anchor)
       .toSorted((x, y) => x.cx - y.cx)
-      .slice(0, FLIGHTS.length)
+      .slice(0, LANDINGS.anchors.length)
   }
 }
 
@@ -89,7 +97,8 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
   const rings = [...labs, ...pins].map((g, k) => {
     const i = k - labs.length
     const at = g.anchor ? MALLETS[i]! : PLUCKS[Math.min(PLUCKS.length - 1, k)]!
-    const [start, end] = g.anchor ? FLIGHTS[i]! : [at, lerp(...LANDINGS, k / Math.max(labs.length - 1, 1))]
+    const end = g.anchor ? LANDINGS.anchors[i]! : LANDINGS.labs[Math.min(LANDINGS.labs.length - 1, k)]!
+    const start = g.anchor ? end - 520 : at
     const target = g.anchor ? b : a
     const mark = marks[k]!
     const tint = tinting(g.anchor ? fed : lab, mark, g.el)
@@ -108,8 +117,7 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
   return (ms, next, last) => {
     last.style.transformOrigin = frame.origin(a.cx, a.cy)
     last.style.transform = `scale(${scale(ms)})`
-    last.style.opacity = opacityOf(1 - frame.move(ms, 208, 1248))
-    next.style.opacity = opacityOf(cubicOut((ms - 900) / 900))
+    fade(last, ms, next)
     for (const ring of rings) ring(ms)
     away(lab)
     away(fed)

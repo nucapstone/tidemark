@@ -1,54 +1,74 @@
 // @vitest-environment happy-dom
 import { describe, expect } from 'vitest'
 
-import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
-import { GAPS } from '../../../../../../docs/classroom/presentations/2.0/transitions/transitions.ts'
-import { veilIn } from '../../../../../../docs/classroom/presentations/transition/transition.ts'
-import { framed, staged, staging, test } from '../../../../common/presentations/stage.ts'
+import { moving } from '../../../../common/presentations/gaps.ts'
+import { test } from '../../../../common/presentations/stage.ts'
+
+/** How long the change from slide 1 runs, in milliseconds. */
+const DURATION = 3000
 
 /**
- * The four federal anchors' marks on the change out of slide 1, read at any
- * millisecond of its run beside every mark drawn under them.
+ * The change out of slide 1, drawn at any millisecond of its run.
  */
-function marks(): (ms: number) => { anchors: SVGElement[]; labs: SVGElement[] } {
-  staging()
-  const frame = framed()
-  const [outgoing, incoming] = [0, 1].map(index => {
-    const scene = staged(SLIDES[index]!.slide, frame)
-    scene.go(index ? 0 : scene.last, true)
-    return scene.svg.parentElement!
-  })
-  const take = GAPS[0]!
-  const veil = veilIn(frame)
-  const draw = take.draw(veil)
-  return ms => {
-    draw(ms / take.duration, incoming!, outgoing!)
-    const drawn = [...frame.querySelectorAll<SVGElement>('circle[stroke-width="2.4"]')]
-    return { anchors: drawn.slice(-4), labs: drawn.slice(0, -4) }
+function leaving() {
+  const { incoming, outgoing, paint, veil } = moving(1)
+  return {
+    incoming,
+    outgoing,
+
+    at(ms: number): SVGCircleElement[] {
+      paint(ms / DURATION)
+      return [...veil.querySelectorAll<SVGCircleElement>('g[clip-path] > circle')]
+    }
   }
 }
 
-const places = (parts: readonly Element[]): string[] =>
-  parts.map(part => `${part.getAttribute('cx')} ${part.getAttribute('cy')}`)
-
-describe('the change from slide 1 into slide 2', () => {
+describe('slide 1’s gauge rings leaving for the traces', () => {
   test.for([
-    ['the first lab ring', 'labs', 0, 410],
-    ['the last lab ring', 'labs', -1, 1450],
-    ['the first anchor', 'anchors', 0, 1556],
-    ['the last anchor', 'anchors', -1, 1703]
-  ] as const)('lands %s on its millisecond', ([, kind, index, end]) => {
-    const at = marks()
-    const place = (ms: number): string | undefined => places(at(ms)[kind]).at(index)
-    const early = place(end - 60)
-    const landed = place(end)
-    expect(place(2600)).toBe(landed)
-    expect(early).not.toBe(landed)
+    { landing: 408, rank: 0 },
+    { landing: 933, rank: 9 },
+    { landing: 1256, rank: 16 },
+    { landing: 1273, rank: 17 },
+    { landing: 1524, rank: 20 }
+  ])('lands lab ring $rank on the trace head $landing ms in', ({ landing, rank }) => {
+    const { at, incoming } = leaving()
+    const off = (ms: number): number => {
+      const ring = at(ms)[rank]!
+      const head = incoming.querySelector('.tk-head-lab')!
+      return Math.hypot(
+        Number(ring.getAttribute('cx')) - Number(head.getAttribute('cx')),
+        Number(ring.getAttribute('cy')) - Number(head.getAttribute('cy'))
+      )
+    }
+    expect(off(landing - 80)).toBeGreaterThan(0.5)
+    expect(off(landing)).toBeLessThan(0.1)
   })
 
-  test('draws the anchors over the lab rings, fading them alone', () => {
-    const { anchors, labs } = marks()(2600)
-    expect(anchors.map(mark => mark.style.opacity)).toStrictEqual(['0', '0', '0', '0'])
-    expect(new Set(labs.map(mark => mark.style.opacity))).toStrictEqual(new Set(['1']))
+  test('tints a ring’s rim to the rim of the head it lands on', () => {
+    const { at, incoming } = leaving()
+    incoming.querySelector<SVGElement>('.tk-head-lab')!.style.stroke = 'rgb(1, 2, 3)'
+    expect(at(1500)[0]!.style.stroke).toContain('rgb(1, 2, 3) 100.0%')
+  })
+
+  test('draws an anchor’s ring over the lab rings', () => {
+    const { at, incoming } = leaving()
+    incoming.querySelector<SVGElement>('.tk-head-federal')!.style.fill = 'rgb(4, 5, 6)'
+    expect(at(1800).at(-1)!.style.fill).toContain('rgb(4, 5, 6) 100.0%')
+  })
+
+  test.for([
+    { ms: 884, shown: 0 },
+    { ms: 1000, shown: 0.3 }
+  ])('shows $shown of the next slide $ms ms in', ({ ms, shown }) => {
+    const { at, incoming } = leaving()
+    at(ms)
+    expect(Number(incoming.style.opacity)).toBeCloseTo(shown, 2)
+  })
+
+  test('shows the slide it leaves at its own strength through the one coming over it', () => {
+    const { at, incoming, outgoing } = leaving()
+    at(1000)
+    const through = Number(outgoing.style.opacity) * (1 - Number(incoming.style.opacity))
+    expect(through).toBeCloseTo(0.054, 2)
   })
 })
