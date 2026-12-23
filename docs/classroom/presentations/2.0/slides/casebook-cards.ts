@@ -9,6 +9,7 @@ import { CARDS, COLUMN, OPEN, ROWS, ROW_OF } from './casebook-data.ts'
 import { grayed, pivot, place } from './casebook-icons.ts'
 import { GLYPHS } from './casebook-pics.ts'
 import { SAID } from './casebook-said.ts'
+import { quadInOut, sprung } from './eased.ts'
 import { alpha, keyed } from './motion.ts'
 import { EASE, run, steps } from './timeline.ts'
 
@@ -77,8 +78,7 @@ export function cards(sc: Scene) {
   return {
     paint(now: number): void {
       kept.forEach((one, r) => {
-        const land = 0.1 + r * 0.22
-        const fall = run(now, land, 0.76, EASE.spring)
+        const fall = sprung(now, 0.05 + r * 0.22, 0.32, 0.76)
         const turn = ROW_OF.indexOf(r as never)
         const at = OPEN[turn + 1]!
         const home = at + 1.45
@@ -89,7 +89,7 @@ export function cards(sc: Scene) {
         ])
         const bump = keyed([0, 5, 0], run(now, home, 0.42, EASE.line))
         const beat = keyed([1, 1.1, 1], run(now, lit, 0.7, EASE.line))
-        alpha(one.frame, run(now, land, 0.76))
+        alpha(one.frame, fall)
         place(one.frame, 0, -60 * (1 - fall) + bump, beat)
         alpha(one.blank, 1 - run(now, at + 1.25, 0.2))
         alpha(one.group, now >= home ? 1 : 0)
@@ -100,10 +100,10 @@ export function cards(sc: Scene) {
         const to = [one.x + 54 - 76, one.base - COLUMN.figure] as const
         const x = steps(now, 0, [
           [at, 0.45, margin - 76],
-          [at + 0.75, 0.45, to[0], EASE.inOut]
+          [at + 0.75, 0.45, to[0], quadInOut]
         ])
         const y = steps(now, 0, [
-          [at + 0.35, 0.4, LANE, EASE.inOut],
+          [at + 0.35, 0.4, LANE, quadInOut],
           [at + 1.2, 0.32, to[1]]
         ])
         const k = steps(now, 1, [[at, 0.45, FIG / 140]])

@@ -9,6 +9,7 @@ import { COLUMN, OPEN, SHEETS, softSpring } from './casebook-data.ts'
 import { HUE, ICON, grayed, label, pivot, place, widthOf } from './casebook-icons.ts'
 import { PICS } from './casebook-pics.ts'
 import { SAID } from './casebook-said.ts'
+import { sprung } from './eased.ts'
 import { alpha, keyed, rise } from './motion.ts'
 import { EASE, run, steps } from './timeline.ts'
 
@@ -191,15 +192,9 @@ function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: num
     }
     lines.forEach((line, i) => {
       const land = time.land[k]![i]!
-      const p = run(now, land, 0.56, EASE.spring)
+      const p = sprung(now, land, 0.2, 0.56)
       const pins = cover && i === 0
-      alpha(
-        line,
-        steps(now, 0, [
-          [land, 0.3, 1],
-          [pins ? PINS.bare : out, pins ? 0.05 : 0.4, 0]
-        ])
-      )
+      alpha(line, p * steps(now, 1, [[pins ? PINS.bare : out, pins ? 0.05 : 0.4, 0]]))
       const off = pins ? 1 - run(now, SAID.turned, 0.5) : 0
       place(line, PINS.off[0] * off, PINS.off[1] * off + 12 * (1 - p), 0.9 + 0.1 * p)
       alpha(
@@ -242,8 +237,9 @@ export function column(sc: Scene) {
       rise(close, run(now, SAID.flag - 0.3, 0.5), 14)
       alpha(pill.hot, lit)
       alpha(pill.cold, 1 - lit)
-      alpha(pill.group, run(now, FLAGS_IN[0]!, 0.5))
-      const grow = 0.6 + 0.4 * run(now, FLAGS_IN[0]!, 0.52, EASE.spring)
+      const popped = sprung(now, FLAGS_IN[0]! - 0.06, 0.32, 0.52)
+      alpha(pill.group, popped)
+      const grow = 0.6 + 0.4 * popped
       place(
         pill.group,
         0,

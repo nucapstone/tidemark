@@ -5,7 +5,8 @@
  */
 import * as gauges from '../../stage/gauges.ts'
 import { SAID } from './casebook-said.ts'
-import { EASE, steps } from './timeline.ts'
+import { sprung } from './eased.ts'
+import { type Ease, EASE, steps } from './timeline.ts'
 
 /**
  * The staff and the sea on the 1600 by 900 stage: the staff's post and board,
@@ -26,11 +27,18 @@ export const SCENE = {
 } as const
 
 /**
- * A damped spring over a move's own length, at 6.4 radians a length with a
- * damping ratio of 0.84: it starts from rest and passes its end by under 1%.
+ * A spring over a move's own length, held on its end from there: `sprung` at
+ * `bounce`, with a spring as long as `share` of the move.
  */
-export const softSpring = (u: number): number =>
-  u >= 1 ? 1 : 1 - Math.exp(-5.4 * u) * (Math.cos(3.47 * u) + 1.56 * Math.sin(3.47 * u))
+export const springOver =
+  (bounce: number, share: number = 1): Ease =>
+  u =>
+    u >= 1 ? 1 : sprung(u, 0, bounce, share)
+
+/**
+ * The spring a plain move settles on, which passes its end by under 1%.
+ */
+export const softSpring = springOver(0.16, 0.98)
 
 /**
  * The left column's rows: the name, the figure's baseline, the unit, the
@@ -143,7 +151,7 @@ export function levels(now: number): { mark: number; sea: number } {
       [SAID.again + 0.3, 1.2, GAP.stonington]
     ]),
     sea: steps(now, water, [
-      [SAID.jump - 0.3, 1.1, GAP.jonesport, EASE.spring],
+      [SAID.jump - 0.37, 1.1, GAP.jonesport, springOver(0.09)],
       [SAID.lindsey + 0.1, 1.1, SCENE.bed + 40, EASE.inOut],
       [SAID.processing + 0.3, 1.1, water]
     ])

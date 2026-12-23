@@ -27,7 +27,7 @@ export const SAID = {
   matches: 13.83,
   n73: 7.52,
   n80: 6.89,
-  october: 19.39,
+  october: 19.3,
   processing: 35.82,
   published: 5.79,
   rated: 44.54,
