@@ -8,6 +8,7 @@ files          = [
     "docs/.vitepress/lib/rendered/**",
     "docs/.vitepress/lib/shared/**/*.ts",
     "docs/.vitepress/lib/shared/talk/recording/recording.json",
+    "docs/.vitepress/lib/shared/talk/rings/*.json",
     "docs/.vitepress/theme/**/*.css",
     "docs/.vitepress/theme/**/*.ts",
     "docs/.vitepress/theme/**/*.tsx",
