@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect } from 'vitest'
 
+import { LENS, onLens } from '../../../../../../docs/classroom/presentations/2.0/slides/residual-lens.ts'
 import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { trail } from '../../../../../../docs/classroom/presentations/2.0/transitions/trail.ts'
 import { ACTIVE } from '../../../../../../docs/classroom/presentations/stage/gauges.ts'
@@ -11,8 +12,9 @@ const SVG = 'http://www.w3.org/2000/svg'
 
 /**
  * The take from slide 6 `ms` in: slide 7's layer and the circles the take rings
- * its gauges with. Each gauge's dot stands where its longitude and latitude put
- * it, which happy-dom, laying out no transform, cannot read from the slide.
+ * its gauges with. Each gauge's dot stands where slide 7 draws the gauge, drawn
+ * an eighth that size about one point, which happy-dom, laying out no transform,
+ * cannot read from the slide.
  */
 function taken(ms: number): { next: HTMLElement; rings: SVGCircleElement[] } {
   staging()
@@ -21,8 +23,9 @@ function taken(ms: number): { next: HTMLElement; rings: SVGCircleElement[] } {
   before.go(before.last, true)
   const dots = before.svg.querySelectorAll('.tk-dt-dot')
   ACTIVE.forEach((gauge, i) => {
-    dots[i]!.setAttribute('cx', String(800 + 200 * (gauge.longitude + 69)))
-    dots[i]!.setAttribute('cy', String(450 - 200 * (gauge.latitude - 44)))
+    const [x, y] = onLens(gauge)
+    dots[i]!.setAttribute('cx', String(1100 + (x - LENS.cx) / 8))
+    dots[i]!.setAttribute('cy', String(400 + (y - LENS.cy) / 8))
   })
   // The page stamps each layer's date in its corner, which a slide alone lacks
   const stamp = document.createElementNS(SVG, 'text')
@@ -59,8 +62,8 @@ describe('the camera that follows the coast into slide 7', () => {
   })
 
   test.for([
-    [44, 0.1429],
-    [1012, 0.2714],
+    [44, 0.125],
+    [1012, 0.2397],
     [1980, 1]
   ] as const)('at %i ms draws the map at %f of its size', ([ms, share]) => {
     expect(size(ms)).toBeCloseTo(share, 3)

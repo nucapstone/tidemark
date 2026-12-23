@@ -5,10 +5,10 @@
  * lens. Later beats tilt the lens flat into the sea's surface over the datum
  * chain.
  */
-import { clamp } from '@tidemark/kit/drawing'
+import { type Box, type Point, clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { BY_STATION } from '../../stage/gauges.ts'
+import { BY_STATION, type Located } from '../../stage/gauges.ts'
 import * as site from '../../stage/site.ts'
 import { NARRATED } from '../../1.0/talk/pass.ts'
 import { fx, drawn, rise, show } from './motion.ts'
@@ -66,6 +66,7 @@ export interface Tone {
 }
 
 const BAR_HARBOR = BY_STATION.get('NWLON_8413320')!
+const FRAME: Box = [0, 0, 1600, 900]
 const NAMES = [
   ['BEYOND 5 KM', 'tk-rs-f-quiet'],
   ['BY THE SHORE', 'tk-rs-f-apricot'],
@@ -99,14 +100,30 @@ function lines(): readonly (readonly (readonly [number, number])[][])[] {
 }
 
 /**
+ * How many times its size the coast plate fitted by `fit` draws under the lens.
+ */
+const enlarged = (fit: ReturnType<typeof site.fitOf>): number => LENS.km / site.kilometer(fit, BAR_HARBOR)
+
+/**
+ * Where `place` stands on the stage under the lens, which holds Bar Harbor at
+ * its center.
+ */
+export function onLens(place: Located): Point {
+  const fit = site.fitOf(FRAME)
+  const full = enlarged(fit)
+  const [[x, y], [px, py]] = [fit.at(place), fit.at(BAR_HARBOR)]
+  return [LENS.cx + full * (x - px), LENS.cy + full * (y - py)]
+}
+
+/**
  * The coast plate with Bar Harbor at the lens's center, clipped to the lens once
  * the outside closes, the tilt group that lays the whole lens flat, and around
  * it the `data-map` group the transition into the slide moves as its camera.
  */
 function plate(sc: Scene) {
-  const ch = site.plate(sc, [0, 0, 1600, 900], 26, undefined, { land: 'tk-rs-shore', bare: true })
+  const ch = site.plate(sc, FRAME, 26, undefined, { land: 'tk-rs-shore', bare: true })
   const [px, py] = ch.local(BAR_HARBOR)
-  const full = LENS.km / site.kilometer(ch.fit, BAR_HARBOR)
+  const full = enlarged(ch.fit)
   ch.world.setAttribute(
     'transform',
     `translate(${fx(LENS.cx - full * px)} ${fx(LENS.cy - full * py)}) scale(${full.toFixed(4)})`
