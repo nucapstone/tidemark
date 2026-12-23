@@ -67,6 +67,11 @@ export class Scene implements loop.Framed {
    */
   beat = -1
   /**
+   * Whether a transition has set its carried parts down on the slide, which
+   * then stand whole whatever the slide's clock reads.
+   */
+  landed = false
+  /**
    * The time of the frame the scene last drew.
    */
   now = performance.now()
@@ -128,6 +133,14 @@ export class Scene implements loop.Framed {
     if (arrival === 'draw') part.setAttribute('pathLength', '1')
     part.dataset.at = String(beat)
     return part
+  }
+
+  /**
+   * How far a carried part's entrance has come: `p`, or all of it once the
+   * part has landed.
+   */
+  carried(p: number): number {
+    return this.landed ? 1 : p
   }
 
   /**

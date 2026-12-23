@@ -79,6 +79,7 @@ export function stage(host: HTMLElement) {
       // A reader who is not following the recording sees the beat whole.
       const whole = stepped || loop.paused() || (!playing && ms === 0)
       if (stepped || beat !== again) again = stepped ? beat : 0
+      current.scene.landed = ms >= (GAPS[slide - 1]?.duration ?? 0)
       if (!whole && beat === again) {
         const opens = beat === 0 ? begins : RECORDING.slides[slide]![beat]!
         current.clocked.play(beat, (seconds - opens) * 1000, now)
