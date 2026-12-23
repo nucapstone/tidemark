@@ -54,7 +54,7 @@ export function overpass(sc: Scene, parent: Element) {
   return {
     paint(now: number): void {
       const at = SAID.partner
-      alpha(group, run(now, at - 0.2, 0.5))
+      alpha(group, run(now, at - 0.2, 0.5, glide))
       place(swath, -70 * (1 - sprung(now, at - 0.3, 0.12, 1.1)), 0)
       rings.forEach((ring, i) => popped(ring, run(now, at + i * 0.16, 0.4), 0.3, spots[i]![0], spots[i]![1]))
       popped(harbor, run(now, SAID.harbor, 0.4), 0.3, spots[1][0], spots[1][1])
@@ -77,7 +77,7 @@ export function leveling(sc: Scene, parent: Element) {
   const climb = stroke(sc, group, stair, 'stroke:var(--tm-ink)', 3.5, { pathLength: 1 })
   return {
     paint(now: number): void {
-      alpha(group, run(now, SAID.jumps - 0.2, 0.4))
+      alpha(group, run(now, SAID.jumps - 0.2, 0.4, glide))
       drawn(climb, run(now, SAID.jumps, 0.9, glide))
       alpha(gap, run(now, SAID.worse - 0.2, 0.6))
     }

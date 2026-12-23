@@ -49,13 +49,13 @@ export function tide(sc: Scene, parent: Element) {
       const back = points(HELD, 30, 1.5, slide + drift)
         .toReversed()
         .join('L')
-      alpha(group, run(now, SAID.fixed, 0.5))
+      alpha(group, run(now, SAID.fixed, 0.5, glide))
       gauge.setAttribute('d', water)
       drawn(gauge, run(now, SAID.fixed, 1.2, glide))
       model.setAttribute('d', wave(HELD, 30, 1.5, slide + drift))
-      alpha(model, run(now, SAID.fixed + 0.7, 0.6))
+      alpha(model, run(now, SAID.fixed + 0.7, 0.6, glide))
       misfit.setAttribute('d', `${water}L${back}Z`)
-      alpha(misfit, run(now, SAID.fixed + 0.7, 0.6))
+      alpha(misfit, run(now, SAID.fixed + 0.7, 0.6, glide))
     }
   }
 }
@@ -84,7 +84,7 @@ export function waves(sc: Scene, parent: Element) {
       const six = SAID.six
       const drift = Math.max(0, now - six - 2.3) * 0.03
       const grow = 1 + 0.9 * sprung(now, six + 0.7, 0.25, 1.5)
-      alpha(group, run(now, SAID.blewitt, 0.4))
+      alpha(group, run(now, SAID.blewitt, 0.4, glide))
       drawn(zero, run(now, SAID.blewitt, 0.6, glide))
       swing.setAttribute('d', wave(FAIL, 14, 1.5, drift))
       drawn(swing, run(now, SAID.rise, 0.9, glide))
