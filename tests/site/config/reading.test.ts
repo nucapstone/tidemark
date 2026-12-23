@@ -72,8 +72,7 @@ const parsed = (text = PAGE, relativePath = 'methods/graph.md'): ParsedPage => n
 
 describe('a parsed page', () => {
   it('counts the words of its prose, headings, lists, and tables, and none of its code blocks', () => {
-    const text =
-      '# One Two\n\nthree, four’s `five`.\n\n```bash\nsix seven\n```\n\n| eight |\n|---|\n| nine-ten |'
+    const text = '# One Two\n\nthree, four’s `five`.\n\n```bash\nsix seven\n```\n\n| eight |\n|---|\n| nine-ten |'
     expect(parsed(text, 'data/records.md').words).toBe(7)
   })
 

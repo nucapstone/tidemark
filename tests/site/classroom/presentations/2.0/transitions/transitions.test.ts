@@ -108,7 +108,6 @@ describe('the passes crossing the 2.0 talk', () => {
     expect([new Set(swells), new Set(landed)]).toStrictEqual([new Set(['1.45']), new Set(['0'])])
     expect(marks.filter(transform => transform.endsWith('scale(1.120)'))).toHaveLength(marks.length)
   })
-
 })
 
 describe('the passes falling back onto slide 8', () => {
@@ -157,7 +156,6 @@ describe('each 2.0 transition', () => {
       ])
     }
   )
-
 })
 
 describe('what a 2.0 transition draws on its veil', () => {
@@ -197,7 +195,6 @@ describe('what a 2.0 transition draws on its veil', () => {
     draw(1, incoming, outgoing)
     expect(incoming.style.transform).toBe('')
   })
-
 })
 
 describe('a 2.0 transition cut short', () => {

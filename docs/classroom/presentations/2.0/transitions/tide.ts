@@ -107,11 +107,7 @@ function pooled(low: { bottom: number; east: number; top: number; west: number }
  * The sea drawn on the veil, its color and its lines taking the casebook's,
  * and a painter of it on the frame's `pool`.
  */
-function sheet(
-  layer: Element,
-  casebook: ReturnType<typeof waterOf>,
-  band: string
-): (ms: number, pool: Pool) => void {
+function sheet(layer: Element, casebook: ReturnType<typeof waterOf>, band: string): (ms: number, pool: Pool) => void {
   const shore = shored(layer)
   const body = node('g', { mask: shore.seen }, layer)
   const sea = node('path', {}, body)
