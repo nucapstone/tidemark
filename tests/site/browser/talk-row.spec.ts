@@ -4,7 +4,8 @@ import { opened, test } from '../common/browser/fixtures.ts'
 import { OPEN, PAGE, unfolded } from '../common/browser/talk-layout.ts'
 import { slideNumber } from '../common/browser/talk.ts'
 
-const CLOSE = 'button[aria-label="Close transcript"]'
+// Scoped to the sheet, since the row's own button takes the same name while the sheet is open.
+const CLOSE = 'section[aria-label="Transcript"] button[aria-label="Close transcript"]'
 const TOOLS = '.tm-talk-tools button'
 
 describe('the row’s buttons', () => {
