@@ -18,7 +18,16 @@
     font-variant-numeric : tabular-nums;
   }
 
-  & text.tk-title { word-spacing: 0.02em; }
+  & text.tk-title { letter-spacing: -0.01em; }
+
+  /* Each glyph advances by its exact width, which Linux otherwise rounds to a whole pixel. */
+  & text { text-rendering: geometricPrecision; }
+
+  /* The rim around a word is wide and lets what lies under it, such as the sea, tint it. */
+  & .tk-halo {
+    stroke-opacity : 0.6;
+    stroke-width   : 10px;
+  }
 
   & .tk-gauge-target {
     fill         : var(--tm-page);
