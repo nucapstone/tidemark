@@ -7,6 +7,7 @@ import { Scene } from '../../../../classroom/presentations/beats/scene.ts'
 import { ClockedBeat } from '../../../../classroom/presentations/deck/hold.ts'
 import { settle, veilIn } from '../../../../classroom/presentations/transition/transition.ts'
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
+import { localTime } from './stops.ts'
 
 /**
  * The indexes of the slides whose first beat runs from the start of their
@@ -95,6 +96,11 @@ function handoff(host: HTMLElement, current: Layer, held?: Layer): Drawing {
   previous.layer.style.zIndex = '1'
   current.layer.style.zIndex = '2'
   previous.scene.go(previous.scene.last, true, SLIDES[previous.index]!.recording.total * 1000)
+  // Slide 1 holds the frame it showed as the change began.
+  if (previous.index === 0) {
+    const began = localTime({ beat: previous.scene.last, slide: 0 }, RECORDING.slides[1]![0]!)
+    previous.scene.frame(began * 1000)
+  }
   const veil = veilIn(host)
   const draw = take.draw(veil)
   return {
