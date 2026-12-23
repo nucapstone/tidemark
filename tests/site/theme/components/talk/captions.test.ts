@@ -78,6 +78,31 @@ describe('the words linked to each fact', () => {
     expect(caption.get('.tm-talk-card').attributes('data-shut')).toBeUndefined()
   })
 
+  test('marks a card’s quote while more of it lies below its box', async () => {
+    const chapter = CHAPTERS[3]!
+    const caption = mount(BeatCaption, {
+      props: {
+        beat: chapter.beats[1]!,
+        chapter,
+        facts: cueOf(chapter, 1).facts,
+        onPlayFrom: vi.fn<(seconds: number) => void>(),
+        onSeek: vi.fn<(seconds: number) => void>(),
+        playing: false,
+        selected: shallowRef(),
+        spoken: -1,
+        time: 0
+      }
+    })
+    const card = caption.get('.tm-talk-card')
+    const quote = card.get('.tm-talk-quote')
+    Object.defineProperties(quote.element, { clientHeight: { value: 40 }, scrollHeight: { value: 80 } })
+    await card.trigger('mouseenter')
+    expect(quote.attributes('data-more')).toBe('')
+    quote.element.scrollTop = 40
+    await quote.trigger('scroll')
+    expect(quote.attributes('data-more')).toBeUndefined()
+  })
+
   test('names the radar gauge in the pair that misses both thresholds', () => {
     expect(cueOf(CHAPTERS[8]!, 3).facts.find(f => f.label === 'OFFSET + MAD')?.value).toBe('Fore River · Machias radar')
   })

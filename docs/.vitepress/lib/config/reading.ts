@@ -26,6 +26,12 @@ const counted = (pieces: readonly Token[]): number =>
   pieces.filter(piece => WORDED.has(piece.type)).flatMap(piece => piece.content.match(WORD) ?? []).length
 
 /**
+ * Whether a paragraph's run of words is nothing but the release its page reads
+ * as of.
+ */
+const dated = (inline: Token | undefined): boolean => /^as of `[\d.]+`$/u.test(inline?.content ?? '')
+
+/**
  * Whether a paragraph's run of words holds nothing but an image.
  */
 const imaged = (inline: Token | undefined): boolean => {
@@ -56,14 +62,14 @@ export class ParsedPage {
   /**
    * The words of the page's first paragraph as plain text, holding no link, no
    * citation mark, and no emphasis, which leaves out a paragraph holding
-   * nothing but an image.
+   * nothing but an image or the release the page reads as of.
    *
    * Raises:
    *   Error: Where the page holds no paragraph.
    */
   get opening(): string {
     const [, , inline] = [...this.#opened()].find(([, token, after]) =>
-      token.type === 'paragraph_open' && !imaged(after)) ?? []
+      token.type === 'paragraph_open' && !dated(after) && !imaged(after)) ?? []
     if (!inline) throw new Error(`${this.#env.relativePath} holds no paragraph to open on`)
     return inline.children!.filter(piece => WORDED.has(piece.type)).map(piece => piece.content).join('')
   }

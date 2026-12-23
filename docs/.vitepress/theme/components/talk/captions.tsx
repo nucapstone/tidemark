@@ -75,7 +75,7 @@ function factPop(
         <p class='tm-talk-popline'>
           <span>{`Said at ${clock(said.at)} by ${PEOPLE[chapter.speaker].name}`}</span>
         </p>
-        <p class='tm-talk-quote'>
+        <p class='tm-talk-quote' onScroll={markScrolled} tabindex={0}>
           {said.before}
           <mark>{said.phrase}</mark>
           {said.after}
@@ -102,6 +102,16 @@ function factPop(
       </div>
     </div>
   )
+}
+
+/** Marks the quote of a card as the pointer or the focus reaches it. */
+function markQuote(event: Event): void {
+  markRunOn((event.currentTarget as HTMLElement).querySelector<HTMLElement>('.tm-talk-quote')!)
+}
+
+/** Marks a box again as it scrolls. */
+function markScrolled(event: Event): void {
+  markRunOn(event.currentTarget as HTMLElement)
 }
 
 /** Opens a popover that Escape had shut. */
@@ -133,10 +143,12 @@ function factCard(
         heard && play.playing && play.time - said.at < FLASH && 'tm-talk-card-fresh'
       ]}
       key={fact.label}
+      onFocusin={markQuote}
       onFocusout={reopen}
       onKeydown={(event: KeyboardEvent) => {
         if (event.key === 'Escape') (event.currentTarget as HTMLElement).dataset.shut = ''
       }}
+      onMouseenter={markQuote}
       onMouseleave={reopen}
       style={{ '--tm-fk': `var(--tm-talk-${fact.kind})` }}
     >
@@ -180,9 +192,9 @@ function timedLine(
   )
 }
 
-/** Marks a caption with more below its box, whose last line then fades out. */
-function markRunOn(caption: HTMLElement): void {
-  caption.toggleAttribute('data-more', caption.scrollHeight - caption.clientHeight - caption.scrollTop > 1)
+/** Marks a box with more below it, whose last line then fades out. */
+function markRunOn(box: HTMLElement): void {
+  box.toggleAttribute('data-more', box.scrollHeight - box.clientHeight - box.scrollTop > 1)
 }
 
 /**
@@ -288,9 +300,7 @@ export const BeatCaption = defineComponent({
             </div>
             <p
               class='tm-talk-caption'
-              onScroll={event => {
-                markRunOn(event.currentTarget as HTMLElement)
-              }}
+              onScroll={markScrolled}
               ref={caption}
             >
               {props.beat.lines.map(line => timedLine(line, links, props.spoken, props.onSeek, props.time))}
