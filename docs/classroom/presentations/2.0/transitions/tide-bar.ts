@@ -12,7 +12,7 @@ import { SCENE } from '../slides/casebook-data.ts'
 import { fx } from '../slides/motion.ts'
 import * as ledger from '../slides/tried-data.ts'
 import * as frame from './frame.ts'
-import { late, monotone, shored, waterOf } from './tide-sea.ts'
+import { late, lifted, monotone, shored, waterOf } from './tide-sea.ts'
 
 const COUNT = ledger.ROWS.reduce((total, row) => total + row.n, 0)
 const FULL = 'light-dark(var(--tm-toronto), var(--tm-toronto-mid))'
@@ -202,7 +202,8 @@ function ruler(
 /**
  * The sea under the staff draws west into a column on the ledger's footing,
  * then climbs it, a step for each landing sound. Its three still lines, cut
- * into pieces, become the ledger's dividers from the floor up.
+ * into pieces, become the ledger's dividers from the floor up. The staff's
+ * numbers stay over the sea and leave with their slide.
  */
 export function bar({ defs, from, layer, veil }: Reading): Moment {
   unclipCorner(defs, layer, veil)
@@ -217,16 +218,20 @@ export function bar({ defs, from, layer, veil }: Reading): Moment {
   const edge = node('path', { fill: 'none', 'stroke-width': 4 }, body)
   const rules = rulesOf(body, tank).map(piece => ruler(piece, tank, water.ink))
   const fill = filler({ clip, edge, ends, sea }, tank, water)
+  const numbers = lifted(layer, from)
   return (clock, next, last) => {
     /* The recording's take opens 24 ms after the chapter boundary. */
     const ms = clock - 24
     away(swell)
+    away(numbers.own)
     const level = fill(ms)
     for (const paint of rules) paint(ms, level)
     const sink = frame.move(ms, 0, 650)
     const rise = frame.move(ms, 1350, 2400)
     last.style.opacity = opacityOf(1 - sink)
     last.style.transform = `translateY(${fx(3 * sink)}%)`
+    numbers.copy.style.opacity = last.style.opacity
+    numbers.copy.style.transform = last.style.transform
     next.style.opacity = opacityOf(rise)
     next.style.transform = rise < 1 ? `translateY(${(1.2 * (1 - rise)).toFixed(2)}%)` : ''
   }
