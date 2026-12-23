@@ -28,7 +28,7 @@ describe('Port Clyde’s bar on slide 12', () => {
   test.for([
     { at: SAID.together + 0.05, shown: '1.00' },
     { at: SAID.together + 0.15, shown: '0.00' }
-  ])('gives way to its two parts at once, $shown of it left at $at', ({ at, shown }, { expect }) => {
+  ])('gives way to its two parts at once, $shown of it left at $at', ({ at, shown }) => {
     const whole = played(at, 1).svg.querySelector('path[fill*=mixed]')!
     expect(whole.getAttribute('opacity')).toBe(shown)
   })
@@ -51,7 +51,7 @@ describe('a mark flashing once on slide 12', () => {
     { at: 0.375, strength: 0.875 },
     { at: 0.5, strength: 1 },
     { at: 0.875, strength: 0.125 }
-  ])('eases in and out over each half, $strength of it at $at of its length', ({ at, strength }, { expect }) => {
+  ])('eases in and out over each half, $strength of it at $at of its length', ({ at, strength }) => {
     expect(pulse(at, 0, 1)).toBeCloseTo(strength)
   })
 })
