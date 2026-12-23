@@ -7,7 +7,7 @@
  */
 import type { Recording } from './timeline.ts'
 
-export const RECORDING: Recording = { starts: [0, 8.43, 35.57, 60.33], total: 65.5 }
+export const RECORDING: Recording = { starts: [0, 8.43, 35.57, 60.33], total: 65.83 }
 
 export const SAID = {
   add: 47.89,
