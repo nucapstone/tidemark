@@ -7,6 +7,7 @@
  */
 import type { Slide } from '../../beats/scene.ts'
 import { heading } from '../../stage/type.ts'
+import { put } from './motion.ts'
 import { clock } from './timeline.ts'
 import { bridge } from './yardstick-bridge.ts'
 import { chart, claims, viewAt } from './yardstick-chart.ts'
@@ -45,7 +46,7 @@ export const YARDSTICK: Slide = {
       first.paint(now)
       axis.paint(now, view)
       swarm.paint(now, view)
-      world.setAttribute('clip-path', now >= SAID.each + 0.45 ? clip : 'none')
+      put(world, 'clip-path', now >= SAID.each + 0.45 ? clip : 'none')
       claimed(now)
     })
   }

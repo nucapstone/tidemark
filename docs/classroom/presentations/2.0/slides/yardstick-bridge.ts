@@ -10,7 +10,7 @@ import { median } from 'd3-array'
 
 import type { Scene } from '../../beats/scene.ts'
 import { glide, lift, quadInOut } from './eased.ts'
-import { drawn, fx, show } from './motion.ts'
+import { drawn, fx, put, say, show, trimmed } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 import { ANCHORS, RADIUS, signed, swarm } from './yardstick-data.ts'
 import { SAID } from './yardstick-said.ts'
@@ -135,16 +135,16 @@ function drops(
       const share = clamp((at - (lands - DROP.fall)) / DROP.fall)
       const fall = smooth(share)
       const splash = clamp((at - lands) / DROP.ring)
-      drop.setAttribute('cx', fx(x))
-      drop.setAttribute('cy', fx(lerp(tops![k]!, y, fall)))
-      drop.setAttribute('rx', (RADIUS * lerp(0.75, 1, fall)).toFixed(2))
-      drop.setAttribute('ry', (RADIUS * lerp(1.9, 1, fall)).toFixed(2))
-      drop.setAttribute('opacity', (at < lands ? EASE.inOut(share * 4) : 0).toFixed(3))
-      ring.setAttribute('cx', fx(x))
-      ring.setAttribute('cy', fx(y + RADIUS * 0.6))
-      ring.setAttribute('rx', (RADIUS * (1 + 3.2 * EASE.out(splash))).toFixed(2))
-      ring.setAttribute('ry', (RADIUS * (0.4 + 0.9 * EASE.out(splash))).toFixed(2))
-      ring.setAttribute('opacity', (splash > 0 && splash < 1 ? 0.7 * (1 - splash) : 0).toFixed(3))
+      put(drop, 'cx', fx(x))
+      put(drop, 'cy', fx(lerp(tops![k]!, y, fall)))
+      put(drop, 'rx', (RADIUS * lerp(0.75, 1, fall)).toFixed(2))
+      put(drop, 'ry', (RADIUS * lerp(1.9, 1, fall)).toFixed(2))
+      put(drop, 'opacity', (at < lands ? EASE.inOut(share * 4) : 0).toFixed(3))
+      put(ring, 'cx', fx(x))
+      put(ring, 'cy', fx(y + RADIUS * 0.6))
+      put(ring, 'rx', (RADIUS * (1 + 3.2 * EASE.out(splash))).toFixed(2))
+      put(ring, 'ry', (RADIUS * (0.4 + 0.9 * EASE.out(splash))).toFixed(2))
+      put(ring, 'opacity', (splash > 0 && splash < 1 ? 0.7 * (1 - splash) : 0).toFixed(3))
     })
   }
 }
@@ -206,13 +206,13 @@ function rain(sc: Scene, parent: Element, count: SVGTextElement, title: SVGTextE
       const n = Math.floor(run(now, SAID.passes, end - SAID.passes, EASE.line) * dots.length)
       if (n !== held) {
         held = n
-        dots.forEach((dot, k) => dot.setAttribute('opacity', k < n ? '1' : '0'))
-        count.textContent = `PASSES ${n}`
+        dots.forEach((dot, k) => put(dot, 'opacity', k < n ? '1' : '0'))
+        say(count, `PASSES ${n}`)
         if (n) {
           const mid = median(SHUFFLED.slice(0, n))!
-          for (const part of [halo, line]) part.setAttribute('transform', `translate(${fx(bx(mid))} 0)`)
-          label.setAttribute('x', fx(bx(mid)))
-          label.textContent = `${signed(mid)} cm`
+          for (const part of [halo, line]) put(part, 'transform', `translate(${fx(bx(mid))} 0)`)
+          put(label, 'x', fx(bx(mid)))
+          say(label, `${signed(mid)} cm`)
         }
       }
     },
@@ -249,9 +249,9 @@ export function bridge(sc: Scene, parent: Element, out: number, [tx, ty]: readon
   const rainEnd = SAID.misplaced - 0.5
   return {
     paint(now: number): void {
-      back.setAttribute('opacity', fx(1 - run(now, out, 0.6, quadInOut)))
+      put(back, 'opacity', fx(1 - run(now, out, 0.6, quadInOut)))
       lines.paint(now)
-      drawn(brace, run(now, SAID.misplaced - 0.2, 0.5, glide))
+      trimmed(brace, run(now, SAID.misplaced - 0.2, 0.5, glide))
       show(brace, run(now, SAID.misplaced - 0.2, 0.15, glide))
       sea.paint(now, SAID.misplaced - 0.7, out + 0.7)
       falling.paint(now, rainEnd)
@@ -260,10 +260,10 @@ export function bridge(sc: Scene, parent: Element, out: number, [tx, ty]: readon
       falling.dots.forEach((dot, k) => {
         const u = clamp((f - early[k]!) / 0.7)
         const e = cubicInOut(u)
-        dot.setAttribute('cx', fx(xs[k]! + (tx - xs[k]!) * e))
-        dot.setAttribute('cy', fx(falling.rows[k]! + (ty - falling.rows[k]!) * e - 70 * Math.sin(Math.PI * e)))
-        dot.setAttribute('r', (RADIUS * (1 - 0.35 * e)).toFixed(2))
-        dot.setAttribute('fill-opacity', fx(1 - smooth((u - 0.8) / 0.2)))
+        put(dot, 'cx', fx(xs[k]! + (tx - xs[k]!) * e))
+        put(dot, 'cy', fx(falling.rows[k]! + (ty - falling.rows[k]!) * e - 70 * Math.sin(Math.PI * e)))
+        put(dot, 'r', (RADIUS * (1 - 0.35 * e)).toFixed(2))
+        put(dot, 'fill-opacity', fx(1 - smooth((u - 0.8) / 0.2)))
       })
     }
   }

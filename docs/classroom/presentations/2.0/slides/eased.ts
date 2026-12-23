@@ -5,6 +5,7 @@
  */
 import { clamp, lerp } from '@tidemark/kit/drawing'
 
+import { alpha, put } from './motion.ts'
 import type { Ease } from './timeline.ts'
 
 /**
@@ -70,6 +71,6 @@ export function through(now: number, from: number, length: number, stops: readon
  */
 export function lift(part: SVGElement, now: number, from: number, dy: number, bounce = 0.18, length = 0.6): void {
   const p = sprung(now, from, bounce, length)
-  part.setAttribute('opacity', clamp(p).toFixed(2))
-  part.setAttribute('transform', `translate(0 ${(dy * (1 - p)).toFixed(1)})`)
+  alpha(part, p)
+  put(part, 'transform', `translate(0 ${(dy * (1 - p)).toFixed(1)})`)
 }
