@@ -36,6 +36,12 @@ const CAMERA = {
 const FOLD = { at: 1.86, length: 0.9 } as const
 
 /**
+ * The second the gauge's first ping leaves in the window: on the recorded talk
+ * by the water's clock, and otherwise into the first beat.
+ */
+const PINGED = { beat: 2.42, running: 2.37 } as const
+
+/**
  * The window's center, and the rotation of the satellite's track.
  */
 const CENTER = [WINDOW.x + WINDOW.w / 2, WINDOW.y + HEADER + (WINDOW.h - HEADER) / 2] as const
@@ -234,7 +240,7 @@ export function lookDown(win: Overhead, s: Scene, shown: number, track: number):
     `translate(${(CENTER[0] - k * ox).toFixed(2)} ${(CENTER[1] - k * oy).toFixed(2)}) scale(${k.toFixed(4)})`
   )
   win.slide.setAttribute('transform', `translate(${(sec * 14).toFixed(2)} 0)`)
-  const pinging = cues.since(s, 0) - 2.42
+  const pinging = cues.recorded(s) ? cues.running(s) - PINGED.running : cues.since(s, 0) - PINGED.beat
   win.pings.forEach((ping, index) => {
     if (pinging < 0 || cutaway.held(s)) {
       ping.setAttribute('r', '0')
