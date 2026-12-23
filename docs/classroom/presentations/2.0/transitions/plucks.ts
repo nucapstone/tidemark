@@ -26,6 +26,17 @@ const MALLETS = [520, 611, 702, 793]
 const PLUCKS = [130, 160, 189, 219, 249, 279, 308, 338, 368, 397, 427, 457, 487, 516, 546, 576, 606, 635, 665, 695, 724]
 
 /**
+ * Fades the slide `last` leaves as `next` comes in. The incoming slide lies over
+ * the leaving one, which is written stronger to show through at its own strength.
+ */
+function fade(last: HTMLElement, ms: number, next: HTMLElement): void {
+  const coming = cubicOut((ms - 884) / 1040)
+  const leaving = 1 - frame.move(ms, 208, 1248)
+  last.style.opacity = opacityOf(leaving && leaving / (1 - coming))
+  next.style.opacity = opacityOf(coming)
+}
+
+/**
  * The scale of the chart as the camera pulls back.
  */
 const scale = (ms: number): number => 1 - 0.1 * frame.move(ms, 130, 1430)
@@ -65,10 +76,11 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
     .filter(g => g.anchor)
     .toSorted((x, y) => x.cx - y.cx)
     .slice(0, LANDINGS.anchors.length)
-  const rings = [...pins, ...labs].map((g, i) => {
-    const k = i - pins.length
-    const at = g.anchor ? MALLETS[i]! : PLUCKS[Math.min(PLUCKS.length - 1, k)]!
-    const end = g.anchor ? LANDINGS.anchors[i]! : LANDINGS.labs[Math.min(LANDINGS.labs.length - 1, k)]!
+  // The anchors come last, since they lie over the lab rings on the head they share.
+  const rings = [...labs, ...pins].map((g, i) => {
+    const k = i - labs.length
+    const at = g.anchor ? MALLETS[k]! : PLUCKS[Math.min(PLUCKS.length - 1, i)]!
+    const end = g.anchor ? LANDINGS.anchors[k]! : LANDINGS.labs[Math.min(LANDINGS.labs.length - 1, i)]!
     const start = g.anchor ? end - 520 : at
     const target = g.anchor ? b : a
     const mark = node('circle', { 'stroke-width': 2.4 }, layer)
@@ -87,11 +99,7 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
   return (ms, next, last) => {
     last.style.transformOrigin = frame.origin(a.cx, a.cy)
     last.style.transform = `scale(${scale(ms)})`
-    // The incoming slide lies over the leaving one, which is written stronger to show through at its own strength.
-    const coming = cubicOut((ms - 884) / 1040)
-    const leaving = 1 - frame.move(ms, 208, 1248)
-    last.style.opacity = opacityOf(leaving && leaving / (1 - coming))
-    next.style.opacity = opacityOf(coming)
+    fade(last, ms, next)
     for (const ring of rings) ring(ms)
     away(lab)
     away(fed)

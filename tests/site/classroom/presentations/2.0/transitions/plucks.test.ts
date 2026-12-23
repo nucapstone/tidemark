@@ -7,9 +7,6 @@ import { test } from '../../../../common/presentations/stage.ts'
 /** How long the change from slide 1 runs, in milliseconds. */
 const DURATION = 3000
 
-/** The anchors lead the rings on the veil, and the lab rings follow by rank. */
-const ANCHORS = 4
-
 /**
  * The change out of slide 1, drawn at any millisecond of its run.
  */
@@ -36,7 +33,7 @@ describe('slide 1’s gauge rings leaving for the traces', () => {
   ])('lands lab ring $rank on the trace head $landing ms in', ({ landing, rank }) => {
     const { at, incoming } = leaving()
     const off = (ms: number): number => {
-      const ring = at(ms)[ANCHORS + rank]!
+      const ring = at(ms)[rank]!
       const head = incoming.querySelector('.tk-head-lab')!
       return Math.hypot(
         Number(ring.getAttribute('cx')) - Number(head.getAttribute('cx')),
@@ -50,7 +47,13 @@ describe('slide 1’s gauge rings leaving for the traces', () => {
   test('tints a ring’s rim to the rim of the head it lands on', () => {
     const { at, incoming } = leaving()
     incoming.querySelector<SVGElement>('.tk-head-lab')!.style.stroke = 'rgb(1, 2, 3)'
-    expect(at(1500)[ANCHORS]!.style.stroke).toContain('rgb(1, 2, 3) 100.0%')
+    expect(at(1500)[0]!.style.stroke).toContain('rgb(1, 2, 3) 100.0%')
+  })
+
+  test('draws an anchor’s ring over the lab rings', () => {
+    const { at, incoming } = leaving()
+    incoming.querySelector<SVGElement>('.tk-head-federal')!.style.fill = 'rgb(4, 5, 6)'
+    expect(at(1800).at(-1)!.style.fill).toContain('rgb(4, 5, 6) 100.0%')
   })
 
   test.for([
