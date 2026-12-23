@@ -13,6 +13,6 @@ import { TAKE as STUDIES } from '../slides/studies.ts'
 export const QUESTION = [
   { recording: RECORDING, rest: 0.9, slide: OPENING, speaker: 'emma' },
   { recording: TAKE, slide: READERS, speaker: 'kaylee' },
-  { recording: LEVEL, slide: MEASUREMENT, speaker: 'emma' },
+  { recording: LEVEL, rest: 0.9, slide: MEASUREMENT, speaker: 'emma' },
   { recording: STUDIES, slide: OTHERS, speaker: 'emma' }
 ] as const

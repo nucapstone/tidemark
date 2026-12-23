@@ -1,13 +1,32 @@
 /**
- * The take slide 3 was spoken in: the second each of its beats opens at and the
- * second it ends.
+ * Slide 3's recording: where each beat opens, and the second each word its
+ * motions follow is spoken, from the second the voice starts.
  */
 import type { Recording } from './timeline.ts'
 
-export const RECORDING: Recording = { starts: [0, 7.3, 14.58, 17.82, 23.7], total: 28.36 }
-
 /**
- * Where the recorded talk plays each of the take's beat openings, and its end:
- * seconds from the end of the change into the slide.
+ * The seconds the change into the slide ends before the voice starts.
  */
-export const TALKED = [0.08, 6.69, 13.51, 16.56, 22.31, 26.74] as const
+export const LEAD = 0.08
+
+export const RECORDING: Recording = { starts: [0, 6.61, 13.43, 16.48, 22.23], total: 27.56 }
+
+export const SAID = {
+  bar: 26.39,
+  crosses: 17.02,
+  d: 5.82,
+  distance: 4.23,
+  down: 2.35,
+  equals: 21.1,
+  five: 24.78,
+  h: 15.73,
+  navd: 9.82,
+  our: 26.23,
+  pier: 1.9,
+  plus: 20.55,
+  survey: 11.39,
+  swot: 13.38,
+  within: 24.43,
+  z: 12.29,
+  zAgain: 21.48
+} as const

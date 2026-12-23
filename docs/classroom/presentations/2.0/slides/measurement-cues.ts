@@ -7,8 +7,8 @@ import { CURVE, clamp, lerp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import { bezier } from '../../transition/geometry.ts'
-import { RECORDING, TALKED } from './measurement-said.ts'
-import { EASE, clock, steps } from './timeline.ts'
+import { LEAD, RECORDING } from './measurement-said.ts'
+import { clock } from './timeline.ts'
 
 /**
  * How far a motion has come `t` seconds after it starts: none before, and all
@@ -27,16 +27,12 @@ const MINUTE = 60
 const spoken = clock(RECORDING)
 
 /**
- * Each of the take's beats as a move from the talk's second it opens at to the
- * one it ends at.
+ * The seconds into `beat` at which the recording reaches `second`.
  */
-const PACE = RECORDING.starts.map((from, beat) => {
-  const length = (RECORDING.starts[beat + 1] ?? RECORDING.total) - from
-  return [from, length, TALKED[beat + 1]!, EASE.line] as const
-})
+export const into = (beat: number, second: number): number => second - RECORDING.starts[beat]!
 
 /**
- * Whether the scene follows the recorded talk, whose clock is the take's
+ * Whether the scene follows the recorded talk, whose clock is the recording's
  * second.
  */
 export const recorded = (s: Scene): boolean => Math.abs(s.seconds() - spoken(s)) < 1e-3
@@ -45,7 +41,7 @@ export const recorded = (s: Scene): boolean => Math.abs(s.seconds() - spoken(s))
  * The seconds the slide's water has run: on the recorded talk, the talk's own
  * since the change into the slide ended.
  */
-export const running = (s: Scene): number => (recorded(s) ? steps(s.seconds(), TALKED[0], PACE) : s.seconds())
+export const running = (s: Scene): number => (recorded(s) ? s.seconds() + LEAD : s.seconds())
 
 /**
  * Seconds since `beat` began, and before it begins, earlier than any motion,
