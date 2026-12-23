@@ -10,7 +10,7 @@ import { stroke } from './casebook-icons.ts'
 import { COL, ROWS, mix } from './tried-data.ts'
 import type { Row } from './tried-data.ts'
 import { SAID } from './tried-said.ts'
-import { glide } from './eased.ts'
+import { glide, sprung } from './eased.ts'
 import { alpha, drawn, fx, keyed, place, popped } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -55,7 +55,7 @@ export function overpass(sc: Scene, parent: Element) {
     paint(now: number): void {
       const at = SAID.partner
       alpha(group, run(now, at - 0.2, 0.5))
-      place(swath, -70 * (1 - run(now, at - 0.3, 1.1, EASE.spring)), 0)
+      place(swath, -70 * (1 - sprung(now, at - 0.3, 0.12, 1.1)), 0)
       rings.forEach((ring, i) => popped(ring, run(now, at + i * 0.16, 0.4), 0.3, spots[i]![0], spots[i]![1]))
       popped(harbor, run(now, SAID.harbor, 0.4), 0.3, spots[1][0], spots[1][1])
     }
@@ -114,7 +114,7 @@ export function pinned(sc: Scene, parent: Element, r: Row, at: number) {
     paint(now: number): void {
       alpha(chart, run(now, at - 0.3, 0.5))
       popped(pin, run(now, at, 0.4), 0, px, py)
-      const k = 2.6 - 1.6 * run(now, at + 0.12, 0.9, EASE.spring)
+      const k = 2.6 - 1.6 * sprung(now, at + 0.12, 0.3, 0.9)
       ring.setAttribute(
         'transform',
         `translate(${fx(px)} ${fx(py)}) scale(${k.toFixed(3)}) translate(${fx(-px)} ${fx(-py)})`
