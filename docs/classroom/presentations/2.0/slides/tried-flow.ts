@@ -8,7 +8,7 @@ import { HUE, pivot } from './casebook-icons.ts'
 import { COL, LAY, ROWS, mix } from './tried-data.ts'
 import type { Row } from './tried-data.ts'
 import { SAID } from './tried-said.ts'
-import { alpha, place } from './motion.ts'
+import { alpha, carried, place } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
 const { bar, cell, left, ribbon, text, width } = LAY
@@ -174,7 +174,7 @@ export function ledger(sc: Scene, gone: SVGGElement, verdicts: SVGGElement) {
       alpha(head, up)
       head.setAttribute('transform', `translate(0 ${(10 * (1 - up)).toFixed(1)})`)
       n27.textContent = String(Math.round(27 * run(now, SAID.n27, 0.8)))
-      const grow = sc.carried(run(now, SAID.perPass, 0.9, EASE.spring))
+      const grow = carried(run(now, SAID.perPass, 0.9, EASE.spring), sc)
       alpha(src, grow * 3)
       place(src, 0, 0, 1, grow)
       rows.forEach((row, i) => settle(now, row, i))

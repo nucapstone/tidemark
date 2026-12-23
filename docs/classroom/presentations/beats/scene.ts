@@ -136,14 +136,6 @@ export class Scene implements loop.Framed {
   }
 
   /**
-   * How far a carried part's entrance has come: `p`, or all of it once the
-   * part has landed.
-   */
-  carried(p: number): number {
-    return this.landed ? 1 : p
-  }
-
-  /**
    * Seconds the scene has stood, held at zero while the site's drawings hold,
    * which keeps the tick reading it running on every frame.
    */

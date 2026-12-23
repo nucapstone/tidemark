@@ -3,7 +3,7 @@
  * down the side of its numbers, and the headings, with the lines' layout.
  */
 import type { Scene } from '../../beats/scene.ts'
-import { rise } from './motion.ts'
+import { carried, rise } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
 /**
@@ -51,7 +51,7 @@ export function ruledPage(sc: Scene) {
     paint(now: number): void {
       const ruled = (part: SVGPathElement, from: number): void => {
         const share = run(now, from, 0.9, EASE.inOut)
-        draw(part, now < LIFT ? sc.carried(share) : share)
+        draw(part, now < LIFT ? carried(share, sc) : share)
       }
       rules.forEach((rule, index) => ruled(rule, 0.2 + index * 0.09))
       ruled(side, 0.5)

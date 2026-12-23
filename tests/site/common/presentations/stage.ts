@@ -27,7 +27,7 @@ const BOXES: Readonly<Record<string, (part: Element) => readonly number[]>> = {
     return [cx! - r!, cy! - r!, cx! + r!, cy! + r!]
   },
   line: part => ['x1', 'y1', 'x2', 'y2'].map(name => Number(part.getAttribute(name) ?? 0)),
-  path: part => numbers(part.getAttribute('d') ?? ''),
+  path: part => reached(part.getAttribute('d') ?? ''),
   polygon: part => numbers(part.getAttribute('points') ?? ''),
   polyline: part => numbers(part.getAttribute('points') ?? ''),
   rect: part => {
@@ -90,6 +90,22 @@ function fontsLoaded(): void {
   onTestFinished(() => {
     Reflect.deleteProperty(document, 'fonts')
   })
+}
+
+/**
+ * The points the commands of the path `d` name, flat as x and y by turns,
+ * where `H` and `V` keep the other coordinate of the point before.
+ */
+function reached(d: string): number[] {
+  const flat: number[] = []
+  for (const [, command, rest] of d.matchAll(/([MLHVCSQTAZ])([^MLHVCSQTAZ]*)/giu)) {
+    const values = numbers(rest!)
+    const [x = 0, y = 0] = flat.slice(-2)
+    if (command === 'H') flat.push(...values.flatMap(value => [value, y]))
+    else if (command === 'V') flat.push(...values.flatMap(value => [x, value]))
+    else flat.push(...values)
+  }
+  return flat
 }
 
 /**
