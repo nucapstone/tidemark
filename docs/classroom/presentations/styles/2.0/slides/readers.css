@@ -46,7 +46,12 @@
   /* The labels and ledes take the stage's own sizes, below the board's. */
   & .tk-label,
   & .tk-label-ink { @apply stage-text-11; }
-  & .tk-lede:not(.tk-name) { @apply stage-text-14; }
+  & .tk-label-ink { letter-spacing : 0.095em; }
+
+  & .tk-lede:not(.tk-name) {
+    @apply stage-text-14;
+    letter-spacing : 0.002em;
+  }
 
   & .tk-tube {
     fill            : none;
