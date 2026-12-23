@@ -180,6 +180,34 @@ function timedLine(
 }
 
 /**
+ * Names the fact held on, with the button that lets it go, in a slot that keeps
+ * its height while no fact is held.
+ */
+function linkedSlot(selected: Ref<LinkedFact | undefined>): VNode {
+  const held = selected.value
+  return (
+    <div class={['tm-talk-linked', held && `tm-talk-fk-${held.fact.kind}`]} role='status'>
+      {held && [
+        <span class='tm-talk-linked-tag'>
+          <span aria-hidden='true' class='tm-talk-fdot' />
+          <span>LINKED · {held.fact.label}</span>
+        </span>,
+        <button
+          class='tm-talk-zbtn'
+          onClick={() => {
+            held.origin.focus()
+            selected.value = undefined
+          }}
+          type='button'
+        >
+          <span>CLEAR</span>
+        </button>
+      ]}
+    </div>
+  )
+}
+
+/**
  * Each timed line is a separate control, wrapping like ordinary prose. Keep
  * the selected fact local to this beat even when two facts share a color.
  */
@@ -234,6 +262,7 @@ export const BeatCaption = defineComponent({
                 time: props.time
               })
             )}
+            {linkedSlot(selected)}
           </div>
         </div>
       )

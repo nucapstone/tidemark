@@ -612,7 +612,7 @@
   justify-content : flex-end;
   align-items     : center;
   gap             : var(--tm-space-6);
-  margin-bottom   : var(--tm-space-6);
+  height          : var(--tm-space-26);
 }
 
 .tm-talk-linked-tag {

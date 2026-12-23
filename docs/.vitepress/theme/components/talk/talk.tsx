@@ -11,7 +11,6 @@ import {
   audioElement,
   captionFoot,
   controlRow,
-  linkedFact,
   morePanel,
   stepBeat,
   stepSlide,
@@ -195,10 +194,7 @@ function instrument(
   return (
     <div class='tm-talk-instrument'>
       <div class='tm-talk-slide'>{stageFigure(frame, playback, zoomed)}</div>
-      <div class='tm-talk-words'>
-        {linkedFact(selected)}
-        {captionFoot(playback, selected)}
-      </div>
+      <div class='tm-talk-words'>{captionFoot(playback, selected)}</div>
       {controlRow(playback, <VoiceTracks playback={playback} scrubbing={scrubbing} />, tools, more)}
       <FactLeaders playback={playback} />
     </div>
