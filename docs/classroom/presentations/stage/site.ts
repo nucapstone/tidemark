@@ -11,6 +11,7 @@ import { Plate } from '../../../.vitepress/lib/shared/front/cycle/plate.ts'
 import { type Fitting, SETTLING } from '../../../.vitepress/lib/shared/front/cycle/schemas.ts'
 import { FILTER } from '../../../.vitepress/lib/shared/schedule/network.ts'
 import * as schedule from '../../../.vitepress/lib/shared/schedule/schedule.ts'
+import { Charted } from './coast.ts'
 import { GAUGES, type Located } from './gauges.ts'
 import { bearing, pointed, share } from './svg.ts'
 
@@ -102,10 +103,10 @@ export function endsOf(ch: Plated, number: number): [Point, Point] {
 
 /**
  * The site's plate fitted to the places `view` frames, `pad` inside a box the
- * size of `box`.
+ * size of `box`, drawing the recorded talk's coast.
  */
 export const fitOf = (box: Box, view: readonly Located[] = GAUGES, pad = 26): Plate =>
-  new Plate(view, { ...SETTLING.plate, height: box[3], pad, width: box[2] } satisfies Fitting)
+  new Charted(view, { ...SETTLING.plate, height: box[3], pad, width: box[2] } satisfies Fitting)
 
 /**
  * One pass's two half swaths on a plate, drawn through the site's steps filter
