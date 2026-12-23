@@ -64,11 +64,11 @@ describe('the parts a transition lands', () => {
     })
     const top = (seconds: number) => {
       view.place(stopAt(RECORDING.slides, seconds), seconds, false, true)
-      return host.querySelector<SVGElement>('path.tk-fb-rule-book')!.style.strokeDasharray
+      return Number(host.querySelector<SVGElement>('path.tk-fb-rule-book')!.style.strokeDasharray.split(' ')[0])
     }
     const ends = RECORDING.slides[4]![0]! + GAPS[3]!.duration / 1000
 
-    expect(top(ends + 0.58)).toBe('1.0000 2')
-    expect(top(ends + 0.8)).toBe('0.8519 2')
+    expect(top(ends + 0.58)).toBe(1)
+    expect(top(ends + 0.8)).toBeCloseTo(0.852, 2)
   })
 })

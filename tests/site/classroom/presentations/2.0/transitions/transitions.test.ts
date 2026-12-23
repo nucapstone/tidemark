@@ -9,7 +9,7 @@ import { GAPS } from '../../../../../../docs/classroom/presentations/2.0/transit
 import { run, veilIn } from '../../../../../../docs/classroom/presentations/transition/transition.ts'
 import { FRAME, after, holding } from '../../../../common/harness/mounting.ts'
 import { hearing, tonesOf } from '../../../../common/presentations/audio.ts'
-import { broken, framed, staged, staging, still, test } from '../../../../common/presentations/stage.ts'
+import { broken, framed, laying, staged, staging, still, test } from '../../../../common/presentations/stage.ts'
 
 /** The last moment a take draws, since at 1 it clears the veil and draws nothing. */
 const LAST = 1 - 1e-6
@@ -155,9 +155,10 @@ describe('each 2.0 transition', () => {
 
   test('flies the craft that rules the page as an open outline at the stage’s weight', () => {
     const { frame, incoming, outgoing } = stacked(4)
+    laying()
     const veil = veilIn(frame)
     GAPS[3]!.draw(veil)(0.5, incoming, outgoing)
-    const parts = [...veil.querySelectorAll<SVGElement>('g.craft :is(path, rect)')]
+    const parts = [...veil.querySelectorAll<SVGElement>('g.craft path, g.craft rect')]
     expect(new Set(parts.map(({ style }) => `${style.fill} ${style.stroke} ${style.strokeWidth}`))).toStrictEqual(
       new Set(['none var(--tm-ink) 2.2px'])
     )
