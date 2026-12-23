@@ -1,7 +1,7 @@
 /**
- * The lens slide 7 opens on: Maine's coast falls to Bar Harbor, one real
- * pass's samples sweep in line by line, a 5 km ring and the coast cut sort them
- * into the three classes the key names, and the map outside 10 km closes to a
+ * The lens slide 7 opens on: Maine's coast about Bar Harbor, one real pass's
+ * samples sweeping in line by line, a 5 km ring and the coast cut sorting them
+ * into the three classes the key names, and the map outside 10 km closing to a
  * lens. Later beats tilt the lens flat into the sea's surface over the datum
  * chain.
  */
@@ -12,6 +12,7 @@ import { BY_STATION } from '../../stage/gauges.ts'
 import * as site from '../../stage/site.ts'
 import { NARRATED } from '../../1.0/talk/pass.ts'
 import { fx, drawn, rise, show } from './motion.ts'
+import { fade } from './residual-ink.ts'
 import { RECORDING, SAID } from './residual-said.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -44,11 +45,12 @@ export function glide(u: number): number {
 }
 
 /**
- * When the map falls to the gauge, the samples sweep in, and the outside
- * closes.
+ * When the samples sweep in at a steady pace, the gauge is ringed and named,
+ * and the outside closes. The first `held` lines show from the start, as the
+ * camera from the slide before carries them in.
  */
-const FALL = { from: 0.25, to: Math.max(1.65, SAID.thousands - 0.2) } as const
-const SWEEP = { from: SAID.thousands - 0.1, length: 1.8 } as const
+const SWEEP = { from: SAID.thousands + 0.19, held: 30, length: 1.7 } as const
+const NAMED = SAID.thousands + 0.79
 const CLOSE = { from: SAID.coastline + 0.4, length: 1 } as const
 
 /**
@@ -97,21 +99,28 @@ function lines(): readonly (readonly (readonly [number, number])[][])[] {
 }
 
 /**
- * The coast plate falling to Bar Harbor, clipped to the lens once the outside
- * closes, and the tilt group that lays the whole lens flat.
+ * The coast plate with Bar Harbor at the lens's center, clipped to the lens once
+ * the outside closes, the tilt group that lays the whole lens flat, and around
+ * it the `data-map` group the transition into the slide moves as its camera.
  */
 function plate(sc: Scene) {
   const ch = site.plate(sc, [0, 0, 1600, 900], 26, undefined, { land: 'tk-rs-shore', bare: true })
   const [px, py] = ch.local(BAR_HARBOR)
-  const tilt = sc.g({})
-  sc.svg.insertBefore(tilt, sc.svg.firstChild)
+  const full = LENS.km / site.kilometer(ch.fit, BAR_HARBOR)
+  ch.world.setAttribute(
+    'transform',
+    `translate(${fx(LENS.cx - full * px)} ${fx(LENS.cy - full * py)}) scale(${full.toFixed(4)})`
+  )
+  const map = sc.g({ 'data-map': '' })
+  sc.svg.insertBefore(map, sc.svg.firstChild)
+  const tilt = sc.g({}, map)
   const clipId = sc.id('lens')
   sc.el('circle', { cx: LENS.cx, cy: LENS.cy, r: LENS.r }, sc.el('clipPath', { id: clipId }, sc.defs))
   const clipped = sc.g({}, tilt)
   clipped.append(ch.group)
   const hole = `M0 0H1600V900H0Z M${LENS.cx - LENS.r + 1} ${LENS.cy}a${LENS.r - 1} ${LENS.r - 1} 0 1 0 ${2 * LENS.r - 2} 0a${LENS.r - 1} ${LENS.r - 1} 0 1 0 ${2 - 2 * LENS.r} 0Z`
   const cover = sc.el('path', { class: 'tk-rs-cover', d: hole, 'fill-rule': 'evenodd', opacity: 0 }, clipped)
-  return { ch, clipId, clipped, cover, full: LENS.km / site.kilometer(ch.fit, BAR_HARBOR), px, py, tilt }
+  return { clipId, clipped, cover, tilt }
 }
 
 /**
@@ -179,23 +188,14 @@ export function lens(sc: Scene) {
     labels: field.labels,
     paint(now: number, tone: Tone): void {
       const { kept, lift, shore, tilt: flat } = tone
-      const f = run(now, FALL.from, FALL.to - FALL.from, EASE.inOut)
-      const k = Math.exp(Math.log(base.full) * f)
-      const gx = base.px + (LENS.cx - base.px) * f
-      const gy = base.py + (LENS.cy - base.py) * f
-      base.ch.world.setAttribute(
-        'transform',
-        `translate(${fx(gx - k * base.px)} ${fx(gy - k * base.py)}) scale(${k.toFixed(4)})`
-      )
-      show(field.group, f >= 1 ? 1 : 0)
-      show(field.rim, run(now, FALL.to, 0.4))
-      const swept = run(now, SWEEP.from, SWEEP.length, EASE.inOut) * field.sweeps.length
+      show(field.rim, run(now, NAMED, 0.4))
+      const swept = Math.max(SWEEP.held, run(now, SWEEP.from, SWEEP.length, EASE.line) * field.sweeps.length)
       field.sweeps.forEach((sweep, at) => sweep.setAttribute('opacity', at < swept ? '1' : '0'))
       const [far, by] = strengths(now, { kept, lift, shore, tilt: flat })
       ;[far, by, kept].forEach((strength, at) => field.dots.style.setProperty(`--o${at}`, strength.toFixed(2)))
       drawn(field.ring, run(now, SAID.within - 0.2, 0.8, EASE.out))
       rise(field.km, run(now, SAID.five - 0.2, 0.5), 8)
-      rise(field.name, run(now, FALL.to, 0.5), 8)
+      fade(field.name, run(now, NAMED, 0.47), 8)
       paintKey(key, now, [far, by, kept * (1 - 0.7 * flat)])
       const outside = 1 - clamp(run(now, CLOSE.from, CLOSE.length, glide))
       base.cover.setAttribute('opacity', (1 - outside).toFixed(2))
@@ -206,7 +206,7 @@ export function lens(sc: Scene) {
           ? `translate(0 ${fx((lift - LENS.cy) * flat)}) translate(${LENS.cx} ${LENS.cy}) scale(1 ${(1 - 0.84 * flat).toFixed(4)}) translate(${-LENS.cx} ${-LENS.cy})`
           : ''
       )
-      show(field.labels, 1 - run(now, SAID.ellipsoid - 1.63, 0.4) + run(now, RECORDING.starts[4]! - 0.3, 0.4))
+      show(field.labels, 1 - run(now, SAID.ellipsoid - 1.63, 0.4) + run(now, RECORDING.starts[4]! - 0.42, 0.4))
     }
   }
 }
