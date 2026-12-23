@@ -5,7 +5,7 @@ import * as loop from '../../../../classroom/presentations/beats/loop.ts'
 import { TITLE, define } from '../../../../classroom/presentations/stage/defs.ts'
 import { ZOOM } from '../../../../classroom/presentations/stage/schemas.ts'
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
-import { type Stop, standingAt, stopAt } from '../../../lib/shared/talk/recording.ts'
+import { type Stop, heldIn, standingAt, stopAt } from '../../../lib/shared/talk/recording.ts'
 import { figure } from './figure.ts'
 import type { Playback } from './playback.ts'
 
@@ -22,7 +22,9 @@ export function useStage(
 ): void {
   const drawn = figure(() => place())
   const place = (): void => {
-    const seconds = standingAt(audio.value)
+    // A player with no metadata yet has not taken the moment the page's address carries.
+    const held = audio.value?.readyState ? undefined : heldIn(location.hash)
+    const seconds = held ?? standingAt(audio.value)
     const stepped = playback.stepped.value
     const next = stepped ? stop() : stopAt(RECORDING.slides, seconds)
     drawn.place(next, seconds, stepped, playback.playing.value, audio.value)

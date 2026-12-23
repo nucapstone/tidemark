@@ -45,6 +45,23 @@ describe('the slide ahead of the talk', () => {
   })
 })
 
+describe('a jump to a later slide', () => {
+  it('requests that slide ahead of the one before it, and never the first', () => {
+    const asked: number[] = []
+    const later = LATER.map(([slide, build], at) => {
+      const counted = () => {
+        asked.push(at + 1)
+        return slide()
+      }
+      return [counted, build] as const
+    })
+    const page = new Drawings(later)
+    void page.near(5)
+    expect(asked).toStrictEqual([5, 4, 6])
+    expect(page.holds(0)).toBe(false)
+  })
+})
+
 describe('a slide the network refuses', () => {
   it('is not requested again by the frames that follow', async () => {
     const { near, page, requests } = network(2)

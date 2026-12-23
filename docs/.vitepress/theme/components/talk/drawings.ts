@@ -1,12 +1,11 @@
 /**
  * Loads each slide's drawing, with the change into it, as the recorded talk
- * comes near it. The first slide's drawing loads with the player.
+ * comes near it, requesting the slide the talk stands on ahead of its neighbors.
  */
 import type { Recording } from '../../../../classroom/presentations/2.0/slides/timeline.ts'
 import type { Slide } from '../../../../classroom/presentations/beats/scene.ts'
 import type { Take } from '../../../../classroom/presentations/transition/transition.ts'
 
-import { OPENING } from '../../../../classroom/presentations/2.0/slides/opening.ts'
 import { dressed } from '../../../../classroom/presentations/2.0/talk/dressed.ts'
 import { OUTLINE } from '../../../../classroom/presentations/2.0/talk/outline.ts'
 import { turn } from '../../../../classroom/presentations/2.0/transitions/frame.ts'
@@ -20,6 +19,11 @@ interface Drawn {
 
 /** What draws a change on the veil. */
 type Build = Parameters<typeof turn>[1]
+
+/** What loads a slide and, after the first, what draws the change into it. */
+type Loader = readonly [() => Promise<Slide>, (() => Promise<Build>)?]
+
+const FIRST: Loader = [async () => (await import('../../../../classroom/presentations/2.0/slides/opening.ts')).OPENING]
 
 /**
  * What loads each slide after the first, and what draws the change into it.
@@ -77,8 +81,8 @@ export const LATER: readonly (readonly [() => Promise<Slide>, () => Promise<Buil
 
 /** The drawings the page holds, by slide index, each loaded once. */
 export class Drawings {
-  private readonly drawn: (Drawn | undefined)[] = [{ recording: OUTLINE[0]!.recording, slide: dressed(OPENING) }]
-  private readonly later: typeof LATER
+  private readonly drawn: (Drawn | undefined)[] = []
+  private readonly loaders: readonly Loader[]
   private readonly loading = new Map<number, Promise<void>>()
   // Slides whose last request failed, asked for again only by `retry` or after `reconnect`.
   private readonly lost = new Set<number>()
@@ -86,7 +90,7 @@ export class Drawings {
 
   // `later` loads each slide after the first.
   constructor(later = LATER) {
-    this.later = later
+    this.loaders = [FIRST, ...later]
   }
 
   /** The drawing of the slide at `index`, which the page `holds`. */
@@ -101,13 +105,13 @@ export class Drawings {
   }
 
   /**
-   * Starts loading the slide at `index`, the one before it, which the change
-   * into it leaves, and the one after it. Returns what the stage waits for, or
-   * nothing where it can draw at once. A slide before that has failed to load
-   * is not waited for.
+   * Starts loading the slide at `index`, then the one before it, which the
+   * change into it leaves, and the one after it. Returns what the stage waits
+   * for, or nothing where it can draw at once. A slide before that has failed to
+   * load is not waited for.
    */
   near(index: number): Promise<unknown> | undefined {
-    for (const each of [index - 1, index, index + 1]) if (!this.lost.has(each)) this.load(each)
+    for (const each of [index, index - 1, index + 1]) if (!this.lost.has(each)) this.load(each)
     const waited = this.lost.has(index - 1) ? [index] : [index - 1, index]
     const pending = waited.flatMap(each => this.loading.get(each) ?? [])
     return pending.length > 0 ? Promise.all(pending) : undefined
@@ -125,9 +129,9 @@ export class Drawings {
   }
 
   private async fetch(index: number): Promise<void> {
-    const [slide, build] = this.later[index - 1]!
+    const [slide, build] = this.loaders[index]!
     const asked = this.reconnections
-    const arrived = await Promise.all([slide(), build()]).catch(() => false as const)
+    const arrived = await Promise.all([slide(), build?.()]).catch(() => false as const)
     this.loading.delete(index)
     if (!arrived) {
       // A request the network's return overtook does not count, so `near` sends it again.
@@ -136,7 +140,7 @@ export class Drawings {
     }
     const [drawing, change] = arrived
     const { recording } = OUTLINE[index]!
-    this.drawn[index] = { recording, slide: dressed(drawing), take: turn(index - 1, change) }
+    this.drawn[index] = { recording, slide: dressed(drawing), ...(change && { take: turn(index - 1, change) }) }
     this.lost.delete(index)
   }
 
