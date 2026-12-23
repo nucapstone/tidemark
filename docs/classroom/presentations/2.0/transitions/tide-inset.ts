@@ -138,7 +138,7 @@ function counted({ from, incoming, outgoing, to }: Reading, cover: Element): (ms
   count.style.fontFamily = look.fontFamily
   count.style.fontWeight = look.fontWeight
   return ms => {
-    const u = frame.move(ms, 225, 2075)
+    const u = frame.move(ms, 250, 2100)
     /* The words beside the count go ahead of the rest of their slide, which fades over them. */
     const kept = 1 - frame.move(ms, 80, 580)
     away(source.parentElement, false, kept && kept / (1 - frame.move(ms, 80, 730)))
