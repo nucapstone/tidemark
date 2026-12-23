@@ -192,6 +192,43 @@ describe('the recording’s voice', () => {
   })
 })
 
+describe('a take’s stated loudness', () => {
+  /** The level a syllable reads at in the file, a square wave of amplitude 0.3. */
+  const FILE = (10 * Math.log10(0.3 ** 2) + 50) / 40
+
+  test.for([
+    { decibels: 0, takes: [], title: 'as the file where none is stated' },
+    { decibels: -20, takes: [{ lands: -1, loudness: -20 }], title: 'under the file past the climb' },
+    { decibels: -9, takes: [{ lands: 1.5, loudness: 0 }], title: '9 dB down before the speaker lands' },
+    { decibels: -4.5, takes: [{ lands: 0.3, loudness: 0 }], title: '4.5 dB down halfway up the climb' },
+    { decibels: 20, takes: [{ lands: -1, loudness: 20 }], title: 'no louder than full' }
+  ])('reads a syllable $title', async ({ decibels, takes }) => {
+    const voice = recordedVoice(recorded('/talk.webm').audio, [[0, 2]], takes)!
+    await voice.loaded
+    voice.read(1.3)
+    expect(voice.level).toBeCloseTo(0.6 * Math.min(1, FILE + decibels / 40), 4)
+  })
+})
+
+describe('the recording’s brightness', () => {
+  test('is the difference power against the signal power, read as a frequency', () => {
+    const tones = [500, 3000]
+    const samples = Float32Array.from({ length: RATE / 10 }, (_, k) =>
+      tones.reduce((sum, hertz) => sum + 0.2 * Math.sin((2 * Math.PI * hertz * k) / RATE), 0))
+    const ratio = Math.hypot(...tones.map(hertz => 2 * Math.sin((Math.PI * hertz) / RATE))) / Math.SQRT2
+    expect(measured({ lead: 0, samples: samples }).bright[5]).toBeCloseTo((ratio * RATE) / (2 * Math.PI * 4000), 2)
+  })
+
+  test('holds its last reading while the voice is too quiet to judge', async () => {
+    const voice = recordedVoice(recorded('/quiet.webm').audio, [[1.4, 2]])!
+    await voice.loaded
+    voice.read(1.3)
+    const held = voice.bright
+    voice.read(1.6)
+    expect([held, voice.bright]).toStrictEqual([0.5, 1])
+  })
+})
+
 describe('a recording measured a share at a time', () => {
   test('reads past the first share as it would read the recording measured whole', async () => {
     const { audio, samples } = recorded('/long.webm', 12)

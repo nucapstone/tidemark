@@ -22,6 +22,9 @@ export interface Share {
 /** Samples per second the recording is decoded at, as the talk's video read it. */
 export const DECODED_RATE = 48_000
 
+/** The decibels between a level of zero and a level of one. */
+export const RANGE = 40
+
 /** Readings of the voice per second, one for each frame of the talk's video. */
 export const STEPS = 60
 
@@ -46,9 +49,10 @@ export const blank = (steps: number): Heard => ({
 })
 
 /**
- * Measures the window ending at each step of a share. As in the original talk,
- * the level spans −50 to −10 dBFS and the brightness follows the difference
- * power relative to the signal power, scaled to 4 kHz.
+ * Measures the window ending at each step of a share. The level is zero at
+ * −50 dBFS and one at −10, unbounded on either side. The brightness is the
+ * difference power relative to the signal power, read as a frequency and scaled
+ * to 4 kHz.
  */
 export function measured({ lead, samples }: Share): Heard {
   const scale = DECODED_RATE / (2 * Math.PI * 4000)
@@ -58,7 +62,7 @@ export function measured({ lead, samples }: Share): Heard {
     const power = energy(samples, to - WINDOW, to)
     let difference = 0
     for (let n = Math.max(1, to - WINDOW + 1); n < to; n++) difference += (samples[n]! - samples[n - 1]!) ** 2
-    heard.level[k] = clamp((10 * Math.log10(power / WINDOW + 1e-12) + 50) / 40)
+    heard.level[k] = (10 * Math.log10(power / WINDOW + 1e-12) + 50) / RANGE
     heard.bright[k] = power ? clamp(scale * Math.sqrt(difference / power)) : 0.5
     heard.power[k] = energy(samples, to, to + HOP) / Math.min(HOP, samples.length - to)
   }

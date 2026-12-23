@@ -27,6 +27,9 @@ const SPOKEN = (RECORDING.voices ?? []).map(([from, to], index) => [
   to!
 ])
 
+/** The takes the recording states a loudness for, one for each span. */
+const TAKES = (RECORDING.loudness ?? []).map((loudness, index) => ({ lands: LANDS[index]!, loudness }))
+
 /**
  * The previous portrait stays past the slide change until the video's leaves,
  * and the slide's speaker gathers, the same person included.
@@ -90,7 +93,7 @@ export function speaker(host: HTMLElement) {
       }
       // A player takes a moment to choose its source, and has no voice before it does.
       if (follows && audio) {
-        feed ??= recordedVoice(audio, SPOKEN)
+        feed ??= recordedVoice(audio, SPOKEN, TAKES)
         if (feed && !feed.ready) void redraw(corner, feed, () => feed)
       }
       corner.voice = feed ?? null
