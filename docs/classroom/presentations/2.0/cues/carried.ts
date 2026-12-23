@@ -79,11 +79,13 @@ export function ordered<P extends { d: number; next?: P; ux: number; uy: number;
 }
 
 /**
- * The letters keep the colors and weights of their own spans.
+ * Reads each letter of `text`, and returns one function per letter that adds
+ * its copy to `group`. The letters keep the colors and weights of their own
+ * spans.
  */
-function letters(text: SVGTextElement, svg: SVGSVGElement, group: SVGGElement): Piece[] {
+function letters(text: SVGTextElement, svg: SVGSVGElement, group: SVGGElement): (() => Piece)[] {
   const matrix = matrixOf(text, svg)
-  const line: Piece[] = []
+  const line: (() => Piece)[] = []
   const walk = document.createTreeWalker(text, NodeFilter.SHOW_TEXT)
   const count = text.getNumberOfChars()
   let index = 0
@@ -95,9 +97,7 @@ function letters(text: SVGTextElement, svg: SVGSVGElement, group: SVGGElement): 
       const box = text.getExtentOfChar(i)
       const at = text.getStartPositionOfChar(i)
       const mid = matrix.transformPoint({ x: box.x + box.width / 2, y: box.y + box.height / 2 })
-      const wrap = node('g', {}, group)
-      const body = node('text', { text: char, transform: matrix.toString(), x: at.x, y: at.y }, wrap)
-      for (const key of [
+      const styles = [
         'fill',
         'stroke',
         'stroke-width',
@@ -108,21 +108,26 @@ function letters(text: SVGTextElement, svg: SVGSVGElement, group: SVGGElement): 
         'font-style',
         'letter-spacing',
         'opacity'
-      ])
-        body.style.setProperty(key, look.getPropertyValue(key))
-      body.style.textAnchor = 'start'
-      line.push({ ...piece(wrap, mid.x, mid.y), glyph: true })
+      ].map(key => [key, look.getPropertyValue(key)] as const)
+      line.push(() => {
+        const wrap = node('g', {}, group)
+        const body = node('text', { text: char, transform: matrix.toString(), x: at.x, y: at.y }, wrap)
+        for (const [key, value] of styles) body.style.setProperty(key, value)
+        body.style.textAnchor = 'start'
+        return { ...piece(wrap, mid.x, mid.y), glyph: true }
+      })
     }
   }
   return line
 }
 
 /**
- * The drawing reads every box before the first frame. The ring carries only
+ * Every box and style is read before the first copy is added, since a read
+ * after an addition lays the whole drawing out again. The ring carries only
  * the parts the last beat shows, keeping each in its original paint order.
  */
 function partsOf(svg: SVGSVGElement, sheet: SVGGElement, pieces: SVGGElement): Piece[] {
-  const parts: Piece[] = []
+  const copies: (() => Piece | undefined)[] = []
   const painted = 'path,rect,circle,ellipse,line,image,use,text'
   const shapes = svg.querySelectorAll<SVGGraphicsElement>(painted)
   for (const shape of shapes) {
@@ -135,7 +140,7 @@ function partsOf(svg: SVGSVGElement, sheet: SVGGElement, pieces: SVGGElement): P
     }
     if (alpha < 0.05) continue
     if (shape instanceof SVGTextElement) {
-      parts.push(...letters(shape, svg, pieces))
+      copies.push(...letters(shape, svg, pieces))
       continue
     }
     const m = matrixOf(shape, svg)
@@ -145,22 +150,24 @@ function partsOf(svg: SVGSVGElement, sheet: SVGGElement, pieces: SVGGElement): P
     const high = box.height * Math.hypot(m.c, m.d)
     if (wide * high < 1) continue
     const small = Math.max(wide, high) <= 120
-    const body = node('g', {}, small ? pieces : sheet)
     const chain: Element[] = []
     for (let el: Element | null = shape.parentElement; el && el !== svg; el = el.parentElement) {
       chain.push(el)
     }
-    let hold = body
-    for (const group of chain.toReversed()) {
-      const wrap = group.cloneNode(false) as SVGGElement
-      wrap.removeAttribute('id')
-      hold.append(wrap)
-      hold = wrap
-    }
-    hold.append(copyOf(shape))
-    if (small) parts.push(piece(body, mid.x, mid.y))
+    copies.push(() => {
+      const body = node('g', {}, small ? pieces : sheet)
+      let hold = body
+      for (const group of chain.toReversed()) {
+        const wrap = group.cloneNode(false) as SVGGElement
+        wrap.removeAttribute('id')
+        hold.append(wrap)
+        hold = wrap
+      }
+      hold.append(copyOf(shape))
+      return small ? piece(body, mid.x, mid.y) : undefined
+    })
   }
-  return parts
+  return copies.map(copy => copy()).filter(part => part !== undefined)
 }
 
 /** The front moves each mark radially from its place on the held slide. */
