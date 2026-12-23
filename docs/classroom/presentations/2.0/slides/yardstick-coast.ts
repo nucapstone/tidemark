@@ -64,7 +64,7 @@ export function feathered(sc: Scene, box: readonly [number, number, number, numb
  * frame feathered, and where a gauge stands on it.
  */
 function mainland(sc: Scene) {
-  const fit = site.recorded.fitOf([0, 0, FRAME.width, FRAME.height], CORNERS, 0)
+  const fit = site.fitOf([0, 0, FRAME.width, FRAME.height], CORNERS, 0)
   const id = sc.id('mainland')
   sc.defs.insertAdjacentHTML(
     'beforeend',
