@@ -154,6 +154,13 @@ describe('the 2.0 opening chart at a second of the recorded talk', () => {
     expect(Number(/ ([\d.]+)\)/u.exec(craft.getAttribute('transform')!)![1])).toBeCloseTo(y, 0)
   })
 
+  test('draws the pass’s track running west as it goes south', () => {
+    const track = drawnAt(30.04).querySelector('.tk-op-track')!.getAttribute('d')!
+    const [west, north, east, south] = track.match(/-?[\d.]+/gu)!.map(Number)
+    expect(south).toBeGreaterThan(north!)
+    expect(east).toBeLessThan(west!)
+  })
+
   test.for([
     { mark: 0, second: 26.8, shown: false, side: 'opening' },
     { mark: 0, second: 26.95, shown: true, side: 'opening' },
