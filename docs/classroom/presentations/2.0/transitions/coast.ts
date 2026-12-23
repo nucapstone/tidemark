@@ -211,9 +211,12 @@ export function coast({ from, layer, to }: Reading): frame.Moment {
   const held = to.querySelector('[data-mark=trace]')
   return (elapsed, next, last) => {
     const ms = elapsed - LAG
+    /* Slide 12 stands as it was, its hubs still filled, until the move begins. */
+    const begun = ms >= 0
+    layer.style.display = begun ? '' : 'none'
     bend(ms)
     run(ms)
-    for (const part of [line, ...rings, held]) away(part)
+    for (const part of [line, ...rings, held]) away(part, begun)
     turning(ms, next, last)
   }
 }

@@ -7,9 +7,21 @@ import { moving } from '../../../../common/presentations/gaps.ts'
 import { test } from '../../../../common/presentations/stage.ts'
 
 describe('slide 12’s rail bending into the coast', () => {
+  test.for([
+    { ms: 29, rail: '', shown: 'none' },
+    { ms: 30, rail: 'hidden', shown: '' }
+  ])('draws its own rail only once the move has begun, at $ms ms', ({ ms, rail, shown }) => {
+    const { outgoing, paint, veil } = moving(12)
+    paint(ms / 2400)
+    expect([
+      outgoing.querySelector<SVGPathElement>(`path[d^="M${ROW.rail} "]`)!.style.visibility,
+      veil.querySelector('polyline')!.parentElement!.style.display
+    ]).toStrictEqual([rail, shown])
+  })
+
   test('starts as the rail with a ring at each of the ten passes, in place of the slide’s own', () => {
     const { outgoing, paint, veil } = moving(12)
-    paint(0)
+    paint(30 / 2400)
     const { points } = veil.querySelector('polyline')!
     const ends = [points.getItem(0), points.getItem(points.numberOfItems - 1)]
     const rings = [...veil.querySelectorAll('circle')]
