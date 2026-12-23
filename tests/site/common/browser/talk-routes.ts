@@ -63,12 +63,10 @@ async function sounding(page: Page): Promise<void> {
 
 /**
  * Waits for the faces to load, for the grain a slide rasters after it is drawn,
- * for the stage's animations to end, and, on a moving slide, for the worker that
- * measures the recording to finish, since no voice draws before it.
+ * and for the stage's animations to end.
  */
-async function settled(page: Page, moving: boolean): Promise<void> {
-  await page.locator('.tm-talk-frame').evaluate(async (frame, measure) => {
-    if (measure) await (window as unknown as { measured: Promise<void> }).measured
+async function settled(page: Page): Promise<void> {
+  await page.locator('.tm-talk-frame').evaluate(async frame => {
     await document.fonts.ready
     const grain = frame.querySelector('.tk-layer:not([aria-hidden]) .tk-grain')
     if (grain) {
@@ -90,7 +88,7 @@ async function settled(page: Page, moving: boolean): Promise<void> {
       .getAnimations({ subtree: true })
       .filter(animation => animation.effect?.getComputedTiming().endTime !== Infinity)
     await Promise.allSettled(ending.map(animation => animation.finished))
-  }, moving)
+  })
 }
 
 /** The stage's pixels, once two frames have been painted. */
@@ -184,17 +182,7 @@ async function playedTo(page: Page, at: number): Promise<number> {
 }
 
 /** Plays into a slide from the end of the one before, keeping each beat's picture and second. */
-export async function byPlaying(page: Page, slide: number, moving: boolean) {
-  // Every later load promises the end of the measuring, which the player's worker marks by terminating.
-  await page.addInitScript(() => {
-    const { terminate } = Worker.prototype
-    ;(window as unknown as { measured: Promise<void> }).measured = new Promise(done => {
-      Worker.prototype.terminate = function () {
-        terminate.call(this)
-        done()
-      }
-    })
-  })
+export async function byPlaying(page: Page, slide: number) {
   // A change of fragment alone would not load the page again.
   await page.command('Page.navigate', { url: 'about:blank' })
   await opened(page, slide ? `${PAGE}#t=${beatsOf(slide - 1).at(-1)!.at}` : PAGE, 1280)
@@ -208,21 +196,21 @@ export async function byPlaying(page: Page, slide: number, moving: boolean) {
     const at = await playedTo(page, beat.at)
     expect(at, `paused late for beat ${beat.beat + 1}`).toBeLessThan(beat.end)
     await standing(page, beat)
-    await settled(page, moving)
+    await settled(page)
     seen.push({ ...beat, at, pixels: await picture(page) })
   })
   return seen
 }
 
 /** Loads the page afresh at a second of a beat, and waits for the stage to stand there. */
-export async function addressed(page: Page, beat: Beat, moving: boolean): Promise<void> {
+export async function addressed(page: Page, beat: Beat): Promise<void> {
   await page.command('Page.navigate', { url: 'about:blank' })
   await opened(page, `${PAGE}#t=${Math.round(beat.at * 1000) / 1000}`, 1280)
   await vi.waitFor(async () => {
     expect((await playhead(page)).time).toBeCloseTo(beat.at, 2)
   }, 10_000)
   await standing(page, beat)
-  await settled(page, moving)
+  await settled(page)
 }
 
 /**
@@ -238,7 +226,7 @@ export async function byStepping(page: Page, slide: number, reached: (beat: Beat
   await inTurn(slide ? beatsOf(slide) : beatsOf(slide).toReversed(), async beat => {
     await page.press(slide ? 'ArrowRight' : 'ArrowLeft')
     await standing(page, beat)
-    await settled(page, false)
+    await settled(page)
     await reached(beat)
   })
 }

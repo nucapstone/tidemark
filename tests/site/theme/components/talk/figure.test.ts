@@ -6,6 +6,7 @@ import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/record
 import { stopAt } from '../../../../../docs/.vitepress/lib/shared/talk/recording/recording.ts'
 import { figure } from '../../../../../docs/.vitepress/theme/components/talk/figure.ts'
 import { NAMES } from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
+import { Corner } from '../../../../../docs/classroom/presentations/corner/corner.ts'
 import { hearing } from '../../../common/presentations/audio.ts'
 import { framed, staging, test } from '../../../common/presentations/stage.ts'
 
@@ -89,6 +90,17 @@ describe('the talk page’s figure, offline', () => {
     drawn.reconnect()
     await settle()
     expect(labels()).toContain(NAMES[6])
+  })
+})
+
+describe('the portrait in the talk page’s corner', () => {
+  test('is reset by a native seek within one slide', async () => {
+    const { drawn, seek } = paused()
+    await seek(0)
+    const reset = vi.spyOn(Corner.prototype, 'reset')
+    drawn.seek()
+    await seek(0, 0.2)
+    expect(reset).toHaveBeenCalledOnce()
   })
 })
 

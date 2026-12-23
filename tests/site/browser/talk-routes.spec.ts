@@ -43,11 +43,11 @@ describe.skipIf(!AVAILABLE)('a slide of the talk, however it is reached', () => 
     'shows slide $number the same by playing, by stepping, and by its address',
     { timeout: 180_000 },
     async ({ number }, { expect, page }) => {
-      const played = await routes.byPlaying(page, number - 1, false)
+      const played = await routes.byPlaying(page, number - 1)
       const against = (route: string, beat: number, other: routes.Picture) =>
         same(expect, `slide ${number} beat ${beat + 1} still by ${route}`, played[beat]!.pixels, other)
       await routes.inTurn(played, async beat => {
-        await routes.addressed(page, beat, false)
+        await routes.addressed(page, beat)
         await against('address', beat.beat, await routes.picture(page))
       })
       await routes.byStepping(page, number - 1, async beat => {
@@ -62,7 +62,7 @@ describe.skipIf(!AVAILABLE)('a slide of the talk, however it is reached', () => 
     { change: 'visibility: hidden', fault: 'the ring about the speaker gone', part: '.tk-corner .tk-rim' },
     { change: 'translate: 3px', fault: 'the speaker’s layer 3 px aside', part: '.tk-corner' }
   ])('tells slide 7 with $fault from the slide whole', async ({ change, part }, { expect, page }) => {
-    await routes.addressed(page, routes.beatsOf(6)[0]!, false)
+    await routes.addressed(page, routes.beatsOf(6)[0]!)
     const whole = await routes.picture(page)
     expect(routes.strayed(whole, await routes.picture(page))).toBe('')
     await page.locator(`.tm-talk-frame ${part}`).evaluate((element, style) => {
@@ -77,8 +77,8 @@ describe.skipIf(!AVAILABLE)('a slide of the talk, however it is reached', () => 
     { timeout: 180_000 },
     async ({ number }, { expect, page, scheme }) => {
       await page.emulateMedia(scheme, 'no-preference')
-      await routes.inTurn(await routes.byPlaying(page, number - 1, true), async beat => {
-        await routes.addressed(page, beat, true)
+      await routes.inTurn(await routes.byPlaying(page, number - 1), async beat => {
+        await routes.addressed(page, beat)
         const name = `slide ${number} beat ${beat.beat + 1} moving by address`
         await same(expect, name, beat.pixels, await routes.picture(page))
       })
