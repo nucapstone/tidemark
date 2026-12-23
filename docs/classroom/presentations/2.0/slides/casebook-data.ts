@@ -11,8 +11,9 @@ import { type Ease, EASE, steps } from './timeline.ts'
 /**
  * The staff and the sea on the 1600 by 900 stage: the staff's post and board,
  * the sea bed, the water line's rest, a centimeter's height, where the gap's
- * dimension stands, and the sea's left and right ends. The badge's box stays
- * clear: nothing stands at x 1215 and y 670 or below.
+ * dimension stands, the sea's left and right ends, and how many units a second
+ * its swell runs west. The badge's box stays clear: nothing stands at x 1215
+ * and y 670 or below.
  */
 export const SCENE = {
   bed: 646,
@@ -22,6 +23,7 @@ export const SCENE = {
   left: 560,
   post: 700,
   right: 1520,
+  swell: 18,
   top: 270,
   water: 520
 } as const

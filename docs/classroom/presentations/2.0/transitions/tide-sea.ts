@@ -97,15 +97,16 @@ export function shored(layer: Element): { seen: string; span: (west: number, eas
 
 /**
  * The casebook's sea on `slide`: the inks of its body and of the line on top,
- * and how far sideways its swell has run.
+ * the group that travels with its swell, and how far sideways that has run.
  */
-export function waterOf(slide: SVGSVGElement): { body: string; drift: number; ink: string } {
+export function waterOf(slide: SVGSVGElement): { body: string; drift: number; ink: string; swell: Element } {
   const pen = slide.querySelector('.tk-cb-pen')!
   const swell = pen.parentElement!
   const body = swell.querySelector('path[style*="color-mix"]')!
   return {
     body: getComputedStyle(body).fill,
     drift: numbers(swell.getAttribute('transform') ?? '')[0] ?? 0,
-    ink: getComputedStyle(pen).stroke
+    ink: getComputedStyle(pen).stroke,
+    swell: swell
   }
 }

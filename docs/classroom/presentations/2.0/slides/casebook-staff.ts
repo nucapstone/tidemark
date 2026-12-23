@@ -256,7 +256,7 @@ export function staffAndSea(sc: Scene, scene: SVGGElement) {
       place(staff, 0, dive)
       place(nums, 0, dive)
       const shift = `translate(0 ${fx(level.sea - water)})`
-      water0.swell.setAttribute('transform', `translate(${(-(t * 18) % 80).toFixed(2)} 0)`)
+      water0.swell.setAttribute('transform', `translate(${(-(t * SCENE.swell) % 80).toFixed(2)} 0)`)
       water0.body.setAttribute('transform', shift)
       water0.labels.setAttribute('transform', shift)
       gauge.move.setAttribute('transform', `translate(0 ${fx(level.mark - water)})`)
