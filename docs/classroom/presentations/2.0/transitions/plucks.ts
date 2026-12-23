@@ -3,7 +3,7 @@
  * arc to the Machias trace in order of distance. Each federal anchor holds
  * where its mallet found it and lands on its own answering note.
  */
-import { lerp, node } from '@tidemark/kit/drawing'
+import { cubicOut, lerp, node } from '@tidemark/kit/drawing'
 
 import { H, SPOT, W } from '../../stage/schemas.ts'
 import { opacityOf } from '../../stage/svg.ts'
@@ -78,7 +78,7 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
     last.style.transformOrigin = frame.origin(a.cx, a.cy)
     last.style.transform = `scale(${scale(ms)})`
     last.style.opacity = opacityOf(1 - frame.move(ms, 208, 1248))
-    next.style.opacity = opacityOf(frame.move(ms, 1100, 2300))
+    next.style.opacity = opacityOf(cubicOut((ms - 900) / 900))
     for (const ring of rings) ring(ms)
     away(lab)
     away(fed)
