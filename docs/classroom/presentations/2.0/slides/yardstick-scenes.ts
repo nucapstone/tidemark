@@ -132,19 +132,27 @@ function gauge(sc: Scene, parent: Element) {
 }
 
 /**
- * The satellite's scene: a body and two wings that fly in on an arc, a beam
- * to the sea whose ping lands as the reading the gap above the water, and the
- * bracket over the gap.
+ * The satellite itself: its body between the two wings that open from it.
  */
-function satellite(sc: Scene, parent: Element) {
-  const sea = ground(sc, SAT, parent)
-  const craft = sc.g({ opacity: 0 }, sea.group)
+function spacecraft(sc: Scene, parent: Element) {
+  const craft = sc.g({ opacity: 0 }, parent)
   const body = sc.g({}, craft)
   sc.el('path', { class: 'tk-ys-ink', d: 'M1356 366h22M1402 366h22', 'stroke-width': 2 }, body)
   const wings = [1334, 1420].map(x =>
     sc.el('rect', { class: 'tk-ys-wing', height: 14, rx: 2, width: 26, x, y: 359 }, body)
   )
   sc.el('rect', { class: 'tk-ys-staff', height: 24, rx: 4, width: 28, x: 1376, y: 354 }, body)
+  return { craft, wings }
+}
+
+/**
+ * The satellite's scene: a body and two wings that fly in on an arc, a beam
+ * to the sea whose ping lands as the reading the gap above the water, and the
+ * bracket over the gap.
+ */
+function satellite(sc: Scene, parent: Element) {
+  const sea = ground(sc, SAT, parent)
+  const { craft, wings } = spacecraft(sc, sea.group)
   const beam = sc.el('path', { class: 'tk-ys-water', d: '', 'stroke-width': 2 }, sea.group)
   const ping = sc.el(
     'circle',

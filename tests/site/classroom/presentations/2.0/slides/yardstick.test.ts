@@ -4,7 +4,7 @@ import { describe, expect, onTestFinished } from 'vitest'
 import recording from '../../../../../../docs/.vitepress/lib/shared/talk/recording.json' with { type: 'json' }
 import { ANCHORS, DOTS } from '../../../../../../docs/classroom/presentations/2.0/slides/yardstick-data.ts'
 import { LEAVES } from '../../../../../../docs/classroom/presentations/2.0/slides/yardstick-dots.ts'
-import { RECORDING } from '../../../../../../docs/classroom/presentations/2.0/slides/yardstick-said.ts'
+import { RECORDING, SAID, slideAt } from '../../../../../../docs/classroom/presentations/2.0/slides/yardstick-said.ts'
 import { YARDSTICK } from '../../../../../../docs/classroom/presentations/2.0/slides/yardstick.ts'
 import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
@@ -113,6 +113,15 @@ describe('slide 8 against the recording', () => {
     const ends = [...RECORDING.starts.slice(1), RECORDING.total - SLIDES[slide]!.rest!]
 
     expect(ends.map(second => second.toFixed(2))).toStrictEqual(spoken)
+  })
+
+  test.for([
+    { frame: 36_010, moved: 36.01, now: 36.01, where: 'a recording playing into it' },
+    { frame: 5_000_000, moved: SAID.those, now: 36.01, where: 'a beat on its own clock' },
+    { frame: 36_040, moved: SAID.those, now: 36.04, where: 'the third beat held at its end' },
+    { frame: 36_050, moved: 36.05, now: 36.05, where: 'the fourth beat' }
+  ])('has slid the reading as far as second $moved for $where', ({ frame, moved, now }) => {
+    expect(slideAt(frame, now)).toBe(moved)
   })
 
   test('sends the first anchor’s passes out in the order its seeded draw gives', () => {

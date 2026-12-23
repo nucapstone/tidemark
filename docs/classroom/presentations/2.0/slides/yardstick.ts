@@ -7,25 +7,14 @@
  */
 import type { Slide } from '../../beats/scene.ts'
 import { heading } from '../../stage/type.ts'
-import { quadOut, sprung } from './eased.ts'
-import { fx } from './motion.ts'
+import { sprung } from './eased.ts'
 import { EASE, clock, run } from './timeline.ts'
 import { bridge } from './yardstick-bridge.ts'
-import { chart } from './yardstick-chart.ts'
+import { chart, claims } from './yardstick-chart.ts'
 import { coast } from './yardstick-coast.ts'
 import { OFFSET, type View } from './yardstick-data.ts'
 import { clipOf, dots } from './yardstick-dots.ts'
 import { RECORDING, SAID, slideAt } from './yardstick-said.ts'
-
-/**
- * The claim under the chart each beat makes, with the second it comes in and
- * the second it leaves.
- */
-const CLAIMS = [
-  [`SWOT reads ${OFFSET.toFixed(1)} cm above the gauge at the median.`, SAID.medianClaim, SAID.within - 0.3],
-  ['All five within 5 cm, each from over a hundred passes.', SAID.within + 0.9, SAID.those - 0.3],
-  [`Those ${OFFSET.toFixed(1)} cm come off every other gauge’s reading.`, SAID.every, Infinity]
-] as const
 
 /**
  * Slide 8 in its four beats: the anchors, the median, the band, and the
@@ -50,12 +39,14 @@ export const YARDSTICK: Slide = {
     // The chart's zero is drawn on the stage after the world, and the median line has to cross over it.
     sc.svg.append(world)
     const clip = clipOf(sc)
-    const lines = CLAIMS.map(([words]) => sc.text(80, 838, words, 'tk-lede tk-is-ink', { opacity: 0 }))
+    const said = claims(sc)
     sc.tick(s => {
       const now = read(s)
+      const moved = slideAt(s.now, now)
       const view: View = {
+        moved,
         part: sprung(now, SAID.within - 0.5, 0.18, 1.3),
-        sh: OFFSET * sprung(slideAt(now), SAID.those, 0.2, 1.4),
+        sh: OFFSET * sprung(moved, SAID.those, 0.2, 1.4),
         z: run(now, SAID.each + 0.45, 1.6, EASE.line)
       }
       shore.paint(now)
@@ -63,12 +54,7 @@ export const YARDSTICK: Slide = {
       axis.paint(now, view)
       swarm.paint(now, view)
       world.setAttribute('clip-path', now >= SAID.each + 0.45 ? clip : 'none')
-      lines.forEach((line, k) => {
-        const [, from, until] = CLAIMS[k]!
-        const p = sprung(now, from, 0.15, 0.7)
-        line.setAttribute('transform', `translate(0 ${fx(10 * (1 - p))})`)
-        line.setAttribute('opacity', (Math.min(1, p) * (1 - run(now, until, 0.35, quadOut))).toFixed(2))
-      })
+      said(now)
     })
   }
 }

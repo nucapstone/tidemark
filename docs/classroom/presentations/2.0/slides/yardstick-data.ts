@@ -83,10 +83,11 @@ const DOMAINS = [
 export const LANES = ANCHORS.map(anchor => 306 + anchor.index * 86)
 
 /**
- * Where the axis stands: the zoom's progress `z` and how far the reading has
- * slid, in centimeters.
+ * Where the axis stands: the zoom's progress `z`, how far the reading has
+ * slid in centimeters, and the second its slide has reached.
  */
 export interface View {
+  moved: number
   part: number
   sh: number
   z: number

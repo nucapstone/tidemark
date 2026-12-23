@@ -13,6 +13,7 @@ import { broken, framed, staged, staging, still, test } from '../../../../common
 
 /** The last moment a take draws, since at 1 it clears the veil and draws nothing. */
 const LAST = 1 - 1e-6
+const lit = (part: Element): boolean => Number(part.getAttribute('opacity')) > 0
 
 /**
  * The player a half second into an incoming transition, or the settled
@@ -105,9 +106,7 @@ describe('the passes falling into slide 8', () => {
   ])('drift by their place in the record with the passes in $order columns', ({ column }) => {
     expect(recordDrifts(column)).toStrictEqual(['5.1', '0.3', '4.8'])
   })
-})
 
-describe('the passes crossing the 2.0 talk', () => {
   test('lift from columns closed up to stand under the density curve', () => {
     const { at, outgoing } = veiled(7)
     const passes = [...outgoing.querySelectorAll('circle.tk-rs-dot:not(.tk-rs-left)')]
@@ -127,7 +126,9 @@ describe('the passes crossing the 2.0 talk', () => {
     expect(Math.min(...heights)).toBeGreaterThanOrEqual(ceiling)
     expect(Math.min(...heights)).toBeLessThan(base)
   })
+})
 
+describe('the passes crossing the 2.0 talk', () => {
   test('swell by 45% on the low note and are all landed before the marks pulse together', () => {
     const { at } = veiled(8)
     const dots = (ms: number) => at(ms).filter(part => part.localName === 'circle')
@@ -151,9 +152,9 @@ describe('the passes crossing the 2.0 talk', () => {
       scene.frame(ms)
       const drops = [...scene.svg.querySelectorAll('ellipse.tk-ys-fill')]
       const passes = drops[0]!.parentElement!.querySelectorAll(':scope > circle.tk-ys-fill')
-      const shown = drops.flatMap((drop, k) => (Number(drop.getAttribute('opacity')) > 0 ? [k] : []))
-      expect(shown.filter(k => passes[k]!.getAttribute('opacity') === '1')).toStrictEqual([])
-      return shown.length
+      const landed = drops.filter((_, k) => passes[k]!.getAttribute('opacity') === '1')
+      expect(landed.filter(lit)).toStrictEqual([])
+      return drops.filter(lit).length
     }
 
     expect(falling(0)).toBe(0)
@@ -174,11 +175,11 @@ describe('each 2.0 transition', () => {
         await after(take.duration / 4)
         return [...seen, ...[...frame.querySelectorAll('svg')].flatMap(broken)]
       }, Promise.resolve([]))
-      const veiled = frame.querySelector('.tk-veil') !== null
+      const covered = frame.querySelector('.tk-veil') !== null
       await after(take.duration / 4 + FRAME)
       await running
       const left = [frame.querySelector('.tk-veil'), incoming.style.clipPath, outgoing.style.opacity]
-      expect([odd, veiled, left, audio.tones()]).toStrictEqual([
+      expect([odd, covered, left, audio.tones()]).toStrictEqual([
         [],
         true,
         [null, '', ''],
@@ -187,6 +188,17 @@ describe('each 2.0 transition', () => {
     }
   )
 
+  test('lands at once while the site’s drawings hold', async () => {
+    await holding()
+    const { frame, incoming, outgoing } = stacked(1)
+    const running = run(frame, outgoing, incoming, GAPS[0]!)
+    await after(20)
+    await running
+    expect(frame.querySelector('.tk-veil')).toBeNull()
+  })
+})
+
+describe('what a 2.0 transition carries', () => {
   test('stands the count over the casebook’s misses and hides the bands it carries', () => {
     const { frame, incoming, outgoing } = stacked(9)
     const veil = veilIn(frame)
@@ -213,7 +225,9 @@ describe('each 2.0 transition', () => {
     draw(1, incoming, outgoing)
     expect(incoming.style.transform).toBe('')
   })
+})
 
+describe('an interrupted 2.0 transition', () => {
   test('drops the veil and leaves the cue silent when interrupted before the first frame', async () => {
     const audio = hearing({ sounds: SOUNDS })
     const { frame, incoming, outgoing } = stacked(1)
@@ -248,15 +262,6 @@ describe('each 2.0 transition', () => {
       expect(changed()).toStrictEqual([])
     }
   )
-
-  test('lands at once while the site’s drawings hold', async () => {
-    await holding()
-    const { frame, incoming, outgoing } = stacked(1)
-    const running = run(frame, outgoing, incoming, GAPS[0]!)
-    await after(20)
-    await running
-    expect(frame.querySelector('.tk-veil')).toBeNull()
-  })
 })
 
 describe('the recorded transitions', () => {

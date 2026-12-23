@@ -72,6 +72,39 @@ function axis(sc: Scene, parent: Element) {
 }
 
 /**
+ * The height each drop starts from on its way to its place, for a rain `span`
+ * seconds long: below the `words`, and below the running median's `figure`
+ * read where it stands as the drop sets out, halfway down, and as it lands.
+ */
+function starts(
+  places: readonly (readonly [number, number])[],
+  words: readonly SVGTextElement[],
+  figure: SVGTextElement,
+  span: number
+): number[] {
+  const shown = figure.textContent
+  figure.textContent = `${signed(0)} cm`
+  const own = figure.getBBox()
+  figure.textContent = shown
+  const still = words.map(word => word.getBBox())
+  return places.map(([x, y], k) => {
+    const lands = SAID.passes + (span * (k + 1)) / places.length
+    const moving = [DROP.fall, DROP.fall / 2, 0].flatMap(lead => {
+      const n = Math.floor(k + 1 - (lead / span) * places.length)
+      if (n <= 0 || lands - lead < SAID.median - 0.2) return []
+      const left = bx(median(SHUFFLED.slice(0, n))!) - own.width / 2
+      return [{ height: own.height, width: own.width, x: left, y: own.y }]
+    })
+    return Math.max(
+      DROP.top,
+      ...[...still, ...moving]
+        .filter(box => x > box.x - 12 && x < box.x + box.width + 12 && box.y < y)
+        .map(box => box.y + box.height + 10)
+    )
+  })
+}
+
+/**
  * A drop for each pass, falling to its place in the swarm on the second the
  * count takes it in, narrow in flight and round as it lands, then the ring it
  * leaves. A drop starts below any heading, count, or figure over its column.
@@ -92,39 +125,12 @@ function drops(
   let tops: number[] | undefined
   let held = -1
 
-  /**
-   * The height each drop starts from, the running median's figure read where
-   * it stands as the drop sets out, halfway down, and as it lands.
-   */
-  const under = (span: number): number[] => {
-    const shown = figure.textContent
-    figure.textContent = `${signed(0)} cm`
-    const own = figure.getBBox()
-    figure.textContent = shown
-    const still = words.map(word => word.getBBox())
-    return falls.map(({ x, y }, k) => {
-      const lands = SAID.passes + (span * (k + 1)) / falls.length
-      const moving = [DROP.fall, DROP.fall / 2, 0].flatMap(lead => {
-        const n = Math.floor(k + 1 - (lead / span) * falls.length)
-        if (n <= 0 || lands - lead < SAID.median - 0.2) return []
-        const left = bx(median(SHUFFLED.slice(0, n))!) - own.width / 2
-        return [{ height: own.height, width: own.width, x: left, y: own.y }]
-      })
-      return Math.max(
-        DROP.top,
-        ...[...still, ...moving]
-          .filter(box => x > box.x - 12 && x < box.x + box.width + 12 && box.y < y)
-          .map(box => box.y + box.height + 10)
-      )
-    })
-  }
-
   return (now: number, end: number): void => {
     const at = Math.min(now, end + DROP.ring)
     if (at === held) return
     held = at
     const span = end - SAID.passes
-    tops ??= under(span)
+    tops ??= starts(places, words, figure, span)
     falls.forEach(({ drop, ring, x, y }, k) => {
       const lands = SAID.passes + (span * (k + 1)) / falls.length
       const share = clamp((at - (lands - DROP.fall)) / DROP.fall)
@@ -142,6 +148,24 @@ function drops(
       ring.setAttribute('opacity', (splash > 0 && splash < 1 ? 0.7 * (1 - splash) : 0).toFixed(3))
     })
   }
+}
+
+/**
+ * The running median's line over its halo, and its figure above them.
+ */
+function running(sc: Scene, parent: Element) {
+  const rule = `M0 ${BASE - 210}V${BASE + 4}`
+  const halo = sc.el('path', { class: 'tk-ys-halo', d: rule, opacity: 0, 'stroke-width': 10 }, parent)
+  const line = sc.el('path', { class: 'tk-ys-water', d: rule, opacity: 0, 'stroke-width': 4 }, parent)
+  const label = sc.text(
+    0,
+    BASE - 226,
+    '',
+    'tk-fig-s tk-mid tk-is-toronto',
+    { opacity: 0, style: 'font-size:30px' },
+    parent
+  )
+  return { halo, label, line }
 }
 
 /**
@@ -165,17 +189,7 @@ function rain(sc: Scene, parent: Element, count: SVGTextElement, title: SVGTextE
       parent
     )
   )
-  const rule = `M0 ${BASE - 210}V${BASE + 4}`
-  const halo = sc.el('path', { class: 'tk-ys-halo', d: rule, opacity: 0, 'stroke-width': 10 }, parent)
-  const line = sc.el('path', { class: 'tk-ys-water', d: rule, opacity: 0, 'stroke-width': 4 }, parent)
-  const label = sc.text(
-    0,
-    BASE - 226,
-    '',
-    'tk-fig-s tk-mid tk-is-toronto',
-    { opacity: 0, style: 'font-size:30px' },
-    parent
-  )
+  const { halo, label, line } = running(sc, parent)
   const fall = drops(
     sc,
     parent,

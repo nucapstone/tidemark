@@ -8,13 +8,22 @@
 import { clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { glide, lift, quadInOut, sprung, through } from './eased.ts'
+import { glide, lift, quadInOut, quadOut, sprung, through } from './eased.ts'
 import { drawn, fx, scaled, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 import { ANCHORS, CHART, LANES, OFFSET, type View, across, signed } from './yardstick-data.ts'
-import { SAID, slideAt } from './yardstick-said.ts'
+import { SAID } from './yardstick-said.ts'
 import { KEY, LAUNCH } from './yardstick-coast.ts'
 
+/**
+ * The claim under the chart each beat makes, with the second it comes in and
+ * the second it leaves.
+ */
+const CLAIMS = [
+  [`SWOT reads ${OFFSET.toFixed(1)} cm above the gauge at the median.`, SAID.medianClaim, SAID.within - 0.3],
+  ['All five within 5 cm, each from over a hundred passes.', SAID.within + 0.9, SAID.those - 0.3],
+  [`Those ${OFFSET.toFixed(1)} cm come off every other gauge’s reading.`, SAID.every, Infinity]
+] as const
 const LABELS = 226
 const TICKS = [-15, -10, -5, 0, 5, 10, 15, 20, -6, -4, -2, 2, 4, 6, 8] as const
 const tickOf = (value: number): string => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : '0')
@@ -28,7 +37,8 @@ const slid = (value: number, view: View): number => across(value - view.sh, view
  * The figure for the median line's reading, counted up to the median as the
  * line drops, and back to zero as the reading slides onto the agency's zero.
  */
-const reading = (now: number): number => OFFSET * (run(now, SAID.three - 0.1, 1) - run(slideAt(now), SAID.those, 1.2))
+const reading = (now: number, view: View): number =>
+  OFFSET * (run(now, SAID.three - 0.1, 1) - run(view.moved, SAID.those, 1.2))
 
 /**
  * The top rule, the axis's labels, and the agency's zero with its label, whose
@@ -118,7 +128,7 @@ function median(sc: Scene, under: Element, over: Element) {
       line.setAttribute('stroke-width', fx(through(now, SAID.steady, 0.8, [4, 7, 4], quadInOut)))
       lift(label, now, SAID.three - 0.1, -12)
       label.setAttribute('x', fx(x))
-      const value = reading(now)
+      const value = reading(now, view)
       label.textContent = `${Math.abs(value) < 0.05 ? '0.0' : signed(value)} cm`
     }
   }
@@ -187,7 +197,7 @@ function lane(sc: Scene, parent: Element, stage: Element, index: number) {
       place.setAttribute('transform', `translate(${fx(x)} ${y - 34})`)
       scaled(chip, 0.6 + 0.4 * pop, 0.6 + 0.4 * pop, 0, -7)
       chip.setAttribute('opacity', clamp(pop).toFixed(2))
-      med.textContent = fixed(anchor.median - OFFSET * run(slideAt(now), SAID.those, 1.2))
+      med.textContent = fixed(anchor.median - OFFSET * run(view.moved, SAID.those, 1.2))
       paintCount(now)
     },
     knock(now: number, view: View, node: SVGElement): void {
@@ -198,6 +208,20 @@ function lane(sc: Scene, parent: Element, stage: Element, index: number) {
 }
 
 const fixed = (value: number): string => (Math.abs(value) < 0.05 ? '0.0' : signed(value))
+
+/**
+ * The claims under the chart, and a painter of them at `now`.
+ */
+export function claims(sc: Scene) {
+  const lines = CLAIMS.map(([words]) => sc.text(80, 838, words, 'tk-lede tk-is-ink', { opacity: 0 }))
+  return (now: number): void =>
+    lines.forEach((line, k) => {
+      const [, from, until] = CLAIMS[k]!
+      const p = sprung(now, from, 0.15, 0.7)
+      line.setAttribute('transform', `translate(0 ${fx(10 * (1 - p))})`)
+      line.setAttribute('opacity', (Math.min(1, p) * (1 - run(now, until, 0.35, quadOut))).toFixed(2))
+    })
+}
 
 /**
  * The chart's furniture on the stage, and its band under the dots and its
