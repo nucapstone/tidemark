@@ -14,11 +14,10 @@ import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
 const DRAWN_UNDER_TRANSITION: ReadonlySet<number> = new Set([6])
 
 /**
- * The indexes of the slides built only at the change out of them: slide 1's
- * portraits are resampled differently on a layer held from earlier, and the
- * change out of slide 8 blocks longer over one.
+ * The indexes of the slides built only at the change out of them. Slide 1's
+ * portraits are resampled differently on a layer held from earlier.
  */
-const BUILT_AT_THE_CHANGE: ReadonlySet<number> = new Set([0, 7])
+const BUILT_AT_THE_CHANGE: ReadonlySet<number> = new Set([0])
 
 /**
  * A layer carries one slide. Unlike the standalone step-through, the page

@@ -55,13 +55,15 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
     .filter(g => g.anchor)
     .toSorted((x, y) => x.cx - y.cx)
     .slice(0, BLIPS.length)
+  // A node added between two `getComputedStyle` reads makes the page resolve every style again.
+  const marks = [...pins, ...labs].map(() => node('circle', { 'stroke-width': 2.4 }))
   const rings = [...pins, ...labs].map((g, i) => {
     const k = i - pins.length
     const at = g.anchor ? MALLETS[i]! : PLUCKS[Math.min(PLUCKS.length - 1, k)]!
     const end = g.anchor ? BLIPS[i]! : lerp(360, 1310, k / Math.max(labs.length - 1, 1))
     const start = g.anchor ? end - 520 : at
     const target = g.anchor ? b : a
-    const mark = node('circle', { 'stroke-width': 2.4 }, layer)
+    const mark = marks[i]!
     const tint = tinting(g.anchor ? fed : lab, mark, g.el)
     return (ms: number): void => {
       const f = frame.move(ms, start, end)
@@ -74,6 +76,7 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
       away(g.el, ms >= at)
     }
   })
+  layer.append(...marks)
   return (ms, next, last) => {
     last.style.transformOrigin = frame.origin(a.cx, a.cy)
     last.style.transform = `scale(${scale(ms)})`

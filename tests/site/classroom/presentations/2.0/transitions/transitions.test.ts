@@ -109,6 +109,20 @@ describe('the passes crossing the 2.0 talk', () => {
     expect(marks.filter(transform => transform.endsWith('scale(1.120)'))).toHaveLength(marks.length)
   })
 
+  test.for([1, 8])('read every style before a mark joins the veil out of slide %d', gap => {
+    const { frame, incoming, outgoing } = stacked(gap)
+    const draw = GAPS[gap - 1]!.draw(veilIn(frame))
+    const layer = frame.querySelector('.tk-veil g[clip-path]')
+    const reads = vi.spyOn(globalThis, 'getComputedStyle')
+    const joins = vi.spyOn(Element.prototype, 'append')
+
+    draw(0, incoming, outgoing)
+
+    const joined = joins.mock.invocationCallOrder.filter((_, call) => joins.mock.contexts[call] === layer)
+    expect(layer!.querySelectorAll('circle').length).toBeGreaterThan(0)
+    expect(Math.max(...reads.mock.invocationCallOrder)).toBeLessThan(Math.min(...joined))
+  })
+
   test('drop back onto slide 8 as its count takes each in, and are gone once landed', () => {
     staging()
     const scene = staged(SLIDES[7]!.slide, framed())

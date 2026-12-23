@@ -150,10 +150,10 @@ describe('the slide a transition leaves', () => {
     expect(drawn).toHaveBeenCalledOnce()
   })
 
-  test.for([1, 8])('is built afresh at the change out of slide %i', number => {
-    const next = RECORDING.slides[number]![0]!
+  test('is built afresh at the change out of slide 1', () => {
+    const next = RECORDING.slides[1]![0]!
     const { host, place } = watched()
-    const layer = () => host.querySelector(`svg[aria-label="${SLIDES[number - 1]!.slide.name}"]`)?.parentElement
+    const layer = () => host.querySelector(`svg[aria-label="${SLIDES[0]!.slide.name}"]`)?.parentElement
     place(next - 0.1, true)
     const left = layer()
     place(next + 0.1, true)
