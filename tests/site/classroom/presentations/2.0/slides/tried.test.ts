@@ -65,7 +65,8 @@ describe('slide 11', () => {
     ['Every test', 46.435, '0.49'],
     ['SHARED ERROR', 44.8, '0.00'],
     ['SHARED ERROR', 44.98, '0.49'],
-    ['0.8 cm', 38.88, '0.49']
+    ['0.8 cm', 38.88, '0.49'],
+    ['HELPED BAR HARBOR', 34.335, '0.51']
   ] as const)('fades %s over the whole of its move, at %s s', ([words, at, opacity]) => {
     expect(line(seeked(at), words).getAttribute('opacity')).toBe(opacity)
   })

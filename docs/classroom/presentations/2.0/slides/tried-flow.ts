@@ -50,7 +50,7 @@ function held(sc: Scene, figure: SVGTextElement): SVGElement {
 const FIGURES = [
   [SAID.seavey - 0.3, SAID.seavey + 0.2],
   [SAID.worse - 0.2, SAID.worse + 0.1],
-  [SAID.partner, SAID.harbor + 0.2]
+  [SAID.partner, SAID.harbor + 0.145]
 ] as const
 
 function verdictRibbon(sc: Scene, gone: SVGGElement, r: Row, a0: number) {
