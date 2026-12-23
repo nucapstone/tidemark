@@ -43,6 +43,11 @@
 
   & .tk-tick { font-weight: 400; }
 
+  /* The rail's and record's words take the stage's own sizes, below the board's. */
+  & .tk-label-ink,
+  & [data-mark] .tk-label { @apply stage-text-11; }
+  & .tk-lede:not(.tk-name) { @apply stage-text-14; }
+
   & .tk-tube {
     fill            : none;
     stroke          : var(--tk-toronto);
@@ -186,8 +191,9 @@
   }
 
   & .tk-level {
-    fill         : none;
-    stroke       : var(--tm-quiet);
-    stroke-width : 1.5;
+    fill             : none;
+    stroke           : var(--tm-quiet);
+    stroke-dasharray : 0.008 0.006;
+    stroke-width     : 1.5;
   }
 }

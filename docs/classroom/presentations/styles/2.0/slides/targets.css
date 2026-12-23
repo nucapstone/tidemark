@@ -12,6 +12,8 @@
 
   & text.tk-label { letter-spacing: 0.04em; }
 
+  & text.tk-title { font-variant-numeric: proportional-nums; }
+
   & .tk-fig-m { font-variant-numeric: tabular-nums; }
 
   & .tk-tg-shore {

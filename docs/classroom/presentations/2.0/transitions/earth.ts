@@ -6,12 +6,7 @@ import { Scene } from '../../beats/scene.ts'
 import { copyOf } from '../../transition/look.ts'
 import { OTHERS } from '../slides/others.ts'
 import { globe } from '../slides/sphere.ts'
-import { FAN, GLOBE, VIEWS } from '../slides/studies.ts'
-
-/**
- * The seconds into slide 4 by which its globe has opened.
- */
-const OPENED = 1.8
+import { FAN, GLOBE, TALK, VIEWS } from '../slides/studies.ts'
 
 export const portland = globe(VIEWS[0]!, GLOBE.r)(...FAN[1]!)
 
@@ -21,7 +16,7 @@ export const portland = globe(VIEWS[0]!, GLOBE.r)(...FAN[1]!)
  * out the gradient washes, and its lines keep their weight at every scale.
  */
 export function openedGlobe(incoming: HTMLElement, parent: Element): void {
-  const scene = new Scene(incoming, OTHERS, { elapsed: () => OPENED })
+  const scene = new Scene(incoming, OTHERS, { elapsed: () => TALK.held })
   scene.go(0, true)
   const art = scene.svg.querySelector('.tk-globe-sea')!.parentNode as SVGGElement
   for (const wash of art.querySelectorAll('[fill^="url"]')) wash.remove()

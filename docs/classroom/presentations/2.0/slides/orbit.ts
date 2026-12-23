@@ -4,7 +4,7 @@ import type { Scene } from '../../beats/scene.ts'
 import { fx, prog, rest } from './motion.ts'
 import type { Frame, Orb } from './orb.ts'
 import { type Spot, sub, through, toView } from './sphere.ts'
-import { ALTITUDE, GLOBE, LEADS, PASSES, TURN } from './studies.ts'
+import { ALTITUDE, GLOBE, PASSES, TURN } from './studies.ts'
 
 /**
  * SWOT's parts, posed one by one, and the direction across its track that the
@@ -91,15 +91,14 @@ function poseCraft(craft: Craft, ahead: Spot, here: Spot): void {
 
 /**
  * The craft at `u` on the orbit, posed over the point under it, and hidden
- * while the globe turns or the craft passes behind it.
+ * through each turn of the globe or while the craft passes behind it.
  */
 function placeCraft(orb: Orb, f: Frame, pass: Pass, above: Above, u: number, draw: number): number {
   const [kx, ky, kz, kh] = above(u)
   const look = toView(f.turned.lon, f.turned.lat)
   poseCraft(orb.craft, look(...sub(pass.node, u + 0.004)), look(...sub(pass.node, u)))
-  const turning = [1, 2, 3, 4].reduce(
-    (share, beat) =>
-      share * rest(clamp(Math.max(1 - f.since[beat]! / 0.4, (f.since[beat]! - (TURN - LEADS[beat - 1]!)) / 0.4))),
+  const turning = f.turns.reduce(
+    (share, { at, length }) => share * rest(clamp(Math.max(1 - (at + f.eve.craft) / 0.4, (at - length) / 0.4))),
     1
   )
   const clip = lerp(
@@ -120,7 +119,8 @@ function placeCraft(orb: Orb, f: Frame, pass: Pass, above: Above, u: number, dra
 function trailOrb(orb: Orb, f: Frame, view: number, pass: Pass, u: number, turning: number): void {
   let trail = ''
   if (view > 0) {
-    const landed = f.lapse(pass.when) - pass.after - f.since[view]! + TURN - (LEADS[view - 1] ?? 0)
+    const { at, length } = f.turns[view - 1]!
+    const landed = f.lapse(pass.when) - pass.after - at + length
     const from = Math.max(u - 1, pass.u0 + pass.pace * landed)
     for (let v = from; v <= u; v += 0.01) {
       const [x, y, z] = f.P(...sub(pass.node, v))
@@ -151,12 +151,12 @@ export function buildCraft(sc: Scene, parent: Element): Craft {
  * the turns begin.
  */
 export function flyOrbit(orb: Orb, f: Frame): void {
-  const view = [1, 2, 3, 4].reduce((n, beat) => (f.since[beat]! > TURN / 2 ? beat : n), 0)
+  const view = f.turns.reduce((n, { at }, k) => (at > TURN / 2 ? k + 1 : n), 0)
   const spec = PASSES[view]!
   const pass: Pass = { ...through(spec.at), ...spec }
   const above = aloft(f, pass)
   const u = pass.u0 + pass.pace * (f.lapse(pass.when) - pass.after)
   const draw = prog(f.lapse('checked') + 0.2, 1.4, true)
-  ringOrbit(orb, above, u, draw, 1 - prog(f.since[1]!, 0.7))
+  ringOrbit(orb, above, u, draw, 1 - prog(f.turns[0]!.at + f.eve.orbit, 0.7))
   trailOrb(orb, f, view, pass, u, placeCraft(orb, f, pass, above, u, draw))
 }

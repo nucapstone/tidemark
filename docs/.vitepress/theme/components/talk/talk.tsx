@@ -11,7 +11,6 @@ import {
   audioElement,
   captionFoot,
   controlRow,
-  linkedFact,
   morePanel,
   stepBeat,
   stepSlide,
@@ -93,7 +92,12 @@ function useTranscriptFocus(
     open,
     visible => {
       if (!visible) {
-        root.value?.querySelector<HTMLButtonElement>('.tm-talk-bar-transcript')?.focus()
+        const trigger = root.value?.querySelector<HTMLButtonElement>('.tm-talk-bar-transcript')
+        // A closed More panel hides its button, which leaves More as the way back to it.
+        const back = trigger?.closest('[hidden]')
+          ? root.value?.querySelector<HTMLButtonElement>('.tm-talk-bar-more')
+          : trigger
+        back?.focus()
         return
       }
       const sheet = sheetRef.value
@@ -190,10 +194,7 @@ function instrument(
   return (
     <div class='tm-talk-instrument'>
       <div class='tm-talk-slide'>{stageFigure(frame, playback, zoomed)}</div>
-      <div class='tm-talk-words'>
-        {linkedFact(selected)}
-        {captionFoot(playback, selected)}
-      </div>
+      <div class='tm-talk-words'>{captionFoot(playback, selected)}</div>
       {controlRow(playback, <VoiceTracks playback={playback} scrubbing={scrubbing} />, tools, more)}
       <FactLeaders playback={playback} />
     </div>

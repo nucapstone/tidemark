@@ -7,6 +7,7 @@ import { BOARD_HEAD, BOX } from '../../stage/schemas.ts'
 import { coast } from './closing-coast.ts'
 import { RECORDING, SAID } from './closing-said.ts'
 import { site } from './closing-site.ts'
+import { quadOut } from './eased.ts'
 import * as move from './motion.ts'
 import { TARGETS } from './targets-data.ts'
 import * as time from './timeline.ts'
@@ -102,7 +103,7 @@ function result(sc: Scene) {
       move.rise(miss, run(now, SAID.datum + 0.1, 0.7), 8)
       move.rise(answer, run(now, SAID.gauges - 0.1, 0.7))
       move.rise(sub, run(now, SAID.satellite, 0.7), 12)
-      const exit = run(now, THIRD - 0.5, 0.4)
+      const exit = run(now, THIRD - 0.5, 0.4, quadOut)
       move.alpha(group, 1 - exit)
       move.place(group, 0, -12 * exit)
     }
@@ -131,8 +132,8 @@ export const CLOSING: Slide = {
   draw(sc) {
     const read = time.clock(RECORDING)
     const chart = sc.g()
-    const heading = sc.text(left, BOARD_HEAD.kicker, 'CLOSING', 'tk-label-ink')
-    const page = sc.text(right, BOARD_HEAD.kicker, '13', 'tk-label-ink tk-end')
+    const heading = sc.text(left, BOARD_HEAD.kicker, 'CLOSING', 'tk-label')
+    const page = sc.text(right, BOARD_HEAD.kicker, '13', 'tk-label tk-end')
     const tally = result(sc)
     const swell = coast(sc, chart, [heading, page, ...tally.labels])
     const close = thanks(sc)

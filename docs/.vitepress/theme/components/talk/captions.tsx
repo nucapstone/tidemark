@@ -1,4 +1,5 @@
-import { type PropType, type Ref, type VNode, defineComponent, shallowRef } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
+import { type PropType, type Ref, type VNode, defineComponent, shallowRef, watch } from 'vue'
 
 import type { FactChip, SemanticKind } from './cues.ts'
 import { SpeakerDot } from './icons.tsx'
@@ -180,6 +181,49 @@ function timedLine(
 }
 
 /**
+ * Scrolls a caption in its own box, leaving the page where it is, until the line
+ * holding the last word said is in view.
+ */
+function followWords(caption: HTMLElement): void {
+  const said = [...caption.querySelectorAll('.tm-talk-heard')].at(-1)
+  if (!said) {
+    caption.scrollTop = 0
+    return
+  }
+  const box  = caption.getBoundingClientRect()
+  const last = said.getBoundingClientRect()
+  if (last.bottom > box.bottom || last.bottom <= box.top) caption.scrollTop += last.bottom - box.bottom
+}
+
+/**
+ * Names the fact held on, with the button that lets it go, in a slot that keeps
+ * its height while no fact is held.
+ */
+function linkedSlot(selected: Ref<LinkedFact | undefined>): VNode {
+  const held = selected.value
+  return (
+    <div class={['tm-talk-linked', held && `tm-talk-fk-${held.fact.kind}`]} role='status'>
+      {held && [
+        <span class='tm-talk-linked-tag'>
+          <span aria-hidden='true' class='tm-talk-fdot' />
+          <span>LINKED · {held.fact.label}</span>
+        </span>,
+        <button
+          class='tm-talk-zbtn'
+          onClick={() => {
+            held.origin.focus()
+            selected.value = undefined
+          }}
+          type='button'
+        >
+          <span>CLEAR</span>
+        </button>
+      ]}
+    </div>
+  )
+}
+
+/**
  * Each timed line is a separate control, wrapping like ordinary prose. Keep
  * the selected fact local to this beat even when two facts share a color.
  */
@@ -198,7 +242,17 @@ export const BeatCaption = defineComponent({
   },
   setup(props) {
     const { selected } = props
-    const hovered = shallowRef<FactChip>()
+    const caption      = shallowRef<HTMLElement>()
+    const hovered      = shallowRef<FactChip>()
+    const follow       = (): void => {
+      if (caption.value) followWords(caption.value)
+    }
+    useResizeObserver(caption, follow)
+    watch(
+      () => props.beat.lines.reduce((heard, line) => heard + heardTo(line, props.time), 0),
+      follow,
+      { flush: 'post' }
+    )
     return (): VNode => {
       const links: Links = {
         active: selected.value?.fact ?? hovered.value,
@@ -222,7 +276,7 @@ export const BeatCaption = defineComponent({
               <span aria-hidden='true' class='tm-talk-voice-sep'>·</span>
               <span class='tm-talk-beatname'>{props.beat.name}</span>
             </div>
-            <p class='tm-talk-caption'>
+            <p class='tm-talk-caption' ref={caption}>
               {props.beat.lines.map(line => timedLine(line, links, props.spoken, props.onSeek, props.time))}
             </p>
           </div>
@@ -234,6 +288,7 @@ export const BeatCaption = defineComponent({
                 time: props.time
               })
             )}
+            {linkedSlot(selected)}
           </div>
         </div>
       )

@@ -4,6 +4,7 @@
  * on the stage, and the four steps the thread carries.
  */
 import * as gauges from '../../stage/gauges.ts'
+import anchors from './anchors.json' with { type: 'json' }
 import { SAID } from './next-said.ts'
 
 export const COVERED = gauges.ACTIVE.filter(g => g.passes > 0).toSorted((a, b) => a.longitude - b.longitude)
@@ -51,6 +52,11 @@ const MODULUS = 2_147_483_647
 let state = 31
 const random = (): number => (state = (state * 16_807) % MODULUS) / MODULUS
 export const HEIGHTS = COVERED.map(() => ({ own: 24 + random() * 40, survey: 14 + random() * 30 }))
+
+/**
+ * Whether `station` is one of the anchors, whose columns carry a plate.
+ */
+export const anchored = (station: string): boolean => Object.hasOwn(anchors, station)
 
 /**
  * A bar's outline from its foot `h` up, its top corners rounded by `r`.

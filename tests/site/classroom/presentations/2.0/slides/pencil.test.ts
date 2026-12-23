@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { flushPromises }                          from '@vue/test-utils'
 import { describe, expect, onTestFinished, vi } from 'vitest'
 
 import { RECORDING } from '../../../../../../docs/classroom/presentations/2.0/slides/feedback-said.ts'
@@ -34,15 +35,17 @@ function setIn(advance: number): void {
  */
 function drawnOnce(): { load: () => Promise<void>; scene: Scene } {
   const faces = Promise.withResolvers<void>()
-  Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: faces.promise } })
-  const host = document.body.appendChild(document.createElement('div'))
+  const fonts = { load: () => faces.promise, ready: Promise.resolve() }
+  Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
+  const host = document.createElement('div')
+  document.body.append(host)
   const scene = new Scene(host, FEEDBACK, { elapsed: (seconds, beat) => seconds - RECORDING.starts[beat]! })
   onTestFinished(() => scene.dispose())
   scene.go(scene.last, true, RECORDING.total * 1000)
   return {
     async load() {
       faces.resolve()
-      await faces.promise
+      await flushPromises()
     },
     scene
   }
@@ -77,6 +80,7 @@ describe('the pencil on a slide drawn by one frame', () => {
     await settled.load()
     setIn(FACE.fallback)
     const late = drawnOnce()
+    await flushPromises()
     expect(inked(late.scene)).toBe(true)
     setIn(FACE.loaded)
     await late.load()

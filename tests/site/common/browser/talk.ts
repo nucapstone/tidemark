@@ -38,8 +38,8 @@ export function stageRecording(): boolean {
 
 export const moment = async (page: Page) => heldIn(await page.evaluate(() => location.hash))
 
-export const chapterButton = (page: Page, width: number, slide: number) =>
-  page.locator(`${timelineScope(width)} button[aria-label^="Slide ${String(slide).padStart(2, '0')}:"]`)
+export const chapterButton = (page: Page, slide: number) =>
+  page.locator(`${TIMELINE} button[aria-label^="Slide ${String(slide).padStart(2, '0')}:"]`)
 
 /** Reads the recording's playhead and whether it plays. */
 export const playhead = (page: Page) =>
@@ -54,15 +54,15 @@ export async function loaded(page: Page): Promise<void> {
   await expect.poll(ready).toBeGreaterThan(0)
 }
 
-/** Returns the visible timeline container selector for `width`. */
-export const timelineScope = (width: number): string => (width >= 1280 ? '.tm-talk-vfield' : '.tm-talk-tfield')
+/** The three speakers’ tracks, which are the one timeline at every width. */
+export const TIMELINE = '.tm-talk-tfield'
 
-/** Picks a slide block from whichever timeline rail/tape is visible at the current width. */
-export async function chosen(page: Page, slide: number, width: number): Promise<void> {
+/** Picks a slide’s stretch of the timeline, which plays it. */
+export async function chosen(page: Page, slide: number): Promise<void> {
   await page.locator('audio').evaluate(player => {
     ;(player as HTMLAudioElement).muted = true
   })
-  await chapterButton(page, width, slide).click()
+  await chapterButton(page, slide).click()
   await expect.poll(async () => (await playhead(page)).paused).toBe(false)
 }
 
@@ -105,14 +105,14 @@ export async function seekKey(
   await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(expected, 2)
 }
 
-export async function keyboardChapter(page: Page, width: number, start: number): Promise<void> {
+export async function keyboardChapter(page: Page, start: number): Promise<void> {
   const audio = page.locator('audio')
   await audio.evaluate(player => {
     ;(player as HTMLAudioElement).muted = true
   })
-  await chapterButton(page, width, 1).focus()
+  await chapterButton(page, 1).focus()
   await page.press('Tab')
-  const second = chapterButton(page, width, 2)
+  const second = chapterButton(page, 2)
   await expect.poll(second.focused).toBe(true)
   await page.press('Enter')
   await expect.poll(async () => (await playhead(page)).paused).toBe(false)
@@ -127,8 +127,8 @@ export async function keyboardChapter(page: Page, width: number, start: number):
   await expect.poll(() => moment(page)).toBe(end)
 }
 
-export async function sliderKeys(page: Page, width: number): Promise<void> {
-  const slider = page.locator(`${timelineScope(width)} [role="slider"][aria-label="Seek recording"]`)
+export async function sliderKeys(page: Page): Promise<void> {
+  const slider = page.locator(`${TIMELINE} [role="slider"][aria-label="Seek recording"]`)
   await slider.focus()
   await seekKey(page, 'End', RECORDING.duration)
   await seekKey(page, 'Home', 0)
@@ -207,8 +207,8 @@ export async function tapeEdges(page: Page): Promise<void> {
 }
 
 /** Drag past the lane but halfway along the original time axis. */
-export async function dragOutside(page: Page, chapter: Locator, width: number) {
-  const field = page.locator(timelineScope(width))
+export async function dragOutside(page: Page, chapter: Locator) {
+  const field = page.locator(TIMELINE)
   // Let late web fonts settle before taking the same geometry snapshot as the player.
   await page.evaluate(async () => {
     await document.fonts.ready
@@ -216,24 +216,21 @@ export async function dragOutside(page: Page, chapter: Locator, width: number) {
   await field.scroll()
   const from = await chapter.center()
   const box = await field.boundingBox()
-  const x = width < 1280 ? box.x + box.width / 2 : box.x + box.width + 15
-  const y = width < 1280 ? box.y + box.height + 15 : box.y + box.height / 2
-  return page.drag(from, { x, y })
+  return page.drag(from, { x: box.x + box.width / 2, y: box.y + box.height + 15 })
 }
 
-/** Returns a slide's number button on whichever staff shows at `width`, which seeks without playing. */
-export function slideNumber(page: Page, width: number, slide: number): Locator {
-  const staff = width >= 1280 ? '.tm-talk-rail' : '.tm-talk-tape'
-  return page.locator(`${staff} button[aria-label^="Jump to slide ${String(slide).padStart(2, '0')}:"]`)
+/** Returns a slide’s number button under the timeline, which seeks without playing. */
+export function slideNumber(page: Page, slide: number): Locator {
+  return page.locator(`.tm-talk-index button[aria-label^="Jump to slide ${String(slide).padStart(2, '0')}:"]`)
 }
 
 /** Inspect the live third beat of the method slide in both page themes. */
 export async function datumChain(page: Page, width: number, check: typeof expect): Promise<void> {
-  await slideNumber(page, width, 7).click()
+  await slideNumber(page, 7).click()
   await check.poll(() => page.evaluate(() => document.querySelector('audio')!.seeking)).toBe(false)
   await page.press('Digit3')
-  await check.poll(page.locator('.tm-talk-counter').text).toBe('PLATE 07 / 13 · PART II · THE METHOD')
-  await check.poll(page.locator('.tm-talk-stage-head .tm-talk-mono').text).toBe('BEAT 03 / 05')
+  await check.poll(() => chapterButton(page, 7).attribute('aria-current')).toBe('true')
+  await check.poll(page.locator('.tm-talk-beatno').text).toBe('BEAT 03 / 05')
   await check
     .poll(() => page.locator('.tm-talk-fkey').evaluateAll(nodes => nodes.map(node => node.textContent)))
     .toEqual(['DATUM', 'CHAIN', 'VARIABLE'])
@@ -268,28 +265,17 @@ export async function datumChain(page: Page, width: number, check: typeof expect
   await page.press('Space')
   await check.poll(() => chain.attribute('aria-pressed')).toBe('true')
   check((await playhead(page)).paused).toBe(true)
-  await factLayout(page, chain, width, check)
+  await factLayout(page, width, check)
   const violations = await audit(page)
   check(violations.map(rule => rule.id)).toEqual([])
 }
 
-async function factLayout(page: Page, chain: Locator, width: number, check: typeof expect) {
+async function factLayout(page: Page, width: number, check: typeof expect) {
   const facts = await page.locator('.tm-talk-facts').boundingBox()
   const voice = await page.locator('.tm-talk-voice').boundingBox()
-  if (width < 768) check(voice.y + voice.height).toBeLessThanOrEqual(facts.y)
-  if (width >= 1280) check(facts.y + facts.height).toBeLessThanOrEqual(voice.y)
-  const leader = await chain.evaluate(button => {
-    const line = getComputedStyle(button, '::before')
-    return { content: line.content, style: line.borderLeftStyle, width: Number(line.borderLeftWidth.replace('px', '')) }
-  })
-  if (width >= 1280) {
-    check(leader.content).not.toBe('none')
-    check(leader.style).toBe('dotted')
-    check(leader.width).toBeGreaterThan(0)
-  } else {
-    check(leader.content).toBe('none')
-    check(leader.width).toBe(0)
-  }
+  // Between a tablet and a desk the two sit side by side, and elsewhere the cards stack under the words.
+  if (width >= 768 && width < 1280) check(voice.x + voice.width).toBeLessThanOrEqual(facts.x)
+  else check(voice.y + voice.height).toBeLessThanOrEqual(facts.y)
   check(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
 }
 

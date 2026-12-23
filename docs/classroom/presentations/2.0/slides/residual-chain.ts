@@ -10,7 +10,7 @@ import { clamp } from '@tidemark/kit/drawing'
 import type { Scene } from '../../beats/scene.ts'
 import { glide, LENS } from './residual-lens.ts'
 import { drawn, fx, popped, rise, scaled, show } from './motion.ts'
-import { CARD, HEAD, LEFT, pen, row } from './residual-ink.ts'
+import { CARD, HEAD, LEFT, fade, pen, row } from './residual-ink.ts'
 import { RECORDING, SAID } from './residual-said.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -55,6 +55,10 @@ function disc(y: number, wave = 0, rx: number = DISC.rx, ry: number = DISC.ry): 
 
 const STOPS = [SAID.ellipsoid, SAID.north, SAID.geoid, SAID.land, SAID.thats] as const
 const BEAT5 = RECORDING.starts[4]!
+/**
+ * When the ledger and the h begin to fade, as the tape starts for the record.
+ */
+const LEAVE = BEAT5 - 0.98
 const WATER = row(5)
 
 /**
@@ -128,7 +132,7 @@ function ledger(sc: Scene, tape: Element) {
  */
 function paintLedger(part: ReturnType<typeof ledger>, now: number): void {
   const away = gone(now)
-  show(part.stair, 1 - run(now, BEAT5 - 0.9, 0.45) - (now < STOPS[0] - 1.3 ? 1 : 0))
+  show(part.stair, 1 - run(now, LEAVE, 0.6) - (now < STOPS[0] - 1.3 ? 1 : 0))
   rise(part.title, run(now, STOPS[0] - 0.92, 0.5), 8)
   part.rows.forEach(({ group }, k) => {
     if (k < 5) {
@@ -137,7 +141,8 @@ function paintLedger(part: ReturnType<typeof ledger>, now: number): void {
       part.strokes[k]!.forEach((stroke, j) => drawn(stroke, run(now, STOPS[k]! - 0.3 + 0.12 * j, 0.65)))
       const sign = part.signs[k]
       if (sign) popped(sign, run(now, STOPS[k]! - 0.3, 0.5, EASE.spring), 0.4, SIGN, row(k))
-    } else rise(group, run(now, k === 5 ? SAID.gauges - 0.2 : SAID.residual - 0.1, 0.5), 10)
+    } else if (k === 5) fade(group, run(now, SAID.gauges - 0.2, 0.5), 10)
+    else rise(group, run(now, SAID.residual - 0.1, 0.5), 10)
   })
   part.rolls.setAttribute('transform', `translate(0 ${fx(-scrolled(now))})`)
   show(part.ghost, run(now, STOPS[1] - 0.25, 0.2))
@@ -235,7 +240,7 @@ function hop(now: number, from: readonly [number, number]): { seen: number; x: n
     }
   }
   y -= scrolled(now)
-  if (now > BEAT5 - 0.9) seen = 1 - clamp((now - (BEAT5 - 0.9)) / 0.4)
+  if (now > LEAVE) seen = 1 - clamp((now - LEAVE) / 0.43)
   return { a, seen, x, y }
 }
 

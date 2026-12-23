@@ -10,6 +10,7 @@ import { stroke } from './casebook-icons.ts'
 import { COL, ROWS, mix } from './tried-data.ts'
 import type { Row } from './tried-data.ts'
 import { SAID } from './tried-said.ts'
+import { glide } from './eased.ts'
 import { alpha, drawn, fx, keyed, place, popped } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -77,7 +78,7 @@ export function leveling(sc: Scene, parent: Element) {
   return {
     paint(now: number): void {
       alpha(group, run(now, SAID.jumps - 0.2, 0.4))
-      drawn(steps, run(now, SAID.jumps, 0.9))
+      drawn(steps, run(now, SAID.jumps, 0.9, glide))
       alpha(gap, run(now, SAID.worse - 0.2, 0.6))
     }
   }

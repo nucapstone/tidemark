@@ -10,7 +10,7 @@ import { clamp } from '@tidemark/kit/drawing'
 import type { Slide } from '../../beats/scene.ts'
 import { heading } from '../../stage/type.ts'
 import { fx } from './motion.ts'
-import { TAKE } from './readers-motion.ts'
+import { CUE, TAKE } from './readers-motion.ts'
 import * as rail from './readers-rail.ts'
 import * as record from './readers-record.ts'
 
@@ -28,9 +28,9 @@ export const READERS: Slide = {
     const world = sc.g()
     const opening = rail.opening(sc)
     // Each block is placed where the camera shows it as its word lands.
-    const forecast = rail.forecast(sc, world, record.camera(11.56) + 600)
+    const forecast = rail.forecast(sc, world, record.camera(CUE.sixteen) + 600)
     const buoys = record.buoys(sc, world, forecast.part.x)
-    const costs = rail.costs(sc, world, record.camera(19.3) + 700)
+    const costs = rail.costs(sc, world, record.camera(CUE.price) + 700)
     const traces = record.traces(sc, world)
     const storm = record.storm(sc, world)
     const closing = rail.closing(sc)

@@ -3,6 +3,7 @@
  * a beat as a tape that scrolls up, and the pen strokes they draw with.
  */
 import type { Scene } from '../../beats/scene.ts'
+import { alpha, fx }  from './motion.ts'
 
 /**
  * The card's box on the stage, its inner margins, the heading line each
@@ -13,6 +14,15 @@ export const HEAD = CARD.top + 48
 export const LEFT = CARD.left + 40
 export const RIGHT = CARD.right - 40
 export const row = (k: number): number => HEAD + 52 + 64 * k
+
+/**
+ * A part `p` of the way into place from `dy` below, its opacity following `p`
+ * over the whole arrival, where `rise` is opaque from halfway.
+ */
+export function fade(part: SVGElement, p: number, dy = 14): void {
+  alpha(part, p)
+  part.setAttribute('transform', `translate(0 ${fx(dy * (1 - p))})`)
+}
 
 /**
  * A pen stroke along `d` in the stroke class `cls`, its length set to one so

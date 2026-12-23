@@ -539,7 +539,7 @@
 .tm-talk .tm-talk-index-step {
   position             : absolute;
   top                  : 0;
-  left                 : calc(var(--tm-a) * 100%);
+  left                 : clamp(var(--tm-space-12), var(--tm-a) * 100%, 100% - var(--tm-space-12));
   transform            : translateX(-50%);
   display              : flex;
   justify-content      : center;
@@ -612,7 +612,7 @@
   justify-content : flex-end;
   align-items     : center;
   gap             : var(--tm-space-6);
-  margin-bottom   : var(--tm-space-6);
+  height          : var(--tm-space-26);
 }
 
 .tm-talk-linked-tag {
@@ -851,8 +851,33 @@
     align-items           : start;
   }
 
+  /* The words stand exactly as tall as the slide, and a longer caption scrolls in its own box. */
+  .tm-talk-words {
+    position   : relative;
+    align-self : stretch;
+  }
+
   .tm-talk-words .tm-talk-readout {
-    padding-top : 0;
+    position           : absolute;
+    inset              : 0;
+    grid-template-rows : minmax(0, auto) auto;
+    align-content      : start;
+    padding            : 0;
+  }
+
+  .tm-talk-words .tm-talk-voice {
+    display        : flex;
+    flex-direction : column;
+    min-height     : 0;
+  }
+
+  /* The side padding keeps a focused word's outline inside the box that scrolls. */
+  .vp-doc .tm-talk-words .tm-talk-caption {
+    min-height          : 0;
+    margin-inline-start : calc(-1 * var(--tm-space-4));
+    padding-inline      : var(--tm-space-4);
+    overflow-y          : auto;
+    overscroll-behavior : contain;
   }
 }
 
@@ -910,13 +935,44 @@
   display       : grid;
   justify-items : center;
   gap           : var(--tm-space-6);
-  min-width     : calc(var(--tm-beats) * var(--tm-space-26) + 2 * var(--tm-space-30));
+  min-width     : calc(var(--tm-beats) * (var(--tm-space-26) + var(--tm-space-2)) + 2 * var(--tm-space-28) + var(--tm-space-2));
+}
+
+/*
+ * Below 80rem the timeline takes a row of its own, under the play button, the
+ * time, and the tools. The time and the beat count share one line over the
+ * stepper, and the slide numbers' own box is the space under the timeline.
+ */
+@media (width < 80rem) {
+  .tm-talk-bar {
+    grid-template-columns : auto auto minmax(0, 1fr);
+    row-gap               : var(--tm-space-4);
+    padding-block         : var(--tm-space-8) var(--tm-space-0);
+  }
+
+  .tm-talk-clock {
+    grid-template-columns : auto auto;
+    justify-content       : center;
+    gap                   : var(--tm-space-0) var(--tm-space-16);
+  }
+
+  .tm-talk-foot-beats {
+    grid-column : 1 / -1;
+  }
+
+  .tm-talk-foot-actions {
+    justify-self : end;
+  }
+
+  .tm-talk-tracks {
+    grid-column : 1 / -1;
+    grid-row    : 2;
+  }
 }
 
 @media (width < 48rem) {
   .tm-talk-bar {
     grid-template-columns : auto minmax(0, 1fr) auto;
-    row-gap               : var(--tm-space-6);
     column-gap            : var(--tm-space-6);
   }
 
@@ -925,9 +981,7 @@
   }
 
   .tm-talk-tracks {
-    grid-column : 1 / -1;
-    grid-row    : 2;
-    column-gap  : var(--tm-space-10);
+    column-gap : var(--tm-space-10);
   }
 
   .tm-talk .tm-talk-index-minor {
@@ -943,6 +997,19 @@
 @media (width >= 80rem) {
   .tm-talk-tracks {
     --tm-row : var(--tm-space-36);
+  }
+}
+
+/* Under 90rem the tools stand two to a row, which leaves the timeline room for its slide numbers. */
+@media (80rem <= width < 90rem) {
+  .tm-talk-foot-actions {
+    display               : grid;
+    grid-template-columns : auto auto;
+    justify-items         : center;
+  }
+
+  .tm-talk-foot-actions .tm-talk-tools {
+    display : contents;
   }
 }
 
@@ -1272,6 +1339,38 @@
 .tm-talk-card[data-shut] .tm-talk-pop {
   visibility : hidden;
   opacity    : 0;
+}
+
+/*
+ * Beside the slide a fact's sentence opens above or below its card, whichever
+ * leaves it more of the words' column, and above where anchors are unsupported.
+ */
+@media (width >= 80rem) {
+  .tm-talk-words .tm-talk-pop {
+    top            : auto;
+    bottom         : 100%;
+    padding-top    : 0;
+    padding-bottom : var(--tm-space-6);
+  }
+
+  @supports (anchor-scope: all) {
+    .tm-talk-words .tm-talk-card {
+      position     : static;
+      anchor-scope : --tm-talk-said;
+    }
+
+    .tm-talk-words .tm-talk-fact {
+      anchor-name : --tm-talk-said;
+    }
+
+    .tm-talk-words .tm-talk-pop {
+      position-anchor        : --tm-talk-said;
+      bottom                 : anchor(top);
+      padding-block          : var(--tm-space-6);
+      position-try-order     : most-height;
+      position-try-fallbacks : flip-block;
+    }
+  }
 }
 
 .tm-talk-popsheet {

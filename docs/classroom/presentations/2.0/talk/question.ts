@@ -8,12 +8,11 @@ import { OPENING } from '../slides/opening.ts'
 import { OTHERS } from '../slides/others.ts'
 import { TAKE } from '../slides/readers-motion.ts'
 import { READERS } from '../slides/readers.ts'
-
-const GLOBE = { starts: [0, 3.66, 13.58, 23.14, 28.98], total: 34.62 }
+import { TAKE as STUDIES } from '../slides/studies.ts'
 
 export const QUESTION = [
   { recording: RECORDING, rest: 0.9, slide: OPENING, speaker: 'emma' },
   { recording: TAKE, slide: READERS, speaker: 'kaylee' },
   { recording: LEVEL, slide: MEASUREMENT, speaker: 'emma' },
-  { recording: GLOBE, slide: OTHERS, speaker: 'emma' }
+  { recording: STUDIES, slide: OTHERS, speaker: 'emma' }
 ] as const

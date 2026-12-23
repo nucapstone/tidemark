@@ -60,27 +60,6 @@ export function useLinkedFact(playback: Playback): Ref<LinkedFact | undefined> {
   return selected
 }
 
-/** Names the fact held on, over the words, with the button that lets it go. */
-export function linkedFact(selected: Ref<LinkedFact | undefined>): VNode | null {
-  const held = selected.value
-  if (!held) return null
-  const clear = (): void => {
-    held.origin.focus()
-    selected.value = undefined
-  }
-  return (
-    <div class={['tm-talk-linked', `tm-talk-fk-${held.fact.kind}`]} role='status'>
-      <span class='tm-talk-linked-tag'>
-        <span aria-hidden='true' class='tm-talk-fdot' />
-        <span>LINKED · {held.fact.label}</span>
-      </span>
-      <button class='tm-talk-zbtn' onClick={clear} type='button'>
-        <span>CLEAR</span>
-      </button>
-    </div>
-  )
-}
-
 /** The caption and its links belong to the current beat. */
 export function captionFoot(playback: Playback, selected: Ref<LinkedFact | undefined>): VNode {
   const shown = playback.shown.value

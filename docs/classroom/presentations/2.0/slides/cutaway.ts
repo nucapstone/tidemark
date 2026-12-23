@@ -25,6 +25,24 @@ export const G = {
 } as const
 
 /**
+ * The pier as the change into the recorded talk's slide leaves it: until
+ * `until` seconds into the first beat its water lies over everything drawn
+ * under it and stands `tide` seconds along, nothing pings in the window, and
+ * the gauge has no glint or light.
+ */
+export const HELD = { tide: 2.4, until: 2.56 } as const
+
+/**
+ * Whether the pier still stands as the change into the slide leaves it.
+ */
+export const held = (sc: Scene): boolean => cues.recorded(sc) && cues.since(sc, 0) < HELD.until
+
+/**
+ * The seconds the pier's water has run.
+ */
+export const tideTime = (sc: Scene): number => (held(sc) ? HELD.tide : cues.running(sc))
+
+/**
  * The water's surface at `x`, its level moved by the tide and its crests by
  * the phase `phase`.
  */
@@ -83,22 +101,15 @@ function timber(sc: Scene): void {
     sc.el('path', { class: 'tk-growth', d: `${weed}V${foot}Z` }, wood)
     sc.el('path', { class: 'tk-spots', d: spots }, wood)
   }
-  cues.fade(sc, 0, 0.9, wood, cues.tween(1.4))
 }
 
 /**
- * The datum's dash-dot line, drawn along its length by a clip that widens,
- * since drawing it by its own dashes would leave it solid, with its name and
- * the swell it gives as the name is said.
+ * The datum's dash-dot line, with its name and the swell it gives as the name
+ * is said.
  */
 function datumLine(sc: Scene): void {
   const { datum } = G
-  const id = sc.id('datum')
-  const reveal = sc.el('rect', { height: 20, width: 0, x: 0, y: datum - 10 }, sc.el('clipPath', { id }, sc.defs))
-  const line = cues.centered(
-    sc.el('path', { class: 'tk-line tk-line-datum', 'clip-path': `url(#${id})`, d: `M0 ${datum}H1600` })
-  )
-  cues.cue(sc, 0, 0.24, cues.tween(1.6), q => reveal.setAttribute('width', (1600 * q).toFixed(1)))
+  const line = cues.centered(sc.el('path', { class: 'tk-line tk-line-datum', d: `M0 ${datum}H1600` }))
   cues.cue(sc, 1, 3.6, cues.hop(0.7), q => {
     line.style.transform = `scale(${(1 + 0.02 * q).toFixed(4)})`
   })
@@ -106,26 +117,24 @@ function datumLine(sc: Scene): void {
 
 /**
  * The pier in wood, the water over it, and the seabed, datum, and drawn lines
- * of its construction, each drawn along its length on the first beat.
+ * of its construction, all standing whole from the first beat.
  */
 export function pier(sc: Scene): { surf: SVGPathElement; water: SVGPathElement } {
   const { bed, datum, deck, deckY, piles, sensor, surf } = G
-  const line = (d: string, cls: string, delay: number, length = 1.3): void =>
-    cues.draw(sc, 0, delay, sc.el('path', { class: `tk-line ${cls}`, d }), length)
+  const line = (d: string, cls: string): SVGPathElement => sc.el('path', { class: `tk-line ${cls}`, d })
   timber(sc)
   const water = sc.el('path', { class: 'tk-water' })
-  cues.fade(sc, 0, 0.5, water, cues.tween(1.2))
   let hatch = ''
   for (let x = 16; x <= 1616; x += 22) hatch += `M${x} ${bed}l-16 22`
-  line(`M0 ${bed}H1600`, 'tk-line-bed', 0, 1.6)
-  line(hatch, 'tk-line-hatch', 0.12, 1.6)
+  const seabed = line(`M0 ${bed}H1600`, 'tk-line-bed')
+  line(hatch, 'tk-line-hatch')
   datumLine(sc)
   cues.rise(sc, 1, 3, sc.text(96, datum - 16, 'NAVD 88', 'tk-label-ink tk-label-wide tk-halo'))
-  line(`M${deck[0]} ${deckY}H${deck[1]}V${deckY + 22}H${deck[0]}Z`, 'tk-line-wood tk-line-deck', 0.3)
-  piles.forEach((x, index) => {
+  line(`M${deck[0]} ${deckY}H${deck[1]}V${deckY + 22}H${deck[0]}Z`, 'tk-line-wood tk-line-deck')
+  for (const x of piles) {
     const sides = `M${x} ${deckY + 22}V${bed + 16}M${x + 16} ${deckY + 22}V${bed + 16}`
-    line(sides, 'tk-line-wood tk-line-pile', 0.44 + 0.14 * index)
-  })
+    line(sides, 'tk-line-wood tk-line-pile')
+  }
   const braceTop = deckY + 40
   const braceEnd = Math.min(surf - 40, deckY + 200)
   let braces = ''
@@ -134,11 +143,18 @@ export function pier(sc: Scene): { surf: SVGPathElement; water: SVGPathElement }
     const b = piles[i + 1]!
     braces += `M${a} ${braceTop}L${b} ${braceEnd}M${b} ${braceTop}L${a} ${braceEnd}`
   }
-  line(braces, 'tk-line-wood tk-line-brace', 0.86)
+  line(braces, 'tk-line-wood tk-line-brace')
   const armY = deckY + 11
-  line(`M${deck[1]} ${armY}H${sensor.x + 18}M${sensor.x} ${armY}V${sensor.y - 26}`, '', 1)
+  const arm = line(`M${deck[1]} ${armY}H${sensor.x + 18}M${sensor.x} ${armY}V${sensor.y - 26}`, '')
   const crestLine = sc.el('path', { class: 'tk-line tk-line-surface' })
-  cues.fade(sc, 0, 0.5, crestLine, cues.tween(1.2))
+  sc.tick(s => {
+    if (held(s)) {
+      if (sc.svg.lastChild !== crestLine) sc.svg.append(water, crestLine)
+    } else if (water.nextSibling !== seabed) {
+      seabed.before(water)
+      arm.after(crestLine)
+    }
+  })
   return { surf: crestLine, water }
 }
 
@@ -151,11 +167,15 @@ export function gauge(sc: Scene): SVGCircleElement {
   const group = sc.g()
   sc.el('rect', { class: 'tk-ink-fill', height: 12, rx: 2.5, width: 14, x: x - 7, y: G.deckY + 5 }, group)
   sc.el('rect', { class: 'tk-gauge', height: 19, rx: 6, width: 34, x: x - 17, y: y - 31 }, group)
-  sc.el('path', { class: 'tk-glint', d: `M${x - 11} ${y - 26.5}H${x + 3}` }, group)
+  const glint = sc.el('path', { class: 'tk-glint', d: `M${x - 11} ${y - 26.5}H${x + 3}` }, group)
   const light = sc.el('circle', { class: 'tk-light', cx: x + 9.5, cy: y - 22, r: 2.6 }, group)
   const horn = `M${x - 7} ${y - 12}H${x + 7}L${x + 13} ${y - 1}Q${x} ${y + 2.5} ${x - 13} ${y - 1}Z`
   sc.el('path', { class: 'tk-gauge', d: horn }, group)
   sc.el('ellipse', { class: 'tk-mouth', cx: x, cy: y - 1, rx: 12, ry: 2.4 }, group)
-  cues.pop(sc, 0, 1.92, group)
+  sc.tick(s => {
+    const visibility = held(s) ? 'hidden' : ''
+    glint.style.visibility = visibility
+    light.style.visibility = visibility
+  })
   return light
 }

@@ -6,8 +6,8 @@ import { lerp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import { BOX } from '../../stage/schemas.ts'
-import anchors from './anchors.json' with { type: 'json' }
 import { stroke } from './casebook-icons.ts'
+import { glide, quadInOut } from './eased.ts'
 import * as move from './motion.ts'
 import * as bars from './next-bars.ts'
 import * as data from './next-data.ts'
@@ -50,7 +50,7 @@ function columns(sc: Scene) {
     const cx = ROW.start + i * data.STEP
     const h = data.HEIGHTS[i]!
     const bar = bars.column(sc, sc.svg, cx, BASE, ROW.width, h.own, h.survey)
-    const cap = Object.hasOwn(anchors, g.station)
+    const cap = data.anchored(g.station)
       ? sc.el('rect', {
           fill: 'var(--tk-celadon)',
           height: 8,
@@ -97,8 +97,8 @@ function gauges(sc: Scene) {
   return {
     row,
     paint(now: number): void {
-      move.drawn(base, run(now, SAID.any - 0.2, 1))
-      move.drawn(box, run(now, SAID.any + 0.5, 0.7))
+      move.drawn(base, run(now, SAID.any - 0.2, 1, glide))
+      move.drawn(box, run(now, SAID.any + 0.5, 0.7, glide))
       const fade = run(now, SECOND, 0.3)
       move.alpha(box, now < SAID.any + 0.5 ? 0 : 1 - fade)
       move.rise(label, run(now, SAID.any + 0.7, 0.7) + fade, 10)
@@ -136,7 +136,7 @@ function rail(sc: Scene, most: number) {
     const dot = sc.el('circle', { cx, cy: RAIL, fill: DOT, r: 11 }, group)
     const style = pass === null ? 'fill:var(--tm-link)' : ''
     const label = sc.text(cx, RAIL - 36, String(pass ?? 'NEW'), 'tk-label tk-mid', { style })
-    const start = pass === null ? SAID.add : SAID.pass - 0.2 + i * 0.07
+    const start = pass === null ? SAID.add + 0.14 : SAID.pass - 0.2 + i * 0.07
     return (now: number): void => {
       const pulse =
         pass === null
@@ -145,12 +145,12 @@ function rail(sc: Scene, most: number) {
             0.25 * bars.pulse(now, SAID.add + 0.3 + i * 0.05, 0.65) +
             (pass === most ? 0.4 * bars.pulse(now, SAID.crosses - 0.2, 0.7) : 0)
       move.popped(group, run(now, start, 0.7, EASE.spring) + pulse / 0.7, 0.3, cx, RAIL)
-      move.rise(label, run(now, pass === null ? SAID.add + 0.2 : SAID.pass + i * 0.05, 0.7), 8)
+      move.rise(label, run(now, pass === null ? SAID.add + 0.35 : SAID.pass + i * 0.05, 0.7), 8)
       dot.setAttribute('r', move.fx(11 + 1.4 * Math.sin(heard(now) * 1.8 + i * 0.7)))
     }
   })
   return (now: number): void => {
-    move.drawn(line, run(now, SAID.pass - 0.4, 1))
+    move.drawn(line, run(now, SAID.pass - 0.4, 1, glide))
     move.rise(name, run(now, SAID.pass - 0.2, 0.7), 8)
     for (const paint of hubs) paint(now)
   }
@@ -225,11 +225,11 @@ export function network(sc: Scene) {
       move.alpha(frame, run(now, SAID.leave, 0.3) - run(now, SAID.leave + picks.length * each, 0.26))
       if (now >= at) move.alpha(pick.group, 1 - 0.75 * bars.pulse(now, at, each))
       paths.forEach(({ glow, hold, i, line, seen }, j) => {
-        move.drawn(line, run(now, SAID.pass + 0.3 + j * 0.014, 0.8))
+        move.drawn(line, run(now, SAID.pass + 0.3 + j * 0.014, 0.8, glide))
         if (now < SAID.leave) {
-          data.span(glow, run(now, SAID.which + 0.3, 0.7, EASE.in), run(now, seen, 0.9, EASE.inOut))
+          data.span(glow, run(now, SAID.which + 0.3, 0.7, EASE.in), run(now, seen, 0.9, quadInOut))
         } else {
-          const to = run(now, hold + i * 0.04, each * 0.5, EASE.inOut)
+          const to = run(now, hold + i * 0.04, each * 0.5, quadInOut)
           data.span(glow, run(now, hold + each * 0.5 + 0.08, each * 0.3, EASE.in), to)
         }
       })

@@ -14,6 +14,11 @@ export { Written } from './pencil-hand.ts'
  * The pencil's body in wood and its graphite point, drawn from the tip.
  */
 const BODY = 'M1 -9L6 -12L25 -41L18 -45Z'
+/**
+ * The hand's face, asked for by name since no page text waits on it until the
+ * first words are set.
+ */
+const HAND  = '1em Kalam'
 const POINT = 'M0 0L1 -9L6 -12Z'
 
 /**
@@ -31,7 +36,7 @@ export class Pencil {
     this.#nib = sc.g({ opacity: 0 })
     sc.el('path', { class: 'tk-pencil-wood', d: BODY }, this.#nib)
     sc.el('path', { class: 'tk-pencil-point', d: POINT }, this.#nib)
-    void document.fonts?.ready.then(() => this.refit())
+    void Promise.all([document.fonts?.load?.(HAND), document.fonts?.ready]).then(() => this.refit())
   }
 
   /**

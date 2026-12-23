@@ -7,6 +7,7 @@ import type { Scene } from '../../beats/scene.ts'
 import { stroke } from './casebook-icons.ts'
 import { COL, ROWS, mix } from './tried-data.ts'
 import { SAID } from './tried-said.ts'
+import { glide } from './eased.ts'
 import { alpha, drawn, popped } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -50,7 +51,7 @@ export function tide(sc: Scene, parent: Element) {
         .join('L')
       alpha(group, run(now, SAID.fixed, 0.5))
       gauge.setAttribute('d', water)
-      drawn(gauge, run(now, SAID.fixed, 1.2))
+      drawn(gauge, run(now, SAID.fixed, 1.2, glide))
       model.setAttribute('d', wave(HELD, 30, 1.5, slide + drift))
       alpha(model, run(now, SAID.fixed + 0.7, 0.6))
       misfit.setAttribute('d', `${water}L${back}Z`)
@@ -84,9 +85,9 @@ export function waves(sc: Scene, parent: Element) {
       const drift = Math.max(0, now - six - 2.3) * 0.03
       const grow = 1 + 0.9 * run(now, six + 0.7, 1.5, EASE.spring)
       alpha(group, run(now, SAID.blewitt, 0.4))
-      drawn(zero, run(now, SAID.blewitt, 0.6))
+      drawn(zero, run(now, SAID.blewitt, 0.6, glide))
       swing.setAttribute('d', wave(FAIL, 14, 1.5, drift))
-      drawn(swing, run(now, SAID.rise, 0.9))
+      drawn(swing, run(now, SAID.rise, 0.9, glide))
       fix.setAttribute('d', wave(FAIL, -12.6, 1.5, drift))
       alpha(fix, run(now, six, 0.6))
       const err = wave(FAIL, 14 * grow, 1.5, drift)

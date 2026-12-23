@@ -8,10 +8,9 @@ import { type Box, clamp, lerp, polygon } from '@tidemark/kit/drawing'
 import type { Scene } from '../../beats/scene.ts'
 import { ACTIVE, type Gauge, IN_GAP } from '../../stage/gauges.ts'
 import * as site from '../../stage/site.ts'
-import { bearing } from '../../stage/svg.ts'
 import { SAID } from './data-said.ts'
 import { TILT, tilter } from './data-tilt.ts'
-import { veilOf } from './data-veil.ts'
+import { carriedWest, veilOf } from './data-veil.ts'
 import { fx, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -28,6 +27,12 @@ const PANEL: Box = [500, 160, 1100, 740]
 const TIPPED: Box = [300, 0, 1500, 900]
 const DRAWN: Box = [300, -300, 1500, 1300]
 const ASHORE = 816.8 // the stage height the land and its veil end at
+/**
+ * The craft's flight: the seconds it runs behind its swath, the share of its
+ * track it eases over at the end, and the swaths' worth of time after which it
+ * is hidden where no later pass has taken it.
+ */
+const CRAFT = { ease: 1 / 3, hold: 2, lag: 0.015 } as const
 const CYCLE = { passes: 584, swath: 0.3 } as const
 /**
  * The sweep the gauges' dots light on: how long before the swaths it opens, the
@@ -113,20 +118,23 @@ function capsuleOf(sc: Scene, kennebec: readonly Mark[], parent: Element): SVGRe
 }
 
 /**
- * The craft flying the pass in the air, placed along that pass's track at `now`
- * and hidden while none is (`flying` below zero).
+ * The craft flying the latest pass to have started, placed along that pass's
+ * track at `now` with its boom level.
  */
 function craftOf(sc: Scene, ch: site.Plated, passes: ReturnType<typeof passesOf>) {
-  const craft = site.craft(ch.top, 0.5)
+  const craft = site.craft(ch.top, 0.62)
   const tracks = passes.map(pass => site.endsOf(ch, pass.number))
-  return (flying: number, now: number): void => {
-    craft.setAttribute('opacity', flying < 0 ? '0' : '1')
-    if (flying < 0) return
+  return (now: number): void => {
+    const at = now - CRAFT.lag
+    const flying = passes.findLastIndex(pass => pass.start < at)
+    const flown = flying < 0 ? CRAFT.hold : (at - passes[flying]!.start) / CYCLE.swath
+    craft.setAttribute('opacity', flown < CRAFT.hold ? '1' : '0')
+    if (flown >= CRAFT.hold) return
     const [[ax, ay], [cx, cy]] = tracks[flying]!
-    const share = run(now, passes[flying]!.start, CYCLE.swath, EASE.line)
+    const share = craftShare(CRAFT.ease, flown)
     craft.setAttribute(
       'transform',
-      `translate(${fx(BOX[0] + ax + (cx - ax) * share)} ${fx(BOX[1] + ay + (cy - ay) * share)}) rotate(${fx(bearing(cx - ax, cy - ay))})`
+      `translate(${fx(BOX[0] + ax + (cx - ax) * share)} ${fx(BOX[1] + ay + (cy - ay) * share)})`
     )
   }
 }
@@ -181,7 +189,8 @@ function masked(
 
 /**
  * Fades the map in from the column and the title and the coast out to the
- * north, and ends the land at `ASHORE`.
+ * north, ends the land at `ASHORE`, and carries it west of where its data ends,
+ * which the tipped map would otherwise show.
  */
 function fade(sc: Scene, ch: site.Plated, land: Element): void {
   const [x, y] = PANEL
@@ -200,6 +209,7 @@ function fade(sc: Scene, ch: site.Plated, land: Element): void {
     `<clipPath id="${id}"><rect x="${fx(local[0])}" y="${fx(local[1])}" width="${local[2]}" height="${fx(ASHORE - DRAWN[1])}"/></clipPath>`
   )
   land.setAttribute('clip-path', `url(#${id})`)
+  land.setAttribute('d', carriedWest(ch.fit.shore, TIPPED[0] - BOX[0]))
 }
 
 /**
@@ -282,6 +292,16 @@ function growth(ch: site.Plated, id: string, number: number): (share: number) =>
 }
 
 /**
+ * The share of its track the craft has covered `flown` swaths' worth of time
+ * into a pass: `flown` itself until `ease` of the track is left, then closing on
+ * the end without reaching it.
+ */
+export function craftShare(ease: number, flown: number): number {
+  const from = 1 - ease
+  return flown < from ? flown : 1 - ease * Math.exp((from - flown) / ease)
+}
+
+/**
  * The map's passes and gauges, and its painter at `now`, with the passes
  * landing from `from` to `to`.
  */
@@ -313,13 +333,11 @@ export function map(sc: Scene, from: number, to: number) {
       veil()
       const level = run(now, to + TILT.hold, TILT.level, EASE.inOut)
       tilt(now > from - 1.5 ? TILT.angle * (1 - level) : 0)
-      let flying = -1
-      passes.forEach((pass, index) => {
+      for (const pass of passes) {
         const share = run(now, pass.start, CYCLE.swath, EASE.line)
         pass.group.setAttribute('opacity', share > 0 ? '1' : '0')
         pass.grow(share)
-        if (share > 0 && share < 1) flying = index
-      })
+      }
       marks.forEach((mark, index) => {
         pop(mark.node, mark.x, mark.y, run(now, mark.at, 0.5, EASE.spring))
         const r = radius(mark.gauge.numbers.length) + 4
@@ -328,7 +346,7 @@ export function map(sc: Scene, from: number, to: number) {
       })
       show(shade, run(now, to + TILT.hold + 0.1, 0.9))
       show(capsule, run(now, SAID.gap - 0.2, 0.6))
-      craft(flying, now)
+      craft(now)
     }
   }
 }
