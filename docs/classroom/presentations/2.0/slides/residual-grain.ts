@@ -36,10 +36,10 @@ const SEED = Math.floor(seeded(7)() * 1000)
 const STILL: Still = {}
 
 /**
- * The strips the raster is drawn in, each on a load of its own so a frame can
- * paint between two.
+ * The units one tile of the raster covers, few enough that a machine four times
+ * slower than a desktop draws one well inside a frame.
  */
-const STRIPS = 9
+const TILE = { tall: 100, wide: 200 } as const
 
 /**
  * The units after which the drift starts over, which the raster holds off the
@@ -53,36 +53,34 @@ const WRAP = 400
 const WIDE = schemas.W + WRAP
 
 /**
- * An SVG of the noise from `top`, `tall` units down, its filter spanning the
- * whole raster so every strip reads one field.
+ * Draws the tiles from the `k`th on through `pen`, one to each idle stretch.
  */
-function strip(tall: number, top: number): string {
-  const whole = `width="${WIDE}" height="${schemas.H}"`
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDE * RATIO}" height="${tall * RATIO}" viewBox="0 ${top} ${WIDE} ${tall}">` +
-    `<filter id="g" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" ${whole} color-interpolation-filters="sRGB">` +
-    `<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="${SEED}" stitchTiles="stitch" result="noise"/>` +
-    '<feColorMatrix in="noise" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 -0.55" result="alpha"/>' +
-    '<feFlood flood-color="white" result="ink"/><feComposite in="ink" in2="alpha" operator="in"/></filter>' +
-    `<rect ${whole} filter="url(#g)"/></svg>`
-  )
-}
-
-/**
- * Draws the strips from the `k`th down onto `canvas`, each once the one above
- * it is down.
- */
-async function drawn(canvas: HTMLCanvasElement, k: number): Promise<void> {
-  if (k === STRIPS) return
-  const tall = schemas.H / STRIPS
+async function drawn(pen: CanvasRenderingContext2D | null, k: number): Promise<void> {
+  const across = WIDE / TILE.wide
+  if (k === (across * schemas.H) / TILE.tall) return
+  const left = (k % across) * TILE.wide
+  const top = Math.floor(k / across) * TILE.tall
   const image = new Image()
   await new Promise(done => {
     image.addEventListener('load', done, { once: true })
-    image.src = `data:image/svg+xml,${encodeURIComponent(strip(tall, k * tall))}`
+    image.src = `data:image/svg+xml,${encodeURIComponent(tile(left, top))}`
   })
-  canvas.getContext('2d')?.drawImage(image, 0, k * tall * RATIO)
-  await drawn(canvas, k + 1)
+  await idle()
+  pen?.drawImage(image, left * RATIO, top * RATIO)
+  // A canvas puts its draws off until it is read, so this read draws the tile in this turn.
+  pen?.getImageData(0, 0, 1, 1)
+  await drawn(pen, k + 1)
 }
+
+/**
+ * Resolves in the page's next idle stretch, or in a turn of its own where the
+ * browser reports none.
+ */
+const idle = (): Promise<unknown> =>
+  new Promise(done => {
+    if ('requestIdleCallback' in globalThis) requestIdleCallback(done, { timeout: 500 })
+    else setTimeout(done)
+  })
 
 /**
  * Masks `specks` with the raster at `address` and lays them in `wash`, so
@@ -102,12 +100,28 @@ async function raster(): Promise<string> {
     height: schemas.H * RATIO,
     width: WIDE * RATIO
   })
-  await drawn(canvas, 0)
+  await drawn(canvas.getContext('2d', { willReadFrequently: true }), 0)
   return new Promise(done => {
     canvas.toBlob(blob => {
       if (blob) done(URL.createObjectURL(blob))
     })
   })
+}
+
+/**
+ * An SVG of the noise in the tile whose corner is at `left` and `top`, its
+ * filter spanning the whole raster so every tile reads one field.
+ */
+function tile(left: number, top: number): string {
+  const whole = `width="${WIDE}" height="${schemas.H}"`
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE.wide * RATIO}" height="${TILE.tall * RATIO}" viewBox="${left} ${top} ${TILE.wide} ${TILE.tall}">` +
+    `<filter id="g" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" ${whole} color-interpolation-filters="sRGB">` +
+    `<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="${SEED}" stitchTiles="stitch" result="noise"/>` +
+    '<feColorMatrix in="noise" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 -0.55" result="alpha"/>' +
+    '<feFlood flood-color="white" result="ink"/><feComposite in="ink" in2="alpha" operator="in"/></filter>' +
+    `<rect ${whole} filter="url(#g)"/></svg>`
+  )
 }
 
 /**
@@ -123,9 +137,17 @@ export function grain(sc: Scene, still: Still = STILL): (now: number) => void {
   const specks = document.createElement('div')
   specks.style.cssText = `position:absolute;top:0;bottom:0;left:${(-100 * WRAP) / schemas.W}%;width:${(100 * WIDE) / schemas.W}%;background:var(--tm-ink);mask-size:100% 100%;will-change:transform`
   sc.svg.before(wash)
-  void masked((still.address ??= raster()), specks, wash)
+  void masked(rasterAhead(still), specks, wash)
   return now => {
     const drifted = (DRIFT * Math.max(0, now - SAID.each)) % WRAP
     specks.style.transform = `translateX(${((100 * drifted) / WIDE).toFixed(3)}%)`
   }
+}
+
+/**
+ * The raster's address, drawing it from the first call on, so a player can have
+ * it ready before the slide first shows.
+ */
+export function rasterAhead(still: Still = STILL): Promise<string> {
+  return (still.address ??= raster())
 }

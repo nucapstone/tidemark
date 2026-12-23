@@ -22,13 +22,15 @@ interface Framing {
 /**
  * A slide as the talk plays it: its name, which a reader hears in place of the
  * drawing, the beats a speaker steps through, the classes its drawing carries,
- * and the drawing itself.
+ * and the drawing itself. A player calls `ahead` before the slide first shows,
+ * for what takes too long to draw as it opens.
  */
 export interface Slide {
   beats: readonly string[]
   cls: string
   draw: (sc: Scene) => void
   name: string
+  ahead?: () => unknown
   head?: schemas.Head
 }
 

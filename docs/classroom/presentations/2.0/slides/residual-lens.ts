@@ -122,9 +122,10 @@ export function onLens(place: Located): Point {
 }
 
 /**
- * The coast plate with Bar Harbor at the lens's center, clipped to the lens once
- * the outside closes, the tilt group that lays the whole lens flat, and around
- * it the `data-map` group the transition into the slide moves as its camera.
+ * The coast plate with Bar Harbor at the lens's center, drawn twice: `around`,
+ * the map that fades beyond the lens, and `core`, its copy clipped to the lens.
+ * Both lie in the tilt group that lays the whole lens flat, and that in the
+ * `data-map` group the transition into the slide moves as its camera.
  */
 function plate(sc: Scene) {
   const ch = site.recorded.plate(sc, FRAME, 26, undefined, { land: 'tk-rs-shore', bare: true })
@@ -137,13 +138,27 @@ function plate(sc: Scene) {
   const map = sc.g({ 'data-map': '' })
   sc.svg.insertBefore(map, sc.svg.firstChild)
   const tilt = sc.g({}, map)
-  const clipId = sc.id('lens')
-  sc.el('circle', { cx: LENS.cx, cy: LENS.cy, r: LENS.r }, sc.el('clipPath', { id: clipId }, sc.defs))
-  const clipped = sc.g({}, tilt)
-  clipped.append(ch.group)
+  const lensId = sc.id('lens')
+  sc.el('circle', { cx: LENS.cx, cy: LENS.cy, r: LENS.r }, sc.el('clipPath', { id: lensId }, sc.defs))
+  const holeId = sc.id('beyond')
   const hole = `M0 0H1600V900H0Z M${LENS.cx - LENS.r + 1} ${LENS.cy}a${LENS.r - 1} ${LENS.r - 1} 0 1 0 ${2 * LENS.r - 2} 0a${LENS.r - 1} ${LENS.r - 1} 0 1 0 ${2 - 2 * LENS.r} 0Z`
-  const cover = sc.el('path', { class: 'tk-rs-cover', d: hole, 'fill-rule': 'evenodd', opacity: 0 }, clipped)
-  return { clipId, clipped, cover, tilt }
+  sc.el('path', { 'clip-rule': 'evenodd', d: hole }, sc.el('clipPath', { id: holeId }, sc.defs))
+  const around = sc.g({}, tilt)
+  around.append(ch.group)
+  const core = sc.g({ 'clip-path': `url(#${lensId})` }, tilt)
+  core.append(ch.world.cloneNode(true))
+  return { around, core, holeId, tilt }
+}
+
+/**
+ * Leaves the map `outside` of its strength beyond the lens. The map itself
+ * fades, with no cover over it, so the ground under the slide shows through.
+ */
+function close({ around, core, holeId }: ReturnType<typeof plate>, outside: number): void {
+  core.setAttribute('display', outside < 1 ? 'inline' : 'none')
+  around.setAttribute('display', outside > 0 ? 'inline' : 'none')
+  around.setAttribute('opacity', outside.toFixed(2))
+  around.setAttribute('clip-path', outside < 1 ? `url(#${holeId})` : 'none')
 }
 
 /**
@@ -220,9 +235,7 @@ export function lens(sc: Scene) {
       rise(field.km, run(now, SAID.five - 0.2, 0.5), 8)
       fade(field.name, run(now, NAMED, 0.47), 8)
       paintKey(key, now, [far, by, kept * (1 - 0.7 * flat)])
-      const outside = 1 - clamp(run(now, CLOSE.from, CLOSE.length, glide))
-      base.cover.setAttribute('opacity', (1 - outside).toFixed(2))
-      base.clipped.setAttribute('clip-path', outside <= 0 ? `url(#${base.clipId})` : 'none')
+      close(base, 1 - clamp(run(now, CLOSE.from, CLOSE.length, glide)))
       base.tilt.setAttribute(
         'transform',
         flat > 0

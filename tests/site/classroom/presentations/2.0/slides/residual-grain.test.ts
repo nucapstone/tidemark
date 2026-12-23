@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, onTestFinished } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { grain } from '../../../../../../docs/classroom/presentations/2.0/slides/residual-grain.ts'
+import {
+  type Still,
+  grain,
+  rasterAhead
+} from '../../../../../../docs/classroom/presentations/2.0/slides/residual-grain.ts'
 import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
 
 /**
@@ -26,7 +30,42 @@ async function laid(): Promise<{ host: HTMLElement; paint: (now: number) => void
   return { host, paint: paints[0]! }
 }
 
+/**
+ * Stands in for the browser's idle stretches, image loads, and canvas, noting
+ * the order of each stretch and each tile drawn.
+ */
+function drawingByHand(): { log: string[] } {
+  const log: string[] = []
+  vi.stubGlobal('requestIdleCallback', (done: () => void) => {
+    log.push('idle')
+    queueMicrotask(done)
+  })
+  vi.stubGlobal(
+    'Image',
+    class {
+      addEventListener(_: string, done: () => void) {
+        queueMicrotask(done)
+      }
+    }
+  )
+  const pen = {
+    drawImage: (_: unknown, x: number, y: number) => log.push(`${x},${y}`),
+    getImageData: () => null
+  }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as never)
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(done => done(new Blob()))
+  return { log }
+}
+
 describe('the grain over slide 7', () => {
+  it('is drawn whole ahead of the slide, one tile to each idle stretch', async () => {
+    const { log } = drawingByHand()
+    const still: Still = {}
+    await rasterAhead(still)
+    const corners = Array.from({ length: 90 }, (_, k) => `${(k % 10) * 250},${Math.floor(k / 10) * 125}`)
+    expect(log).toStrictEqual(corners.flatMap(corner => ['idle', corner]))
+  })
+
   it('lies beneath the drawing', async () => {
     const { host } = await laid()
     expect([...host.children].map(part => part.getAttribute('class'))).toStrictEqual([

@@ -66,8 +66,6 @@
     opacity : var(--o2, 1);
   }
 
-  & .tk-rs-cover { fill: var(--tm-page); }
-
   & .tk-rs-rim {
     fill             : none;
     stroke           : var(--tm-quiet);

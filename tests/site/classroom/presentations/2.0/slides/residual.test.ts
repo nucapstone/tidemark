@@ -60,6 +60,19 @@ function named(at: number): number {
 const lifted = (part: Element): number => -Number(/ (-?[\d.]+)\)/u.exec(part.getAttribute('transform')!)![1])
 
 describe('slide 7 beside the talk’s video', () => {
+  test.each([
+    [7.9, ['inline', '1.00', true, 'none']],
+    [9, ['none', '0.00', false, 'inline']]
+  ])('fades the map itself beyond the lens, with no cover over the ground, at %s s', (at, expected) => {
+    const [around, core] = seeked(at).querySelector('[data-map] > g')!.children
+    expect([
+      around!.getAttribute('display'),
+      around!.getAttribute('opacity'),
+      around!.getAttribute('clip-path') === 'none',
+      core!.getAttribute('display')
+    ]).toStrictEqual(expected)
+  })
+
   test('opens on the lines the camera carries in, then sweeps at a steady pace', () => {
     const [opening, early, late] = [lit(0), lit(2.4), lit(2.8)]
     expect(opening).toBe(30)
