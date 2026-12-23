@@ -11,16 +11,22 @@ import { heading } from '../../stage/type.ts'
 import { buildCouriers, buildLedger, flyCouriers, openLedger } from './ledger.ts'
 import { aimFocus, buildOrb, placeMarks, pose, sizeOrb } from './orb.ts'
 import { flyOrbit } from './orbit.ts'
-import { MOMENTS, TAKE, TALK, type Moment } from './studies.ts'
+import { MOMENTS, REST, TAKE, TALK, type Moment } from './studies.ts'
 import { EASE, clock, steps } from './timeline.ts'
 
 /**
- * Each of the take's beats as a move from the talk's second it opens at to the
- * one it ends at.
+ * The take's seconds that `TALK.pace` places: each beat's opening, the end of
+ * the voice, and the end of the rest after it.
  */
-const moves = TAKE.starts.map(
-  (from, beat) => [from, (TAKE.starts[beat + 1] ?? TAKE.total) - from, TALK.pace[beat + 1]!, EASE.line] as const
-)
+const marks = [...TAKE.starts, TAKE.total - REST, TAKE.total]
+
+/**
+ * The stretch from each of those marks to the next as a move between the talk's
+ * seconds at both.
+ */
+const moves = marks
+  .slice(1)
+  .map((to, index) => [marks[index]!, to - marks[index]!, TALK.pace[index + 1]!, EASE.line] as const)
 
 const spoken = clock(TAKE)
 
