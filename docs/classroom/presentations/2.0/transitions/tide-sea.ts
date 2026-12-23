@@ -6,6 +6,7 @@ import { lerp, node } from '@tidemark/kit/drawing'
 
 import * as schemas from '../../stage/schemas.ts'
 import { ramp, uid } from '../../stage/svg.ts'
+import { numbers } from '../../transition/geometry.ts'
 import { copyOf } from '../../transition/look.ts'
 import { fx } from '../slides/motion.ts'
 
@@ -95,10 +96,16 @@ export function shored(layer: Element): { seen: string; span: (west: number, eas
 }
 
 /**
- * The inks of the casebook's sea on `slide`: its body and the line on top.
+ * The casebook's sea on `slide`: the inks of its body and of the line on top,
+ * and how far sideways its swell has run.
  */
-export function waterOf(slide: SVGSVGElement): { body: string; ink: string } {
+export function waterOf(slide: SVGSVGElement): { body: string; drift: number; ink: string } {
   const pen = slide.querySelector('.tk-cb-pen')!
-  const body = pen.parentElement!.querySelector('path[style*="color-mix"]')!
-  return { body: getComputedStyle(body).fill, ink: getComputedStyle(pen).stroke }
+  const swell = pen.parentElement!
+  const body = swell.querySelector('path[style*="color-mix"]')!
+  return {
+    body: getComputedStyle(body).fill,
+    drift: numbers(swell.getAttribute('transform') ?? '')[0] ?? 0,
+    ink: getComputedStyle(pen).stroke
+  }
 }
