@@ -10,15 +10,18 @@ export interface Recorded extends Voice {
   every: number
   loaded: Promise<void>
   ready: boolean
+  spans: NonNullable<Voice['spans']>
 }
 
 /**
- * One slide's take: the second its speaker lands, and its loudness in decibels
- * relative to the file.
+ * One slide's take: the second its speaker lands, its loudness in decibels
+ * relative to the file, and the second its rings show from, where that is after
+ * its voice starts.
  */
 export interface Take {
   lands: number
   loudness: number
+  shown?: number
 }
 
 /** The decibels a take reads under its own loudness until its speaker lands. */
@@ -141,6 +144,7 @@ export function recordedVoice(
     loaded: Promise.resolve().then(load),
     pitch: 0.5,
     ready: false,
+    spans: spoken.map(([from, to], index) => ({ from: from!, shown: takes[index]?.shown ?? from!, to: to! })),
 
     read(at = audio.currentTime) {
       const step = Math.round(at * STEPS)

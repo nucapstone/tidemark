@@ -17,16 +17,15 @@ const HANDOVER = ENTRANCE.exit + 0.15 + ENTRANCE.lead
 const LANDS = [4.5, 35.55, 83.55, 114.305, 150.95, 202.925, 239.583, 286.098, 332.337, 386.127, 440.387, 495.297, 563.5]
 
 /**
- * The spans of the recording the rings follow, each later one opening once the
- * portrait before it has left, so no ring prints over a leaving speaker.
+ * The takes the recording states a loudness for, one for each span. A later
+ * take's rings show once the portrait before it has left, so no ring prints
+ * over a leaving speaker.
  */
-const SPOKEN = (RECORDING.voices ?? []).map(([from, to], index) => [
-  index ? Math.max(from!, LANDS[index]! - HANDOVER + ENTRANCE.exit) : from!,
-  to!
-])
-
-/** The takes the recording states a loudness for, one for each span. */
-const TAKES = (RECORDING.loudness ?? []).map((loudness, index) => ({ lands: LANDS[index]!, loudness }))
+const TAKES = (RECORDING.loudness ?? []).map((loudness, index) => ({
+  lands: LANDS[index]!,
+  loudness: loudness,
+  shown: index ? LANDS[index]! - HANDOVER + ENTRANCE.exit : undefined
+}))
 
 /**
  * The previous portrait stays past the slide change until the video's leaves,
@@ -91,7 +90,7 @@ export function speaker(host: HTMLElement) {
       }
       // A player takes a moment to choose its source, and has no voice before it does.
       if (follows && audio) {
-        feed ??= recordedVoice(audio, SPOKEN, TAKES)
+        feed ??= recordedVoice(audio, RECORDING.voices ?? [], TAKES)
         if (feed && !feed.ready) void redraw(corner, feed, () => feed)
       }
       corner.voice = feed ?? null

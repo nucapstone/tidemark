@@ -178,10 +178,61 @@ function recording(ready = true): Voice {
     level: 0,
     pitch: 0.5,
     ready,
+    spans: [{ from: 0, shown: 0, to: 9 }],
     read(at = 0) {
       this.level = at % 0.25 < 0.1 ? 0.7 : 0.1
       this.bright = 0.2 + 0.4 * (at % 1)
     }
+  }
+}
+
+/**
+ * A take of syllables two seconds apart, the first half a second in, each 50 ms
+ * long at its own level and brightness.
+ */
+function take(syllables: readonly (readonly [level: number, bright: number])[], shown = 0): Voice {
+  return {
+    bright: 0.5,
+    every: 1 / 60,
+    level: 0,
+    pitch: 0.5,
+    ready: true,
+    spans: [{ from: 0, shown: shown, to: 2 * syllables.length }],
+    read(at = 0) {
+      const [level, bright] = syllables[Math.floor(at / 2)] ?? [0, 0.5]
+      this.level = at % 2 >= 0.5 && at % 2 < 0.55 ? level : 0
+      this.bright = bright
+    }
+  }
+}
+
+/**
+ * The thickness of a syllable at level 0.5 in a take whose other one is at
+ * level `rest`.
+ */
+function thickBeside(rest: number): number {
+  const voice = take([
+    [0.5, 0.5],
+    [rest, 0.5]
+  ])
+  return syllable(voice, 0).thick
+}
+
+/**
+ * The angle in degrees and the thickness of the wave a recording shows 200 ms
+ * after the onset of syllable `index`.
+ */
+function syllable(voice: Voice, index: number) {
+  const canvas = drawnOn()
+  const ctx = canvas.getContext('2d')!
+  const move = vi.spyOn(ctx, 'moveTo')
+  const line = vi.spyOn(ctx, 'lineTo')
+  printing().draw(canvas, 1000 * (2 * index + 0.7), voice, { alpha: 1, size: 1 })
+  const points = [...move.mock.calls, ...line.mock.calls]
+  const [outer, inner] = [points[14]!, points[43]!]
+  return {
+    angle: Math.round((Math.atan2(outer[1], outer[0]) * 180) / Math.PI),
+    thick: Math.hypot(...outer) - Math.hypot(...inner)
   }
 }
 
@@ -221,5 +272,28 @@ describe('the rings of a recording', () => {
 
   test('wait for the recording to be measured', () => {
     expect(printedAt(played(2, 60), recording(false))).toStrictEqual([])
+  })
+
+  test('set each syllable on the rim by its tone’s rank among its take’s', () => {
+    const voice = take([
+      [0.7, 0.6],
+      [0.7, 0.62],
+      [0.7, 0.64]
+    ])
+    expect([0, 1, 2].map(index => syllable(voice, index).angle)).toStrictEqual([-128, -75, -22])
+  })
+
+  test('print a syllable thicker where the rest of its take is quieter', () => {
+    expect(thickBeside(0.3)).toBeGreaterThan(thickBeside(0.9) + 1)
+  })
+
+  test.for([
+    { fills: 0, seconds: 0.6 },
+    { fills: 1, seconds: 0.7 }
+  ])('fill $fills waves at $seconds s of a take showing from 0.65 s', ({ fills, seconds }) => {
+    const canvas = drawnOn()
+    const fill = vi.spyOn(canvas.getContext('2d')!, 'fill')
+    printing().draw(canvas, 1000 * seconds, take([[0.7, 0.5]], 0.65), { alpha: 1, size: 1 })
+    expect(fill).toHaveBeenCalledTimes(fills)
   })
 })

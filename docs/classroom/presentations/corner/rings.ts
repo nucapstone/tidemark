@@ -1,20 +1,32 @@
 /**
  * The speaker's voice prints a train of waves from the portrait's rim.
- * Each wave owns its samples for the life of the page, so a frame allocates
- * nothing.
+ * Each wave owns its samples for the life of the page, so a frame of a live
+ * voice allocates nothing. A recording's waves are made once, a take at a time.
  */
 import { clamp } from '@tidemark/kit/drawing'
 import { converter, formatCss, parse } from 'culori'
+import { bisectLeft } from 'd3-array'
 
 import * as loop from '../beats/loop.ts'
 import { H, SPOT, W } from '../stage/schemas.ts'
+import { Onsets } from './onsets.ts'
 import * as waves from './waves.ts'
+
+/**
+ * A stretch of a recording one speaker holds, heard from `from` to `to` in
+ * seconds, its rings showing from `shown`.
+ */
+export interface Span {
+  from: number
+  shown: number
+  to: number
+}
 
 /**
  * Where a speaker's voice is read from: how loud it is, how high it sits, and
  * how bright it sounds, each from zero to one, read once a frame. A voice off a
- * recording names the seconds between its readings as `every`, and is read at
- * any moment of the recording once `ready`.
+ * recording names the seconds between its readings as `every` and its takes as
+ * `spans`, and is read at any moment of the recording once `ready`.
  */
 export interface Voice {
   bright: number
@@ -23,12 +35,62 @@ export interface Voice {
   pitch: number
   read(at?: number): void
   ready?: boolean
+  spans?: readonly Span[]
 }
 
 /**
  * The box the waves travel in and the scale of the entrance rings inside it.
  */
 export const CANVAS = { height: 330, left: 1248, top: 570, width: 352 } as const
+
+/** The seconds before a take it is read from, so its level starts at rest. */
+const LEAD = 1
+
+/** The seconds after an onset its loudness is the peak of. */
+const PEAK = 0.15
+
+/**
+ * The share of the other `values` each one stands above, from zero for the
+ * least to one for the greatest, and a half for a value alone.
+ */
+function ranked(values: readonly number[]): number[] {
+  const sorted = values.toSorted((a, b) => a - b)
+  return values.map(value => (sorted.length > 1 ? bisectLeft(sorted, value) / (sorted.length - 1) : 0.5))
+}
+
+/**
+ * Prints every wave of one take of a recording, heard whole first, since a
+ * syllable's loudness and tone are its ranks among the take's own. Its
+ * loudness is half its peak level and half that peak's rank, as the talk's
+ * video draws it, and its tone is the rank of its brightness.
+ */
+function printed(span: Span, voice: Voice): waves.Wave[] {
+  const every = voice.every!
+  const onsets = new Onsets()
+  const levels: number[] = []
+  const said: { bright: number; level: number; step: number }[] = []
+  for (let step = Math.max(0, Math.ceil((span.from - LEAD) / every)); step * every < span.to + 0.3; step++) {
+    const at = step * every
+    voice.read(at)
+    levels[step] = voice.level
+    if (at < span.from || at >= span.to || !onsets.hear(at, voice)) continue
+    said.push({ bright: voice.bright, level: voice.level, step: step })
+  }
+  const peaks = said.map(({ step }) => Math.max(...levels.slice(step, step + Math.round(PEAK / every))))
+  const louder = ranked(peaks)
+  const tones = ranked(said.map(({ bright }) => bright))
+  let angle = -360
+  return said.map(({ level, step }, index) => {
+    const wave = waves.emptyWave()
+    const loud = (clamp((peaks[index]! - 0.3) / 0.6) + louder[index]!) / 2
+    angle = waves.angleOf(tones[index]!, angle)
+    waves.begin(wave, step * every, angle, tones[index]!, level, loud)
+    for (let k = 0; k <= Math.ceil(waves.WAVE.print / every); k++) {
+      waves.imprint(wave, k * every, levels[step + k] ?? 0)
+    }
+    return wave
+  })
+}
 
 /**
  * The canvas the rings are drawn on inside `frame`, set over the box they are
@@ -49,22 +111,17 @@ export function canvasIn(frame: HTMLElement): HTMLCanvasElement {
 
 /**
  * The live and recorded voices both report normalized brightness and level.
- * Set the shape from those readings at onset and keep drawing older waves
- * on the same clock through silence and slide changes.
+ * A live voice sets each wave's shape at its onset. A recording's waves are a
+ * function of the moment, so it draws the same however the moment is reached.
  */
 export class Printing {
   #angle = -360
-  readonly #bright = new Float32Array(32)
-  readonly #heard = new Float64Array(32).fill(-10)
-  readonly #heardAt = new Float32Array(32)
   #inks: string[] = []
-  #lastOnset = -10
   #lift = 1
   #next = 0
+  readonly #onsets = new Onsets()
   #scale = 1
-  #slot = 0
-  /** The last reading of a recording heard, counted from its start. */
-  #step: number | null = null
+  readonly #takes = new WeakMap<Span, waves.Wave[]>()
   readonly #waves = Array.from({ length: waves.WAVE.pool }, waves.emptyWave)
 
   /**
@@ -77,16 +134,16 @@ export class Printing {
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     if (loop.paused()) return
     const t = now / 1000
-    if (voice?.every) this.#replay(t, voice.every, voice)
-    else if (voice) this.#listen(t, voice)
+    if (voice && !voice.every) this.#listen(t, voice)
+    const drawn = voice?.every ? this.#recorded(t, voice) : this.#waves
     const left = (SPOT.cx - CANVAS.left) * this.#scale
     const top = (SPOT.cy - CANVAS.top) * this.#scale
     const size = this.#scale * shown.size
     ctx.setTransform(size, 0, 0, size, left, top)
-    for (let i = 0; i < this.#waves.length; i++) {
-      const wave = this.#waves[i]!
+    for (let i = 0; i < drawn.length; i++) {
+      const wave = drawn[i]!
       const age = t - wave.born
-      if (age < 0 || age >= wave.life) continue
+      if (age < 0 || age >= Math.min(wave.life, waves.WAVE.oldest)) continue
       if (!voice?.every) waves.imprint(wave, age, voice?.level ?? 0)
       const share = age / wave.life
       const alpha = Math.min(1, wave.alpha * this.#lift) * clamp(age / 0.1) * (1 - share) ** 1.3 * shown.alpha
@@ -108,15 +165,12 @@ export class Printing {
   }
 
   /**
-   * Forgets the old voice and its waves after a seek.
+   * Forgets the live voice and its waves after a seek.
    */
   reset(): void {
     this.#angle = -360
-    this.#lastOnset = -10
     this.#next = 0
-    this.#slot = 0
-    this.#step = null
-    this.#heard.fill(-10)
+    this.#onsets.clear()
     for (const wave of this.#waves) wave.life = 0
   }
 
@@ -137,58 +191,29 @@ export class Printing {
     )
   }
 
-  /**
-   * A rise in level or change in tone over the past 120 ms starts a wave,
-   * at least 70 ms after the last one.
-   */
+  /** Starts a wave of the live voice where a syllable opens. */
   #listen(t: number, voice: Voice): void {
+    if (!this.#onsets.hear(t, voice)) return
     const { bright, level } = voice
-    let low = level
-    let earliest = t
-    let then = bright
-    for (let i = 0; i < this.#heard.length; i++) {
-      const time = this.#heard[i]!
-      if (time > t || t - time > 0.12) continue
-      low = Math.min(low, this.#heardAt[i]!)
-      if (time < earliest) {
-        earliest = time
-        then = this.#bright[i]!
-      }
-    }
-    this.#heard[this.#slot] = t
-    this.#heardAt[this.#slot] = level
-    this.#bright[this.#slot] = bright
-    this.#slot = (this.#slot + 1) % this.#heard.length
-    const rising = level - low >= 0.06 || Math.abs(bright - then) >= 0.12
-    if (level < 0.14 || !rising || t - this.#lastOnset < 0.07) return
-    this.#lastOnset = t
     this.#angle = waves.angleOf(bright, this.#angle)
-    waves.begin(this.#waves[this.#next]!, t, this.#angle, bright, level)
+    const loud = clamp((level - 0.14) / 0.76)
+    waves.begin(this.#waves[this.#next]!, t, this.#angle, bright, level, loud)
     this.#next = (this.#next + 1) % waves.WAVE.pool
   }
 
   /**
-   * Hears a recording up to `t`, a reading every `every` seconds from its
-   * start, so a moment prints the same waves however it is reached and at any
-   * frame rate. A first frame or a step back hears it again from the start.
+   * The waves of the latest take showing at `t`, a take's waves made the first
+   * time it is drawn.
    */
-  #replay(t: number, every: number, voice: Voice): void {
-    if (!voice.ready) return
-    const last = Math.floor(t / every + 1e-6)
-    let step = this.#step
-    if (step === null || last < step) {
-      this.reset()
-      step = -1
+  #recorded(t: number, voice: Voice): readonly waves.Wave[] {
+    const spans = voice.ready ? (voice.spans ?? []) : []
+    for (let i = spans.length - 1; i >= 0; i--) {
+      const span = spans[i]!
+      if (t < span.shown) continue
+      let take = this.#takes.get(span)
+      if (!take) this.#takes.set(span, (take = printed(span, voice)))
+      return take
     }
-    while (step < last) {
-      const at = ++step * every
-      voice.read(at)
-      this.#listen(at, voice)
-      for (const wave of this.#waves) {
-        const age = at - wave.born
-        if (age >= 0 && age < wave.life) waves.imprint(wave, age, voice.level)
-      }
-    }
-    this.#step = last
+    return []
   }
 }
