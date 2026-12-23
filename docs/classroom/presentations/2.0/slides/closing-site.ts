@@ -7,7 +7,7 @@ import { clamp, lerp } from '@tidemark/kit/drawing'
 import type { Scene } from '../../beats/scene.ts'
 import { H, W } from '../../stage/schemas.ts'
 import { monoWidth } from '../../stage/type.ts'
-import { RECORDING, SAID } from './closing-said.ts'
+import { RECORDING, SAID, heard } from './closing-said.ts'
 import * as move from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -118,7 +118,7 @@ function replay(sc: Scene) {
     move.alpha(group, run(now, SAID.release, 0.4))
     const count = Math.round(letters.length * run(now, SAID.replay, typed, EASE.line))
     cursor.setAttribute('x', move.fx(x + count * glyph))
-    const phase = ((now - blink) / 1.06) % 1
+    const phase = ((heard(now) - heard(blink)) / 1.06) % 1
     const on = now < blink ? 1 : move.keyed([1, 1, 0, 0], phase)
     move.alpha(cursor, now >= SAID.release + 0.2 && now < end ? on : 0)
     letters.forEach((letter, i) => move.alpha(letter, run(now, SAID.replay + i * 0.04, 0.09, EASE.line)))

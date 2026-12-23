@@ -3,7 +3,8 @@
  * reads `VOICE_END` as the voice stops, and the picture holds another
  * 0.93 s, until the outro takes over.
  */
-import type { Recording } from './timeline.ts'
+import { RECORDING as TALK } from '../../../../.vitepress/lib/shared/talk/recorded.ts'
+import * as time from './timeline.ts'
 
 export const SAID = {
   baranes: 26.68,
@@ -20,7 +21,13 @@ export const SAID = {
   watching: 29.68
 } as const
 export const VOICE_END = SAID.watching + 0.32
-export const RECORDING: Recording = {
+export const RECORDING: time.Recording = {
   starts: [0, 23.58, 25.64],
   total: VOICE_END + 0.93
 }
+
+/**
+ * The seconds the voice has played once the slide's clock reads `now`, the
+ * last beat's voice ending at `VOICE_END`.
+ */
+export const heard = time.paced(TALK.slides[12]!, { ...RECORDING, total: VOICE_END }, TALK.voices![12]!)
