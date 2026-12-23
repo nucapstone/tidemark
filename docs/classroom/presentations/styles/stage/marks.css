@@ -21,12 +21,12 @@
 
   .tk-slide .tr-gap {
     stroke-width     : var(--tm-stroke-1\.6);
-    stroke-dasharray : var(--tm-dash-gap-up);
+    stroke-dasharray : var(--tm-dash-gap_up);
   }
 
   .tk-slide .tr-track {
     stroke-width     : var(--tm-stroke-1\.5);
-    stroke-dasharray : var(--tm-dash-track-up);
+    stroke-dasharray : var(--tm-dash-track_up);
     stroke-opacity   : var(--tm-opacity-45);
   }
 }
