@@ -93,7 +93,9 @@ function overlaid() {
 /**
  * Owns one slide and, only during a transition, its temporary drawing, with
  * the slide before held ready wherever a transition into this one can follow.
- * Each end cue and each transition can be entered from either direction.
+ * Each end cue and each transition can be entered from either direction. What a
+ * slide draws ahead of itself starts here, so it is ready before the slide
+ * shows.
  */
 export function stage(host: HTMLElement) {
   let current: Layer | undefined
@@ -101,6 +103,7 @@ export function stage(host: HTMLElement) {
   let again = 0
   const before = outgoing(host)
   const over = overlaid()
+  for (const { slide } of SLIDES) slide.ahead?.()
   return {
     dispose() {
       over.clear()
