@@ -157,4 +157,11 @@ describe('slide 8 drawn at the recording’s seconds', () => {
 
     expect(lines.map(line => Number(line.getAttribute('opacity')) > 0)).toStrictEqual(drawn)
   })
+
+  test('draws the first coast name’s fade-in at two decimals of opacity', () => {
+    staging()
+    const name = seeked(SAID.anchors + 0.23).svg.querySelector('.tk-ys-place')!
+
+    expect(name.getAttribute('opacity')).toBe('0.25')
+  })
 })

@@ -9,7 +9,7 @@ import { lerp } from '@tidemark/kit/drawing'
 import type { Scene } from '../../beats/scene.ts'
 import * as site from '../../stage/site.ts'
 import { quadInOut, quadOut, sprung, through } from './eased.ts'
-import { fx, show } from './motion.ts'
+import { alpha, fx, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 import { ANCHORS, LANES } from './yardstick-data.ts'
 import { RECORDING, SAID } from './yardstick-said.ts'
@@ -124,7 +124,7 @@ export function coast(sc: Scene, out: number) {
           run(now, SAID.anchors + 0.15 + index * 0.14, 0.6, quadOut) * (1 - back),
           run(now, second + 0.65 + index * 0.07, 0.5, quadOut)
         )
-        name.setAttribute('opacity', fx(named))
+        alpha(name, named)
         const pop =
           index === 2
             ? run(now, SAID.anchors - 0.42, 0.5, EASE.inOut)
