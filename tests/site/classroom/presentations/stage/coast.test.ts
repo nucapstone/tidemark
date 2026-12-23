@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest'
 
-import { fitOf } from '../../../../../docs/classroom/presentations/stage/site.ts'
+import { Plate } from '../../../../../docs/.vitepress/lib/shared/front/cycle/plate.ts'
+import { SETTLING } from '../../../../../docs/.vitepress/lib/shared/front/cycle/schemas.ts'
+import { GAUGES } from '../../../../../docs/classroom/presentations/stage/gauges.ts'
+import { fitOf, recorded } from '../../../../../docs/classroom/presentations/stage/site.ts'
+
+describe('the stage’s coast', () => {
+  it('is the site’s own unless a talk asks for the recorded one', () => {
+    const own = new Plate(GAUGES, { ...SETTLING.plate, height: 900, pad: 26, width: 1600 })
+    expect(fitOf([0, 0, 1600, 900]).shore).toBe(own.shore)
+  })
+})
 
 describe('the recorded talk’s coast', () => {
-  const fit = fitOf([0, 0, 1600, 900])
+  const fit = recorded.fitOf([0, 0, 1600, 900])
   const rings = fit.shore.split('M').slice(1)
   const [west, south] = fit.at({ latitude: 44, longitude: -71.1 })
   const [east] = fit.at({ latitude: 44, longitude: -66.5 })

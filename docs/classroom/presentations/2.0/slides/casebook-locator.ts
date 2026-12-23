@@ -72,7 +72,7 @@ export function locator(sc: Scene) {
   sc.el('rect', { class: 'tk-card', height, rx: 12, style: 'stroke-width:1.5px', width, x, y }, group)
   const clip = sc.el('clipPath', { id: sc.id('loc') }, sc.defs)
   sc.el('rect', { height, rx: 12, width, x, y }, clip)
-  const ch = site.plate(sc, [x, y, width, height], 14, LOCATOR_VIEW)
+  const ch = site.recorded.plate(sc, [x, y, width, height], 14, LOCATOR_VIEW)
   group.append(ch.group)
   ch.group.setAttribute('clip-path', `url(#${clip.id})`)
   const home = ch.P(BAR)
