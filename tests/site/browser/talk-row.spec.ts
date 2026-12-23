@@ -1,12 +1,45 @@
 import { describe, expect } from 'vitest'
 
 import { opened, test } from '../common/browser/fixtures.ts'
+import type { Page } from '../common/browser/page.ts'
 import { OPEN, PAGE, unfolded } from '../common/browser/talk-layout.ts'
 import { slideNumber } from '../common/browser/talk.ts'
 
 // Scoped to the sheet, since the row's own button takes the same name while the sheet is open.
 const CLOSE = 'section[aria-label="Transcript"] button[aria-label="Close transcript"]'
 const TOOLS = '.tm-talk-tools button'
+
+/**
+ * Measures, in the page, where a fact card's open sentence stands against its
+ * fact and the words' column.
+ */
+function sentencePlace(card: Element) {
+  const column = card.closest('.tm-talk-words')!.getBoundingClientRect()
+  const fact = card.querySelector('.tm-talk-fact')!.getBoundingClientRect()
+  const pop = card.querySelector('.tm-talk-pop')!
+  const sheet = pop.querySelector('.tm-talk-popsheet')!.getBoundingClientRect()
+  const play = pop.querySelector('.tm-talk-popplay')!.getBoundingClientRect()
+  const open = pop.getBoundingClientRect()
+  return {
+    clear: open.top >= fact.bottom - 0.5 || open.bottom <= fact.top + 0.5,
+    inside: [open, sheet].every(
+      box =>
+        box.top >= column.top - 0.5 &&
+        box.bottom <= column.bottom + 0.5 &&
+        box.left >= column.left - 0.5 &&
+        box.right <= column.right + 0.5
+    ),
+    shown: getComputedStyle(pop).visibility,
+    whole: play.top >= sheet.top && play.bottom <= sheet.bottom
+  }
+}
+
+async function opensInColumn(page: Page, index: number): Promise<void> {
+  await page.locator('.tm-talk-fact', index).focus()
+  await expect
+    .poll(() => page.locator('.tm-talk-card', index).evaluate(sentencePlace))
+    .toEqual({ clear: true, inside: true, shown: 'visible', whole: true })
+}
 
 describe('the row’s buttons', () => {
   test.for([390, 768])('fold behind More at %i px', async (width, { page }) => {
@@ -52,33 +85,8 @@ describe('a fact card', () => {
     await page.press('Digit2')
     const facts = page.locator('.tm-talk-fact')
     await expect.poll(facts.count).toBe(2)
-    for (const index of [0, 1]) {
-      await page.locator('.tm-talk-fact', index).focus()
-      await expect
-        .poll(() =>
-          page.locator('.tm-talk-card', index).evaluate(card => {
-            const column = card.closest('.tm-talk-words')!.getBoundingClientRect()
-            const fact = card.querySelector('.tm-talk-fact')!.getBoundingClientRect()
-            const pop = card.querySelector('.tm-talk-pop')!
-            const sheet = pop.querySelector('.tm-talk-popsheet')!.getBoundingClientRect()
-            const play = pop.querySelector('.tm-talk-popplay')!.getBoundingClientRect()
-            const open = pop.getBoundingClientRect()
-            return {
-              clear: open.top >= fact.bottom - 0.5 || open.bottom <= fact.top + 0.5,
-              inside: [open, sheet].every(
-                box =>
-                  box.top >= column.top - 0.5 &&
-                  box.bottom <= column.bottom + 0.5 &&
-                  box.left >= column.left - 0.5 &&
-                  box.right <= column.right + 0.5
-              ),
-              shown: getComputedStyle(pop).visibility,
-              whole: play.top >= sheet.top && play.bottom <= sheet.bottom
-            }
-          })
-        )
-        .toEqual({ clear: true, inside: true, shown: 'visible', whole: true })
-    }
+    await opensInColumn(page, 0)
+    await opensInColumn(page, 1)
   })
 
   test('lights its phrase and draws its leader solid under the pointer and on focus', async ({ page }) => {
