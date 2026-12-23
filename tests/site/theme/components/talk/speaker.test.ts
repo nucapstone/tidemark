@@ -214,7 +214,8 @@ describe('the recording’s brightness', () => {
   test('is the difference power against the signal power, read as a frequency', () => {
     const tones = [500, 3000]
     const samples = Float32Array.from({ length: RATE / 10 }, (_, k) =>
-      tones.reduce((sum, hertz) => sum + 0.2 * Math.sin((2 * Math.PI * hertz * k) / RATE), 0))
+      tones.reduce((sum, hertz) => sum + 0.2 * Math.sin((2 * Math.PI * hertz * k) / RATE), 0)
+    )
     const ratio = Math.hypot(...tones.map(hertz => 2 * Math.sin((Math.PI * hertz) / RATE))) / Math.SQRT2
     expect(measured({ lead: 0, samples: samples }).bright[5]).toBeCloseTo((ratio * RATE) / (2 * Math.PI * 4000), 2)
   })

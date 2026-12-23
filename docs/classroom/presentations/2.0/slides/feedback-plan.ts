@@ -204,7 +204,7 @@ export function plan(sc: Scene, pencil: Pencil): { page: SVGGElement; paint: (no
   pencil.fit(() => caret2.shape(SHAPE.caret(second.info.bx - 4, baseline(3) + 4)))
   const third = struck(sc, pencil, page, 5, '3', '', 'Include the gauges far up the Kennebec', true)
   const notes = margin(pencil, page, [
-    { at: SAID.either + 0.35,from: () => first.info.end, line: 0, words: 'not needed' },
+    { at: SAID.either + 0.35, from: () => first.info.end, line: 0, words: 'not needed' },
     { at: SAID.datums - 0.13, from: () => PLAN.left + widthOf(truth.text), line: 2, words: 'datums fixed' },
     { at: SAID.km - 0.1, from: () => second.info.bx + widthOf(portland.text), line: 4, words: 'about 1 km away' },
     { at: SAID.kenn - 0.1, from: () => third.info.end, line: 5, words: 'left out' }
