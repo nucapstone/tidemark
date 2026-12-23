@@ -25,7 +25,7 @@ export const SAID = {
   reproduces: 10.68,
   satellite: 4.05,
   site: 23.07,
-  thanks: 25.555,
+  thanks: 25.5633,
   watching: 29.68
 } as const
 export const VOICE_END = SAID.watching + 0.32 - CUT.length
