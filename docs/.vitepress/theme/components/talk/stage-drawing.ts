@@ -7,7 +7,7 @@ import * as loop from '../../../../classroom/presentations/beats/loop.ts'
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
 import type { Stop } from '../../../lib/shared/talk/recording.ts'
 import { localTime } from './stops.ts'
-import { type Layer, firstBeatAt, handoff, layerIn } from './layers.ts'
+import { type Layer, type Outgoing, firstBeatAt, outgoing } from './layers.ts'
 
 /** A drawing laid over the slide, and how far into it the playhead stands, in milliseconds. */
 interface Cue {
@@ -20,10 +20,10 @@ interface Cue {
  * The cue drawn over `layer` at `seconds` into the recording: the transition
  * into its slide, the talk's opening, or, once `atEnd`, its closing.
  */
-function cueOver(atEnd: boolean, host: HTMLElement, layer: Layer, seconds: number, slide: number): Cue | undefined {
+function cueOver(atEnd: boolean, before: Outgoing, layer: Layer, seconds: number, slide: number): Cue | undefined {
   const ms = (seconds - RECORDING.slides[slide]![0]!) * 1000
   const gap = GAPS[slide - 1]
-  if (gap && ms < gap.duration) return { at: ms, closing: false, draw: () => handoff(host, layer) }
+  if (gap && ms < gap.duration) return { at: ms, closing: false, draw: () => before.into(layer) }
   if (slide === 0 && ms < OPENING_CUE.duration) {
     return { at: ms, closing: false, draw: () => OPENING_CUE.draw(layer.scene.svg) }
   }
@@ -44,33 +44,50 @@ function showBeat(beat: number, layer: Layer, now: number, playing: boolean, who
   else scene.go(beat, whole || held || !playing || scene.beat < 0, now)
 }
 
+/** The drawing a cue lays over the slide, kept from one frame to the next. */
+function overlaid() {
+  let drawing: Drawing | undefined
+  let closing = false
+  const clear = (): void => {
+    drawing?.dispose()
+    drawing = undefined
+    closing = false
+  }
+  return {
+    clear,
+    show(atEnd: boolean, cue: Cue | undefined): void {
+      if (closing !== atEnd || !cue) clear()
+      if (!cue) return
+      closing ||= cue.closing
+      drawing ??= cue.draw()
+      drawing.frame(cue.at)
+    }
+  }
+}
+
 /**
- * Owns one slide and, only during a transition, its temporary drawing.
+ * Owns one slide and, only during a transition, its temporary drawing, with
+ * the slide before held ready wherever a transition into this one can follow.
  * Each end cue and each transition can be entered from either direction.
  */
 export function stage(host: HTMLElement) {
   let current: Layer | undefined
-  let overlay: Drawing | undefined
-  let closing = false
   // The beat a step showed whole, which plays from its start off the recording's clock.
   let again = 0
-  const clear = (): void => {
-    overlay?.dispose()
-    overlay = undefined
-    closing = false
-  }
+  const before = outgoing(host)
+  const over = overlaid()
   return {
     dispose() {
-      clear()
+      over.clear()
+      before.drop()
       current?.dispose()
     },
 
     place(stop: Stop, seconds: number, stepped: boolean, playing: boolean) {
       const { beat, slide } = stop
       if (current?.index !== slide) {
-        clear()
-        current?.dispose()
-        current = layerIn(host, slide)
+        over.clear()
+        current = before.enter(slide, current)
         again = 0
       }
       const begins = firstBeatAt(slide)
@@ -84,17 +101,14 @@ export function stage(host: HTMLElement) {
         current.clocked.play(beat, (seconds - opens) * 1000, now)
       } else showBeat(beat, current, now, playing, whole)
       if (whole) {
-        clear()
+        over.clear()
+        // At a slide's first moment, a press of Play draws the transition into it.
+        before.ready(slide, !playing && !loop.paused() && beat === 0)
         return
       }
       const atEnd = slide === SLIDES.length - 1 && now >= SLIDES[slide]!.recording.total * 1000
-      if (closing !== atEnd) clear()
-      const cue = cueOver(atEnd, host, current, seconds, slide)
-      if (cue) {
-        closing ||= cue.closing
-        overlay ??= cue.draw()
-        overlay.frame(cue.at)
-      } else clear()
+      over.show(atEnd, cueOver(atEnd, before, current, seconds, slide))
+      before.drop()
     }
   }
 }
