@@ -15,10 +15,11 @@ import { EASE, run, steps } from './timeline.ts'
 type Box = readonly [number, number, number, number] | null
 
 /**
- * The cover's pins: their gray copy comes over them ahead of SWOT's craft, and
- * their color leaves only as Stonington's figure lands on its card.
+ * The cover's pins: they stand off their place by `off` across and down until
+ * "turned" draws them home, their gray copy comes over them ahead of SWOT's
+ * craft, and their color leaves only as Stonington's figure lands on its card.
  */
-const PINS = { bare: OPEN[1] + 1.37, gray: SAID.swot - 0.48 } as const
+const PINS = { bare: OPEN[1] + 1.37, gray: SAID.swot - 0.48, off: [11.25, 15] } as const
 
 /**
  * A second before the recording, for what already stands as the slide opens.
@@ -199,7 +200,8 @@ function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: num
           [pins ? PINS.bare : out, pins ? 0.05 : 0.4, 0]
         ])
       )
-      place(line, 0, 12 * (1 - p), 0.9 + 0.1 * p)
+      const off = pins ? 1 - run(now, SAID.turned, 0.5) : 0
+      place(line, PINS.off[0] * off, PINS.off[1] * off + 12 * (1 - p), 0.9 + 0.1 * p)
       alpha(
         ghosts[i]!,
         steps(now, 0, [

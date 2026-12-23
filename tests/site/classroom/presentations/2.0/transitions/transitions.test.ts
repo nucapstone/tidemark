@@ -153,7 +153,7 @@ describe('each 2.0 transition', () => {
     }
   )
 
-  test('stands the count over the casebook’s misses and hides the bands it carries', () => {
+  test('lands the count on the casebook cover’s figure and hides the bands it carries', () => {
     const { frame, incoming, outgoing } = stacked(9)
     const veil = veilIn(frame)
     GAPS[8]!.draw(veil)(LAST, incoming, outgoing)
@@ -163,7 +163,7 @@ describe('each 2.0 transition', () => {
       count.getAttribute('x'),
       count.getAttribute('y'),
       new Set(bands.map(band => band.style.visibility))
-    ]).toStrictEqual(['147.0', '357.0', new Set(['hidden'])])
+    ]).toStrictEqual(['81.0', '376.0', new Set(['hidden'])])
   })
 
   test('sets the ledger’s dividers a cell apart and leaves the next slide unmoved', () => {

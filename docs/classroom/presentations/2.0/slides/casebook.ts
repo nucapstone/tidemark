@@ -59,7 +59,8 @@ export const CASEBOOK: Slide = {
   draw(sc) {
     const read = clock(RECORDING)
     heading(sc, 'INTERPRETATION', 'The big misses are the gauges')
-    const scene = sc.g()
+    // The transition from slide 9 brings this in after the rest of the slide.
+    const scene = sc.g({ 'data-tide': '' })
     const stage = staffAndSea(sc, scene)
     const step = jonesport(sc, scene)
     const brook = lindsey(sc, scene)

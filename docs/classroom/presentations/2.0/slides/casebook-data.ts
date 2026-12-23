@@ -37,6 +37,11 @@ export const COLUMN = { band: 482, flag: 608, figure: 382, name: 248, unit: 458 
 export const LOCATOR = { height: 140, width: 280, x: 1240, y: 230 } as const
 
 /**
+ * How far below its place the tile stands until the cover's words lift it.
+ */
+export const LOCATOR_DROP = 16
+
+/**
  * The corners the locator's coast is fitted to.
  */
 export const LOCATOR_VIEW = [

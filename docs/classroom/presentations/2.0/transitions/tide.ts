@@ -9,7 +9,7 @@ import * as schemas from '../../stage/schemas.ts'
 import { opacityOf, ramp, uid } from '../../stage/svg.ts'
 import { away, type Reading, unclipCorner } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
-import { LOCATOR, PLACES, SCENE } from '../slides/casebook-data.ts'
+import { LOCATOR, LOCATOR_DROP, PLACES, SCENE } from '../slides/casebook-data.ts'
 import { fx } from '../slides/motion.ts'
 import { framed } from '../slides/targets-coast.ts'
 import * as ledger from '../slides/tried-data.ts'
@@ -147,27 +147,33 @@ function zoomed(pins: Element[]): (f: number) => string {
  * The coast closes into the casebook's inset, the count flies to the head of
  * the column, and the four misses leave their labels to stand under it.
  */
-function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
+function locator({ from, incoming, layer, outgoing, to }: Reading): (ms: number) => void {
   const pins = [...to.querySelector('rect.tk-card')!.parentElement!.querySelectorAll('circle[r="4"]')]
   const shore = from.querySelector('.tk-tg-shore')!
   const cover = node('g', {}, layer)
-  const inset = node('g', {}, cover)
+  /* The inset lands where the slide's tile waits, under its own place. */
+  const low = node('g', {}, cover)
+  const inset = node('g', {}, low)
   const plate = to.querySelector('.plate')
   if (plate) inset.append(inked(plate))
   const cut = uid('inset')
-  const clip = node('rect', { rx: 14 }, node('clipPath', { clipPathUnits: 'userSpaceOnUse', id: cut }, cover))
-  const map = node('g', {}, node('g', { 'clip-path': `url(#${cut})` }, cover))
+  const clip = node('rect', { rx: 14 }, node('clipPath', { clipPathUnits: 'userSpaceOnUse', id: cut }, low))
+  const map = node('g', {}, node('g', { 'clip-path': `url(#${cut})` }, low))
   const kept = shore.parentElement!
   const placed = kept.parentElement!
   const feathered = node('g', { mask: placed.parentElement!.getAttribute('mask')! }, map)
   const fitted = { 'clip-path': kept.getAttribute('clip-path')!, transform: placed.getAttribute('transform')! }
   node('g', fitted, feathered).append(inked(shore))
-  const card = node('rect', { fill: 'none', rx: 14, stroke: frame.INK, 'stroke-opacity': 0.2 }, cover)
+  const card = node('rect', { fill: 'none', rx: 14, stroke: frame.INK, 'stroke-opacity': 0.2 }, low)
   for (const [key, value] of Object.entries(LOCATOR)) card.setAttribute(key, String(value))
   const source = [...from.querySelectorAll('.tk-is-apricot')].findLast(part => part.textContent === '4')!
   const figure = frame.bounds(source, outgoing)
   const look = getComputedStyle(source)
   const size = Number.parseFloat(look.fontSize) || 60
+  /* The count lands on the cover's own figure, at the size that one stands. */
+  const stands = to.querySelector('text[data-cover]')!
+  const landing = frame.bounds(stands, incoming)
+  const landed = Number.parseFloat(getComputedStyle(stands).fontSize) || 140
   const count = node('text', { 'dominant-baseline': 'central', 'text-anchor': 'middle', text: '4' }, cover)
   count.style.fontFamily = look.fontFamily
   count.style.fontWeight = look.fontWeight
@@ -200,7 +206,7 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
         stroke: SHOWN_APRICOT,
         'stroke-width': 3
       },
-      cover
+      low
     )
     const flown = node('g', {}, cover)
     if (site) flown.append(inked(site.star))
@@ -214,7 +220,7 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
       away(site?.star)
       label.style.opacity = opacityOf(1 - frame.move(u, 0, 0.4))
       ring.style.opacity = shown
-      const [ax, ay] = [lerp(sx, 120 + 67.7 * i, u), lerp(sy, 551, u)]
+      const [ax, ay] = [lerp(sx, 119.5 + 60 * i, u), lerp(sy, 550, u)]
       const at = `${fx(ax)} ${fx(ay)}`
       label.setAttribute('transform', `translate(${fx(ax - sx)} ${fx(ay - sy)})`)
       mark.setAttribute('transform', `translate(${at}) scale(${lerp(0.5, 1, u).toFixed(3)})`)
@@ -230,6 +236,7 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
     away(shore)
     for (const part of arrived) away(part, ms < 2250)
     map.setAttribute('transform', zoom(f))
+    low.setAttribute('transform', `translate(0 ${fx(LOCATOR_DROP * f)})`)
     /* One share behind the shore, the frame lands on the inset as the shore does. */
     const held = zoom(f - 1)
     for (const part of [clip, card, inset]) part.setAttribute('transform', held)
@@ -244,9 +251,9 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
     inset.style.opacity = shown
     const u = frame.move(ms, 250, 2100)
     away(source)
-    count.setAttribute('x', fx(lerp(figure.cx, 147, u)))
-    count.setAttribute('y', fx(lerp(figure.cy, 357, u)))
-    count.setAttribute('font-size', fx(size * (150 / size) ** u))
+    count.setAttribute('x', fx(lerp(figure.cx, landing.cx, u)))
+    count.setAttribute('y', fx(lerp(figure.cy, landing.cy, u)))
+    count.setAttribute('font-size', fx(size * (landed / size) ** u))
     count.style.fill = `color-mix(in srgb, ${frame.INK} ${fx(100 * u)}%, ${look.fill})`
     cover.style.opacity = opacityOf(frame.move(ms, 0, 150))
     for (const paint of marks) paint(held, ms, shown)
@@ -493,6 +500,7 @@ export function staff(parts: Reading): Moment {
   const board = node('rect', { stroke: frame.INK, 'stroke-width': 1.5 }, layer)
   const marks = MALLETS.map((at, i) => ({ at, rung: 3 * i + 1, tick: node('rect', { fill: frame.INK }, layer) }))
   const inset = locator(parts)
+  const scene = to.querySelector('[data-tide]')
   return (ms, next, last) => {
     const f = frame.move(ms, 150, 1350)
     const x = lerp(up!.x, left, f)
@@ -541,8 +549,17 @@ export function staff(parts: Reading): Moment {
       const pop = frame.move(ms, at - 110, at) * (1.35 - 0.35 * frame.move(ms, at, at + 220))
       block(tick, x, line - 2, w * 0.45 * pop, line + 2)
     }
+    /*
+     * The slide's staff and sea come in on their own clock, inside the slide's,
+     * and the veil's give way to them over the second half of that rise.
+     */
+    const slide = frame.move(ms, 1300, 2200)
+    const drawn = frame.move(ms, 1700, 2250)
+    const gone = opacityOf(1 - clamp((drawn - 0.5) / 0.5))
+    for (const part of [board, body, ...marks.map(mark => mark.tick)]) part.style.opacity = gone
+    away(scene, false, slide && Math.min(1, drawn / slide))
     last.style.opacity = opacityOf(1 - frame.move(ms, 80, 730))
-    next.style.opacity = opacityOf(frame.move(ms, 1450, 2300))
+    next.style.opacity = opacityOf(slide)
     layer.style.opacity = opacityOf(1 - frame.move(ms, 2200, 2400))
   }
 }
