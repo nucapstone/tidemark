@@ -16,8 +16,7 @@ const BEACONS = [1154, 1284, 1414, 1546]
 const FACES = [80, 442, 822, 1202]
 const FLASHES = [124, 224, 391, 463, 529, 563, 635, 679, 753, 1200, 1257, 1645]
 /**
- * The milliseconds by which the recording starts the toss ahead of slide 6's
- * cue at 199.17 s, its first frame of it falling at 5975 thirtieths.
+ * The milliseconds by which the recording's toss runs ahead of slide 6's cue.
  */
 const LEAD = 10 / 3
 /**
@@ -73,7 +72,7 @@ export function coins({ from, incoming, layer, outgoing, to }: Reading): Moment 
     ring.setAttribute('ry', fx(ry))
     ring.style.stroke = `color-mix(in srgb, ${frame.INK} ${fx(100 * f)}%, ${coinInk})`
     ring.style.strokeWidth = `${fx(lerp(coinWidth, RIM, f) * (1 + 0.5 * face))}px`
-    for (const part of heading) away(part, false, cubicOut(clamp((at - 1480) / 500)))
+    for (const part of heading) away(part, false, cubicOut(clamp((ms - 1480) / 500)))
     ring.style.opacity = svg.opacityOf((0.75 + 0.25 * flash) * clamp((2000 - at) / 120))
     next.style.clipPath = at < 1480 ? `ellipse(${radii} at ${frame.origin(x, y)})` : ''
     last.style.opacity = svg.opacityOf(1 - frame.move(at, 80, 980))
