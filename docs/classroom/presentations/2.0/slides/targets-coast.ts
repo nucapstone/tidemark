@@ -6,7 +6,7 @@
 import type { Scene } from '../../beats/scene.ts'
 import type { Located } from '../../stage/gauges.ts'
 import { recorded } from '../../stage/site.ts'
-import { alpha, fx, show, write } from './motion.ts'
+import { alpha, fx, put, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 import { glide, swell } from './targets-motion.ts'
 import { REGIONS, TARGETS, type Target } from './targets-data.ts'
@@ -199,8 +199,8 @@ export function coast(sc: Scene) {
         const far = FAR.indexOf(pip.target)
         const land = run(now, SAID.seventeen + 0.3 + k * 0.06, 0.52, EASE.spring)
         const grown = far < 0 ? 1 : 1 + 0.5 * swell(run(now, SAID.four - 0.3 + far * 0.09, 0.6, EASE.line))
-        write(pip.group, 'opacity', fx(Math.min(1, land * 2)))
-        write(pip.inner, 'transform', `scale(${(Math.max(0.2, 0.2 + 0.8 * land) * grown).toFixed(3)})`)
+        put(pip.group, 'opacity', fx(Math.min(1, land * 2)))
+        put(pip.inner, 'transform', `scale(${(Math.max(0.2, 0.2 + 0.8 * land) * grown).toFixed(3)})`)
         pip.it.paint(layersOf(now, pip.target, RANKS, MAP_PACE, 1.8))
       }
     }

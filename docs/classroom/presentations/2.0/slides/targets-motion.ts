@@ -4,7 +4,7 @@
  */
 import { clamp } from '@tidemark/kit/drawing'
 
-import { fx, write } from './motion.ts'
+import { fx, put } from './motion.ts'
 
 /**
  * The share of its own speed the rising spring is damped by, a bounce of 0.18
@@ -64,8 +64,8 @@ export function ripple(part: SVGElement, seconds: number): void {
   const q = clamp(seconds / 0.9)
   const size = 0.8 + 2.4 * (1 - (1 - q) ** 2)
   const lit = q < 0.5 ? 1 - (1 - 2 * q) ** 2 : (2 - 2 * q) ** 2
-  write(part, 'r', fx(9 * size))
-  write(part, 'opacity', (0.8 * lit).toFixed(2))
+  put(part, 'r', fx(9 * size))
+  put(part, 'opacity', (0.8 * lit).toFixed(2))
   const width = `${Number(fx(2 * size))}px`
   if (part.style.strokeWidth !== width) part.style.strokeWidth = width
 }
@@ -77,6 +77,6 @@ export function ripple(part: SVGElement, seconds: number): void {
 export function lift(part: SVGElement, seconds: number, dy: number, shown = 1): void {
   const t = Math.max(seconds, 0)
   const p = 1 - Math.exp(-DECAY * t) * (Math.cos(RING * t) + (DECAY / RING) * Math.sin(RING * t))
-  write(part, 'opacity', (Number(clamp(p).toFixed(2)) * shown).toFixed(2))
-  write(part, 'transform', `translate(0 ${fx(dy * (1 - p))})`)
+  put(part, 'opacity', (Number(clamp(p).toFixed(2)) * shown).toFixed(2))
+  put(part, 'transform', `translate(0 ${fx(dy * (1 - p))})`)
 }

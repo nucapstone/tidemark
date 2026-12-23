@@ -5,7 +5,7 @@
  * spread, the nine that miss, and the four that miss by tens of centimeters.
  */
 import type { Scene } from '../../beats/scene.ts'
-import { alpha, fx, write } from './motion.ts'
+import { alpha, fx, put } from './motion.ts'
 import { glide, lift } from './targets-motion.ts'
 import { run } from './timeline.ts'
 import { SAID } from './targets-said.ts'
@@ -102,7 +102,7 @@ export function figures(sc: Scene) {
         else {
           const p = run(now, readout.from, 0.5, glide)
           alpha(node, Number(p.toFixed(2)) * gone)
-          write(node, 'transform', `translate(0 ${fx(12 * (1 - p))})`)
+          put(node, 'transform', `translate(0 ${fx(12 * (1 - p))})`)
         }
         for (const { at, node: line } of lines) lift(line, now - at, 10, gone)
       })
