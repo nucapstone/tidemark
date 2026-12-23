@@ -5,17 +5,16 @@ import { moving } from '../../../../common/presentations/gaps.ts'
 import { test } from '../../../../common/presentations/stage.ts'
 
 const COIN = 'rgb(1, 2, 3)'
-const RIM = 'rgb(4, 5, 6)'
 
 /**
  * The move from slide 5 into slide 6, drawn at any millisecond of its two
- * seconds, with the gauge's ring and the globe's rim in inks of their own.
+ * seconds, with the gauge's ring in an ink and weight of its own.
  */
 function turned() {
   const { incoming, outgoing, paint, veil } = moving(5)
   const coin = [...outgoing.querySelectorAll<SVGElement>('circle.tk-gauge-target')].at(-1)!
   coin.style.stroke = COIN
-  incoming.querySelector<SVGElement>('.tk-dt-disc')!.style.stroke = RIM
+  coin.style.strokeWidth = '2.4px'
   const heading = [
     incoming.querySelector('.tk-title')!.parentElement!,
     incoming.querySelector<SVGElement>('text.tk-halo.tk-end')!
@@ -34,9 +33,20 @@ describe('the gauge’s ring turning into slide 6’s globe', () => {
     const opening = [ring().style.stroke, ring().style.strokeWidth]
     draw(1440)
 
-    expect(opening[0]).toContain(`${RIM} 0.0%, ${COIN}`)
-    expect(ring().style.stroke).toContain(`${RIM} 100.0%, ${COIN}`)
-    expect(ring().style.strokeWidth).toBe('1.5px')
+    expect(opening[0]).toContain(`var(--tm-ink) 0.0%, ${COIN}`)
+    expect(ring().style.stroke).toContain(`var(--tm-ink) 100.0%, ${COIN}`)
+    expect(ring().style.strokeWidth).toMatch(/^1(\.0+)?px$/u)
+  })
+
+  test.for([
+    { drawn: 0, name: 'opens at full strength', opacity: 1 },
+    { drawn: 80, name: 'rests between the mallets', opacity: 0.75 },
+    { drawn: 819, name: 'comes to full a lead ahead of the second mallet', opacity: 1 }
+  ])('$name', ({ drawn, opacity }) => {
+    const { draw, ring } = turned()
+    draw(drawn)
+
+    expect(Number(ring().style.opacity)).toBeCloseTo(opacity, 2)
   })
 
   test('holds the heading back until the globe has opened, then brings it in', () => {
