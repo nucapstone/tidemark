@@ -160,11 +160,11 @@ function targets(to: SVGSVGElement, layer: SVGGElement) {
     .map(target => ({ region: target.region, x: first.sx(target.off), y: first.sy(target.mad) }))
     .toSorted((a, b) => a.y - b.y || a.x - b.x)
   const sites = marks.map(({ region, x, y }, i) => {
-    const mark = copied(REGIONS[region].hue, to)
-    layer.append(mark)
     const note = Math.round((i * (RUN.length - 1)) / (marks.length - 1))
-    return { again: undefined as number | undefined, mark, note, passes: 0, x, y }
+    return { again: undefined as number | undefined, mark: copied(REGIONS[region].hue, to), note, passes: 0, x, y }
   })
+  // One append after every style is read, since appending between reads restyles the page for each mark.
+  layer.append(...sites.map(site => site.mark))
   const apart = (site: (typeof sites)[number]): number =>
     Math.min(...sites.filter(o => o !== site).map(o => Math.hypot(o.x - site.x, o.y - site.y)))
   const lonely = sites.toSorted((a, b) => apart(b) - apart(a))
@@ -185,7 +185,7 @@ export function stream({ from, layer, outgoing, to }: Reading): Moment {
   const sites = targets(to, layer)
   const passes = [...from.querySelectorAll('circle.tk-ys-fill')]
     .filter(el => shown(el, from) && getComputedStyle(el).fillOpacity !== '0')
-    .map((el, k) => Object.assign(frame.bounds(el, outgoing), { el, k }))
+    .map((el, k) => Object.assign(frame.bounds(el, outgoing), { el, fill: getComputedStyle(el).fill, k }))
     .filter(d => d.w > 0)
     .toSorted((a, b) => a.cx - b.cx)
   const flights = passes.map((pass, i) => {
@@ -203,10 +203,10 @@ export function stream({ from, layer, outgoing, to }: Reading): Moment {
   free.forEach((flight, i) => {
     flight.arrive = 650 + (1350 * (i + 0.5 + 0.8 * (flight.seed - 0.5))) / free.length
   })
-  const draw = flights.map(({ arrive, cx, cy, el, end, seed, w }) => {
+  const draw = flights.map(({ arrive, cx, cy, el, end, fill, seed, w }) => {
     const length = Math.min(arrive - 325, 420 + 340 * seed)
     const start = arrive - length
-    const mark = node('circle', { fill: getComputedStyle(el).fill }, layer)
+    const mark = node('circle', { fill: fill }, layer)
     return (ms: number): void => {
       const share = clamp((ms - start) / length)
       const f = frame.move(ms, start, arrive)

@@ -1,25 +1,8 @@
-import { clamp } from '@tidemark/kit/drawing'
-
 import type { Voice } from '../../../../classroom/presentations/corner/rings.ts'
+import { DECODED_RATE, HOP, type Heard, STEPS, type Share, WINDOW, blank } from './measure.ts'
 
-/** Samples per second the recording is decoded at, as the talk's video read it. */
-const DECODED_RATE = 48_000
-
-/** Readings of the voice per second, one for each frame of the talk's video. */
-const STEPS = 60
-
-/** The samples each reading looks back over. */
-const WINDOW = 2048
-
-/**
- * The recording reduced to one entry a step: how loud and how bright the window
- * ending there is, and the mean square of the step that opens there.
- */
-interface Heard {
-  bright: Float32Array
-  level: Float32Array
-  power: Float32Array
-}
+/** The steps one message to the worker measures, ten seconds of the recording. */
+const SHARE = 600
 
 /**
  * A voice off the recording, read at any moment of it once `loaded` settles.
@@ -36,31 +19,34 @@ export interface Recorded extends Voice {
  */
 const copies = new Map<string, Promise<Heard>>()
 
-/** The sum of the squares of the samples from `from` to `to`, silent outside them. */
-function energy(samples: Float32Array, from: number, to: number): number {
-  let power = 0
-  for (let n = Math.max(0, from); n < Math.min(to, samples.length); n++) power += samples[n]! ** 2
-  return power
-}
-
 /**
- * Measures the window ending at each step. As in the original talk, the level
- * spans −50 to −10 dBFS and the brightness follows the difference power
- * relative to the signal power, scaled to 4 kHz.
+ * Measures `samples` in a worker, posting the next share as each one is
+ * answered, so the page's own thread copies one share at a time.
  */
-function measured(samples: Float32Array): Heard {
-  const hop = DECODED_RATE / STEPS
-  const scale = DECODED_RATE / (2 * Math.PI * 4000)
-  const steps = Math.ceil(samples.length / hop)
-  const heard = { bright: new Float32Array(steps), level: new Float32Array(steps), power: new Float32Array(steps) }
-  for (let k = 0; k < steps; k++) {
-    const to = k * hop
-    const power = energy(samples, to - WINDOW, to)
-    let difference = 0
-    for (let n = Math.max(1, to - WINDOW + 1); n < to; n++) difference += (samples[n]! - samples[n - 1]!) ** 2
-    heard.level[k] = clamp((10 * Math.log10(power / WINDOW + 1e-12) + 50) / 40)
-    heard.bright[k] = power ? clamp(scale * Math.sqrt(difference / power)) : 0.5
-    heard.power[k] = energy(samples, to, to + hop) / Math.min(hop, samples.length - to)
+async function measuring(samples: Float32Array): Promise<Heard> {
+  const heard = blank(Math.ceil(samples.length / HOP))
+  const worker = new Worker(new URL('./measure.worker.ts', import.meta.url), { type: 'module' })
+  let step = 0
+  const post = (): void => {
+    const lead = Math.min(step * HOP, WINDOW)
+    const share: Share = { lead: lead, samples: samples.slice(step * HOP - lead, (step + SHARE) * HOP) }
+    worker.postMessage(share, [share.samples.buffer])
+  }
+  try {
+    await new Promise((resolve, reject) => {
+      worker.addEventListener('error', reject)
+      worker.addEventListener('message', ({ data }: MessageEvent<Heard>) => {
+        heard.bright.set(data.bright, step)
+        heard.level.set(data.level, step)
+        heard.power.set(data.power, step)
+        step += SHARE
+        if (step < heard.level.length) post()
+        else resolve(heard)
+      })
+      post()
+    })
+  } finally {
+    worker.terminate()
   }
   return heard
 }
@@ -70,7 +56,7 @@ async function decode(source: string): Promise<Heard> {
   const response = await fetch(source)
   const context = new OfflineAudioContext(1, 1, DECODED_RATE)
   const buffer = await context.decodeAudioData(await response.arrayBuffer())
-  return measured(buffer.getChannelData(0))
+  return measuring(buffer.getChannelData(0))
 }
 
 /** The copy of the recording at `source`, a failed one dropped for the next reader. */
