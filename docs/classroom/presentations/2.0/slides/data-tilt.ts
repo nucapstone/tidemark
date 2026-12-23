@@ -29,9 +29,9 @@ const across = (x: number): string => `${fx(x / 16)}%`
 const down = (y: number): string => `${fx(y / 9)}%`
 
 /**
- * The drawing the tipped map moves to: a copy of the slide's, on a sheet that
- * tips about `at`, in a frame behind it that fades in from `panel`'s left and
- * top as far as `fade` names.
+ * The drawing the tipped map moves to: a copy of the slide's, cut at its own
+ * edges, on a sheet that tips about `at`, in a frame behind it that fades in
+ * from `panel`'s left and top as far as `fade` names.
  */
 function drawingOf(sc: Scene, [left, top]: Point, fade: { left: number; top: number }, [x, y]: Box) {
   const frame = document.createElement('div')
@@ -40,7 +40,7 @@ function drawingOf(sc: Scene, [left, top]: Point, fade: { left: number; top: num
   view.removeAttribute('aria-label')
   view.removeAttribute('role')
   view.setAttribute('aria-hidden', 'true')
-  Object.assign(view.style, { height: '100%', overflow: 'visible', width: '100%' })
+  Object.assign(view.style, { height: '100%', overflow: 'hidden', width: '100%' })
   Object.assign(sheet.style, {
     inset: '0',
     position: 'absolute',
