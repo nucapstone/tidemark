@@ -54,7 +54,7 @@ function ripples(sc: Scene, parent: Element, cx: number, at: readonly number[]) 
       ring.setAttribute('rx', fx(10 * (1 + 3.2 * p)))
       ring.setAttribute('ry', fx(3 * (1 + 3.2 * p)))
       ring.setAttribute('stroke-width', fx(2 * (1 + 3.2 * p)))
-      ring.setAttribute('opacity', fx(p > 0 && p < 1 ? 0.9 * (1 - p) : 0))
+      ring.setAttribute('opacity', fx(p < 1 ? 0.9 * (1 - p) : 0))
     })
 }
 
@@ -175,7 +175,7 @@ function satellite(sc: Scene, parent: Element) {
       const flight = run(now, at - 0.9, 1.1)
       craft.setAttribute(
         'transform',
-        `translate(${fx(-300 * (1 - flight))} ${fx(-70 * (1 - flight))}) rotate(${fx(-14 * (1 - flight))} ${SAT} 366)`
+        `translate(${fx(-300 * (1 - flight))} ${fx(-70 * (1 - flight))}) rotate(${fx(-14 * (1 - flight))})`
       )
       show(craft, flight)
       const open = run(now, at - 0.9, 1.3, EASE.inOut)

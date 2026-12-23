@@ -125,6 +125,20 @@ describe('slide 8 against the recording', () => {
   ])('has slid the reading as far as second $moved for $where', ({ beat, frame, moved, now }) => {
     expect(slideAt(beat, frame, now)).toBe(moved)
   })
+})
+
+describe('slide 8 drawn at the recording’s seconds', () => {
+  test('stands the ripples open and the satellite on an arc about the corner before their words', () => {
+    staging()
+    const { svg } = seeked(SAID.misplaced - 0.3)
+    const craft = svg.querySelector('.tk-ys-wing')!.parentElement!.parentElement!
+    const rings = [...svg.querySelectorAll('ellipse.tk-ys-water')]
+
+    expect([craft.getAttribute('transform'), rings.map(ring => ring.getAttribute('opacity'))]).toStrictEqual([
+      'translate(-300.0 -70.0) rotate(-14.0)',
+      ['0.9', '0.9', '0.9', '0.9', '0.9']
+    ])
+  })
 
   test('sends the first anchor’s passes out in the order its seeded draw gives', () => {
     const own = [...DOTS.keys()].filter(k => DOTS[k]!.anchor === ANCHORS[0])
