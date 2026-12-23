@@ -26,15 +26,15 @@ const spoken = clock(TAKE)
 
 /**
  * The second of the recorded talk the scene draws, counted from the end of the
- * change into the slide and held at the opening the change carries in. It is
- * undefined where the scene's clock is not the take's second, and at the end of
- * a beat before the last, where a stepped reader sees the beat whole.
+ * change into the slide. It is undefined where the scene's clock is not the
+ * take's second, and at the end of a beat before the last, where a stepped
+ * reader sees the beat whole.
  */
 function talked(s: Scene): number | undefined {
   const at = s.seconds()
   const end = TAKE.starts[s.beat + 1]
   if (Math.abs(at - spoken(s)) >= 1e-3 || (end !== undefined && at > end - 1e-3)) return undefined
-  return Math.max(TALK.held, steps(at, 0, moves))
+  return steps(at, 0, moves)
 }
 
 /**
@@ -55,7 +55,10 @@ export const OTHERS: Slide = {
     const couriers = buildCouriers(sc)
 
     sc.tick(s => {
-      const talk = talked(s)
+      const reached = talked(s)
+      // Until the talk passes `held`, the globe keeps the look the change into the slide carries it with.
+      orb.stage.classList.toggle('tk-carried', reached !== undefined && reached < TALK.held - 1e-3)
+      const talk = reached === undefined ? undefined : Math.max(TALK.held, reached)
       const since = TAKE.starts.map((_, beat) => {
         if (talk !== undefined) return talk - TALK.beats[beat]!
         return s.beat < beat ? -1e3 : s.p(beat, 1e4, 0, v => v) * 1e4
