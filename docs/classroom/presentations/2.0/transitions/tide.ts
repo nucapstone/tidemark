@@ -176,9 +176,11 @@ export function staff(parts: Reading): Moment {
   return (ms, next, last) => {
     const f = frame.move(ms, 150, 1350)
     const x = lerp(up!.x, left, f)
-    const y = lerp(up!.y, top, f) - 40 * Math.sin(Math.PI * f)
+    const lift = 40 * Math.sin(Math.PI * f)
+    const y = lerp(up!.y, top, f) - lift
     const w = lerp(up!.w, right - left, f)
-    const base = lerp(up!.y + up!.h, bed, f)
+    // The board's foot sits 40 under the sea bed, and the water's footing cuts it off there.
+    const base = lerp(up!.y + up!.h, bed + 40, f) - lift
     const pool = poolAt(ms)
     pour.paint(ms, pool)
     inset(ms)
