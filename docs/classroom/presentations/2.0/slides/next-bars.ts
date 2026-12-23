@@ -4,7 +4,7 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import { stroke } from './casebook-icons.ts'
-import { glide, quadInOut, sprung, through } from './eased.ts'
+import { glide, quadInOut, sprung } from './eased.ts'
 import * as move from './motion.ts'
 import * as data from './next-data.ts'
 import { SAID } from './next-said.ts'
@@ -19,6 +19,15 @@ export const BLUE = 'var(--tk-toronto)'
 export const DOT = 'var(--tm-toronto-shown)'
 export const PEN = `stroke:${DOT}`
 export const RIM = `stroke:${BLUE}`
+
+/**
+ * A ring of radius `r0` widened by `p` of its growth, its stroke with it.
+ */
+export function widen(ring: SVGElement, r0: number, p: number): void {
+  const grown = 1 + 1.56 * p
+  ring.setAttribute('r', move.fx(r0 * grown))
+  ring.setAttribute('stroke-width', (2.5 * grown).toFixed(2))
+}
 
 /**
  * The blended color of the unsplit offset and the light that passes down it.
@@ -94,10 +103,11 @@ function words(sc: Scene) {
     style: 'fill:var(--tk-ube)'
   })
   const swot = sc.text(220, BASE - 67, 'SWOT’S PART', 'tk-label', { style: 'fill:var(--tm-link)' })
-  return (now: number, split: number): void => {
+  return (now: number): void => {
+    const rise = -10 * time.run(now, SAID.split, 0.46, time.EASE.line)
     settle(label, arrived(now, SAID.tell), 12)
     move.alpha(ask, arrived(now, SAID.same) - arrived(now, SAID.together - 0.2))
-    settle(survey, arrived(now, SAID.together + 0.4), 12, -10 * split)
+    settle(survey, arrived(now, SAID.together + 0.4), 12, rise)
     settle(swot, arrived(now, SAID.together + 0.54), 12)
   }
 }
@@ -109,7 +119,10 @@ function words(sc: Scene) {
 export function offset(sc: Scene) {
   const { glint, parts, upper, whole } = offsetBar(sc)
   const ink = 'stroke:var(--tm-ink)'
-  const seam = stroke(sc, sc.svg, `M${x - 14} 0h${w + 28}`, ink, 3, { 'stroke-dasharray': '8 6' })
+  const seam = stroke(sc, sc.svg, `M${x - 14} 0h${w + 28}`, ink, 3, {
+    'stroke-dasharray': '8 6',
+    'stroke-linecap': 'butt'
+  })
   const check = sc.el('rect', {
     fill: 'none',
     height: h - cut + 6,
@@ -126,9 +139,8 @@ export function offset(sc: Scene) {
   const parted = lock + 0.1
   const { EASE, run } = time
   return (now: number): void => {
-    const split = run(now, SAID.split, 1, EASE.spring)
     move.drawn(base, run(now, SAID.tell - 0.7, 0.7, glide))
-    labels(now, split)
+    labels(now)
     glint.setAttribute('y', move.fx(TOP - 160 + (((now * 1000) / 9) % (h + 300))))
     move.alpha(glint, run(now, SAID.error + 0.4, 0.4))
     const p = run(now, SAID.error, lock - SAID.error, EASE.line)
@@ -137,7 +149,9 @@ export function offset(sc: Scene) {
     move.alpha(parts, now >= parted ? 1 : 0)
     move.alpha(whole, now >= parted ? 0 : 1)
     const lift = 20 * sprung(now, parted, 0.38, 0.9)
-    move.place(upper, 0, -lift - through(now, SAID.split, 1, [0, 20, 10], EASE.spring))
+    /* The survey's part springs up on the word, holds, then settles halfway back. */
+    const raised = 20 * sprung(now, SAID.split, 0.32, 0.52) - 10 * sprung(now, SAID.split + 0.97, 0.32, 0.52)
+    move.place(upper, 0, -lift - raised)
     move.alpha(check, pulse(now, SAID.compare, 1.3))
   }
 }
