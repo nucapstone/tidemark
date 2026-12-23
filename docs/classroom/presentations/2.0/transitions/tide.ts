@@ -16,6 +16,11 @@ import { shored, waterOf } from './tide-sea.ts'
 
 export { bar } from './tide-bar.ts'
 
+/**
+ * How many ms ahead of the change's clock the video draws slide 9's coast,
+ * count, and marks on their way to the casebook.
+ */
+const FLIGHT_LEAD = 20 / 3
 const MALLETS = [430, 710, 990, 1270]
 
 /**
@@ -258,7 +263,7 @@ export function staff(parts: Reading): Moment {
     const pool = poolAt(now)
     pour.paint(now, pool)
     casebook.hold(pool.drift)
-    inset(now)
+    inset(ms + FLIGHT_LEAD)
     away(up!.el)
     away(across!.el)
     block(board, x, y, w, Math.min(base, pool.bottom))

@@ -3,12 +3,13 @@
  * first word at 384.4: where each beat opens, and the second at which the
  * motions each word cues begin. Each beat spans exactly its stretch of the
  * talk, which plays the slide at the recording's own pace, and the last one
- * runs on through the slide's 0.9 s of rest. The sheets for Stonington,
- * Jonesport, and Stonington again turn just before their beats open.
+ * runs on through the slide's 0.29 s of rest, until the change into slide 11
+ * begins at 436.21. The sheets for Stonington, Jonesport, and Stonington again
+ * turn just before their beats open.
  */
 import type { Recording } from './timeline.ts'
 
-export const RECORDING: Recording = { starts: [0, 3.57, 17.01, 27.63, 35.81, 41.53], total: 52.42 }
+export const RECORDING: Recording = { starts: [0, 3.57, 17.01, 27.63, 35.81, 41.53], total: 51.81 }
 
 export const SAID = {
   after: 11.91,
