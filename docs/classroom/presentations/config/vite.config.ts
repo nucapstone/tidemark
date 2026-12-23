@@ -75,7 +75,9 @@ function listed(root: string): Plugin {
         .map(id => id.split('?', 1)[0]!)
         .filter(id => path.isAbsolute(id) && id.startsWith(root))
         .map(id => path.relative(root, id))
-      const files = [...modules, ...sheetsUnder(root)]
+      // A worker is bundled apart, so the modules above leave its entry out.
+      const workers = globSync('docs/classroom/presentations/**/*.worker.ts', { cwd: root })
+      const files = [...modules, ...workers, ...sheetsUnder(root)]
       this.emitFile({ fileName: READ, source: JSON.stringify([...new Set(files)].toSorted()), type: 'asset' })
     }
   }

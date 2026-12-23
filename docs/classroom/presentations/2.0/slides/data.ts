@@ -10,7 +10,7 @@ import { heading } from '../../stage/type.ts'
 import { column } from './data-column.ts'
 import { FALL } from './data-fall.ts'
 import { MAINE, globe } from './data-globe.ts'
-import { PANEL, map } from './data-map.ts'
+import { PANEL, map, readyVeil } from './data-map.ts'
 import { RECORDING, SAID } from './data-said.ts'
 import { tiltAt, tipped } from './data-tilt.ts'
 import { glide } from './eased.ts'
@@ -28,6 +28,7 @@ const LANDED = { from: SAID.swaths + 1.15, to: SAID.kennebec - 2.825 } as const
  * counts, and the sources.
  */
 export const DATA: Slide = {
+  ahead: readyVeil,
   beats: ['The mesh', 'The gap', 'The record', 'The sources'],
   cls: 'tk-data',
   name: 'Where SWOT sees Maine',

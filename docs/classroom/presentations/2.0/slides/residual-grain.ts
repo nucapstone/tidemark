@@ -113,7 +113,7 @@ async function drawn(field: Field, k: number, pen: CanvasRenderingContext2D | nu
  * Resolves in the page's next idle stretch, or in a turn of its own where the
  * browser reports none.
  */
-const idle = (): Promise<unknown> =>
+export const idle = (): Promise<unknown> =>
   new Promise(done => {
     if ('requestIdleCallback' in globalThis) requestIdleCallback(done, { timeout: 500 })
     else setTimeout(done)
