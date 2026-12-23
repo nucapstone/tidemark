@@ -15,6 +15,14 @@ import * as frame from './frame.ts'
 const BEACONS = [1154, 1284, 1414, 1546]
 const FACES = [80, 442, 822, 1202]
 const FLASHES = [124, 224, 391, 463, 529, 563, 635, 679, 753, 1200, 1257, 1645]
+/**
+ * The milliseconds by which the recording's toss runs ahead of slide 6's cue.
+ */
+const LEAD = 10 / 3
+/**
+ * The stroke width of the globe's rim as the ring lands on it.
+ */
+const RIM = 1
 const PULSES = [137, 278, 486, 524, 582, 726, 860, 968, 1018, 1066, 1092, 1240, 1498, 1529, 1583, 1638, 1675]
 
 /**
@@ -42,29 +50,32 @@ export function coins({ from, incoming, layer, outgoing, to }: Reading): Moment 
   const disc = to.querySelector('.tk-dt-disc')!
   const end = frame.bounds(disc, incoming)
   const ring = node('ellipse', { fill: 'none' }, layer)
-  const [coinInk, rimInk] = [getComputedStyle(coin).stroke, getComputedStyle(disc).stroke]
+  const { stroke: coinInk, strokeWidth } = getComputedStyle(coin)
+  const coinWidth = Number(strokeWidth.replace('px', '')) || 2.4
   const heading = [to.querySelector('.tk-title')!.parentElement, to.querySelector('text.tk-halo.tk-end')]
   const r0 = start.w / 2
   return (ms, next, last) => {
-    const f = frame.move(ms, 80, 1440)
+    const at = ms + LEAD
+    const f = frame.move(at, 80, 1440)
     const x = lerp(start.cx, end.cx, f)
     const y = lerp(start.cy, end.cy, f) - 220 * Math.sin(Math.PI * f)
     const ry = r0 * (end.w / 2 / r0) ** f
-    const rx = Math.max(0.5, ry * Math.abs(Math.cos(Math.PI * turns(ms))))
-    const face = Math.max(...FACES.map(at => Math.exp(-(((ms - at) / 25) ** 2))))
-    const pulse = Math.max(...PULSES.map(at => Math.exp(-(((ms - at) / 9) ** 2))))
+    const rx = Math.max(0.5, ry * Math.abs(Math.cos(Math.PI * turns(at))))
+    const face = Math.max(...FACES.slice(1).map(mallet => Math.exp(-(((at - mallet) / 25) ** 2))))
+    const pulse = Math.max(...PULSES.map(beat => Math.exp(-(((at - beat) / 9) ** 2))))
+    const flash = Math.max(1 - frame.move(at, 0, 80), face, pulse)
     const radii = `${svg.across(rx)} ${svg.down(ry)}`
     away(coin)
     ring.setAttribute('cx', fx(x))
     ring.setAttribute('cy', fx(y))
     ring.setAttribute('rx', fx(rx))
     ring.setAttribute('ry', fx(ry))
-    ring.style.stroke = `color-mix(in srgb, ${rimInk} ${fx(100 * f)}%, ${coinInk})`
-    ring.style.strokeWidth = `${fx(lerp(3, 1.5, f) + 1.5 * face * (1 - f))}px`
+    ring.style.stroke = `color-mix(in srgb, ${frame.INK} ${fx(100 * f)}%, ${coinInk})`
+    ring.style.strokeWidth = `${fx(lerp(coinWidth, RIM, f) * (1 + 0.5 * face))}px`
     for (const part of heading) away(part, false, cubicOut(clamp((ms - 1480) / 500)))
-    ring.style.opacity = svg.opacityOf((0.75 + 0.25 * Math.max(face, pulse)) * clamp((2000 - ms) / 120))
-    next.style.clipPath = ms < 1480 ? `ellipse(${radii} at ${frame.origin(x, y)})` : ''
-    last.style.opacity = svg.opacityOf(1 - frame.move(ms, 80, 980))
+    ring.style.opacity = svg.opacityOf((0.75 + 0.25 * flash) * clamp((2000 - at) / 120))
+    next.style.clipPath = at < 1480 ? `ellipse(${radii} at ${frame.origin(x, y)})` : ''
+    last.style.opacity = svg.opacityOf(1 - frame.move(at, 80, 980))
   }
 }
 
