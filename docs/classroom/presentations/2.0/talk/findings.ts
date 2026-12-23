@@ -15,7 +15,7 @@ import { TRIED } from '../slides/tried.ts'
 export const FINDINGS = [
   { recording: TARGETS, rest: 0.9, slide: TARGETS_SLIDE, speaker: 'emma' },
   { recording: CASES, rest: 0.9, slide: CASEBOOK, speaker: 'kaylee' },
-  { recording: TESTS, slide: TRIED, speaker: 'james' },
+  { recording: TESTS, rest: 0.32, slide: TRIED, speaker: 'james' },
   { recording: PLAN, slide: NEXT, speaker: 'emma' },
   { recording: CLOSE, rest: CLOSE.total - VOICE_END, slide: CLOSING, speaker: 'james' }
 ] as const

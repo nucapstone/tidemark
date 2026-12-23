@@ -108,7 +108,7 @@ export function floor(sc: Scene) {
       alpha(shown, spread)
       place(shown, 0, 0, spread, 1)
       surface(tag, now, SAID.away, 10)
-      surface(close, now, SAID.every + 0.2, 14)
+      surface(close, now, SAID.every + 0.265, 14)
       const ridden = now - SAID.away - 0.3
       const p = (Math.max(0, ridden) / 5.2) % 1
       const n = 1 + 13 * (1 - (1 - p) * (1 - p))

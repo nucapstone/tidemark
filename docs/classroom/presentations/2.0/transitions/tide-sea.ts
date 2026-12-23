@@ -6,6 +6,7 @@ import { lerp, node } from '@tidemark/kit/drawing'
 
 import * as schemas from '../../stage/schemas.ts'
 import { ramp, uid } from '../../stage/svg.ts'
+import { copyOf } from '../../transition/look.ts'
 import { fx } from '../slides/motion.ts'
 
 /** The stops that fade the casebook sea's west and east edges, as offsets and opacities. */
@@ -22,6 +23,17 @@ const SHORE = [
  */
 export function late(span: number, travel: number, slack = 0.5): number {
   return span * Math.cbrt(slack / 4 / Math.max(travel, slack))
+}
+
+/**
+ * The staff's numbers on `slide`, and a copy of them in the veil under `layer`,
+ * which covers whatever `layer` already holds.
+ */
+export function lifted(layer: Element, slide: SVGSVGElement): { copy: SVGGElement; own: SVGGElement } {
+  const own = slide.querySelector('[data-tide] > g[clip-path] > g > text')!.closest<SVGGElement>('g[clip-path]')!
+  const copy = node('g', {}, layer)
+  copyOf(own, slide, copy)
+  return { copy, own }
 }
 
 /**
