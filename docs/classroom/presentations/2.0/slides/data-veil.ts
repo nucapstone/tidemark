@@ -13,7 +13,7 @@ import type { Mark } from './data-dots.ts'
  * the Kennebec's, the blur that softens their edges, and how strongly the veil
  * lies on the land beyond, the lengths in stage units.
  */
-const VEIL = { band: 44, gauge: 46, gap: 54, soft: 14, strength: 0.88 } as const
+const VEIL = { band: 44, gauge: 46, gap: 33, soft: 14, strength: 0.88 } as const
 
 /**
  * The shape the veil is lit round: a disc on each gauge, and the Kennebec's as
