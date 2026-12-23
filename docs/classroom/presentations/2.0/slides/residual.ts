@@ -8,12 +8,12 @@
 import type { Slide } from '../../beats/scene.ts'
 import { heading } from '../../stage/type.ts'
 import { chain } from './residual-chain.ts'
-import { CARD, row, unfold } from './residual-ink.ts'
+import { grain } from './residual-grain.ts'
+import { CARD, row, scrolled, unfold } from './residual-ink.ts'
 import { glide, lens } from './residual-lens.ts'
 import { record } from './residual-record.ts'
 import { RECORDED, RECORDING, SAID } from './residual-said.ts'
 import { spread } from './residual-spread.ts'
-import { fx } from './motion.ts'
 import { EASE, clock, run } from './timeline.ts'
 
 /**
@@ -34,6 +34,7 @@ export const RESIDUAL: Slide = {
   draw(sc) {
     const read = clock(RECORDING)
     const last = RECORDED
+    const drift = grain(sc)
     const ball = lens(sc)
     heading(sc, 'METHODS', 'From a pass to one residual')
     const card = sc.el('rect', {
@@ -62,9 +63,10 @@ export const RESIDUAL: Slide = {
       const lap = run(now, SAID.ellipsoid - 1.3, 1, EASE.inOut) + run(now, last - 0.9, 1, EASE.inOut)
       const flash = run(now, SAID.stray - 0.86, 0.4) * (1 - run(now, SAID.stray + 0.44, 0.35))
       const kept = 1 - 0.55 * run(now, SAID.median - 0.7, 1.4, glide)
+      drift(now)
       unfold(card, SAID.median - 1.1, now)
       ball.paint(now, { kept, lift: LIFT, shore: flash, tilt })
-      tape.setAttribute('transform', `translate(0 ${fx(-CARD.height * lap)})`)
+      scrolled(tape, lap)
       hist.paint(now)
       datums.paint(now)
       tally.paint(now)
