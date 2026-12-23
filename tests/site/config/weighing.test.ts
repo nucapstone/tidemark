@@ -105,6 +105,18 @@ const CHUNKS = [
     imports: [],
     moduleIds: ['/site/classroom/presentations/2.0/slides/readers.ts']
   },
+  {
+    facadeModuleId: null,
+    fileName: 'assets/chunks/player.js',
+    imports: [],
+    moduleIds: ['/site/.vitepress/theme/components/talk/talk.tsx']
+  },
+  {
+    facadeModuleId: null,
+    fileName: 'assets/chunks/opening.js',
+    imports: [],
+    moduleIds: ['/site/classroom/presentations/2.0/slides/opening.ts']
+  },
   { facadeModuleId: null, fileName: 'assets/chunks/talk.js', imports: [], moduleIds: [rendered('talk.json')] }
 ]
 
@@ -161,8 +173,8 @@ describe('the plugin weighing each visual’s chunks', () => {
 describe('the plugin weighing a first load', () => {
   it(
     'writes the files a first load runs, the entry every page loads with the layout’s own parts, each page’s own, ' +
-      'its lean copy, its layout, and each visual it draws with every chunk it imports, the talk page’s second slide ' +
-      'but no data a later one reads, and the not-found page’s',
+      'its lean copy, its layout, and each visual it draws with every chunk it imports, the talk page’s player and ' +
+      'first two slides but no data a later one reads, and the not-found page’s',
     () => {
       const motion = 'assets/chunks/motion.js'
       expect(emitted({ vitepress: { configDeps: [], srcDir: '/site' } })['loads.json']).toStrictEqual({
@@ -174,6 +186,8 @@ describe('the plugin weighing a first load', () => {
             'assets/background_talk.md.lean.js',
             FRAMEWORK,
             motion,
+            'assets/chunks/opening.js',
+            'assets/chunks/player.js',
             'assets/chunks/readers.js'
           ],
           'index.html': [
