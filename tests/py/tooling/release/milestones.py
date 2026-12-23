@@ -7,10 +7,11 @@ GraphQL moves and version bumps.
 
 from collections.abc      import Mapping, Sequence
 from common.release_stubs import StubHub, StubShell
+from functools            import partial
 from json                 import loads
 from packaging.version    import Version
 from pathlib              import Path
-from pytest               import mark, raises
+from pytest               import MonkeyPatch, mark, raises
 from subprocess           import CalledProcessError, CompletedProcess
 
 from tidemark.sources.storage.releases import Milestone
@@ -330,6 +331,50 @@ def test_rollover_bump_pr_idempotency_across_remote_and_local_retry_states(
     assert not any(args[0] == "commit" for args in local_shell.git_calls)
     assert any(args[0] == "push" for args in local_shell.git_calls)
     assert len(local_hub.prs) == 1
+
+
+def test_rollover_keeps_the_milestone_open_until_the_bump_lands(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts a rollover whose bump pull request fails leaves the released
+    milestone open, and that a retry from the recorded progress closes it.
+    """
+    checkout = tmp_path / "repo"
+    checkout.mkdir()
+    (checkout / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
+
+    def _refused(**_fields: object) -> str:
+        """
+        Fails as `gh pr create` does.
+        """
+        raise CalledProcessError(1, "gh")
+
+    hub = RolloverHub()
+    snapshots: list[RolloverState] = []
+    rolled = partial(
+        rollover_milestones,
+        checkout     = checkout,
+        closing_text = "Closing 2.0",
+        hub          = hub,
+        on_step      = snapshots.append,
+        opening_text = "Opening 2.1",
+        pages_run_id = 321,
+        published_at = "2026-12-20T06:00:00Z",
+        released     = Milestone(description=None, number=10, title="2.0"),
+        shell        = BumpShell(checkout),
+        successor    = "2.1",
+        total_bytes  = 4096
+    )
+    with monkeypatch.context() as patched:
+        patched.setattr(hub, "create_pull_request", _refused)
+        with raises(CalledProcessError):
+            rolled(rollover=RolloverState())
+    assert hub.closed == []
+
+    assert rolled(rollover=snapshots[-1]).milestone_closed
+    assert len(hub.closed) == 1
 
 
 def test_rollover_milestones_is_idempotent_across_retries(tmp_path: Path):

@@ -33,13 +33,6 @@ export type Listing = (manifestPath: string) => string
 export type Themed = DefaultTheme.Config & { provenance: Provenance; replayable: Replayable[] }
 
 /**
- * Each published release whose replay fails `data:compare --check` and
- * `data:measure --check` at its own tag, since its tars hold readings a source
- * revised after the tag pinned them, which no reader is offered.
- */
-export const FAILING: ReadonlySet<string> = new Set(['1.3.0'])
-
-/**
  * Compares release numbers one part at a time so 1.10.0 follows 1.9.0.
  */
 export function compareVersions(left: string, right: string): number {
@@ -102,8 +95,8 @@ function releasesOf(metaUrl: string, read: Listing): Listed[] {
 /**
  * Reads the releases a replay can rebuild and compare from the tracked static
  * `releases.json` manifest, keeping each release up to the version
- * `pyproject.toml` records that carries its built site and that `FAILING`
- * leaves in, newest first, with zero build-time GitHub API calls.
+ * `pyproject.toml` records that carries its built site, newest first, with
+ * zero build-time GitHub API calls.
  *
  * Args:
  *   metaUrl : Where the configuration sits.
@@ -116,9 +109,7 @@ function releasesOf(metaUrl: string, read: Listing): Listed[] {
 export function replayable(metaUrl: string, read: Listing = listed): Replayable[] {
   const { repository, version } = projectFacts(metaUrl)
   const releases = releasesOf(metaUrl, read)
-    .filter(
-      ({ has_site: hasSite, tag }) => hasSite !== false && !FAILING.has(tag) && compareVersions(tag, version) <= 0
-    )
+    .filter(({ has_site: hasSite, tag }) => hasSite !== false && compareVersions(tag, version) <= 0)
     .toSorted((a, b) => compareVersions(b.tag, a.tag))
     .map(({ bytes, published, tag }) => ({ bytes, published, tag }))
   if (releases.length === 0) {

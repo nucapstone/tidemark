@@ -12,4 +12,4 @@ A Windows machine first sets up Ubuntu under WSL 2 through `wsl --install`, run 
 4. `http://127.0.0.1:4173/` and `http://127.0.0.1:4174/` open the release's site and the rebuild, read together page by page, with each file that differs named beside the visual it feeds
 5. `http://127.0.0.1:4174/reproduce/sandbox/` opens the rebuild's [Sandbox](sandbox/index.md), which holds every visual on the site that reads data beside the files it reads and what the replay found for each
 
-A replay reads the data snapshot by digest from the local OCI cache or GHCR. Run `tidemark replay <tag> --from-oci --check` to require that snapshot. A regular replay can also use historical release assets. Neither mode needs an Earthdata, USGS, or AVISO+ login.
+A replay reads the data snapshot by digest from the local OCI cache or GHCR. For 1.5.0, the snapshot includes [NOAA tide predictions](sandbox/index.md#historical-inputs-and-agreement) missing from the original release archives. Run `tidemark replay <tag> --from-oci --check` to check the snapshot without serving the sites. No Earthdata, USGS, or AVISO+ login is required.

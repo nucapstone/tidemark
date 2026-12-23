@@ -38,7 +38,7 @@ from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, call
 from xarray        import Dataset, open_dataset
 
-from tidemark.analysis.geodesy.coast     import Coastline
+from tidemark.analysis.geodesy.coast     import Coastline, Segments
 from tidemark.analysis.pipeline.config   import Level, Variant
 from tidemark.sources.credentials.logins import AvisoLogin
 from tidemark.sources.storage.releases   import Credit, Pack
@@ -578,14 +578,13 @@ def test_the_samples_manifest_names_every_definition_a_read_of_any_level_runs(
     shore  : Coastline
 ):
     """
-    Asserts that `Sampling.definitions` names exactly the `tidemark`
-    functions staging a part of each file calls, a Level 2 Expert part, a
-    Level 2 Unsmoothed part joining the Expert part of its pass, and a Level
-    3 part, beside the class holding each method among them and each class
-    the samples schema or a fetch record inherits, and the functions a read
-    calls only on a reach's first read or for a position within a relative
-    `Reach.TOLERANCE` of `meters`, so a read calling a function the list
-    leaves out fails here.
+    Asserts that `Sampling.definitions` names exactly the definitions that
+    build the coastline segments and stage a Level 2 Expert part, a Level
+    2 Unsmoothed part with its Expert part, and a Level 3 part, beside each
+    method's class, the classes the samples and fetches inherit from, and
+    the functions a reach calls on its first read or near its boundary. The
+    first read caches the segments, so the trace covers their construction
+    separately.
     """
     found                 = AvisoPass.named(aviso_path(52, 270))
     served[found.address] = remote([43.63, 43.65, 43.67])
@@ -621,7 +620,8 @@ def test_the_samples_manifest_names_every_definition_a_read_of_any_level_runs(
         )
     ]
 
-    called = set().union(
+    lines  = shore.read()
+    called = traced(lambda: Segments.from_lines(shore.box, lines)).union(
         *(
             traced(
                 lambda: parts.staged(shore, part, {}, folder / f"{part.stem}.parquet")

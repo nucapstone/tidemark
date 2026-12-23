@@ -8,9 +8,12 @@ carry-forward ledger between `tidemark update` and `mise release`.
 from collections.abc import Iterable, Sequence
 from datetime        import UTC, datetime
 from enum            import IntEnum, StrEnum, auto
+from hashlib         import sha256
 from os              import chmod
 from pathlib         import Path
-from pydantic        import AwareDatetime, BaseModel, Field, ValidationError
+from pydantic        import (
+    AwareDatetime, BaseModel, Field, ValidationError, model_validator
+)
 from typing          import ClassVar, Literal, Self
 
 from tidemark.sources.storage.store import Store
@@ -232,7 +235,7 @@ class RolloverState(
 
     next_milestone: str | None = None
     """
-    Title of the successor milestone opened or reused during rollover.
+    Title of the successor milestone chosen for this release.
     """
 
     next_milestone_number: int | None = None
@@ -244,6 +247,12 @@ class RolloverState(
     """
     Workflow run ID of the `🌊 Pages` run that built and deployed this
     release commit.
+    """
+
+
+class SealedManifestError(ValueError):
+    """
+    Raised when a sealed `manifest.json` binds other release contents.
     """
 
 
@@ -274,6 +283,44 @@ class Waiver(
     """
     UTC timestamp when the waiver was recorded.
     """
+
+
+class Approval(
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
+    """
+    Digests of what the `REVIEW` checkpoint approved.
+    """
+
+    dispositions: str
+    """
+    SHA-256 digest of the reviewed dispositions.
+    """
+
+    notes: str
+    """
+    SHA-256 digest of the closing and opening descriptions.
+    """
+
+    @classmethod
+    def of(
+        cls,
+        closing      : str,
+        opening      : str,
+        dispositions : Iterable[Disposition] = ()
+    ) -> Self:
+        """
+        Digests the two descriptions and the `dispositions` reviewed with
+        them.
+        """
+        listed = "\0".join(each.model_dump_json() for each in dispositions)
+        return cls(
+            dispositions = sha256(listed.encode()).hexdigest(),
+            notes        = sha256(f"{closing}\0{opening}".encode()).hexdigest()
+        )
 
 
 class Journal(
@@ -476,6 +523,31 @@ class ReleaseManifest(
         except (FileNotFoundError, ValidationError):
             return None
 
+    def sealed(self, path: Path) -> bool:
+        """
+        Checks whether `path` already holds this manifest's binding (same
+        version, head, tree, snapshot, and assets).
+
+        Raises:
+            SealedManifestError: When `path` holds different release
+                                 contents.
+        """
+        if not path.exists():
+            return False
+        existing = self.read(path)
+        if existing is not None and (
+            existing.version             == self.version
+            and existing.head            == self.head
+            and existing.tree            == self.tree
+            and existing.snapshot_digest == self.snapshot_digest
+            and existing.assets          == self.assets
+        ):
+            return True
+        raise SealedManifestError(
+            f"immutable manifest already exists at {path} with different "
+            f"contents. Move {path.parent} aside, then rerun."
+        )
+
     def write_immutable(self, path: Path):
         """
         Writes this manifest atomically via `Store.replacing` and seals it
@@ -484,22 +556,11 @@ class ReleaseManifest(
         otherwise refuses to overwrite an immutable manifest.
 
         Raises:
-            ValueError: When `path` already exists with different release
-                        contents.
+            SealedManifestError: When `path` already exists with different
+                                 release contents.
         """
-        if path.exists():
-            existing = self.read(path)
-            if existing is not None and (
-                existing.version             == self.version
-                and existing.head            == self.head
-                and existing.tree            == self.tree
-                and existing.snapshot_digest == self.snapshot_digest
-                and existing.assets          == self.assets
-            ):
-                return
-            raise ValueError(
-                f"immutable manifest already exists at {path} with different contents"
-            )
+        if self.sealed(path):
+            return
 
         path.parent.mkdir(exist_ok=True, parents=True)
         with Store.replacing(path) as partial:
@@ -547,6 +608,19 @@ class ReleaseState(
     Draft asset names explicitly adopted into the release manifest.
     """
 
+    announced: dict[str, bool | str | None] | None = None
+    """
+    Parts of the draft, keyed as `DraftRelease.announced`, that `PUBLISH`
+    compares the draft with, set when `REVIEW` first stops or passes a new
+    approval and replaced by each run that reaches `PUBLISH`.
+    """
+
+    approval: Approval | None = None
+    """
+    What was approved at `REVIEW`, by `--approve-notes`, `--yes`, or the
+    prompt.
+    """
+
     defer_open: bool = False
     """
     Whether open milestone issues and pull requests are deferred to rollover.
@@ -555,12 +629,6 @@ class ReleaseState(
     dropped_assets: tuple[str, ...] = ()
     """
     Unrecognized draft asset names approved for removal via `--drop-asset`.
-    """
-
-    notes_approved: bool = False
-    """
-    Whether the `REVIEW` checkpoint was explicitly approved via
-    `--approve-notes` or interactive confirmation.
     """
 
     private_snapshot: bool = False
@@ -648,6 +716,18 @@ class ReleaseState(
             return cls.model_validate_json(path.read_bytes())
         except (FileNotFoundError, ValidationError):
             return None
+
+    @model_validator(mode="before")
+    @classmethod
+    def unapproved(cls, saved: object) -> object:
+        """
+        Drops the `notes_approved` flag a saved record may hold, which
+        carries no digest of what was approved, so the record loads as not
+        approved.
+        """
+        if not isinstance(saved, dict):
+            return saved
+        return {key: value for key, value in saved.items() if key != "notes_approved"}
 
     def with_waivers(
         self,

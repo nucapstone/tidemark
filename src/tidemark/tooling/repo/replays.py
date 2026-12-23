@@ -6,7 +6,7 @@ the `site:replay` task and each step it runs read, the clone kept under
 run.
 """
 
-from asyncio            import create_subprocess_exec, gather, run as awaited
+from asyncio            import Lock, create_subprocess_exec, gather, run as awaited
 from collections        import Counter
 from collections.abc    import Collection, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -19,7 +19,7 @@ from os                 import chmod, environ, pathsep
 from packaging.version  import InvalidVersion, Version
 from pathlib            import Path
 from polars             import read_parquet
-from pydantic           import BaseModel, ValidationError
+from pydantic           import BaseModel, Field, ValidationError
 from re                 import MULTILINE, findall
 from shlex              import join
 from shutil             import copyfile, copytree, disk_usage, rmtree, which
@@ -35,14 +35,16 @@ from tidemark.sources.storage.atomic     import refreshing, version
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.oci        import (
     ArchivedSnapshot, DataPins, LayerDescriptor, OciLayout, OciPuller, Provenance,
-    SnapshotManifest
+    SAMPLES_LAYER_TITLE, SnapshotManifest
 )
-from tidemark.sources.storage.releases import Pack, Release
-from tidemark.sources.storage.shipped  import Shipped
-from tidemark.sources.storage.store    import Fingerprint, Store
-from tidemark.sources.swot.origins     import Origins
-from tidemark.sources.swot.schemas     import Parts
-from tidemark.tooling.repo.clones      import Clone
+from tidemark.sources.storage.releases  import Pack, Release
+from tidemark.sources.storage.shipped   import Shipped
+from tidemark.sources.storage.store     import Fingerprint, Store
+from tidemark.sources.storage.tables    import Tables
+from tidemark.sources.swot.origins      import Origins
+from tidemark.sources.swot.schemas      import Parts
+from tidemark.tooling.repo.clones       import Clone
+from tidemark.tooling.repo.verification import OBSERVER, RULES, Rules, Verification, verify
 
 
 class Checked(StrEnum):
@@ -58,6 +60,14 @@ class Checked(StrEnum):
     SAMPLES   = auto()
     SCHEDULE  = auto()
     SNAPSHOTS = auto()
+
+    @property
+    def tabulated(self) -> bool:
+        """
+        Whether the check computes analysis tables and compares them with
+        the shipped ones.
+        """
+        return self in (Checked.COMPARE, Checked.MEASURE)
 
 
 class Differing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -227,6 +237,20 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     Whether the command exited 0.
     """
 
+    status: int | None = Field(default=None, exclude=True)
+    """
+    The child's own exit, which the verification of an observed check retains.
+    """
+
+    verification: Verification | None = Field(
+        default    = None,
+        exclude_if = lambda value: value is None
+    )
+    """
+    The verdict a release proof reaches on its own tables, beside the lines of
+    the exact check.
+    """
+
     @classmethod
     def every(
         cls,
@@ -237,9 +261,10 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         environment : Mapping[str, str]
     ) -> dict[Checked, Self]:
         """
-        Runs every one of `commands` inside `clone` at once under
-        `environment`, as `ran` runs each, each computing into a cache of
-        its own at `caches/<check>/`, and waits until each has ended.
+        Runs the checks together, except the two table computations, which
+        wait for one another. Each brings the one samples folder up to date,
+        and `Store.prepare` removes a folder whose `manifest.json` it reads
+        while the other is writing it.
 
         Returns:
             What each check found under its name, in the order `commands`
@@ -252,12 +277,24 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             Returns:
                 What each check found, in the order `commands` names them.
             """
-            return await gather(
-                *(
-                    cls.ran(caches / name, clone, argv, environment)
-                    for name, argv in commands.items()
-                )
-            )
+            guard = Lock()
+
+            async def check(name: Checked) -> Self:
+                """
+                Runs one check, a table computation holding `guard` while
+                it runs.
+                """
+                if name.tabulated:
+                    async with guard:
+                        return await cls.ran(
+                            caches / name,
+                            clone,
+                            commands[name],
+                            environment
+                        )
+                return await cls.ran(caches / name, clone, commands[name], environment)
+
+            return await gather(*(check(name) for name in commands))
 
         return dict(zip(commands, awaited(checking()), strict=True))
 
@@ -293,7 +330,51 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             lines   = [
                 line for line in printed.decode("utf-8").splitlines() if line.strip()
             ],
-            passed = ran.returncode == 0
+            passed = ran.returncode == 0,
+            status = ran.returncode
+        )
+
+    @classmethod
+    def verified(cls, command: str, compared: Sequence[tuple[Tables, Tables]]) -> Self:
+        """
+        Judges records a release proof computed itself under the rules
+        a replay reads, keeping the lines of the exact check beside the
+        verdict.
+
+        Args:
+            command: The name the proof lists the check under.
+            compared: Each shipped record beside the one computed again.
+
+        Returns:
+            The check, passing unless the verdict is `failed`.
+        """
+        lines  = [line for shipped, live in compared for line in shipped.drift(live)]
+        status = int(bool(lines))
+        try:
+            result = Rules.read().judged(
+                (
+                    (
+                        table,
+                        schema.to_schema().unique or (),
+                        getattr(shipped, table),
+                        getattr(live, table)
+                    )
+                    for shipped, live in compared
+                    for table, schema in shipped.schemas().items()
+                ),
+                status = status
+            )
+        except ValueError as error:
+            result = Verification(
+                exact_exit = status,
+                reason     = str(error),
+                verdict    = "failed"
+            )
+        return cls(
+            command      = command,
+            lines        = [*lines, result.reason] if result.reason else lines,
+            passed       = result.verdict != "failed",
+            verification = result
         )
 
 
@@ -756,13 +837,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Reads the update and each check `checks.json` records as failing, in
         the order `Checked` names them.
         """
-        checked = loads(self.results.read_text(encoding="utf-8"))
-
-        return [
-            name
-            for name in Checked
-            if name in checked and not checked[name]["passed"]
-        ]
+        return list(self.failed_checks)
 
     @property
     def failed_checks(self) -> dict[Checked, Check]:
@@ -770,7 +845,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Reads each failing `Check` record from `checks.json` in `Checked`
         order so callers can print failing `Check.lines` directly.
         """
-        checked = loads(self.results.read_text(encoding="utf-8"))
+        checked = self.effective_checks()
 
         return {
             name: Check.model_validate(checked[name])
@@ -791,6 +866,16 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Reads whether this replay installs, builds, and compares the site.
         """
         return self.only is None or self.only.needs_site
+
+    @property
+    def observable(self) -> bool:
+        """
+        Whether the observer runs the table checks of the replayed tree, so
+        each gets a verdict beside its exit.
+        """
+        return self.tag is None or (
+            self.version is not None and self.version >= Version("1.3.0")
+        )
 
     @property
     def options_path(self) -> Path:
@@ -959,6 +1044,28 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         return Compared.model_validate(compared).unfed
 
     @property
+    def verification(self) -> dict[str, object]:
+        """
+        Read only the verdict for this exact run and rule set. Older replays
+        have no independent verdict and retain their original exit.
+        """
+        path = self.directory / "verification.json"
+        if not path.is_file():
+            return {}
+        report = loads(path.read_bytes())
+        if not report:
+            return {}
+        if (
+            report["checks_sha256"]      != Fingerprint.digest(self.results)
+            or report["rules_sha256"]    != Fingerprint.digest(RULES)
+            or report["observer_sha256"] != Fingerprint.digest(OBSERVER)
+            or report["commit"]          != self.clone.head
+            or report["tag"]             != self.tag
+        ):
+            raise ValueError("Stale replay evidence")
+        return report
+
+    @property
     def version(self) -> Version | None:
         """
         Parses the tag replayed as a version, or `None` for the working tree
@@ -1055,6 +1162,35 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             path.is_file() and (path.name == stem or path.stem == stem)
             for path in parent.glob(f"{stem}*")
         )
+
+    def _lay_samples(self, layer: LayerDescriptor, snapshot: SnapshotManifest):
+        """
+        Unpacks the samples table `snapshot` carries into the clone's
+        `data/`, so the tag reads each distance to the coast its release was
+        published with, where measuring it again places some positions on
+        the other side of the coastline on another platform. The tag stages
+        again each part whose file records another digest.
+
+        Raises:
+            Unseeded: When the layer holds a file outside `swot/samples/`,
+                      or does not verify.
+        """
+        if self.source is not None:
+            blob = self._resolve_staging_blob(layer)
+        else:
+            blob = OciPuller().pull_layers(
+                [layer],
+                progress   = True,
+                registry   = snapshot.registry,
+                repository = snapshot.repository
+            )[0][layer.title]
+
+        data = self.clone.path / "data"
+        for path in OciPuller.unpack_layer(blob, data):
+            if path.parent != data / "swot" / "samples":
+                raise Unseeded(f"{layer.title} holds a file outside swot/samples")
+
+        print(f"Seeded {layer.title} into the clone", flush=True)
 
     def _prior_seed(
         self,
@@ -1293,6 +1429,12 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
         self.lay()
         self.trim()
+
+        if (
+            (samples := snapshot.by_title.get(SAMPLES_LAYER_TITLE))
+            and self.only in (None, ReplayScope.DATA)
+        ):
+            self._lay_samples(samples, snapshot)
 
         if needed_packs:
             source_label = (
@@ -1632,8 +1774,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Brings the samples table up to date inside the clone through
         `updates`, wherever the clone holds the `data:measure` task reading
         that table and the active scope needs samples, and starts no check
-        where that fails. It otherwise runs every capability-gated check in
-        `active_checks()` at once, writing results into `checks.json`.
+        where that fails. It otherwise runs the available checks and writes
+        their original results into `checks.json`.
 
         Returns:
             The update and each check, under its name.
@@ -1653,18 +1795,101 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             environment = environment
         )
 
-        if all(each.passed for each in checked.values()):
+        commands = (
+            self.active_checks()
+            if all(each.passed for each in checked.values())
+            else {}
+        )
+        observed = (
+            [name for name in commands if name.tabulated] if self.observable else []
+        )
+        report = {}
+        with TemporaryDirectory(dir=self.directory) as scratch:
+            folder = Path(scratch)
+            if observed:
+                rules  = Rules.read()
+                script = folder / "observer.py"
+                copyfile(OBSERVER, script)
+                script.chmod(0o444)
+                commit = self.clone.head
+                for name in observed:
+                    (folder / name).mkdir()
+                    commands[name] = (
+                        "mise", "x", "--", ".venv/bin/python", "-B",
+                        str(script),
+                        str(name),
+                        str(folder / name),
+                        self.tag or "checkout"
+                    )
             checked |= Check.every(
                 self.clone,
-                self.active_checks(),
+                commands,
                 caches      = caches,
                 environment = environment
             )
+            if observed:
+                digest = None
+                if self.tag == "1.3.0":
+                    seed = SeededRecord.read(self.seeded_path)
+                    if seed is None or not seed.inventory:
+                        raise ValueError("Missing historical input receipt")
+                    data = self.clone.path / "data"
+                    for relative, value in seed.inventory.items():
+                        if Fingerprint.digest(data / relative) != value:
+                            raise ValueError(f"Replay input changed: {relative}")
+                    digest = seed.digest
+                if (
+                    self.clone.head               != commit
+                    or Fingerprint.digest(script) != Fingerprint.digest(OBSERVER)
+                ):
+                    raise ValueError("The observed source changed during replay")
+                if self.tag:
+                    run(
+                        ["git", "diff", "--quiet", "HEAD", "--"],
+                        check = True,
+                        cwd   = self.clone.path
+                    )
+                for name in observed:
+                    status = checked[name].status
+                    try:
+                        result = verify(
+                            name,
+                            folder / name,
+                            rules,
+                            commit = commit,
+                            digest = digest,
+                            status = status,
+                            tag    = self.tag
+                        )
+                    except (OSError, ValueError) as error:
+                        result = Verification(
+                            exact_exit = status,
+                            reason     = str(error),
+                            verdict    = "failed"
+                        )
+                    report[name] = result.model_dump(mode="json")
 
         self.results.write_text(
             dumps({name: each.model_dump() for name, each in checked.items()}),
             encoding = "utf-8"
         )
+        path = self.directory / "verification.json"
+        if report:
+            self._write_inputs(
+                {
+                    "checks"          : report,
+                    "checks_sha256"   : Fingerprint.digest(self.results),
+                    "commit"          : commit,
+                    "data_digest"     : digest,
+                    "observer_sha256" : Fingerprint.digest(OBSERVER),
+                    "rules_sha256"    : Fingerprint.digest(RULES),
+                    "rules_version"   : rules.version,
+                    "tag"             : self.tag
+                },
+                path
+            )
+        elif path.exists():
+            self._write_inputs({}, path)
         return checked
 
     @staticmethod
@@ -1727,7 +1952,10 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         self.found.write_text(
             dumps(
                 {
-                    "checks"   : loads(self.results.read_text("utf-8")),
+                    "checks"   : self.effective_checks(),
+                    **({
+                        "verification": self.verification
+                    } if self.verification else {}),
                     "commit"   : self.clone.head,
                     "compared" : compared and compared.model_dump(),
                     "release"  : release_tag,
@@ -1738,6 +1966,24 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             encoding = "utf-8"
         )
         return compared
+
+    def effective_checks(self) -> dict[str, dict]:
+        """
+        Use one interpretation of the raw checks for the site and CLI. The
+        original command output and exit stay available for inspection.
+        """
+        checked  = loads(self.results.read_bytes())
+        evidence = self.verification.get("checks", {})
+        for name, check in checked.items():
+            if name in evidence:
+                result          = Verification.model_validate(evidence[name])
+                check["passed"] = result.verdict != "failed"
+                if result.reason:
+                    check["lines"].append(result.reason)
+            elif "observer.py" in check["command"]:
+                check["passed"] = False
+                check["lines"].append("Missing verification")
+        return checked
 
     @classmethod
     def from_environment(cls) -> Self:
@@ -1856,14 +2102,14 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         Clones the tag into `directory`, or the working tree with its
         changes laid over it, and writes `options.json` recording `only`,
-        `source`, `oci`, and `check`. For a working-tree replay without
-        `--from`, links each entry of the checkout's `data/` except
-        `data/runs/` and `data/swot/`, creating a real `data/swot/`
-        inside the clone that symlinks ONLY immutable `data/swot/l2`
-        and `data/swot/l3` so `tidemark run samples` never mutates host
-        `data/swot/samples`. For any `--from` replay, never symlinks host
-        `data/` and removes any pre-existing symlinks beneath the clone's
-        `data/`.
+        `source`, `oci`, and `check`, beside `commit.json` recording the
+        commit the clone heads. For a working-tree replay without `--from`,
+        links each entry of the checkout's `data/` except `data/runs/`
+        and `data/swot/`, creating a real `data/swot/` inside the clone
+        that symlinks ONLY immutable `data/swot/l2` and `data/swot/l3` so
+        `tidemark run samples` never mutates host `data/swot/samples`. For
+        any `--from` replay, never symlinks host `data/` and removes any
+        pre-existing symlinks beneath the clone's `data/`.
 
         Returns:
             The clone.
@@ -1881,6 +2127,14 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             and (manifest := self.source / "data.toml").is_file()
         ):
             options["snapshot"] = Fingerprint.digest(manifest)
+        if (self.only is None or self.only is ReplayScope.DATA) and self.observable:
+            options["verifier"] = [
+                Fingerprint.digest(path)
+                for path in (
+                    RULES, OBSERVER,
+                    Path(__file__).with_name("verification.py")
+                )
+            ]
         self._write_inputs(self._archive_identity(), self.archive_path)
 
         if self.tag is not None:
@@ -1925,6 +2179,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     if not (linked := data / kept.name).exists():
                         linked.symlink_to(kept, target_is_directory=kept.is_dir())
 
+        self._write_inputs({"commit": clone.head}, self.directory / "commit.json")
         self._write_inputs(options, self.options_path)
         clone.shared(self.caches)
 
