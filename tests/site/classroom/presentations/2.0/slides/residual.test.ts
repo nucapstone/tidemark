@@ -2,6 +2,8 @@
 import { describe, expect, onTestFinished } from 'vitest'
 
 import recording from '../../../../../../docs/.vitepress/lib/shared/talk/recording.json' with { type: 'json' }
+import anchors from '../../../../../../docs/classroom/presentations/2.0/slides/anchors.json' with { type: 'json' }
+import { RESIDUALS } from '../../../../../../docs/classroom/presentations/2.0/slides/bar-harbor.ts'
 import { RECORDING, SAID } from '../../../../../../docs/classroom/presentations/2.0/slides/residual-said.ts'
 import { RESIDUAL } from '../../../../../../docs/classroom/presentations/2.0/slides/residual.ts'
 import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
@@ -104,5 +106,12 @@ describe('slide 7 beside the talk’s video', () => {
     const rows = title.nextElementSibling!
     expect(lifted(rows)).toBeGreaterThan(0)
     expect(lifted(discs)).toBeGreaterThan(lifted(rows) * 2)
+  })
+})
+
+describe('slide 7’s record of Bar Harbor', () => {
+  test('keeps the residuals the anchors hold for the gauge, in their order', () => {
+    const kept = RESIDUALS.filter(pass => !pass.left).map(pass => pass.cm)
+    expect(kept).toStrictEqual(anchors.NWLON_8413320)
   })
 })
