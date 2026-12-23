@@ -93,7 +93,7 @@ function medallion(sc: Scene, i: number, target: Point) {
     move.alpha(disc, run(t, 0.14, 0.4))
     if (filed) move.drawn(ring, run(t, 0.26, 0.9, quadInOut))
     else {
-      grow(ring, run(t, 0.28, 0.4), 0.85, cx)
+      grow(ring, sprung(t, 0.27, 0.3, 0.7), 0.85, cx)
       ring.setAttribute('stroke-dashoffset', move.fx(-now * 9))
     }
     bars.settle(tag, bars.arrived(t, 0.16), 8)

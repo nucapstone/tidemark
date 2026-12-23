@@ -159,7 +159,7 @@ function rail(sc: Scene, most: number) {
           : 0.25 * bars.pulse(now, SAID.two - 0.1 + i * 0.05, 0.65) +
             0.25 * bars.pulse(now, SAID.add + 0.3 + i * 0.05, 0.65) +
             (pass === most ? 0.4 * bars.pulse(now, SAID.crosses - 0.2, 0.7) : 0)
-      const p = run(now, start, 0.4)
+      const p = sprung(now, start, 0.3, 0.52)
       move.popped(group, p + pulse / 0.7, 0.3, cx, RAIL)
       move.alpha(group, p)
       bars.settle(label, bars.arrived(now, named), 8)
@@ -238,7 +238,7 @@ export function network(sc: Scene) {
       const at = SAID.leave + index * each
       const from = picks[Math.max(0, index - 1)]!.cx
       const pick = picks[index]!
-      move.place(frame, lerp(from, pick.cx, run(now, at, Math.min(0.3, each * 0.4))), 0)
+      move.place(frame, lerp(from, pick.cx, run(now, at, Math.min(0.3, each * 0.4), glide)), 0)
       move.alpha(frame, run(now, SAID.leave, 0.3) - run(now, SAID.leave + picks.length * each, 0.26))
       if (now >= at) move.alpha(pick.group, 1 - 0.75 * bars.pulse(now, at, each))
       paths.forEach(({ glow, hold, i, line, seen }, j) => {

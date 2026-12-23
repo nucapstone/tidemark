@@ -105,9 +105,9 @@ function words(sc: Scene) {
   const swot = sc.text(220, BASE - 67, 'SWOT’S PART', 'tk-label', { style: 'fill:var(--tm-link)' })
   return (now: number): void => {
     const rise = -10 * time.run(now, SAID.split, 0.46, time.EASE.line)
-    const asked = arrived(now, SAID.same)
+    const asked = sprung(now, SAID.same, 0.18, 0.6)
     settle(label, arrived(now, SAID.tell), 12)
-    settle(ask, asked, 12)
+    settle(ask, asked, 14)
     move.alpha(ask, asked - arrived(now, SAID.together - 0.2))
     settle(survey, arrived(now, SAID.together + 0.4), 12, rise)
     settle(swot, arrived(now, SAID.together + 0.54), 12)
