@@ -2,12 +2,12 @@
  * The closing chart takes its shore from the passes' rail, with each hub
  * leaving on one mark of the sound.
  */
-import { type Point, distance, lerp, node } from '@tidemark/kit/drawing'
+import { type Point, lerp, node } from '@tidemark/kit/drawing'
 
 import { BOX, H, W } from '../../stage/schemas.ts'
 import * as svg from '../../stage/svg.ts'
-import * as geometry from '../../transition/geometry.ts'
 import { away, type Reading } from '../../transition/take.ts'
+import { TRACE, mainland } from '../slides/closing-coast.ts'
 import { fx } from '../slides/motion.ts'
 import * as network from '../slides/next-data.ts'
 import * as frame from './frame.ts'
@@ -42,43 +42,6 @@ function direction(points: Point[]) {
   const xx = bins.reduce((sum, [x]) => sum + (x - mx) ** 2, 0)
   const xy = bins.reduce((sum, [x, y]) => sum + (x - mx) * (y - my), 0)
   return { mx, my, slope: xy / xx }
-}
-
-/**
- * Follow the longest stretch of the mainland inside the frame. Splitting
- * the chart at each move keeps islands separate. The 600 samples are evenly
- * spaced along the shore, west to east.
- */
-function mainland(d: string): Point[] {
-  const runs: Point[][] = []
-  for (const path of geometry.thinned(d, 0)) {
-    let run: Point[] | undefined
-    for (const point of path) {
-      const [x, y] = point
-      if (x < 0 || y < 0 || x > W || y > H) {
-        run = undefined
-        continue
-      }
-      if (!run) {
-        run = []
-        runs.push(run)
-      }
-      run.push(point)
-    }
-  }
-  const first = runs.toSorted((a, b) => b.length - a.length)[0]!
-  const shore = first[0]![0] < first.at(-1)![0] ? first : first.toReversed()
-  const at = [0]
-  for (let i = 1; i < shore.length; i++) at.push(at[i - 1]! + distance(shore[i]!, shore[i - 1]!))
-  let j = 1
-  return Array.from({ length: 600 }, (_, i) => {
-    const d0 = (at.at(-1)! * i) / 599
-    while (j < shore.length - 1 && at[j]! < d0) j++
-    const f = (d0 - at[j - 1]!) / (at[j]! - at[j - 1]! || 1)
-    const a = shore[j - 1]!
-    const b = shore[j]!
-    return [lerp(a[0], b[0], f), lerp(a[1], b[1], f)]
-  })
 }
 
 /**
@@ -205,8 +168,8 @@ function tracing(
     })
     const k = frame.move(ms, 1200, CHORD)
     trace.style.stroke = `color-mix(in srgb, ${ink} ${fx(k * 100)}%, ${pen})`
-    trace.style.strokeWidth = `${fx(lerp(2.5, 1.5, k))}px`
-    trace.style.opacity = svg.opacityOf(lerp(1, 0.6, k))
+    trace.style.strokeWidth = `${fx(lerp(2.5, TRACE.width, k))}px`
+    trace.style.opacity = svg.opacityOf(lerp(1, TRACE.opacity, k))
   }
 }
 
@@ -239,10 +202,12 @@ export function coast({ from, layer, to }: Reading): frame.Moment {
   const rail = swinging(end)
   const bend = tracing(end, ink, layer, getComputedStyle(line).stroke, points, rail)
   const run = beading(ink, layer, rail, rings)
+  /* Slide 13 holds the same line past the run, so the veil's stands alone until then. */
+  const held = to.querySelector('[data-mark=trace]')
   return (ms, next, last) => {
     bend(ms)
     run(ms)
-    for (const part of [line, ...rings]) away(part)
+    for (const part of [line, ...rings, held]) away(part)
     turning(ms, next, last)
   }
 }

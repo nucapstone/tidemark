@@ -94,7 +94,9 @@ describe('a parsed page’s opening', () => {
   it.each([
     { opening: 'Opening words that cite a study and link a page.', text: PAGE },
     { opening: 'Tidemark asks for one height.', text: '# T\n\n***Tidemark*** asks for *one* `height`.' },
-    { opening: 'Words after.', text: '# T\n\n![A drawing](../figures/measurement_sum.svg)\n\nWords after.' }
+    { opening: 'Words after.', text: '# T\n\n![A drawing](../figures/measurement_sum.svg)\n\nWords after.' },
+    { opening: 'Words under the release.', text: '# T\n\nas of `2.0.0`\n\nWords under the release.' },
+    { opening: 'Heard as of 2.0.0.', text: '# T\n\nHeard as of `2.0.0`.' }
   ])('opens on its first paragraph’s words, with no link, citation mark, or emphasis: $opening',
     ({ opening, text }) => {
       expect(parsed(text, 'data/records.md').opening).toBe(opening)

@@ -6,7 +6,7 @@
 import type { Scene } from '../../beats/scene.ts'
 import { stroke } from './casebook-icons.ts'
 import { COL, ROWS, mix } from './tried-data.ts'
-import { SAID } from './tried-said.ts'
+import { SAID, heard } from './tried-said.ts'
 import { glide } from './eased.ts'
 import { alpha, drawn, popped } from './motion.ts'
 import { EASE, run } from './timeline.ts'
@@ -44,7 +44,7 @@ export function tide(sc: Scene, parent: Element) {
   return {
     paint(now: number): void {
       const slide = 0.14 + (0.025 - 0.14) * run(now, SAID.seavey, 1.4, EASE.spring)
-      const drift = Math.max(0, now - SAID.seavey - 1.5) * 0.03
+      const drift = Math.max(0, heard(now) - heard(SAID.seavey + 1.5)) * 0.03
       const water = wave(HELD, 30, 1.5, drift)
       const back = points(HELD, 30, 1.5, slide + drift)
         .toReversed()
@@ -82,7 +82,7 @@ export function waves(sc: Scene, parent: Element) {
   return {
     paint(now: number): void {
       const six = SAID.six
-      const drift = Math.max(0, now - six - 2.3) * 0.03
+      const drift = Math.max(0, heard(now) - heard(six + 2.3)) * 0.03
       const grow = 1 + 0.9 * run(now, six + 0.7, 1.5, EASE.spring)
       alpha(group, run(now, SAID.blewitt, 0.4))
       drawn(zero, run(now, SAID.blewitt, 0.6, glide))

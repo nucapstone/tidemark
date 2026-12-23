@@ -7,7 +7,7 @@ import type { Scene } from '../../beats/scene.ts'
 import { HUE, pivot } from './casebook-icons.ts'
 import { COL, LAY, ROWS, mix } from './tried-data.ts'
 import type { Row } from './tried-data.ts'
-import { SAID } from './tried-said.ts'
+import { SAID, heard } from './tried-said.ts'
 import { alpha, place } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -124,7 +124,7 @@ function settle(now: number, row: ReturnType<typeof verdict>, index: number): vo
   ex.forEach((part, j) => earned(part, now, FIGURES[index]![j]!))
   if (rms) rms.textContent = (13.6 - 7.8 * run(now, SAID.seavey, 1.4)).toFixed(1)
   wipe.setAttribute('width', ((ribbon - left - width) * run(now, r.at, 1.1, EASE.inOut)).toFixed(1))
-  const off = (-now * FLOW).toFixed(1)
+  const off = (-heard(now) * FLOW).toFixed(1)
   for (const lane of lanes) lane.setAttribute('stroke-dashoffset', off)
   const each = Math.max(0.6, r.n * 0.055) / r.n
   cells.forEach((c, i) => {
@@ -154,8 +154,6 @@ export function ledger(sc: Scene, gone: SVGGElement, verdicts: SVGGElement) {
       { d: `M${left} ${bar + i * cell}h${width}`, fill: 'none', 'stroke-width': 1.5, style: 'stroke:var(--tm-page)' },
       src
     )
-  pivot(src)
-  src.style.transformOrigin = 'center top'
   let a = bar
   const rows = ROWS.map(r => {
     const built = verdict(sc, gone, verdicts, r, a)
@@ -174,9 +172,6 @@ export function ledger(sc: Scene, gone: SVGGElement, verdicts: SVGGElement) {
       alpha(head, up)
       head.setAttribute('transform', `translate(0 ${(10 * (1 - up)).toFixed(1)})`)
       n27.textContent = String(Math.round(27 * run(now, SAID.n27, 0.8)))
-      const grow = run(now, SAID.perPass, 0.9, EASE.spring)
-      alpha(src, grow * 3)
-      place(src, 0, 0, 1, grow)
       rows.forEach((row, i) => settle(now, row, i))
     }
   }

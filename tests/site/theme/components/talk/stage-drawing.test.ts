@@ -3,11 +3,13 @@ import { beforeEach, describe, expect, onTestFinished, vi } from 'vitest'
 
 import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { stopAt } from '../../../../../docs/.vitepress/lib/shared/talk/recording.ts'
+import { firstBeatAt } from '../../../../../docs/.vitepress/theme/components/talk/layers.ts'
 import { stage } from '../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
 import { localTime } from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
 import { SLIDES } from '../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { GAPS } from '../../../../../docs/classroom/presentations/2.0/transitions/transitions.ts'
 import * as loop from '../../../../../docs/classroom/presentations/beats/loop.ts'
+import { Corner } from '../../../../../docs/classroom/presentations/corner/corner.ts'
 import { broken, framed, staging, test } from '../../../common/presentations/stage.ts'
 
 /**
@@ -24,12 +26,62 @@ function player() {
   return {
     host,
 
-    seek(seconds: number) {
-      view.place(stopAt(RECORDING.slides, seconds), seconds, false, false)
+    seek(seconds: number, playing = false) {
+      view.place(stopAt(RECORDING.slides, seconds), seconds, false, playing)
       return host.querySelector<SVGSVGElement>('svg.tk-slide')!
     }
   }
 }
+
+/** The parts a transition lands on a slide, by its index, each with how it stands at rest. */
+const CARRIED = [
+  {
+    count: 3,
+    name: 'slide 5’s ruled lines',
+    parts: 'path.tk-fb-rule-book',
+    rest: { dashes: '1.0000 2', opacity: '1', transform: null },
+    slide: 4
+  },
+  {
+    count: 13,
+    name: 'slide 9’s marks',
+    parts: 'g:has(> g > .tk-tg-touch)[transform^="translate(0 "]',
+    rest: { dashes: '', opacity: '1.0', transform: 'translate(0 0.0)' },
+    slide: 8
+  },
+  {
+    count: 1,
+    name: 'slide 12’s bar',
+    parts: 'g[transform*="scale("]:has(> path[fill^="url(#mixed"])',
+    rest: { dashes: '', opacity: '1.00', transform: expect.stringMatching(/scale\(1\.000 1\.000\)/u) },
+    slide: 11
+  }
+]
+
+describe('the parts a transition lands', () => {
+  test.for(CARRIED)('stand whole from its last frame: $name', ({ count, parts, rest, slide }) => {
+    const { host, seek } = player()
+    const drawn = (seconds: number) => {
+      seek(seconds, true)
+      // A transition under way also draws the slide before, so the slide is found by name.
+      const carried = [...host.querySelector(`svg[aria-label="${SLIDES[slide]!.slide.name}"]`)!.querySelectorAll(parts)]
+      return carried
+        .filter(part => Number(part.getAttribute('opacity')) > 0)
+        .map(part => ({
+          dashes: (part as SVGElement).style.strokeDasharray,
+          opacity: part.getAttribute('opacity'),
+          transform: part.getAttribute('transform')
+        }))
+    }
+    const ends = RECORDING.slides[slide]![0]! + GAPS[slide - 1]!.duration / 1000
+    const whole = Array.from({ length: count }, () => rest)
+
+    expect(drawn(ends - 0.05)).toStrictEqual([])
+    expect(drawn(ends + 0.001)).toStrictEqual(whole)
+    expect(drawn(firstBeatAt(slide) + 0.001)).toStrictEqual(whole)
+    expect(drawn(ends - 0.05)).toStrictEqual([])
+  })
+})
 
 describe('seeking across beats', () => {
   test('clears the Maine ground track on rewind and redraws it on the next pass', () => {
@@ -91,6 +143,21 @@ describe('the recorded figures', () => {
 })
 
 describe('the recorded cues', () => {
+  test('sets the speaker’s corner under the closing’s water, and puts it back on a seek away', () => {
+    const { host, seek } = player()
+    const corner = new Corner(host, true)
+    onTestFinished(() => {
+      corner.dispose()
+    })
+    const rings = host.querySelector<HTMLCanvasElement>('.tk-rings')!
+    seek(RECORDING.duration - 1)
+    expect(corner.svg.nextElementSibling!.hasAttribute('data-water')).toBe(true)
+    expect(rings.style.visibility).toBe('hidden')
+    seek(RECORDING.slides.at(-1)![0]! + 1)
+    expect(corner.svg.parentElement).toBe(host)
+    expect(rings.style.visibility).toBe('')
+  })
+
   test('draws the opening cue while playing slide 1 and clears it once past its duration', () => {
     staging()
     const host = framed()

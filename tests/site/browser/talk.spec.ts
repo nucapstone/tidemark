@@ -257,13 +257,19 @@ for (const width of [390, 1920] as const) {
       await chosen(page, 3)
       await expect.poll(() => moment(page)).toBeCloseTo(MEASURE, 0)
       await page.locator('button[aria-label="Next beat"]').click()
-      const beat = 1
-      const parts = await page.locator(FIGURE).evaluate(svg => {
-        const timed = svg.querySelectorAll<SVGElement>('[data-at]:not([data-until])')
-        return [...timed].map(part => [Number(part.dataset['at']), part.classList.contains('on')] as const)
-      })
-      expect(parts.length).toBeGreaterThan(0)
-      expect(parts.filter(([at, on]) => on !== at <= beat)).toEqual([])
+      const drawn = () =>
+        page
+          .locator(FIGURE)
+          .evaluate(svg =>
+            [...svg.querySelectorAll('text')]
+              .filter(text => text.checkVisibility({ opacityProperty: true }))
+              .map(text => text.textContent)
+          )
+      // The survey's beat draws the datum and z, and nothing yet of SWOT's h or the bar.
+      await expect.poll(drawn).toEqual(expect.arrayContaining(['NAVD 88', 'z']))
+      const words = await drawn()
+      expect(words).not.toContain('h')
+      expect(words).not.toContain('z ± 5 cm')
       const firstFact = page.locator('button.tm-talk-fact')
       await firstFact.click()
       await expect.poll(() => firstFact.attribute('aria-pressed')).toBe('true')
