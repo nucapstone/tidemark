@@ -934,13 +934,29 @@
   display       : grid;
   justify-items : center;
   gap           : var(--tm-space-6);
-  min-width     : calc(var(--tm-beats) * var(--tm-space-26) + 2 * var(--tm-space-30));
+  min-width     : calc(var(--tm-beats) * (var(--tm-space-26) + var(--tm-space-2)) + 2 * var(--tm-space-28) + var(--tm-space-2));
+}
+
+/* Below 80rem the timeline takes a row of its own, under the play button, the time, and the tools. */
+@media (width < 80rem) {
+  .tm-talk-bar {
+    grid-template-columns : auto auto minmax(0, 1fr);
+    row-gap               : var(--tm-space-6);
+  }
+
+  .tm-talk-foot-actions {
+    justify-self : end;
+  }
+
+  .tm-talk-tracks {
+    grid-column : 1 / -1;
+    grid-row    : 2;
+  }
 }
 
 @media (width < 48rem) {
   .tm-talk-bar {
     grid-template-columns : auto minmax(0, 1fr) auto;
-    row-gap               : var(--tm-space-6);
     column-gap            : var(--tm-space-6);
   }
 
@@ -949,9 +965,7 @@
   }
 
   .tm-talk-tracks {
-    grid-column : 1 / -1;
-    grid-row    : 2;
-    column-gap  : var(--tm-space-10);
+    column-gap : var(--tm-space-10);
   }
 
   .tm-talk .tm-talk-index-minor {
@@ -967,6 +981,17 @@
 @media (width >= 80rem) {
   .tm-talk-tracks {
     --tm-row : var(--tm-space-36);
+  }
+
+  /* The tools stand two to a row beside the timeline. */
+  .tm-talk-foot-actions {
+    display               : grid;
+    grid-template-columns : auto auto;
+    justify-items         : center;
+  }
+
+  .tm-talk-foot-actions .tm-talk-tools {
+    display : contents;
   }
 }
 
