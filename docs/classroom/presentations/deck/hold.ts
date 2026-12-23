@@ -50,6 +50,7 @@ export class ClockedBeat {
     if (Array.isArray(this.#drawn)) scene.frame(now)
     else {
       if (this.#drawn === null) hold(scene, beat)
+      release(scene)
       scene.go(beat, false, now)
       this.#drawn = easings(scene)
       this.#drawn.forEach(easing => easing.pause())
@@ -67,16 +68,27 @@ function easings(scene: Scene): Animation[] {
 }
 
 /**
- * Sets every part of `scene` at once where it stands before `beat` begins.
+ * Sets every part of `scene` at once where it stands before `beat` begins,
+ * `tk-instant` stopping their easing until a frame has painted or the scene is
+ * released.
  */
 function hold(scene: Scene, beat: number): void {
   if (beat > 0) scene.go(beat - 1, true, scene.now)
   else {
     scene.svg.classList.add('tk-instant')
+    requestAnimationFrame(() => requestAnimationFrame(() => scene.svg.classList.remove('tk-instant')))
     for (const part of scene.svg.querySelectorAll('[data-at],[data-until],[data-dim]')) {
       part.classList.toggle('on', !part.matches('[data-at],[data-dim]'))
     }
   }
+}
+
+/**
+ * Lets `scene` ease again, applying the styles it was held at first where the
+ * page may not have done so yet.
+ */
+function release(scene: Scene): void {
+  if (!scene.svg.classList.contains('tk-instant')) return
   // Reading the animations applies the new styles while `tk-instant` still stops their easing.
   easings(scene)
   scene.svg.classList.remove('tk-instant')

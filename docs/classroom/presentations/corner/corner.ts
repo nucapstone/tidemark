@@ -61,7 +61,7 @@ export class Corner implements loop.Framed {
   readonly #rim: SVGCircleElement
   readonly #rings = new rings.Printing()
   #shown = { alpha: 1, size: 1 }
-  #tuck = [0, 0]
+  #tuck: readonly number[] | null = null
 
   constructor(frame: HTMLElement, externalClock = false) {
     this.#recorded = externalClock
@@ -175,11 +175,7 @@ export class Corner implements loop.Framed {
     this.#label.replaceChildren()
     const name = `${person[0]!.toUpperCase()}${person.slice(1)}`
     chip(this.#label, 'stamp', STAMP.right, schemas.SPOT.cy, name, STAMP.drawn)
-    // The stamp comes out from behind the circle, starting two thirds of the way back toward its middle.
-    const box = this.#label.getBBox()
-    const { cx, cy } = schemas.SPOT
-    const [mx, my] = [box.x + box.width / 2, box.y + box.height / 2]
-    this.#tuck = box.width ? [(cx - mx) * 0.66, (cy - my) * 0.66] : [0, 0]
+    this.#tuck = null
   }
 
   /**
@@ -208,12 +204,26 @@ export class Corner implements loop.Framed {
   }
 
   /**
+   * How far the stamp stands back toward the circle's middle while behind it,
+   * two thirds of the way, read off the page once it first has to move, since
+   * reading its box brings the page's styles up to date.
+   */
+  #behind(): readonly number[] {
+    if (this.#tuck) return this.#tuck
+    const box = this.#label.getBBox()
+    const { cx, cy } = schemas.SPOT
+    const [mx, my] = [box.x + box.width / 2, box.y + box.height / 2]
+    return (this.#tuck = box.width ? [(cx - mx) * 0.66, (cy - my) * 0.66] : [0, 0])
+  }
+
+  /**
    * The stamp `share` of the way out from behind the circle to its place,
    * fading in as it comes.
    */
   #chip(share: number): void {
     const out = cubicOut(share)
-    this.#moves.slide.setTranslate(this.#tuck[0]! * (1 - out), this.#tuck[1]! * (1 - out))
+    const [x, y] = out < 1 ? this.#behind() : [0, 0]
+    this.#moves.slide.setTranslate(x! * (1 - out), y! * (1 - out))
     setHundredths(this.#label, 'opacity', out, this.#last, 1)
   }
 

@@ -53,7 +53,11 @@ function shown(...moments: (readonly [seconds: number, playing: boolean])[]) {
   // A transition under way draws the slide before over this one.
   const slide = host.querySelector(`svg[aria-label="${SLIDES[1]!.slide.name}"]`)!
   const parts = [...slide.querySelectorAll('[data-at="0"]')]
-  return { on: parts.filter(part => part.classList.contains('on')).length, ran: easing.currentTime }
+  return {
+    instant : slide.classList.contains('tk-instant'),
+    on      : parts.filter(part => part.classList.contains('on')).length,
+    ran     : easing.currentTime
+  }
 }
 
 /**
@@ -231,6 +235,20 @@ describe('the first beat of a recorded slide', () => {
 
   test('holds its first frame until the transition into it has ended', () => {
     expect(shown([begins - 0.2, true]).on).toBe(0)
+  })
+
+  test.for([
+    ['keeps a held first frame from easing', true, [[begins - 0.2, true]]],
+    [
+      'lets the first beat ease once it plays',
+      false,
+      [
+        [begins - 0.2, true],
+        [begins + 0.25, true]
+      ]
+    ]
+  ] as const)('%s', ([, instant, moments]) => {
+    expect(shown(...moments).instant).toBe(instant)
   })
 
   test('plays its first beat from the moment the transition ends', () => {
