@@ -51,7 +51,7 @@ export function glide(u: number): number {
  */
 const SWEEP = { from: SAID.thousands - 0.1, held: 30, length: 1.8 } as const
 const NAMED = SAID.thousands + 0.51
-const CLOSE = { from: SAID.coastline + 0.4, length: 1 } as const
+const CLOSE = { from: SAID.coastline + 0.7, length: 0.9 } as const
 
 /**
  * What the lens's later beats ask of it: the strength of the shore's samples'
