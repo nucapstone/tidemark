@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { coastOf } from '../../../../../../docs/classroom/presentations/2.0/slides/data-veil.ts'
+import { carriedWest, coastOf } from '../../../../../../docs/classroom/presentations/2.0/slides/data-veil.ts'
+
+describe('the ground slide 6 lays past where its land data ends', () => {
+  it('carries the points on the western edge out, and no other', () => {
+    expect(carriedWest('M2,0L2,5L4,4L6,0ZM3,1L4,1L4,2Z', -9)).toBe('M-9,0L-9,5L4,4L6,0ZM3,1L4,1L4,2Z')
+  })
+})
 
 describe('the coast slide 6’s veil is cut along', () => {
   it.each([

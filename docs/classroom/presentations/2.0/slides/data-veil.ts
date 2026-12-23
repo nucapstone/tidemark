@@ -84,14 +84,32 @@ function lay(
 }
 
 /**
+ * The rings of a `shore` path, each its points in the order they are drawn.
+ */
+const ringsIn = (shore: string): [number, number][][] =>
+  shore
+    .split(/[MZ]/)
+    .filter(Boolean)
+    .map(ring => ring.split('L').map(point => point.split(',').map(Number) as [number, number]))
+
+/**
+ * The `shore` with the points on its western edge, where the land's data ends,
+ * carried out to `west`.
+ */
+export function carriedWest(shore: string, west: number): string {
+  const rings = ringsIn(shore)
+  const edge = rings.reduce((low, ring) => ring.reduce((a, [x]) => Math.min(a, x), low), Infinity)
+  return rings
+    .map(ring => `M${ring.map(([x, y]) => `${x === edge ? west : x},${y}`).join('L')}Z`)
+    .join('')
+}
+
+/**
  * The line of the `shore`'s rings without the straight edges along their
  * bounding box, which crop the land where its data ends and meet no sea.
  */
 export function coastOf(shore: string): string {
-  const rings = shore
-    .split(/[MZ]/)
-    .filter(Boolean)
-    .map(ring => ring.split('L').map(point => point.split(',').map(Number) as [number, number]))
+  const rings = ringsIn(shore)
   const sides = ([0, 1] as const).flatMap(axis => {
     const [low, high] = rings.reduce(
       (span, ring) =>
@@ -146,7 +164,8 @@ export function veilOf(
     if (!ink) return
     drawn = color
     ink.setTransform(2, 0, 0, 2, 2 * (box[0] - x), 2 * (box[1] - y))
-    lay(ink, color, new Path2D(ch.fit.shore), new Path2D(coastOf(ch.fit.shore)), litOf(marks, box))
+    const shore = land.getAttribute('d')!
+    lay(ink, color, new Path2D(shore), new Path2D(coastOf(shore)), litOf(marks, box))
     still.setAttribute('href', canvas.toDataURL())
   }
 }
