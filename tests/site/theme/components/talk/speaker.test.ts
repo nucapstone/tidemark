@@ -2,8 +2,9 @@
 import { describe, expect, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { type Share, measured } from '../../../../../docs/.vitepress/theme/components/talk/measure.ts'
-import { loudness, recordedVoice } from '../../../../../docs/.vitepress/theme/components/talk/recorded-voice.ts'
+import { measured } from '../../../../../docs/.vitepress/theme/components/talk/measure.ts'
+import { ringsOf } from '../../../../../docs/.vitepress/theme/components/talk/recorded-rings.ts'
+import { loudness } from '../../../../../docs/.vitepress/theme/components/talk/recorded-voice.ts'
 import { speaker } from '../../../../../docs/.vitepress/theme/components/talk/speaker.ts'
 import { Corner } from '../../../../../docs/classroom/presentations/corner/corner.ts'
 import { holding } from '../../../common/harness/mounting.ts'
@@ -12,13 +13,13 @@ import { BLUE, framed, staging, test } from '../../../common/presentations/stage
 const RATE = 48_000
 
 /**
- * A player of a recording at `source`, silent for its first `quiet` seconds and
- * then speaking a syllable every 0.3 s to `seconds`, with the fetch and decoder
- * the page would use.
+ * A player of a recording at `source`, silent for its first second and then
+ * speaking a syllable every 0.3 s to `seconds`, with the fetch and decoder the
+ * page would use.
  */
-function recorded(source: string, seconds = 2, quiet = 1) {
+function recorded(source: string, seconds = 2) {
   const samples = Float32Array.from({ length: seconds * RATE }, (_, k) => {
-    const spoken = k >= quiet * RATE && (k / RATE) % 0.3 < 0.15
+    const spoken = k >= RATE && (k / RATE) % 0.3 < 0.15
     return spoken ? (k % 2 ? 0.3 : -0.3) : 0
   })
   const fetched = vi.fn<typeof fetch>(() => Promise.resolve(new Response(new ArrayBuffer(8))))
@@ -35,7 +36,7 @@ function recorded(source: string, seconds = 2, quiet = 1) {
     const worker = new EventTarget()
     return Object.assign(worker, {
       terminate: vi.fn<() => void>(),
-      postMessage: (share: Share) => {
+      postMessage: (share: Float32Array) => {
         queueMicrotask(() => worker.dispatchEvent(new MessageEvent('message', { data: measured(share) })))
       }
     })
@@ -50,12 +51,12 @@ function recorded(source: string, seconds = 2, quiet = 1) {
 /**
  * The badge on the page over a player of the recording.
  */
-function speaking(source = '/talk.webm') {
+function speaking() {
   staging()
   vi.spyOn(window, 'getComputedStyle').mockReturnValue({ stroke: BLUE } as CSSStyleDeclaration)
   const host = framed()
   const badge = speaker(host)
-  const played = recorded(source, 8)
+  const played = recorded('/talk.webm', 8)
   onTestFinished(() => {
     badge.dispose()
   })
@@ -86,14 +87,14 @@ describe('the speaker beside the recorded figure', () => {
     expect(contexts).not.toHaveBeenCalled()
   })
 
-  test('draws the rings of the second a paused page opens on, once the recording is measured', async () => {
-    const { audio, badge, canvas } = speaking('/paused.webm')
+  test('draws a paused page’s rings once its slide’s take is read, fetching nothing', async () => {
+    const { audio, badge, canvas, fetched } = speaking()
     const fill = vi.spyOn(canvas(), 'fill')
-    badge.place(0, 6, false, audio)
+    badge.place(0, 10, false, audio)
     expect(fill).not.toHaveBeenCalled()
-    await vi.waitFor(() => {
-      expect(fill).toHaveBeenCalled()
-    })
+    await ringsOf(0)
+    expect(fill).toHaveBeenCalled()
+    expect(fetched).not.toHaveBeenCalled()
   })
 
   test('fades at the closing cue and shows the portrait at rest when motion is off', async () => {
@@ -107,18 +108,15 @@ describe('the speaker beside the recorded figure', () => {
 })
 
 describe('the rings at a handover', () => {
-  test('print nothing from the next voice until the portrait before it has left', async () => {
-    const { badge, canvas } = speaking('/handover.webm')
-    const { audio } = recorded('/handover.webm', 40)
+  test.for([
+    { drawn: false, seconds: 34.1 },
+    { drawn: true, seconds: 40 }
+  ])('print from the next voice at $seconds s: $drawn', async ({ drawn, seconds }) => {
+    const { audio, badge, canvas } = speaking()
     const fill = vi.spyOn(canvas(), 'fill')
-    badge.place(1, 35.4, false, audio)
-    await vi.waitFor(() => {
-      expect(fill).toHaveBeenCalled()
-    })
-    badge.reset()
-    fill.mockClear()
-    badge.place(1, 34.1, false, audio)
-    expect(fill).not.toHaveBeenCalled()
+    badge.place(1, seconds, false, audio)
+    await Promise.all([ringsOf(0), ringsOf(1)])
+    expect(fill.mock.calls.length > 0).toBe(drawn)
   })
 })
 
@@ -149,111 +147,29 @@ describe('the portrait when the page changes', () => {
   })
 })
 
-describe('the recording’s voice', () => {
-  test.for([
-    { at: 0.5, heard: false, spoken: [[0, 2]], title: 'silence' },
-    { at: 1.3, heard: true, spoken: [[0, 2]], title: 'a syllable' },
-    { at: 1.3, heard: false, spoken: [[1.4, 2]], title: 'a sound outside the voice’s span' }
-  ])('reads $title at any moment of the decoded copy', async ({ at, heard, spoken }) => {
-    const voice = recordedVoice(recorded('/talk.webm').audio, spoken)!
-    await voice.loaded
-    voice.read(at)
-    expect(voice.level > 0).toBe(heard)
-  })
-
-  test('reads at the playhead where no moment is named', async () => {
-    const { audio } = recorded('/talk.webm')
-    const voice = recordedVoice(audio, [[0, 2]])!
-    await voice.loaded
-    audio.currentTime = 1.3
-    voice.read()
-    expect(voice.level).toBeGreaterThan(0)
-  })
-
-  test('decodes once for the voice and the tracks, leaving the player’s output alone', async () => {
-    const { audio, contexts, fetched } = recorded('/shared.webm')
-    const tracks = loudness(20, new URL('/shared.webm', location.href).href)
-    await recordedVoice(audio, [])!.loaded
-    const levels = await tracks
-    expect([levels!.length, levels![0], levels![24]! > 0]).toStrictEqual([40, 0, true])
-    expect(fetched).toHaveBeenCalledExactlyOnceWith(new URL('/shared.webm', location.href).href)
+describe('the recording’s loudness', () => {
+  test('is each step’s root mean square, the recording decoded once for every reader', async () => {
+    const { contexts, fetched, samples } = recorded('/long.webm', 12)
+    const tracks = [loudness(60, '/long.webm'), loudness(60, '/long.webm')]
+    expect(await Promise.all(tracks)).toStrictEqual([
+      measured(samples).map(Math.sqrt),
+      measured(samples).map(Math.sqrt)
+    ])
+    expect(fetched).toHaveBeenCalledExactlyOnceWith(new URL('/long.webm', location.href).href)
     expect(contexts).not.toHaveBeenCalled()
   })
 
-  test('rests where the file cannot be fetched and tries again on the next play', async () => {
-    const { audio, fetched } = recorded('/offline.webm')
-    fetched.mockRejectedValue(new TypeError('offline'))
-    const first = recordedVoice(audio, [[0, 2]])!
-    await first.loaded
-    first.read(1.3)
-    expect([first.ready, first.level]).toStrictEqual([false, 0])
-    await recordedVoice(audio, [])!.loaded
+  test('tries again after a file that cannot be fetched', async () => {
+    const { fetched } = recorded('/offline.webm')
+    fetched.mockRejectedValueOnce(new TypeError('offline'))
+    await expect(loudness(1, '/offline.webm')).rejects.toThrow('offline')
+    await loudness(1, '/offline.webm')
     expect(fetched).toHaveBeenCalledTimes(2)
   })
-})
 
-describe('a take’s stated loudness', () => {
-  /** The level a syllable reads at in the file, a square wave of amplitude 0.3. */
-  const FILE = (10 * Math.log10(0.3 ** 2) + 50) / 40
-
-  test.for([
-    { decibels: 0, takes: [], title: 'as the file where none is stated' },
-    { decibels: -20, takes: [{ lands: -1, loudness: -20 }], title: 'under the file past the climb' },
-    { decibels: -9, takes: [{ lands: 1.5, loudness: 0 }], title: '9 dB down before the speaker lands' },
-    { decibels: -4.5, takes: [{ lands: 0.3, loudness: 0 }], title: '4.5 dB down halfway up the climb' },
-    { decibels: 20, takes: [{ lands: -1, loudness: 20 }], title: 'no louder than full' }
-  ])('reads a syllable $title', async ({ decibels, takes }) => {
-    const voice = recordedVoice(recorded('/talk.webm').audio, [[0, 2]], takes)!
-    await voice.loaded
-    voice.read(1.3)
-    expect(voice.level).toBeCloseTo(0.6 * Math.min(1, FILE + decibels / 40), 4)
-  })
-})
-
-describe('the recording’s brightness', () => {
-  test('is the difference power against the signal power, read as a frequency', () => {
-    const tones = [500, 3000]
-    const samples = Float32Array.from({ length: RATE / 10 }, (_, k) =>
-      tones.reduce((sum, hertz) => sum + 0.2 * Math.sin((2 * Math.PI * hertz * k) / RATE), 0)
-    )
-    const ratio = Math.hypot(...tones.map(hertz => 2 * Math.sin((Math.PI * hertz) / RATE))) / Math.SQRT2
-    expect(measured({ lead: 0, samples: samples }).bright[5]).toBeCloseTo((ratio * RATE) / (2 * Math.PI * 4000), 2)
-  })
-
-  test('holds its last reading while the voice is too quiet to judge', async () => {
-    const voice = recordedVoice(recorded('/quiet.webm').audio, [[1.4, 2]])!
-    await voice.loaded
-    voice.read(1.3)
-    const held = voice.bright
-    voice.read(1.6)
-    expect([held, voice.bright]).toStrictEqual([0.5, 1])
-  })
-})
-
-describe('a recording measured a share at a time', () => {
-  test('reads past the first share as it would read the recording measured whole', async () => {
-    const { audio, samples } = recorded('/long.webm', 12)
-    const whole = measured({ lead: 0, samples: samples })
-    const voice = recordedVoice(audio, [[0, 12]])!
-    await voice.loaded
-    const steps = [0, 599, 600, 601, 719]
-    const brightness = steps.map(step => {
-      voice.read(step / 60)
-      return voice.bright
-    })
-    expect(brightness).toStrictEqual(steps.map(step => whole.bright[step]))
-    expect(await loudness(60, '/long.webm')).toStrictEqual(whole.power.map(Math.sqrt))
-  })
-})
-
-describe('a player or browser with nothing to read', () => {
-  test('has no voice before the player has chosen its source', () => {
-    expect(recordedVoice(recorded('').audio, [])).toBeUndefined()
-  })
-
-  test('has neither voice nor loudness in a browser with no decoder', async () => {
-    const { audio } = recorded('/talk.webm')
+  test('is absent in a browser with no decoder', async () => {
+    recorded('/talk.webm')
     Reflect.deleteProperty(globalThis, 'OfflineAudioContext')
-    expect([recordedVoice(audio, []), await loudness(1, '/talk.webm')]).toStrictEqual([undefined, undefined])
+    expect(await loudness(1, '/talk.webm')).toBeUndefined()
   })
 })

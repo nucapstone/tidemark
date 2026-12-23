@@ -29,8 +29,6 @@ export interface Recording {
   readonly sha256: string
   readonly slides: readonly (readonly number[])[]
   readonly talk: string
-  /** The loudness of each take in decibels, relative to the file, which sets the light of its voice rings. */
-  readonly loudness?: readonly number[]
   /** The start and end of the voice on each slide, inside its chapter. */
   readonly voices?: readonly (readonly number[])[]
 }
