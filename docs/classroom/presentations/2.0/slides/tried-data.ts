@@ -21,7 +21,7 @@ export const COL = { fig: 976, map: 1340, x0: 750, x1: 950 } as const
 export const FOLD = {
   back: 0.7,
   cols: [96, 586, 1076],
-  delay: [0.1, 0.26, 0.62],
+  delay: [0.1, 0.26, 0.64],
   grow: 1.15,
   length: 2.4,
   picture: 420,

@@ -162,4 +162,15 @@ describe('the 2.0 opening chart at a second of the recorded talk', () => {
   ])('shows the $side quote mark at $second s: $shown', ({ mark, second, shown }) => {
     expect(opacity(drawnAt(second).querySelectorAll('.tk-quote-mark')[mark]!) > 0).toBe(shown)
   })
+
+  test.for([
+    { index: 0, second: 27.355, word: 'Could' },
+    { index: 7, second: 29.021, word: 'the' },
+    { index: 8, second: 29.187, word: 'survey' }
+  ])('starts “$word” at $second s, three quarters in 130 ms later', ({ index, second }) => {
+    const strength = (at: number): number =>
+      Number(drawnAt(at).querySelectorAll<SVGElement>('.tk-quote tspan')[index]!.style.fillOpacity)
+    expect(strength(second - 0.005)).toBe(0)
+    expect(strength(second + 0.13)).toBeCloseTo(0.75, 2)
+  })
 })

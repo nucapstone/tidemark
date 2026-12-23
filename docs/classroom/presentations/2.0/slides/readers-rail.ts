@@ -98,7 +98,7 @@ export function opening(sc: Scene): (t: number) => void {
   return t => {
     arrive(part, t, 0.2, 0.4)
     part.figure.textContent = `${Math.round(20 * m.run(t, 0.4, 0.9, u => m.out(u, 3)))} km`
-    leave(stage, t, m.CUE.sixteen - 1.5, 0.6)
+    leave(stage, t, m.CUE.sixteen - 1.6, 0.6)
   }
 }
 
@@ -107,7 +107,7 @@ export function opening(sc: Scene): (t: number) => void {
  */
 export function forecast(sc: Scene, parent: Element, x: number): { part: Block; paint: (t: number) => void } {
   const part = block(sc, parent, x, 'toronto', ['16', 'Forecast points, 2022', 'thinning out to the east'])
-  const cue = m.CUE.sixteen
+  const cue = m.CUE.sixteen - 0.05
   return {
     part,
     paint(t) {

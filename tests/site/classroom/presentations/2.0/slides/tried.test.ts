@@ -45,8 +45,10 @@ const read = (at: number, selector: string, name: string): string =>
 
 describe('slide 11', () => {
   test('spans each beat exactly as long as the edited talk does', () => {
-    const [voiced, hushed] = TALK.voices![10]!
-    const opens = [voiced!, ...TALK.slides[10]!.slice(1), hushed!].map(second => +(second - voiced!).toFixed(2))
+    const voiced = TALK.voices![10]![0]!
+    const opens = [voiced, ...TALK.slides[10]!.slice(1), TALK.slides[11]![0]!].map(
+      second => +(second - voiced).toFixed(2)
+    )
     expect([...RECORDING.starts, RECORDING.total]).toEqual(opens)
   })
 
@@ -60,10 +62,11 @@ describe('slide 11', () => {
   test.for([
     ['SHRINKING', 0.98, '0.49'],
     ['SHRINKING', 46.045, '0.50'],
-    ['Every test', 46.37, '0.49'],
+    ['Every test', 46.435, '0.49'],
     ['SHARED ERROR', 44.8, '0.00'],
     ['SHARED ERROR', 44.98, '0.49'],
-    ['0.8 cm', 38.88, '0.49']
+    ['0.8 cm', 38.88, '0.49'],
+    ['HELPED BAR HARBOR', 34.335, '0.51']
   ] as const)('fades %s over the whole of its move, at %s s', ([words, at, opacity]) => {
     expect(line(seeked(at), words).getAttribute('opacity')).toBe(opacity)
   })

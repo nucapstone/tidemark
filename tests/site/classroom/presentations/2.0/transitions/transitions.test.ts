@@ -208,6 +208,18 @@ describe('what a 2.0 transition draws on its veil', () => {
     ]).toStrictEqual(['81.0', '376.0', new Set(['hidden'])])
   })
 
+  test('draws the staff’s numbers over the sea that fills the ledger', () => {
+    const { frame, incoming, outgoing } = stacked(10)
+    const veil = veilIn(frame)
+    GAPS[9]!.draw(veil)(0, incoming, outgoing)
+    const numbers = [...veil.querySelectorAll('text')]
+    const sea = veil.querySelector('g[mask] > path')!
+    expect([
+      numbers.slice(0, 4).map(number => number.textContent),
+      numbers.every(number => sea.compareDocumentPosition(number) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ]).toStrictEqual([['1', '2', '3', '4'], true])
+  })
+
   test('sets the ledger’s dividers a cell apart and leaves the next slide unmoved', () => {
     const { frame, incoming, outgoing } = stacked(10)
     const veil = veilIn(frame)

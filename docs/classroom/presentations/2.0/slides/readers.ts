@@ -30,7 +30,7 @@ export const READERS: Slide = {
     // Each block is placed where the camera shows it as its word lands.
     const forecast = rail.forecast(sc, world, record.camera(CUE.sixteen) + 596.25)
     const buoys = record.buoys(sc, world, forecast.part.x)
-    const costs = rail.costs(sc, world, record.camera(CUE.price) + 700)
+    const costs = rail.costs(sc, world, record.camera(CUE.price) + 698.6)
     const traces = record.traces(sc, world)
     const storm = record.storm(sc, world)
     const closing = rail.closing(sc)

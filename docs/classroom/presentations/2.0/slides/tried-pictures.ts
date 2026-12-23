@@ -11,8 +11,8 @@ import { COL, ROWS, mix } from './tried-data.ts'
 import type { Row } from './tried-data.ts'
 import { SAID } from './tried-said.ts'
 import { glide, sprung } from './eased.ts'
-import { alpha, drawn, fx, keyed, place, popped } from './motion.ts'
-import { EASE, run } from './timeline.ts'
+import { alpha, drawn, fx, place, popped } from './motion.ts'
+import { EASE, run, steps } from './timeline.ts'
 
 const { map, x0, x1 } = COL
 /**
@@ -74,11 +74,11 @@ export function leveling(sc: Scene, parent: Element) {
   stroke(sc, group, `M${map} ${base}H${map + 176}`, `stroke:${mix(45, 'var(--tm-ink)')}`, 2, {
     'stroke-dasharray': '6 6'
   })
-  const steps = stroke(sc, group, stair, 'stroke:var(--tm-ink)', 3.5, { pathLength: 1 })
+  const climb = stroke(sc, group, stair, 'stroke:var(--tm-ink)', 3.5, { pathLength: 1 })
   return {
     paint(now: number): void {
       alpha(group, run(now, SAID.jumps - 0.2, 0.4))
-      drawn(steps, run(now, SAID.jumps, 0.9, glide))
+      drawn(climb, run(now, SAID.jumps, 0.9, glide))
       alpha(gap, run(now, SAID.worse - 0.2, 0.6))
     }
   }
@@ -119,7 +119,14 @@ export function pinned(sc: Scene, parent: Element, r: Row, at: number) {
         'transform',
         `translate(${fx(px)} ${fx(py)}) scale(${k.toFixed(3)}) translate(${fx(-px)} ${fx(-py)})`
       )
-      alpha(ring, keyed([0, 1, 0.5], run(now, at + 0.12, 0.9, EASE.line)))
+      alpha(
+        ring,
+        steps(now, 0, [
+          [at + 0.13, 0.2, 1, EASE.line],
+          [at + 0.4, 0.25, 0.77, EASE.line],
+          [at + 1.07, 0.2, 0.5, EASE.line]
+        ])
+      )
     }
   }
 }

@@ -3,12 +3,13 @@ import { describe, expect, onTestFinished, vi } from 'vitest'
 
 import { RECORDING } from '../../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { stage } from '../../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
+import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { holding } from '../../../../common/harness/mounting.ts'
 import { broken, framed, staging, test } from '../../../../common/presentations/stage.ts'
 
 /**
- * The player a half second into an incoming transition, or the settled
- * drawing at the same time once the reader holds motion.
+ * The player part way into an incoming transition, a half second by default,
+ * or the settled drawing at the same time once the reader holds motion.
  */
 function player() {
   staging()
@@ -20,13 +21,21 @@ function player() {
   return {
     host,
 
-    enter(slide: number) {
-      view.place({ beat: 0, slide }, RECORDING.slides[slide]![0]! + 0.5, false, true)
+    enter(slide: number, into = 0.5) {
+      view.place({ beat: 0, slide }, RECORDING.slides[slide]![0]! + into, false, true)
     }
   }
 }
 
 describe('the recorded transitions', () => {
+  test('show slide 2 faintly 900 ms after the recording reaches it, as the video does', () => {
+    const { enter, host } = player()
+    enter(1, 0.9)
+    const incoming = host.querySelector(`svg[aria-label="${SLIDES[1]!.slide.name}"]`)!
+
+    expect(Number(incoming.closest<HTMLElement>('.tk-layer')!.style.opacity)).toBeCloseTo(0.046, 2)
+  })
+
   test('a stage with no width uses the fade until the next chapter', () => {
     const { enter, host } = player()
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect())
