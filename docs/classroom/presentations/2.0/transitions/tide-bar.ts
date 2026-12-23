@@ -16,6 +16,8 @@ import { late, lifted, monotone, shored, waterOf } from './tide-sea.ts'
 
 const COUNT = ledger.ROWS.reduce((total, row) => total + row.n, 0)
 const FULL = 'light-dark(var(--tm-toronto), var(--tm-toronto-mid))'
+// Milliseconds before the chapter boundary at which the video starts this change.
+const LEAD = 10
 const LAND = [1035, 1100, 1186, 1301, 1366, 1440, 1525, 1606, 1856]
 /** The dividers that land short, by place from the floor, and the sound that opens each. */
 const OPENS: Partial<Record<number, number>> = {
@@ -89,9 +91,9 @@ function measured() {
 
 /**
  * The sea's still lines cut into pieces, one for each of the ledger's dividers
- * from the floor up.
+ * from the floor up, their swell run `drift` sideways.
  */
-function rulesOf(body: Element, tank: ReturnType<typeof measured>) {
+function rulesOf(body: Element, drift: number, tank: ReturnType<typeof measured>) {
   const { cell, column, foot, left, levelAt, pool, shore, west, wide, width } = tank
   return Array.from({ length: COUNT - 1 }, (_, i) => {
     const line = i % 3
@@ -100,7 +102,7 @@ function rulesOf(body: Element, tank: ReturnType<typeof measured>) {
     const nth = Math.floor(i / 3)
     const points = Array.from({ length: 16 }, (_point, n) => {
       const x = west + (wide * (nth + n / 15)) / pieces
-      return { x, y: shore + depth + 2.5 * Math.sin((x * Math.PI) / 40) }
+      return { x, y: shore + depth + 2.5 * Math.sin(((x - drift) * Math.PI) / 40) }
     })
     const heights = points.map(({ y }) => y)
     const mx = west + (wide * (nth + 0.5)) / pieces
@@ -149,7 +151,7 @@ function filler(
     let surface = ''
     for (let i = 0; i <= 192; i++) {
       const s = i / 192
-      const still = shore + 4 * Math.sin(((west + wide * s) * Math.PI) / 40)
+      const still = shore + 4 * Math.sin(((west + wide * s - water.drift) * Math.PI) / 40)
       const y = lerp(still, level + amplitude * Math.sin(3 * Math.PI * s + ms / 140), p)
       surface += `${i ? 'L' : 'M'}${fx(x + 2 * half * s)} ${fx(y)}`
     }
@@ -216,16 +218,17 @@ export function bar({ defs, from, layer, veil }: Reading): Moment {
   const body = node('g', { 'clip-path': `url(#${cut})`, mask: ends.seen }, layer)
   const sea = node('path', {}, body)
   const edge = node('path', { fill: 'none', 'stroke-width': 4 }, body)
-  const rules = rulesOf(body, tank).map(piece => ruler(piece, tank, water.ink))
+  const rules = rulesOf(body, water.drift, tank).map(piece => ruler(piece, tank, water.ink))
   const fill = filler({ clip, edge, ends, sea }, tank, water)
   const numbers = lifted(layer, from)
   return (ms, next, last) => {
     away(swell)
     away(numbers.own)
-    const level = fill(ms)
-    for (const paint of rules) paint(ms, level)
-    const sink = frame.move(ms, 0, 650)
-    const rise = frame.move(ms, 1350, 2400)
+    const at = ms + LEAD
+    const level = fill(at)
+    for (const paint of rules) paint(at, level)
+    const sink = frame.move(at, 0, 650)
+    const rise = frame.move(at, 1350, 2400)
     last.style.opacity = opacityOf(1 - sink)
     last.style.transform = `translateY(${fx(3 * sink)}%)`
     numbers.copy.style.opacity = last.style.opacity
