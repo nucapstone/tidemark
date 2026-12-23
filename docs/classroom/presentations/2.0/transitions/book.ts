@@ -39,9 +39,11 @@ function turns(ms: number): number {
 export function coins({ from, incoming, layer, outgoing, to }: Reading): Moment {
   const coin = [...from.querySelectorAll('circle.tk-gauge-target')].at(-1)!
   const start = frame.bounds(coin, outgoing)
-  const end = frame.bounds(to.querySelector('.tk-dt-disc')!, incoming)
+  const disc = to.querySelector('.tk-dt-disc')!
+  const end = frame.bounds(disc, incoming)
   const ring = node('ellipse', { fill: 'none' }, layer)
-  ring.style.stroke = 'light-dark(var(--tm-cashmere-ink), var(--tm-cashmere))'
+  const [coinInk, rimInk] = [getComputedStyle(coin).stroke, getComputedStyle(disc).stroke]
+  const heading = [to.querySelector('.tk-title')!.parentElement, to.querySelector('text.tk-halo.tk-end')]
   const r0 = start.w / 2
   return (ms, next, last) => {
     const f = frame.move(ms, 80, 1440)
@@ -57,7 +59,9 @@ export function coins({ from, incoming, layer, outgoing, to }: Reading): Moment 
     ring.setAttribute('cy', fx(y))
     ring.setAttribute('rx', fx(rx))
     ring.setAttribute('ry', fx(ry))
-    ring.style.strokeWidth = `${fx(3 + 1.5 * face)}px`
+    ring.style.stroke = `color-mix(in srgb, ${rimInk} ${fx(100 * f)}%, ${coinInk})`
+    ring.style.strokeWidth = `${fx(lerp(3, 1.5, f) + 1.5 * face * (1 - f))}px`
+    for (const part of heading) away(part, false, cubicOut(clamp((ms - 1480) / 500)))
     ring.style.opacity = svg.opacityOf((0.75 + 0.25 * Math.max(face, pulse)) * clamp((2000 - ms) / 120))
     next.style.clipPath = ms < 1480 ? `ellipse(${radii} at ${frame.origin(x, y)})` : ''
     last.style.opacity = svg.opacityOf(1 - frame.move(ms, 80, 980))

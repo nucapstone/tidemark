@@ -5,8 +5,11 @@
 import { clamp, lerp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
+import type * as site from '../../stage/site.ts'
+import { ramp } from '../../stage/svg.ts'
+import { coastOf } from './data-veil.ts'
 import { RADIANS, fx } from './motion.ts'
-import { type Projector, coastline, facing, graticule, toView } from './sphere.ts'
+import { type Projector, coastline, facing, toView } from './sphere.ts'
 import { INCLINATION } from './studies.ts'
 
 /**
@@ -27,6 +30,30 @@ const MAINE = [-68.9, 44.4] as const
  * Revolutions in a cycle, and the days they take.
  */
 const CYCLE = { days: 21, revolutions: 292 } as const
+/**
+ * The degrees between the graticule's meridians and between its parallels, and
+ * the latitude of the parallel nearest each pole.
+ */
+const GRID = { meridians: 20, parallels: 15, polar: 75 } as const
+/**
+ * The shade over the sea: its center and radius as shares of the disc's box,
+ * and its opacity from the center out.
+ */
+const SHADE = {
+  at: [0.32, 0.31],
+  r: 0.8,
+  stops: [
+    [0, 0.56],
+    [0.125, 0.42],
+    [0.25, 0.23],
+    [0.375, 0.08],
+    [0.5, 0],
+    [0.625, 0],
+    [0.75, 0.05],
+    [0.875, 0.15],
+    [1, 0.3]
+  ]
+} as const
 
 /**
  * The globe's projection on the stage: a point past the limb is pressed onto
@@ -73,17 +100,66 @@ function days(): string[] {
 }
 
 /**
- * The globe on `parent`, and its painter, which draws the mesh at day `day` of
- * the cycle, each day's tracks fading in over their own day.
+ * The graticule, its meridians run from pole to pole.
  */
-export function globe(sc: Scene, parent: Element) {
+function graticule(): string {
+  let d = ''
+  for (let lon = -180; lon < 180; lon += GRID.meridians)
+    d += facing(Array.from({ length: 46 }, (_, k) => stage(lon, -90 + 4 * k)))
+  for (let lat = -GRID.polar; lat <= GRID.polar; lat += GRID.parallels)
+    d += facing(Array.from({ length: 91 }, (_, k) => stage(-180 + 4 * k, lat)))
+  return d
+}
+
+/**
+ * The map's coast of Maine laid back onto the globe: each point of the plate's
+ * shore is unprojected, the plate being all but linear over so small a span,
+ * and projected as the globe's own land is.
+ */
+function maineCoast(ch: site.Plated): string {
+  const [lon, lat] = MAINE
+  const [x0, y0] = ch.fit.at({ latitude: lat, longitude: lon })
+  const east = ch.fit.at({ latitude: lat, longitude: lon + 1 })[0] - x0
+  const north = ch.fit.at({ latitude: lat + 1, longitude: lon })[1] - y0
+  return coastOf(ch.fit.shore).replaceAll(/(-?[\d.]+),(-?[\d.]+)/gu,(_, x: string, y: string) => {
+    const [sx, sy] = stage(lon + (Number(x) - x0) / east, lat + (Number(y) - y0) / north)
+    return `${sx.toFixed(3)},${sy.toFixed(3)}`
+  })
+}
+
+/**
+ * The sea on `parent`: the disc, and the shade over it, which the land stands
+ * clear of.
+ */
+function seaOf(sc: Scene, parent: Element): void {
+  const disc = { cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r }
+  sc.el('circle', { ...disc, class: 'tk-dt-disc' }, parent)
+  const id = sc.id('shade')
+  const [cx, cy] = SHADE.at
+  ramp(
+    'radialGradient',
+    { cx, cy, gradientUnits: 'objectBoundingBox', id, r: SHADE.r },
+    SHADE.stops,
+    sc.defs,
+    'tk-dt-night'
+  )
+  sc.el('circle', { ...disc, fill: `url(#${id})` }, parent)
+}
+
+/**
+ * The globe on `parent`, the coast of `ch`'s map brighter on it, and its
+ * painter, which draws the mesh at day `day` of the cycle, each day's tracks
+ * fading in over their own day.
+ */
+export function globe(sc: Scene, ch: site.Plated, parent: Element) {
   const group = sc.g({}, parent)
   const body = sc.g({}, group)
-  sc.el('circle', { class: 'tk-dt-disc', cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r }, body)
+  seaOf(sc, body)
   const clip = sc.id('globe')
   sc.el('circle', { cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r }, sc.el('clipPath', { id: clip }, sc.defs))
   sc.el('path', { class: 'tk-land tk-dt-land', 'clip-path': `url(#${clip})`, d: coastline(stage) }, body)
-  sc.el('path', { class: 'tk-dt-grat', d: graticule(stage) }, body)
+  sc.el('path', { class: 'tk-dt-grat', d: graticule() }, body)
+  sc.el('path', { class: 'tk-dt-maine', d: maineCoast(ch) }, body)
   const each = days()
   const total = ['']
   for (const path of each) total.push(total.at(-1)! + path)
