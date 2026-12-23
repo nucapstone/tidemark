@@ -64,6 +64,19 @@ describe('the slide a transition leaves', () => {
     expect(layer()).not.toBe(left)
   })
 
+  test('holds slide 1 on the frame it showed as the change began', () => {
+    const next = RECORDING.slides[1]![0]!
+    const { host, place } = watched()
+    const marks = () =>
+      Array.from(host.querySelectorAll(`svg[aria-label="${SLIDES[0]!.slide.name}"] .tk-quote-mark`), mark =>
+        mark.getAttribute('transform')!.replaceAll(/-?[\d.]+(e-\d+)?/gu, value => Number(value).toFixed(3))
+      )
+    place(next - 1e-6, true)
+    const live = marks()
+    place(next + 0.001, true)
+    expect(marks()).toEqual(live)
+  })
+
   test('is let go by a seek past the transition', () => {
     const { host, place } = watched()
     place(start - 0.1, false)

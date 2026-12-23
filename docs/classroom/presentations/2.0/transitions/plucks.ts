@@ -7,22 +7,24 @@
 import { cubicOut, lerp, node } from '@tidemark/kit/drawing'
 
 import { H, SPOT, W } from '../../stage/schemas.ts'
-import { opacityOf } from '../../stage/svg.ts'
+import { opacityOf, pixels } from '../../stage/svg.ts'
 import { away, type Reading } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
 import * as frame from './frame.ts'
 
 /**
- * When each anchor lands, and each lab ring from the farthest to the nearest, on
- * the recorded talk's picture.
+ * A ring's center and radius at `share` of its flight, from its gauge drawn back
+ * by `zoom`.
  */
-const LANDINGS = {
-  anchors: [1575, 1629, 1669, 1695],
+type Path = (share: number, zoom: number) => [x: number, y: number, r: number]
 
-  labs: [
-    408, 471, 510, 573, 614, 681, 716, 769, 821, 933, 929, 976, 1032, 1082, 1127, 1183, 1256, 1273, 1408, 1464, 1524
-  ]
-} as const
+const BLIPS = [1470, 1524, 1564, 1590]
+/**
+ * Lab rings land evenly from the first of `labs` to the second in launch order,
+ * and an anchor flies `anchor` ms. A ring lands where it first comes within
+ * `near` of its span of its place.
+ */
+const FLIGHT = { anchor: 520, labs: [360, 1310], near: 0.03 } as const
 const MALLETS = [520, 611, 702, 793]
 const PLUCKS = [130, 160, 189, 219, 249, 279, 308, 338, 368, 397, 427, 457, 487, 516, 546, 576, 606, 635, 665, 695, 724]
 
@@ -68,20 +70,64 @@ function gauges(from: Reading['from'], middle: ReturnType<typeof frame.bounds>, 
     pins: all
       .filter(g => g.anchor)
       .toSorted((x, y) => x.cx - y.cx)
-      .slice(0, LANDINGS.anchors.length)
+      .slice(0, BLIPS.length)
   }
 }
 
 /**
- * Colors `mark` on its way from the fill and stroke of `own` to those of
+ * The opacity `el` shows at inside the slide `layer` holds.
+ */
+function shown(el: Element, layer: Element): number {
+  let opacity = 1
+  for (let e: Element | null = el; e && e !== layer; e = e.parentElement) {
+    opacity *= Number(getComputedStyle(e).opacity || 1)
+  }
+  return opacity
+}
+
+/**
+ * The bowed path from `gauge`, drawn back toward `middle`, to `head`.
+ */
+function path(
+  gauge: ReturnType<typeof frame.bounds>,
+  head: ReturnType<typeof frame.bounds>,
+  middle: ReturnType<typeof frame.bounds>
+): Path {
+  const bow = Math.min(140, Math.hypot(head.cx - gauge.cx, head.cy - gauge.cy) * 0.22)
+  return (share, zoom) => [
+    lerp(middle.cx + (gauge.cx - middle.cx) * zoom, head.cx, share),
+    lerp(middle.cy + (gauge.cy - middle.cy) * zoom, head.cy, share) + Math.sin(Math.PI * share) * bow,
+    lerp(gauge.w, head.w, share) / 2
+  ]
+}
+
+/**
+ * How far apart two placements of a ring are, over its center and radius.
+ */
+const apart = (a: number[], b: number[]): number => Math.hypot(...a.map((v, i) => v - b[i]!))
+
+/**
+ * The share of its flight at which a ring on `place` lands.
+ */
+function reach(place: Path, zoom: number): number {
+  const steps = Array.from({ length: 1001 }, (_, i) => place(frame.move(i, 0, 1000), zoom))
+  const span = Math.max(...steps.map(step => apart(step, steps[0]!)))
+  return steps.findIndex(step => apart(step, steps.at(-1)!) <= Math.max(1, FLIGHT.near * span)) / 1000
+}
+
+/**
+ * Takes `mark` from the fill, stroke, and stroke width of `own` to those of
  * `head`.
  */
 function tinting(head: Element, mark: SVGElement, own: Element): (share: number) => void {
-  const { fill, stroke } = getComputedStyle(own)
-  const { fill: headFill, stroke: headStroke } = getComputedStyle(head)
+  const { fill, stroke, strokeWidth } = getComputedStyle(own)
+  const { fill: headFill, stroke: headStroke, strokeWidth: headWidth } = getComputedStyle(head)
+  const width = pixels(strokeWidth) || 2.4
+  const headed = pixels(headWidth) || 2.5
   return share => {
     mark.style.fill = blend(fill, share, headFill)
     mark.style.stroke = blend(stroke, share, headStroke)
+    mark.style.strokeWidth = `${lerp(width, headed, share).toFixed(2)}px`
   }
 }
 
@@ -92,24 +138,26 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
   const b = frame.bounds(fed, incoming)
   const { labs, pins } = gauges(from, a, outgoing)
   // A node added between two `getComputedStyle` reads makes the page resolve every style again.
-  const marks = [...labs, ...pins].map(() => node('circle', { 'stroke-width': 2.4 }))
+  const marks = [...labs, ...pins].map(() => node('circle'))
   // The pins come last, so their marks are drawn over the lab rings'.
   const rings = [...labs, ...pins].map((g, k) => {
     const i = k - labs.length
     const at = g.anchor ? MALLETS[i]! : PLUCKS[Math.min(PLUCKS.length - 1, k)]!
-    const end = g.anchor ? LANDINGS.anchors[i]! : LANDINGS.labs[Math.min(LANDINGS.labs.length - 1, k)]!
-    const start = g.anchor ? end - 520 : at
-    const target = g.anchor ? b : a
+    const place = path(g, g.anchor ? b : a, a)
+    const share = reach(place, scale(at))
+    const [first, last] = FLIGHT.labs
+    const land = g.anchor ? BLIPS[i]! : lerp(first, last, k / Math.max(1, labs.length - 1))
+    const start = g.anchor ? land - FLIGHT.anchor * share : at
+    const end = start + (g.anchor ? FLIGHT.anchor : (land - at) / share)
     const mark = marks[k]!
+    const own = shown(g.el, outgoing)
     const tint = tinting(g.anchor ? fed : lab, mark, g.el)
     return (ms: number): void => {
       const f = frame.move(ms, start, end)
-      const z = scale(g.anchor ? at : Math.max(ms, start))
-      const x = lerp(a.cx + (g.cx - a.cx) * z, target.cx, f)
-      const y = lerp(a.cy + (g.cy - a.cy) * z, target.cy, f)
-      frame.dot(mark, x, y + Math.sin(Math.PI * f) * Math.min(140, g.d * 0.22), lerp(g.w, target.w, f) / 2)
+      frame.dot(mark, ...place(f, scale(g.anchor ? at : Math.max(ms, start))))
       tint(f)
-      mark.style.opacity = opacityOf(ms < at ? 0 : g.anchor ? 1 - frame.move(ms, 2236, 2496) : 1)
+      const settle = g.anchor ? 1 - frame.move(ms, 2236, 2496) : 1
+      mark.style.opacity = opacityOf(ms < at ? 0 : lerp(own, 1, f) * settle)
       away(g.el, ms >= at)
     }
   })
