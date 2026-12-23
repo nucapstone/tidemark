@@ -7,7 +7,8 @@ import * as loop from '../../../../classroom/presentations/beats/loop.ts'
 import { RECORDING } from '../../../lib/shared/talk/recording/recorded.ts'
 import type { Stop } from '../../../lib/shared/talk/recording/recording.ts'
 import { localTime } from './stops.ts'
-import { type Layer, type Outgoing, closingOver, firstBeatAt, outgoing, readyNext } from './layers.ts'
+import type { Layer, Outgoing } from './layers.ts'
+import { changeHeld, closingOver, firstBeatAt, outgoing, readyNext } from './layers.ts'
 
 /** A drawing laid over the slide, and how far into it the playhead stands, in milliseconds. */
 interface Cue {
@@ -39,7 +40,7 @@ function cueOver(atEnd: boolean, before: Outgoing, layer: Layer, seconds: number
   const ms = (seconds - RECORDING.slides[slide]![0]!) * 1000
   const turn = TURNS[slide - 1]?.[1]
   const change = changeAt(ms, slide)
-  if (turn !== undefined && change < turn) {
+  if (turn !== undefined && change < turn && changeHeld(slide)) {
     return { at: Math.max(0, change), closing: false, draw: () => before.into(layer) }
   }
   if (slide === 0 && ms < OPENING_CUE.duration) {
@@ -121,7 +122,8 @@ export function stage(host: HTMLElement) {
       const ms = (seconds - RECORDING.slides[slide]![0]!) * 1000
       const whole = seenWhole(ms, playing, stepped)
       if (stepped || beat !== again) again = stepped ? beat : 0
-      current.scene.landed = changeAt(ms, slide) >= (TURNS[slide - 1]?.[1] ?? 0)
+      // A slide whose change cannot be drawn stands landed.
+      current.scene.landed = !changeHeld(slide) || changeAt(ms, slide) >= (TURNS[slide - 1]?.[1] ?? 0)
       if (!whole && beat === again) {
         const opens = beat === 0 ? begins : RECORDING.slides[slide]![beat]!
         current.clocked.play(beat, (seconds - opens) * 1000, now)
