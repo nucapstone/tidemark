@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
 import { ringsOf } from '../../../../../docs/.vitepress/theme/components/talk/recorded-rings.ts'
 import { printed } from '../../../../../docs/classroom/presentations/corner/waves.ts'
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import * as recording from '../../../../docs/.vitepress/lib/shared/talk/recording.ts'
+import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
+import * as recording from '../../../../../docs/.vitepress/lib/shared/talk/recording/recording.ts'
 
 const STARTS = [0, 30.8, 79.4, 108.85, 147.2, 199.17, 237.5, 282.75, 328.16, 381.94, 436.21, 491.31, 559.32]
 const BEATS = [3, 4, 5, 5, 4, 4, 5, 4, 5, 6, 5, 4, 3]

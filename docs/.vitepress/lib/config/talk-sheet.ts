@@ -6,7 +6,7 @@ import type { HeadConfig, TransformContext } from 'vitepress'
 
 import { LIFTED } from '../shared/sandbox/cabinet.ts'
 import { sectionPage } from '../shared/site/routes.ts'
-import { TALK_SHEET } from '../shared/talk/tracks.ts'
+import { TALK_SHEET } from '../shared/talk/recording/tracks.ts'
 import { KATEX } from './formulas.ts'
 import { legacy } from './layer.ts'
 

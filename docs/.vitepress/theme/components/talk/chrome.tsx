@@ -2,7 +2,7 @@ import type { Collapsible } from '@tidemark/kit/controls'
 import { withBase } from 'vitepress'
 import { type Ref, type VNode, mergeProps, shallowRef, watch } from 'vue'
 
-import { FOLDER, TRACKS } from '../../../lib/shared/talk/tracks.ts'
+import { FOLDER, TRACKS } from '../../../lib/shared/talk/recording/tracks.ts'
 import { BeatCaption, type LinkedFact, cueOf } from './captions.tsx'
 import * as icons from './icons.tsx'
 import type { Playback } from './playback.ts'

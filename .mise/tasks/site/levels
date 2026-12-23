@@ -1,6 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "levels"
-#MISE description = "Write the loudness of the recorded talk, which its rail draws the voices from, to docs/.vitepress/lib/shared/talk/levels.json, read in a headless `agent-browser` off the master recording given, or off the copy under docs/public/recording/"
+#MISE description = "Write the loudness of the recorded talk, which its rail draws the voices from, to docs/.vitepress/lib/shared/talk/recording/levels.json, read in a headless `agent-browser` off the master recording given, or off the copy under docs/public/recording/"
 #MISE dir         = "docs"
 
 node --input-type=module - "$@" <<'JS'
@@ -11,7 +11,7 @@ node --input-type=module - "$@" <<'JS'
   import path              from 'node:path'
   import { pathToFileURL } from 'node:url'
 
-  import recording from './.vitepress/lib/shared/talk/recording.json' with { type: 'json' }
+  import recording from './.vitepress/lib/shared/talk/recording/recording.json' with { type: 'json' }
 
   const master = process.argv[2] ?? `public/recording/${recording.file}`
   const sha256 = createHash('sha256').update(readFileSync(master)).digest('hex')
@@ -50,7 +50,7 @@ node --input-type=module - "$@" <<'JS'
   } finally {
     browser('close')
   }
-  const target = '.vitepress/lib/shared/talk/levels.json'
+  const target = '.vitepress/lib/shared/talk/recording/levels.json'
   writeFileSync(target, `${JSON.stringify({ sha256, levels })}\n`)
   console.log(`${target}: ${levels.length} readings`)
 JS

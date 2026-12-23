@@ -1,6 +1,6 @@
 import { describe, expect, inject } from 'vitest'
 
-import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
 import { audit, opened, test } from '../common/browser/fixtures.ts'
 import {
   chapterButton,

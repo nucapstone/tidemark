@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, onTestFinished } from 'vitest'
 
-import recording from '../../../../../../docs/.vitepress/lib/shared/talk/recording.json' with { type: 'json' }
+import recording from '../../../../../../docs/.vitepress/lib/shared/talk/recording/recording.json' with { type: 'json' }
 import { RECORDING, SAID } from '../../../../../../docs/classroom/presentations/2.0/slides/residual-said.ts'
 import { RESIDUAL } from '../../../../../../docs/classroom/presentations/2.0/slides/residual.ts'
 import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'

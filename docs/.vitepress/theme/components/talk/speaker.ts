@@ -5,7 +5,7 @@ import { OUTLINE } from '../../../../classroom/presentations/2.0/talk/outline.ts
 import * as loop from '../../../../classroom/presentations/beats/loop.ts'
 import { Corner, ENTRANCE } from '../../../../classroom/presentations/corner/corner.ts'
 import type * as rings from '../../../../classroom/presentations/corner/rings.ts'
-import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
+import { RECORDING } from '../../../lib/shared/talk/recording/recorded.ts'
 import { ringsOf } from './recorded-rings.ts'
 
 /** How long before a speaker lands the one in the corner starts to leave. */

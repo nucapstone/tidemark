@@ -4,7 +4,7 @@ import { describe, expect, onTestFinished } from 'vitest'
 import { RECORDING, SAID } from '../../../../../../docs/classroom/presentations/2.0/slides/tried-said.ts'
 import { TRIED } from '../../../../../../docs/classroom/presentations/2.0/slides/tried.ts'
 import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
-import { RECORDING as TALK } from '../../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { RECORDING as TALK } from '../../../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
 import { test } from '../../../../common/presentations/stage.ts'
 
 /**

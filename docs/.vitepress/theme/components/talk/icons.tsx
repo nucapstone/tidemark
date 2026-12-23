@@ -2,7 +2,7 @@ import * as svg from '@tidemark/kit/drawing'
 import type { VNode } from 'vue'
 
 import * as loop from '../../../../classroom/presentations/beats/loop.ts'
-import type { Stop } from '../../../lib/shared/talk/recording.ts'
+import type { Stop } from '../../../lib/shared/talk/recording/recording.ts'
 import { CHAPTERS, PEOPLE, PORTRAITS, type Speaker, clock, hueClass, numbered } from './stops.ts'
 
 /** The quarter ring turning while the recording is awaited, held still where motion is paused. */

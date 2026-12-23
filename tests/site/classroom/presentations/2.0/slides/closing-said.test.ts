@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { RECORDING as TALK } from '../../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { RECORDING as TALK } from '../../../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
 import * as said from '../../../../../../docs/classroom/presentations/2.0/slides/closing-said.ts'
 
 describe('slide 13’s clock', () => {

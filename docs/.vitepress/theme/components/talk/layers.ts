@@ -5,7 +5,7 @@ import { TURNS } from '../../../../classroom/presentations/2.0/transitions/turns
 import { Scene } from '../../../../classroom/presentations/beats/scene.ts'
 import { ClockedBeat } from '../../../../classroom/presentations/deck/hold.ts'
 import { settle, veilIn } from '../../../../classroom/presentations/transition/transition.ts'
-import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
+import { RECORDING } from '../../../lib/shared/talk/recording/recorded.ts'
 import { drawings } from './drawings.ts'
 import { CHAPTERS, localTime } from './stops.ts'
 

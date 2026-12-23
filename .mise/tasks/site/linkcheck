@@ -20,8 +20,8 @@
 dist="$PWD/.vitepress/dist"
 read -r homepage base recording < <(node --input-type=module --eval '
   import { projectFacts } from "./.vitepress/lib/shared/site/manifest.ts"
-  import { RECORDING }    from "./.vitepress/lib/shared/talk/recorded.ts"
-  import { FOLDER }       from "./.vitepress/lib/shared/talk/tracks.ts"
+  import { RECORDING }    from "./.vitepress/lib/shared/talk/recording/recorded.ts"
+  import { FOLDER }       from "./.vitepress/lib/shared/talk/recording/tracks.ts"
   const { base, homepage } = projectFacts(import.meta.url)
   console.log(homepage, base, `${FOLDER}/${RECORDING.file}`)
 ')

@@ -1,8 +1,8 @@
 import { expect } from 'vitest'
 
-import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { heldIn } from '../../../../docs/.vitepress/lib/shared/talk/recording.ts'
-import { FOLDER, TRACKS } from '../../../../docs/.vitepress/lib/shared/talk/tracks.ts'
+import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
+import { heldIn } from '../../../../docs/.vitepress/lib/shared/talk/recording/recording.ts'
+import { FOLDER, TRACKS } from '../../../../docs/.vitepress/lib/shared/talk/recording/tracks.ts'
 import { audit } from './fixtures.ts'
 import type { Locator, Page } from './page.ts'
 

@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 
-import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
 import type { Page } from './page.ts'
 import { PAGE } from './talk-layout.ts'
 import { TIMELINE, chapterButton, moment, playhead, seekKey } from './talk.ts'

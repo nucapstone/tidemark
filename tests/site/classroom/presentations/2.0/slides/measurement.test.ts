@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { RECORDING } from '../../../../../../docs/classroom/presentations/2.0/slides/measurement-said.ts'
-import { RECORDING as TALK } from '../../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { RECORDING as TALK } from '../../../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
 import { localTime } from '../../../../../../docs/.vitepress/theme/components/talk/stops.ts'
 
 const SLIDE = 2

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, test, vi } from 'vitest'
 
-import { RECORDING as TALK } from '../../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { RECORDING as TALK } from '../../../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
 import { feathered } from '../../../../../../docs/classroom/presentations/2.0/slides/targets-coast.ts'
 import { ripple, swell } from '../../../../../../docs/classroom/presentations/2.0/slides/targets-motion.ts'
 import { RECORDING } from '../../../../../../docs/classroom/presentations/2.0/slides/targets-said.ts'

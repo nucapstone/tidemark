@@ -6,9 +6,9 @@ import { type Plugin, type ViteDevServer, runnerImport } from 'vite'
 import type { Talk } from '../../../classroom/presentations/deck/talk.ts'
 import { projectFacts } from '../shared/site/manifest.ts'
 import { docsDir } from '../shared/site/paths.ts'
-import { RECORDING } from '../shared/talk/recorded.ts'
-import { captions, chapters, problems, track } from '../shared/talk/recording.ts'
-import { TALK_SHEET, TRACKS } from '../shared/talk/tracks.ts'
+import { RECORDING } from '../shared/talk/recording/recorded.ts'
+import { captions, chapters, problems, track } from '../shared/talk/recording/recording.ts'
+import { TALK_SHEET, TRACKS } from '../shared/talk/recording/tracks.ts'
 import { compileTalkSheet } from './talk-sheet.ts'
 
 /** The chunk a client build writes for the talk's player. */

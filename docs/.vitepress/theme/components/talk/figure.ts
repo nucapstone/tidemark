@@ -1,4 +1,4 @@
-import type { Stop } from '../../../lib/shared/talk/recording.ts'
+import type { Stop } from '../../../lib/shared/talk/recording/recording.ts'
 import { drawings } from './drawings.ts'
 import { speaker } from './speaker.ts'
 import { stage } from './stage-drawing.ts'

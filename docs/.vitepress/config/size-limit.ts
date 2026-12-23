@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 
 import type { Loads, Weighed } from '../lib/config/weighing.ts'
-import { TALK_SHEET } from '../lib/shared/talk/tracks.ts'
+import { TALK_SHEET } from '../lib/shared/talk/recording/tracks.ts'
 
 /**
  * The most each visual's data may weigh in the chunk holding it, gzipped.

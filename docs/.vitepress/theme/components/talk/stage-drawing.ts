@@ -4,8 +4,8 @@ import { OPENING_CUE } from '../../../../classroom/presentations/2.0/cues/openin
 import { OUTLINE } from '../../../../classroom/presentations/2.0/talk/outline.ts'
 import { TURNS } from '../../../../classroom/presentations/2.0/transitions/turns.ts'
 import * as loop from '../../../../classroom/presentations/beats/loop.ts'
-import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
-import type { Stop } from '../../../lib/shared/talk/recording.ts'
+import { RECORDING } from '../../../lib/shared/talk/recording/recorded.ts'
+import type { Stop } from '../../../lib/shared/talk/recording/recording.ts'
 import { localTime } from './stops.ts'
 import { type Layer, type Outgoing, closingOver, firstBeatAt, outgoing, readyNext } from './layers.ts'
 

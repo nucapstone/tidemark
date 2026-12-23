@@ -3,8 +3,8 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync } from 'n
 import path from 'node:path'
 
 import * as paths from '../../../../docs/.vitepress/lib/shared/site/paths.ts'
-import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { FOLDER } from '../../../../docs/.vitepress/lib/shared/talk/tracks.ts'
+import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
+import { FOLDER } from '../../../../docs/.vitepress/lib/shared/talk/recording/tracks.ts'
 
 /**
  * Pages puts the release asset in the build. In a checkout the same master

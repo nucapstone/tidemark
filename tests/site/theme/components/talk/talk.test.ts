@@ -3,7 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
 import { localTime } from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
 import { RECORDING as CLOSE, VOICE_END } from '../../../../../docs/classroom/presentations/2.0/slides/closing-said.ts'
 import { test } from '../../../common/harness/mounting.ts'

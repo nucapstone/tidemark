@@ -3,7 +3,7 @@ import { useEventListener, useMediaQuery, useMounted } from '@vueuse/core'
 import { type Ref, type VNode, computed, defineComponent, onMounted, ref, useId, watch } from 'vue'
 
 import { linked } from '../../../lib/shared/site/sheets.ts'
-import { TALK_SHEET } from '../../../lib/shared/talk/tracks.ts'
+import { TALK_SHEET } from '../../../lib/shared/talk/recording/tracks.ts'
 import {
   FactLeaders,
   IconZoom,

@@ -33,7 +33,7 @@ jobs:
       - name : Fetch and verify the talk's recording from its release
         env  : { GH_TOKEN: "${{ github.token }}" }
         run  : |
-          read -r release file sha256 < <(python3 -c 'import json; d = json.load(open("docs/.vitepress/lib/shared/talk/recording.json")); print(d["release"], d["file"], d["sha256"])')
+          read -r release file sha256 < <(python3 -c 'import json; d = json.load(open("docs/.vitepress/lib/shared/talk/recording/recording.json")); print(d["release"], d["file"], d["sha256"])')
           gh release download "$release" --clobber --dir "$RUNNER_TEMP/recording" --pattern "$file" --repo "$GITHUB_REPOSITORY"
           echo "$sha256  $RUNNER_TEMP/recording/$file" | sha256sum --check --strict
 
@@ -95,7 +95,7 @@ jobs:
 
       - name : Verify the recording digest before building the site
         run  : |
-          read -r file sha256 < <(jq -r '[.file, .sha256] | join(" ")' docs/.vitepress/lib/shared/talk/recording.json)
+          read -r file sha256 < <(jq -r '[.file, .sha256] | join(" ")' docs/.vitepress/lib/shared/talk/recording/recording.json)
           echo "$sha256  docs/public/recording/$file" | sha256sum --check --strict
 
       - name : Build the site
