@@ -12,8 +12,11 @@ import { NAMES } from '../../../../../docs/.vitepress/theme/components/talk/stop
 import { hearing } from '../../../common/presentations/audio.ts'
 import { framed, staging, test } from '../../../common/presentations/stage.ts'
 
-/** Mounts the stage hook alone, on a player paused at the start of the talk. */
-function hosted() {
+/**
+ * Mounts the stage hook alone, on a player paused at the start of the talk
+ * whose `readyState` is the one given.
+ */
+function hosted(readyState = 0) {
   staging()
   hearing()
   const playing = ref(false)
@@ -22,6 +25,7 @@ function hosted() {
   const player = document.createElement('audio')
   const audio = ref<HTMLAudioElement | undefined>(player)
   Object.defineProperty(player, 'currentTime', { value: 0, writable: true })
+  Object.defineProperty(player, 'readyState', { value: readyState })
   const playback: Pick<Playback, 'playing' | 'stepped'> = {
     playing,
     stepped: computed(() => stepped.value)
@@ -37,16 +41,20 @@ function hosted() {
 }
 
 describe('the talk page stage on a link to a later slide', () => {
-  test('asks for that slide and draws it, with nothing ahead of it, before the player knows its length', async () => {
+  // A prerendered player can hold its metadata before the page is hydrated.
+  test.for([0, 1])('draws that slide first, and zero once sought there, at readyState %i', async readyState => {
     history.replaceState(null, '', `#t=${RECORDING.slides[9]![0]! + 0.1}`)
     onTestFinished(() => history.replaceState(null, '', location.pathname))
     const near = vi.spyOn(drawings, 'near')
-    const { wrapper } = hosted()
+    const { audio, wrapper } = hosted(readyState)
     await nextTick()
     expect(near.mock.calls.map(([index]) => index)).not.toContain(0)
     const labels = () => wrapper.findAll('svg.tk-slide').map(svg => svg.attributes('aria-label'))
     await vi.waitFor(() => expect(labels()).toContain(NAMES[9]))
     expect(labels()).not.toContain(NAMES[0])
+    audio.value!.dispatchEvent(new Event('seeking'))
+    audio.value!.dispatchEvent(new Event('seeked'))
+    await vi.waitFor(() => expect(labels()).toContain(NAMES[0]))
     wrapper.unmount()
   })
 })

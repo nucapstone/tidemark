@@ -21,15 +21,17 @@ export function useStage(
   audio: Ref<HTMLAudioElement | undefined>
 ): void {
   const drawn = figure(() => place())
+  let sought = false
   const place = (): void => {
-    // A player with no metadata yet has not taken the moment the page's address carries.
-    const held = audio.value?.readyState ? undefined : heldIn(location.hash)
+    // A player resting at zero with no seek yet has not taken the moment the page's address carries.
+    const held = sought || audio.value?.currentTime ? undefined : heldIn(location.hash)
     const seconds = held ?? standingAt(audio.value)
     const stepped = playback.stepped.value
     const next = stepped ? stop() : stopAt(RECORDING.slides, seconds)
     drawn.place(next, seconds, stepped, playback.playing.value, audio.value)
   }
   const running = { frame: place }
+  useEventListener(audio, 'seeking', () => (sought = true))
   useEventListener(audio, 'seeked', () => {
     drawn.seek()
     place()
