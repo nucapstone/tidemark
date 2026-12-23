@@ -8,7 +8,8 @@ import { BOX, H, W } from '../../stage/schemas.ts'
 import * as svg from '../../stage/svg.ts'
 import * as geometry from '../../transition/geometry.ts'
 import { away, type Reading } from '../../transition/take.ts'
-import { TRACE, mainland } from '../slides/closing-coast.ts'
+import { TRACE } from '../slides/closing-coast.ts'
+import { mainland } from '../slides/closing-shore.ts'
 import { fx } from '../slides/motion.ts'
 import * as network from '../slides/next-data.ts'
 import * as frame from './frame.ts'
@@ -52,9 +53,7 @@ function direction(points: Point[]) {
  * islands included, so the gap before each stretch holds none.
  */
 function sampled(d: string, count = 1600): Point[] {
-  const legs = geometry
-    .thinned(d, 0)
-    .flatMap(path => path.slice(1).map((to, i) => [path[i]!, to] as const))
+  const legs = geometry.thinned(d, 0).flatMap(path => path.slice(1).map((to, i) => [path[i]!, to] as const))
   const gap = legs.reduce((sum, [from, to]) => sum + distance(from, to), 0) / count
   const points: Point[] = []
   let walked = 0
@@ -126,9 +125,9 @@ function beading(ink: string, layer: Element, rail: Rail, rings: Element[]): (ms
       let low = mark - RUN
       let start: number = mark
       for (let step = 0; step < 12; step++) {
-        const between = (low + start) / 2
-        if (beadAt(mark, offset, rail, between).gone) low = between
-        else start = between
+        const half = (low + start) / 2
+        if (beadAt(mark, offset, rail, half).gone) low = half
+        else start = half
       }
       return { ball: node('circle', { stroke }, layer), offset, start }
     })

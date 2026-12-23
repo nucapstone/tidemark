@@ -7,12 +7,12 @@ import { BOARD_HEAD, BOX } from '../../stage/schemas.ts'
 import { coast } from './closing-coast.ts'
 import { RECORDING, SAID, taken } from './closing-said.ts'
 import { site } from './closing-site.ts'
-import { quadOut } from './eased.ts'
+import { lift, quadOut, sprung } from './eased.ts'
 import * as move from './motion.ts'
 import { TARGETS } from './targets-data.ts'
 import * as time from './timeline.ts'
 
-const { EASE, run } = time
+const { run } = time
 const { left, right } = BOX
 const APRICOT = 'var(--tm-apricot-text)'
 const BLUE = 'var(--tm-link)'
@@ -22,6 +22,15 @@ const MISSES = TARGETS.filter(target => target.far).length
 const THIRD = taken(RECORDING.starts[2]!)
 const Y = 262
 const FIRST = TARGETS.length - MISSES
+
+/**
+ * A circle at (`cx`, `Y`) grown from `from` of its size to the whole of it,
+ * as opaque as its progress `p`.
+ */
+function grown(part: SVGElement, p: number, from: number, cx: number): void {
+  move.popped(part, p, from, cx, Y)
+  move.alpha(part, p)
+}
 
 /**
  * The three groups from slide 9, in order of result. The middle group
@@ -61,11 +70,11 @@ function mark(sc: Scene, parent: Element, i: number) {
   return {
     cx,
     paint(now: number): void {
-      move.popped(ring, run(now, SAID.question - 0.1 + i * 0.04, 0.5), 0.4, cx, Y)
-      if (fill) move.popped(fill, run(now, SAID.half - 0.15 + i * 0.07, 0.6, EASE.spring), 0.3, cx, Y)
+      grown(ring, run(now, SAID.question - 0.1 + i * 0.04, 0.5), 0.4, cx)
+      if (fill) grown(fill, sprung(now, SAID.half - 0.15 + i * 0.07, 0.35, 0.6), 0.3, cx)
       if (dash && spin) {
         const p = run(now, SAID.datum - 0.2 + (i - FIRST) * 0.08, 0.7)
-        move.popped(dash, p, 1.4, cx, Y)
+        grown(dash, p, 1.4, cx)
         const turn = `rotate(${move.fx(30 * (p - 1))} ${cx} ${Y})`
         spin.setAttribute('transform', turn)
       }
@@ -99,10 +108,10 @@ function result(sc: Scene) {
     labels: [hit, miss],
     paint(now: number): void {
       for (const dot of marks) dot.paint(now)
-      move.rise(hit, run(now, SAID.half + 0.35, 0.7), 8)
-      move.rise(miss, run(now, SAID.datum + 0.1, 0.7), 8)
-      move.rise(answer, run(now, SAID.gauges - 0.1, 0.7))
-      move.rise(sub, run(now, SAID.satellite, 0.7), 12)
+      lift(hit, now, SAID.half + 0.35, 8)
+      lift(miss, now, SAID.datum + 0.1, 8)
+      lift(answer, now, SAID.gauges - 0.1, 14)
+      lift(sub, now, SAID.satellite, 12)
       const exit = run(now, THIRD - 0.5, 0.4, quadOut)
       move.alpha(group, 1 - exit)
       move.place(group, 0, -12 * exit)
@@ -118,9 +127,9 @@ function thanks(sc: Scene) {
   const chars = [...'Thank you.'].map(text => sc.el('tspan', { text }, title))
   const lab = sc.text(left, 476, 'To Dr. Baranes, her lab, and all of you.', 'tk-lede', DETAIL)
   return (now: number): void => {
-    move.place(title, 0, 20 * (1 - run(now, THIRD, 1, EASE.spring)))
-    chars.forEach((letter, i) => move.alpha(letter, run(now, THIRD + i * 0.055, 0.3)))
-    move.rise(lab, run(now, SAID.baranes - 0.2, 0.7), 10)
+    move.place(title, 0, 20 * (1 - sprung(now, THIRD, 0.2, 1)))
+    chars.forEach((letter, i) => move.alpha(letter, run(now, THIRD + i * 0.055, 0.3, quadOut)))
+    lift(lab, now, SAID.baranes - 0.2, 10)
   }
 }
 

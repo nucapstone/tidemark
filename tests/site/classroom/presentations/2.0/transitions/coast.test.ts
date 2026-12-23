@@ -29,7 +29,9 @@ describe('slide 12’s rail bending into the coast', () => {
     paint(at)
     expect(incoming.querySelector<SVGElement>('[data-mark=trace]')!.style.visibility).toBe(shown)
   })
+})
 
+describe('the rail on its way to the coast', () => {
   test('runs the rail out past its own ends, toward the frame’s edges, before it has bent', () => {
     const { paint, veil } = moving(12)
     paint(1210 / 2400)

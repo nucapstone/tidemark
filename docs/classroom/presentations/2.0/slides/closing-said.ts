@@ -10,17 +10,18 @@ import type * as time from './timeline.ts'
 // Where on the slide's clock the recording cuts its pause, and the seconds it drops.
 export const CUT = { at: 9.3, length: 0.38 } as const
 export const SAID = {
-  baranes: 26.68,
+  baranes: 26.58,
   command: 16.98,
   datum: 8.68,
   findings: 18.38,
-  gauges: 2.84,
-  half: 2.34,
+  gauges: 2.79,
+  half: 2.29,
   question: 1.18,
   release: 14.06,
   replay: 14.62,
   reproduces: 10.68,
-  satellite: 4.08,
+  satellite: 4.05,
+  site: 23.07,
   watching: 29.68
 } as const
 export const VOICE_END = SAID.watching + 0.32 - CUT.length
