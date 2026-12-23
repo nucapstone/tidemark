@@ -125,7 +125,7 @@ export function onLens(place: Located): Point {
  * The coast plate with Bar Harbor at the lens's center, drawn twice: `around`,
  * the map that fades beyond the lens, and `core`, its copy clipped to the lens.
  * Both lie in the tilt group that lays the whole lens flat, and that in the
- * `data-map` group the transition into the slide moves as its camera.
+ * `data-map` group, which holds the whole plate.
  */
 function plate(sc: Scene) {
   const ch = site.recorded.plate(sc, FRAME, 26, undefined, { land: 'tk-rs-shore', bare: true })
