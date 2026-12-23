@@ -1,6 +1,8 @@
 import { onTestFinished, vi } from 'vitest'
 import { setupVitestCanvasMock } from 'vitest-canvas-mock'
 
+import { drawings } from '../../../../docs/.vitepress/theme/components/talk/drawings.ts'
+import { OUTLINE } from '../../../../docs/classroom/presentations/2.0/talk/outline.ts'
 import * as loop from '../../../../docs/classroom/presentations/beats/loop.ts'
 import { Scene, type Slide } from '../../../../docs/classroom/presentations/beats/scene.ts'
 import { define } from '../../../../docs/classroom/presentations/stage/defs.ts'
@@ -8,6 +10,10 @@ import { H, W } from '../../../../docs/classroom/presentations/stage/schemas.ts'
 import { cornersIn, numbers } from '../../../../docs/classroom/presentations/transition/geometry.ts'
 import { measuring, test as page } from '../harness/mounting.ts'
 
+/**
+ * Loads every slide's drawing, for a test placing the stage on any of them.
+ */
+export const everyDrawing = () => Promise.all(OUTLINE.map((_, index) => drawings.near(index)))
 /**
  * A slide of one beat drawing nothing of its own, for a test to draw on.
  */

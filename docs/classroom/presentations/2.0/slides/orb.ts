@@ -31,7 +31,7 @@ import {
  * A turn of the globe: the seconds since it opened, negative before, and the
  * seconds it takes.
  */
-export interface Turn {
+interface Turn {
   at: number
   length: number
 }

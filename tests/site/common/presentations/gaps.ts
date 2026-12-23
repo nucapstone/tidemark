@@ -57,7 +57,7 @@ export function moving(gap: number) {
 /**
  * A stage laid out for the 2.0 transition from slide `gap` into the next.
  */
-export function stacked(gap: number): { frame: HTMLElement; incoming: HTMLElement; outgoing: HTMLElement } {
+function stacked(gap: number): { frame: HTMLElement; incoming: HTMLElement; outgoing: HTMLElement } {
   staging()
   const frame = framed()
   const outgoing = layered('last', frame, gap - 1)

@@ -43,23 +43,6 @@ const NAME_AT: Record<string, readonly [number, number]> = {
 }
 
 /**
- * The shore on the site's plate inside `box` with its edges feathered out by
- * `blur`, over the sea's wash.
- */
-export function feathered(sc: Scene, box: readonly [number, number, number, number], blur: number) {
-  const ch = site.recorded.plate(sc, [...box], 26)
-  const id = sc.id('feather')
-  const [x, y, width, height] = box
-  ch.defs.insertAdjacentHTML(
-    'beforeend',
-    `<filter id="${id}f" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${blur}"/></filter><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900"><rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#fff" filter="url(#${id}f)"/></mask>`
-  )
-  ch.group.setAttribute('mask', `url(#${id}m)`)
-  ch.group.classList.add('tk-ys-coast')
-  return ch
-}
-
-/**
  * The whole coast, land on the page over a quiet sea, with every edge of the
  * frame feathered, and where a gauge stands on it.
  */

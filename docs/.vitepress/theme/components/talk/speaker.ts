@@ -1,7 +1,7 @@
 import { useMutationObserver } from '@vueuse/core'
 
 import { share } from '../../../../classroom/presentations/2.0/cues/clock.ts'
-import { SLIDES } from '../../../../classroom/presentations/2.0/talk/slides.ts'
+import { OUTLINE } from '../../../../classroom/presentations/2.0/talk/outline.ts'
 import * as loop from '../../../../classroom/presentations/beats/loop.ts'
 import { Corner, ENTRANCE } from '../../../../classroom/presentations/corner/corner.ts'
 import type * as rings from '../../../../classroom/presentations/corner/rings.ts'
@@ -52,11 +52,11 @@ async function hear(corner: Corner, recorded: rings.Recorded, slide: number): Pr
  * and the slide's speaker gathers, the same person included.
  */
 function enter(corner: Corner, index: number, seconds: number): void {
-  const previous = SLIDES[index - 1]
+  const previous = OUTLINE[index - 1]
   const land = LANDS[index]!
   corner.clock = seconds
   if (previous) corner.set(previous.speaker)
-  corner.enter(SLIDES[index]!.speaker, land, previous ? land - HANDOVER : null)
+  corner.enter(OUTLINE[index]!.speaker, land, previous ? land - HANDOVER : null)
 }
 
 /**
@@ -98,12 +98,12 @@ export function speaker(host: HTMLElement) {
         void hear(corner, recorded, slide - 1)
         void hear(corner, recorded, slide)
         if (follows) enter(corner, slide, seconds)
-        else corner.set(SLIDES[slide]!.speaker)
+        else corner.set(OUTLINE[slide]!.speaker)
       }
       corner.voice = follows && audio ? recorded : null
       corner.frame(seconds * 1000)
-      const end = (RECORDING.voices?.[slide]?.[1] ?? RECORDING.duration) + (SLIDES[slide]!.rest ?? 0)
-      const closing = slide === SLIDES.length - 1 && !stepped && !loop.paused()
+      const end = (RECORDING.voices?.[slide]?.[1] ?? RECORDING.duration) + (OUTLINE[slide]!.rest ?? 0)
+      const closing = slide === OUTLINE.length - 1 && !stepped && !loop.paused()
       corner.fade(closing ? 1 - share((seconds - end) * 1000, 900, 1600) : 1)
     },
 
