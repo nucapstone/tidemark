@@ -119,6 +119,22 @@ describe('the 2.0 opening slide at a second of the recorded talk', () => {
   })
 
   test.for([
+    { at: 'before it floats', height: 264, second: 18.41 },
+    { at: 'halfway up', height: 188, second: 19.0615 },
+    { at: 'once it has floated', height: 112, second: 19.72 }
+  ])('holds the banner $height high $at', ({ height, second }) => {
+    const band = drawnAt(second).querySelector('.tk-band')!
+    expect(Number(band.getAttribute('height'))).toBeCloseTo(height, 0)
+  })
+
+  test('sends the first ripple out 760 ms after the slide is uncovered', () => {
+    const ring = drawnAt(4.24).querySelector('.tk-op-ripple')!
+    expect(Number(ring.getAttribute('rx'))).toBeCloseTo(180, 0)
+  })
+})
+
+describe('the 2.0 opening chart at a second of the recorded talk', () => {
+  test.for([
     { level: 1, second: 12.25, tide: 'high water' },
     { level: 0.35, second: 17.75, tide: 'low water' },
     { level: 0.675, second: 20.5, tide: 'half tide' },
