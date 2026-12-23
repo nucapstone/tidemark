@@ -86,6 +86,20 @@ describe('the speaker beside the recorded figure', () => {
     expect(contexts).not.toHaveBeenCalled()
   })
 
+  test('prints no ring from the next voice until the portrait before it has left', async () => {
+    const { badge, canvas } = speaking('/handover.webm')
+    const { audio } = recorded('/handover.webm', 40)
+    const fill = vi.spyOn(canvas(), 'fill')
+    badge.place(1, 35.4, false, audio)
+    await vi.waitFor(() => {
+      expect(fill).toHaveBeenCalled()
+    })
+    badge.reset()
+    fill.mockClear()
+    badge.place(1, 34.1, false, audio)
+    expect(fill).not.toHaveBeenCalled()
+  })
+
   test('draws the rings of the second a paused page opens on, once the recording is measured', async () => {
     const { audio, badge, canvas } = speaking('/paused.webm')
     const fill = vi.spyOn(canvas(), 'fill')
