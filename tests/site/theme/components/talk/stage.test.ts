@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { type VNode, computed, defineComponent, h, nextTick, ref } from 'vue'
 
+import { Scene } from '../../../../../docs/classroom/presentations/beats/scene.ts'
 import type { Playback } from '../../../../../docs/.vitepress/theme/components/talk/playback.ts'
 import { useStage } from '../../../../../docs/.vitepress/theme/components/talk/stage.ts'
 import { NAMES } from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
@@ -51,6 +52,16 @@ describe('the talk page stage hook', () => {
     await nextTick()
     wrapper.unmount()
     expect(wrapper.find('svg.tk-slide').exists()).toBe(false)
+  })
+
+  test('draws the paused slide again when the page changes color scheme', async () => {
+    const { wrapper } = hosted()
+    await nextTick()
+    const drew = vi.spyOn(Scene.prototype, 'frame')
+    document.documentElement.classList.add('dark')
+    await vi.waitFor(() => expect(drew).toHaveBeenCalled())
+    wrapper.unmount()
+    document.documentElement.classList.remove('dark')
   })
 
   test('keeps the slide on the stage until a jump’s slide has loaded', async () => {

@@ -1,4 +1,4 @@
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useMutationObserver } from '@vueuse/core'
 import { type Ref, onBeforeUnmount, onMounted, watch } from 'vue'
 
 import * as loop from '../../../../classroom/presentations/beats/loop.ts'
@@ -11,8 +11,8 @@ import type { Playback } from './playback.ts'
 
 /**
  * Follows the recording on the stage's one frame loop while the player runs.
- * Paused seeks and manual steps draw once. The SVG definitions belong to the
- * page and survive a return to the talk.
+ * Paused seeks, manual steps, and a change of color scheme draw once. The SVG
+ * definitions belong to the page and survive a return to the talk.
  */
 export function useStage(
   host: Ref<HTMLElement | undefined>,
@@ -48,6 +48,7 @@ export function useStage(
       { immediate: true }
     )
     watch([stop, playback.stepped, loop.paused], place)
+    useMutationObserver(document.documentElement, place, { attributeFilter: ['class'] })
   })
   onBeforeUnmount(() => {
     loop.drop(running)
