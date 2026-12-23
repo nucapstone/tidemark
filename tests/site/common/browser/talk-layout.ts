@@ -143,7 +143,7 @@ export async function longCaption(page: Page, at: number): Promise<void> {
     await document.fonts.ready
   })
   const row = await page.locator('.tm-talk-bar').boundingBox()
-  await page.locator('audio').evaluate((player, time) => Object.assign(player, { currentTime: time }).paused, at)
+  await page.locator('audio').evaluate((player, time) => Object.assign(player, { currentTime: time }).currentTime, at)
   await expect
     .poll(() =>
       page.locator('.tm-talk-caption').evaluate(box => {

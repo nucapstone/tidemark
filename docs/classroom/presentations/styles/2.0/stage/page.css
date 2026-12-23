@@ -873,7 +873,7 @@
   /* The side padding keeps a focused word's outline inside the box that scrolls. */
   .vp-doc .tm-talk-words .tm-talk-caption {
     min-height          : 0;
-    margin-inline       : calc(-1 * var(--tm-space-4));
+    margin-inline-start : calc(-1 * var(--tm-space-4));
     padding-inline      : var(--tm-space-4);
     overflow-y          : auto;
     overscroll-behavior : contain;
@@ -1321,6 +1321,16 @@
 .tm-talk-card[data-shut] .tm-talk-pop {
   visibility : hidden;
   opacity    : 0;
+}
+
+/* Beside the slide the cards stand at the foot, so their sentences open above them. */
+@media (width >= 80rem) {
+  .tm-talk-words .tm-talk-pop {
+    top            : auto;
+    bottom         : 100%;
+    padding-top    : 0;
+    padding-bottom : var(--tm-space-6);
+  }
 }
 
 .tm-talk-popsheet {
