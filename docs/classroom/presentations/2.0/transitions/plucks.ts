@@ -1,7 +1,7 @@
 /**
  * Slide 1's gauge rings leave their chart on the recorded mallets. Lab rings
  * arc to the Machias trace in order of distance. Each federal anchor holds
- * where its mallet found it and lands on its own answering note.
+ * where its mallet found it and lands in turn after its own answering note.
  */
 import { cubicOut, lerp, node } from '@tidemark/kit/drawing'
 
@@ -11,7 +11,11 @@ import { away, type Reading } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
 import * as frame from './frame.ts'
 
-const BLIPS = [1470, 1524, 1564, 1590]
+/**
+ * When the first and the last lab ring land, and each anchor, on the recorded
+ * talk's picture.
+ */
+const LANDINGS = { anchors: [1575, 1629, 1669, 1695], labs: [400, 1450] } as const
 const MALLETS = [520, 611, 702, 793]
 const PLUCKS = [130, 160, 189, 219, 249, 279, 308, 338, 368, 397, 427, 457, 487, 516, 546, 576, 606, 635, 665, 695, 724]
 
@@ -54,11 +58,11 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
   const pins = all
     .filter(g => g.anchor)
     .toSorted((x, y) => x.cx - y.cx)
-    .slice(0, BLIPS.length)
+    .slice(0, LANDINGS.anchors.length)
   const rings = [...pins, ...labs].map((g, i) => {
     const k = i - pins.length
     const at = g.anchor ? MALLETS[i]! : PLUCKS[Math.min(PLUCKS.length - 1, k)]!
-    const end = g.anchor ? BLIPS[i]! : lerp(360, 1310, k / Math.max(labs.length - 1, 1))
+    const end = g.anchor ? LANDINGS.anchors[i]! : lerp(...LANDINGS.labs, k / Math.max(labs.length - 1, 1))
     const start = g.anchor ? end - 520 : at
     const target = g.anchor ? b : a
     const mark = node('circle', { 'stroke-width': 2.4 }, layer)

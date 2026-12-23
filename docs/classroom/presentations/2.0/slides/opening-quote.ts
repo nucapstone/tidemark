@@ -8,7 +8,7 @@ import type { Scene } from '../../beats/scene.ts'
 import { opacityOf } from '../../stage/svg.ts'
 import { since, spring } from './opening-motion.ts'
 import { type Paint, rise } from './opening-parts.ts'
-import { SAID } from './opening-said.ts'
+import { SAID, heard } from './opening-said.ts'
 
 /**
  * The quote's left edge, its first baseline, the lines' pitch, and its lines.
@@ -65,9 +65,7 @@ export function quote(sc: Scene): Paint {
     row.split(' ').map((word, place) => sc.el('tspan', { text: place ? ` ${word}` : word }, rows[index]!))
   )
   const could = SAID.quote[0] * 1000
-  // Each word follows the one before it by 60 ms at least
-  const shown: number[] = []
-  for (const second of SAID.quote) shown.push(Math.max((shown.at(-1) ?? could - 200) + 60, second * 1000))
+  const shown = SAID.quote.map(second => second * 1000)
   const open = quoteMark(sc, '“', 'tk-quote-mark tk-end tk-halo', [QUOTE.left - 12, QUOTE.top + 52], -70)
   const last = rows.at(-1)!
   const close = quoteMark(sc, '”', 'tk-quote-mark tk-halo', [QUOTE.left + 428, QUOTE.top + 3 * QUOTE.pitch + 92], 70)
@@ -77,8 +75,9 @@ export function quote(sc: Scene): Paint {
   void document.fonts?.ready.then(fit)
 
   return ms => {
+    const run = heard(ms)
     words.forEach((word, index) => {
-      const share = 1 - (1 - since(ms, shown[index]!, 260)) ** 2
+      const share = 1 - (1 - since(run, heard(shown[index]!), 260)) ** 2
       word.style.fillOpacity = word.style.strokeOpacity = opacityOf(share)
     })
     words[1]!.classList.toggle('tk-op-swot-word', ms >= shown[1]!)
