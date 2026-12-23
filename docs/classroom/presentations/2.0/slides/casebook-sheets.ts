@@ -18,7 +18,7 @@ type Box = readonly [number, number, number, number] | null
  * The cover's pins: their gray copy comes over them ahead of SWOT's craft, and
  * their color leaves only as Stonington's figure lands on its card.
  */
-const PINS = { bare: OPEN[1] + 1.45, gray: SAID.swot - 0.45 } as const
+const PINS = { bare: OPEN[1] + 1.37, gray: SAID.swot - 0.48 } as const
 
 /**
  * A second before the recording, for what already stands as the slide opens.

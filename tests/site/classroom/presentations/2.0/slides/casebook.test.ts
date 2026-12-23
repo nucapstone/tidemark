@@ -28,13 +28,13 @@ const figures = (svg: SVGSVGElement): string[] =>
 describe('slide 10 of the 2.0 talk', () => {
   test.for([
     { at: 0, shown: ['4'] },
-    { at: 3.6, shown: ['4'] },
-    { at: 12.14, shown: ['+73.3', '+79.8'] },
-    { at: 17.7, shown: ['+73.3'] },
-    { at: 28.9, shown: ['−39.3'] },
-    { at: 37.1, shown: ['0.292'] },
-    { at: 43.05, shown: ['≤ 1.6'] },
-    { at: 54.3, shown: ['+79.8'] }
+    { at: 3.55, shown: ['4'] },
+    { at: 11.7, shown: ['+73.3', '+79.8'] },
+    { at: 16.9, shown: ['+73.3'] },
+    { at: 27.6, shown: ['−39.3'] },
+    { at: 35.75, shown: ['0.292'] },
+    { at: 41.4, shown: ['≤ 1.6'] },
+    { at: 52.4, shown: ['+79.8'] }
   ])('shows only the open figure and a figure in flight at $at s under an opaque page sheet', ({ at, shown }) => {
     staging()
     const sheet = Object.assign(document.createElement('style'), { textContent: OPAQUE })
