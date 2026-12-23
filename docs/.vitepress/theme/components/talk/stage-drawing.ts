@@ -7,7 +7,7 @@ import * as loop from '../../../../classroom/presentations/beats/loop.ts'
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
 import type { Stop } from '../../../lib/shared/talk/recording.ts'
 import { localTime } from './stops.ts'
-import { type Layer, firstBeatAt, handoff, layerIn } from './layers.ts'
+import { type Layer, closingOver, firstBeatAt, handoff, layerIn } from './layers.ts'
 
 /** A drawing laid over the slide, and how far into it the playhead stands, in milliseconds. */
 interface Cue {
@@ -30,7 +30,7 @@ function cueOver(atEnd: boolean, host: HTMLElement, layer: Layer, seconds: numbe
   if (!atEnd) return undefined
   const end = (RECORDING.voices?.[slide]?.[1] ?? RECORDING.duration) + (SLIDES[slide]!.rest ?? 0)
   const at = Math.max(0, Math.min(CLOSING_CUE.duration, (seconds - end) * 1000))
-  return { at, closing: true, draw: () => CLOSING_CUE.draw(layer.scene.svg) }
+  return { at, closing: true, draw: () => closingOver(host, layer) }
 }
 
 /**
