@@ -188,14 +188,12 @@ function marked(
     away(tag)
     away(lead)
     away(site?.star)
-    /* The video's name pill flies straight, a little behind its star. */
-    const trail = frame.move(ms, 416 + 64 * i, 2266 + 64 * i)
-    label.style.opacity = opacityOf(1 - frame.move(trail, 0, 0.4))
-    label.setAttribute('transform', `translate(${fx((119.5 + 60 * i - sx) * trail)} ${fx((550 - sy) * trail)})`)
     ring.style.opacity = shown
     /* The star flies straight to where the badge lands, and the ring hangs off the badge. */
     const [x, y] = [lerp(sx, 119.5 + 60 * i + BADGE.x, u), lerp(sy, 550 + BADGE.y, u)]
     const flying = `translate(${fx(x)} ${fx(y)}) scale(${(SHRINK ** u).toFixed(4)})`
+    label.setAttribute('transform', `${flying} translate(${fx(-sx)} ${fx(-sy)})`)
+    label.style.opacity = opacityOf(1 - frame.move(u, 0, 0.4))
     flown.setAttribute('transform', flying)
     flown.style.opacity = opacityOf(1 - frame.move(u, 0.45, 0.9))
     const size = SHRINK ** (u - 1)
