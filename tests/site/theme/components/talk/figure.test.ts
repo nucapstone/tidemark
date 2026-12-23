@@ -31,14 +31,15 @@ async function settle() {
   await vi.dynamicImportSettled()
 }
 
-/** A figure on a paused player, placed again wherever a load ends. */
+/** A figure on a player that opens paused, placed again wherever a load ends. */
 function paused() {
   staging()
   hearing()
   const host = framed()
+  let playing = false
   let seconds = 0
   const place = (): void => {
-    drawn.place(stopAt(RECORDING.slides, seconds), seconds, false, false)
+    drawn.place(stopAt(RECORDING.slides, seconds), seconds, false, playing)
   }
   const drawn = figure(place)
   drawn.mount(host)
@@ -49,6 +50,12 @@ function paused() {
     drawn,
     host,
     labels: () => [...host.querySelectorAll('svg.tk-slide')].map(svg => svg.getAttribute('aria-label')),
+    /** Starts or stops playing. */
+    async play(next: boolean) {
+      playing = next
+      place()
+      await settle()
+    },
     /** Seeks to `into` seconds after the recording reaches `slide`. */
     async seek(slide: number, into = 0.1) {
       seconds = RECORDING.slides[slide]![0]! + into
@@ -120,5 +127,47 @@ describe('a slide after one that never loads', () => {
     vi.advanceTimersToNextFrame()
     vi.advanceTimersToNextFrame()
     expect(labels()).toStrictEqual([NAMES[10]])
+  })
+})
+
+describe('a slide the network has refused', () => {
+  test('is asked for again on Play, on Pause, and on a return to the tab alone', async () => {
+    let requests = 0
+    net.lost = slide => {
+      requests += Number(slide === 12)
+      return slide === 12
+    }
+    const { play, seek } = paused()
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    const turn = async (state: DocumentVisibilityState) => {
+      visibility.mockReturnValue(state)
+      document.dispatchEvent(new Event('visibilitychange'))
+      await settle()
+    }
+    await seek(12)
+    await seek(12, 0.2)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(requests).toBe(1)
+    await play(true)
+    await play(true)
+    expect(requests).toBe(2)
+    await play(false)
+    expect(requests).toBe(3)
+    await turn('hidden')
+    expect(requests).toBe(3)
+    await turn('visible')
+    expect(requests).toBe(4)
+  })
+})
+
+describe('the page’s return to view', () => {
+  test('places nothing once the figure is disposed', () => {
+    staging()
+    const arrived = vi.fn<() => void>()
+    const drawn = figure(arrived)
+    drawn.mount(framed())
+    drawn.dispose()
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(arrived).not.toHaveBeenCalled()
   })
 })
