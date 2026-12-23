@@ -98,7 +98,10 @@ export function page({ from, incoming, layer, outgoing, to }: Reading): Moment {
     )
   }))
   const ship = craft(layer, 0.5)
-  Object.assign(ship.style, { fill: frame.PAPER, stroke: frame.INK, strokeWidth: '2.2px' })
+  // The craft's own class sets a finer, filled outline on its parts, which only a part's own style outweighs.
+  for (const part of ship.querySelectorAll<SVGElement>('path, rect')) {
+    Object.assign(part.style, { fill: 'none', stroke: frame.INK, strokeWidth: '2.2px' })
+  }
   const beacon = node('circle', { r: 5 }, layer)
   beacon.style.fill = side.stroke
   return (ms, next, last) => {
