@@ -42,7 +42,7 @@ export const YARDSTICK: Slide = {
     const said = claims(sc)
     sc.tick(s => {
       const now = read(s)
-      const moved = slideAt(s.now, now)
+      const moved = slideAt(s.beat, s.now, now)
       const view: View = {
         moved,
         part: sprung(now, SAID.within - 0.5, 0.18, 1.3),

@@ -116,12 +116,14 @@ describe('slide 8 against the recording', () => {
   })
 
   test.for([
-    { frame: 36_010, moved: 36.01, now: 36.01, where: 'a recording playing into it' },
-    { frame: 5_000_000, moved: SAID.those, now: 36.01, where: 'a beat on its own clock' },
-    { frame: 36_040, moved: SAID.those, now: 36.04, where: 'the third beat held at its end' },
-    { frame: 36_050, moved: 36.05, now: 36.05, where: 'the fourth beat' }
-  ])('has slid the reading as far as second $moved for $where', ({ frame, moved, now }) => {
-    expect(slideAt(frame, now)).toBe(moved)
+    { beat: 2, frame: 36_010, moved: 36.01, now: 36.01, where: 'a recording playing into it' },
+    { beat: 2, frame: 5_000_000, moved: SAID.those, now: 36.01, where: 'a beat on its own clock' },
+    { beat: 2, frame: 36_040, moved: SAID.those, now: 36.04, where: 'the third beat held at its end' },
+    { beat: 3, frame: 36_040, moved: 36.04, now: 36.04, where: 'the recording opening the fourth beat' },
+    { beat: 3, frame: 5_000_000, moved: SAID.those, now: 36.04, where: 'the fourth beat opening on its own clock' },
+    { beat: 3, frame: 36_050, moved: 36.05, now: 36.05, where: 'the fourth beat' }
+  ])('has slid the reading as far as second $moved for $where', ({ beat, frame, moved, now }) => {
+    expect(slideAt(beat, frame, now)).toBe(moved)
   })
 
   test('sends the first anchor’s passes out in the order its seeded draw gives', () => {

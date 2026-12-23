@@ -29,14 +29,15 @@ export const SAID = {
 } as const
 
 /**
- * The second the reading's slide has reached at `now`, on a scene whose frame
- * stands at `frame` milliseconds. The slide is cued just before the fourth beat
- * opens. A recorded frame carries the second the recording plays, so it runs
- * into the slide there, while a beat on its own clock, or held at its end,
- * stays at rest on the third beat's settled figures.
+ * The second the reading's slide has reached at `now`, on a scene standing at
+ * `beat` with its frame at `frame` milliseconds. The slide is cued just before
+ * the fourth beat opens. A recorded frame carries the second the recording
+ * plays, so it runs into the slide there and through the fourth beat's first
+ * instant, while a beat on its own clock, or the third held at its end, stays
+ * at rest on the third beat's settled figures.
  */
-export const slideAt = (frame: number, now: number): number => {
+export const slideAt = (beat: number, frame: number, now: number): number => {
   const fourth = RECORDING.starts[3]!
-  const playing = now < fourth && Math.abs(frame / 1000 - now) < 1e-6
+  const playing = (beat === 3 || now < fourth) && Math.abs(frame / 1000 - now) < 1e-6
   return playing || now > fourth + 0.001 ? now : Math.min(now, SAID.those)
 }
