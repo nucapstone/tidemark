@@ -11,19 +11,31 @@ import { type Glyph, glyph } from './glyph.ts'
 import { fx, ping, prog, rest } from './motion.ts'
 import { buildCraft } from './orbit.ts'
 import { type Projector, type Spot, coastline, globe, graticule } from './sphere.ts'
-import { FAN, FOCUS, GLOBE, HAY, LEADS, MAINE, OPENS, RAY, TURN, VIEWS, type Moment, type View } from './studies.ts'
+import { EVE, FAN, FOCUS, GLOBE, HAY, LEADS, MAINE, OPENS, RAY, TURN, VIEWS, type Moment, type View } from './studies.ts'
+
+/**
+ * A turn of the globe: the seconds since it opened, negative before, and the
+ * seconds it takes.
+ */
+export interface Turn {
+  at: number
+  length: number
+}
 
 /**
  * One frame's reading of the slide: the seconds into each beat, the globe's
- * pose and projection, and the seconds since each spoken moment.
+ * turns, pose, and projection, the seconds since each spoken moment, and the
+ * seconds before a turn over which the marks it leaves behind fade.
  */
 export interface Frame {
+  eve: Record<keyof typeof EVE, number>
   lapse: (key: Moment) => number
   P: Projector
   radius: number
   sec: number
   since: readonly number[]
   turned: View
+  turns: readonly Turn[]
   zoomed: number
 }
 
@@ -124,17 +136,23 @@ export type Orb = ReturnType<typeof buildOrb>
 
 /**
  * The frame at `sec` seconds into the slide, with `since` seconds into each
- * beat: the globe turned toward the beat's place and sized by its zoom.
+ * beat: the globe turned toward the beat's place and sized by its zoom. On the
+ * recorded talk, where `talked` holds, each turn opens before its study is
+ * named.
  */
-export function pose(since: readonly number[], sec: number, lapse: Frame['lapse']): Frame {
+export function pose(lapse: Frame['lapse'], sec: number, since: readonly number[], talked: boolean): Frame {
+  const turns = OPENS.map((key, k) =>
+    talked ? { at: lapse(key) + LEADS[k]!, length: TURN } : { at: lapse(key), length: TURN - LEADS[k]! }
+  )
   const turned = VIEWS.slice(1).reduce<View>((view, to, index) => {
-    const p = prog(since[index + 1]!, TURN - LEADS[index]!, true)
+    const p = prog(turns[index]!.at, turns[index]!.length, true)
     const lon = view.lon + (((to.lon - view.lon + 540) % 360) - 180) * p
     return { lat: lerp(view.lat, to.lat, p), lon, z: view.z * (to.z / view.z) ** p }
   }, VIEWS[0]!)
   const radius = GLOBE.r * lerp(0.9, 1, prog(since[0]!, 1.6))
   const zoomed = radius * turned.z
-  return { lapse, P: globe(turned, zoomed), radius, sec, since, turned, zoomed }
+  const eve = talked ? EVE : { craft: 0, orbit: 0, ring: 0 }
+  return { eve, lapse, P: globe(turned, zoomed), radius, sec, since, turned, turns, zoomed }
 }
 
 /**
@@ -203,15 +221,15 @@ export function placeMarks(orb: Orb, f: Frame): void {
 
 /**
  * The ring that picks out the place of entry `act`, and the dashed ring round
- * the whole globe for the Atlantic's study, each fading out over the first
- * moments of the entry after it.
+ * the whole globe for the Atlantic's study, each fading out as the turn to the
+ * entry after it opens.
  */
 export function aimFocus(orb: Orb, f: Frame, act: number): void {
-  const { lapse } = f
+  const { lapse, turns } = f
   const held = act > 0 && lapse(OPENS[act]!) < 0.3 ? act - 1 : act
   const aim = held >= 0 ? FOCUS[held] : null
-  const lands = prog(held >= 0 ? lapse(OPENS[held]!) - (TURN - 0.3 - LEADS[held]!) : -1, 0.7, true)
-  const fade = held >= 0 && held < 3 ? 1 - prog(lapse(OPENS[held + 1]!), 0.3, true) : 1
+  const lands = prog(held >= 0 ? turns[held]!.at - (turns[held]!.length - 0.3) : -1, 0.7, true)
+  const fade = held >= 0 && held < 3 ? 1 - prog(turns[held + 1]!.at + f.eve.ring, 0.3, true) : 1
   if (aim) {
     const [x, y, z]: Spot = f.P(aim.at[0], aim.at[1])
     orb.focus.setAttribute('cx', fx(x))

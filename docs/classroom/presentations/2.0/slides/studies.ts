@@ -4,6 +4,8 @@
  */
 import type { Point } from '@tidemark/kit/drawing'
 
+import type { Recording } from './timeline.ts'
+
 /**
  * A pose of the globe: the longitude and latitude at its center and its zoom.
  */
@@ -40,15 +42,45 @@ export const MOMENTS = {
 export type Moment = keyof typeof MOMENTS
 
 /**
- * How long each turn of the globe takes, and the view each beat's turn lands
- * on.
+ * The take's beats: the second each opens at and the second it ends.
+ */
+export const TAKE: Recording = { starts: [0, 3.66, 13.58, 23.14, 28.98], total: 34.62 }
+/**
+ * The slide on the recorded talk, in seconds of the talk after the change into
+ * the slide ends: the second each beat's moments are counted from, the second of
+ * the opening that the change carries in, which the slide holds until the talk
+ * passes it, where the talk's player puts each of the take's beat openings and
+ * its end, and the moments spoken apart from their beats.
+ */
+export const TALK: {
+  beats: readonly number[]
+  held: number
+  pace: readonly number[]
+  said: Partial<Record<Moment, number>>
+} = {
+  beats : [0, 3.57, 13.5, 22.765, 28.36],
+  held  : 1.8,
+  pace  : [0, 3.59, 13.5, 22.83, 28.36, 33.75],
+  said  : { gap: 32.24, none: 28.515 }
+}
+/**
+ * How long each turn of the globe takes on the recorded talk.
  */
 export const TURN = 2.2
 /**
- * The seconds each turn of the globe is shortened by, one per turn, so it lands
- * that much sooner after its beat begins.
+ * The seconds each turn of the globe opens before its study is named on the
+ * recorded talk, one per turn. A deck stepped by beats opens each turn with its
+ * beat and shortens it by as much, so it lands at the same second.
  */
 export const LEADS = [0.6, 0.4, 0.3, 0.1] as const
+/**
+ * The seconds before a turn of the globe opens, on the recorded talk, over
+ * which SWOT, the first beat's orbit, and the ring round the last place fade.
+ */
+export const EVE = { craft: 0.4, orbit: 0.25, ring: 0.3 } as const
+/**
+ * The view each beat's turn of the globe lands on.
+ */
 export const VIEWS: readonly View[] = [
   { lat: 18, lon: -20, z: 1 },
   { lat: -39, lon: 146.2, z: 3 },
