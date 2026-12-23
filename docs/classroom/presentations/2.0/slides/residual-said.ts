@@ -10,7 +10,7 @@ export const RECORDING: Recording = { starts: [0, 9, 15.71, 31.66, 38.18], total
 
 export const SAID = {
   coastline: 7.22,
-  ellipsoid: 18.03,
+  ellipsoid: 17.92,
   five: 4.94,
   gauges: 32.42,
   geoid: 25.46,
