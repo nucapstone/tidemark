@@ -100,6 +100,25 @@ describe('slide 2 of the 2.0 talk', () => {
   })
 })
 
+describe('slide 2 of the 2.0 talk as its clock runs on', () => {
+  test('floats the Machias head by the take while the sea runs by the clock', () => {
+    staging()
+    const scene = new Scene(document.createElement('div'), slide, { elapsed: () => 2.6 })
+    onTestFinished(() => {
+      scene.dispose()
+    })
+    const [first, second] = [42_000, 43_000].map(now => {
+      scene.go(3, true, now)
+      return {
+        head: scene.svg.querySelector('.tk-head-lab')!.getAttribute('cy'),
+        sea: scene.svg.querySelector('.tk-sea-far')!.getAttribute('d')
+      }
+    })
+    expect(second!.head).toBe(first!.head)
+    expect(second!.sea).not.toBe(first!.sea)
+  })
+})
+
 describe('slide 2 of the 2.0 talk between its words', () => {
   test.for([0, 1, 2, 3, 4])('runs the sea by the recording at the take’s mark %i', mark => {
     const voice = RECORDING.voices![1]!
