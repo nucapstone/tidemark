@@ -46,8 +46,9 @@ const read = (at: number, selector: string, name: string): string =>
 describe('slide 11', () => {
   test('spans each beat exactly as long as the edited talk does', () => {
     const voiced = TALK.voices![10]![0]!
-    const opens = [voiced, ...TALK.slides[10]!.slice(1), TALK.slides[11]![0]!]
-      .map(second => +(second - voiced).toFixed(2))
+    const opens = [voiced, ...TALK.slides[10]!.slice(1), TALK.slides[11]![0]!].map(
+      second => +(second - voiced).toFixed(2)
+    )
     expect([...RECORDING.starts, RECORDING.total]).toEqual(opens)
   })
 
