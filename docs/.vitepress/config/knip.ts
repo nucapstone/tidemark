@@ -18,6 +18,7 @@ export default defineConfig({
       ignoreDependencies: [
         ...Object.values(FACES).map(face => face.package),
         '@csstools/stylelint-formatter-github',
+        '@fontsource/kalam',
         'oxfmt'
       ],
       oxlint: { config: ['.vitepress/config/.oxlintrc.json'] },

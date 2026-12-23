@@ -63,25 +63,6 @@ export function steps(
 }
 
 /**
- * The seconds a slide's voice has played once its clock reads `now`, given the
- * second the edited recording opens each of the slide's beats and the seconds
- * its voice starts and stops. What loops on a slide runs on these, at the pace
- * the talk is recorded.
- */
-export function paced(
-  beats: readonly number[],
-  recording: Recording,
-  voice: readonly number[]
-): (now: number) => number {
-  const [voiced, hushed] = voice
-  const moves = [...beats.slice(1), hushed!].map((end, i) => {
-    const from = recording.starts[i]!
-    return [from, (recording.starts[i + 1] ?? recording.total) - from, end - voiced!, EASE.line] as const
-  })
-  return now => steps(now, 0, moves)
-}
-
-/**
  * The seconds the speaker has reached on the slide's recording: the beat's
  * start plus how long the beat has stood, held to the beat's end, so a beat
  * the scene jumps to draws as it ends.

@@ -1,13 +1,13 @@
 import type { Drawing } from '../../../../classroom/presentations/2.0/cues/clock.ts'
 import { CLOSING_CUE } from '../../../../classroom/presentations/2.0/cues/closing.ts'
 import { OPENING_CUE } from '../../../../classroom/presentations/2.0/cues/opening.ts'
-import { SLIDES } from '../../../../classroom/presentations/2.0/talk/slides.ts'
-import { GAPS } from '../../../../classroom/presentations/2.0/transitions/transitions.ts'
+import { OUTLINE } from '../../../../classroom/presentations/2.0/talk/outline.ts'
+import { TURNS } from '../../../../classroom/presentations/2.0/transitions/turns.ts'
 import * as loop from '../../../../classroom/presentations/beats/loop.ts'
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
 import type { Stop } from '../../../lib/shared/talk/recording.ts'
 import { localTime } from './stops.ts'
-import { type Layer, type Outgoing, closingOver, firstBeatAt, outgoing } from './layers.ts'
+import { type Layer, type Outgoing, closingOver, firstBeatAt, outgoing, readyNext } from './layers.ts'
 
 /** A drawing laid over the slide, and how far into it the playhead stands, in milliseconds. */
 interface Cue {
@@ -18,7 +18,7 @@ interface Cue {
 
 /**
  * The frames, at 60 a second, by which the talk’s video starts each change
- * after the recording reaches the incoming slide, in the order of `GAPS`. A
+ * after the recording reaches the incoming slide, in the order of `TURNS`. A
  * fraction of a frame covers a slide that starts between two of the video's.
  */
 export const HELD_FRAMES = [0, 0, 0, 0, 0, 0, 1, 1.4, 2, 2, 2, 0]
@@ -37,16 +37,16 @@ function changeAt(ms: number, slide: number): number {
  */
 function cueOver(atEnd: boolean, before: Outgoing, layer: Layer, seconds: number, slide: number): Cue | undefined {
   const ms = (seconds - RECORDING.slides[slide]![0]!) * 1000
-  const gap = GAPS[slide - 1]
+  const turn = TURNS[slide - 1]?.[1]
   const change = changeAt(ms, slide)
-  if (gap && change < gap.duration) {
+  if (turn !== undefined && change < turn) {
     return { at: Math.max(0, change), closing: false, draw: () => before.into(layer) }
   }
   if (slide === 0 && ms < OPENING_CUE.duration) {
     return { at: ms, closing: false, draw: () => OPENING_CUE.draw(layer.scene.svg) }
   }
   if (!atEnd) return undefined
-  const end = (RECORDING.voices?.[slide]?.[1] ?? RECORDING.duration) + (SLIDES[slide]!.rest ?? 0)
+  const end = (RECORDING.voices?.[slide]?.[1] ?? RECORDING.duration) + (OUTLINE[slide]!.rest ?? 0)
   const at = Math.max(0, Math.min(CLOSING_CUE.duration, (seconds - end) * 1000))
   return { at, closing: true, draw: () => closingOver(layer.layer.parentElement!, layer) }
 }
@@ -93,9 +93,7 @@ function overlaid() {
 /**
  * Owns one slide and, only during a transition, its temporary drawing, with
  * the slide before held ready wherever a transition into this one can follow.
- * Each end cue and each transition can be entered from either direction. What a
- * slide draws ahead of itself starts here, so it is ready before the slide
- * shows.
+ * Each end cue and each transition can be entered from either direction.
  */
 export function stage(host: HTMLElement) {
   let current: Layer | undefined
@@ -103,7 +101,6 @@ export function stage(host: HTMLElement) {
   let again = 0
   const before = outgoing(host)
   const over = overlaid()
-  for (const { slide } of SLIDES) slide.ahead?.()
   return {
     dispose() {
       over.clear()
@@ -118,12 +115,13 @@ export function stage(host: HTMLElement) {
         current = before.enter(slide, current)
         again = 0
       }
+      readyNext(slide)
       const begins = firstBeatAt(slide)
       const now = localTime(stop, stepped ? undefined : seconds, begins) * 1000
       const ms = (seconds - RECORDING.slides[slide]![0]!) * 1000
       const whole = seenWhole(ms, playing, stepped)
       if (stepped || beat !== again) again = stepped ? beat : 0
-      current.scene.landed = changeAt(ms, slide) >= (GAPS[slide - 1]?.duration ?? 0)
+      current.scene.landed = changeAt(ms, slide) >= (TURNS[slide - 1]?.[1] ?? 0)
       if (!whole && beat === again) {
         const opens = beat === 0 ? begins : RECORDING.slides[slide]![beat]!
         current.clocked.play(beat, (seconds - opens) * 1000, now)
@@ -134,7 +132,7 @@ export function stage(host: HTMLElement) {
         before.ready(slide, !playing && !loop.paused() && beat === 0)
         return
       }
-      const atEnd = slide === SLIDES.length - 1 && now >= SLIDES[slide]!.recording.total * 1000
+      const atEnd = slide === OUTLINE.length - 1 && now >= OUTLINE[slide]!.recording.total * 1000
       over.show(atEnd, cueOver(atEnd, before, current, seconds, slide))
       before.drop()
     }

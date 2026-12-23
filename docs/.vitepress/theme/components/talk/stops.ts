@@ -1,4 +1,4 @@
-import { SLIDES } from '../../../../classroom/presentations/2.0/talk/slides.ts'
+import { OUTLINE } from '../../../../classroom/presentations/2.0/talk/outline.ts'
 import { PORTRAITS, type Speaker } from '../../../../classroom/presentations/corner/portraits.ts'
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
 import { type Stop, captions, chapters, stopAt } from '../../../lib/shared/talk/recording.ts'
@@ -24,13 +24,13 @@ export const PEOPLE: Readonly<Record<Speaker, { hue: 'apricot' | 'celadon' | 'ub
 /**
  * The speakers in the order the talk first hands each the floor.
  */
-export const SPEAKERS: readonly Speaker[] = [...new Set(SLIDES.map(({ speaker }) => speaker as Speaker))]
+export const SPEAKERS: readonly Speaker[] = [...new Set(OUTLINE.map(({ speaker }) => speaker))]
 
 /**
  * The name of each slide of the talk, which a reader hears in place of its
  * drawing.
  */
-export const NAMES: readonly string[] = SLIDES.map(({ slide }) => slide.name)
+export const NAMES: readonly string[] = OUTLINE.map(({ name }) => name)
 
 /**
  * The master audio filename served under `FOLDER`.
@@ -77,10 +77,9 @@ export interface Chapter {
  * Each chapter's timing, speaker, beats, and spoken lines.
  */
 export const CHAPTERS: readonly Chapter[] = chapters(RECORDING, NAMES).map(({ at, end, text }, index) => {
-  const { slide, speaker } = SLIDES[index]!
-  const who = speaker as Speaker
+  const { beats: named, speaker } = OUTLINE[index]!
   const starts = RECORDING.slides[index]!
-  const beats: Beat[] = slide.beats.map((name, beatIndex) => {
+  const beats: Beat[] = named.map((name, beatIndex) => {
     const from = starts[beatIndex] ?? at
     const to = starts[beatIndex + 1] ?? end
     // A single spoken line can span more than one visual beat.
@@ -90,13 +89,13 @@ export const CHAPTERS: readonly Chapter[] = chapters(RECORDING, NAMES).map(({ at
   return {
     at: at,
     beats: beats,
-    by: PEOPLE[who].name,
+    by: PEOPLE[speaker].name,
     end: end,
     lines: LINES.filter(line => line.at >= at && line.at < end),
     n: index + 1,
     seconds: end - at,
     slideName: text,
-    speaker: who,
+    speaker: speaker,
     title: `${index + 1}. ${text}`
   }
 })
@@ -104,8 +103,8 @@ export const CHAPTERS: readonly Chapter[] = chapters(RECORDING, NAMES).map(({ at
 /**
  * Every stop of the talk in order, each beat of each slide.
  */
-export const STOPS: readonly Stop[] = SLIDES.flatMap(({ slide }, index) =>
-  slide.beats.map((_, beat) => ({ beat, slide: index }))
+export const STOPS: readonly Stop[] = OUTLINE.flatMap(({ beats }, index) =>
+  beats.map((_, beat) => ({ beat, slide: index }))
 )
 
 /**
@@ -153,7 +152,7 @@ export const ratio = (value: number): string => String(Math.round(value * 10_000
  * beat runs from `begins`, the second of the recording its slide starts to move.
  */
 export function localTime({ beat, slide }: Stop, seconds?: number, begins?: number): number {
-  const { recording, rest = 0 } = SLIDES[slide]!
+  const { recording, rest = 0 } = OUTLINE[slide]!
   const from = recording.starts[beat]!
   const to = recording.starts[beat + 1] ?? recording.total
   if (seconds === undefined) return to

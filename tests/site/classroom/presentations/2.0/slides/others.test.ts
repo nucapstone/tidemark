@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
-import { describe, expect, onTestFinished } from 'vitest'
+import { beforeAll, describe, expect, onTestFinished } from 'vitest'
 
 import { RECORDING } from '../../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { TALK } from '../../../../../../docs/classroom/presentations/2.0/slides/studies.ts'
 import { stage } from '../../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
 import { positionAtTime } from '../../../../../../docs/.vitepress/theme/components/talk/stops.ts'
-import { framed, staging, test } from '../../../../common/presentations/stage.ts'
+import { everyDrawing, framed, staging, test } from '../../../../common/presentations/stage.ts'
+
+beforeAll(everyDrawing)
 
 /**
  * What `read` finds on slide 4 at each of `seconds` of the recorded talk, as

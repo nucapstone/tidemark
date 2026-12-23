@@ -47,6 +47,15 @@ test.for([12_000, 14_000])('keeps slide 10’s swell where the change leaves it,
   expect(east()).toBeCloseTo(left - 18, 0)
 })
 
+test('flies the count of misses a fraction of a frame ahead of the change’s clock', () => {
+  const { paint, veil } = moving(9)
+  paint(1200 / 2400)
+  const count = veil.querySelector<SVGElement>('text[dominant-baseline="central"]')!
+
+  // 59.0% on the change’s own clock, 64.7% at 20/3 ms ahead of it.
+  expect(count.style.fill).toContain('var(--tm-ink) 64.7%')
+})
+
 test('builds the staff off the page, so no join of slide 9’s veil falls between its style reads', () => {
   expect(interrupted(9)).toStrictEqual([0, true])
 })

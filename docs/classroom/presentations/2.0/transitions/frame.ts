@@ -9,10 +9,10 @@ import { boxOf } from '../../transition/geometry.ts'
 import { take, type Reading } from '../../transition/take.ts'
 import type { Moment, Take } from '../../transition/transition.ts'
 import { fx } from '../slides/motion.ts'
+import { TURNS } from './turns.ts'
 
 export type { Moment } from '../../transition/transition.ts'
 
-export const APRICOT = 'var(--tm-apricot)'
 export const BLUE = 'var(--tm-toronto)'
 export const INK = 'var(--tm-ink)'
 /** How many ms before the chapter boundary the video starts some changes. */
@@ -20,15 +20,10 @@ export const LEAD = 10
 export const PAPER = 'var(--tm-page)'
 
 /**
- * The eased share of a move between two times in milliseconds.
- */
-export const move = (ms: number, start: number, stop: number): number => cubicInOut((ms - start) / (stop - start))
-
-/**
  * All the movements run in milliseconds from the chapter boundary. Rewinding
  * across the last frame restores the veil the stage hid at the end.
  */
-export function gap(name: string, duration: number, cue: string, build: (parts: Reading) => Moment): Take {
+function gap(name: string, duration: number, cue: string, build: (parts: Reading) => Moment): Take {
   return take({
     cue,
     cueAt: 0,
@@ -42,6 +37,19 @@ export function gap(name: string, duration: number, cue: string, build: (parts: 
       }
     }
   })
+}
+
+/**
+ * The eased share of a move between two times in milliseconds.
+ */
+export const move = (ms: number, start: number, stop: number): number => cubicInOut((ms - start) / (stop - start))
+
+/**
+ * The change `TURNS` lists at `index`, drawn by `build`.
+ */
+export function turn(index: number, build: (parts: Reading) => Moment): Take {
+  const [name, duration, cue] = TURNS[index]!
+  return gap(name, duration, cue, build)
 }
 
 /**

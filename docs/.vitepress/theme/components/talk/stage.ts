@@ -6,9 +6,8 @@ import { TITLE, define } from '../../../../classroom/presentations/stage/defs.ts
 import { ZOOM } from '../../../../classroom/presentations/stage/schemas.ts'
 import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
 import { type Stop, standingAt, stopAt } from '../../../lib/shared/talk/recording.ts'
+import { figure } from './figure.ts'
 import type { Playback } from './playback.ts'
-import { speaker } from './speaker.ts'
-import { stage } from './stage-drawing.ts'
 
 /**
  * Follows the recording on the stage's one frame loop while the player runs.
@@ -21,18 +20,16 @@ export function useStage(
   playback: Pick<Playback, 'playing' | 'stepped'>,
   audio: Ref<HTMLAudioElement | undefined>
 ): void {
-  let showing: ReturnType<typeof stage> | undefined
-  let portrait: ReturnType<typeof speaker> | undefined
+  const drawn = figure(() => place())
   const place = (): void => {
     const seconds = standingAt(audio.value)
     const stepped = playback.stepped.value
     const next = stepped ? stop() : stopAt(RECORDING.slides, seconds)
-    showing?.place(next, seconds, stepped, playback.playing.value)
-    portrait?.place(next.slide, seconds, playback.playing.value, audio.value, stepped)
+    drawn.place(next, seconds, stepped, playback.playing.value, audio.value)
   }
   const running = { frame: place }
   useEventListener(audio, 'seeked', () => {
-    portrait?.reset()
+    drawn.seek()
     place()
   })
   onMounted(() => {
@@ -40,8 +37,7 @@ export function useStage(
     const frame = host.value!
     frame.classList.add('tk-frame', 'tk-stage')
     frame.style.setProperty('--tk-zoom', String(ZOOM))
-    showing = stage(frame)
-    portrait = speaker(frame)
+    drawn.mount(frame)
     watch(
       playback.playing,
       playing => {
@@ -55,7 +51,6 @@ export function useStage(
   })
   onBeforeUnmount(() => {
     loop.drop(running)
-    showing?.dispose()
-    portrait?.dispose()
+    drawn.dispose()
   })
 }

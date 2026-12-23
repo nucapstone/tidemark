@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, onTestFinished, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, onTestFinished, vi } from 'vitest'
 
 import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { stopAt } from '../../../../../docs/.vitepress/lib/shared/talk/recording.ts'
@@ -9,7 +9,9 @@ import { SLIDES } from '../../../../../docs/classroom/presentations/2.0/talk/sli
 import { GAPS } from '../../../../../docs/classroom/presentations/2.0/transitions/transitions.ts'
 import * as loop from '../../../../../docs/classroom/presentations/beats/loop.ts'
 import { Corner } from '../../../../../docs/classroom/presentations/corner/corner.ts'
-import { broken, framed, staging, test } from '../../../common/presentations/stage.ts'
+import { broken, everyDrawing, framed, staging, test } from '../../../common/presentations/stage.ts'
+
+beforeAll(everyDrawing)
 
 /**
  * Places the figure at a moment in the audio master, with the same geometry
