@@ -106,3 +106,18 @@ describe('a speaker’s entrance', () => {
     expect([held, settled]).toStrictEqual([['james', true], [['1.00', '1.00', PORTRAITS.emma], true]])
   })
 })
+
+describe('a speaker’s stamp', () => {
+  test('has its box read only once the stamp has to move', async () => {
+    const corner = cornered()
+    const boxes  = vi.spyOn(SVGGraphicsElement.prototype, 'getBBox')
+    const label  = corner.svg.querySelector('.tk-label')
+    const reads  = () => boxes.mock.contexts.filter(part => part === label).length
+    corner.set('kaylee')
+    await after(100)
+    corner.enter('james', corner.clock + 1 + ENTRANCE.exit + ENTRANCE.lead, corner.clock + 1)
+    const waiting = reads()
+    await after(4000)
+    expect([waiting, reads()]).toStrictEqual([0, 2])
+  })
+})
