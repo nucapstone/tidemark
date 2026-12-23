@@ -207,7 +207,9 @@ describe('what a 2.0 transition draws on its veil', () => {
       new Set(bands.map(band => band.style.visibility))
     ]).toStrictEqual(['81.0', '376.0', new Set(['hidden'])])
   })
+})
 
+describe('what the transitions out of slides 9 and 10 draw on their veils', () => {
   test('draws the staff’s numbers over the sea that fills the ledger', () => {
     const { frame, incoming, outgoing } = stacked(10)
     const veil = veilIn(frame)
@@ -222,15 +224,11 @@ describe('what a 2.0 transition draws on its veil', () => {
 
   test('paints the casebook inset over slide 9’s shore and lands each miss under the count', () => {
     const { frame, incoming, outgoing } = stacked(9)
-    const draw = GAPS[8]!.draw(veilIn(frame))
-    draw(LAST, incoming, outgoing)
-    const veil = frame.querySelector('.tk-veil')!
+    const veil = veilIn(frame)
+    GAPS[8]!.draw(veil)(LAST, incoming, outgoing)
     const shore = veil.querySelector('.tk-tg-shore')!
     const marks = [...veil.querySelectorAll('circle[cx="18"]')].map(badge =>
-      badge
-        .parentElement!.getAttribute('transform')!
-        .match(/[\d.]+/gu)!
-        .map(Number)
+      Array.from(badge.parentElement!.getAttribute('transform')!.matchAll(/[\d.]+/gu), hit => Number(hit[0]))
     )
     expect(shore.compareDocumentPosition(veil.querySelector('.plate')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(marks).toStrictEqual(

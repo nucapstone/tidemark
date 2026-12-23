@@ -41,6 +41,17 @@ function block(part: SVGRectElement, left: number, top: number, width: number, b
 }
 
 /**
+ * Turns the board from the band's `fill` to paper as `f` runs. The slide's own
+ * board comes in beneath, so this one's paper then clears off the numerals on
+ * it.
+ */
+function coat(board: SVGElement, f: number, fill: string, ms: number): void {
+  board.style.fill = `color-mix(in srgb, ${frame.PAPER} ${fx(100 * f)}%, ${fill})`
+  board.style.strokeOpacity = opacityOf(f)
+  board.style.fillOpacity = opacityOf(1 - frame.move(ms, 1700, 2250))
+}
+
+/**
  * Where a spring of `rate` and `damping` behind a push eased from `go` to
  * `land` stands at each ms, and how fast it moves there.
  */
@@ -190,10 +201,7 @@ export function staff(parts: Reading): Moment {
     away(up!.el)
     away(across!.el)
     block(board, x, y, w, Math.min(base, pool.bottom))
-    board.style.fill = `color-mix(in srgb, ${frame.PAPER} ${fx(100 * f)}%, ${fills[0]})`
-    board.style.strokeOpacity = opacityOf(f)
-    // The slide's own board comes in beneath, so this one's paper clears off the numerals on it.
-    board.style.fillOpacity = opacityOf(1 - frame.move(ms, 1700, 2250))
+    coat(board, f, fills[0]!, ms)
     for (const { at, rung, tick } of marks) {
       /* The marks ride the board's top, over its arc. */
       const line = y + bed - top + 7 - SCENE.cm * 10 * rung
