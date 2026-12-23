@@ -4,6 +4,9 @@
 @utility tk-residual {
   & .tk-card { stroke-width: 1; }
 
+  /* The kicker takes the stage's own size, below the board's. */
+  & text.tk-label:has(+ .tk-title) { @apply stage-text-11; }
+
   & .tk-rs-pen {
     fill            : none;
     stroke-linecap  : round;

@@ -18,8 +18,6 @@
     font-variant-numeric : tabular-nums;
   }
 
-  & text.tk-title { word-spacing: 0.02em; }
-
   & .tk-gauge-target {
     fill         : var(--tm-page);
     stroke       : var(--cb-apricot);

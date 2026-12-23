@@ -12,10 +12,7 @@
 
   & text.tk-label { letter-spacing: 0.04em; }
 
-  & text.tk-title {
-    font-variant-numeric : proportional-nums;
-    letter-spacing       : -0.01em;
-  }
+  & text.tk-title { font-variant-numeric: proportional-nums; }
 
   & .tk-fig-m { font-variant-numeric: tabular-nums; }
 
