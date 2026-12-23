@@ -150,7 +150,7 @@ function zoomed(pins: Element[]): (f: number) => string {
 function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
   const pins = [...to.querySelector('rect.tk-card')!.parentElement!.querySelectorAll('circle[r="4"]')]
   const shore = from.querySelector('.tk-tg-shore')!
-  const cover = node('g', {}, layer)
+  const cover = node('g')
   const inset = node('g', {}, cover)
   const plate = to.querySelector('.plate')
   if (plate) inset.append(inked(plate))
@@ -225,6 +225,8 @@ function locator({ from, layer, outgoing, to }: Reading): (ms: number) => void {
   })
   const arrived = [...to.querySelectorAll('[data-cover]')]
   const zoom = zoomed(pins)
+  // A node added to the page between two style reads makes it resolve every style again.
+  layer.append(cover)
   return ms => {
     const f = frame.move(ms, 300, 2150)
     away(shore)
