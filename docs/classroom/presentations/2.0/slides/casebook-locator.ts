@@ -93,7 +93,7 @@ export function locator(sc: Scene) {
   const spots: Pins = pins.map(({ px, py }) => [px, py])
   return {
     paint(now: number): void {
-      place(group, 0, LOCATOR_DROP * (1 - run(now, OPEN[0] + 0.3, 0.62, EASE.spring)))
+      place(group, 0, LOCATOR_DROP * (1 - run(now, OPEN[0] + 0.13, 0.62, softSpring)))
       pins.forEach(({ check, px, py }, i) => {
         const lit = run(now, CHECKS[i]!, 0.4)
         const beat = run(now, SAID.flag + i * 0.09, 0.6, EASE.line)

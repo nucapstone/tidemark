@@ -191,7 +191,8 @@ export function staff(parts: Reading): Moment {
     board.style.fill = `color-mix(in srgb, ${frame.PAPER} ${fx(100 * f)}%, ${fills[0]})`
     board.style.strokeOpacity = opacityOf(f)
     for (const { at, rung, tick } of marks) {
-      const line = base + 7 * f - SCENE.cm * 10 * rung
+      /* The marks ride the board's top, over its arc. */
+      const line = y + bed - top + 7 - SCENE.cm * 10 * rung
       const pop = frame.move(ms, at - 110, at) * (1.35 - 0.35 * frame.move(ms, at, at + 220))
       block(tick, x, line - 2, w * 0.45 * pop, line + 2)
     }

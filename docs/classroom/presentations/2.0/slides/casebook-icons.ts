@@ -31,11 +31,39 @@ export interface Words {
 
 const LABEL = 26
 const ADVANCE = 0.7
+/** Georgia's at-most sign, in em from the start of its baseline. */
+const AT_MOST = 'M.558-.536V-.476L.189-.315L.558-.155V-.095L.082-.292V-.345L.552-.536ZM.082-.06H.558V0H.082Z'
+/** Where the digits after the sign start, in em. */
+const DIGITS = 0.89
 
 /**
  * How wide `count` characters of a label stand at the label size.
  */
 export const widthOf = (count: number): number => count * LABEL * ADVANCE
+
+/**
+ * A figure of `size` with its baseline starting at (`x`, `y`). A leading
+ * at-most sign is drawn as a path and its character left unpainted, so the sign
+ * has one shape on every system.
+ */
+export function figureAt(
+  sc: Scene,
+  parent: Element,
+  x: number,
+  y: number,
+  words: string,
+  size: number,
+  attributes: Record<string, string>,
+  ink: string = 'fill:var(--tm-ink)'
+): SVGElement {
+  if (!words.startsWith('≤ ')) return sc.text(x, y, words, 'tk-fig', attributes, parent)
+  const group = sc.g({}, parent)
+  sc.el('path', { d: AT_MOST, style: ink, transform: `translate(${x} ${y}) scale(${size})` }, group)
+  const text = sc.text(x, y, '', 'tk-fig', attributes, group)
+  sc.el('tspan', { 'fill-opacity': 0, text: '≤ ' }, text)
+  sc.el('tspan', { text: words.slice(2), x: x + DIGITS * size }, text)
+  return group
+}
 
 /**
  * A label of the mono capitals at `x` and `y`.

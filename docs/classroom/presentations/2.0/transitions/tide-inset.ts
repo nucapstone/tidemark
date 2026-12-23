@@ -2,7 +2,7 @@
  * The coast of slide 9 closes into the casebook's inset, with its count of
  * misses and the four marks that stand under it.
  */
-import { lerp, node } from '@tidemark/kit/drawing'
+import { cubicOut, lerp, node } from '@tidemark/kit/drawing'
 import { least, mean, sum } from 'd3-array'
 
 import * as schemas from '../../stage/schemas.ts'
@@ -171,9 +171,10 @@ function marked(
   if (site) flown.append(inked(site.star))
   const mark = missed(cover)
   return (held: string, ms: number, shown: string): void => {
-    const u = frame.move(ms, 400 + 70 * i, 2250 + 70 * i)
+    const u = frame.move(ms, 387 + 70 * i, 2237 + 70 * i)
     ring.setAttribute('transform', held)
-    const pinned = site ? frame.move(ms, 1250, 1550) : frame.move(ms, 250, 650)
+    /* West to east, each star turns into its ring as its flight gets going. */
+    const pinned = site ? cubicOut((ms - 1307 - 70 * i) / 200) : frame.move(ms, 250, 650)
     away(tag)
     away(lead)
     away(site?.star)
@@ -182,7 +183,8 @@ function marked(
     const [ax, ay] = [lerp(sx, 119.5 + 60 * i, u), lerp(sy, 550, u)]
     const at = `${fx(ax)} ${fx(ay)}`
     label.setAttribute('transform', `translate(${fx(ax - sx)} ${fx(ay - sy)})`)
-    mark.setAttribute('transform', `translate(${at}) scale(${lerp(0.5, 1, u).toFixed(3)})`)
+    const settled = frame.move(ms, 1450 + 70 * i, 1900 + 70 * i)
+    mark.setAttribute('transform', `translate(${at}) scale(${lerp(1.1, 1, settled).toFixed(3)})`)
     mark.style.opacity = opacityOf(pinned)
     flown.setAttribute('transform', `translate(${at})`)
     flown.style.opacity = opacityOf(1 - pinned)
@@ -243,7 +245,6 @@ export function locator(parts: Reading): (ms: number) => void {
     const shown = opacityOf(frame.move(f, 0.3, 0.65))
     inset.style.opacity = shown
     count(ms)
-    cover.style.opacity = opacityOf(frame.move(ms, 0, 150))
     for (const paint of marks) paint(held, ms, shown)
   }
 }
