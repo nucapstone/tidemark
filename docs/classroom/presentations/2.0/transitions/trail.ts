@@ -6,17 +6,13 @@ import type { Point } from '@tidemark/kit/drawing'
 import { ACTIVE } from '../../stage/gauges.ts'
 import * as schemas from '../../stage/schemas.ts'
 import * as svg from '../../stage/svg.ts'
-import type { Reading } from '../../transition/take.ts'
+import { type Reading, afterwards } from '../../transition/take.ts'
 import { fx } from '../slides/motion.ts'
 import { LENS } from '../slides/residual-lens.ts'
 import * as frame from './frame.ts'
 import * as trailCamera from './trail-camera.ts'
 import * as marks from './trail-marks.ts'
 
-/**
- * How long the take runs, after which slide 7 stands on its own ground.
- */
-const END = 2200
 /**
  * How many milliseconds, one frame at 60 a second, the picture runs behind the
  * take.
@@ -43,23 +39,26 @@ export function trail(reading: Reading): frame.Moment {
   const head = marks.headings(reading)
   const ring = marks.rings(layer, path, sites)
   const wash = marks.washes()
+  const map = reading.to.querySelector('[data-map]')
+  const stand = (): void => {
+    map?.removeAttribute('transform')
+    reading.incoming.style.background = ''
+  }
   return (ms, next, last) => {
+    afterwards(stand)
     const at = ms - LATE
     const u = trailCamera.way(at)
     const zoom = path.zoomAt(u)
     const [vx, vy] = path.view(u)
     const [dx, dy] = [schemas.W / 2 - zoom * vx, schemas.H / 2 - zoom * vy]
     const screen = (x: number, y: number): Point => [dx + zoom * x, dy + zoom * y]
-    const lands = ms >= END
     const size = zoom / full
     const [bx, by] = screen(...bay)
-    next
-      .querySelector('[data-map]')
-      ?.setAttribute(
-        'transform',
-        lands ? '' : `translate(${fx(bx)} ${fx(by)}) scale(${size.toFixed(4)}) translate(${-LENS.cx} ${-LENS.cy})`
-      )
-    next.style.background = lands ? '' : 'transparent'
+    map?.setAttribute(
+      'transform',
+      `translate(${fx(bx)} ${fx(by)}) scale(${size.toFixed(4)}) translate(${-LENS.cx} ${-LENS.cy})`
+    )
+    next.style.background = 'transparent'
     // Chrome keeps a `will-change` layer's first raster and stretches it, which softens the coast
     last.style.willChange = 'transform'
     last.style.transformOrigin = '0 0'
