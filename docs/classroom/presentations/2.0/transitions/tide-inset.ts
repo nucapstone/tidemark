@@ -171,7 +171,7 @@ function marked(
   if (site) flown.append(inked(site.star))
   const mark = missed(cover)
   return (held: string, ms: number, shown: string): void => {
-    const u = frame.move(ms, 387 + 70 * i, 2237 + 70 * i)
+    const u = frame.move(ms, 370 + 70 * i, 2220 + 70 * i)
     ring.setAttribute('transform', held)
     /* West to east, each star turns into its ring as its flight gets going. */
     const pinned = site ? cubicOut((ms - 1307 - 70 * i) / 200) : frame.move(ms, 250, 650)
@@ -180,7 +180,8 @@ function marked(
     away(site?.star)
     label.style.opacity = opacityOf(1 - frame.move(u, 0, 0.4))
     ring.style.opacity = shown
-    const [ax, ay] = [lerp(sx, 119.5 + 60 * i, u), lerp(sy, 550, u)]
+    /* The flight sags under the straight line, by 12 units at its middle. */
+    const [ax, ay] = [lerp(sx, 119.5 + 60 * i, u), lerp(sy, 550, u) + 12 * Math.sin(Math.PI * u)]
     const at = `${fx(ax)} ${fx(ay)}`
     label.setAttribute('transform', `translate(${fx(ax - sx)} ${fx(ay - sy)})`)
     const settled = frame.move(ms, 1450 + 70 * i, 1900 + 70 * i)

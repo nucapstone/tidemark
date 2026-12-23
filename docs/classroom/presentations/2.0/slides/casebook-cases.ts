@@ -67,7 +67,7 @@ export function jonesport(sc: Scene, scene: SVGGElement) {
       popped(jump.head, run(now, SAID.jump + 0.5, 0.4), 0.4, 1000, GAP.jonesport)
       const swell = 1 + 0.12 * Math.sin(Math.PI * run(now, SAID.same, 0.6, EASE.line))
       risen(dropL, now, SAID.dropped + 0.5, 10, swell)
-      risen(jumpL, now, SAID.jump + 0.2, 10, swell)
+      risen(jumpL, now, SAID.jump + 0.16, 10, swell)
     }
   }
 }
@@ -159,7 +159,7 @@ export function lindsey(sc: Scene, scene: SVGGElement) {
       const street = run(now, SAID.main - 0.2, 0.6)
       place(deck, 0, 0, street, 1)
       alpha(deck, 0.72 * street)
-      risen(deckL, now, SAID.main)
+      risen(deckL, now, SAID.main + 0.015)
       const bay = run(now, SAID.harbor - 0.2, 0.6)
       place(harbor, 0, 0, 1, bay)
       alpha(harbor, bay)
@@ -207,7 +207,7 @@ export function processing(sc: Scene, scene: SVGGElement) {
       place(hair, 0, 0, bar, 1)
       alpha(hair, bar)
       drawn(lead, run(now, SAID.sixteen + 0.2, 0.4))
-      risen(named, now, SAID.sixteen + 0.4)
+      risen(named, now, SAID.sixteen + 0.3)
       alpha(ref, clamp(run(now, SAID.processing + 0.9, 0.5)))
       risen(refL, now, SAID.processing + 1.2)
     }
