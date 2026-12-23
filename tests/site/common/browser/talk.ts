@@ -1,40 +1,10 @@
-import { hash } from 'node:crypto'
-import { constants, copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
-import path from 'node:path'
-
 import { expect } from 'vitest'
 
-import * as paths from '../../../../docs/.vitepress/lib/shared/site/paths.ts'
 import { RECORDING } from '../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { heldIn } from '../../../../docs/.vitepress/lib/shared/talk/recording.ts'
 import { FOLDER, TRACKS } from '../../../../docs/.vitepress/lib/shared/talk/tracks.ts'
 import { audit } from './fixtures.ts'
 import type { Locator, Page } from './page.ts'
-
-/**
- * Pages puts the release asset in the build. In a checkout the same master
- * can sit in the cache shared by its worktrees. Verify the recording before playback.
- */
-export function stageRecording(): boolean {
-  const file = path.join(paths.siteDir(import.meta.url), 'dist', FOLDER, RECORDING.file)
-  const root = paths.repoRoot(import.meta.url)
-  const cache = path.join('.cache', `talk-${RECORDING.talk}`, RECORDING.file)
-  const parent = path.dirname(root)
-  const files = [path.join(paths.publicDir(import.meta.url), FOLDER, RECORDING.file), path.join(root, cache)]
-  if (path.basename(parent) === 'worktrees') files.push(path.join(path.dirname(parent), cache))
-  const source = existsSync(file)
-    ? file
-    : (process.env.TIDEMARK_TALK_MASTER ?? files.find(candidate => existsSync(candidate)))
-  if (!source) return false
-  if (hash('sha256', readFileSync(source)) !== RECORDING.sha256) {
-    throw new Error(`The talk master does not match the SHA-256 pinned for ${RECORDING.file}`)
-  }
-  if (source !== file) {
-    mkdirSync(path.dirname(file), { recursive: true })
-    copyFileSync(source, file, constants.COPYFILE_EXCL)
-  }
-  return true
-}
 
 export const moment = async (page: Page) => heldIn(await page.evaluate(() => location.hash))
 

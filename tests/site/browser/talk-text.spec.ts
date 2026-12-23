@@ -5,7 +5,8 @@ import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { opened, test } from '../common/browser/fixtures.ts'
 import { crossings } from '../common/browser/letters.ts'
 import { PAGE } from '../common/browser/talk-layout.ts'
-import { playhead, stageRecording } from '../common/browser/talk.ts'
+import { stageRecording } from '../common/browser/talk-master.ts'
+import { playhead } from '../common/browser/talk.ts'
 
 /** A line of the proof's drawing, at `x` and `y` in its own pixels. */
 interface Line {
