@@ -3,11 +3,12 @@
  * the buoys on its swell, the January 2024 storm's marks, and the question the
  * Machias head floats on.
  */
-import { clamp } from '@tidemark/kit/drawing'
+import { clamp, smoothstep } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import { ramp } from '../../stage/svg.ts'
 import { fx } from './motion.ts'
+import { inOut } from './opening-motion.ts'
 import * as m from './readers-motion.ts'
 import { type Block, block } from './readers-rail.ts'
 
@@ -34,14 +35,46 @@ const machias = (x: number): number => federal(x) - LIFT * Math.exp(-(((x - PEAK
 const swell = (x: number, sec: number): number =>
   federal(x) - 22 + 5 * Math.sin(x / 37 + sec * 2.4) + 7 * Math.sin(x / 61 - sec * 1.5)
 
+function seat(part: Element, x: number, y: number, ax = 'cx', ay = 'cy'): void {
+  part.setAttribute(ax, fx(x))
+  part.setAttribute(ay, fx(y))
+}
+
+/**
+ * The traces' two heads and the rings about Machias's. Returns the step placing
+ * them at `x`, the federal head at `fy` and Machias's at `ly`.
+ */
+function heads(sc: Scene, parent: Element): (t: number, sec: number, x: number, fy: number, ly: number) => void {
+  const halos = ['federal', 'lab'].map(net => sc.el('circle', { class: `tk-halo-${net}`, r: 17 }, parent))
+  const fed = sc.el('circle', { class: 'tk-head-federal', r: 8 }, parent)
+  const lab = sc.el('circle', { class: 'tk-head-lab', r: 8 }, parent)
+  const glow = sc.el('circle', { class: 'tk-glow', r: 20 }, parent)
+  const survey = sc.el('circle', { class: 'tk-survey', r: 30 }, parent)
+  return (t, sec, x, fy, ly) => {
+    ;[fed, lab].forEach((part, i) => {
+      const beat = m.through([1, 1.8, 1], (t - m.CUE.federal - i * 0.14) / 0.9)
+      seat(part, x, i ? ly : fy)
+      part.setAttribute('r', fx(8 * beat))
+      seat(halos[i]!, x, i ? ly : fy)
+    })
+    const turn = (sec * 0.8) % 1
+    seat(glow, x, ly)
+    glow.setAttribute('r', fx(16 + 10 * turn))
+    glow.style.strokeOpacity = (1 - turn).toFixed(3)
+    m.fade(glow, m.run(t, m.CUE.machias - 0.3, 0.3))
+    seat(survey, x, ly)
+    survey.style.strokeDashoffset = fx(-sec * 18)
+    m.fade(survey, m.run(t, m.CUE.every + 0.3, 0.5))
+  }
+}
+
 /**
  * How far the camera has ridden at `t`: eased from rest to the storm as Machias
  * is named, then creeping on to the end.
  */
 export function camera(t: number): number {
-  const storm = m.CUE.machias
-  const ease = (u: number): number => clamp(u) * clamp(u) * (3 - 2 * clamp(u))
-  return t <= storm ? 1500 * ease(t / storm) : 1500 + 230 * ease((t - storm) / (m.TAKE.ride - storm))
+  const named = m.CUE.machias
+  return t <= named ? 1500 * smoothstep(t / named) : 1500 + 230 * smoothstep((t - named) / (m.TAKE.ride - named))
 }
 
 /**
@@ -99,7 +132,7 @@ export function buoys(sc: Scene, parent: Element, x: number): (t: number, sec: n
   })
   const cue = m.CUE.thinning - 0.2
   return (t, sec) => {
-    const gone = m.run(t, m.CUE.january + 0.12, 0.7, m.inOut)
+    const gone = m.run(t, m.CUE.january + 0.12, 0.7, inOut)
     m.shift(all, (1 - 0.6 * m.run(t, m.CUE.noaa, 0.6)) * (1 - gone), -24 * gone)
     fleet.forEach(({ at, buoy, light, place }, i) => {
       place.setAttribute('transform', `translate(${fx(at)} ${fx(swell(at, sec))})`)
@@ -118,20 +151,12 @@ export function traces(sc: Scene, parent: Element): (t: number, sec: number, at:
   const group = sc.g({}, parent)
   const fedLine = sc.el('path', { class: 'tk-trace tk-trace-federal' }, group)
   const labLine = sc.el('path', { class: 'tk-trace tk-trace-lab' }, group)
-  const halos = ['federal', 'lab'].map(net => sc.el('circle', { class: `tk-halo-${net}`, r: 17 }, group))
-  const fed = sc.el('circle', { class: 'tk-head-federal', r: 8 }, group)
-  const lab = sc.el('circle', { class: 'tk-head-lab', r: 8 }, group)
-  const glow = sc.el('circle', { class: 'tk-glow', r: 20 }, group)
-  const survey = sc.el('circle', { class: 'tk-survey', r: 30 }, group)
+  const ride = heads(sc, group)
   const labName = sc.text(0, 0, 'Machias', 'tk-lede tk-halo tk-name tk-is-apricot', {}, group)
   const fedName = sc.text(0, 0, 'Federal', 'tk-lede tk-halo tk-name tk-is-celadon', {}, group)
   const ask = sc.text(0, 0, 'Sensor height?', 'tk-lede tk-halo tk-ask', {}, group)
   const pointer = sc.g({}, group)
   const arrow = m.vee(sc, pointer, [0, 0, -36, 0, -50, 40], 22, 'dot')
-  const set = (part: Element, x: number, y: number, ax = 'cx', ay = 'cy'): void => {
-    part.setAttribute(ax, fx(x))
-    part.setAttribute(ay, fx(y))
-  }
   return (t, sec, at) => {
     const head = at + HEAD
     const since = t - m.CUE.every
@@ -147,25 +172,12 @@ export function traces(sc: Scene, parent: Element): (t: number, sec: number, at:
     const ly = machias(head) + float
     fedLine.setAttribute('d', `${fedPath}L${fx(head)} ${fx(fy)}`)
     labLine.setAttribute('d', `${labPath}L${fx(head)} ${fx(ly)}`)
-    ;[fed, lab].forEach((part, i) => {
-      const beat = m.through([1, 1.8, 1], (t - m.CUE.federal - i * 0.14) / 0.9)
-      set(part, head, i ? ly : fy)
-      part.setAttribute('r', fx(8 * beat))
-      set(halos[i]!, head, i ? ly : fy)
-    })
-    const turn = (sec * 0.8) % 1
-    set(glow, head, ly)
-    glow.setAttribute('r', fx(16 + 10 * turn))
-    glow.style.strokeOpacity = (1 - turn).toFixed(3)
-    m.fade(glow, m.run(t, m.CUE.machias - 0.3, 0.3))
-    set(survey, head, ly)
-    survey.style.strokeDashoffset = fx(-sec * 18)
-    m.fade(survey, m.run(t, m.CUE.every + 0.3, 0.5))
-    set(labName, head + 24, ly - 16, 'x', 'y')
-    set(fedName, head + 24, fy + 30, 'x', 'y')
+    ride(t, sec, head, fy, ly)
+    seat(labName, head + 24, ly - 16, 'x', 'y')
+    seat(fedName, head + 24, fy + 30, 'x', 'y')
     const gone = m.run(t, m.CUE.every, 0.4)
     ;[labName, fedName].forEach((name, i) => m.fade(name, m.run(t, 0.69 + i * 0.14, 0.6) * (1 - gone)))
-    set(ask, head + 84, ly - 58, 'x', 'y')
+    seat(ask, head + 84, ly - 58, 'x', 'y')
     m.fade(ask, m.run(t, m.CUE.every + 0.5, 0.5))
     pointer.setAttribute('transform', `translate(${fx(head + 76)} ${fx(ly - 66)})`)
     m.fade(pointer, m.run(t, m.CUE.every + 0.6, 0.3))
@@ -212,7 +224,7 @@ export function storm(sc: Scene, parent: Element): { part: Block; paint: (t: num
       m.fade(gap.group, m.run(t, thirty - 0.15, 0.2) * back)
       m.stroke(gap.shaft, m.run(t, thirty - 0.15, 0.45))
       m.pop(gap.head, t, thirty + 0.22)
-      const gone = m.run(t, crew - 0.9, 0.7, m.inOut)
+      const gone = m.run(t, crew - 0.9, 0.7, inOut)
       m.stroke(part.rule, m.run(t, thirty - 0.3, 0.6))
       m.rise(part.words, t, thirty - 0.1, 16)
       if (gone > 0) {
