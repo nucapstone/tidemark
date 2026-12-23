@@ -44,6 +44,7 @@ function carried() {
     art: from.svg.querySelector<SVGElement>('[data-mark=gauge]')!,
     draw: draw,
     part: (selector: string): SVGElement => to.svg.querySelector<SVGElement>(selector)!,
+    slide: from.svg.parentElement!,
     veil: veil
   }
 }
@@ -55,6 +56,13 @@ const grownBy = (veil: SVGSVGElement, selector: string): string =>
   veil.querySelector(selector)!.parentElement!.getAttribute('transform')!
 
 describe('the gauge building the pier', () => {
+  test('sinks slide 2 by 50 of the video’s 1080 lines', () => {
+    const { draw, slide } = carried()
+    draw(1080)
+
+    expect(slide.style.transform).toBe('translateY(4.630%)')
+  })
+
   test('holds the seabed’s hatching back and leaves the datum line to the slide', () => {
     const { draw, part, veil } = carried()
     draw(1800)

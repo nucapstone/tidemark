@@ -42,6 +42,10 @@ const MID = G.piles[1]
  * The times in milliseconds of the sound's notes, each the landing of one part.
  */
 const NOTES = { datum: 978, left: 1128, right: 1278, sensor: 1576, swell: 1895, tone: 137 }
+/**
+ * How far slide 2 sinks, in the stage's units: 50 of the video's 1080 lines.
+ */
+const SINK = 50 / 1.2
 
 /**
  * The transform scaling by `sx` and `sy` about the point at (`x`, `y`).
@@ -201,7 +205,7 @@ export function pier({ from, layer, outgoing, to }: Reading): frame.Moment {
     }
     away(hatch)
     for (const part of rest) away(part, ms < NOTES.sensor, frame.move(ms, NOTES.sensor, NOTES.swell))
-    last.style.transform = `translateY(${down(50 * frame.move(ms, 0, 1080))})`
+    last.style.transform = `translateY(${down(SINK * frame.move(ms, 0, 1080))})`
     last.style.opacity = opacityOf(1 - frame.move(ms, 96, 912))
     next.style.opacity = opacityOf(cubicOut((ms - 720) / 840))
   }
