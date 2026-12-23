@@ -113,10 +113,10 @@ function gauges(sc: Scene) {
     paint(now: number): void {
       move.drawn(base, run(now, SAID.any - 0.2, 1, glide))
       move.drawn(box, run(now, SAID.any + 0.5, 0.7, glide))
-      const fade = bars.arrived(now, SECOND)
+      const fade = run(now, SECOND + 0.05, 0.3, glide)
       move.alpha(box, now < SAID.any + 0.5 ? 0 : 1 - fade)
       const named = bars.arrived(now, SAID.any + 0.7)
-      bars.settle(label, named + fade, 10)
+      bars.settle(label, named, 10, -8 * fade)
       move.alpha(label, named - fade)
       bars.settle(title, bars.arrived(now, SECOND + 0.75), 10)
       row.forEach((bar, i) => {
@@ -211,7 +211,8 @@ export function network(sc: Scene) {
   const chart = gauges(sc)
   const { row } = chart
   const picks = row.filter((_, i) => i % 3 === 1)
-  const each = Math.max(0.42, (SAID.compare - SAID.leave - 0.2) / picks.length)
+  // 0.21 s off the stretch gives the recording's step of 0.9625 s between gauges.
+  const each = Math.max(0.42, (SAID.compare - SAID.leave - 0.21) / picks.length)
   const count = (n: number) => row.filter(bar => bar.g.numbers.includes(n)).length
   const most = PASSES.reduce((a, b) => (count(b) > count(a) ? b : a))
   const hubs = rail(sc, most)
