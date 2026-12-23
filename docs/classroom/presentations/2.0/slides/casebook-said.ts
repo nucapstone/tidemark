@@ -9,7 +9,7 @@ export const RECORDING: Recording = { starts: [0, 3.62, 17.82, 28.96, 37.16, 43.
 export const SAID = {
   after: 12.22,
   again: 43.18,
-  bar: 10.38,
+  bar: 10.8,
   dropped: 18.34,
   even: 47.98,
   flag: 51.14,
