@@ -79,14 +79,14 @@ function medallion(sc: Scene, i: number, target: Point) {
   })
   return (now: number): void => {
     const t = heard(now) - heard(at)
-    move.popped(disc, run(t, 0.06, 0.8, EASE.spring), 0.2, cx, y)
+    move.popped(disc, run(t, 0.2, 0.8, EASE.spring), 0.2, cx, y)
     if (filed) move.drawn(ring, run(t, 0.26, 0.9, quadInOut))
     else {
-      move.popped(ring, run(t, 0.26, 0.7, EASE.spring), 0.85, cx, y)
+      move.popped(ring, run(t, 0.32, 0.7, EASE.spring), 0.85, cx, y)
       ring.setAttribute('stroke-dashoffset', move.fx(-heard(now) * 9))
     }
-    move.rise(tag, run(t, 0.16, 0.7), 8)
-    move.rise(lift, run(t, 0.38, 0.7), 22)
+    move.rise(tag, run(t, 0.22, 0.7), 8)
+    move.rise(lift, run(t, 0.42, 0.7), 22)
     loop(Math.max(0, t - 0.52))
     flash(t)
   }

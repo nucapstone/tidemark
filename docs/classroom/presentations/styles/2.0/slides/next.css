@@ -1,0 +1,5 @@
+/* Slide 12 of the 2.0 talk, where this goes next: its labels at the stage's size. */
+
+@utility tk-next {
+  & text:is(.tk-label, .tk-label-ink) { @apply stage-text-11; }
+}

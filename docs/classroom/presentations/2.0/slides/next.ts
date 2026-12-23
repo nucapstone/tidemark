@@ -13,7 +13,7 @@ import { clock } from './timeline.ts'
 
 export const NEXT: Slide = {
   beats: ['One gauge', 'The network fit', 'Testing the fit', 'The Kennebec'],
-  cls: '',
+  cls: 'tk-next',
   name: 'Where this goes next',
 
   draw(sc) {

@@ -1,5 +1,8 @@
-/* Slide 11 of the 2.0 talk, what didn't work and why: its figures' numerals. */
+/* Slide 11 of the 2.0 talk, what didn't work and why: its labels at the stage's size and its figures'
+   numerals. */
 
 @utility tk-tried {
+  & text:is(.tk-label, .tk-label-ink) { @apply stage-text-11; }
+
   & :is(.tk-fig-m, .tk-fig-s) { font-variant-numeric: tabular-nums; }
 }

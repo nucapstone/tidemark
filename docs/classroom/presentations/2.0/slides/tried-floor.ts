@@ -80,7 +80,7 @@ export function floor(sc: Scene) {
   shown.style.transformBox = 'fill-box'
   return {
     paint(now: number): void {
-      drawn(rule, run(now, SAID.five - 0.4, 0.6, eased.glide))
+      drawn(rule, run(now, SAID.five - 0.49, 0.76, eased.glide))
       dots.forEach((dot, i) => popped(dot, run(now, SAID.five + i * 0.09, 0.4), 0.3, at(i + 1), err(i + 1)))
       drawn(line, run(now, SAID.anchors, 0.9, eased.quadInOut))
       alpha(arrow, run(now, SAID.p08 - 0.2, 0.5))

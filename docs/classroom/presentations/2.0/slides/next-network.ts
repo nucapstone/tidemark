@@ -136,7 +136,7 @@ function rail(sc: Scene, most: number) {
     const dot = sc.el('circle', { cx, cy: RAIL, fill: DOT, r: 11 }, group)
     const style = pass === null ? 'fill:var(--tm-link)' : ''
     const label = sc.text(cx, RAIL - 36, String(pass ?? 'NEW'), 'tk-label tk-mid', { style })
-    const start = pass === null ? SAID.add : SAID.pass - 0.2 + i * 0.07
+    const start = pass === null ? SAID.add + 0.14 : SAID.pass - 0.2 + i * 0.07
     return (now: number): void => {
       const pulse =
         pass === null
@@ -145,7 +145,7 @@ function rail(sc: Scene, most: number) {
             0.25 * bars.pulse(now, SAID.add + 0.3 + i * 0.05, 0.65) +
             (pass === most ? 0.4 * bars.pulse(now, SAID.crosses - 0.2, 0.7) : 0)
       move.popped(group, run(now, start, 0.7, EASE.spring) + pulse / 0.7, 0.3, cx, RAIL)
-      move.rise(label, run(now, pass === null ? SAID.add + 0.2 : SAID.pass + i * 0.05, 0.7), 8)
+      move.rise(label, run(now, pass === null ? SAID.add + 0.35 : SAID.pass + i * 0.05, 0.7), 8)
       dot.setAttribute('r', move.fx(11 + 1.4 * Math.sin(heard(now) * 1.8 + i * 0.7)))
     }
   })
