@@ -8,6 +8,7 @@ import authors from '../../../../.vitepress/lib/rendered/authors.json' with { ty
 import type { Scene } from '../../beats/scene.ts'
 import { PORTRAITS, type Speaker } from '../../corner/portraits.ts'
 import { opacityOf } from '../../stage/svg.ts'
+import { put } from './motion.ts'
 import { glide, since, spring } from './opening-motion.ts'
 import { BANNER, rise } from './opening-parts.ts'
 import { SAID } from './opening-said.ts'
@@ -75,14 +76,14 @@ export function team(sc: Scene, parent: Element): (ms: number, f: number) => voi
       const from = SAID[speaker] * 1000
       const share = spring(ms - from, 0.2, 700)
       body.style.opacity = opacityOf(clamp(share))
-      body.setAttribute('transform', `translate(${((1 - share) * 60).toFixed(1)} 0)`)
+      put(body, 'transform', `translate(${((1 - share) * 60).toFixed(1)} 0)`)
       if (halo) halo.style.opacity = opacityOf(glide(since(ms, from, 300)))
       // The names are gone before the portraits move, so none crosses another
       words.style.opacity = opacityOf(1 - clamp(f / 0.12))
       const g = glide(clamp(((f - 0.12) / 0.88) * 1.25 - index * 0.1))
       const x = lerp(TEAM.left, start + index * pitch, g)
       const y = lerp(COLUMN + 33 + index * TEAM.pitch, up, g)
-      group.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`)
+      put(group, 'transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`)
     })
   }
 }

@@ -6,7 +6,7 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import { cubicIn, glide, lift, quadIn, quadInOut, sprung, through } from './eased.ts'
-import { fx, scaled, show } from './motion.ts'
+import { fx, put, scaled, show, stretched } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 import { SAID } from './yardstick-said.ts'
 
@@ -37,8 +37,13 @@ function ground(sc: Scene, cx: number, parent: Element) {
   const [x0, x1] = [cx - WIDTH / 2, cx + WIDTH / 2]
   sc.el('rect', { class: 'tk-ys-sea', height: 70, width: WIDTH, x: x0, y: WATER }, group)
   const line = sc.el('path', { class: 'tk-ys-water', d: wave(x0, x1, 0), 'stroke-width': 2.5 }, group)
-  return { group, line, paint: (phase: number): void => line.setAttribute('d', wave(x0, x1, phase)) }
+  return { group, line, paint: (phase: number): void => put(line, 'd', wave(x0, x1, phase)) }
 }
+
+/**
+ * The second the `k`th of the three brackets starts its pulse.
+ */
+const pulseAt = (k: number): number => SAID.satellite + 0.7 + 0.14 * k
 
 /**
  * Flat rings on the water at `cx` that open and fade, one for each moment in
@@ -51,10 +56,10 @@ function ripples(sc: Scene, parent: Element, cx: number, at: readonly number[]) 
   return (now: number): void =>
     rings.forEach((ring, k) => {
       const p = run(now, at[k]!, 0.9)
-      ring.setAttribute('rx', fx(10 * (1 + 3.2 * p)))
-      ring.setAttribute('ry', fx(3 * (1 + 3.2 * p)))
-      ring.setAttribute('stroke-width', fx(2 * (1 + 3.2 * p)))
-      ring.setAttribute('opacity', fx(p < 1 ? 0.9 * (1 - p) : 0))
+      put(ring, 'rx', fx(10 * (1 + 3.2 * p)))
+      put(ring, 'ry', fx(3 * (1 + 3.2 * p)))
+      put(ring, 'stroke-width', fx(2 * (1 + 3.2 * p)))
+      put(ring, 'opacity', fx(p < 1 ? 0.9 * (1 - p) : 0))
     })
 }
 
@@ -113,17 +118,17 @@ function gauge(sc: Scene, parent: Element) {
     paint(now: number, phase: number): void {
       const at = SAID.misplaced
       const drop = run(now, at - 0.65, 0.65, cubicIn)
-      planted.setAttribute('transform', `translate(0 ${fx(-120 * (1 - drop))})`)
+      put(planted, 'transform', `translate(0 ${fx(-120 * (1 - drop))})`)
       show(planted, drop)
-      zero.setAttribute('stroke-width', fx(through(now, at + 0.15, 0.5, [4, 9, 4], quadInOut)))
+      put(zero, 'stroke-width', fx(through(now, at + 0.15, 0.5, [4, 9, 4], quadInOut)))
       const up = sprung(now, at + 0.35, 0.45, 0.9)
       const tilt = through(now, at + 0.35, 1.1, [0, -4, 3, -1.5, 0], quadInOut)
-      staff.setAttribute('transform', `translate(0 ${fx(-GAP * up)}) rotate(${fx(tilt)} ${STAFF} 530)`)
+      put(staff, 'transform', `translate(0 ${fx(-GAP * up)}) rotate(${fx(tilt)} ${STAFF} 530)`)
       show(ghost, run(now, at + 0.35, 0.2, glide) * 0.7)
       show(arrow, through(now, at + 0.5, 0.9, [0, 1, 1, 0.5], EASE.out))
-      arrow.setAttribute('transform', `translate(0 ${fx(8 * (1 - run(now, at + 0.5, 0.9)))})`)
+      put(arrow, 'transform', `translate(0 ${fx(8 * (1 - run(now, at + 0.5, 0.9)))})`)
       const marked = sprung(now, at + 0.8, 0.3, 0.5)
-      scaled(bracket, 1, marked, 1184, WATER - GAP / 2)
+      if (now <= pulseAt(1)) stretched(bracket, 1, marked, 1184, WATER - GAP / 2)
       show(bracket, marked)
       rings(now)
       sea.paint(phase)
@@ -174,22 +179,23 @@ function satellite(sc: Scene, parent: Element) {
     paint(now: number, phase: number): void {
       const at = SAID.biased
       const flight = run(now, at - 0.9, 1.1)
-      craft.setAttribute(
+      put(
+        craft,
         'transform',
         `translate(${fx(-300 * (1 - flight))} ${fx(-70 * (1 - flight))}) rotate(${fx(-14 * (1 - flight))})`
       )
       show(craft, flight)
       const open = run(now, at - 0.9, 1.3, EASE.inOut)
       wings.forEach((wing, k) => scaled(wing, 0.1 + 0.9 * open, 1, k ? 1420 : 1360, 366))
-      beam.setAttribute('d', `M${SAT} 382V${fx(382 + (WATER - 382) * run(now, at, 0.4, glide))}`)
+      put(beam, 'd', `M${SAT} 382V${fx(382 + (WATER - 382) * run(now, at, 0.4, glide))}`)
       show(beam, run(now, at, 0.1, glide))
-      ping.setAttribute('cy', fx(382 + (WATER - GAP - 382) * run(now, at + 0.25, 0.45, quadIn)))
-      ping.setAttribute('opacity', fx(through(now, at + 0.25, 0.45, [0, 1, 1, 0], quadIn)))
+      put(ping, 'cy', fx(382 + (WATER - GAP - 382) * run(now, at + 0.25, 0.45, quadIn)))
+      put(ping, 'opacity', fx(through(now, at + 0.25, 0.45, [0, 1, 1, 0], quadIn)))
       const landed = sprung(now, at + 0.65, 0.3, 0.6)
-      scaled(reading, landed, 1, SAT, WATER - GAP)
+      stretched(reading, landed, 1, SAT, WATER - GAP)
       show(reading, landed)
       const marked = sprung(now, at + 1, 0.3, 0.5)
-      scaled(bracket, 1, marked, 1436, WATER - GAP / 2)
+      if (now <= pulseAt(2)) stretched(bracket, 1, marked, 1436, WATER - GAP / 2)
       show(bracket, marked)
       rings(now)
       sea.paint(phase)
@@ -219,13 +225,10 @@ export function scenes(sc: Scene, parent: Element, brace: { at: readonly [number
       staff.paint(now, phase)
       craft.paint(now, phase)
       pulsed.forEach(([node, ox, oy], k) => {
-        const beat = SAID.satellite + 0.7 + 0.14 * k
+        const beat = pulseAt(k)
         const size = through(now, beat, 0.7, [1, 1.18, 1], quadInOut).toFixed(3)
         if (now > beat || node === brace.node)
-          node.setAttribute(
-            'transform',
-            `translate(${fx(ox)} ${fx(oy)}) scale(${size}) translate(${fx(-ox)} ${fx(-oy)})`
-          )
+          put(node, 'transform', `translate(${fx(ox)} ${fx(oy)}) scale(${size}) translate(${fx(-ox)} ${fx(-oy)})`)
       })
     }
   }

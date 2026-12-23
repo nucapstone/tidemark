@@ -9,7 +9,7 @@ import { lerp } from '@tidemark/kit/drawing'
 import type { Scene } from '../../beats/scene.ts'
 import * as site from '../../stage/site.ts'
 import { quadInOut, quadOut, sprung, through } from './eased.ts'
-import { alpha, fx, show } from './motion.ts'
+import { alpha, fx, put, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 import { ANCHORS, LANES } from './yardstick-data.ts'
 import { RECORDING, SAID } from './yardstick-said.ts'
@@ -97,12 +97,9 @@ export function coast(sc: Scene, out: number) {
       const second = RECORDING.starts[1]!
       heads.forEach(({ at, dx, dy, group, index, mark, name, ring }) => {
         const glide = EASE.inOut(run(now, second - 0.3 + index * 0.07, 1.1, EASE.line))
-        group.setAttribute(
-          'transform',
-          `translate(${fx(lerp(at[0], KEY.x, glide))} ${fx(lerp(at[1], LANES[index]!, glide))})`
-        )
-        name.setAttribute('x', fx(lerp(dx, 22, glide)))
-        name.setAttribute('y', fx(lerp(dy, KEY.name, glide)))
+        put(group, 'transform', `translate(${fx(lerp(at[0], KEY.x, glide))} ${fx(lerp(at[1], LANES[index]!, glide))})`)
+        put(name, 'x', fx(lerp(dx, 22, glide)))
+        put(name, 'y', fx(lerp(dy, KEY.name, glide)))
         const named = Math.max(
           run(now, SAID.anchors + 0.15 + index * 0.14, 0.6, quadOut) * (1 - back),
           run(now, second + 0.65 + index * 0.07, 0.5, quadOut)
@@ -112,11 +109,11 @@ export function coast(sc: Scene, out: number) {
           index === 2
             ? run(now, SAID.anchors - 0.42, 0.5, EASE.inOut)
             : sprung(now, SAID.anchors + index * 0.14, 0.35, 0.6)
-        mark.setAttribute('transform', `scale(${(0.2 + 0.8 * pop).toFixed(3)})`)
+        put(mark, 'transform', `scale(${(0.2 + 0.8 * pop).toFixed(3)})`)
         show(mark, pop)
         const stamp = SAID.established + index * 0.09
-        ring.setAttribute('transform', `scale(${(1.8 - 0.8 * run(now, stamp, 0.9)).toFixed(3)})`)
-        ring.setAttribute('opacity', fx(through(now, stamp, 0.9, [0, 1, 0.55], EASE.out) * (1 - back)))
+        put(ring, 'transform', `scale(${(1.8 - 0.8 * run(now, stamp, 0.9)).toFixed(3)})`)
+        put(ring, 'opacity', fx(through(now, stamp, 0.9, [0, 1, 0.55], EASE.out) * (1 - back)))
       })
     }
   }

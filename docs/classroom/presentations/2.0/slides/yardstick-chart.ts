@@ -9,7 +9,7 @@ import { clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import { glide, lift, quadInOut, quadOut, sprung, through } from './eased.ts'
-import { drawn, fx, scaled, show } from './motion.ts'
+import { alpha, drawn, fx, put, say, show, stretched, trimmed } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 import { ANCHORS, CHART, LANES, OFFSET, type View, across, signed } from './yardstick-data.ts'
 import { SAID, slideAt } from './yardstick-said.ts'
@@ -65,19 +65,19 @@ function furniture(sc: Scene, parent: Element) {
       const e = EASE.inOut(view.z)
       for (const { after, before, node, value } of ticks) {
         const x = across(value, view.z)
-        node.setAttribute('x', fx(x))
+        put(node, 'x', fx(x))
         const o = before && after ? 1 : before ? Math.max(0, 1 - 2 * e) : Math.max(0, 2 * e - 1)
-        node.setAttribute('opacity', fx(x < CHART.left - 16 || x > CHART.right + 16 ? 0 : Math.min(1, o)))
+        put(node, 'opacity', fx(x < CHART.left - 16 || x > CHART.right + 16 ? 0 : Math.min(1, o)))
       }
       drawn(rule, run(now, LAUNCH + 0.1, 0.9, glide))
       lift(title, now, LAUNCH + 0.3, 8)
       lift(labels, now, LAUNCH + 0.38, 8)
       lift(caption, now, LAUNCH + 0.46, 8)
       const x = across(0, view.z)
-      caption.setAttribute('x', fx(x))
-      zero.setAttribute('d', `M${fx(x)} ${CHART.top}V${CHART.bottom + 6}`)
-      zero.setAttribute('stroke-width', fx(through(now, SAID.those + 1.1, 0.7, [2.5, 6, 2.5], quadInOut)))
-      drawn(zero, run(now, LAUNCH + 0.2, 0.8, glide))
+      put(caption, 'x', fx(x))
+      put(zero, 'd', `M${fx(x)} ${CHART.top}V${CHART.bottom + 6}`)
+      put(zero, 'stroke-width', fx(through(now, SAID.those + 1.1, 0.7, [2.5, 6, 2.5], quadInOut)))
+      trimmed(zero, run(now, LAUNCH + 0.2, 0.8, glide))
       show(zero, run(now, LAUNCH + 0.2, 0.15, glide))
     }
   }
@@ -118,18 +118,18 @@ function median(sc: Scene, under: Element, over: Element) {
     paint(now: number, view: View): void {
       const x = slid(OFFSET, view)
       show(band, run(now, SAID.within + 0.2, 0.7, glide))
-      band.setAttribute('x', fx(slid(OFFSET - 5, view)))
-      band.setAttribute('width', fx(slid(OFFSET + 5, view) - slid(OFFSET - 5, view)))
+      put(band, 'x', fx(slid(OFFSET - 5, view)))
+      put(band, 'width', fx(slid(OFFSET + 5, view) - slid(OFFSET - 5, view)))
       for (const part of [halo, line]) {
-        part.setAttribute('d', `M${fx(x)} ${CHART.top}V${CHART.bottom}`)
-        drawn(part, run(now, SAID.three - 0.25, 0.8, glide))
+        put(part, 'd', `M${fx(x)} ${CHART.top}V${CHART.bottom}`)
+        trimmed(part, run(now, SAID.three - 0.25, 0.8, glide))
         show(part, run(now, SAID.three - 0.25, 0.15, glide))
       }
-      line.setAttribute('stroke-width', fx(through(now, SAID.steady, 0.8, [4, 7, 4], quadInOut)))
+      put(line, 'stroke-width', fx(through(now, SAID.steady, 0.8, [4, 7, 4], quadInOut)))
       lift(label, now, SAID.three - 0.1, -12)
-      label.setAttribute('x', fx(x))
+      put(label, 'x', fx(x))
       const value = reading(now, view)
-      label.textContent = `${Math.abs(value) < 0.05 ? '0.0' : signed(value)} cm`
+      say(label, `${Math.abs(value) < 0.05 ? '0.0' : signed(value)} cm`)
     }
   }
 }
@@ -154,10 +154,10 @@ function passCount(sc: Scene, stage: Element, index: number) {
   const hundred = SAID.hundred - 0.2 + index * 0.08
   return (now: number): void => {
     const grown = run(now, hundred, 0.9)
-    scaled(strip, grown, 1, KEY.x + 22, y + 30)
+    stretched(strip, grown, 1, KEY.x + 22, y + 30)
     show(strip, grown)
     show(count, run(now, hundred, 0.2, glide))
-    count.textContent = `${Math.round(anchor.res.length * grown)} PASSES`
+    say(count, `${Math.round(anchor.res.length * grown)} PASSES`)
   }
 }
 
@@ -182,26 +182,26 @@ function lane(sc: Scene, parent: Element, stage: Element, index: number) {
     paint(now: number, view: View): void {
       const x = slid(anchor.median, view)
       const [from, to] = [slid(anchor.median - anchor.mad, view), slid(anchor.median + anchor.mad, view)]
-      bar.setAttribute('x', fx(from))
-      bar.setAttribute('width', fx(to - from))
+      put(bar, 'x', fx(from))
+      put(bar, 'width', fx(to - from))
       const grown = sprung(now, SAID.spreads - 0.1 + index * 0.09, 0.25, 0.8)
-      scaled(bar, grown, 1, x, y + 30)
-      bar.setAttribute('opacity', clamp(grown).toFixed(2))
+      stretched(bar, grown, 1, x, y + 30)
+      alpha(bar, grown)
       for (const [k, part] of [halo, tick].entries()) {
         const stand = sprung(now, SAID.within + 0.6 + index * 0.09 + k * 0.045, 0.35, 0.6)
-        part.setAttribute('d', `M${fx(x)} ${y - 28}V${y + 28}`)
-        scaled(part, 0.4 + 0.6 * stand, 0.4 + 0.6 * stand, x, y)
-        part.setAttribute('opacity', clamp(stand).toFixed(2))
+        put(part, 'd', `M${fx(x)} ${y - 28}V${y + 28}`)
+        stretched(part, 0.4 + 0.6 * stand, 0.4 + 0.6 * stand, x, y)
+        alpha(part, stand)
       }
       const pop = sprung(now, SAID.within + 0.75 + index * 0.06, 0.3, 0.5)
-      place.setAttribute('transform', `translate(${fx(x)} ${y - 34})`)
-      scaled(chip, 0.6 + 0.4 * pop, 0.6 + 0.4 * pop, 0, -7)
-      chip.setAttribute('opacity', clamp(pop).toFixed(2))
-      med.textContent = fixed(anchor.median - OFFSET * run(view.moved, SAID.those, 1.2))
+      put(place, 'transform', `translate(${fx(x)} ${y - 34})`)
+      stretched(chip, 0.6 + 0.4 * pop, 0.6 + 0.4 * pop, 0, -7)
+      alpha(chip, pop)
+      say(med, fixed(anchor.median - OFFSET * run(view.moved, SAID.those, 1.2)))
       paintCount(now)
     },
     knock(now: number, view: View, node: SVGElement): void {
-      node.setAttribute('x', fx(slid(anchor.median, view) - 68))
+      put(node, 'x', fx(slid(anchor.median, view) - 68))
       show(node, run(now, SAID.within + 0.75 + index * 0.06, 0.3, glide))
     }
   }
@@ -233,8 +233,8 @@ export function claims(sc: Scene): (now: number) => void {
     lines.forEach((line, k) => {
       const [, from, until] = CLAIMS[k]!
       const p = sprung(now, from, 0.15, 0.7)
-      line.setAttribute('transform', `translate(0 ${fx(10 * (1 - p))})`)
-      line.setAttribute('opacity', (Math.min(1, p) * (1 - run(now, until, 0.35, quadOut))).toFixed(2))
+      put(line, 'transform', `translate(0 ${fx(10 * (1 - p))})`)
+      put(line, 'opacity', (Math.min(1, p) * (1 - run(now, until, 0.35, quadOut))).toFixed(2))
     })
   }
 }

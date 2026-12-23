@@ -7,6 +7,7 @@ import { clamp, lerp } from '@tidemark/kit/drawing'
 import type { Scene } from '../../beats/scene.ts'
 import { craft } from '../../stage/site.ts'
 import { opacityOf } from '../../stage/svg.ts'
+import { put } from './motion.ts'
 import type { marks } from './opening-gauges.ts'
 import * as map from './opening-map.ts'
 import { glide, since } from './opening-motion.ts'
@@ -94,14 +95,14 @@ export function pass(sc: Scene, clip: string, targets: Targets): (ms: number) =>
     const run = heard(ms)
     const y = height(run)
     faint.style.opacity = opacityOf(0.45 * glide(since(ms, SAID.tidemark * 1000 + 600, 900)))
-    flown.setAttribute('height', Math.max(0, y - top).toFixed(1))
+    put(flown, 'height', Math.max(0, y - top).toFixed(1))
     swot.style.opacity = name.style.opacity = run < departs ? '0' : '1'
-    swot.setAttribute('transform', `translate(${track(y).toFixed(1)} ${y.toFixed(1)}) rotate(16.7)`)
-    name.setAttribute('x', (track(y) + 44).toFixed(1))
-    name.setAttribute('y', (y - 22).toFixed(1))
+    put(swot, 'transform', `translate(${track(y).toFixed(1)} ${y.toFixed(1)}) rotate(16.7)`)
+    put(name, 'x', (track(y) + 44).toFixed(1))
+    put(name, 'y', (y - 22).toFixed(1))
     for (const { circle, reached, ring } of crossed) {
       const share = (run - reached) / 1000
-      ring.setAttribute('r', (8 + 34 * clamp(share)).toFixed(1))
+      put(ring, 'r', (8 + 34 * clamp(share)).toFixed(1))
       ring.style.opacity = share > 0 && share < 1 ? opacityOf(1 - share) : '0'
       circle.classList.toggle('tk-op-crossed', share > 0)
     }

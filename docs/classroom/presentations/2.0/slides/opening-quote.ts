@@ -6,6 +6,7 @@ import { clamp, lerp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import { opacityOf } from '../../stage/svg.ts'
+import { put } from './motion.ts'
 import { since, spring } from './opening-motion.ts'
 import { type Paint, rise } from './opening-parts.ts'
 import { SAID, heard } from './opening-said.ts'
@@ -26,17 +27,22 @@ const QUOTE = {
  */
 function quoteMark(sc: Scene, glyph: string, cls: string, [x, y]: [number, number], turn: number) {
   const mark = sc.text(x, y, glyph, cls)
+  let middle: readonly [number, number] = [0, 0]
+  const measure = (): void => {
+    const box = mark.getBBox()
+    middle = [box.x + box.width / 2, box.y + box.height / 2]
+  }
   const paint = (ms: number, from: number): void => {
     const share = spring(ms - from, 0.35, 800)
-    const box = mark.getBBox()
-    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2]
+    const [cx, cy] = middle
     mark.style.opacity = opacityOf(clamp(share))
-    mark.setAttribute(
+    put(
+      mark,
       'transform',
       `translate(${cx} ${cy}) rotate(${turn * (1 - share)}) scale(${lerp(0.4, 1, share)}) translate(${-cx} ${-cy})`
     )
   }
-  return { mark, paint }
+  return { mark, measure, paint }
 }
 
 /**
@@ -69,8 +75,14 @@ export function quote(sc: Scene): Paint {
   const open = quoteMark(sc, '“', 'tk-quote-mark tk-end tk-halo', [QUOTE.left - 12, QUOTE.top + 52], -70)
   const last = rows.at(-1)!
   const close = quoteMark(sc, '”', 'tk-quote-mark tk-halo', [QUOTE.left + 428, QUOTE.top + 3 * QUOTE.pitch + 92], 70)
+  let fitted = false
   const fit = (): void => {
-    close.mark.setAttribute('x', (QUOTE.left + last.getComputedTextLength() + 14).toFixed(1))
+    const length = last.getComputedTextLength()
+    put(close.mark, 'x', (QUOTE.left + length + 14).toFixed(1))
+    open.measure()
+    close.measure()
+    // A stage not on screen measures nothing, and a face still loading measures its fallback.
+    fitted = length > 0 && document.fonts?.status !== 'loading'
   }
   // The `ready` getter resolves every style, as the next frame does anyway.
   requestAnimationFrame(() => void document.fonts?.ready.then(fit))
@@ -83,8 +95,8 @@ export function quote(sc: Scene): Paint {
     })
     words[1]!.classList.toggle('tk-op-swot-word', ms >= shown[1]!)
     words[8]!.classList.toggle('tk-op-survey-word', ms >= shown[8]!)
+    if (!fitted) fit()
     open.paint(ms, could - 510)
-    fit()
     close.paint(ms, shown.at(-1)! + 200)
   }
 }

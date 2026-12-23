@@ -9,6 +9,7 @@ import { lonLat } from '../../../../.vitepress/lib/shared/gauges/map/coast.ts'
 import type { Scene } from '../../beats/scene.ts'
 import * as gauges from '../../stage/gauges.ts'
 import { opacityOf } from '../../stage/svg.ts'
+import { put } from './motion.ts'
 import * as map from './opening-map.ts'
 import { glide, inOut, since } from './opening-motion.ts'
 import { SAID, heard } from './opening-said.ts'
@@ -54,7 +55,7 @@ export function marks(sc: Scene, clip: string) {
     targets.forEach(({ group, x, y }, index) => {
       const share = since(ms, SAID.gauges * 1000 + index * 40, 900)
       const scale = 1 + 0.8 * inOut(1 - Math.abs(2 * share - 1))
-      group.setAttribute('transform', `translate(${x * (1 - scale)} ${y * (1 - scale)}) scale(${scale})`)
+      put(group, 'transform', `translate(${x * (1 - scale)} ${y * (1 - scale)}) scale(${scale})`)
     })
     const run = heard(ms)
     const first = heard(SAID.tidemark * 1000) + 900 + map.TIDE / 2
@@ -62,7 +63,7 @@ export function marks(sc: Scene, clip: string) {
     ripples.forEach((ripple, index) => {
       const from = high + index * 30
       const share = from >= heard(net) ? (run - from) / 1600 : -1
-      ripple.setAttribute('r', (8 + 40 * glide(clamp(share))).toFixed(1))
+      put(ripple, 'r', (8 + 40 * glide(clamp(share))).toFixed(1))
       ripple.style.opacity = share > 0 && share < 1 ? opacityOf(0.9 * (1 - share)) : '0'
     })
   }
