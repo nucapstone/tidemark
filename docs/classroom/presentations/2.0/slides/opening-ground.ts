@@ -262,18 +262,19 @@ function seat(picture: SVGImageElement, { tall, wide, x, y }: Frame): void {
 }
 
 /**
- * Runs `draw` as `part` changes size or the page its scheme, until the part
- * leaves the page, which a size observer reports as one more change, and then
- * runs `leave`.
+ * Runs `draw` as `part` changes size or the page its scheme, then runs `leave`
+ * at the first change after the part has left the page. Leaving is itself a
+ * change of size for a part that had one.
  */
 function watched(part: Element, draw: () => void, leave: () => void): void {
-  const themed = new MutationObserver(draw)
-  const sized = new ResizeObserver(() => {
+  const changed = (): void => {
     if (part.isConnected) return draw()
     sized.disconnect()
     themed.disconnect()
     leave()
-  })
+  }
+  const themed = new MutationObserver(changed)
+  const sized = new ResizeObserver(changed)
   sized.observe(part)
   themed.observe(document.documentElement, { attributeFilter: ['class'] })
 }
