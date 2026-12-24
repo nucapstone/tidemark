@@ -49,8 +49,10 @@ export const DATA: Slide = {
       const shown = run(now, CLOSED - 0.5, 0.5, glide)
       const opacity = ball.paint(day, point => tipped(point, about, angle), p, PANEL, shown, about)
       // The falling globe takes the map's own fade at the panel's edges.
-      if (p > 0) sky.setAttribute('mask', lower.fadeMask)
+      if (p > 0 && p < 1) sky.setAttribute('mask', lower.fadeMask)
       else sky.removeAttribute('mask')
+      // WebKit draws the masks under a fully clear group, and the landed globe is one.
+      sky.style.display = p < 1 ? '' : 'none'
       lower.group.setAttribute('opacity', opacity.toFixed(3))
       // The veil is a separate image, so it stays over the sea while the land is hidden.
       lower.land.style.visibility = p < 1 ? 'hidden' : ''
