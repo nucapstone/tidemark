@@ -1088,6 +1088,17 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         )
 
 
+def _live_packed_records() -> Mapping[Tar, Packed]:
+    """
+    Computes live `Tar -> Packed` fingerprints from `data/` against the
+    shipped station catalog for `snapshot.unmatched()` during preflight.
+    """
+    from tidemark.sources.gauges.catalog import Catalog
+    from tidemark.tooling.cli.pack       import records
+
+    return records(Catalog.shipped())
+
+
 def _unattested(error: CalledProcessError, version: str) -> tuple[str, str, str]:
     """
     Words the failed attestation check of the published release `version`.
@@ -1101,14 +1112,3 @@ def _unattested(error: CalledProcessError, version: str) -> tuple[str, str, str]
         f"{version} is published. Rerun to verify it again and finish the "
         "rollover."
     )
-
-
-def _live_packed_records() -> Mapping[Tar, Packed]:
-    """
-    Computes live `Tar -> Packed` fingerprints from `data/` against the
-    shipped station catalog for `snapshot.unmatched()` during preflight.
-    """
-    from tidemark.sources.gauges.catalog import Catalog
-    from tidemark.tooling.cli.pack       import records
-
-    return records(Catalog.shipped())

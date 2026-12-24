@@ -20,14 +20,14 @@ from tomllib           import TOMLDecodeError, loads as parse_toml
 from typing            import ClassVar, Self
 from yaml              import safe_load
 
-from tidemark.site.docs.outputs        import Document
-from tidemark.sources.storage.oci      import SnapshotManifest
-from tidemark.sources.storage.releases import Milestone, Release
-from tidemark.sources.storage.store    import Store
-from tidemark.tooling.release.hub      import DraftAsset, MilestoneItem, ReleaseHub, ReleaseShell
+from tidemark.site.docs.outputs         import Document
+from tidemark.sources.storage.oci       import SnapshotManifest
+from tidemark.sources.storage.releases  import Milestone, Release
+from tidemark.sources.storage.store     import Store
+from tidemark.tooling.release.hub       import DraftAsset, MilestoneItem, ReleaseHub, ReleaseShell
 from tidemark.tooling.release.preflight import Condition, Standing, bump_issue
-from tidemark.tooling.release.state import AssetEntry, RolloverState
-from tidemark.tooling.repo.drafts   import Body
+from tidemark.tooling.release.state     import AssetEntry, RolloverState
+from tidemark.tooling.repo.drafts       import Body
 
 RELEASES_JSON = Path("docs/.vitepress/lib/rendered/releases.json")
 """
@@ -348,8 +348,8 @@ def _push_bump(
     """
     Puts the bump on `origin`'s `branch`, keeping one already there that
     declares `target` and records `tag`. Otherwise commits on a detached
-    head, on top of any commits `branch` holds that `main` lacks, so the push
-    is a fast-forward and no local branch is read or moved.
+    head, on top of any commits `branch` holds that `main` lacks, so the
+    push is a fast-forward and no local branch is read or moved.
 
     Returns:
         The commit at the head of `branch`.
@@ -359,8 +359,14 @@ def _push_bump(
     if remote_ref.strip():
         shell.git("fetch", "--quiet", "origin", branch, cwd=checkout)
         head = remote_ref.split()[0]
-        if _declared_version(checkout, "FETCH_HEAD", shell) == target and (
-            _records_release(checkout, "FETCH_HEAD", shell, tag)
+        if (
+            _declared_version(checkout, "FETCH_HEAD", shell) == target
+            and _records_release(
+                checkout = checkout,
+                ref      = "FETCH_HEAD",
+                shell    = shell,
+                tag      = tag
+            )
         ):
             return head
         if shell.git("rev-list", f"{base}..{head}", cwd=checkout):

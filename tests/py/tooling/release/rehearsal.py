@@ -12,9 +12,9 @@ from json                 import dumps, loads
 from os                import devnull, environ
 from pathlib           import Path
 from pytest            import MonkeyPatch, fixture, mark, param, raises
-from pytest_subprocess            import FakeProcess
+from pytest_subprocess import FakeProcess
 from pytest_subprocess.fake_popen import FakePopen
-from subprocess        import CalledProcessError
+from subprocess import CalledProcessError
 
 from tidemark.sources.storage            import oci
 from tidemark.tooling.release.hub        import DefaultShell, GitHubHub
@@ -51,6 +51,30 @@ def answered(
     )
 
 
+def assert_bumped(origin: Path, published: Path):
+    """
+    Asserts `origin`'s bump branch declares `2.1.0` and records `2.0.0`, its
+    `main` still where `published` holds it.
+    """
+    shell = DefaultShell()
+    assert shell.git("rev-parse", "main", cwd=origin) == shell.git(
+        "rev-parse",
+        "main",
+        cwd = published
+    )
+    assert 'version = "2.1.0"' in shell.git(
+        "show",
+        f"{BRANCH}:pyproject.toml",
+        cwd = origin
+    )
+    assert [
+        entry["tag"]
+        for entry in loads(
+            shell.git("show", f"{BRANCH}:{RELEASES_JSON}", cwd=origin)
+        )
+    ] == ["2.0.0", "1.5.0"]
+
+
 def item(
     node_id   : str,
     number    : int,
@@ -70,25 +94,6 @@ def item(
         "milestone" : {"number": milestone},
         **fields
     }
-
-
-def release(published: Path, tmp_path: Path) -> Callable[[], ReleaseResult]:
-    """
-    Gives one run of the release over `published`, each call resuming the
-    journal the last one left.
-    """
-    layout, snapshot = make_snapshot(tmp_path)
-
-    return ReleaseWorkflow(
-        cache_root   = tmp_path / "cache",
-        checkout     = published,
-        hub          = GitHubHub(repository=REPOSITORY),
-        journal_path = tmp_path / "journal.json",
-        layout       = layout,
-        options      = ReleaseOptions(approve_notes=True),
-        packs_dir    = tmp_path / "packs",
-        snapshot     = snapshot
-    ).run
 
 
 @fixture
@@ -198,7 +203,7 @@ def published(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Path
         "issues?milestone=11&state=closed",
         *LISTING,
         times = 4,
-        held = [
+        held  = [
             [
                 item(
                     node_id      = "PR_kwDOUafegc8AAAABZSoapg",
@@ -234,12 +239,17 @@ def published(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Path
         ["gh", "release", "verify", "2.0.0", "--repo", REPOSITORY],
         occurrences = 4
     )
-    answered(fp, "milestones/12", held={"node_id": "MI_kwDOUafegc4BP0pM"}, times=4)
+    answered(
+        fp    = fp,
+        held  = {"node_id": "MI_kwDOUafegc4BP0pM"},
+        path  = "milestones/12",
+        times = 4
+    )
     fp.register([*API, "graphql", "-f", fp.any()], occurrences=4, stdout="{}")
     answered(
-        fp,
-        f"pulls?state=open&head=nucapstone:{BRANCH}&base=main",
+        fp    = fp,
         held  = [],
+        path  = f"pulls?state=open&head=nucapstone:{BRANCH}&base=main",
         times = 4
     )
 
@@ -332,6 +342,25 @@ def test_the_steps_after_publishing_reach_done(
     assert body.endswith("- Closes #731\n")
 
 
+def release(published: Path, tmp_path: Path) -> Callable[[], ReleaseResult]:
+    """
+    Gives one run of the release over `published`, each call resuming the
+    journal the last one left.
+    """
+    layout, snapshot = make_snapshot(tmp_path)
+
+    return ReleaseWorkflow(
+        cache_root   = tmp_path / "cache",
+        checkout     = published,
+        hub          = GitHubHub(repository=REPOSITORY),
+        journal_path = tmp_path / "journal.json",
+        layout       = layout,
+        options      = ReleaseOptions(approve_notes=True),
+        packs_dir    = tmp_path / "packs",
+        snapshot     = snapshot
+    ).run
+
+
 def test_a_machine_with_no_git_is_told_to_install_it(
     monkeypatch : MonkeyPatch,
     published   : Path,
@@ -354,30 +383,6 @@ def test_the_rehearsal_refuses_a_branch_named_outside_the_form(published: Path):
     """
     with raises(CalledProcessError):
         DefaultShell().git("branch", "release/bump-2.1.0", cwd=published)
-
-
-def assert_bumped(origin: Path, published: Path):
-    """
-    Asserts `origin`'s bump branch declares `2.1.0` and records `2.0.0`, its
-    `main` still where `published` holds it.
-    """
-    shell = DefaultShell()
-    assert shell.git("rev-parse", "main", cwd=origin) == shell.git(
-        "rev-parse",
-        "main",
-        cwd = published
-    )
-    assert 'version = "2.1.0"' in shell.git(
-        "show",
-        f"{BRANCH}:pyproject.toml",
-        cwd = origin
-    )
-    assert [
-        entry["tag"]
-        for entry in loads(
-            shell.git("show", f"{BRANCH}:{RELEASES_JSON}", cwd=origin)
-        )
-    ] == ["2.0.0", "1.5.0"]
 
 
 @mark.parametrize(
@@ -462,8 +467,7 @@ def test_a_step_that_fails_after_publishing_finishes_on_a_rerun(
     second = release(published, tmp_path)()
 
     assert (first.exit_code, first.messages[-1]) == (
-        ExitCode.ERROR,
-        "Rerun to resume."
+        ExitCode.ERROR, "Rerun to resume."
     )
     assert (second.exit_code, second.stage) == (ExitCode.OK, Stage.DONE), (
         second.messages

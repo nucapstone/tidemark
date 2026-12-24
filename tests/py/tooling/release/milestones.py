@@ -38,7 +38,7 @@ class BumpShell(StubShell):
 
     def __init__(
         self,
-        checkout       : Path,
+        checkout        : Path,
         *,
         ahead           : str        = "",
         branch_releases : str        = "[]",
@@ -336,9 +336,10 @@ def test_rollover_commits_the_bump_on_what_the_branch_holds(
     tmp_path : Path
 ):
     """
-    Asserts a bump branch `origin` holds without the new version takes the
-    bump commit on a detached head, from `main` where it holds nothing
-    further, as `gh issue develop` leaves it, and from its own head otherwise.
+    Asserts a bump branch `origin` holds without the new version takes
+    the bump commit on a detached head, from `main` where it holds nothing
+    further, as `gh issue develop` leaves it, and from its own head
+    otherwise.
     """
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
     shell = BumpShell(
