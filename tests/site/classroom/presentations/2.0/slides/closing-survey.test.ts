@@ -1,3 +1,4 @@
+import { clamp } from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
 import * as survey from '../../../../../../docs/classroom/presentations/2.0/slides/closing-survey.ts'
@@ -26,7 +27,7 @@ describe('slide 13’s shore survey', () => {
 
   it('takes a mainland line inside the frame and a course of the whole shore with no page', () => {
     expect([trace.length, course.length]).toStrictEqual([600, 1600])
-    expect(trace.every(([x, y]) => x >= 0 && x <= W && y >= 0 && y <= H)).toBe(true)
+    expect(trace.map(([x, y]) => [clamp(x, 0, W), clamp(y, 0, H)])).toStrictEqual(trace)
   })
 
   it.each([...lines])('closes every run of the contour %d units off the shore', (_, path) => {

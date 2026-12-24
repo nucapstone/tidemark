@@ -81,7 +81,9 @@ describe('the move up over the pier and out to the Earth', () => {
       G.piles.flatMap(() => [INK, INK])
     )
   })
+})
 
+describe('slide 4’s globe under the move out to the Earth', () => {
   test('copies slide 4’s globe while the pier rests overhead, ahead of the pull back', () => {
     const { draw, veil } = carried()
     const earth = () => planOf(veil).previousElementSibling!.childElementCount

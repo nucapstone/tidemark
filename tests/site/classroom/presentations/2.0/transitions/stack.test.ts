@@ -18,7 +18,7 @@ test('leaves slide 11 to stand alone in the first frame and draws the veil at th
   expect(drawn).toStrictEqual([0, 3])
 })
 
-describe('the columns of slide 11 stacking into slide 12’s bar', () => {
+describe('the heading rolling from slide 11 to slide 12', () => {
   test('rolls each line of the heading over in a window holding both lines whole', () => {
     const { incoming, outgoing, paint, veil } = moving(11)
     paint(0.72)
@@ -54,7 +54,9 @@ describe('the columns of slide 11 stacking into slide 12’s bar', () => {
     paint(at)
     expect(veil.querySelectorAll('g[clip-path^="url(#tkroll"]')).toHaveLength(clipped)
   })
+})
 
+describe('the columns of slide 11 stacking into slide 12’s bar', () => {
   test('draws each area the same whichever way the playhead reaches a moment', () => {
     const { paint, veil } = moving(11)
     // The veil is drawn from the change's second frame.
