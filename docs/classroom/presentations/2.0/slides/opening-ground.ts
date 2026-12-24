@@ -245,14 +245,11 @@ export function pictured(
     picture.setAttribute('href', address)
   }
 
-  watched(
-    sc.svg,
-    () => void draw(),
-    () => {
-      // Taken off its slide, the picture no longer keeps the slide's drawing in memory.
-      if (picture.parentNode === holder) picture.remove()
-    }
-  )
+  // Taken off a slide that has left, the picture no longer keeps the slide's drawing in memory.
+  const leave = (): void => {
+    if (picture.parentNode === holder) picture.remove()
+  }
+  watched(sc.svg, () => void draw(), leave)
 }
 
 /**
