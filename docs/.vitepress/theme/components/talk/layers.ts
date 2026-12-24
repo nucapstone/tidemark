@@ -18,7 +18,7 @@ const AHEAD = 3
  * The indexes of the slides built during the slide before them, since building
  * one in the first frame of the change into it freezes that frame.
  */
-const BUILT_AHEAD: ReadonlySet<number> = new Set([4])
+const BUILT_AHEAD: ReadonlySet<number> = new Set([4, 5])
 
 /**
  * The indexes of the slides whose first beat runs from the start of their
@@ -35,7 +35,7 @@ const BUILT_AT_THE_CHANGE: ReadonlySet<number> = new Set([0])
 /**
  * The indexes of the slides that stand on their first moment while the change
  * brings them in, each composited for the length of it and drawn again only once
- * its clock moves, which only slide 6 is.
+ * its clock moves, which only slide 6 is. One built ahead is painted ahead too.
  */
 export const STILL_UNDER_CHANGE: ReadonlySet<number> = new Set([5])
 
@@ -115,11 +115,12 @@ export function closingOver(host: HTMLElement, current: Layer): Drawing {
  */
 function handoff(host: HTMLElement, current: Layer, held?: Layer): Drawing {
   const take = drawings.at(current.index).take!
+  // Set before any style is read, so a layer painted ahead stays composited.
+  if (STILL_UNDER_CHANGE.has(current.index)) current.layer.style.willChange = 'transform'
   const previous = held ?? layerIn(host, current.index - 1)
   previous.layer.setAttribute('aria-hidden', 'true')
   previous.layer.style.zIndex = '1'
   current.layer.style.zIndex = '2'
-  if (STILL_UNDER_CHANGE.has(current.index)) current.layer.style.willChange = 'transform'
   const last = previous.scene.last
   // The take runs on past its last word until the change starts, and is held where it stands then.
   const stands = localTime({ beat: last, slide: previous.index }, RECORDING.slides[current.index]![0])
@@ -150,11 +151,34 @@ function hide({ layer }: Layer): void {
 }
 
 /**
- * Holds a slide in `BUILT_AHEAD`, hidden, from `AHEAD` seconds before the change
- * into it.
+ * Holds a layer under the slide on the stage, composited and too faint to see,
+ * so the page paints it before the change into it.
+ */
+function paintUnder({ layer }: Layer): void {
+  // WebKit paints a layer only once its opacity is above zero.
+  Object.assign(layer.style, { opacity: '0.001', willChange: 'transform', zIndex: '-1' })
+  layer.toggleAttribute('inert', true)
+  layer.setAttribute('aria-hidden', 'true')
+}
+
+/**
+ * Shows a layer held ahead, leaving any compositing layer it has to the change
+ * that draws it.
+ */
+function uncover({ layer }: Layer): void {
+  Object.assign(layer.style, { opacity: '', visibility: '', zIndex: '' })
+  layer.removeAttribute('inert')
+  layer.removeAttribute('aria-hidden')
+}
+
+/**
+ * Holds a slide in `BUILT_AHEAD` from `AHEAD` seconds before the change into
+ * it: hidden, or painted out of sight where it stands still under that change.
  */
 function arriving(host: HTMLElement) {
   let coming: Layer | undefined
+  // The layer held here and since entered, which no change has drawn.
+  let entered: Layer | undefined
   const forget = (): void => {
     coming?.dispose()
     coming = undefined
@@ -166,20 +190,25 @@ function arriving(host: HTMLElement) {
         forget()
         return layerIn(host, index)
       }
-      const built = coming
+      entered = coming
       coming = undefined
-      built.layer.style.visibility = ''
-      built.layer.removeAttribute('aria-hidden')
-      return built
+      uncover(entered)
+      return entered
     },
-    /** Builds the slide at `index` hidden once its change is `AHEAD` seconds off. */
+    /** Builds the slide at `index` out of sight once its change is `AHEAD` seconds off. */
     early(index: number, seconds: number): void {
       if (coming || !BUILT_AHEAD.has(index) || !drawings.holds(index)) return
       if (RECORDING.slides[index]![0]! - seconds > AHEAD) return
       coming = layerIn(host, index)
-      hide(coming)
+      if (STILL_UNDER_CHANGE.has(index)) paintUnder(coming)
+      else hide(coming)
     },
-    forget
+    forget,
+    /** Takes back the compositing layer of the slide entered from here. */
+    settle(): void {
+      if (entered) entered.layer.style.willChange = ''
+      entered = undefined
+    }
   }
 }
 
@@ -187,7 +216,7 @@ function arriving(host: HTMLElement) {
  * Holds the slide before the one on the stage, hidden, for the transition into
  * it, since building a slide can freeze the page: either the layer the playhead
  * has just left, or one built once a frame has painted, ahead of a press. A
- * slide in `BUILT_AHEAD` is also held, hidden, ahead of the change into it.
+ * slide in `BUILT_AHEAD` is also held, out of sight, ahead of the change into it.
  */
 export function outgoing(host: HTMLElement) {
   const ahead = arriving(host)
@@ -205,6 +234,7 @@ export function outgoing(host: HTMLElement) {
     const layer = held
     held = undefined
     if (layer) layer.layer.style.visibility = ''
+    ahead.settle()
     return layer
   }
   const drop = (): void => take()?.dispose()
@@ -232,6 +262,7 @@ export function outgoing(host: HTMLElement) {
     into: (current: Layer): Drawing => handoff(host, current, take()),
     /** Prepares the slide before `index` where a press of Play can draw the transition into it. */
     ready(index: number, pressable: boolean): void {
+      ahead.settle()
       if (pressable && changeHeld(index)) prepare(index - 1)
       else drop()
     }

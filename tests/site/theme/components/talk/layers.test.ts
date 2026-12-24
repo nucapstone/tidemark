@@ -89,6 +89,56 @@ describe('the slide queued to be built hidden', () => {
   })
 })
 
+/** A player that has played to two seconds short of slide 6, and the layer built for it. */
+function nearing() {
+  staging()
+  const host = framed()
+  const view = stage(host)
+  onTestFinished(() => {
+    view.dispose()
+  })
+  const start = RECORDING.slides[5]![0]!
+  const place = (seconds: number, stepped = false): void =>
+    view.place(stopAt(RECORDING.slides, seconds), seconds, stepped, !stepped)
+  place(start - 2)
+  const layer = host.querySelector(`svg[aria-label="${SLIDES[5]!.slide.name}"]`)!.parentElement!
+  const held = () => [
+    layer.style.visibility,
+    layer.style.opacity,
+    layer.style.willChange,
+    layer.style.zIndex,
+    layer.getAttribute('inert'),
+    layer.getAttribute('aria-hidden')
+  ]
+  return { held, place, start }
+}
+
+describe('slide 6 ahead of the change into it', () => {
+  test('is painted under slide 5, too faint to see and closed to a reader', () => {
+    expect(nearing().held()).toStrictEqual(['', '0.001', 'transform', '-1', '', 'true'])
+  })
+
+  test('stays composited into the change, which takes the layer back at its end', () => {
+    const { held, place, start } = nearing()
+    place(start + 0.5)
+    const during = held()
+    place(start + 3)
+    expect([during, held()]).toStrictEqual([
+      ['', '', 'transform', '2', null, null],
+      ['', '', '', '', null, null]
+    ])
+  })
+
+  test.for([
+    { at: 0.5, stepped: true, way: 'a step' },
+    { at: 3, stepped: false, way: 'play past the change' }
+  ])('is left as it was where $way enters it with no change drawn', ({ at, stepped }) => {
+    const { held, place, start } = nearing()
+    place(start + at, stepped)
+    expect(held()).toStrictEqual(['', '', '', '', null, null])
+  })
+})
+
 describe('slide 1 as the next slide arrives', () => {
   test('holds the frame it showed as the change began', () => {
     const next = RECORDING.slides[1]![0]!

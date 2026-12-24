@@ -62,7 +62,9 @@ export function coins({ from, incoming, layer, outgoing, to }: Reading): Moment 
   const back = (): void => {
     outgoing.style.display = ''
   }
+  const layered = frame.layered({ incoming, outgoing }, 'transform', 'opacity')
   return (ms, next, last) => {
+    layered()
     const at = ms + LEAD
     const f = frame.move(at, 80, 1440)
     const x = lerp(start.cx, end.cx, f)
