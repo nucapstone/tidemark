@@ -161,8 +161,19 @@ function sheetsOf(sc: Scene, left: SVGGElement) {
     const lines = piece(band)
     const ghosts = piece(gray)
     pivot(lines)
-    return { boxes: lines.map(boxOf), ghosts, group, lines, words: [name, unit] }
+    return { ghosts, group, lines, words: [name, unit] }
   })
+}
+
+/**
+ * The times as read at `now`. Only the second a gray piece leaves depends on
+ * the boxes, and none leaves before the second case opens, so the boxes are
+ * first read then, outside the frame that builds the slide.
+ */
+function timed(sheets: ReturnType<typeof sheetsOf>): (now: number) => Timing {
+  const early = schedule(sheets.map(({ lines }) => lines.map(() => null)))
+  let read: Timing | undefined
+  return now => (now < OPEN[1] ? early : (read ??= schedule(sheets.map(({ lines }) => lines.map(boxOf)))))
 }
 
 function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: number): void {
@@ -212,14 +223,14 @@ function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: num
 export function column(sc: Scene) {
   const left = sc.g()
   const sheets = sheetsOf(sc, left)
-  const time = schedule(sheets.map(sheet => sheet.boxes))
+  const timeAt = timed(sheets)
   const pill = flag(sc, left)
   const close = sc.text(80, 777, 'So SWOT can already flag a gauge whose datum is wrong.', 'tk-lede tk-halo', {
     style: 'font-size:36px;fill:var(--tm-ink)'
   })
   return {
     paint(now: number): void {
-      paintSheets(sheets, time, now)
+      paintSheets(sheets, timeAt(now), now)
       const lit = steps(
         now,
         1,
