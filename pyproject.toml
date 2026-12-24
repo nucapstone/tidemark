@@ -166,6 +166,7 @@ addopts                  = [
     "-p",
     "pytester",
     "-ra",
+    "--snapshot-default-extension=common.plain.PlainFile",
     "--snapshot-dirname=fixtures",
     "--tb=short"
 ]
