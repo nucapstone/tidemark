@@ -115,7 +115,9 @@ describe('the pencil on a slide drawn by one frame', () => {
     const letters = words.join('').replaceAll(' ', '').length
     expect(vi.mocked(SVGTextElement.prototype.getExtentOfChar)).toHaveBeenCalledTimes(letters)
   })
+})
 
+describe('the masks and words the pencil leaves on a slide', () => {
   test.for([
     ['unbegun', 0, false],
     ['part written', 0.5, true],

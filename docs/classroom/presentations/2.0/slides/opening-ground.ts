@@ -5,6 +5,7 @@
  * size and scheme and shown as an image in place of its drawing.
  */
 import type { Scene } from '../../beats/scene.ts'
+import { pixels } from '../../stage/svg.ts'
 import * as map from './opening-map.ts'
 
 /**
@@ -35,6 +36,12 @@ interface Frame {
 }
 
 /**
+ * The image that last showed each picture, by what the picture was painted
+ * from.
+ */
+const loaded = new Map<string, SVGImageElement>()
+
+/**
  * The address of each picture painted, by what it was painted from.
  */
 const made = new Map<string, string>()
@@ -47,7 +54,10 @@ async function addressed(key: string, paint: () => HTMLCanvasElement | undefined
   let address = made.get(key)
   if (!address) {
     const canvas = paint()
-    const blob = canvas && (await new Promise<Blob | null>(done => canvas.toBlob(done)))
+    const blob = await new Promise<Blob | null>(done => {
+      if (canvas) canvas.toBlob(done)
+      else done(null)
+    })
     if (!blob) return undefined
     address = URL.createObjectURL(blob)
     made.set(key, address)
@@ -94,11 +104,10 @@ function laid(pen: CanvasRenderingContext2D, { like, paths }: Coat): boolean {
   if ((filled && !took('fillStyle', style.fill)) || (stroked && !took('strokeStyle', style.stroke))) return false
   pen.lineCap = style.strokeLinecap as CanvasLineCap
   pen.lineJoin = style.strokeLinejoin as CanvasLineJoin
-  pen.lineWidth = Number.parseFloat(style.strokeWidth)
-  for (const d of paths) {
-    const path = new Path2D(d)
-    if (filled) pen.fill(path, style.fillRule as CanvasFillRule)
-    if (stroked) pen.stroke(path)
+  pen.lineWidth = pixels(style.strokeWidth)
+  for (const shape of paths.map(d => new Path2D(d))) {
+    if (filled) pen.fill(shape, style.fillRule as CanvasFillRule)
+    if (stroked) pen.stroke(shape)
   }
   return true
 }
@@ -169,7 +178,8 @@ function wipe(pen: CanvasRenderingContext2D): void {
 /**
  * Shows a picture of `groups`, named `name`, in place of what `holder` draws,
  * painting it again as the stage's size or the page's scheme changes. The
- * drawing stands until its picture has loaded.
+ * drawing stands until its picture has loaded, and a slide built again takes
+ * the loaded picture of the one before it, so its first frame draws no mask.
  */
 export function pictured(
   sc: Scene,
@@ -179,7 +189,7 @@ export function pictured(
   fade: Fade
 ): void {
   const drawn = [...holder.children] as SVGElement[]
-  const picture = sc.el('image', { preserveAspectRatio: 'none' }, holder)
+  let picture = sc.el('image', { preserveAspectRatio: 'none' }, holder)
   const show = (ready: boolean): void => {
     picture.style.display = ready ? '' : 'none'
     for (const part of drawn) part.style.display = ready ? 'none' : ''
@@ -198,34 +208,57 @@ export function pictured(
     const key = `${name} ${Object.values(frame).join()} ${inks.join()}`
     if (key === wanted) return
     wanted = key
+    const spare = loaded.get(key)
+    if (spare && !spare.isConnected && spare.getAttribute('href') === made.get(key)) {
+      picture.replaceWith(spare)
+      picture = spare
+      return show(true)
+    }
     show(false)
     const address = await addressed(key, () => printed(groups, fade, frame))
     if (!address || key !== wanted) return
-    for (const [side, value] of Object.entries({
-      height: frame.tall,
-      width: frame.wide,
-      x: frame.x,
-      y: frame.y
-    }))
-      picture.setAttribute(side, String(value))
-    if (picture.getAttribute('href') === address) return show(true)
-    picture.addEventListener('load', () => key === wanted && show(true), { once: true })
+    seat(picture, frame)
+    const ready = (): void => {
+      if (key !== wanted) return
+      loaded.set(key, picture)
+      show(true)
+    }
+    if (picture.getAttribute('href') === address) return ready()
+    picture.addEventListener('load', ready, { once: true })
     picture.setAttribute('href', address)
   }
 
-  watched(sc.svg, () => void draw())
+  watched(
+    sc.svg,
+    () => void draw(),
+    () => {
+      // Taken off its slide, the picture no longer keeps the slide's drawing in memory.
+      if (picture.parentNode === holder) picture.remove()
+    }
+  )
+}
+
+/**
+ * Sets `picture` over the box `frame` covers.
+ */
+function seat(picture: SVGImageElement, { tall, wide, x, y }: Frame): void {
+  for (const [side, value] of Object.entries({ height: tall, width: wide, x, y })) {
+    picture.setAttribute(side, String(value))
+  }
 }
 
 /**
  * Runs `draw` as `part` changes size or the page its scheme, until the part
- * leaves the page, which a size observer reports as one more change.
+ * leaves the page, which a size observer reports as one more change, and then
+ * runs `leave`.
  */
-function watched(part: Element, draw: () => void): void {
+function watched(part: Element, draw: () => void, leave: () => void): void {
   const themed = new MutationObserver(draw)
   const sized = new ResizeObserver(() => {
     if (part.isConnected) return draw()
     sized.disconnect()
     themed.disconnect()
+    leave()
   })
   sized.observe(part)
   themed.observe(document.documentElement, { attributeFilter: ['class'] })

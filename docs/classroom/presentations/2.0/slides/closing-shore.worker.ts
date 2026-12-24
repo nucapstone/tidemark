@@ -4,4 +4,4 @@
  */
 import { surveyed } from './closing-survey.ts'
 
-addEventListener('message', ({ data }: MessageEvent<number[]>) => postMessage(surveyed(data)))
+addEventListener('message', ({ data }: MessageEvent<Float64Array>) => postMessage(surveyed([...data])))

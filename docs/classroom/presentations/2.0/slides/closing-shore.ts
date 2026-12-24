@@ -38,5 +38,6 @@ export function readyShore(levels: readonly number[]): void {
     worker.terminate()
   })
   worker.addEventListener('error', () => worker.terminate())
-  worker.postMessage(levels)
+  const asked = Float64Array.from(levels)
+  worker.postMessage(asked, [asked.buffer])
 }
