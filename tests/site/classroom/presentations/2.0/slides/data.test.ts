@@ -93,7 +93,9 @@ describe('the globe slide 6 falls from', () => {
 
     expect([first, last]).toStrictEqual([28.8, 16])
   })
+})
 
+describe('the clear parts of slide 6’s globe', () => {
   test('hides the days not yet wound, and the land and grid once clear', () => {
     const at = drawn()
     const hidden = (second: number): number[] => {
