@@ -1,7 +1,7 @@
 """
 Runs the resumable, head-pinned release state machine advancing cleanly
 through `INIT -> PREFLIGHT -> STAGE -> PROVE -> REVIEW -> ATTACH -> PUBLISH
--> ROLLOVER -> DONE`, overlapping independent stages (`prove()`, GHCR
+-> ROLLOVER -> DONE`, overlapping independent stages (`prove_apart()`, GHCR
 snapshot push, and `🌊 Pages` `build` completion), enforcing the `REVIEW`
 and `PUBLISH` checkpoints, and returning deterministic exit codes.
 """
@@ -419,7 +419,16 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                         f"run is pinned to {state.head}. Nothing was rolled over. "
                         f"Rerun from the checkout that published {version}, whose "
                         f".cache/release/{version}/state.json pins the commit it "
-                        "published."
+                        "published.",
+                        *(
+                            (
+                                "Where no checkout still holds that file, confirm "
+                                f"that {tagged} is the commit released, set `head` "
+                                f"in {state_path} to it, then rerun.",
+                            )
+                            if tagged
+                            else ()
+                        )
                     ),
                     stage = Stage.PUBLISH,
                     state = state

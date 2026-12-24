@@ -7,9 +7,10 @@ library's warning prints where `Screen` prints every log line:
   at its own level, from the line that wrote it
 - `route`, which hands loguru each record Python writes to standard error
   when no handler takes it and each warning Python shows
-- `pool`, the pool of worker processes each command and step opens, whose
-  workers each start on one BLAS and one Polars thread and route theirs
-  into the logger of the process that opened it
+- `routed`, a pool of worker processes that route theirs into the logger of
+  the process that opened it, where that process routes its own
+- `pool`, the `routed` pool each command and step opens, whose workers each
+  start on one BLAS and one Polars thread
 """
 
 import logging
@@ -85,7 +86,7 @@ def route(parent: Logger = logger):
     a record of a warning or worse that no handler of its logger takes, and
     logs each warning Python shows through loguru, naming its category, from
     the line that raised it. It first installs `parent` as the logger of
-    this process, which in a worker of `pool` is the logger of the process
+    this process, which in a worker of `routed` is the logger of the process
     that opened the pool, so each line any module of the worker logs reaches
     that process's sinks.
     """

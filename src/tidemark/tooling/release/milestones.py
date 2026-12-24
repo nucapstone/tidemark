@@ -13,7 +13,7 @@ from markdown_it       import MarkdownIt
 from packaging.version import Version
 from pathlib           import Path
 from pydantic          import BaseModel
-from re                import Pattern, compile, sub
+from re                import Pattern, compile, escape, sub
 from subprocess        import CalledProcessError
 from textwrap          import indent
 from tomllib           import TOMLDecodeError, loads as parse_toml
@@ -210,7 +210,8 @@ class Description(
             return
         held    = path.read_bytes()
         renamed = sub(
-            rb"\AThe \d+(\.\d+)+ release of \*Tidemark\*\.",
+            rb"\A"
+            + escape(Tidings.opener.encode()).replace(rb"\{\}", rb"\d+(\.\d+)+"),
             Tidings.opener.format(title).encode(),
             held
         )

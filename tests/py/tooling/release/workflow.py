@@ -505,13 +505,12 @@ def test_release_names_the_lines_of_a_table_that_passed_within_its_limits(
 
 class BranchingShell(WorkflowShell):
     """
-    A `WorkflowShell` tracking the checked-out branch and the pushed
-    branches, whose `origin/main` stays put until a pull request merges.
+    A `WorkflowShell` tracking the pushed branches, whose `origin/main`
+    stays put until a pull request merges.
     """
 
     def __init__(self, checkout: Path, ledger: Ledger):
         super().__init__(checkout)
-        self.branch                 = "main"
         self.bumped                 = ""
         self.ledger                 = ledger
         self.pushed: dict[str, str] = {}
@@ -519,7 +518,6 @@ class BranchingShell(WorkflowShell):
     def git(self, *arguments: str, cwd: Path | None = None) -> str:
 
         match arguments:
-            case ("branch", "--show-current"): return self.branch
             case ("ls-remote", "--heads", *_, branch):
                 commit = self.pushed.get(branch)
                 return f"{commit}\trefs/heads/{branch}" if commit else ""
@@ -2300,7 +2298,8 @@ def test_a_published_tag_off_the_pinned_commit_stops_the_rollover(
     """
     Asserts a published release whose tag does not name the commit the run
     is pinned to closes no milestone, opens no pull request, and names the
-    checkout to rerun from.
+    checkout to rerun from, adding where a tag names a commit how to go on
+    without that checkout.
     """
     release               = Rehearsal(tmp_path)
     release.hub.published = True
@@ -2310,9 +2309,16 @@ def test_a_published_tag_off_the_pinned_commit_stops_the_rollover(
     result = release.run(options=ReleaseOptions(approve_notes=True))
 
     assert (result.exit_code, result.stage) == (ExitCode.BLOCKED, Stage.PUBLISH)
-    assert result.messages[-1] == (
+    refusal = (
         f"2.0.0 is published and its tag is {found}, while this run is pinned to "
         f"{main}. Nothing was rolled over. Rerun from the checkout that published "
         "2.0.0, whose .cache/release/2.0.0/state.json pins the commit it published."
     )
+    recovery = (
+        f"Where no checkout still holds that file, confirm that {tag} is the "
+        f"commit released, set `head` in {release.stage / 'state.json'} to it, "
+        "then rerun."
+    )
+    lines = (refusal, recovery) if tag else (refusal,)
+    assert result.messages[-len(lines):] == lines
     assert (release.hub.closed_milestones, release.hub.prs) == ([], [])

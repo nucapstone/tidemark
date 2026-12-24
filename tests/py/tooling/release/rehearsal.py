@@ -301,7 +301,6 @@ def test_the_steps_after_publishing_reach_done(
     unchanged.
     """
     shell = DefaultShell()
-    main  = shell.git("rev-parse", "HEAD", cwd=published)
     if linked:
         shell.git("push", "--quiet", "origin", f"main:{BRANCH}", cwd=published)
 
@@ -328,17 +327,11 @@ def test_the_steps_after_publishing_reach_done(
         cwd = origin
     )
     assert branches == f"{BRANCH}\nmain"
-    assert shell.git("rev-parse", "main", cwd=origin) == main
+    assert_bumped(origin, published)
     assert shell.git("diff", "--name-only", "main", BRANCH, cwd=origin) == (
         f"{RELEASES_JSON}\npyproject.toml\nuv.lock"
     )
     assert 'version = "2.1.0"' in shell.git("show", f"{BRANCH}:uv.lock", cwd=origin)
-    assert [
-        entry["tag"]
-        for entry in loads(
-            shell.git("show", f"{BRANCH}:{RELEASES_JSON}", cwd=origin)
-        )
-    ] == ["2.0.0", "1.5.0"]
 
     [creation] = [call for call in fp.calls if list(call[:3]) == ["gh", "pr", "create"]]
     head, title, body = (
@@ -350,8 +343,8 @@ def test_the_steps_after_publishing_reach_done(
 
 def release(published: Path, tmp_path: Path) -> Callable[[], ReleaseResult]:
     """
-    Gives one run of the release over `published`, each call resuming the
-    journal the last one left.
+    Gives one run of the release over `published`, each call resuming from
+    the state the last one saved.
     """
     layout, snapshot = make_snapshot(tmp_path)
 
@@ -442,7 +435,8 @@ def test_a_branch_made_by_hand_leaves_the_release_able_to_finish(
 ):
     """
     Asserts a bump branch a person made before the release still ends in one
-    recording the release, their commits kept on `origin` and locally.
+    recording the release, their commits kept locally, and on `origin` where
+    they had pushed them.
     """
     shell, worktree = DefaultShell(), tmp_path / "held"
     shell.git(
@@ -484,8 +478,8 @@ def test_a_branch_made_by_hand_leaves_the_release_able_to_finish(
 
 def test_the_rehearsal_refuses_a_branch_named_outside_the_form(published: Path):
     """
-    Asserts the clone refuses the branch name the bump once took, so the
-    rehearsal fails on any branch the repository would not accept.
+    Asserts the clone refuses a `release/` branch name, so the rehearsal
+    fails on any branch the repository would not accept.
     """
     with raises(CalledProcessError):
         DefaultShell().git("branch", "release/bump-2.1.0", cwd=published)
@@ -499,7 +493,7 @@ def test_a_step_that_fails_after_publishing_finishes_on_a_rerun(
 ):
     """
     Asserts a run whose push or pull request is refused stops short of done,
-    and the next run over its journal finishes the bump.
+    and the next run over its saved state finishes the bump.
     """
     origin = tmp_path / "origin.git"
     hook   = origin / "hooks" / "pre-receive"

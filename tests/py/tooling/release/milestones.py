@@ -307,13 +307,11 @@ def test_rollover_commits_the_bump_on_what_the_branch_holds(
     ]
 
 
-def test_rollover_bump_pr_idempotency_across_remote_and_local_retry_states(
-    tmp_path: Path
-):
+def test_rollover_bump_pr_idempotency_across_remote_retry_states(tmp_path: Path):
     """
     Asserts branch-based bump rollover handles already-bumped `origin/main`,
-    an existing open bump PR, an already-pushed remote bump branch, an
-    already-committed local bump branch, and empty/corrupt remote TOML.
+    an existing open bump PR, an already-pushed remote bump branch, and
+    empty/corrupt remote TOML.
     """
     checkout = tmp_path / "repo"
     checkout.mkdir()
