@@ -273,9 +273,10 @@ class WorkflowHub(StubHub):
             state  = "uploaded"
         )
 
-    def verify_release_attestation(self, tag: str) -> bool:
+    def verify_release_attestation(self, tag: str):
         self.attest_calls += 1
-        return self.attest_ok
+        if not self.attest_ok:
+            raise CalledProcessError(1, "gh", stderr="no attestations\n")
 
     def workflow_runs_for_commit(self, head: str) -> list[WorkflowRunInfo]:
         return [
@@ -978,8 +979,7 @@ def test_a_milestone_closed_by_hand_is_reported_for_its_notes(
             "close_milestone",
             Mock(side_effect=CalledProcessError(1, "gh"))
         )
-        with raises(CalledProcessError):
-            release.run(options=publishes)
+        assert release.run(options=publishes).exit_code is ExitCode.ERROR
     release.hub.milestones = [
         each for each in release.hub.milestones if each.number != 10
     ]
@@ -1078,8 +1078,7 @@ def test_a_published_release_sends_only_approved_notes(
     if recorded:
         with monkeypatch.context() as patched:
             patched.setattr(release.hub, "create_pull_request", refused)
-            with raises(CalledProcessError):
-                release.run(options=publishes)
+            assert release.run(options=publishes).exit_code is ExitCode.ERROR
         (release.stage / "closing.md").write_text("Something nobody approved.\n")
     else:
         release.hub.published = True
@@ -1180,6 +1179,46 @@ def test_a_published_release_closed_by_hand_is_not_dropped(tmp_path: Path):
     assert result.exit_code is ExitCode.BLOCKED
     assert "Reopen the milestone" in result.messages[0]
     assert not ReleaseState.directory("2.1.0", root=release.cache).exists()
+
+
+@mark.parametrize(
+    ("owner", "failing", "outcome"),
+    [
+        param("shell", "oras_copy", ExitCode.BLOCKED, id="while-staging"),
+        param("hub", "publish_release", ExitCode.ERROR, id="while-publishing"),
+        param(
+            "hub",
+            "verify_release_attestation",
+            ExitCode.ERROR,
+            id = "after-publishing"
+        )
+    ]
+)
+def test_a_failed_command_is_reported_with_its_status_and_output(
+    failing     : str,
+    outcome     : ExitCode,
+    owner       : str,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts a command failing at any stage ends the run with a result naming
+    its exit status and what it printed.
+    """
+    release = Rehearsal(tmp_path)
+
+    def refused(*_values: object, **_options: object):
+        """
+        Fails as a command does.
+        """
+        raise CalledProcessError(1, "gh", stderr="HTTP 500\n")
+
+    monkeypatch.setattr(getattr(release, owner), failing, refused)
+
+    result = release.run(options=publishes)
+
+    assert result.exit_code is outcome
+    assert "Command 'gh' returned non-zero exit status 1.\nHTTP 500" in result.messages
 
 
 def test_a_published_release_rolls_over_after_main_moves(tmp_path: Path):
@@ -1611,14 +1650,14 @@ def test_retry_without_next_keeps_the_successor_already_opened(
 
     with monkeypatch.context() as patched:
         patched.setattr(release.hub, "create_pull_request", refused)
-        with raises(CalledProcessError):
-            release.run(
-                options = ReleaseOptions(
-                    approve_notes = True,
-                    publish       = True,
-                    successor     = Version("3.0")
-                )
+        stopped = release.run(
+            options = ReleaseOptions(
+                approve_notes = True,
+                publish       = True,
+                successor     = Version("3.0")
             )
+        )
+        assert stopped.exit_code is ExitCode.ERROR
 
     assert release.run().state.rollover.bumped_version == "3.0.0"
     assert release.hub.prs == [("main", "release/bump-3.0.0")]
@@ -1956,6 +1995,7 @@ def test_workflow_interactive_prompts_drift_and_failure_branches(tmp_path: Path)
         snapshot      = snapshot
     ).run()
     assert bad_prove.exit_code is ExitCode.BLOCKED and bad_prove.stage is Stage.PROVE
+    assert "compare failed:\ndrift" in bad_prove.messages
 
     # Refused notes (empty closing file) -> BLOCKED (10) at REVIEW
     empty_closing = tmp_path / "empty-closing.md"

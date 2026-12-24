@@ -11,9 +11,12 @@ from json            import dumps, loads
 from os              import environ
 from pathlib         import Path
 from pydantic        import BaseModel, Field
-from subprocess      import CompletedProcess, check_output, run
+from subprocess      import CalledProcessError, CompletedProcess, PIPE, check_output, run
 from tempfile        import TemporaryDirectory
-from typing          import Any, Protocol, runtime_checkable
+from tenacity        import (
+    Retrying, retry_if_exception, stop_after_attempt, wait_exponential_jitter
+)
+from typing          import Any, ClassVar, Protocol, runtime_checkable
 
 from tidemark.sources.storage.releases import Milestone, Release
 
@@ -508,10 +511,13 @@ class ReleaseHub(Protocol):
         Uploads `path` to release `tag` with `--clobber`.
         """
 
-    def verify_release_attestation(self, tag: str) -> bool:
+    def verify_release_attestation(self, tag: str):
         """
         Verifies the published release's Sigstore attestation via `gh
         release verify <tag>`.
+
+        Raises:
+            CalledProcessError: When the attestation does not verify.
         """
 
     def workflow_runs_for_commit(self, head: str) -> list[WorkflowRunInfo]:
@@ -543,7 +549,8 @@ class DefaultShell(BaseModel, extra="forbid", frozen=True):
         return check_output(
             ["git", *arguments],
             cwd      = cwd,
-            encoding = "utf-8"
+            encoding = "utf-8",
+            stderr   = PIPE
         ).strip()
 
     def oras_copy(self, *, destination: str, digest: str, layout: Path) -> str:
@@ -553,7 +560,8 @@ class DefaultShell(BaseModel, extra="forbid", frozen=True):
         """
         token = environ.get("GITHUB_TOKEN") or check_output(
             ["gh", "auth", "token"],
-            encoding = "utf-8"
+            encoding = "utf-8",
+            stderr   = PIPE
         ).strip()
         auth = b64encode(f"x-access-token:{token}".encode()).decode("ascii")
         with TemporaryDirectory() as directory:
@@ -575,7 +583,8 @@ class DefaultShell(BaseModel, extra="forbid", frozen=True):
                     env      = {
                         key: value for key, value in environ.items()
                         if key not in {"GH_TOKEN", "GITHUB_TOKEN"}
-                    }
+                    },
+                    stderr = PIPE
                 ).strip()
             finally:
                 config.unlink(missing_ok=True)
@@ -609,6 +618,20 @@ class GitHubHub(BaseModel, extra="forbid", frozen=True):
     graphql_batch_size: int = 25
     """
     Maximum number of issue/PR milestone updates sent per GraphQL mutation.
+    """
+
+    patience: ClassVar[Retrying] = Retrying(
+        reraise = True,
+        retry   = retry_if_exception(
+            lambda error: isinstance(error, CalledProcessError)
+            and "no attestations" in error.stderr
+        ),
+        stop = stop_after_attempt(10),
+        wait = wait_exponential_jitter(max=60)
+    )
+    """
+    Runs `gh release verify` again while it finds no attestation, which
+    GitHub serves some time after a release is published.
     """
 
     repository: str = Field(default_factory=Release.repository)
@@ -650,7 +673,8 @@ class GitHubHub(BaseModel, extra="forbid", frozen=True):
             ["gh", *arguments],
             encoding = "utf-8",
             env      = environ | dict(env) if env else None,
-            input    = stdin
+            input    = stdin,
+            stderr   = PIPE
         ).strip()
 
     def _paginated(self, path: str) -> list[dict[str, Any]]:
@@ -884,17 +908,21 @@ class GitHubHub(BaseModel, extra="forbid", frozen=True):
             env = {"GODEBUG": "http2client=0"}
         )
 
-    def verify_release_attestation(self, tag: str) -> bool:
+    def verify_release_attestation(self, tag: str):
         """
         Verifies the Sigstore attestation for published release `tag` via
-        `gh release verify`.
+        `gh release verify`, run as `patience` sets.
+
+        Raises:
+            CalledProcessError: When the attestation does not verify.
         """
-        completed = run(
+        self.patience(
+            run,
             ["gh", "release", "verify", tag, "--repo", self.repository],
             capture_output = True,
+            check          = True,
             encoding       = "utf-8"
         )
-        return completed.returncode == 0
 
     def workflow_runs_for_commit(self, head: str) -> list[WorkflowRunInfo]:
         """
@@ -923,6 +951,25 @@ class GitHubHub(BaseModel, extra="forbid", frozen=True):
         ]
 
 
+def described(error: Exception) -> str:
+    """
+    Writes `error` for a reader to act on. A failed command takes the line
+    naming its exit status or signal, followed by what it printed on each
+    stream, and any other error its own message.
+
+    Returns:
+        The message.
+    """
+    if not isinstance(error, CalledProcessError):
+        return str(error)
+    return "\n".join(
+        [
+            str(error),
+            *(text.strip() for text in (error.stdout, error.stderr) if text)
+        ]
+    )
+
+
 def _graphql_move_mutation(
     items             : Sequence[MilestoneItem],
     milestone_node_id : str
@@ -934,7 +981,7 @@ def _graphql_move_mutation(
     lines = ["mutation {"]
     for index, item in enumerate(items):
         field = "updatePullRequest" if item.is_pr else "updateIssue"
-        key   = "pullRequestId" if item.is_pr else "issueId"
+        key   = "pullRequestId" if item.is_pr else "id"
         lines.append(
             f"  m{index}: {field}(input: {{"
             f'{key}: "{item.node_id}", milestoneId: "{milestone_node_id}"'

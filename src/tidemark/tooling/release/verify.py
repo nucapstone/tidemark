@@ -8,19 +8,23 @@ staged packs, `NOTICE.md`, `site.tar`, and first-class non-pack media
 by `head^{tree}` and the digest of `site.tar`.
 """
 
-from collections.abc import Callable, Collection
-from contextlib      import contextmanager
+from collections.abc            import Callable, Collection
+from concurrent.futures.process import BrokenProcessPool
+from contextlib                 import contextmanager
 from datetime        import UTC, datetime
 from io              import StringIO
+from multiprocessing import get_context
 from os              import environ
 from pathlib         import Path
 from pydantic        import AwareDatetime, BaseModel, ValidationError
 from random          import Random
 from rich.console    import Console
+from subprocess      import CalledProcessError
 from tempfile        import TemporaryDirectory
 from typing          import Any, ClassVar, Literal, Self
 
 from tidemark.site.citations.licenses   import Licensing
+from tidemark.site.identity.logs        import routed
 from tidemark.site.identity.terminal    import Screen
 from tidemark.sources.storage.atomic    import locked, published, version
 from tidemark.sources.storage.oci       import OciLayout, SnapshotManifest
@@ -282,6 +286,25 @@ def _empty_hamilton_cache():
                 environ["HAMILTON_CACHE_DIR"] = previous
 
 
+def _command_check(argv: tuple[str, ...], checkout: Path, shell: ReleaseShell) -> Check:
+    """
+    Runs `argv` in `checkout` as one check, whose lines are what it printed,
+    under its exit status or signal where it failed.
+    """
+    completed = shell.run(argv, cwd=checkout)
+    failure   = (
+        [str(CalledProcessError(completed.returncode, list(argv)))]
+        if completed.returncode
+        else []
+    )
+    printed = f"{completed.stdout}\n{completed.stderr}".splitlines()
+    return Check(
+        command = " ".join(argv),
+        lines   = [*failure, *(line for line in printed if line.strip())],
+        passed  = not completed.returncode
+    )
+
+
 def _origin_failures(
     command  : Literal["compare", "measure", "schedule"],
     recorded : Any
@@ -298,25 +321,69 @@ def _origin_failures(
     return [line for line in buffer.getvalue().splitlines() if line.strip()]
 
 
+def prove_apart(
+    checkout     : Path,
+    *,
+    shell        : ReleaseShell,
+    checked_keys : Collection[str] = ()
+) -> tuple[list[Check], list[str], list[str]]:
+    """
+    Runs `prove_in_process` in a worker process that ends with it, then
+    `data:catalog -- --check` and `docs:render -- --check` from this one, so
+    no command starts from the process that ran the proof.
+
+    Returns:
+        `(checks, restaged_failed, drawn_keys)`.
+
+    Raises:
+        RuntimeError: When the worker ends without a result, or a table
+                      changes while the proof and its commands run.
+    """
+    with published() as journal:
+        journal.parent.mkdir(exist_ok=True, parents=True)
+        generation = version(journal.parent.stat())
+
+    with routed(context=get_context("spawn"), workers=1) as worker:
+        try:
+            checks, restaged_failed, drawn_keys = worker.submit(
+                prove_in_process,
+                checkout,
+                checked_keys = checked_keys
+            ).result()
+        except BrokenProcessPool as error:
+            cause = str(error.__cause__ or "").strip("\n'")
+            raise RuntimeError(
+                f"The proof's process ended without a result. {cause}"
+            ) from error
+
+    checks.extend(
+        _command_check(("mise", "run", task, "--", "--check"), checkout, shell)
+        for task in ("data:catalog", "docs:render")
+    )
+    with published():
+        if version(journal.parent.stat()) != generation:
+            raise RuntimeError("Tables changed during release verification")
+
+    return checks, restaged_failed, drawn_keys
+
+
 def prove_in_process(
     checkout      : Path,
     *,
     checked_keys  : Collection[str]          = (),
     cores_factory : Callable[[], Any] | None = None,
     drawing       : Random | None            = None,
-    sampled       : int                 = SAMPLED_PARTS,
-    shell         : ReleaseShell | None = None
+    sampled       : int = SAMPLED_PARTS
 ) -> tuple[list[Check], list[str], list[str]]:
     """
     Runs a single empty-Hamilton verification pass validating recorded
     inputs through `Origins.stopped`, evaluating `ComparedTables.overridden`
     exactly once across `Comparison`, `Tides`, `Accuracy`, and
     `Temperature`, computing `Findings` and `Schedule` on the same shared
-    empty-Hamilton graph, running `data:catalog -- --check` and `docs:render
-    -- --check`, and batching all 24 `Samples.restaged` comparisons in
-    memory. The comparison and measurement tables pass within the numerical
-    limits a replay reads, and the schedule tables only where they match
-    exactly.
+    empty-Hamilton graph, and batching all 24 `Samples.restaged` comparisons
+    in memory. The comparison and measurement tables pass within the
+    numerical limits a replay reads, and the schedule tables only where they
+    match exactly.
 
     Returns:
         `(checks, restaged_failed, drawn_keys)`.
@@ -335,11 +402,9 @@ def prove_in_process(
     checks: list[Check] = []
     root                = Store().root
     root.mkdir(exist_ok=True, parents=True)
-    with locked(root), published() as journal, _empty_hamilton_cache():
+    with locked(root), published(), _empty_hamilton_cache():
         recorded = Origins.shipped()
-        journal.parent.mkdir(exist_ok=True, parents=True)
-        generation = version(journal.parent.stat())
-        graph      = Graph.over()
+        graph    = Graph.over()
         overrides: dict[str, object] = {}
 
         compare_stopped = _origin_failures("compare", recorded)
@@ -458,25 +523,6 @@ def prove_in_process(
                 )
             )
 
-    if shell is not None:
-        for command in (
-            ("mise", "run", "data:catalog", "--", "--check"),
-            ("mise", "run", "docs:render", "--", "--check")
-        ):
-            completed = shell.run(command, cwd=checkout)
-            lines     = [
-                line
-                for line in (completed.stdout + "\n" + completed.stderr).splitlines()
-                if line.strip()
-            ]
-            checks.append(
-                Check(
-                    command = " ".join(command),
-                    lines   = lines,
-                    passed  = completed.returncode == 0
-                )
-            )
-
     checked_restaged: set[Restaged] = set()
     for raw in checked_keys:
         try:
@@ -492,10 +538,6 @@ def prove_in_process(
             drawing or Random()
         )
 
-    with published():
-        if version(journal.parent.stat()) != generation:
-            raise RuntimeError("Tables changed during release verification")
-
     return (
         checks,
         [part.name for part, held in alike.items() if not held],
@@ -508,13 +550,10 @@ def run_staged_replay(checkout: Path, shell: ReleaseShell, staging: Path) -> Che
     Executes `tidemark replay --from <staging> --check` to establish
     external replay parity over staged packs, `NOTICE.md`, and `site.tar`.
     """
-    argv      = ("tidemark", "replay", "--from", str(staging), "--check")
-    completed = shell.run(argv, cwd=checkout)
-    combined  = "\n".join(filter(None, (completed.stdout, completed.stderr)))
-    return Check(
-        command = " ".join(argv),
-        lines   = [line for line in combined.splitlines() if line.strip()],
-        passed  = completed.returncode == 0
+    return _command_check(
+        argv     = ("tidemark", "replay", "--from", str(staging), "--check"),
+        checkout = checkout,
+        shell    = shell
     )
 
 
@@ -612,9 +651,9 @@ def prove(
     2. Checks `proof_path` for a cached `ProofRecord` matching `CoveredTree`
        and the manifest's `site.tar` digest.
     3. Uses `in_process_result` (when overlapped concurrently with GHCR push
-       and `🌊 Pages` `build`) or executes `prove_in_process` (single
+       and `🌊 Pages` `build`) or executes `prove_apart` (single
        empty-Hamilton `ComparedTables.overridden` + batched in-memory 24-part
-       `Samples.restaged`).
+       `Samples.restaged`, in a process of its own).
     4. Executes `tidemark replay --from <staging> --check` for external replay
        parity.
     5. Persists passing `ProofRecord` and updated `StagedParts` atomically.
@@ -665,7 +704,7 @@ def prove(
     if in_process_result is not None:
         checks, restaged_failed, drawn_keys = in_process_result
     else:
-        checks, restaged_failed, drawn_keys = (prover or prove_in_process)(
+        checks, restaged_failed, drawn_keys = (prover or prove_apart)(
             checkout,
             checked_keys = staged.parts,
             shell        = shell

@@ -27,7 +27,7 @@ from tidemark.tooling.release.attach     import (
     wait_for_workflows
 )
 from tidemark.tooling.release.hub        import (
-    DefaultShell, GitHubHub, ReleaseHub, ReleaseShell
+    DefaultShell, GitHubHub, ReleaseHub, ReleaseShell, described
 )
 from tidemark.tooling.release.milestones import (
     Description, Tidings, next_milestone_title, release_bytes, rollover_milestones
@@ -40,7 +40,7 @@ from tidemark.tooling.release.state      import (
     SealedManifestError, Stage
 )
 from tidemark.tooling.release.verify     import (
-    CoveredTree, ProofRecord, ProveResult, StagedParts, prove, prove_in_process
+    CoveredTree, ProofRecord, ProveResult, StagedParts, prove, prove_apart
 )
 
 
@@ -154,9 +154,10 @@ class ReleaseResult(
     Deterministic exit status (`0`, `1`, `2`, `10`, `11`, `12`, or `75`).
     """
 
-    stage: Stage
+    stage: Stage | None
     """
-    Stage reached when execution ended or paused.
+    Stage reached when execution ended or paused, or `None` where a failure
+    ended the run.
     """
 
     messages: tuple[str, ...] = ()
@@ -195,103 +196,15 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
     shell          : InstanceOf[ReleaseShell]  = DefaultShell()
     snapshot       : SnapshotManifest | None   = None
 
-    def _ask_notes(self, *, shown: Sequence[str], version: str) -> bool:
+    def _advance(self, messages: list[str]) -> ReleaseResult:
         """
-        Enforces the `REVIEW` checkpoint: requires `--approve-notes`,
-        `--yes`, or interactive confirmation.
-        """
-        if self.options.approve_notes or self.options.yes:
-            return True
-        if self.prompt is not None:
-            return self.prompt(
-                "\n".join(
-                    (*shown, f"Approve release notes and dispositions for {version}?")
-                ),
-                default = False
-            )
-        return False
-
-    def _ask_publish(self, *, head: str, shown: Sequence[str], version: str) -> bool:
-        """
-        Enforces the `PUBLISH` checkpoint: requires explicit `--publish` or
-        interactive confirmation. `--yes` alone NEVER publishes.
-        """
-        if self.options.publish:
-            return True
-        if self.prompt is not None and not self.options.yes:
-            return self.prompt(
-                "\n".join((*shown, f"Publish immutable release {version} at {head}?")),
-                default = False
-            )
-        return False
-
-    def _close_out(self, open_versions: set[str]) -> ReleaseResult | None:
-        """
-        Finishes a published release whose milestone closed before `DONE`
-        was saved, which no open milestone leads back to.
+        Walks the stages from `INIT` to `DONE`, adding each line it reports
+        to `messages`.
 
         Returns:
-            The result ending this run, or `None` where no release is left
-            unfinished.
+            The result at the stage where the run finished or paused.
         """
-        root = ReleaseState.directory("*", root=self.cache_root).parent
-        for path in sorted(root.glob("*/state.json")):
-            state = ReleaseState.read(path)
-            if (
-                state          is None
-                or state.stage is Stage.DONE
-                or not state.published
-                or state.version in open_versions
-            ):
-                continue
-            if state.rollover.bumped_version is None:
-                return ReleaseResult(
-                    exit_code = ExitCode.BLOCKED,
-                    messages  = (
-                        f"{state.version} is published and its milestone is closed "
-                        "with no version bump. Reopen the milestone, then rerun.",
-                    ),
-                    stage = state.stage,
-                    state = state
-                )
-            if self.options.dry_run:
-                return ReleaseResult(
-                    exit_code = ExitCode.WAITING,
-                    messages  = (f"{state.version} dry-run: rollover pending",),
-                    stage     = state.stage,
-                    state     = state
-                )
-            state = state.advance(
-                Stage.DONE,
-                now      = self._now(),
-                rollover = state.rollover.model_copy(update={"milestone_closed": True})
-            )
-            state.write(path)
-            return ReleaseResult(
-                exit_code = ExitCode.OK,
-                messages  = (
-                    f"{state.version} rollover complete. Its milestone was already "
-                    "closed, so check that it carries the approved closing notes.",
-                ),
-                stage = Stage.DONE,
-                state = state
-            )
-        return None
-
-    def _fetch_head_and_tree(self) -> tuple[str, str]:
-        self.shell.git("fetch", "--quiet", "origin", "main", cwd=self.checkout)
-        head = self.shell.git("rev-parse", "origin/main", cwd=self.checkout)
-        return head, self.shell.git("rev-parse", f"{head}^{{tree}}", cwd=self.checkout)
-
-    def _now(self) -> datetime:
-        return self.now_factory() if self.now_factory is not None else datetime.now(UTC)
-
-    def run(self) -> ReleaseResult:
-        """
-        Executes or resumes the release state machine from `INIT` to `DONE`.
-        """
-        messages: list[str] = []
-        opened              = self.hub.open_milestones()
+        opened = self.hub.open_milestones()
         if unfinished := self._close_out({milestone.version for milestone in opened}):
             return unfinished
         released = Milestone.earliest(opened)
@@ -521,7 +434,9 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                     state     = state
                 )
             if not state.verified_attestation:
-                if not self.hub.verify_release_attestation(version):
+                try:
+                    self.hub.verify_release_attestation(version)
+                except CalledProcessError as error:
                     state = state.advance(
                         Stage.PUBLISH,
                         now       = self._now(),
@@ -529,8 +444,11 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                         verified_attestation = False
                     )
                     state.write(state_path)
-                    messages.append(
-                        f"Sigstore attestation verification failed for {version}"
+                    messages.extend(
+                        (
+                            f"Sigstore attestation verification failed for {version}",
+                            described(error)
+                        )
                     )
                     return ReleaseResult(
                         exit_code = ExitCode.ERROR,
@@ -651,7 +569,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 state = state
             )
 
-        # Overlap prove_in_process(), GHCR snapshot push, and 🌊 Pages build retrieval
+        # Overlap prove_apart(), GHCR snapshot push, and 🌊 Pages build retrieval
         staging_dir = stage_dir / "staging"
         proof_path  = stage_dir / "proof.json"
         staged_path = stage_dir.parent / "staged.json"
@@ -695,7 +613,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                     )
                 prove_future = (
                     pool.submit(
-                        self.prover or prove_in_process,
+                        self.prover or prove_apart,
                         self.checkout,
                         checked_keys = staged_parts.parts,
                         shell        = self.shell
@@ -739,7 +657,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             AttachmentError, CalledProcessError, OSError,
             RuntimeError, SealedManifestError, Unseeded
         ) as error:
-            messages.append(str(error))
+            messages.append(described(error))
             return ReleaseResult(
                 exit_code = ExitCode.BLOCKED,
                 messages  = tuple(messages),
@@ -774,15 +692,17 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         messages.extend(
             "\n".join(
                 (
-                    f"{check.command} failed with these differences:"
-                    if check.verification.verdict == "failed"
-                    else f"{check.command} passed within numerical limits:",
+                    f"{check.command} passed within numerical limits:"
+                    if check.passed
+                    else f"{check.command} failed with these differences:"
+                    if check.verification
+                    else f"{check.command} failed:",
                     *check.lines
                 )
             )
             for check in proof_result.checks
-            if check.verification          is not None
-            and check.verification.verdict     != "exact"
+            if not check.passed
+            or (check.verification and check.verification.verdict != "exact")
         )
         if not proof_result.passed:
             messages.extend(proof_result.errors)
@@ -982,9 +902,14 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         )
         state.write(state_path)
 
-        if not self.hub.verify_release_attestation(version):
-            messages.append(
-                f"Sigstore attestation verification failed for {version}"
+        try:
+            self.hub.verify_release_attestation(version)
+        except CalledProcessError as error:
+            messages.extend(
+                (
+                    f"Sigstore attestation verification failed for {version}",
+                    described(error)
+                )
             )
             return ReleaseResult(
                 exit_code = ExitCode.ERROR,
@@ -1044,6 +969,115 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             stage     = Stage.DONE,
             state     = state
         )
+
+    def _ask_notes(self, *, shown: Sequence[str], version: str) -> bool:
+        """
+        Enforces the `REVIEW` checkpoint: requires `--approve-notes`,
+        `--yes`, or interactive confirmation.
+        """
+        if self.options.approve_notes or self.options.yes:
+            return True
+        if self.prompt is not None:
+            return self.prompt(
+                "\n".join(
+                    (*shown, f"Approve release notes and dispositions for {version}?")
+                ),
+                default = False
+            )
+        return False
+
+    def _ask_publish(self, *, head: str, shown: Sequence[str], version: str) -> bool:
+        """
+        Enforces the `PUBLISH` checkpoint: requires explicit `--publish` or
+        interactive confirmation. `--yes` alone NEVER publishes.
+        """
+        if self.options.publish:
+            return True
+        if self.prompt is not None and not self.options.yes:
+            return self.prompt(
+                "\n".join((*shown, f"Publish immutable release {version} at {head}?")),
+                default = False
+            )
+        return False
+
+    def _close_out(self, open_versions: set[str]) -> ReleaseResult | None:
+        """
+        Finishes a published release whose milestone closed before `DONE`
+        was saved, which no open milestone leads back to.
+
+        Returns:
+            The result ending this run, or `None` where no release is left
+            unfinished.
+        """
+        root = ReleaseState.directory("*", root=self.cache_root).parent
+        for path in sorted(root.glob("*/state.json")):
+            state = ReleaseState.read(path)
+            if (
+                state          is None
+                or state.stage is Stage.DONE
+                or not state.published
+                or state.version in open_versions
+            ):
+                continue
+            if state.rollover.bumped_version is None:
+                return ReleaseResult(
+                    exit_code = ExitCode.BLOCKED,
+                    messages  = (
+                        f"{state.version} is published and its milestone is closed "
+                        "with no version bump. Reopen the milestone, then rerun.",
+                    ),
+                    stage = state.stage,
+                    state = state
+                )
+            if self.options.dry_run:
+                return ReleaseResult(
+                    exit_code = ExitCode.WAITING,
+                    messages  = (f"{state.version} dry-run: rollover pending",),
+                    stage     = state.stage,
+                    state     = state
+                )
+            state = state.advance(
+                Stage.DONE,
+                now      = self._now(),
+                rollover = state.rollover.model_copy(update={"milestone_closed": True})
+            )
+            state.write(path)
+            return ReleaseResult(
+                exit_code = ExitCode.OK,
+                messages  = (
+                    f"{state.version} rollover complete. Its milestone was already "
+                    "closed, so check that it carries the approved closing notes.",
+                ),
+                stage = Stage.DONE,
+                state = state
+            )
+        return None
+
+    def _fetch_head_and_tree(self) -> tuple[str, str]:
+        self.shell.git("fetch", "--quiet", "origin", "main", cwd=self.checkout)
+        head = self.shell.git("rev-parse", "origin/main", cwd=self.checkout)
+        return head, self.shell.git("rev-parse", f"{head}^{{tree}}", cwd=self.checkout)
+
+    def _now(self) -> datetime:
+        return self.now_factory() if self.now_factory is not None else datetime.now(UTC)
+
+    def run(self) -> ReleaseResult:
+        """
+        Executes or resumes the release state machine from `INIT` to `DONE`,
+        ending with `ExitCode.ERROR` where a command no stage answers fails.
+
+        Returns:
+            The result of the run.
+        """
+        messages: list[str] = []
+        try:
+            return self._advance(messages)
+        except CalledProcessError as error:
+            return ReleaseResult(
+                exit_code = ExitCode.ERROR,
+                messages  = (*messages, described(error), "Rerun to resume."),
+                stage     = None
+            )
 
 
 def _live_packed_records() -> Mapping[Tar, Packed]:

@@ -139,11 +139,10 @@ class StubHub:
         Records or ignores an asset upload.
         """
 
-    def verify_release_attestation(self, tag: str) -> bool:
+    def verify_release_attestation(self, tag: str):
         """
-        Reports a verified release attestation by default.
+        Accepts the release attestation by default.
         """
-        return True
 
     def workflow_runs_for_commit(self, head: str) -> list[WorkflowRunInfo]:
         """
