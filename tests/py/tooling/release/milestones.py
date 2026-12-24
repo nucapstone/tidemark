@@ -11,7 +11,7 @@ from functools            import partial
 from json                 import loads
 from packaging.version    import Version
 from pathlib              import Path
-from pytest               import MonkeyPatch, mark, raises
+from pytest               import MonkeyPatch, mark, param, raises
 from subprocess           import CalledProcessError, CompletedProcess
 
 from tidemark.sources.storage.releases import Milestone
@@ -40,18 +40,20 @@ class BumpShell(StubShell):
         self,
         checkout       : Path,
         *,
-        branch_toml    : str        = "",
-        current_branch : str        = "main",
-        remote_branch  : str        = "",
-        remote_main    : str        = "0" * 40,
-        remote_toml    : str | None = None
+        ahead           : str        = "",
+        branch_releases : str        = "[]",
+        branch_toml     : str        = "",
+        remote_branch   : str        = "",
+        remote_main     : str        = "0" * 40,
+        remote_toml     : str | None = None
     ):
-        self.checkout       = checkout
-        self.branch_toml    = branch_toml
-        self.current_branch = current_branch
-        self.remote_branch  = remote_branch
-        self.remote_main    = remote_main
-        self.remote_toml    = remote_toml
+        self.checkout        = checkout
+        self.ahead           = ahead
+        self.branch_releases = branch_releases
+        self.branch_toml     = branch_toml
+        self.remote_branch   = remote_branch
+        self.remote_main     = remote_main
+        self.remote_toml     = remote_toml
         self.git_calls : list[tuple[str, ...]] = []
         self.run_calls : list[tuple[str, ...]] = []
         self.dirty = True
@@ -66,11 +68,10 @@ class BumpShell(StubShell):
             return self.branch_toml
         if arguments[:2] == ("ls-remote", "--heads"):
             return self.remote_branch
-        if arguments[:2] == ("branch", "--show-current"):
-            return self.current_branch
-        if arguments[:2] == ("checkout", "-B"):
-            self.current_branch = arguments[2]
-            return ""
+        if arguments[0] == "show" and arguments[1].startswith("FETCH_HEAD:"):
+            return self.branch_releases
+        if arguments[0] == "rev-list":
+            return self.ahead
         if arguments[:2] == ("status", "--porcelain"):
             return " M pyproject.toml\n" if self.dirty else ""
         if arguments[:2] == ("rev-parse", "origin/main"):
@@ -273,8 +274,10 @@ def test_rollover_bump_pr_idempotency_across_remote_and_local_retry_states(
     )
     pr_shell = BumpShell(
         checkout,
-        remote_branch = f"{'f' * 40}\trefs/heads/61/version-bump",
-        remote_toml   = "not valid toml [[["
+        branch_releases = '[{"tag": "2.0.0"}]',
+        branch_toml     = '[project]\nversion = "2.1.0"\n',
+        remote_branch   = f"{'f' * 40}\trefs/heads/61/version-bump",
+        remote_toml     = "not valid toml [[["
     )
     pr_state = rollover_milestones(
         checkout     = checkout,
@@ -297,9 +300,10 @@ def test_rollover_bump_pr_idempotency_across_remote_and_local_retry_states(
     pushed_hub   = RolloverHub()
     pushed_shell = BumpShell(
         checkout,
-        branch_toml   = '[project]\nversion = "2.1.0"\n',
-        remote_branch = f"{'d' * 40}\trefs/heads/61/version-bump",
-        remote_toml   = ""
+        branch_releases = '[{"tag": "2.0.0"}]',
+        branch_toml     = '[project]\nversion = "2.1.0"\n',
+        remote_branch   = f"{'d' * 40}\trefs/heads/61/version-bump",
+        remote_toml     = ""
     )
     pushed_state = rollover_milestones(
         checkout     = checkout,
@@ -318,41 +322,28 @@ def test_rollover_bump_pr_idempotency_across_remote_and_local_retry_states(
     assert [pr[3] for pr in pushed_hub.prs] == ["2.1"]
     assert not any(args[0] == "push" for args in pushed_shell.git_calls)
 
-    # Prior run committed locally on bump branch before push failed -> reuse commit.
-    local_hub   = RolloverHub()
-    local_shell = BumpShell(
-        checkout,
-        current_branch = "61/version-bump",
-        remote_toml    = '[project]\nversion = "2.0.0"\n'
-    )
-    local_shell.dirty = False
-    local_state       = rollover_milestones(
-        checkout     = checkout,
-        closing_text = "c",
-        hub          = local_hub,
-        opening_text = "o",
-        pages_run_id = 10,
-        published_at = "2026-12-20T06:00:00Z",
-        released     = released,
-        rollover     = base_rollover,
-        shell        = local_shell,
-        successor    = "2.1",
-        total_bytes  = 100
-    )
-    assert local_state.bumped_commit == "c" * 40
-    assert not any(args[0] == "commit" for args in local_shell.git_calls)
-    assert any(args[0] == "push" for args in local_shell.git_calls)
-    assert len(local_hub.prs) == 1
 
-
-def test_rollover_commits_the_bump_to_a_branch_that_holds_none(tmp_path: Path):
+@mark.parametrize(
+    ("ahead", "base"),
+    [
+        param("", "origin/main", id="holds-none"),
+        param("d" * 40, "d" * 40, id="holds-commits-main-lacks")
+    ]
+)
+def test_rollover_commits_the_bump_on_what_the_branch_holds(
+    ahead    : str,
+    base     : str,
+    tmp_path : Path
+):
     """
-    Asserts a bump branch `origin` holds without the new version, as `gh
-    issue develop` leaves it, takes the bump commit before its pull request.
+    Asserts a bump branch `origin` holds without the new version takes the
+    bump commit on a detached head, from `main` where it holds nothing
+    further, as `gh issue develop` leaves it, and from its own head otherwise.
     """
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
     shell = BumpShell(
         tmp_path,
+        ahead         = ahead,
         branch_toml   = '[project]\nversion = "2.0.0"\n',
         remote_branch = f"{'d' * 40}\trefs/heads/61/version-bump"
     )
@@ -372,6 +363,7 @@ def test_rollover_commits_the_bump_to_a_branch_that_holds_none(tmp_path: Path):
     )
 
     assert state.bumped_commit == "c" * 40
+    assert ("checkout", "--detach", base) in shell.git_calls
     assert [args[0] for args in shell.git_calls if args[0] in {"commit", "push"}] == [
         "commit", "push"
     ]

@@ -616,7 +616,7 @@ class BranchingShell(WorkflowShell):
             case ("ls-remote", *_, branch):
                 commit = self.pushed.get(branch)
                 return f"{commit}\trefs/heads/{branch}" if commit else ""
-            case ("checkout", "-B", branch, _): self.branch = branch
+            case ("checkout", *_): pass
             case ("commit", *_):
                 self.dirty = False
                 self.head  = "c" * 40
@@ -624,6 +624,8 @@ class BranchingShell(WorkflowShell):
                 self.bumped = (self.checkout / "pyproject.toml").read_text()
                 self.pushed[refspec.rpartition("/heads/")[2]] = self.head
             case ("show", "FETCH_HEAD:pyproject.toml"): return self.bumped
+            case ("show", ref) if ref == f"FETCH_HEAD:{RELEASES_JSON}":
+                return (self.checkout / RELEASES_JSON).read_text()
             case _: return super().git(*arguments, cwd=cwd)
         self.ledger.landed(arguments[0])
         return ""
@@ -926,9 +928,55 @@ def test_a_release_with_no_bump_issue_stops_and_names_it(
 
     assert (result.exit_code, result.stage) == (outcome, stage)
     assert any("Bump the package to `2.1.0`" in each for each in result.messages)
+    assert result.messages[-1].startswith("Reopen or file that issue") is published
     assert release.hub.publish_calls == 0
     assert release.hub.closed_milestones == []
     assert release.hub.prs == []
+
+
+@mark.parametrize("command", ["gh", "uv"])
+def test_a_missing_command_is_named_in_place_of_a_traceback(
+    command     : str,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts a command the machine lacks ends the run naming it and saying
+    what to do.
+    """
+    release = Rehearsal(tmp_path)
+
+    def absent():
+        raise FileNotFoundError(2, "No such file or directory", command)
+
+    monkeypatch.setattr(release.hub, "open_milestones", absent)
+
+    result = release.run()
+
+    assert (result.exit_code, result.stage, result.messages) == (
+        ExitCode.ERROR,
+        None,
+        (
+            f"`{command}` is not installed or not on `PATH`.",
+            "Install it (`mise install` provides `gh` and `uv`), then rerun "
+            "through `mise release` to resume."
+        )
+    )
+
+
+def test_a_missing_file_keeps_its_traceback(monkeypatch: MonkeyPatch, tmp_path: Path):
+    """
+    Asserts a `FileNotFoundError` naming no command reaches the caller.
+    """
+    release = Rehearsal(tmp_path)
+
+    def absent():
+        raise FileNotFoundError(2, "No such file or directory", "releases.json")
+
+    monkeypatch.setattr(release.hub, "open_milestones", absent)
+
+    with raises(FileNotFoundError, match="releases.json"):
+        release.run()
 
 
 def test_a_defect_in_the_proof_keeps_its_traceback(tmp_path: Path):
@@ -1834,6 +1882,9 @@ def test_workflow_exit_codes_for_usage_blocked_drifted_waiting_and_error(
     ).run()
     assert retry_fail.exit_code is ExitCode.ERROR
     assert err_hub.attest_calls == 2
+    assert [result.messages[-1] for result in (err_res, retry_fail)] == [
+        "2.0.0 is published. Rerun to verify it again and finish the rollover."
+    ] * 2
 
     # Once attestation succeeds on resume, finishes ROLLOVER -> DONE cleanly!
     err_hub.attest_ok = True

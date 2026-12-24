@@ -25,9 +25,7 @@ from tidemark.sources.storage.oci      import SnapshotManifest
 from tidemark.sources.storage.releases import Milestone, Release
 from tidemark.sources.storage.store    import Store
 from tidemark.tooling.release.hub      import DraftAsset, MilestoneItem, ReleaseHub, ReleaseShell
-from tidemark.tooling.release.preflight import (
-    Condition, Standing, bump_issue, read_pyproject_version
-)
+from tidemark.tooling.release.preflight import Condition, Standing, bump_issue
 from tidemark.tooling.release.state import AssetEntry, RolloverState
 from tidemark.tooling.repo.drafts   import Body
 
@@ -337,26 +335,92 @@ def _declared_version(checkout: Path, ref: str, shell: ReleaseShell) -> str | No
     )
 
 
-def _pushed_bump(
-    branch   : str,
-    checkout : Path,
-    shell    : ReleaseShell,
-    target   : str
-) -> str | None:
+def _push_bump(
+    *,
+    branch      : str,
+    checkout    : Path,
+    published   : str,
+    shell       : ReleaseShell,
+    tag         : str,
+    target      : str,
+    total_bytes : int
+) -> str:
     """
-    Finds the bump `origin` already holds on `branch`, which declares
-    `target` there, since `gh issue develop` leaves a branch holding none.
+    Puts the bump on `origin`'s `branch`, keeping one already there that
+    declares `target` and records `tag`. Otherwise commits on a detached
+    head, on top of any commits `branch` holds that `main` lacks, so the push
+    is a fast-forward and no local branch is read or moved.
 
     Returns:
-        The commit at the head of `branch`, or `None` where it holds no bump.
+        The commit at the head of `branch`.
     """
+    base       = "origin/main"
     remote_ref = shell.git("ls-remote", "--heads", "origin", branch, cwd=checkout)
-    if not remote_ref.strip():
-        return None
-    shell.git("fetch", "--quiet", "origin", branch, cwd=checkout)
-    if _declared_version(checkout, "FETCH_HEAD", shell) != target:
-        return None
-    return remote_ref.split()[0]
+    if remote_ref.strip():
+        shell.git("fetch", "--quiet", "origin", branch, cwd=checkout)
+        head = remote_ref.split()[0]
+        if _declared_version(checkout, "FETCH_HEAD", shell) == target and (
+            _records_release(checkout, "FETCH_HEAD", shell, tag)
+        ):
+            return head
+        if shell.git("rev-list", f"{base}..{head}", cwd=checkout):
+            base = head
+
+    shell.git("checkout", "--detach", base, cwd=checkout)
+    update_releases_manifest(
+        checkout    = checkout,
+        published   = published,
+        tag         = tag,
+        total_bytes = total_bytes
+    )
+    shell.run(
+        ["uv", "version", target, "--no-locked", "--no-sync"],
+        check = True,
+        cwd   = checkout
+    )
+    if shell.git("status", "--porcelain", cwd=checkout):
+        shell.git(
+            "add",
+            "--",
+            "pyproject.toml",
+            "uv.lock",
+            str(RELEASES_JSON),
+            cwd = checkout
+        )
+        shell.git(
+            "commit",
+            "--quiet",
+            "--message",
+            f"chore(build): bump version to {target} after {tag}",
+            cwd = checkout
+        )
+    shell.git(
+        "push",
+        "--quiet",
+        "origin",
+        f"HEAD:refs/heads/{branch}",
+        cwd = checkout
+    )
+    return shell.git("rev-parse", "HEAD", cwd=checkout)
+
+
+def _records_release(
+    checkout : Path,
+    ref      : str,
+    shell    : ReleaseShell,
+    tag      : str
+) -> bool:
+    """
+    Reports whether `releases.json` at `ref` holds an entry for `tag`.
+    """
+    try:
+        raw = shell.git("show", f"{ref}:{RELEASES_JSON}", cwd=checkout)
+    except CalledProcessError:
+        return False
+    return any(
+        isinstance(entry, dict) and entry.get("tag") == tag
+        for entry in loads(raw or "[]")
+    )
 
 
 def next_milestone_title(released: Milestone, successor: Version | None) -> str:
@@ -425,7 +489,8 @@ def rollover_milestones(
     4. Updates `releases.json` and bumps the repository to the next
        version on the bump issue's branch (`<N>/version-bump`) with a pull
        request closing that issue against protected `main`, reusing remote
-       `origin/main`, a pushed bump, or an open bump PR on retries.
+       `origin/main`, a pushed bump, or an open bump PR on retries, and
+       committing on top of whatever else that branch holds.
     5. Closes the released milestone with `closing_text`, last, so that a
        retry after any earlier failure still reads it as the earliest open
        milestone.
@@ -499,79 +564,19 @@ def rollover_milestones(
                 )
             )
         else:
-            issue  = bump_issue(open_items, successor)
-            branch = f"{issue.number}/version-bump"
+            issue      = bump_issue(open_items, successor)
+            branch     = f"{issue.number}/version-bump"
+            commit_sha = _push_bump(
+                branch      = branch,
+                checkout    = checkout,
+                published   = published_at,
+                shell       = shell,
+                tag         = released.version,
+                target      = target,
+                total_bytes = total_bytes
+            )
             pr_url = hub.find_open_pull_request(head=branch)
-            if pr_url is not None:
-                remote_ref = shell.git(
-                    "ls-remote",
-                    "--heads",
-                    "origin",
-                    branch,
-                    cwd = checkout
-                )
-                commit_sha = (
-                    remote_ref.split()[0]
-                    if remote_ref.strip()
-                    else updated.bumped_commit
-                )
-            else:
-                commit_sha = _pushed_bump(
-                    branch   = branch,
-                    checkout = checkout,
-                    shell    = shell,
-                    target   = target
-                )
-                if commit_sha is None:
-                    already_committed = (
-                        shell.git("branch", "--show-current", cwd=checkout) == branch
-                        and read_pyproject_version(checkout)                == target
-                        and not shell.git("status", "--porcelain", cwd=checkout)
-                    )
-                    if not already_committed:
-                        shell.git(
-                            "checkout",
-                            "-B",
-                            branch,
-                            "origin/main",
-                            cwd = checkout
-                        )
-                        update_releases_manifest(
-                            checkout    = checkout,
-                            published   = published_at,
-                            tag         = released.version,
-                            total_bytes = total_bytes
-                        )
-                        shell.run(
-                            ["uv", "version", target, "--no-locked", "--no-sync"],
-                            check = True,
-                            cwd   = checkout
-                        )
-                        if shell.git("status", "--porcelain", cwd=checkout):
-                            shell.git(
-                                "add",
-                                "--",
-                                "pyproject.toml",
-                                "uv.lock",
-                                str(RELEASES_JSON),
-                                cwd = checkout
-                            )
-                            shell.git(
-                                "commit",
-                                "--quiet",
-                                "--message",
-                                f"chore(build): bump version to {target} after "
-                                f"{released.version}",
-                                cwd = checkout
-                            )
-                    commit_sha = shell.git("rev-parse", "HEAD", cwd=checkout)
-                    shell.git(
-                        "push",
-                        "--quiet",
-                        "origin",
-                        f"HEAD:refs/heads/{branch}",
-                        cwd = checkout
-                    )
+            if pr_url is None:
                 pr_url = hub.create_pull_request(
                     base      = "main",
                     body      = _bump_pr_body(issue.number, released.version, target),

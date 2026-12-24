@@ -5,20 +5,26 @@ both refusing every branch name the repository refuses, and `gh` gives the
 answers GitHub gave once `2.0.0` was published.
 """
 
+from collections.abc      import Callable
 from common.release_stubs import make_snapshot
 from graphql              import build_schema, parse, validate
 from json                 import dumps, loads
 from os                import devnull, environ
 from pathlib           import Path
 from pytest            import MonkeyPatch, fixture, mark, param, raises
-from pytest_subprocess import FakeProcess
+from pytest_subprocess            import FakeProcess
+from pytest_subprocess.fake_popen import FakePopen
 from subprocess        import CalledProcessError
 
 from tidemark.sources.storage            import oci
 from tidemark.tooling.release.hub        import DefaultShell, GitHubHub
 from tidemark.tooling.release.milestones import RELEASES_JSON
 from tidemark.tooling.release.state      import ExitCode, Stage
-from tidemark.tooling.release.workflow   import ReleaseOptions, ReleaseWorkflow
+from tidemark.tooling.release.workflow   import (
+    ReleaseOptions,
+    ReleaseResult,
+    ReleaseWorkflow
+)
 
 API        = ["gh", "api"]
 BRANCH     = "731/version-bump"
@@ -64,6 +70,25 @@ def item(
         "milestone" : {"number": milestone},
         **fields
     }
+
+
+def release(published: Path, tmp_path: Path) -> Callable[[], ReleaseResult]:
+    """
+    Gives one run of the release over `published`, each call resuming the
+    journal the last one left.
+    """
+    layout, snapshot = make_snapshot(tmp_path)
+
+    return ReleaseWorkflow(
+        cache_root   = tmp_path / "cache",
+        checkout     = published,
+        hub          = GitHubHub(repository=REPOSITORY),
+        journal_path = tmp_path / "journal.json",
+        layout       = layout,
+        options      = ReleaseOptions(approve_notes=True),
+        packs_dir    = tmp_path / "packs",
+        snapshot     = snapshot
+    ).run
 
 
 @fixture
@@ -142,7 +167,7 @@ def published(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Path
                 {"description": "", "number": 12, "title": "2.1"}
             ]
         ],
-        times = 2
+        times = 4
     )
     answered(
         fp,
@@ -166,12 +191,13 @@ def published(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Path
                 )
             ]
         ],
-        times = 2
+        times = 4
     )
     answered(
         fp,
         "issues?milestone=11&state=closed",
         *LISTING,
+        times = 4,
         held = [
             [
                 item(
@@ -201,15 +227,33 @@ def published(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Path
                     ]
                 }
             ]
-        ]
+        ],
+        times = 4
     )
-    fp.register(["gh", "release", "verify", "2.0.0", "--repo", REPOSITORY])
-    answered(fp, "milestones/12", held={"node_id": "MI_kwDOUafegc4BP0pM"})
-    fp.register([*API, "graphql", "-f", fp.any()], stdout="{}")
-    answered(fp, f"pulls?state=open&head=nucapstone:{BRANCH}&base=main", held=[])
+    fp.register(
+        ["gh", "release", "verify", "2.0.0", "--repo", REPOSITORY],
+        occurrences = 4
+    )
+    answered(fp, "milestones/12", held={"node_id": "MI_kwDOUafegc4BP0pM"}, times=4)
+    fp.register([*API, "graphql", "-f", fp.any()], occurrences=4, stdout="{}")
+    answered(
+        fp,
+        f"pulls?state=open&head=nucapstone:{BRANCH}&base=main",
+        held  = [],
+        times = 4
+    )
+
+    def create_pull_request(process: FakePopen):
+        refusal = tmp_path / "refuse-pull-request"
+        if refusal.exists():
+            refusal.rename(refusal.with_suffix(".junk"))
+            process.returncode = 1
+
     fp.register(
         ["gh", "pr", "create", fp.any()],
-        stdout = f"https://github.com/{REPOSITORY}/pull/740"
+        callback    = create_pull_request,
+        occurrences = 4,
+        stdout      = f"https://github.com/{REPOSITORY}/pull/740"
     )
     answered(
         fp,
@@ -218,7 +262,8 @@ def published(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Path
         "PATCH",
         "--input",
         "-",
-        held = {}
+        held  = {},
+        times = 4
     )
 
     return checkout
@@ -247,18 +292,8 @@ def test_the_steps_after_publishing_reach_done(
     main  = shell.git("rev-parse", "HEAD", cwd=published)
     if linked:
         shell.git("push", "--quiet", "origin", f"main:{BRANCH}", cwd=published)
-    layout, snapshot = make_snapshot(tmp_path)
 
-    result = ReleaseWorkflow(
-        cache_root   = tmp_path / "cache",
-        checkout     = published,
-        hub          = GitHubHub(repository=REPOSITORY),
-        journal_path = tmp_path / "journal.json",
-        layout       = layout,
-        options      = ReleaseOptions(approve_notes=True),
-        packs_dir    = tmp_path / "packs",
-        snapshot     = snapshot
-    ).run()
+    result = release(published, tmp_path)()
 
     assert (result.exit_code, result.stage) == (ExitCode.OK, Stage.DONE), (
         result.messages
@@ -297,6 +332,21 @@ def test_the_steps_after_publishing_reach_done(
     assert body.endswith("- Closes #731\n")
 
 
+def test_a_machine_with_no_git_is_told_to_install_it(
+    monkeypatch : MonkeyPatch,
+    published   : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts the error a real missing `git` raises ends the run naming it.
+    """
+    monkeypatch.setenv("PATH", str(tmp_path / "bare"))
+
+    result = release(published, tmp_path)()
+
+    assert result.messages[-2] == "`git` is not installed or not on `PATH`."
+
+
 def test_the_rehearsal_refuses_a_branch_named_outside_the_form(published: Path):
     """
     Asserts the clone refuses the branch name the bump once took, so the
@@ -304,3 +354,118 @@ def test_the_rehearsal_refuses_a_branch_named_outside_the_form(published: Path):
     """
     with raises(CalledProcessError):
         DefaultShell().git("branch", "release/bump-2.1.0", cwd=published)
+
+
+def assert_bumped(origin: Path, published: Path):
+    """
+    Asserts `origin`'s bump branch declares `2.1.0` and records `2.0.0`, its
+    `main` still where `published` holds it.
+    """
+    shell = DefaultShell()
+    assert shell.git("rev-parse", "main", cwd=origin) == shell.git(
+        "rev-parse",
+        "main",
+        cwd = published
+    )
+    assert 'version = "2.1.0"' in shell.git(
+        "show",
+        f"{BRANCH}:pyproject.toml",
+        cwd = origin
+    )
+    assert [
+        entry["tag"]
+        for entry in loads(
+            shell.git("show", f"{BRANCH}:{RELEASES_JSON}", cwd=origin)
+        )
+    ] == ["2.0.0", "1.5.0"]
+
+
+@mark.parametrize(
+    ("bumped", "held", "pushed"),
+    [
+        param(True, False, True, id="pushed-bump-without-the-release"),
+        param(False, False, True, id="pushed-other-commits"),
+        param(False, True, False, id="branch-held-by-another-worktree"),
+        param(False, False, False, id="unpushed-local-branch")
+    ]
+)
+def test_a_branch_made_by_hand_leaves_the_release_able_to_finish(
+    bumped    : bool,
+    held      : bool,
+    published : Path,
+    pushed    : bool,
+    tmp_path  : Path
+):
+    """
+    Asserts a bump branch a person made before the release still ends in one
+    recording the release, their commits kept on `origin` and locally.
+    """
+    shell, worktree = DefaultShell(), tmp_path / "held"
+    shell.git(
+        "worktree",
+        "add",
+        "--quiet",
+        "-b",
+        BRANCH,
+        str(worktree),
+        cwd = published
+    )
+    if bumped:
+        shell.run(
+            ["uv", "version", "2.1.0", "--no-locked", "--no-sync"],
+            check = True,
+            cwd   = worktree
+        )
+    else:
+        (worktree / "NOTES.md").write_text("by hand\n", encoding="utf-8")
+    shell.git("add", "--all", cwd=worktree)
+    shell.git("commit", "--quiet", "--message", "chore: by hand", cwd=worktree)
+    by_hand = shell.git("rev-parse", "HEAD", cwd=worktree)
+    if pushed:
+        shell.git("push", "--quiet", "origin", BRANCH, cwd=worktree)
+    if not held:
+        shell.git("worktree", "remove", str(worktree), cwd=published)
+
+    result = release(published, tmp_path)()
+
+    assert (result.exit_code, result.stage) == (ExitCode.OK, Stage.DONE), (
+        result.messages
+    )
+    origin = tmp_path / "origin.git"
+    assert_bumped(origin, published)
+    assert shell.git("rev-parse", BRANCH, cwd=published) == by_hand
+    if pushed:
+        shell.git("merge-base", "--is-ancestor", by_hand, BRANCH, cwd=origin)
+
+
+@mark.parametrize("refused", ["push", "pull-request"])
+def test_a_step_that_fails_after_publishing_finishes_on_a_rerun(
+    published : Path,
+    refused   : str,
+    tmp_path  : Path
+):
+    """
+    Asserts a run whose push or pull request is refused stops short of done,
+    and the next run over its journal finishes the bump.
+    """
+    origin = tmp_path / "origin.git"
+    hook   = origin / "hooks" / "pre-receive"
+    if refused == "push":
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+    else:
+        (tmp_path / "refuse-pull-request").touch()
+
+    first = release(published, tmp_path)()
+    if refused == "push":
+        hook.rename(hook.with_suffix(".junk"))
+    second = release(published, tmp_path)()
+
+    assert (first.exit_code, first.messages[-1]) == (
+        ExitCode.ERROR,
+        "Rerun to resume."
+    )
+    assert (second.exit_code, second.stage) == (ExitCode.OK, Stage.DONE), (
+        second.messages
+    )
+    assert_bumped(origin, published)

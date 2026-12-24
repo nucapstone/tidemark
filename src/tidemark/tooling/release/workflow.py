@@ -445,12 +445,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                         verified_attestation = False
                     )
                     state.write(state_path)
-                    messages.extend(
-                        (
-                            f"Sigstore attestation verification failed for {version}",
-                            described(error)
-                        )
-                    )
+                    messages.extend(_unattested(error, version))
                     return ReleaseResult(
                         exit_code = ExitCode.ERROR,
                         messages  = tuple(messages),
@@ -906,12 +901,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         try:
             self.hub.verify_release_attestation(version)
         except CalledProcessError as error:
-            messages.extend(
-                (
-                    f"Sigstore attestation verification failed for {version}",
-                    described(error)
-                )
-            )
+            messages.extend(_unattested(error, version))
             return ReleaseResult(
                 exit_code = ExitCode.ERROR,
                 messages  = tuple(messages),
@@ -1065,8 +1055,9 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
     def run(self) -> ReleaseResult:
         """
         Executes or resumes the release state machine from `INIT` to `DONE`,
-        ending with `ExitCode.ERROR` where a command no stage answers fails,
-        or where rollover finds no open version bump issue.
+        ending with `ExitCode.ERROR` where a command no stage answers fails
+        or is not installed, or where rollover finds no open version bump
+        issue.
 
         Returns:
             The result of the run.
@@ -1074,12 +1065,42 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         messages: list[str] = []
         try:
             return self._advance(messages)
-        except (CalledProcessError, UnnamedBump) as error:
-            return ReleaseResult(
-                exit_code = ExitCode.ERROR,
-                messages  = (*messages, described(error), "Rerun to resume."),
-                stage     = None
+        except CalledProcessError as error:
+            failure = (described(error), "Rerun to resume.")
+        except UnnamedBump as error:
+            failure = (
+                str(error),
+                "Reopen or file that issue, leaving one open under the title, "
+                "then rerun to resume."
             )
+        except FileNotFoundError as error:
+            if error.filename not in ("gh", "git", "uv"):
+                raise
+            failure = (
+                f"`{error.filename}` is not installed or not on `PATH`.",
+                "Install it (`mise install` provides `gh` and `uv`), then rerun "
+                "through `mise release` to resume."
+            )
+        return ReleaseResult(
+            exit_code = ExitCode.ERROR,
+            messages  = (*messages, *failure),
+            stage     = None
+        )
+
+
+def _unattested(error: CalledProcessError, version: str) -> tuple[str, str, str]:
+    """
+    Words the failed attestation check of the published release `version`.
+
+    Returns:
+        The failure, the command's own account, and what a rerun does.
+    """
+    return (
+        f"Sigstore attestation verification failed for {version}",
+        described(error),
+        f"{version} is published. Rerun to verify it again and finish the "
+        "rollover."
+    )
 
 
 def _live_packed_records() -> Mapping[Tar, Packed]:
