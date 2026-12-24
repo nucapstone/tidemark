@@ -121,7 +121,9 @@ function median(sc: Scene, under: Element, over: Element) {
       for (const part of [halo, line]) {
         put(part, 'd', `M${fx(x)} ${CHART.top}V${CHART.bottom}`)
         trimmed(part, run(now, SAID.three - 0.25, 0.8, glide))
-        show(part, run(now, SAID.three - 0.25, 0.15, glide))
+        const inked = run(now, SAID.three - 0.25, 0.15, glide)
+        show(part, inked)
+        put(part, 'display', inked > 0 ? 'inline' : 'none')
       }
       put(line, 'stroke-width', fx(through(now, SAID.steady, 0.8, [4, 7, 4], quadInOut)))
       lift(label, now, SAID.three - 0.1, -12)

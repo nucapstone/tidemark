@@ -4,7 +4,7 @@
  */
 import type { Scene, Slide } from '../../beats/scene.ts'
 import { BOARD_HEAD, BOX } from '../../stage/schemas.ts'
-import { coast } from './closing-coast.ts'
+import { coast, ready } from './closing-coast.ts'
 import { LEAD, RECORDING, SAID, taken } from './closing-said.ts'
 import { site } from './closing-site.ts'
 import { lift, quadOut, sprung } from './eased.ts'
@@ -75,7 +75,7 @@ function mark(sc: Scene, parent: Element, i: number) {
         const p = run(now, SAID.datum - 0.2 + (i - FIRST) * 0.08, 0.7)
         grown(dash, p, 1.4, cx)
         const turn = `rotate(${move.fx(30 * (p - 1))} ${cx} ${Y})`
-        spin.setAttribute('transform', turn)
+        move.put(spin, 'transform', turn)
       }
     }
   }
@@ -135,6 +135,7 @@ function thanks(sc: Scene) {
 }
 
 export const CLOSING: Slide = {
+  ahead: ready,
   beats: ['Eight of seventeen', 'The site', 'Thank you'],
   cls: 'tk-closing',
   name: 'Closing',

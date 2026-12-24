@@ -10,7 +10,7 @@ import { opacityOf } from '../../stage/svg.ts'
 import { matrixOf } from '../../transition/geometry.ts'
 import { away, type Reading } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
-import { fx } from '../slides/motion.ts'
+import { fx, put } from '../slides/motion.ts'
 import { REGIONS, TARGETS, view } from '../slides/targets-data.ts'
 import * as frame from './frame.ts'
 
@@ -127,19 +127,22 @@ export function rain({ from, layer, outgoing }: Reading): Moment {
     const note = NOTES[Math.ceil(((i + 1) * NOTES.length) / vapor.length) - 1]!
     const off = note - 600 * 0.897
     const ball = node('circle', { fill: fill }, layer)
+    const [swayed, risen] = [16 * drift(k + 400) - 8, 150 + 120 * drift(k + 1200)]
+    let placed = -1
+    let lit = ''
     return (ms: number): void => {
       const f = clamp((ms - off) / 600)
       const lift = f * f * (3 - 2 * f)
       const early = lerp(0, 0.75, 1 - (1 - clamp((ms - 121) / 300)) ** 3)
       const bright = early + (1 - early) * clamp((ms - (note - 120)) / 120)
+      const light = opacityOf(ms <= note ? bright : 1 - frame.move(ms, note, note + 160))
       away(el)
-      frame.dot(
-        ball,
-        x + (16 * drift(k + 400) - 8) * lift,
-        y - (150 + 120 * drift(k + 1200)) * lift,
-        (w / 2) * (1 - 0.65 * lift)
-      )
-      ball.style.opacity = opacityOf(ms <= note ? bright : 1 - frame.move(ms, note, note + 160))
+      // A dot at rest or already gone keeps what it has, so its frame draws nothing again.
+      if (lift !== placed) {
+        placed = lift
+        frame.dot(ball, x + swayed * lift, y - risen * lift, (w / 2) * (1 - 0.65 * lift))
+      }
+      if (light !== lit) ball.style.opacity = lit = light
     }
   })
   return (ms, next) => {
@@ -225,7 +228,7 @@ export function stream({ from, layer, outgoing, to }: Reading): Moment {
     for (const { again, mark, note, x, y } of sites) {
       const second = again === undefined ? 0 : swell(ms, RUN[again]!, 160)
       const size = grown((ms - RUN[note]!) / 300 + 2 / 3) * (1 + 0.25 * second) * (1 + 0.12 * swell(ms, 2065, 240))
-      mark.setAttribute('transform', `translate(${fx(x)} ${fx(y)}) scale(${size.toFixed(3)})`)
+      put(mark, 'transform', `translate(${fx(x)} ${fx(y)}) scale(${size.toFixed(3)})`)
       mark.style.opacity = opacityOf(1 - frame.move(ms, 2210, 2400))
     }
   }

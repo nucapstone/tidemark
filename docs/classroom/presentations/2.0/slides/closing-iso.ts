@@ -144,14 +144,19 @@ export function contours(shore: string, lattice: Lattice): (level: number) => st
     for (let row = 0; row < rows - 1; row++) {
       for (let col = 0; col < cols - 1; col++) {
         const a = row * cols + col
-        const corners = [a, a + 1, a + cols + 1, a + cols]
-        const inside = corners.map(node => far[node]! < level)
-        if (inside.every(Boolean) || !inside.some(Boolean)) continue
+        // One bit per corner inside, clockwise from the top left.
+        const cell =
+          +(far[a]! < level) |
+          (+(far[a + 1]! < level) << 1) |
+          (+(far[a + cols + 1]! < level) << 2) |
+          (+(far[a + cols]! < level) << 3)
+        if (cell === 0 || cell === 15) continue
+        const inside = (side: number): number => (cell >> (side & 3)) & 1
         const sides = [2 * a, 2 * (a + 1) + 1, 2 * (a + cols), 2 * a + 1]
         for (let side = 0; side < 4; side++) {
-          if (!inside[side] || inside[(side + 1) % 4]) continue
+          if (!inside(side) || inside(side + 1)) continue
           let to = (side + 1) % 4
-          while (inside[to] || !inside[(to + 1) % 4]) to = (to + 1) % 4
+          while (inside(to) || !inside(to + 1)) to = (to + 1) % 4
           next.set(sides[side]!, sides[to]!)
         }
       }

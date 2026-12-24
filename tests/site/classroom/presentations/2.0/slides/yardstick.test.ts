@@ -168,6 +168,16 @@ describe('slide 8 drawn at the recording’s seconds', () => {
     expect(lines.map(line => Number(line.getAttribute('opacity')) > 0)).toStrictEqual(drawn)
   })
 
+  test.for([
+    { at: 0, drawn: 'none' },
+    { at: SAID.anchors, drawn: 'inline' }
+  ])('takes the coast’s display as $drawn at second $at, under no mask', ({ at, drawn }) => {
+    staging()
+    const coast = seeked(at).svg.querySelector('.tk-ys-coast')!
+
+    expect([coast.getAttribute('display'), coast.getAttribute('mask')]).toStrictEqual([drawn, null])
+  })
+
   test('draws the first coast name’s fade-in at two decimals of opacity', () => {
     staging()
     const name = seeked(SAID.anchors + 0.23).svg.querySelector('.tk-ys-place')!

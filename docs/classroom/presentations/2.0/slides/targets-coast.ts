@@ -134,9 +134,10 @@ function shore(sc: Scene) {
   const soft = still
     ? `<image href="${still}" x="${x}" y="${y}" width="${width}" height="${height}" preserveAspectRatio="none"/>`
     : `<path d="${CLEAR.map(([left, top, wide, tall]) => `M${left} ${top}h${wide}v${tall}h${-wide}Z`).join('')}" fill="#fff" filter="url(#${id}b)"/>`
-  group.insertAdjacentHTML(
-    'afterbegin',
-    `<defs><filter id="${id}b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${SOFT}"/></filter><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">${soft}</mask>${fit.defined(names, { height: PLATE[3], top: 0 })}</defs>`
+  // The mask and clip sit in the slide's definitions, outside the group that leaves the display while clear.
+  sc.defs.insertAdjacentHTML(
+    'beforeend',
+    `<filter id="${id}b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${SOFT}"/></filter><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">${soft}</mask>${fit.defined(names, { height: PLATE[3], top: 0 })}`
   )
   const place = sc.g({ transform: `translate(${dx.toFixed(2)} ${dy.toFixed(2)}) scale(${scale.toFixed(4)})` }, group)
   const kept = sc.g({ 'clip-path': `url(#${names.clip})` }, place)
@@ -191,7 +192,10 @@ export function coast(sc: Scene) {
   return {
     sites: new Map(sites.map(site => [site.target, [site.x, site.y] as const])),
     paint(now: number): void {
-      show(coastline.group, run(now, SAID.seventeen - 0.2, 0.9))
+      const drawn = run(now, SAID.seventeen - 0.2, 0.9)
+      show(coastline.group, drawn)
+      // WebKit draws a group's mask and clip even where the group is clear.
+      put(coastline.group, 'display', drawn > 0 ? 'inline' : 'none')
       show(leads, run(now, SAID.seventeen + 0.5, 0.4, glide))
       alpha(names, run(now, SAID.seventeen + 1.6, 0.6, glide) * (1 - run(now, SAID.four - 0.4, 0.3, glide)))
       for (const pip of pips) {

@@ -118,7 +118,7 @@ function replay(sc: Scene) {
   return (now: number): void => {
     move.alpha(group, run(now, SAID.release, 0.28))
     const count = Math.round(letters.length * run(now, SAID.replay, typed, EASE.line))
-    cursor.setAttribute('x', move.fx(x + count * glyph))
+    move.put(cursor, 'x', move.fx(x + count * glyph))
     const phase = ((now - blink) / 1.06) % 1
     const on = now < blink ? 1 : move.keyed([1, 1, 0, 0], phase)
     move.alpha(cursor, now >= SAID.release + 0.2 && now < end ? on : 0)
@@ -199,7 +199,7 @@ export function site(sc: Scene) {
   const command = replay(sc)
   const pass = crossing(sc)
   return (now: number): void => {
-    edge.setAttribute('width', move.fx(clamp(pass(now) - LEFT + 2, 0, WIDTH + 4)))
+    move.put(edge, 'width', move.fx(clamp(pass(now) - LEFT + 2, 0, WIDTH + 4)))
     code(now)
     command(now)
     lift(address, now, SAID.site, 18, 0.24, 0.9)

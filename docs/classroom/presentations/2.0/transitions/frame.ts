@@ -8,7 +8,7 @@ import { across, down } from '../../stage/svg.ts'
 import { boxOf } from '../../transition/geometry.ts'
 import { take, type Reading } from '../../transition/take.ts'
 import type { Moment, Take } from '../../transition/transition.ts'
-import { fx } from '../slides/motion.ts'
+import { fx, put } from '../slides/motion.ts'
 import { TURNS } from './turns.ts'
 
 export type { Moment } from '../../transition/transition.ts'
@@ -71,9 +71,9 @@ export function bounds(part: Element, layer: Element) {
  * A dot on the veil, placed from scratch at each frame.
  */
 export function dot(mark: SVGCircleElement, x: number, y: number, r: number): void {
-  mark.setAttribute('cx', fx(x))
-  mark.setAttribute('cy', fx(y))
-  mark.setAttribute('r', r.toFixed(2))
+  put(mark, 'cx', fx(x))
+  put(mark, 'cy', fx(y))
+  put(mark, 'r', r.toFixed(2))
 }
 
 /**

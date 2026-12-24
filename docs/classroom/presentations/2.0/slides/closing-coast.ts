@@ -4,11 +4,16 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import { monoWidth } from '../../stage/type.ts'
-import { chart, mainland } from './closing-shore.ts'
+import { chart, readyShore } from './closing-shore.ts'
 import { quadInOut } from './eased.ts'
-import { alpha } from './motion.ts'
+import { alpha, put } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
+// How far each tinted band reaches either side of the shore, and its opacity.
+const BANDS = [
+  [35, 0.035],
+  [14, 0.05]
+] as const
 const DEPTHS = [
   [44, 0.3],
   [96, 0.25],
@@ -27,9 +32,25 @@ const EDGE = [
   [-13, 1]
 ] as const
 const INK = 'var(--tk-toronto)'
+// Every level a contour is drawn at.
+const LEVELS = [...BANDS.flatMap(([reach]) => [reach, -reach]), ...DEPTHS.map(([width]) => offset(width))]
 const SWELL = 0.9 + (DEPTHS.length - 1) * 1.1 + 2.52
 // The bare shore line the move from slide 12 ends on.
 export const TRACE = { opacity: 0.6, width: 1.5 } as const
+
+/**
+ * The level of the contour under a depth line `width` across.
+ */
+function offset(width: number): number {
+  return width / 2 + 0.75
+}
+
+/**
+ * Surveys the shore ahead of the slide that draws it.
+ */
+export function ready(): void {
+  readyShore(LEVELS)
+}
 
 /**
  * The chart fades under the heading and tally labels. The labels move
@@ -86,11 +107,11 @@ function contour(sc: Scene, parent: Element, d: string, opacity: number) {
  * own clock, which runs on through the pause the voice cuts.
  */
 export function coast(sc: Scene, parent: SVGGElement, labels: readonly SVGTextElement[]) {
-  const { d, offshore, shore } = chart(sc)
+  const { lines: offshore, shore, trace: mainland } = chart(sc, LEVELS)
   const trace = sc.el('polyline', {
     'data-mark': 'trace',
     fill: 'none',
-    points: mainland(d).join(' '),
+    points: mainland.join(' '),
     stroke: INK,
     'stroke-linecap': 'round',
     'stroke-linejoin': 'round',
@@ -99,14 +120,11 @@ export function coast(sc: Scene, parent: SVGGElement, labels: readonly SVGTextEl
   })
   parent.after(trace)
   sc.el('use', { fill: 'none', href: shore, stroke: INK, 'stroke-opacity': 0.3, 'stroke-width': 1.2 }, parent)
-  for (const [reach, opacity] of [
-    [35, 0.035],
-    [14, 0.05]
-  ] as const) {
-    const band = offshore(reach) + offshore(-reach)
+  for (const [reach, opacity] of BANDS) {
+    const band = offshore.get(reach)! + offshore.get(-reach)!
     sc.el('path', { d: band, fill: INK, 'fill-opacity': opacity, 'fill-rule': 'evenodd' }, parent)
   }
-  const lines = DEPTHS.map(([width, opacity]) => contour(sc, parent, offshore(width / 2 + 0.75), opacity))
+  const lines = DEPTHS.map(([width, opacity]) => contour(sc, parent, offshore.get(offset(width))!, opacity))
   cleared(sc, parent, labels)
   return (now: number): void => {
     const come = run(now, 0.15, 1.8, quadInOut)
@@ -116,7 +134,7 @@ export function coast(sc: Scene, parent: SVGGElement, labels: readonly SVGTextEl
     lines.forEach((line, i) => {
       const lift =
         now < SWELL ? run(now, 0.9 + i * 1.1, 2.4, EASE.inOut) : 1 + 1.1 * Math.exp(-((i - crest) ** 2) / 0.8)
-      line.setAttribute('opacity', (lift / 2.1).toFixed(3))
+      put(line, 'opacity', (lift / 2.1).toFixed(3))
     })
   }
 }

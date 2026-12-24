@@ -8,7 +8,7 @@ import { BOX, H, W } from '../../stage/schemas.ts'
 import * as svg from '../../stage/svg.ts'
 import { away, type Reading } from '../../transition/take.ts'
 import { TRACE } from '../slides/closing-coast.ts'
-import { alongPath, mainland } from '../slides/closing-shore.ts'
+import { readOff } from '../slides/closing-shore.ts'
 import { fx } from '../slides/motion.ts'
 import * as network from '../slides/next-data.ts'
 import * as frame from './frame.ts'
@@ -117,10 +117,11 @@ function beading(ink: string, layer: Element, rail: Rail, rings: Element[]): (ms
     const shrink = frame.move(ms, SWING, SWING + 700)
     for (const { ball, offset, start } of beads) {
       const bead = beadAt(ms, offset, rail, start)
+      ball.style.display = bead.gone ? 'none' : ''
+      if (bead.gone) continue
       frame.dot(ball, bead.x, bead.y, lerp(20, 3, shrink))
       ball.style.fill = shrink > 0.5 ? ink : frame.PAPER
       ball.style.strokeWidth = `${fx(lerp(2, 0, shrink))}px`
-      ball.style.display = bead.gone ? 'none' : ''
     }
   }
 }
@@ -163,14 +164,19 @@ function tracing(
   )
   const trace = node('polyline', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, layer)
   const vertices = svg.pointed(trace, points.length)
+  let landed = false
   return ms => {
     const { cos, h, sin, x, y } = rail(ms)
     const bend = frame.move(ms, STRETCH, bent)
-    points.forEach(([px, py], i) => {
-      const u = h * ((2 * i) / (points.length - 1) - 1)
-      vertices[i]!.x = lerp(x + cos * u, px, bend)
-      vertices[i]!.y = lerp(y + sin * u, py, bend)
-    })
+    /* Once on the shore the points stand, whatever the rail does. */
+    if (!landed || bend < 1) {
+      points.forEach(([px, py], i) => {
+        const u = h * ((2 * i) / (points.length - 1) - 1)
+        vertices[i]!.x = lerp(x + cos * u, px, bend)
+        vertices[i]!.y = lerp(y + sin * u, py, bend)
+      })
+    }
+    landed = bend >= 1
     const k = frame.move(ms, 1200, CHORD)
     trace.style.stroke = `color-mix(in srgb, ${ink} ${fx(k * 100)}%, ${pen})`
     trace.style.strokeWidth = `${fx(lerp(2.5, TRACE.width, k))}px`
@@ -199,8 +205,8 @@ function turning(ms: number, next: HTMLElement, last: HTMLElement): void {
 export function coast({ from, layer, to }: Reading): frame.Moment {
   const { RAIL, ROW } = network
   const path = to.querySelector<SVGPathElement>('defs path[id*="shore"]')!
-  const points = mainland(path.getAttribute('d')!)
-  const end = crossing(direction(alongPath(path.getAttribute('d')!, 1600)))
+  const { course, trace: points } = readOff(path.getAttribute('d')!)
+  const end = crossing(direction(course))
   const ink = getComputedStyle(to.querySelector(`use[href="#${path.id}"]`)!).stroke
   const line = from.querySelector(`path[d^="M${ROW.rail} ${RAIL}H"]`)!
   const rings = [...from.querySelectorAll(`circle[cy="${RAIL}"]`)]
