@@ -20,14 +20,16 @@ from tomllib           import TOMLDecodeError, loads as parse_toml
 from typing            import ClassVar, Self
 from yaml              import safe_load
 
-from tidemark.site.docs.outputs         import Document
-from tidemark.sources.storage.oci       import SnapshotManifest
-from tidemark.sources.storage.releases  import Milestone, Release
-from tidemark.sources.storage.store     import Store
-from tidemark.tooling.release.hub       import DraftAsset, MilestoneItem, ReleaseHub, ReleaseShell
-from tidemark.tooling.release.preflight import Condition, Standing, bump_issue
-from tidemark.tooling.release.state     import AssetEntry, RolloverState
-from tidemark.tooling.repo.drafts       import Body
+from tidemark.site.docs.outputs        import Document
+from tidemark.sources.storage.oci      import SnapshotManifest
+from tidemark.sources.storage.releases import Milestone, Release
+from tidemark.sources.storage.store    import Store
+from tidemark.tooling.release.hub      import DraftAsset, MilestoneItem, ReleaseHub, ReleaseShell
+from tidemark.tooling.release.preflight import (
+    Condition, Standing, UnnamedBump, bump_issue
+)
+from tidemark.tooling.release.state import AssetEntry, RolloverState
+from tidemark.tooling.repo.drafts   import Body
 
 RELEASES_JSON = Path("docs/.vitepress/lib/rendered/releases.json")
 """
@@ -366,12 +368,15 @@ def _numbering_issue(
     open_items : Sequence[MilestoneItem],
     released   : str,
     successor  : str,
-    target     : str
+    target     : str,
+    *,
+    bumped     : bool
 ) -> tuple[int, str]:
     """
     Finds the issue titled to bump the package to `target`, among
     `open_items` or closed in `milestone`, and files it in `successor` where
-    there is none.
+    there is none, its body asking for the record of `released` alone where
+    `main` is already `bumped`.
 
     Returns:
         The issue's number and title.
@@ -384,13 +389,15 @@ def _numbering_issue(
         return found.number, found.title
 
     title = f"Bump the package to `{target}` so each merge refreshes the release draft"
+    owed  = (
+        f"`main` already declares `{target}`, so record `{released}`"
+        if bumped
+        else f"Publishing `{released}` leaves `[project].version` at the version "
+        f"it shipped, so move it to `{target}` and record `{released}`"
+    )
     return (
         hub.create_issue(
-            body = (
-                f"Publishing `{released}` leaves `[project].version` at the version "
-                f"it shipped, so move it to `{target}` and record `{released}` in "
-                f"`{RELEASES_JSON}` for the site."
-            ),
+            body      = f"{owed} in `{RELEASES_JSON}` for the site.",
             labels    = ("⛵ tooling",),
             milestone = successor,
             title     = title
@@ -413,7 +420,9 @@ def _push_bump(
     Puts the bump on `origin`'s `branch`, keeping one already there that
     declares `target` and records `tag`. Otherwise commits on a detached
     head, on top of any commits `branch` holds that `main` lacks, so the
-    push is a fast-forward and no local branch is read or moved.
+    push is a fast-forward and no local branch is read or moved. Where that
+    head already declares `target`, the commit is titled for the record of
+    `tag` alone.
 
     Returns:
         The commit at the head of `branch`.
@@ -461,7 +470,11 @@ def _push_bump(
             "commit",
             "--quiet",
             "--message",
-            f"chore(build): bump version to {target} after {tag}",
+            (
+                f"chore(build): record {tag} in releases.json"
+                if _declared_version(checkout, base, shell) == target
+                else f"chore(build): bump version to {target} after {tag}"
+            ),
             cwd = checkout
         )
     shell.git(
@@ -558,15 +571,17 @@ def rollover_milestones(
     3. Batches open issue & PR moves via GraphQL, skipping already-moved items.
     4. Finds or files the issue that numbers the release, then puts the next
        version and the release's `releases.json` entry on `<N>/version-bump`
-       with a pull request closing that issue, reusing what `origin/main`, a
-       pushed branch, or an open pull request already holds.
+       with a pull request closing that issue, reusing an `origin/main` that
+       declares that version and records the release, a pushed branch, or an
+       open pull request.
     5. Closes the released milestone with `closing_text`, last, so that a
        retry after any earlier failure still reads it as the earliest open
        milestone.
 
     Raises:
-        UnnamedBump: Where `main` still needs a change and several issues
-                     are titled to bump the package.
+        UnnamedBump: Where `origin/main` lacks the next version or the
+                     release's record and several issues are titled to bump
+                     the package.
     """
     def _save(progress: RolloverState) -> RolloverState:
 
@@ -639,14 +654,24 @@ def rollover_milestones(
                 )
             )
         else:
-            number, title = _numbering_issue(
-                hub        = hub,
-                milestone  = next_number,
-                open_items = open_items,
-                released   = released.version,
-                successor  = successor,
-                target     = target
-            )
+            try:
+                number, title = _numbering_issue(
+                    bumped     = bumped,
+                    hub        = hub,
+                    milestone  = next_number,
+                    open_items = open_items,
+                    released   = released.version,
+                    successor  = successor,
+                    target     = target
+                )
+            except UnnamedBump as error:
+                if not bumped:
+                    raise
+                raise UnnamedBump(
+                    f"{error}. `main` already declares `{target}`, but its "
+                    f"`{RELEASES_JSON}` lacks `{released.version}`, which a pull "
+                    "request closing that issue records"
+                ) from error
             branch     = f"{number}/version-bump"
             commit_sha = _push_bump(
                 branch      = branch,

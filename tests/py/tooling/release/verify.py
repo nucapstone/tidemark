@@ -12,7 +12,8 @@ from contextlib           import nullcontext
 from datetime             import UTC, datetime
 from io                import StringIO
 from json              import loads
-from os                import getpid
+from multiprocessing   import popen_fork
+from os                import WNOHANG, getpid
 from pathlib           import Path
 from polars            import DataFrame, col, concat, lit
 from pytest            import CaptureFixture, MonkeyPatch, mark, param, raises
@@ -256,14 +257,30 @@ def test_prove_apart_refuses_tables_changed_while_its_commands_run(
         prove_apart(tmp_path, shell=PublishingShell())
 
 
+@mark.parametrize(
+    "late", [param(False, id="as-timed"), param(True, id="reaped-late")]
+)
 def test_prove_apart_reports_the_signal_that_ended_its_worker(
+    late        : bool,
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
 ):
     """
-    Asserts a worker ending without a result raises with its exit code, and
-    that no command runs after it.
+    Asserts a worker ending without a result raises with its exit code,
+    one not yet reaped as the pool writes its error included, and that no
+    command runs after it.
     """
+    if late:
+        polled = popen_fork.Popen.poll
+
+        def unreaped(popen: popen_fork.Popen, flag: int = WNOHANG) -> int | None:
+            """
+            Reaps the child only on a blocking wait.
+            """
+            return popen.returncode if flag == WNOHANG else polled(popen, flag)
+
+        monkeypatch.setattr(popen_fork.Popen, "poll", unreaped)
+
     monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
     monkeypatch.setattr(verify, "prove_in_process", killed)
     shell = ReplayShell()
@@ -461,6 +478,7 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
     assert any("compare input drifted" in line for line in stopped_checks[0].lines)
 
 
+@mark.usefixtures("data")
 def test_prove_starts_no_command_from_the_process_that_ran_the_proof(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path

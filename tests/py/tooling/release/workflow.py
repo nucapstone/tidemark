@@ -2533,31 +2533,36 @@ def test_workflow_interactive_prompts_drift_and_failure_branches(tmp_path: Path)
 
 
 @mark.parametrize(
-    ("tag", "found"),
+    ("tag", "main", "found"),
     [
-        param("9" * 40, f"on {'9' * 40}", id="another-commit"),
-        param("", "missing from origin", id="no-tag")
+        param("9" * 40, HEAD, f"on {'9' * 40}", id="another-commit"),
+        param("", HEAD, "missing from origin", id="no-tag"),
+        param(HEAD, "d" * 40, f"on {HEAD}", id="state-gone-and-main-moved")
     ]
 )
-def test_a_published_tag_off_the_checked_commit_stops_the_rollover(
+def test_a_published_tag_off_the_pinned_commit_stops_the_rollover(
     found    : str,
+    main     : str,
     tag      : str,
     tmp_path : Path
 ):
     """
-    Asserts a published release whose tag does not name the checked commit
-    closes no milestone and opens no pull request.
+    Asserts a published release whose tag does not name the commit the run
+    is pinned to closes no milestone, opens no pull request, and names the
+    checkout to rerun from and the bump still owed.
     """
     release               = Rehearsal(tmp_path)
     release.hub.published = True
+    release.shell.main    = main
     release.shell.tag     = tag
 
     result = release.run(options=ReleaseOptions(approve_notes=True))
 
     assert (result.exit_code, result.stage) == (ExitCode.BLOCKED, Stage.PUBLISH)
     assert result.messages[-2:] == (
-        f"2.0.0 is published and its tag is {found}, while this release was "
-        f"checked at {HEAD}. Nothing was rolled over.",
+        f"2.0.0 is published and its tag is {found}, while this run is pinned to "
+        f"{main}. Nothing was rolled over. Rerun from the checkout that published "
+        "2.0.0, whose .cache/release/2.0.0/state.json pins the commit it published.",
         "2.0.0 is published, and its version bump is still owed. Run "
         "`mise release` to finish it."
     )

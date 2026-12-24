@@ -420,6 +420,48 @@ def release(
     ).run
 
 
+def test_a_bump_put_on_main_by_hand_still_records_the_release(
+    fp        : FakeProcess,
+    published : Path,
+    tmp_path  : Path
+):
+    """
+    Asserts a rerun finding `main` moved to `2.1.0` by hand, its
+    `releases.json` without `2.0.0`, records the release on the bump branch
+    in a commit and pull request that claim no second bump.
+    """
+    shell  = DefaultShell()
+    origin = tmp_path / "origin.git"
+    hook   = origin / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+    release(published, tmp_path)()
+    hook.rename(hook.with_suffix(".junk"))
+    shell.git("switch", "--quiet", "main", cwd=published)
+    shell.run(
+        ["uv", "version", "2.1.0", "--no-locked", "--no-sync"],
+        check = True,
+        cwd   = published
+    )
+    shell.git("commit", "--quiet", "--all", "--message", "by hand", cwd=published)
+    shell.git("push", "--quiet", "origin", "main", cwd=published)
+
+    result = release(published, tmp_path)()
+
+    assert (result.exit_code, result.stage) == (ExitCode.OK, Stage.DONE), (
+        result.messages
+    )
+    assert_bumped(origin, published)
+    assert shell.git("diff", "--name-only", "main", BRANCH, cwd=origin) == str(
+        RELEASES_JSON
+    )
+    assert shell.git("log", "--format=%s", f"main..{BRANCH}", cwd=origin) == (
+        "chore(build): record 2.0.0 in releases.json"
+    )
+    [creation] = [call for call in fp.calls if list(call[:3]) == ["gh", "pr", "create"]]
+    assert "pyproject.toml" not in creation[creation.index("--body") + 1]
+
+
 def test_a_dry_run_of_the_rehearsal_names_each_write_and_sends_none(
     fp        : FakeProcess,
     published : Path,

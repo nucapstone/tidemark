@@ -344,17 +344,26 @@ def prove_apart(
         generation = version(journal.parent.stat())
 
     with routed(context=get_context("spawn"), workers=1) as worker:
-        try:
-            checks, restaged_failed, drawn_keys = worker.submit(
-                prove_in_process,
-                checkout,
-                checked_keys = checked_keys
-            ).result()
-        except BrokenProcessPool as error:
-            cause = str(error.__cause__ or "").strip("\n'")
-            raise RuntimeError(
-                f"The proof's process ended without a result. {cause}"
-            ) from error
+        proof = worker.submit(
+            prove_in_process,
+            checkout,
+            checked_keys = checked_keys
+        )
+        # The pool's error omits the exit code of a worker not yet reaped
+        [process] = worker._processes.values()
+
+    try:
+        checks, restaged_failed, drawn_keys = proof.result()
+    except BrokenProcessPool as error:
+        raise RuntimeError(
+            "\n".join(
+                (
+                    "The proof's process ended without a result, with exit "
+                    f"code {process.exitcode}.",
+                    str(error.__cause__ or "").strip("\n'")
+                )
+            ).rstrip()
+        ) from error
 
     checks.extend(
         _command_check(("mise", "run", task, "--", "--check"), checkout, shell)

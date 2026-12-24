@@ -20,7 +20,8 @@ from tidemark.tooling.release.milestones import (
     Description, RELEASES_JSON, Tidings,
     next_milestone_title, rollover_milestones, update_releases_manifest
 )
-from tidemark.tooling.release.state      import RolloverState
+from tidemark.tooling.release.preflight import UnnamedBump
+from tidemark.tooling.release.state     import RolloverState
 
 pytestmark = mark.reads("pyproject.toml")
 bump       = MilestoneItem(
@@ -117,8 +118,9 @@ class RolloverHub(StubHub):
         open_items   : list[MilestoneItem] | None = None,
         open_prs     : dict[str, str] | None      = None
     ):
-        self._closed_items                = list(closed_items or [])
-        self.filed: list[tuple[str, str]] = []
+        self._closed_items                 = list(closed_items or [])
+        self.asked : list[str]             = []
+        self.filed : list[tuple[str, str]] = []
         self._milestones         = list(milestones or [])
         self._open_items         = [bump] if open_items is None else list(open_items)
         self._open_prs           = dict(open_prs or {})
@@ -139,6 +141,7 @@ class RolloverHub(StubHub):
         title     : str,
         labels    : Sequence[str] = ()
     ) -> int:
+        self.asked.append(body)
         self.filed.append((milestone, title))
         self._open_items.append(MilestoneItem(number=101, title=title))
         return 101
@@ -188,14 +191,36 @@ class RolloverHub(StubHub):
         return self._milestones
 
 
-def test_a_bumped_main_that_lacks_the_release_takes_its_entry(tmp_path: Path):
+@mark.parametrize(
+    ("closed", "listed", "asked"),
+    [
+        param([], [bump], [], id="open-bump-issue"),
+        param([bump], [], [], id="closed-by-a-hand-merge"),
+        param(
+            [],
+            [],
+            [
+                "`main` already declares `2.1.0`, so record `2.0.0` in "
+                f"`{RELEASES_JSON}` for the site."
+            ],
+            id = "no-bump-issue"
+        )
+    ]
+)
+def test_a_bumped_main_that_lacks_the_release_takes_its_entry(
+    asked    : list[str],
+    closed   : list[MilestoneItem],
+    listed   : list[MilestoneItem],
+    tmp_path : Path
+):
     """
     Asserts a `main` already declaring the next version is still proposed
     the published release's `releases.json` entry, under a body naming no
-    bump.
+    bump, through the bump issue open or closed by a hand merge, or one
+    filed for the record alone.
     """
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "2.1.0"\n')
-    hub = RolloverHub()
+    hub = RolloverHub(closed_items=closed, open_items=listed)
 
     rollover_milestones(
         checkout     = tmp_path,
@@ -216,6 +241,59 @@ def test_a_bumped_main_that_lacks_the_release_takes_its_entry(tmp_path: Path):
 
     assert f"Adds `2.0.0` to `{RELEASES_JSON}`" in hub.bodies[0]
     assert "Bumps the package" not in hub.bodies[0]
+    assert "pyproject.toml" not in hub.bodies[0]
+    assert hub.asked == asked
+
+
+@mark.parametrize(
+    ("declared", "owed"),
+    [
+        param(
+            "2.1.0",
+            f". `main` already declares `2.1.0`, but its `{RELEASES_JSON}` lacks "
+            "`2.0.0`, which a pull request closing that issue records",
+            id = "bumped-main"
+        ),
+        param("2.0.0", "", id="unbumped-main")
+    ]
+)
+def test_several_bump_issues_refuse_and_say_what_is_owed(
+    declared : str,
+    owed     : str,
+    tmp_path : Path
+):
+    """
+    Asserts a rollover finding two issues titled for the next version writes
+    no pull request, closes no milestone, and says why one issue is still
+    needed where `main` already declares that version.
+    """
+    hub = RolloverHub(
+        open_items = [bump, MilestoneItem(number=62, title=bump.title)]
+    )
+
+    with raises(UnnamedBump) as refused:
+        rollover_milestones(
+            checkout     = tmp_path,
+            closing_text = "c",
+            hub          = hub,
+            opening_text = "o",
+            pages_run_id = 10,
+            published_at = "2026-12-20T06:00:00Z",
+            released     = Milestone(description=None, number=10, title="2.0"),
+            rollover     = RolloverState(),
+            shell        = BumpShell(
+                tmp_path,
+                remote_toml = f'[project]\nversion = "{declared}"\n'
+            ),
+            successor   = "2.1",
+            total_bytes = 100
+        )
+
+    assert str(refused.value) == (
+        'the version bump takes one issue titled "Bump the package to `2.1.0`", '
+        f"and #61, #62 are{owed}"
+    )
+    assert (hub.closed, hub.prs) == ([], [])
 
 
 def test_a_closed_bump_issue_is_not_filed_again(tmp_path: Path):
@@ -493,6 +571,7 @@ def test_a_rerun_without_saved_progress_files_one_issue_and_one_pull_request(
         ("2.1", "Bump the package to `2.1.0` so each merge refreshes the release draft")
     ]
     assert [head for _, head, _, _ in hub.prs] == ["101/version-bump"]
+    assert ["move it to `2.1.0`" in body for body in hub.asked] == [True]
 
 
 def test_rollover_keeps_the_milestone_open_until_the_bump_lands(
