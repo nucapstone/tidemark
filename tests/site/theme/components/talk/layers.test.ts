@@ -55,14 +55,14 @@ describe('the slide a transition leaves', () => {
     expect(drawn).toHaveBeenCalledOnce()
   })
 
-  test('is built afresh at the change out of slide 1', () => {
+  test('is slide 1’s own layer at the change out of it', () => {
     const next = RECORDING.slides[1]![0]!
     const { host, place } = watched()
     const layer = () => host.querySelector(`svg[aria-label="${SLIDES[0]!.slide.name}"]`)?.parentElement
     place(next - 0.1, true)
     const left = layer()
     place(next + 0.1, true)
-    expect(layer()).not.toBe(left)
+    expect(layer()).toBe(left)
   })
 
   test('is let go by a seek past the transition', () => {

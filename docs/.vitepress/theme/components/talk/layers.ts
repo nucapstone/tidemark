@@ -27,12 +27,6 @@ const BUILT_AHEAD: ReadonlySet<number> = new Set([4, 5])
 const DRAWN_UNDER_TRANSITION: ReadonlySet<number> = new Set([6])
 
 /**
- * The indexes of the slides built only at the change out of them. Slide 1's
- * portraits are resampled differently on a layer held from earlier.
- */
-const BUILT_AT_THE_CHANGE: ReadonlySet<number> = new Set([0])
-
-/**
  * The indexes of the slides that stand on their first moment while the change
  * brings them in, each composited for the length of it and drawn again only once
  * its clock moves, which only slide 6 is. One built ahead is painted ahead too.
@@ -223,7 +217,6 @@ export function outgoing(host: HTMLElement) {
   let held: Layer | undefined
   let frame = 0
   const keep = (layer: Layer): void => {
-    if (BUILT_AT_THE_CHANGE.has(layer.index)) return layer.dispose()
     layer.clocked.end()
     hide(layer)
     held = layer
@@ -239,7 +232,7 @@ export function outgoing(host: HTMLElement) {
   }
   const drop = (): void => take()?.dispose()
   const prepare = (index: number): void => {
-    if (held || frame || BUILT_AT_THE_CHANGE.has(index)) return
+    if (held || frame) return
     // The second frame begins once the first has painted.
     frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
