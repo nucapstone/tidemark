@@ -500,6 +500,15 @@ def test_release_names_the_lines_of_a_table_that_passed_within_its_limits(
         )
 
 
+def test_the_contributing_guide_documents_the_private_flag():
+    """
+    Asserts the guide's release steps name `--allow-private`.
+    """
+    guide = Path(__file__).parents[4] / ".github" / "CONTRIBUTING.md"
+
+    assert "`--allow-private`" in guide.read_text(encoding="utf-8")
+
+
 @mark.parametrize("version", ["2.0.1", "2.1", "3.0"])
 def test_private_flag_expires_after_initial_release(version: str, tmp_path: Path):
     """
