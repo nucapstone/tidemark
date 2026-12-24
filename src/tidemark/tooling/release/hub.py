@@ -14,11 +14,25 @@ from pydantic        import BaseModel, Field
 from subprocess      import CalledProcessError, CompletedProcess, PIPE, check_output, run
 from tempfile        import TemporaryDirectory
 from tenacity        import (
-    Retrying, retry_if_exception, stop_after_attempt, wait_exponential_jitter
+    RetryCallState, Retrying, retry_if_exception, stop_after_attempt,
+    wait_exponential_jitter
 )
 from typing          import Any, ClassVar, Protocol, runtime_checkable
 
 from tidemark.sources.storage.releases import Milestone, Release
+
+
+def _announce_wait(attempt: RetryCallState):
+    """
+    Prints, before the first retry of `gh release verify`, what
+    `GitHubHub.patience` is waiting for.
+    """
+    if attempt.attempt_number == 1:
+        print(
+            f"Waiting up to about four minutes for GitHub to serve release "
+            f"{attempt.args[0][3]} and its attestation.",
+            flush = True
+        )
 
 
 class DraftAsset(
@@ -621,17 +635,22 @@ class GitHubHub(BaseModel, extra="forbid", frozen=True):
     """
 
     patience: ClassVar[Retrying] = Retrying(
-        reraise = True,
-        retry   = retry_if_exception(
+        before_sleep = _announce_wait,
+        reraise      = True,
+        retry        = retry_if_exception(
             lambda error: isinstance(error, CalledProcessError)
-            and "no attestations" in error.stderr
+            and any(
+                said in error.stderr
+                for said in ("no attestations", "release not found")
+            )
         ),
         stop = stop_after_attempt(10),
         wait = wait_exponential_jitter(max=60)
     )
     """
-    Runs `gh release verify` again while it finds no attestation, which
-    GitHub serves some time after a release is published.
+    Runs `gh release verify` again while it finds no release or no
+    attestation, both of which GitHub serves some time after a release is
+    published.
     """
 
     repository: str = Field(default_factory=Release.repository)

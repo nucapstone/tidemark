@@ -31,6 +31,7 @@ BRANCH     = "731/version-bump"
 LISTING    = ["--paginate", "--slurp"]
 REPOSITORY = "nucapstone/tidemark"
 TITLE      = "Bump the package to `2.1.0` so each merge refreshes the release draft"
+pytestmark = mark.reads()
 
 
 def answered(
@@ -156,7 +157,8 @@ def published(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Path
         ("remote", "add", "origin", str(origin)),
         ("add", "--all"),
         ("commit", "--quiet", "--message", "chore(build): release 2.0.0"),
-        ("push", "--quiet", "origin", "main")
+        ("tag", "2.0.0"),
+        ("push", "--quiet", "origin", "main", "2.0.0")
     ):
         shell.git(*arguments, cwd=checkout)
 
@@ -318,10 +320,14 @@ def test_the_steps_after_publishing_reach_done(
         if list(call[:3]) == [*API, "graphql"]
     ] == [[]]
 
-    origin = tmp_path / "origin.git"
-    assert shell.git("for-each-ref", "--format=%(refname:short)", cwd=origin) == (
-        f"{BRANCH}\nmain"
+    origin   = tmp_path / "origin.git"
+    branches = shell.git(
+        "for-each-ref",
+        "--format=%(refname:short)",
+        "refs/heads",
+        cwd = origin
     )
+    assert branches == f"{BRANCH}\nmain"
     assert shell.git("rev-parse", "main", cwd=origin) == main
     assert shell.git("diff", "--name-only", "main", BRANCH, cwd=origin) == (
         f"{RELEASES_JSON}\npyproject.toml\nuv.lock"

@@ -33,7 +33,7 @@ from tidemark.tooling.release.milestones import (
     Description, Tidings, next_milestone_title, release_bytes, rollover_milestones
 )
 from tidemark.tooling.release.preflight  import (
-    PreflightReport, UnnamedBump, run_preflight, verify_pre_publish
+    PreflightReport, UnnamedBump, run_preflight, tagged_commit, verify_pre_publish
 )
 from tidemark.tooling.release.state      import (
     Approval, ExitCode, Journal, ReleaseManifest, ReleaseState, RolloverState,
@@ -408,6 +408,19 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
 
         # If release is already published, verify attestation and resume ROLLOVER
         if report.published_release is not None or state.published:
+            tagged = tagged_commit(self.checkout, self.shell, version)
+            if tagged != state.head:
+                found = f"on {tagged}" if tagged else "missing from origin"
+                return ReleaseResult(
+                    exit_code = ExitCode.BLOCKED,
+                    messages  = (
+                        *messages,
+                        f"{version} is published and its tag is {found}, while this "
+                        f"release was checked at {state.head}. Nothing was rolled over."
+                    ),
+                    stage = Stage.PUBLISH,
+                    state = state
+                )
             published_rel = report.published_release
             published_at  = (
                 published_rel.published_at
@@ -670,21 +683,30 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             state.write(state_path)
 
         # PROVE (manifest audit + overlapped in-process result + replay --from)
-        proof_result: ProveResult = prove(
-            checkout          = self.checkout,
-            in_process_result = in_process_result,
-            layout            = layout,
-            licensing         = licensing,
-            manifest          = manifest,
-            now               = self._now(),
-            proof_path        = proof_path,
-            prover            = self.prover,
-            replay_runner     = self.replay_runner,
-            shell             = self.shell,
-            snapshot          = snapshot,
-            staged_path       = staged_path,
-            staging           = staging_dir
-        )
+        try:
+            proof_result: ProveResult = prove(
+                checkout          = self.checkout,
+                in_process_result = in_process_result,
+                layout            = layout,
+                licensing         = licensing,
+                manifest          = manifest,
+                now               = self._now(),
+                proof_path        = proof_path,
+                prover            = self.prover,
+                replay_runner     = self.replay_runner,
+                shell             = self.shell,
+                snapshot          = snapshot,
+                staged_path       = staged_path,
+                staging           = staging_dir
+            )
+        except (OSError, RuntimeError) as error:
+            messages.append(described(error))
+            return ReleaseResult(
+                exit_code = ExitCode.BLOCKED,
+                messages  = tuple(messages),
+                stage     = Stage.PROVE,
+                state     = state
+            )
         messages.extend(
             "\n".join(
                 (
@@ -817,6 +839,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             manifest_assets = {asset.name: asset.sha256 for asset in manifest.assets},
             milestone       = released,
             shell           = self.shell,
+            successor       = successor,
             tree            = state.tree
         )
         pre_publish_errors = recheck()

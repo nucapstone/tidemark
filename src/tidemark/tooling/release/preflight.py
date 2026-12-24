@@ -413,6 +413,19 @@ def select_run(runs: Collection[WorkflowRunInfo]) -> WorkflowRunInfo | None:
     return max(runs, default=None, key=lambda run: run.id)
 
 
+def tagged_commit(checkout: Path, shell: ReleaseShell, tag: str) -> str | None:
+    """
+    Reads the commit that `tag` names on `origin`, peeling an annotated tag.
+
+    Returns:
+        The commit, or `None` where `origin` has no such tag.
+    """
+    ref = f"refs/tags/{tag}"
+    # The peeled `^{}` line of an annotated tag follows the tag's own.
+    listed = shell.git("ls-remote", "origin", ref, f"{ref}^{{}}", cwd=checkout).split()
+    return listed[-2] if listed else None
+
+
 def verify_pre_publish(
     *,
     checkout        : Path,
@@ -422,14 +435,16 @@ def verify_pre_publish(
     manifest_assets : Mapping[str, str],
     milestone       : Milestone,
     shell           : ReleaseShell,
+    successor       : str,
     tree            : str
 ) -> list[str]:
     """
-    Re-verifies `pyproject.toml`, earliest open milestone, single draft
-    carrying every manifest asset under its SHA-256 digest beside the title,
-    body, and prerelease flag `draft` held, passing `🌊 CI` for `tree`,
-    passing `🌊 Draft` for `head`, and `origin/main` equal to pinned `head`
-    immediately before publishing.
+    Re-verifies `pyproject.toml`, earliest open milestone, the open bump
+    issue for `successor`, single draft carrying every manifest asset under
+    its SHA-256 digest beside the title, body, and prerelease flag `draft`
+    held, passing `🌊 CI` for `tree`, passing `🌊 Draft` for `head`, the
+    version's tag absent or on `head`, and `origin/main` equal to pinned
+    `head` immediately before publishing.
 
     Returns:
         List of blocking error messages (empty when safe to publish).
@@ -449,6 +464,14 @@ def verify_pre_publish(
             f"earliest open milestone is {opened.version if opened else 'none'}, "
             f"expected {version}"
         )
+
+    try:
+        bump_issue(hub.open_items(), successor)
+    except UnnamedBump as error:
+        errors.append(str(error))
+
+    if (tagged := tagged_commit(checkout, shell, version)) not in (None, head):
+        errors.append(f"tag {version} is on {tagged}, not {head}")
 
     releases = hub.releases_for(version)
     drafts   = [release for release in releases if release.draft]

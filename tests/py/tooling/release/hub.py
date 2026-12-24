@@ -10,7 +10,7 @@ from collections.abc   import Callable
 from graphql           import build_schema, parse, validate
 from json              import dumps, loads
 from pathlib           import Path
-from pytest            import MonkeyPatch, mark, param, raises
+from pytest            import CaptureFixture, MonkeyPatch, mark, param, raises
 from pytest_subprocess import FakeProcess
 from stat              import S_IMODE
 from subprocess        import CalledProcessError
@@ -403,6 +403,7 @@ def test_github_hub_api_methods_and_graphql_batching(
     [
         param(2, "no attestations for tag 2.0.0", 3, id="served-on-the-third"),
         param(10, "no attestations for tag 2.0.0", 10, id="never-served"),
+        param(2, "release not found", 3, id="release-not-yet-readable"),
         param(1, "HTTP 401: Bad credentials", 1, id="another-failure")
     ]
 )
@@ -410,13 +411,14 @@ def test_release_attestation_is_retried_only_while_none_is_served(
     calls       : int,
     refusals    : int,
     said        : str,
+    capsys      : CaptureFixture[str],
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch
 ):
     """
     Asserts `gh release verify` runs again, up to ten times in all, only
-    while it finds no attestation, and otherwise raises with what it
-    printed.
+    while it finds no release or no attestation, saying once what it waits
+    for, and otherwise raises with what it printed.
     """
     command = ["gh", "release", "verify", "2.0.0", "--repo", "nucapstone/tidemark"]
     waits: list[float] = []
@@ -436,6 +438,12 @@ def test_release_attestation_is_retried_only_while_none_is_served(
 
     assert fp.call_count(command) == calls
     assert len(waits) == calls - 1
+    assert capsys.readouterr().out == (
+        "Waiting up to about four minutes for GitHub to serve release 2.0.0 and "
+        "its attestation.\n"
+        if waits
+        else ""
+    )
 
 
 @mark.parametrize(
