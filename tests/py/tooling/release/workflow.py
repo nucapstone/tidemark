@@ -8,8 +8,13 @@ post-publish resume.
 """
 
 from collections.abc      import Mapping, Sequence
-from common.release_stubs import StubHub, StubShell, make_snapshot
-from datetime             import UTC, datetime
+from common.release_stubs import (
+    StubHub,
+    StubShell,
+    make_snapshot,
+    stand_in_uv_version
+)
+from datetime          import UTC, datetime
 from io                import BytesIO
 from json              import dumps, loads
 from packaging.version import Version
@@ -27,6 +32,7 @@ from tidemark.sources.storage.oci        import Access, OciLayout, OciPuller, Sn
 from tidemark.sources.storage.releases   import Milestone, Pack, Packed, Tar
 from tidemark.sources.storage.store      import Fingerprint
 from tidemark.tooling.release            import milestones
+from tidemark.tooling.release.attach     import AttachmentError
 from tidemark.tooling.release.hub        import (
     DraftAsset, DraftRelease, JobInfo, MilestoneItem, ReleaseShell,
     WorkflowRunInfo
@@ -373,11 +379,7 @@ class WorkflowShell(StubShell):
         env   : Mapping[str, str] | None = None
     ) -> CompletedProcess[str]:
 
-        if list(argv[:2]) == ["uv", "version"]:
-            (self.checkout / "pyproject.toml").write_text(
-                f'[project]\nversion = "{argv[2]}"\n',
-                encoding = "utf-8"
-            )
+        if stand_in_uv_version(argv, checkout=self.checkout):
             self.dirty = True
         return CompletedProcess(list(argv), 0, "ok\n", "")
 
@@ -1588,11 +1590,10 @@ def test_each_prompt_shows_the_lines_it_approves(tmp_path: Path):
 
 def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: Path):
     """
-    Walks the state machine through `REVIEW` (exit 11), `--yes` stopping
-    at `PUBLISH` (exit 11 — `--yes` alone NEVER publishes!), and
-    `--publish` completing `PUBLISH -> ROLLOVER -> DONE` (exit 0) with
-    Sigstore verification, rollover PR, draft-carried media staging, and
-    `total_bytes` including `snapshot.compressed_bytes`.
+    Asserts a run stops at `REVIEW`, then with `--yes` at `PUBLISH` without
+    publishing, and that `--publish` reaches `DONE` with the attestation
+    verified, the draft's media staged, the bump pull request opened, and
+    the recorded bytes counting the snapshot.
     """
     checkout, layout, snapshot, packs_dir, records = _setup_env(tmp_path)
     hub        = WorkflowHub()
@@ -1741,6 +1742,60 @@ def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: P
     assert rel_entries[0]["bytes"] == expected_bytes
 
 
+@mark.parametrize("published", [False, True], ids=["publishing", "resumed"])
+@mark.parametrize(
+    ("given", "recorded"),
+    [
+        param("2026-12-21T08:30:15Z", "2026-12-21T08:30:15Z", id="github"),
+        param(None, "2026-12-20T12:00:00Z", id="local-clock")
+    ]
+)
+def test_the_release_record_takes_the_instant_github_gives(
+    given     : str | None,
+    published : bool,
+    recorded  : str,
+    tmp_path  : Path
+):
+    """
+    Asserts a run publishing the release, like one resuming past it, records
+    the instant GitHub says it was published, and reads the local clock only
+    where GitHub gives none.
+    """
+    release                = Rehearsal(tmp_path)
+    release.hub.draft_text = {"published_at": given}
+    release.hub.published  = published
+
+    result = release.run(options=publishes)
+
+    assert result.exit_code is ExitCode.OK, result.messages
+    entries = loads((release.checkout / RELEASES_JSON).read_text(encoding="utf-8"))
+    assert [entry["published"] for entry in entries] == [recorded]
+
+
+@mark.parametrize(
+    "refusal",
+    [
+        param(CalledProcessError(1, ["oras"]), id="failed-command"),
+        param(Unseeded("ghcr anonymous pull denied"), id="unseeded")
+    ]
+)
+def test_a_refused_snapshot_push_blocks_at_stage(
+    monkeypatch : MonkeyPatch,
+    refusal     : Exception,
+    tmp_path    : Path
+):
+    """
+    Asserts a snapshot push that fails as a command, or as `Unseeded`,
+    blocks the run at `STAGE`.
+    """
+    release = Rehearsal(tmp_path)
+    monkeypatch.setattr(release.shell, "oras_copy", Mock(side_effect=refusal))
+
+    result = release.run()
+
+    assert (result.exit_code, result.stage) == (ExitCode.BLOCKED, Stage.STAGE)
+
+
 def test_next_can_change_until_rollover(tmp_path: Path):
     """
     Asserts a release published but not yet rolled over takes a different
@@ -1860,7 +1915,7 @@ def test_workflow_exit_codes_for_usage_blocked_drifted_waiting_and_error(
     tmp_path: Path
 ):
     """
-    Verifies deterministic exit codes `2` (usage), `10` (blocked), `12`
+    Asserts deterministic exit codes `2` (usage), `10` (blocked), `12`
     (drifted head), `75` (`--no-wait`), `1` (Sigstore attestation failure
     with immediate `published=True` persistence and resume verification),
     post-publish rollover resume, and live `packed_records` preflight.
@@ -2032,10 +2087,10 @@ def test_workflow_exit_codes_for_usage_blocked_drifted_waiting_and_error(
 
 def test_workflow_interactive_prompts_drift_and_failure_branches(tmp_path: Path):
     """
-    Covers interactive `REVIEW` and `PUBLISH` prompts, `--defer-open`,
-    `--drop-asset`, `--adopt-asset`, dry-run on published release, stage
-    waiting/error (including `CalledProcessError` and `Unseeded`), proof
-    failure, refused notes, and drift before `ATTACH` and `PUBLISH`.
+    Asserts the exit code and stage of interactive `REVIEW` and `PUBLISH`
+    prompts under `--defer-open` and `--drop-asset`, a dry run on a
+    published release, a waiting stage, a refused upload, a failed proof,
+    refused notes, and drift before `ATTACH` and `PUBLISH`.
     """
     checkout, layout, snapshot, packs_dir, records = _setup_env(tmp_path)
 
@@ -2049,17 +2104,13 @@ def test_workflow_interactive_prompts_drift_and_failure_branches(tmp_path: Path)
     hub = WorkflowHub()
     hub.draft_assets["stale.bin"] = DraftAsset(name="stale.bin", size=5)
     res = ReleaseWorkflow(
-        cache_root   = tmp_path / "interactive-cache",
-        checkout     = checkout,
-        hub          = hub,
-        journal_path = tmp_path / "journal.json",
-        layout       = layout,
-        now_factory  = lambda: NOW,
-        options      = ReleaseOptions(
-            adopted_assets = (),
-            defer_open     = True,
-            drop_assets    = ("stale.bin",)
-        ),
+        cache_root     = tmp_path / "interactive-cache",
+        checkout       = checkout,
+        hub            = hub,
+        journal_path   = tmp_path / "journal.json",
+        layout         = layout,
+        now_factory    = lambda: NOW,
+        options        = ReleaseOptions(defer_open=True, drop_assets=("stale.bin",)),
         packed_records = records,
         packs_dir      = packs_dir,
         prompt         = interactive_yes,
@@ -2107,47 +2158,10 @@ def test_workflow_interactive_prompts_drift_and_failure_branches(tmp_path: Path)
     ).run()
     assert stage_wait.exit_code is ExitCode.WAITING
 
-    # Stage CalledProcessError & Unseeded from push_snapshot -> BLOCKED (10)
-    for exc in (
-        CalledProcessError(1, ["oras"]),
-        Unseeded("ghcr anonymous pull denied")
-    ):
-        class FailingPushShell(WorkflowShell):
-
-            def oras_copy(
-                self,
-                *,
-                destination : str,
-                digest      : str,
-                layout      : Path
-            ) -> str:
-                raise exc
-
-        push_fail = ReleaseWorkflow(
-            cache_root     = tmp_path / f"push-fail-{type(exc).__name__}",
-            checkout       = checkout,
-            hub            = WorkflowHub(),
-            journal_path   = tmp_path / "journal.json",
-            layout         = layout,
-            now_factory    = lambda: NOW,
-            options        = ReleaseOptions(adopted_assets=("talk-2.0.webm",)),
-            packed_records = records,
-            packs_dir      = packs_dir,
-            prover         = _passing_prover,
-            puller         = StubPuller(layout, snapshot),
-            replay_runner  = _passing_replay,
-            shell          = FailingPushShell(checkout),
-            snapshot       = snapshot
-        ).run()
-        assert (
-            push_fail.exit_code is ExitCode.BLOCKED and push_fail.stage is Stage.STAGE
-        )
-
     # Attach error (unrecognized asset introduced after preflight) -> BLOCKED (10)
     class LateRogueHub(WorkflowHub):
 
         def upload_asset(self, tag: str, *, path: Path):
-            from tidemark.tooling.release.attach import AttachmentError
             raise AttachmentError("draft upload refused")
 
     attach_fail = ReleaseWorkflow(
@@ -2282,14 +2296,16 @@ def test_workflow_interactive_prompts_drift_and_failure_branches(tmp_path: Path)
 
 
 @mark.parametrize(
-    ("tag", "main", "found"),
+    ("tag", "main", "found", "dry_run"),
     [
-        param("9" * 40, HEAD, f"on {'9' * 40}", id="another-commit"),
-        param("", HEAD, "missing from origin", id="no-tag"),
-        param(HEAD, "d" * 40, f"on {HEAD}", id="state-gone-and-main-moved")
+        param("9" * 40, HEAD, f"on {'9' * 40}", False, id="another-commit"),
+        param("", HEAD, "missing from origin", False, id="no-tag"),
+        param(HEAD, "d" * 40, f"on {HEAD}", False, id="state-gone-and-main-moved"),
+        param("9" * 40, HEAD, f"on {'9' * 40}", True, id="dry-run-saves-no-state")
     ]
 )
 def test_a_published_tag_off_the_pinned_commit_stops_the_rollover(
+    dry_run  : bool,
     found    : str,
     main     : str,
     tag      : str,
@@ -2298,15 +2314,17 @@ def test_a_published_tag_off_the_pinned_commit_stops_the_rollover(
     """
     Asserts a published release whose tag does not name the commit the run
     is pinned to closes no milestone, opens no pull request, and names the
-    checkout to rerun from, adding where a tag names a commit how to go on
-    without that checkout.
+    checkout to rerun from, adding where a tag names a commit and the run
+    has saved its state how to go on without that checkout.
     """
     release               = Rehearsal(tmp_path)
     release.hub.published = True
     release.shell.main    = main
     release.shell.tag     = tag
 
-    result = release.run(options=ReleaseOptions(approve_notes=True))
+    result = release.run(
+        options = ReleaseOptions(approve_notes=True, dry_run=dry_run)
+    )
 
     assert (result.exit_code, result.stage) == (ExitCode.BLOCKED, Stage.PUBLISH)
     refusal = (
@@ -2319,6 +2337,6 @@ def test_a_published_tag_off_the_pinned_commit_stops_the_rollover(
         f"commit released, set `head` in {release.stage / 'state.json'} to it, "
         "then rerun."
     )
-    lines = (refusal, recovery) if tag else (refusal,)
+    lines = (refusal, recovery) if tag and not dry_run else (refusal,)
     assert result.messages[-len(lines):] == lines
     assert (release.hub.closed_milestones, release.hub.prs) == ([], [])

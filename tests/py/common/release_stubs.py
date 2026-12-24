@@ -37,11 +37,12 @@ class StubHub:
     def create_pull_request(
         self,
         *,
-        base   : str,
-        body   : str,
-        head   : str,
-        title  : str,
-        labels : Sequence[str] = ()
+        base      : str,
+        body      : str,
+        head      : str,
+        milestone : str,
+        title     : str,
+        labels    : Sequence[str] = ()
     ) -> str:
         """
         Returns a placeholder pull request URL for `head`.
@@ -237,3 +238,21 @@ def make_snapshot(
     )
     digest, _ = layout.assemble(layers)
     return layout, SnapshotManifest.read(digest, layout=layout)
+
+
+def stand_in_uv_version(argv: Sequence[str], *, checkout: Path) -> bool:
+    """
+    Writes the version a `uv version` call names into the `pyproject.toml`
+    under `checkout`, leaving any other command alone.
+
+    Returns:
+        Whether `argv` was a `uv version` call.
+    """
+    if list(argv[:2]) != ["uv", "version"]:
+        return False
+
+    (checkout / "pyproject.toml").write_text(
+        f'[project]\nversion = "{argv[2]}"\n',
+        encoding = "utf-8"
+    )
+    return True

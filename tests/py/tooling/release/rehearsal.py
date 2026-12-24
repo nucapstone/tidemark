@@ -7,7 +7,7 @@ answers GitHub gave once `2.0.0` was published.
 
 from collections.abc      import Callable
 from common.release_stubs import make_snapshot
-from graphql              import build_schema, parse, validate
+from graphql              import GraphQLSchema, parse, validate
 from json                 import dumps, loads
 from os                import devnull, environ
 from pathlib           import Path
@@ -289,10 +289,11 @@ def published(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Path
     ]
 )
 def test_the_steps_after_publishing_reach_done(
-    fp        : FakeProcess,
-    linked    : bool,
-    published : Path,
-    tmp_path  : Path
+    fp            : FakeProcess,
+    github_schema : GraphQLSchema,
+    linked        : bool,
+    published     : Path,
+    tmp_path      : Path
 ):
     """
     Asserts a published release moves the open milestone items with
@@ -310,11 +311,8 @@ def test_the_steps_after_publishing_reach_done(
         result.messages
     )
     assert result.state.rollover.moved_items == (731, 732, 733)
-    schema = build_schema(
-        (Path(__file__).parent / "fixtures" / "github.graphql").read_text("utf-8")
-    )
     assert [
-        validate(schema, parse(call[-1].removeprefix("query=")))
+        validate(github_schema, parse(call[-1].removeprefix("query=")))
         for call in fp.calls
         if list(call[:3]) == [*API, "graphql"]
     ] == [[]]

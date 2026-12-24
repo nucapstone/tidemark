@@ -6,7 +6,7 @@ GraphQL moves and version bumps.
 """
 
 from collections.abc      import Mapping, Sequence
-from common.release_stubs import StubHub, StubShell
+from common.release_stubs import StubHub, StubShell, stand_in_uv_version
 from functools            import partial
 from json                 import loads
 from packaging.version    import Version
@@ -96,11 +96,7 @@ class BumpShell(StubShell):
         env   : Mapping[str, str] | None = None
     ) -> CompletedProcess[str]:
         self.run_calls.append(tuple(argv))
-        if list(argv[:2]) == ["uv", "version"]:
-            (self.checkout / "pyproject.toml").write_text(
-                f'[project]\nversion = "{argv[2]}"\n',
-                encoding = "utf-8"
-            )
+        stand_in_uv_version(argv, checkout=self.checkout)
         return CompletedProcess(list(argv), 0, "", "")
 
 

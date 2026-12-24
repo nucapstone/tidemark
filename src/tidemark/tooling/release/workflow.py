@@ -27,7 +27,7 @@ from tidemark.tooling.release.attach     import (
     wait_for_workflows
 )
 from tidemark.tooling.release.hub        import (
-    DefaultShell, GitHubHub, ReleaseHub, ReleaseShell, described
+    DefaultShell, DraftRelease, GitHubHub, ReleaseHub, ReleaseShell, described
 )
 from tidemark.tooling.release.milestones import (
     Description, Tidings, next_milestone_title, release_bytes, rollover_milestones
@@ -426,7 +426,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                                 f"that {tagged} is the commit released, set `head` "
                                 f"in {state_path} to it, then rerun.",
                             )
-                            if tagged
+                            if tagged and state_path.is_file()
                             else ()
                         )
                     ),
@@ -434,16 +434,8 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                     state = state
                 )
             published_rel = report.published_release
-            published_at  = (
-                published_rel.published_at
-                if published_rel and published_rel.published_at
-                else (
-                    self._now()
-                        .isoformat()
-                        .replace("+00:00", "Z")
-                )
-            )
-            total_bytes = release_bytes(
+            published_at  = self._published_at(published_rel)
+            total_bytes   = release_bytes(
                 published_rel.assets if published_rel else (),
                 snapshot
             )
@@ -944,10 +936,11 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 state     = state
             )
 
-        published_at = (
-            self._now()
-                .isoformat()
-                .replace("+00:00", "Z")
+        published_at = self._published_at(
+            next(
+                (each for each in self.hub.releases_for(version) if each.published),
+                None
+            )
         )
         messages.append(f"published immutable release {version}: {published_url}")
         state = state.advance(
@@ -1086,6 +1079,20 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
 
     def _now(self) -> datetime:
         return self.now_factory() if self.now_factory is not None else datetime.now(UTC)
+
+    def _published_at(self, release: DraftRelease | None) -> str:
+        """
+        Reads the instant `release` was published, taking it from the local
+        clock where GitHub gives none.
+        """
+        if release and release.published_at:
+            return release.published_at
+
+        return (
+            self._now()
+                .isoformat()
+                .replace("+00:00", "Z")
+        )
 
     def run(self) -> ReleaseResult:
         """
