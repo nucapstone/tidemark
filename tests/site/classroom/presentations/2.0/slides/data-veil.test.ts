@@ -187,6 +187,27 @@ describe('the picture of slide 6’s veil where its worker cannot start', () => 
   })
 })
 
+describe('the worker that draws slide 6’s veil', () => {
+  it('answers with nothing where its canvas is not encoded', async () => {
+    penned()
+    const ink = document.createElement('canvas').getContext('2d')
+    const sheet = vi.fn<() => object>(function () {
+      return { convertToBlob: () => Promise.reject(new Error('Not encoded')), getContext: () => ink }
+    })
+    const listen = vi.fn<(type: string, listener: (message: { data: unknown }) => void) => void>()
+    const posted = vi.fn<(blob: Blob | null) => void>()
+    vi.stubGlobal('addEventListener', listen)
+    vi.stubGlobal('postMessage', posted)
+    vi.stubGlobal('OffscreenCanvas', sheet)
+    await import('../../../../../../docs/classroom/presentations/2.0/slides/data-veil.worker.ts')
+
+    const veil = { ...BOXES, color: 'red', marks: [{ gap: true, x: 100, y: 200 }], shore: 'M0,0L0,5L5,5Z' }
+    listen.mock.calls[0]![1]({ data: { canvas: sheet(), veil } })
+
+    await vi.waitFor(() => expect(posted).toHaveBeenCalledExactlyOnceWith(null))
+  })
+})
+
 describe('the coast slide 6’s veil is cut along', () => {
   it.each([
     {

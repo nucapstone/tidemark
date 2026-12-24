@@ -10,12 +10,12 @@
 export const asked = (start: () => Worker, message: unknown, transfer: Transferable[]): Promise<Blob> =>
   new Promise((done, fail) => {
     const worker = start()
-    const answered = (blob?: Blob): void => {
+    const answered = (blob?: Blob | null): void => {
       worker.terminate()
       if (blob) done(blob)
       else fail(new Error('The worker made no picture'))
     }
-    worker.addEventListener('message', ({ data }: MessageEvent<Blob | undefined>) => answered(data))
+    worker.addEventListener('message', ({ data }: MessageEvent<Blob | null | undefined>) => answered(data))
     worker.addEventListener('error', () => answered())
     worker.postMessage(message, transfer)
   })

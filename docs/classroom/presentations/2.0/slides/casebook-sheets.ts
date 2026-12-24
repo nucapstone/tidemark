@@ -168,7 +168,7 @@ function sheetsOf(sc: Scene, left: SVGGElement) {
 /**
  * The times as read at `now`. Only the second a gray piece leaves depends on
  * the boxes, and none leaves before the second case opens, so the boxes are
- * first read then, outside the frame that builds the slide.
+ * first read at the first frame drawn from then on.
  */
 function timed(sheets: ReturnType<typeof sheetsOf>): (now: number) => Timing {
   const early = schedule(sheets.map(({ lines }) => lines.map(() => null)))

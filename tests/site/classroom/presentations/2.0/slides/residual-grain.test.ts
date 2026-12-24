@@ -144,6 +144,35 @@ describe('the raster of the grain over slide 7', () => {
   })
 })
 
+describe('the worker that encodes slide 7’s grain', () => {
+  it('answers with nothing where its canvas is not encoded', async () => {
+    const listen = vi.fn<(type: string, listener: (message: { data: unknown }) => void) => void>()
+    const posted = vi.fn<(blob: Blob | null) => void>()
+    vi.stubGlobal('addEventListener', listen)
+    vi.stubGlobal('postMessage', posted)
+    vi.stubGlobal(
+      'ImageData',
+      vi.fn(function () {
+        return {}
+      })
+    )
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      vi.fn(function () {
+        return {
+          convertToBlob: () => Promise.reject(new Error('The canvas was not encoded')),
+          getContext: () => ({ putImageData: vi.fn<() => void>() })
+        }
+      })
+    )
+    await import('../../../../../../docs/classroom/presentations/2.0/slides/residual-grain.worker.ts')
+
+    listen.mock.calls[0]![1]({ data: { data: new Uint8ClampedArray(4), height: 1, width: 1 } })
+
+    await vi.waitFor(() => expect(posted).toHaveBeenCalledExactlyOnceWith(null))
+  })
+})
+
 describe('each tile of the grain over slide 7', () => {
   it('filters no more than the tile shows', async () => {
     const { tiles } = drawingByHand()
@@ -171,13 +200,15 @@ describe('the take’s grain, once for each layer', () => {
     expect(washAt(layerOf(600, 400))).toBeUndefined()
   })
 
-  it('throws away a raster that lands after another size was asked for', async () => {
-    const { log } = drawingByHand()
+  it('stops drawing a raster once another size is asked for, and throws it away', async () => {
+    const { tiles } = drawingByHand()
     const now = layerOf(250, 100)
     washAhead(layerOf(500, 400))
     washAhead(now)
-    await vi.waitFor(() => expect(log.filter(each => each !== 'idle')).toHaveLength(5))
+    await vi.waitFor(() => expect(washAt(now)).toBeDefined())
     await flushPromises()
+    // The first tile of each: the size left had its other three still to draw.
+    expect(tiles).toHaveLength(2)
     expect(washAt(now)!.width).toBe(250)
   })
 

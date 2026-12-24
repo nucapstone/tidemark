@@ -101,12 +101,18 @@ const WRAP = 400
 const WIDE = schemas.W + WRAP
 
 /**
- * Draws the tiles of `field` from the `k`th on through `pen`, one to a frame.
+ * Draws the tiles of `field` from the `k`th on through `pen`, one to a frame,
+ * for as long as they are `wanted`.
  */
-async function drawn(field: Field, k: number, pen: CanvasRenderingContext2D | null): Promise<void> {
+async function drawn(
+  field: Field,
+  k: number,
+  pen: CanvasRenderingContext2D | null,
+  wanted: () => boolean
+): Promise<void> {
   const [width, height] = pixels(field)
   const across = Math.ceil(width / TILE)
-  if (k === across * Math.ceil(height / TILE)) return
+  if (!wanted() || k === across * Math.ceil(height / TILE)) return
   const left = (k % across) * TILE
   const top = Math.floor(k / across) * TILE
   const image = new Image()
@@ -118,7 +124,7 @@ async function drawn(field: Field, k: number, pen: CanvasRenderingContext2D | nu
   pen?.drawImage(image, left, top)
   // A canvas puts its draws off until it is read, so this read draws the tile in this turn.
   pen?.getImageData(0, 0, 1, 1)
-  await drawn(field, k + 1, pen)
+  await drawn(field, k + 1, pen, wanted)
 }
 
 /**
@@ -150,12 +156,13 @@ const turn = (): Promise<unknown> =>
     .then(idle))
 
 /**
- * A canvas of the whole of `field`, clear but for white specks.
+ * A canvas of the whole of `field`, clear but for white specks, or of the
+ * tiles drawn before it stops being `wanted`.
  */
-async function noise(field: Field): Promise<HTMLCanvasElement> {
+async function noise(field: Field, wanted: () => boolean = () => true): Promise<HTMLCanvasElement> {
   const [width, height] = pixels(field)
   const canvas = Object.assign(document.createElement('canvas'), { height: height, width: width })
-  await drawn(field, 0, canvas.getContext('2d', { willReadFrequently: true }))
+  await drawn(field, 0, canvas.getContext('2d', { willReadFrequently: true }), wanted)
   return canvas
 }
 
@@ -233,16 +240,17 @@ function tile(field: Field, left: number, top: number): string {
 }
 
 /**
- * Rasters the take's grain at `width` by `height` pixels, and keeps it unless
- * another size has been asked for since.
+ * Rasters the take's grain at `width` by `height` pixels, and keeps it. Asking
+ * for another size stops the drawing and drops the raster.
  */
 async function washed(width: number, height: number): Promise<void> {
   const size = `${width}x${height}`
   WASH.size = size
   WASH.canvas = undefined
+  const wanted = (): boolean => WASH.size === size
   const field = { across: width / schemas.W, down: height / schemas.H, seed: TAKE_SEED }
-  const canvas = await noise({ ...field, tall: schemas.H, wide: schemas.W })
-  if (WASH.size === size) WASH.canvas = canvas
+  const canvas = await noise({ ...field, tall: schemas.H, wide: schemas.W }, wanted)
+  if (wanted()) WASH.canvas = canvas
 }
 
 /**
