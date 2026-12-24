@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import {
@@ -116,6 +117,16 @@ describe('the take’s grain, once for each layer', () => {
     expect([washAt(layer)!.width, washAt(layer)!.height]).toStrictEqual([300, 200])
     expect(log.filter(each => each !== 'idle')).toStrictEqual(['0,0', '125,0', '250,0', '0,125', '125,125', '250,125'])
     expect(washAt(layerOf(600, 400))).toBeUndefined()
+  })
+
+  it('throws away a raster that lands after another size was asked for', async () => {
+    const { log } = drawingByHand()
+    const now = layerOf(250, 100)
+    washAhead(layerOf(500, 400))
+    washAhead(now)
+    await vi.waitFor(() => expect(log.filter(each => each !== 'idle')).toHaveLength(18))
+    await flushPromises()
+    expect(washAt(now)!.width).toBe(250)
   })
 
   it('rasters no grain for the take where no layer is laid out', () => {

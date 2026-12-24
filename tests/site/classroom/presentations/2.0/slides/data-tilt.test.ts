@@ -5,7 +5,8 @@ import { TILT, tilter } from '../../../../../../docs/classroom/presentations/2.0
 import type { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
 
 /**
- * A masked group of a map in a drawing on its layer, and the tilt that tips it.
+ * A map masked to its panel, on a drawing in a layer of its own, with what tips
+ * it.
  */
 function tipping() {
   const layer = document.createElement('div')
@@ -41,6 +42,17 @@ describe('the drawing slide 6 tips its map in', () => {
     tilt(0)
 
     expect([group.parentNode === svg, group.getAttribute('mask')]).toStrictEqual([true, 'url(#panel)'])
+  })
+
+  it('hides the tipped drawing’s frame once the map lies flat', () => {
+    const { layer, tilt } = tipping()
+    const frame = layer.lastElementChild as HTMLElement
+
+    tilt(TILT.angle)
+    const tipped = frame.style.display
+    tilt(0)
+
+    expect([tipped, frame.style.display]).toStrictEqual(['', 'none'])
   })
 
   it('cuts the tipped map at its drawing’s own edges', () => {

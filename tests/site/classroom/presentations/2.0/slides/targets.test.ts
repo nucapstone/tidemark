@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, onTestFinished, test, vi } from 'vitest'
 
 import { RECORDING as TALK } from '../../../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
-import { feathered } from '../../../../../../docs/classroom/presentations/2.0/slides/targets-coast.ts'
+import { coast, feathered } from '../../../../../../docs/classroom/presentations/2.0/slides/targets-coast.ts'
 import { ripple, swell } from '../../../../../../docs/classroom/presentations/2.0/slides/targets-motion.ts'
 import { RECORDING } from '../../../../../../docs/classroom/presentations/2.0/slides/targets-said.ts'
 import { TARGETS_SLIDE } from '../../../../../../docs/classroom/presentations/2.0/slides/targets.ts'
+import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
 import { staged } from '../../../../common/presentations/stage.ts'
 
 describe('slide 9 while held', () => {
@@ -56,6 +57,32 @@ describe('slide 9’s coast window', () => {
   test('gives no image where there is no canvas context', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     expect(feathered()).toBeUndefined()
+  })
+})
+
+describe('slide 9’s shore', () => {
+  test('is masked by the still image, with no blur to run', () => {
+    const still = 'data:image/png;base64,AA=='
+    const pen = { fill: () => {}, rect: () => {}, setTransform: () => {} }
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as never)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(still)
+    const scene = new Scene(document.createElement('div'), {
+      beats: ['Only'],
+      cls: 'tk-shore',
+      name: 'Shore',
+      draw: sc => {
+        coast(sc)
+      }
+    })
+    onTestFinished(() => {
+      scene.dispose()
+    })
+    const mask = scene.svg.querySelector('mask')!
+
+    expect([mask.querySelector('image')?.getAttribute('href'), mask.querySelector('[filter]')]).toStrictEqual([
+      still,
+      null
+    ])
   })
 })
 

@@ -4,17 +4,44 @@ import { speaker } from './speaker.ts'
 import { stage } from './stage-drawing.ts'
 
 /**
- * Tells whether a slide can be drawn now. It asks for a failed load again as
- * the talk reaches another slide, and calls `arrived` once an awaited load ends.
+ * Asks again for the failed loads at and beside a slide, once `at` names another
+ * slide than its last call or playing has started or stopped. Between `mount`
+ * and `dispose`, a return of the page to view forgets that slide and calls
+ * `arrived`, whose call to `at` asks again.
+ */
+function asking(arrived: () => void) {
+  let reached: number | undefined
+  let played: boolean | undefined
+  const returned = (): void => {
+    if (document.visibilityState !== 'visible') return
+    reached = undefined
+    arrived()
+  }
+  return {
+    at(slide: number, playing: boolean): void {
+      if (reached === slide && played === playing) return
+      reached = slide
+      played = playing
+      drawings.retry(slide)
+    },
+
+    dispose(): void {
+      document.removeEventListener('visibilitychange', returned)
+    },
+
+    mount(): void {
+      document.addEventListener('visibilitychange', returned)
+    }
+  }
+}
+
+/**
+ * Tells whether a slide can be drawn now, calling `arrived` once an awaited load
+ * ends.
  */
 function gate(arrived: () => void): (slide: number) => boolean {
   let awaited: number | undefined
-  let reached: number | undefined
   return slide => {
-    if (reached !== slide) {
-      reached = slide
-      drawings.retry(slide)
-    }
     const pending = drawings.near(slide)
     if (pending) {
       if (awaited !== slide) void pending.finally(() => (awaited = undefined)).then(arrived)
@@ -29,15 +56,18 @@ function gate(arrived: () => void): (slide: number) => boolean {
  * The stage's drawing and the portrait in its corner. While a slide loads, or
  * after its load has failed, both stand as they were, and `arrived` is called
  * once a load ends, to place them where the player is by then. A failed load is
- * asked for again when the talk reaches another slide, and on `reconnect`.
+ * asked for again when the talk reaches another slide, when playing starts or
+ * stops, when the page becomes visible again, and on `reconnect`.
  */
 export function figure(arrived: () => void) {
+  const again = asking(arrived)
   const drawable = gate(arrived)
   let showing: ReturnType<typeof stage> | undefined
   let portrait: ReturnType<typeof speaker> | undefined
   let sought = false
   return {
     dispose(): void {
+      again.dispose()
       showing?.dispose()
       portrait?.dispose()
       // A slide that arrives after this finds no stage to draw on.
@@ -48,9 +78,11 @@ export function figure(arrived: () => void) {
     mount(frame: HTMLElement): void {
       showing = stage(frame)
       portrait = speaker(frame)
+      again.mount()
     },
 
     place(stop: Stop, seconds: number, stepped: boolean, playing: boolean, audio?: HTMLAudioElement): void {
+      if (showing) again.at(stop.slide, playing)
       if (showing && !drawable(stop.slide)) return
       if (sought) portrait?.reset()
       sought = false
