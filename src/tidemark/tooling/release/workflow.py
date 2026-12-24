@@ -33,7 +33,7 @@ from tidemark.tooling.release.milestones import (
     Description, Tidings, next_milestone_title, release_bytes, rollover_milestones
 )
 from tidemark.tooling.release.preflight  import (
-    PreflightReport, run_preflight, verify_pre_publish
+    PreflightReport, UnnamedBump, run_preflight, verify_pre_publish
 )
 from tidemark.tooling.release.state      import (
     Approval, ExitCode, Journal, ReleaseManifest, ReleaseState, RolloverState,
@@ -400,6 +400,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             packs_dir      = packs_dir,
             shell          = self.shell,
             snapshot       = snapshot,
+            successor      = successor,
             tree           = state.tree,
             waivers        = state.waived_by_id
         )
@@ -1064,7 +1065,8 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
     def run(self) -> ReleaseResult:
         """
         Executes or resumes the release state machine from `INIT` to `DONE`,
-        ending with `ExitCode.ERROR` where a command no stage answers fails.
+        ending with `ExitCode.ERROR` where a command no stage answers fails,
+        or where rollover finds no open version bump issue.
 
         Returns:
             The result of the run.
@@ -1072,7 +1074,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         messages: list[str] = []
         try:
             return self._advance(messages)
-        except CalledProcessError as error:
+        except (CalledProcessError, UnnamedBump) as error:
             return ReleaseResult(
                 exit_code = ExitCode.ERROR,
                 messages  = (*messages, described(error), "Rerun to resume."),

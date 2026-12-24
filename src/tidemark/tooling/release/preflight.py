@@ -3,16 +3,17 @@ Runs head-pinned release preflight checks: `pyproject.toml` version
 alignment, earliest open milestone, single-draft uniqueness, checkout
 cleanliness, `data.toml` and local `data/`/`OciLayout` integrity,
 `licenses.toml` coverage (including first-class `talk-*.webm` media),
-fail-closed handling of unrecognized draft assets, tree-matched `🌊
-CI` reuse keyed by `head^{tree}`, `🌊 Draft`/`🌊 Pages` status, and
-carry-forward `journal.json` plus open milestone item dispositions
-(`--defer-open`, `--waive <id> --reason <text>`).
+fail-closed handling of unrecognized draft assets, tree-matched `🌊 CI`
+reuse keyed by `head^{tree}`, `🌊 Draft`/`🌊 Pages` status, the open version
+bump issue, and carry-forward `journal.json` plus open milestone item
+dispositions (`--defer-open`, `--waive <id> --reason <text>`).
 """
 
 from collections.abc import Callable, Collection, Mapping
 from enum            import StrEnum, auto
 from pathlib         import Path, PurePosixPath
 from pydantic        import BaseModel
+from re              import IGNORECASE, escape, match
 from tomllib         import loads as parse_toml
 
 from tidemark.site.citations.licenses  import Licensing
@@ -54,6 +55,13 @@ class Standing(StrEnum):
         `READY`.
         """
         return cls.REFUSED if refused else cls.READY
+
+
+class UnnamedBump(RuntimeError):
+    """
+    Raised where no single open issue is titled to bump the package to one
+    release.
+    """
 
 
 class Condition(
@@ -308,6 +316,34 @@ def build_dispositions(
     return tuple(dispositions)
 
 
+def bump_issue(items: Collection[MilestoneItem], successor: str) -> MilestoneItem:
+    """
+    Finds the open issue, titled *"Bump the package to ..."*, whose
+    number names the branch that moves the package to the release of the
+    `successor` milestone.
+
+    Returns:
+        The one issue among `items` so titled.
+
+    Raises:
+        UnnamedBump: Where none or several are.
+    """
+    version = Milestone(description=None, number=0, title=successor).version
+    titled  = rf"bump the package to `?{escape(version)}(?!\.?\d)"
+    found   = [
+        item
+        for item in items
+        if item.issue and match(titled, item.title, IGNORECASE)
+    ]
+    if len(found) != 1:
+        numbers = ", ".join(f"#{item.number}" for item in found) or "none"
+        raise UnnamedBump(
+            f"the version bump takes one open issue titled "
+            f'"Bump the package to `{version}`", and {numbers} is open'
+        )
+    return found[0]
+
+
 def classify_draft_assets(
     draft          : DraftRelease,
     licensing      : Licensing,
@@ -474,6 +510,7 @@ def run_preflight(
     milestone      : Milestone,
     open_items     : Collection[MilestoneItem],
     shell          : ReleaseShell,
+    successor      : str,
     tree           : str,
     adopted_assets : Collection[str]      = (),
     defer_open     : bool                 = False,
@@ -779,12 +816,35 @@ def run_preflight(
             )
         )
 
+    # The bump issue stays open until rollover, so it is not open milestone work.
+    try:
+        bump = bump_issue(open_items, successor)
+    except UnnamedBump as error:
+        bump = None
+        conditions.append(
+            Condition(
+                code     = "bump",
+                found    = str(error),
+                remedy   = "Title one open issue that way, then rerun.",
+                standing = Standing.REFUSED
+            )
+        )
+    else:
+        conditions.append(
+            Condition(
+                code     = "bump",
+                found    = f"#{bump.number} takes the version bump after publishing",
+                remedy   = "",
+                standing = Standing.READY
+            )
+        )
+
     # Check carry-forward journal and open milestone item dispositions.
     dispositions = build_dispositions(
         defer_open = defer_open,
         journal    = journal,
         milestone  = milestone,
-        open_items = open_items,
+        open_items = [item for item in open_items if item != bump],
         waivers    = waivers
     )
     unresolved = [disp for disp in dispositions if disp.status == "unresolved"]

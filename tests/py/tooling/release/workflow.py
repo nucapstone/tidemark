@@ -172,6 +172,15 @@ class WorkflowHub(StubHub):
                 node_id          = "I_701",
                 number           = 701,
                 title            = "Next work"
+            ),
+            *(
+                MilestoneItem(
+                    labels  = ("tooling",),
+                    node_id = f"I_{number}",
+                    number  = number,
+                    title   = f"Bump the package to `{version}`"
+                )
+                for number, version in ((801, "2.0.1"), (802, "2.1.0"), (803, "3.0.0"))
             )
         ]
         self.merged_list = [
@@ -596,6 +605,7 @@ class BranchingShell(WorkflowShell):
     def __init__(self, checkout: Path, ledger: Ledger):
         super().__init__(checkout)
         self.branch                 = "main"
+        self.bumped                 = ""
         self.ledger                 = ledger
         self.pushed: dict[str, str] = {}
 
@@ -611,7 +621,9 @@ class BranchingShell(WorkflowShell):
                 self.dirty = False
                 self.head  = "c" * 40
             case ("push", *_, refspec):
+                self.bumped = (self.checkout / "pyproject.toml").read_text()
                 self.pushed[refspec.rpartition("/heads/")[2]] = self.head
+            case ("show", "FETCH_HEAD:pyproject.toml"): return self.bumped
             case _: return super().git(*arguments, cwd=cwd)
         self.ledger.landed(arguments[0])
         return ""
@@ -881,11 +893,42 @@ def test_rerun_after_each_write_from_publish_to_done(
     assert release.hub.closed_milestones == [10]
     assert [each.title for each in release.hub.milestones] == ["2.1"]
     assert {item.milestone_number for item in release.hub.open_list} == {11}
-    assert release.hub.prs == [("main", "release/bump-2.1.0")]
-    assert list(release.shell.pushed) == ["release/bump-2.1.0"]
+    assert release.hub.prs == [("main", "802/version-bump")]
+    assert list(release.shell.pushed) == ["802/version-bump"]
     entries = loads((release.checkout / RELEASES_JSON).read_text(encoding="utf-8"))
     assert [entry["tag"] for entry in entries] == ["2.0.0"]
     assert not ReleaseState.directory("2.1.0", root=release.cache).exists()
+
+
+@mark.parametrize(
+    ("published", "outcome", "stage"),
+    [
+        param(False, ExitCode.BLOCKED, Stage.PREFLIGHT, id="before-publishing"),
+        param(True, ExitCode.ERROR, None, id="during-rollover")
+    ]
+)
+def test_a_release_with_no_bump_issue_stops_and_names_it(
+    outcome   : ExitCode,
+    published : bool,
+    stage     : Stage | None,
+    tmp_path  : Path
+):
+    """
+    Asserts a run finding no open version bump issue publishes nothing and
+    says how to title one, and that a release already published keeps its
+    milestone open until one is.
+    """
+    release               = Rehearsal(tmp_path)
+    release.hub.published = published
+    release.hub.open_list = []
+
+    result = release.run(options=publishes)
+
+    assert (result.exit_code, result.stage) == (outcome, stage)
+    assert any("Bump the package to `2.1.0`" in each for each in result.messages)
+    assert release.hub.publish_calls == 0
+    assert release.hub.closed_milestones == []
+    assert release.hub.prs == []
 
 
 def test_a_defect_in_the_proof_keeps_its_traceback(tmp_path: Path):
@@ -1596,7 +1639,7 @@ def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: P
     assert done.state.rollover.milestone_closed is True
     assert hub.publish_calls == 1
     assert hub.closed_milestones == [10]
-    assert hub.prs == [("main", "release/bump-2.1.0")]
+    assert hub.prs == [("main", "802/version-bump")]
 
     # releases.json records anchor asset sizes + snapshot.compressed_bytes.
     rel_entries    = loads((checkout / RELEASES_JSON).read_text(encoding="utf-8"))
@@ -1660,7 +1703,7 @@ def test_retry_without_next_keeps_the_successor_already_opened(
         assert stopped.exit_code is ExitCode.ERROR
 
     assert release.run().state.rollover.bumped_version == "3.0.0"
-    assert release.hub.prs == [("main", "release/bump-3.0.0")]
+    assert release.hub.prs == [("main", "803/version-bump")]
 
 
 def test_workflow_exit_codes_for_usage_blocked_drifted_waiting_and_error(
