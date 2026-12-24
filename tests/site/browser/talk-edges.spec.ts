@@ -4,6 +4,7 @@ import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recording/re
 import { opened, test } from '../common/browser/fixtures.ts'
 import type { Page } from '../common/browser/page.ts'
 import { PAGE } from '../common/browser/talk-layout.ts'
+import { stageRecording } from '../common/browser/talk-master.ts'
 import { inTurn } from '../common/browser/talk-routes.ts'
 import { loaded } from '../common/browser/talk.ts'
 
@@ -83,26 +84,29 @@ async function everyCaption(page: Page) {
   return { cut, scrolled }
 }
 
-describe.for(CASES)('the talk’s edges at $width px in $scheme', ({ atLeast, scheme, width }) => {
-  test('keep the playhead’s portrait within the timeline at the end', async ({ page }) => {
-    await opened(page, PAGE, width, { scheme })
-    await loaded(page)
-    await page.locator('audio').evaluate(audio => {
-      const player = audio as HTMLAudioElement
-      player.currentTime = player.duration
+describe.skipIf(!stageRecording()).for(CASES)(
+  'the talk’s edges at $width px in $scheme',
+  ({ atLeast, scheme, width }) => {
+    test('keep the playhead’s portrait within the timeline at the end', async ({ page }) => {
+      await opened(page, PAGE, width, { scheme })
+      await loaded(page)
+      await page.locator('audio').evaluate(audio => {
+        const player = audio as HTMLAudioElement
+        player.currentTime = player.duration
+      })
+      const slider = page.locator('[role="slider"][aria-label="Seek recording"]')
+      await expect
+        .poll(async () => Number(await slider.attribute('aria-valuenow')))
+        .toBeGreaterThan(Number(await slider.attribute('aria-valuemax')) - 1)
+      await expect.poll(() => page.evaluate(portraitAtEnd)).toEqual({ past: 0, sideways: 0, touched: [] })
     })
-    const slider = page.locator('[role="slider"][aria-label="Seek recording"]')
-    await expect
-      .poll(async () => Number(await slider.attribute('aria-valuenow')))
-      .toBeGreaterThan(Number(await slider.attribute('aria-valuemax')) - 1)
-    await expect.poll(() => page.evaluate(portraitAtEnd)).toEqual({ past: 0, sideways: 0, touched: [] })
-  })
 
-  test('show no part of a caption’s line under the speaker’s heading', { timeout: 60_000 }, async ({ page }) => {
-    await opened(page, PAGE, width, { scheme })
-    await loaded(page)
-    const { cut, scrolled } = await everyCaption(page)
-    expect(cut).toEqual([])
-    expect(scrolled).toBeGreaterThanOrEqual(atLeast)
-  })
-})
+    test('show no part of a caption’s line under the speaker’s heading', { timeout: 60_000 }, async ({ page }) => {
+      await opened(page, PAGE, width, { scheme })
+      await loaded(page)
+      const { cut, scrolled } = await everyCaption(page)
+      expect(cut).toEqual([])
+      expect(scrolled).toBeGreaterThanOrEqual(atLeast)
+    })
+  }
+)

@@ -14,6 +14,47 @@ import type { Scene } from '../../../../../../docs/classroom/presentations/beats
 
 const BOXES = { box: [0, 0, 1600, 900], panel: [0, 0, 1600, 900] } as const
 
+/** A worker that fails as it starts. */
+function failing(): void {
+  vi.stubGlobal('OffscreenCanvas', vi.fn<() => void>())
+  vi.stubGlobal(
+    'Worker',
+    vi.fn(function () {
+      return {
+        postMessage: vi.fn<() => void>(),
+        terminate: vi.fn<() => void>(),
+
+        addEventListener(type: string, listener: () => void): void {
+          if (type === 'error') queueMicrotask(listener)
+        }
+      }
+    })
+  )
+}
+
+/** Gives the page a canvas it can draw the veil on, returning the call that rounds the cut's corners. */
+function penned() {
+  const roundRect = vi.fn<Path2D['roundRect']>()
+  vi.stubGlobal(
+    'Path2D',
+    class {
+      arc = vi.fn<Path2D['arc']>()
+      moveTo = vi.fn<Path2D['moveTo']>()
+      roundRect = roundRect
+    }
+  )
+  const ink = {
+    canvas: document.createElement('canvas'),
+    drawImage: vi.fn<() => void>(),
+    fill: vi.fn<() => void>(),
+    getTransform: () => ({ a: 2 }),
+    setTransform: vi.fn<() => void>(),
+    stroke: vi.fn<() => void>()
+  }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ink as unknown as CanvasRenderingContext2D)
+  return roundRect
+}
+
 /** A worker that answers each veil posted to it with a picture, keeping what was posted. */
 function workers(): unknown[] {
   const posted: unknown[] = []
@@ -70,24 +111,7 @@ describe('the ground slide 6 lays past where its land data ends', () => {
 
 describe('the veil over slide 6’s map', () => {
   it('is cut 30 units past the box round the Kennebec’s gauges, its corners rounded by as much', () => {
-    const roundRect = vi.fn<Path2D['roundRect']>()
-    vi.stubGlobal(
-      'Path2D',
-      class {
-        arc = vi.fn<Path2D['arc']>()
-        moveTo = vi.fn<Path2D['moveTo']>()
-        roundRect = roundRect
-      }
-    )
-    const ink = {
-      canvas: document.createElement('canvas'),
-      drawImage: vi.fn<() => void>(),
-      fill: vi.fn<() => void>(),
-      getTransform: () => ({ a: 2 }),
-      setTransform: vi.fn<() => void>(),
-      stroke: vi.fn<() => void>()
-    }
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ink as unknown as CanvasRenderingContext2D)
+    const roundRect = penned()
     const marks = [
       { gap: true, x: 100, y: 200 },
       { gap: false, x: 900, y: 700 },
@@ -131,6 +155,35 @@ describe('the picture of slide 6’s veil', () => {
 
     await vi.waitFor(() => expect(still.getAttribute('href')).toBe('blob:veil'))
     expect(posted).toHaveLength(1)
+  })
+})
+
+describe('the picture of slide 6’s veil where its worker cannot start', () => {
+  it('is drawn by the page', async () => {
+    sheeted()
+    failing()
+    penned()
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(done => {
+      done(new Blob())
+    })
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:page')
+    const { paint, still } = veiled('M0,0L0,7L7,7Z')
+
+    paint()
+
+    await vi.waitFor(() => expect(still.getAttribute('href')).toBe('blob:page'))
+  })
+
+  it('is left out where the page cannot draw it either', async () => {
+    sheeted()
+    failing()
+    const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const { paint, still } = veiled('M0,0L0,6L6,6Z')
+
+    paint()
+
+    await vi.waitFor(() => expect(context).toHaveBeenCalled())
+    expect(still.hasAttribute('href')).toBe(false)
   })
 })
 
