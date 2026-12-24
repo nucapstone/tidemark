@@ -62,8 +62,8 @@ async function sounding(page: Page): Promise<void> {
 }
 
 /**
- * Waits for the faces to load, for the grain a slide rasters after it is drawn,
- * and for the stage's animations to end.
+ * Waits for the faces to load, for the grain a slide rasters and the veil a
+ * worker draws after the slide is drawn, and for the stage's animations to end.
  */
 async function settled(page: Page): Promise<void> {
   await page.locator('.tm-talk-frame').evaluate(async frame => {
@@ -80,6 +80,19 @@ async function settled(page: Page): Promise<void> {
       }
       const mask = (grain.firstElementChild as HTMLElement).style.maskImage
       await Object.assign(new Image(), { src: mask.slice(mask.indexOf('"') + 1, mask.lastIndexOf('"')) }).decode()
+    }
+    // The veil is the only picture slide 6 lays on its plate.
+    const veil = frame.querySelector('.tk-layer:not([aria-hidden]) svg.tk-data image')
+    if (veil) {
+      if (!veil.hasAttribute('href')) {
+        await new Promise<void>(laid => {
+          new MutationObserver((_, watch) => {
+            watch.disconnect()
+            laid()
+          }).observe(veil, { attributeFilter: ['href'] })
+        })
+      }
+      await Object.assign(new Image(), { src: veil.getAttribute('href')! }).decode()
     }
     await new Promise<void>(painted => {
       requestAnimationFrame(() => requestAnimationFrame(() => painted()))
