@@ -72,3 +72,12 @@ test('runs the veil’s swell and slide 10’s together while the change goes on
   expect(swell.getAttribute('transform')).toBe('translate(7.0 0)')
   expect(Math.max(...rest) - Math.min(...rest)).toBeLessThan(0.5)
 })
+
+test('gives both slides a layer of their own for the change into slide 11 alone', () => {
+  const { incoming, outgoing, paint } = moving(10)
+  const hints = (): string[] => [incoming.style.willChange, outgoing.style.willChange]
+  paint(0.5)
+  expect(hints()).toStrictEqual(['transform, opacity', 'transform, opacity'])
+  paint(1)
+  expect(hints()).toStrictEqual(['', ''])
+})

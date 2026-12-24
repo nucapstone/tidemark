@@ -2,7 +2,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, onTestFinished, vi } from 'vitest'
 
-import { RECORDING } from '../../../../../../docs/classroom/presentations/2.0/slides/feedback-said.ts'
+import { RECORDING, SAID } from '../../../../../../docs/classroom/presentations/2.0/slides/feedback-said.ts'
 import { FEEDBACK } from '../../../../../../docs/classroom/presentations/2.0/slides/feedback.ts'
 import { Pencil } from '../../../../../../docs/classroom/presentations/2.0/slides/pencil.ts'
 import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
@@ -87,7 +87,7 @@ describe('the pencil on a slide drawn by one frame', () => {
     setIn(FACE.loaded)
     const { scene } = drawnOnce()
     const written = new Pencil(scene).write(80, 100, 'read first')
-    const mask = scene.svg.querySelector(written.text.getAttribute('mask')!.slice('url('.length, -1))!
+    const mask = [...scene.svg.querySelectorAll('mask')].at(-1)!
     const calls: string[] = []
     vi.spyOn(written.text, 'getExtentOfChar').mockImplementation(() => {
       calls.push('read')
@@ -114,6 +114,33 @@ describe('the pencil on a slide drawn by one frame', () => {
     const words = [...scene.svg.querySelectorAll('text.tk-hand')].map(line => line.textContent)
     const letters = words.join('').replaceAll(' ', '').length
     expect(vi.mocked(SVGTextElement.prototype.getExtentOfChar)).toHaveBeenCalledTimes(letters)
+  })
+
+  test.for([
+    ['unbegun', 0, false],
+    ['part written', 0.5, true],
+    ['whole', 2, false]
+  ] as const)('wears a mask on a line that is %s: %s of its time, %s', ([, share, worn]) => {
+    staging()
+    setIn(FACE.loaded)
+    const { scene } = drawnOnce()
+    const written = new Pencil(scene).write(80, 100, 'ab')
+    written.run(share * written.duration, 0)
+    expect(written.text.hasAttribute('mask')).toBe(worn)
+  })
+
+  test.for([
+    ['clear', 0, 'none'],
+    ['shown', SAID.swot + 1, 'inline']
+  ] as const)('holds the band’s masks out of the drawing while it is %s', ([, at, display]) => {
+    staging()
+    setIn(FACE.loaded)
+    const host = document.createElement('div')
+    document.body.append(host)
+    const scene = new Scene(host, FEEDBACK, { elapsed: () => at })
+    onTestFinished(() => scene.dispose())
+    scene.go(0, true, 0)
+    expect(scene.svg.querySelector('.tk-fb-water')!.closest('[display]')!.getAttribute('display')).toBe(display)
   })
 
   test('keeps its words, strokes, and chip, laid out in the face that loads after the frame', async () => {

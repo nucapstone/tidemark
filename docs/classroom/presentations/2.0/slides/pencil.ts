@@ -112,7 +112,6 @@ export class Pencil {
     )
     const id = sc.id(`hand${index}`)
     const mask = sc.el('mask', { height: 900, id, maskUnits: 'userSpaceOnUse', width: 1600, x: 0, y: 0 }, sc.defs)
-    text.setAttribute('mask', `url(#${id})`)
     const seed = index * 53
     const dys = Array.from(words, (_, at) => 1.6 * jit(seed + at * 3))
     text.setAttribute('rotate', Array.from(words, (_, at) => fx(2.6 * jit(seed + 700 + at))).join(' '))

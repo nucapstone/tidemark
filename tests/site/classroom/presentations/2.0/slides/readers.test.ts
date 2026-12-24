@@ -2,7 +2,7 @@
 import { describe, expect, onTestFinished } from 'vitest'
 
 import { RECORDING } from '../../../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
-import { TAKE, spoken } from '../../../../../../docs/classroom/presentations/2.0/slides/readers-motion.ts'
+import { CUE, TAKE, spoken } from '../../../../../../docs/classroom/presentations/2.0/slides/readers-motion.ts'
 import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
 import { broken, staging, test } from '../../../../common/presentations/stage.ts'
@@ -124,6 +124,17 @@ describe('slide 2 of the 2.0 talk between its words', () => {
     const voice = RECORDING.voices![1]!
     const said = [voice[0]!, ...RECORDING.slides[1]!.slice(1), voice[1]!]
     expect(spoken([...TAKE.starts, TAKE.total][mark]!)).toBeCloseTo(said[mark]! - said[0]!, 2)
+  })
+
+  test.for([
+    { masks: 0, t: TAKE.starts[3]!, when: 'before the survey’s arrow starts' },
+    { masks: 1, t: CUE.crew + 0.45, when: 'while it draws' },
+    { masks: 0, t: TAKE.total - 0.1, when: 'once it is drawn' }
+  ])('masks an arrow only while its shaft is partly drawn, here $when', ({ masks, t }) => {
+    staging()
+    const { scene, seek } = recorded()
+    seek(recording.starts[3]! + t - TAKE.starts[3]!)
+    expect(scene.svg.querySelectorAll('[mask]')).toHaveLength(masks)
   })
 
   test('counts the lab’s places beside the price of each gauge', () => {

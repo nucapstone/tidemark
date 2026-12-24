@@ -4,7 +4,7 @@
 import { clamp, cubicOut, lerp, node } from '@tidemark/kit/drawing'
 
 import { down, opacityOf } from '../../stage/svg.ts'
-import { away, type Reading } from '../../transition/take.ts'
+import { afterwards, away, type Reading } from '../../transition/take.ts'
 import { G } from '../slides/cutaway.ts'
 import { fx } from '../slides/motion.ts'
 import * as frame from './frame.ts'
@@ -98,6 +98,14 @@ function pile(x: number): string {
 }
 
 /**
+ * Sets `name` on `part` where it differs, since WebKit draws an SVG part again
+ * after any write of one of its attributes, the same value included.
+ */
+function put(part: Element, name: string, value: string): void {
+  if (part.getAttribute(name) !== value) part.setAttribute(name, value)
+}
+
+/**
  * Slide 3's pier in paint order, each part growing out of slide 2's gauge: the
  * bed out from the gauge's datum, the middle pile out of its post, the other
  * piles off the middle one, the sensor out of the gauge's sensor on the arm's
@@ -161,7 +169,11 @@ function raised(
  * take hands over, the seabed's hatching waits for the handover, and the datum
  * line comes in with the rest of the slide.
  */
-export function pier({ from, layer, outgoing, to }: Reading): frame.Moment {
+export function pier({ from, incoming, layer, outgoing, to }: Reading): frame.Moment {
+  const stand = (): void => {
+    incoming.style.willChange = ''
+    outgoing.style.willChange = ''
+  }
   const art = from.querySelector('[data-mark=gauge]')!
   const post = frame.bounds(art.querySelector('[data-close=post]')!, outgoing)
   const datum = frame.bounds(art.querySelector('[data-close=datum]')!, outgoing)
@@ -190,18 +202,22 @@ export function pier({ from, layer, outgoing, to }: Reading): frame.Moment {
     const f = lift(ms)
     const tx = (axis - post.cx * grown) * f
     const ty = (G.bed - datum.cy * grown) * f
+    afterwards(stand)
+    // Each slide is painted once into a layer of its own, which the sink and the fades only move and blend.
+    last.style.willChange = 'transform, opacity'
+    next.style.willChange = 'opacity'
     // Some of the gauge's lines set their own visibility, which a hidden group does not override.
     away(art, false, 0)
-    carried.setAttribute('transform', `translate(${fx(tx)} ${fx(ty)}) scale(${lerp(1, grown, f).toFixed(4)})`)
+    put(carried, 'transform', `translate(${fx(tx)} ${fx(ty)}) scale(${lerp(1, grown, f).toFixed(4)})`)
     carried.style.opacity = opacityOf(1 - frame.move(ms, 978, 1118))
     for (const { copy, grow, holder, live, part } of copies) {
       away(part)
       if (live) {
         const { opacity, strokeOpacity } = (part as SVGElement).style
-        copy.setAttribute('d', part.getAttribute('d')!)
+        put(copy, 'd', part.getAttribute('d')!)
         Object.assign((copy as SVGElement).style, { opacity: opacity, strokeOpacity: strokeOpacity })
       }
-      holder.setAttribute('transform', grow(ms))
+      put(holder, 'transform', grow(ms))
     }
     away(hatch)
     for (const part of rest) away(part, ms < NOTES.sensor, frame.move(ms, NOTES.sensor, NOTES.swell))

@@ -8,7 +8,7 @@ import { cubicOut, lerp, node } from '@tidemark/kit/drawing'
 
 import { H, SPOT, W } from '../../stage/schemas.ts'
 import { opacityOf, pixels } from '../../stage/svg.ts'
-import { away, type Reading } from '../../transition/take.ts'
+import { afterwards, away, type Reading } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
 import * as frame from './frame.ts'
 
@@ -162,7 +162,15 @@ export function plucks({ from, incoming, layer, outgoing, to }: Reading): Moment
     }
   })
   layer.append(...marks)
+  const stand = (): void => {
+    incoming.style.willChange = ''
+    outgoing.style.willChange = ''
+  }
   return (ms, next, last) => {
+    afterwards(stand)
+    // Each slide keeps one raster, which the compositor scales and fades.
+    last.style.willChange = 'transform, opacity'
+    next.style.willChange = 'opacity'
     last.style.transformOrigin = frame.origin(a.cx, a.cy)
     last.style.transform = `scale(${scale(ms)})`
     fade(last, ms, next)

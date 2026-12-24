@@ -185,6 +185,19 @@ describe('each 2.0 transition', () => {
 })
 
 describe('what a 2.0 transition draws on its veil', () => {
+  test('holds each slide as a compositing layer until the passes streaming into slide 9 land', () => {
+    const { frame, incoming, outgoing } = stacked(8)
+    const draw = GAPS[7]!.draw(veilIn(frame))
+    const layers = (): string[] => [incoming, outgoing].map(slide => slide.style.willChange)
+    draw(0.5, incoming, outgoing)
+    const during = layers()
+    draw(1, incoming, outgoing)
+    expect([during, layers()]).toStrictEqual([
+      ['transform', 'transform'],
+      ['', '']
+    ])
+  })
+
   test('flies the craft that rules the page as an open outline at the stage’s weight', () => {
     const { frame, incoming, outgoing } = stacked(4)
     const veil = veilIn(frame)
@@ -193,6 +206,20 @@ describe('what a 2.0 transition draws on its veil', () => {
     expect(new Set(parts.map(({ style }) => `${style.fill} ${style.stroke} ${style.strokeWidth}`))).toStrictEqual(
       new Set(['none var(--tm-ink) 2.2px'])
     )
+  })
+
+  test('fades each slide on its own layer while the page is ruled, and drops the layers at the end', () => {
+    const { frame, incoming, outgoing } = stacked(4)
+    const draw = GAPS[3]!.draw(veilIn(frame))
+    const layers = (at: number): string[] => {
+      draw(at, incoming, outgoing)
+      return [incoming.style.willChange, outgoing.style.willChange]
+    }
+    expect([layers(0), layers(LAST), layers(1)]).toStrictEqual([
+      ['transform', 'transform'],
+      ['transform', 'transform'],
+      ['', '']
+    ])
   })
 
   test('lands the count on the casebook cover’s figure and hides the bands and edges it carries', () => {
@@ -215,7 +242,7 @@ describe('what the transitions out of slides 9 and 10 draw on their veils', () =
     const veil = veilIn(frame)
     GAPS[9]!.draw(veil)(0, incoming, outgoing)
     const numbers = [...veil.querySelectorAll('text')]
-    const sea = veil.querySelector('g[mask] > path')!
+    const sea = veil.querySelector('path[style*="fill"]')!
     expect([
       numbers.slice(0, 4).map(number => number.textContent),
       numbers.every(number => sea.compareDocumentPosition(number) & Node.DOCUMENT_POSITION_FOLLOWING)

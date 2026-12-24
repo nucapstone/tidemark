@@ -9,7 +9,7 @@ import type { Scene } from '../../beats/scene.ts'
 import type * as site from '../../stage/site.ts'
 import * as drop from './data-fall.ts'
 import { coastOf } from './data-veil.ts'
-import { RADIANS, fx } from './motion.ts'
+import { RADIANS, fx, put } from './motion.ts'
 import { type Projector, coastline, facing, toView } from './sphere.ts'
 import { INCLINATION } from './studies.ts'
 
@@ -92,26 +92,18 @@ function days(): string[] {
 }
 
 /**
- * The mask on `sc` that fades what it covers with its distance from Maine.
+ * The paint of the class `cls`'s color that fades with its distance from Maine.
  */
-function focusOf(sc: Scene): string {
-  const [shade, id] = [sc.id('focus-shade'), sc.id('focus')]
+function focused(sc: Scene, cls: string): string {
+  const id = sc.id(cls)
   const [cx, cy] = MAINE_AT
-  const box = {
-    height: 2 * GLOBE.r + 20,
-    width: 2 * GLOBE.r + 20,
-    x: GLOBE.cx - GLOBE.r - 10,
-    y: GLOBE.cy - GLOBE.r - 10
-  }
   const fade = sc.el(
     'radialGradient',
-    { cx: fx(cx), cy: fx(cy), gradientUnits: 'userSpaceOnUse', id: shade, r: fx(FOCUS.r * GLOBE.r) },
+    { cx: fx(cx), cy: fx(cy), gradientUnits: 'userSpaceOnUse', id, r: fx(FOCUS.r * GLOBE.r) },
     sc.defs
   )
-  sc.el('stop', { offset: FOCUS.whole, 'stop-color': '#fff' }, fade)
-  sc.el('stop', { offset: 1, 'stop-color': '#fff', 'stop-opacity': FOCUS.left }, fade)
-  const mask = sc.el('mask', { ...box, id, maskUnits: 'userSpaceOnUse' }, sc.defs)
-  sc.el('rect', { ...box, fill: `url(#${shade})` }, mask)
+  sc.el('stop', { class: cls, offset: FOCUS.whole }, fade)
+  sc.el('stop', { class: cls, offset: 1, 'stop-opacity': FOCUS.left }, fade)
   return `url(#${id})`
 }
 
@@ -185,28 +177,29 @@ function spread(points: readonly Point[]): number {
  */
 function ground(sc: Scene, lines: readonly (readonly drop.Carried[])[], parent: Element) {
   const disc = seaOf(sc, parent)
-  const clip = sc.id('globe')
-  sc.el('circle', { cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r }, sc.el('clipPath', { id: clip }, sc.defs))
-  const focus = focusOf(sc)
-  const land = sc.g({ 'clip-path': `url(#${clip})` }, parent)
-  sc.el('path', { class: 'tk-land tk-dt-land', d: coastline(stage), mask: focus }, land)
+  // The projection presses every point onto the disc, so the land needs no cut at the limb.
+  const land = sc.el('path', { class: 'tk-land tk-dt-land', d: coastline(stage) }, parent)
+  land.style.fill = focused(sc, 'tk-dt-at-land')
+  land.style.stroke = focused(sc, 'tk-dt-at-shore')
   const grid = sc.el('path', { class: 'tk-dt-grat', d: graticule() }, parent)
   const maine = sc.el('path', { class: 'tk-dt-maine', d: drop.traced(lines, point => point.globe) }, parent)
-  return { disc, focus, grid, land, maine }
+  return { disc, grid, land, maine }
 }
 
 /**
- * The mesh on `parent` under the `focus` mask, and its painter at day `day` of
- * the cycle, each day's tracks fading in over their own day. Each day is a path
- * of its own, so the mesh brightens where the days' tracks cross.
+ * The mesh on `parent`, fading with its distance from Maine, and its painter at
+ * day `day` of the cycle, each day's tracks fading in over their own day. Each
+ * day is a path of its own, so the mesh brightens where the days' tracks cross.
  */
-function meshOf(sc: Scene, focus: string, parent: Element) {
-  const group = sc.g({ mask: focus }, parent)
+function meshOf(sc: Scene, parent: Element) {
+  const group = sc.g({}, parent)
+  const stroke = focused(sc, 'tk-dt-at-mesh')
   const paths = days().map(d => sc.el('path', { class: 'tk-dt-mesh', d }, group))
+  for (const path of paths) path.style.stroke = stroke
   return {
     group,
     paint(day: number): void {
-      for (const [k, path] of paths.entries()) path.setAttribute('opacity', fx(clamp(day - k)))
+      for (const [k, path] of paths.entries()) put(path, 'opacity', fx(clamp(day - k)))
     }
   }
 }
@@ -220,8 +213,8 @@ export function globe(sc: Scene, ch: site.Plated, parent: Element) {
   const flat = lines.flat()
   const end = spread(flat.map(point => point.map)) / spread(flat.map(point => point.globe))
   const group = sc.g({}, parent)
-  const { disc, focus, grid, land, maine } = ground(sc, lines, group)
-  const mesh = meshOf(sc, focus, group)
+  const { disc, grid, land, maine } = ground(sc, lines, group)
+  const mesh = meshOf(sc, group)
   const [mx, my] = MAINE_AT
   const ring = sc.el('circle', { class: 'tk-dt-ring', cx: fx(mx), cy: fx(my), opacity: 0 }, group)
   const carried = sc.el('path', { class: 'tk-dt-carried', visibility: 'hidden' }, parent)
@@ -246,15 +239,12 @@ export function globe(sc: Scene, ch: site.Plated, parent: Element) {
       const [tx, ty] = [lerp(mx, to[0], at.way), lerp(my, to[1], at.way)]
       const moved = ([x, y]: Point): Point => [(x - mx) * at.scale + tx, (y - my) * at.scale + ty]
       mesh.paint(day)
-      group.setAttribute(
-        'transform',
-        `translate(${fx(tx)} ${fx(ty)}) scale(${at.scale.toFixed(3)}) translate(${-mx} ${-my})`
-      )
-      group.setAttribute('opacity', at.globe.toFixed(3))
-      for (const part of [grid, mesh.group]) part.setAttribute('opacity', at.tracks.toFixed(3))
-      land.setAttribute('opacity', at.land.toFixed(3))
-      ring.setAttribute('opacity', fx(shown))
-      ring.setAttribute('r', fx(RING.r * lerp(RING.from, 1, shown)))
+      put(group, 'transform', `translate(${fx(tx)} ${fx(ty)}) scale(${at.scale.toFixed(3)}) translate(${-mx} ${-my})`)
+      put(group, 'opacity', at.globe.toFixed(3))
+      for (const part of [grid, mesh.group]) put(part, 'opacity', at.tracks.toFixed(3))
+      put(land, 'opacity', at.land.toFixed(3))
+      put(ring, 'opacity', fx(shown))
+      put(ring, 'r', fx(RING.r * lerp(RING.from, 1, shown)))
       drop.rimmed(disc, ring, p, at, RING.width)
       carry(p, at, moved, laid)
       if (p >= 1) return 1

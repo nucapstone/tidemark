@@ -46,6 +46,19 @@ describe('slide 4 on the recorded talk', () => {
     expect(carried).toStrictEqual([true, true, false])
   })
 
+  test('writes the globe it holds once, then again once it moves', () => {
+    const radii = heard(
+      slide => {
+        const sea = slide.querySelector('.tk-globe-sea')!
+        const radius = sea.getAttribute('r')
+        sea.setAttribute('r', '0')
+        return radius === '0'
+      },
+      [112.6, 114.34, 114.5]
+    )
+    expect(radii).toStrictEqual([false, true, false])
+  })
+
   test('places its clock on the recording, from its voice to the change that follows', () => {
     const voice = RECORDING.voices![3]!
     const from = voice[0]!

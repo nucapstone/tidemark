@@ -265,7 +265,7 @@ export function closing(sc: Scene): (t: number) => void {
     m.pop(sensor, t, cue - 0.1)
     m.fade(beam, m.run(t, cue + 0.1, 0.4))
     m.stroke(level, m.run(t, cue + 0.15, 0.3))
-    m.stroke(rise.shaft, m.run(t, cue + 0.2, 0.5))
+    rise.draw(m.run(t, cue + 0.2, 0.5))
     m.pop(rise.head, t, cue + 0.69)
     arrive(unknown, t, cue - 0.3, cue, 16)
   }

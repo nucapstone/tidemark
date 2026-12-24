@@ -15,11 +15,12 @@ function layered(beat: 'first' | 'last', frame: HTMLElement, index: number): HTM
 }
 
 /**
- * Draws the first moment of the 2.0 transition from slide `gap`, then counts
- * the points between two style reads at which a node joins the page, beside
- * whether the take drew its veil rather than falling back to a fade.
+ * Draws the 2.0 transition from slide `gap` at a `share` of the way through, its
+ * first moment unless one is named, then counts the points between two style
+ * reads at which a node joins the page, beside whether the take drew its veil
+ * rather than falling back to a fade.
  */
-export function interrupted(gap: number): [points: number, drawn: boolean] {
+export function interrupted(gap: number, share: number = 0): [points: number, drawn: boolean] {
   const { paint, veil } = moving(gap)
   const append = Element.prototype.append
   const reads = vi.spyOn(globalThis, 'getComputedStyle')
@@ -29,7 +30,7 @@ export function interrupted(gap: number): [points: number, drawn: boolean] {
     if (this.isConnected) joins.add(reads.mock.calls.length)
     append.apply(this, parts)
   })
-  paint(0)
+  paint(share)
   joins.delete(0)
   joins.delete(reads.mock.calls.length)
   return [joins.size, veil.querySelectorAll('path').length > 1]

@@ -10,7 +10,7 @@ import { SETTLING } from '../../../../.vitepress/lib/shared/front/cycle/schemas.
 import { Charted } from '../../stage/coast.ts'
 import { GAUGES } from '../../stage/gauges.ts'
 import { quadInOut } from './eased.ts'
-import { fx } from './motion.ts'
+import { fx, put, styled } from './motion.ts'
 
 /**
  * The stage frame Maine's coast is inked in, west, south, and north of which the
@@ -37,10 +37,10 @@ export function rimmed(
   { resting, scale }: { resting: number; scale: number },
   width: number
 ): void {
-  const stroke = `${fx(width * Math.sqrt(resting * scale))}px`
-  ring.style.strokeWidth = stroke
-  disc.classList.toggle('tk-is-falling', p > 0)
-  disc.style.strokeWidth = p > 0 ? stroke : ''
+  const stroke = `${Number(fx(width * Math.sqrt(resting * scale)))}px`
+  styled(ring, 'stroke-width', stroke)
+  if (disc.classList.contains('tk-is-falling') !== p > 0) disc.classList.toggle('tk-is-falling')
+  styled(disc, 'stroke-width', p > 0 ? stroke : '')
 }
 
 /**
@@ -138,13 +138,13 @@ export function carrier(
 ): (p: number, at: ReturnType<typeof falling>, moved: (point: Point) => Point, laid: (point: Point) => Point) => void {
   return (p, at, moved, laid) => {
     const going = p > 0 && p < 1
-    maine.setAttribute('visibility', p > 0 ? 'hidden' : 'visible')
-    maine.style.strokeWidth = `${(SHORE.globe * at.resting).toFixed(2)}px`
-    carried.setAttribute('visibility', going ? 'visible' : 'hidden')
+    put(maine, 'visibility', p > 0 ? 'hidden' : 'visible')
+    styled(maine, 'stroke-width', `${Number((SHORE.globe * at.resting).toFixed(2))}px`)
+    put(carried, 'visibility', going ? 'visible' : 'hidden')
     if (!going) return
-    carried.setAttribute('d', carriedPath(lines, moved, laid, at.carried))
-    carried.style.setProperty('--dt-carried', `${fx(100 * at.carried)}%`)
-    carried.style.strokeWidth = `${lerp(SHORE.globe * at.resting, SHORE.map, at.carried).toFixed(2)}px`
+    put(carried, 'd', carriedPath(lines, moved, laid, at.carried))
+    styled(carried, '--dt-carried', `${fx(100 * at.carried)}%`)
+    styled(carried, 'stroke-width', `${Number(lerp(SHORE.globe * at.resting, SHORE.map, at.carried).toFixed(2))}px`)
   }
 }
 

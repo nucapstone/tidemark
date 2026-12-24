@@ -182,7 +182,7 @@ export function traces(sc: Scene, parent: Element): (t: number, sec: number, at:
     m.fade(ask, m.run(t, m.CUE.every + 0.5, 0.5))
     pointer.setAttribute('transform', `translate(${fx(head + 76)} ${fx(ly - 66)})`)
     m.fade(pointer, m.run(t, m.CUE.every + 0.56, 0.3))
-    m.stroke(arrow.shaft, m.run(t, m.CUE.every + 0.56, 0.6))
+    arrow.draw(m.run(t, m.CUE.every + 0.56, 0.6))
     m.pop(arrow.head, t, m.CUE.every + 1.05)
   }
 }
@@ -223,7 +223,7 @@ export function storm(sc: Scene, parent: Element): { part: Block; paint: (t: num
       line.setAttribute('d', `M${PEAK - 280} ${crest}h${fx(330 * m.run(t, dike - 0.4, 0.7))}`)
       spill.style.opacity = m.through([0, 1, 0.55, 1], (t - dike) / 1.4).toFixed(3)
       m.fade(gap.group, m.run(t, thirty - 0.15, 0.2) * back)
-      m.stroke(gap.shaft, m.run(t, thirty - 0.15, 0.45))
+      gap.draw(m.run(t, thirty - 0.15, 0.45))
       m.pop(gap.head, t, thirty + 0.22)
       const gone = m.run(t, crew - 0.9, 0.7, inOut)
       m.stroke(part.rule, m.run(t, thirty - 0.3, 0.6))

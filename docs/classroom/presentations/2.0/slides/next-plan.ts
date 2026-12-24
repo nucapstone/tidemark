@@ -94,7 +94,7 @@ function medallion(sc: Scene, i: number, target: Point) {
     if (filed) move.drawn(ring, run(t, 0.26, 0.9, quadInOut))
     else {
       grow(ring, sprung(t, 0.27, 0.3, 0.7), 0.85, cx)
-      ring.setAttribute('stroke-dashoffset', move.fx(-now * 9))
+      move.put(ring, 'stroke-dashoffset', move.fx(-now * 9))
     }
     bars.settle(tag, sprung(t, 0.16, 0.18, 0.6), 8)
     bars.settle(lift, sprung(t, 0.38, 0.18, 0.6), 22)
@@ -153,8 +153,8 @@ export function plan(sc: Scene, first: number) {
     const pulse = ARRIVALS.reduce((k, at) => k + move.keyed([0, 0.5, 0], run(now, at, 0.42)), 1)
     const arrived = run(now, LAST + 0.7, 0.5)
     move.drawn(track, run(now, THIRD - 0.5, 0.9, quadInOut))
-    done.setAttribute('width', move.fx(width))
-    ahead.setAttribute('stroke-dashoffset', move.fx(-now * 14))
+    move.put(done, 'width', move.fx(width))
+    move.put(ahead, 'stroke-dashoffset', move.fx(-now * 14))
     move.place(bead, x, y, pulse)
     move.alpha(bead, run(now, THIRD - 0.1, 0.4))
     move.place(arrow, -10 * (1 - arrived), 0)

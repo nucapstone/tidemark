@@ -42,8 +42,6 @@
   }
 
   & .tk-dt-land {
-    fill            : light-dark(color-mix(in oklab, var(--tm-toronto-pale) 22%, var(--tm-ground-lift)), color-mix(in oklab, var(--tm-toronto) 16%, var(--tm-dark-lift)));
-    stroke          : color-mix(in srgb, var(--dt-shore-out) 55%, transparent);
     stroke-linejoin : round;
     stroke-width    : 1;
     vector-effect   : non-scaling-stroke;
@@ -65,7 +63,6 @@
 
   & .tk-dt-mesh {
     fill          : none;
-    stroke        : color-mix(in srgb, color-mix(in srgb, var(--tk-toronto) 72%, var(--tm-quiet)) 52%, transparent);
     stroke-width  : 1.5;
     vector-effect : non-scaling-stroke;
   }
@@ -119,6 +116,18 @@
   }
 
   & .tk-dt-swath { fill: color-mix(in srgb, var(--tk-toronto) 11%, transparent); }
+
+  /* The page's ground, laid over the map where it fades out. */
+  & .tk-dt-page { stop-color: var(--tm-page); }
+
+  & .tk-dt-past { fill: var(--tm-page); }
+
+  /* The colors of the globe's land, shore, and mesh, each in a gradient that fades from Maine. */
+  & .tk-dt-at-land { stop-color: light-dark(color-mix(in oklab, var(--tm-toronto-pale) 22%, var(--tm-ground-lift)), color-mix(in oklab, var(--tm-toronto) 16%, var(--tm-dark-lift))); }
+
+  & .tk-dt-at-shore { stop-color: color-mix(in srgb, var(--dt-shore-out) 55%, transparent); }
+
+  & .tk-dt-at-mesh { stop-color: color-mix(in srgb, color-mix(in srgb, var(--tk-toronto) 72%, var(--tm-quiet)) 52%, transparent); }
 
   & .tk-dt-shade { fill: light-dark(rgb(26 26 26 / 0.3), rgb(0 0 0 / 0.62)); }
 }

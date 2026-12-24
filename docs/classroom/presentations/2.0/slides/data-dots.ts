@@ -11,7 +11,7 @@ import * as site from '../../stage/site.ts'
 import { swell } from './data-fall.ts'
 import { SAID } from './data-said.ts'
 import { sprung } from './eased.ts'
-import { fx, show } from './motion.ts'
+import { fx, put, show, styled } from './motion.ts'
 import { run } from './timeline.ts'
 
 /**
@@ -68,7 +68,7 @@ function closeOn(capsule: SVGRectElement, share: number): void {
   const [x, y, width, height] = ['x', 'y', 'width', 'height'].map(name => Number(capsule.getAttribute(name)))
   const [cx, cy] = [x! + width! / 2, y! + height! / 2]
   const scale = lerp(1.25, 1, share).toFixed(3)
-  capsule.setAttribute('transform', `translate(${fx(cx)} ${fx(cy)}) scale(${scale}) translate(${fx(-cx)} ${fx(-cy)})`)
+  put(capsule, 'transform', `translate(${fx(cx)} ${fx(cy)}) scale(${scale}) translate(${fx(-cx)} ${fx(-cy)})`)
   show(capsule, share)
 }
 
@@ -138,9 +138,9 @@ function ripple(
   const opening = q < 0.5
   const u = 1 - (1 - (opening ? 2 * q : 2 * q - 1)) ** 1.5
   const scale = opening ? lerp(scales[0], scales[1], u) : lerp(scales[1], scales[2], u)
-  ring.setAttribute('r', fx(r * scale))
-  ring.setAttribute('opacity', fx(peak * (opening ? u : 1 - u)))
-  ring.style.strokeWidth = `${fx(2.5 * scale)}px`
+  put(ring, 'r', fx(r * scale))
+  put(ring, 'opacity', fx(peak * (opening ? u : 1 - u)))
+  styled(ring, 'stroke-width', `${Number(fx(2.5 * scale))}px`)
 }
 
 /**
@@ -173,8 +173,8 @@ export function dot(sc: Scene, gauge: Gauge, parent: Element, x = 0, y = 0): { n
  */
 export function pop(node: SVGGElement, x: number, y: number, seconds: number, grown = 1): void {
   const p = sprung(seconds, 0, DOTS.bounce, DOTS.length)
-  node.setAttribute('transform', `translate(${fx(x)} ${fx(y)}) scale(${Math.max(p * grown, 0.001).toFixed(3)})`)
-  node.setAttribute('opacity', fx(p))
+  put(node, 'transform', `translate(${fx(x)} ${fx(y)}) scale(${Math.max(p * grown, 0.001).toFixed(3)})`)
+  put(node, 'opacity', fx(p))
 }
 
 /**

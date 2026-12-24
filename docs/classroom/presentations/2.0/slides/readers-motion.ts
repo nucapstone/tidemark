@@ -156,9 +156,10 @@ export function stroke(part: SVGElement, p: number): void {
 
 /**
  * A vee arrow from (`x1`, `y1`) through the control point (`qx`, `qy`) to
- * (`x2`, `y2`): a shaft swelling from a hairline, drawn along its length
- * through a mask, a slender head, and a dot at its origin, or a bar across it
- * where it measures a gap.
+ * (`x2`, `y2`): a shaft swelling from a hairline, a slender head, and a dot at
+ * its origin, or a bar across it where it measures a gap. `draw` shows the
+ * shaft to a share of its length, through a mask it wears only while partly
+ * drawn.
  */
 export function vee(
   sc: Scene,
@@ -166,7 +167,7 @@ export function vee(
   [x1, y1, qx, qy, x2, y2]: readonly [number, number, number, number, number, number],
   size: number,
   base: 'bar' | 'dot'
-): { group: SVGGElement; shaft: SVGPathElement; head: SVGPathElement } {
+): { draw: (p: number) => void; group: SVGGElement; head: SVGPathElement } {
   const group = sc.g({ class: 'tk-vee' }, parent)
   const angle = Math.atan2(y2 - qy, x2 - qx)
   const [ux, uy] = [Math.cos(angle), Math.sin(angle)]
@@ -189,12 +190,18 @@ export function vee(
     sc.defs
   )
   const shaft = node('path', { class: 'tk-vee-mask', d: `M${x1} ${y1}Q${qx} ${qy} ${point(mx, my)}` }, mask)
-  sc.el('path', { d: swollen([x1, y1, qx, qy, mx, my]), mask: `url(#${id})` }, group)
+  const swell = sc.el('path', { d: swollen([x1, y1, qx, qy, mx, my]) }, group)
   const across = Math.atan2(qy - y1, qx - x1) + Math.PI / 2
   const [ax, ay] = [9 * Math.cos(across), 9 * Math.sin(across)]
   if (base === 'dot') sc.el('circle', { cx: x1, cy: y1, r: 3.6 }, group)
   else sc.el('path', { class: 'tk-vee-bar', d: `M${point(x1 - ax, y1 - ay)}L${point(x1 + ax, y1 + ay)}` }, group)
   const d = `M${point(x2, y2)}Q${at(0.5, 0.16)} ${at(1.08, 0.46)}Q${at(0.86, 0.12)} ${point(mx, my)}Q${at(0.86, -0.12)} ${at(1.08, -0.46)}Q${at(0.5, -0.16)} ${point(x2, y2)}Z`
   const head = sc.el('path', { class: 'tk-vee-head', d }, group)
-  return { group, head, shaft }
+  const draw = (p: number): void => {
+    stroke(shaft, p)
+    swell.style.display = p > 0 ? '' : 'none'
+    if (p > 0 && p < 1) swell.setAttribute('mask', `url(#${id})`)
+    else swell.removeAttribute('mask')
+  }
+  return { draw, group, head }
 }

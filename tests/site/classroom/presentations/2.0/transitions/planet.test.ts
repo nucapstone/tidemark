@@ -15,15 +15,21 @@ const TAKE = GAPS[2]!
 /**
  * The move from slide 3 to slide 4 laid over both slides, drawn at any
  * millisecond before its end, its first frame already drawn, with the speaker's
- * stamp in the corner where `stamped`.
+ * stamp in the corner where `stamped`, and slide 4 holding its carried look,
+ * its sea marked by a radius of 123, where `holds`.
  */
-function carried(stamped: boolean = false) {
+function carried(holds: boolean = false, stamped: boolean = false) {
   staging()
   const frame = framed()
   const from = staged(SLIDES[2]!.slide, frame)
   const to = staged(SLIDES[3]!.slide, frame)
   from.go(from.last, true)
   to.go(0, true)
+  if (holds) {
+    const sea = to.svg.querySelector('.tk-globe-sea')!
+    sea.parentElement!.classList.add('tk-carried')
+    sea.setAttribute('r', '123')
+  }
   from.svg.querySelector<SVGTextElement>('text.tk-label')!.style.fill = INK
   if (stamped) {
     const corner = node('svg', { class: 'tk-corner' }, frame)
@@ -76,6 +82,15 @@ describe('the move up over the pier and out to the Earth', () => {
     )
   })
 
+  test('copies slide 4’s globe while the pier rests overhead, ahead of the pull back', () => {
+    const { draw, veil } = carried()
+    const earth = () => planOf(veil).previousElementSibling!.childElementCount
+    const opening = earth()
+    draw(1400)
+
+    expect([opening, earth()]).toStrictEqual([0, 1])
+  })
+
   test('lands on slide 4’s globe, drawn without washes, in place of the pier', () => {
     const { art, draw, incoming, veil } = carried()
     draw(TAKE.duration - 1)
@@ -92,11 +107,19 @@ describe('the move up over the pier and out to the Earth', () => {
       'hidden'
     ])
   })
+
+  test.for([
+    { copies: 1, holds: true },
+    { copies: 0, holds: false }
+  ])('copies the globe off slide 4 itself where it holds its carried look: $holds', ({ copies, holds }) => {
+    const { veil } = carried(holds)
+    expect(veil.querySelectorAll('circle[r="123"]')).toHaveLength(copies)
+  })
 })
 
 describe('the speaker’s corner through the move to slide 4', () => {
   test('draws whole up to the speaker’s portrait and stamp', () => {
-    const { veil } = carried(true)
+    const { veil } = carried(false, true)
     const clip = veil.querySelector('clipPath path[clip-rule="evenodd"]')!
     const outline = clip.getAttribute('d')!
 

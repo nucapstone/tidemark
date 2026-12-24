@@ -14,6 +14,7 @@ import { PANEL, map, readyVeil } from './data-map.ts'
 import { RECORDING, SAID } from './data-said.ts'
 import { tiltAt, tipped } from './data-tilt.ts'
 import { glide } from './eased.ts'
+import { put, styled } from './motion.ts'
 import { EASE, clock, run } from './timeline.ts'
 
 /**
@@ -39,6 +40,8 @@ export const DATA: Slide = {
     const sky = sc.g()
     const ball = globe(sc, lower.ch, sky)
     const about = lower.ch.P(MAINE)
+    // The map and the falling globe fade at the panel's edges under one drawing over both.
+    sc.svg.append(lower.edges)
     heading(sc, 'DATA', 'Where SWOT sees Maine')
     const words = column(sc, lower.marks, sc.svg)
     sc.tick(s => {
@@ -48,14 +51,11 @@ export const DATA: Slide = {
       const angle = tiltAt(now, LANDED.to)
       const shown = run(now, CLOSED - 0.5, 0.5, glide)
       const opacity = ball.paint(day, point => tipped(point, about, angle), p, PANEL, shown, about)
-      // The falling globe takes the map's own fade at the panel's edges.
-      if (p > 0 && p < 1) sky.setAttribute('mask', lower.fadeMask)
-      else sky.removeAttribute('mask')
-      // WebKit draws the masks under a fully clear group, and the landed globe is one.
-      sky.style.display = p < 1 ? '' : 'none'
-      lower.group.setAttribute('opacity', opacity.toFixed(3))
+      // WebKit draws what is under a fully clear group, and the landed globe is one.
+      styled(sky, 'display', p < 1 ? '' : 'none')
+      put(lower.group, 'opacity', opacity.toFixed(3))
       // The veil is a separate image, so it stays over the sea while the land is hidden.
-      lower.land.style.visibility = p < 1 ? 'hidden' : ''
+      styled(lower.land, 'visibility', p < 1 ? 'hidden' : '')
       lower.paint(now)
       words(now, day)
     })

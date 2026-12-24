@@ -8,6 +8,7 @@ import { COASTLINE } from '../../../../.vitepress/lib/shared/gauges/map/coast.ts
 import type { Scene } from '../../beats/scene.ts'
 import { recordedShore } from '../../stage/coast.ts'
 import { opacityOf, ramp } from '../../stage/svg.ts'
+import { type Coat, type Fade, pictured } from './opening-ground.ts'
 import * as map from './opening-map.ts'
 import { glide, inOut, since } from './opening-motion.ts'
 import { SAID, heard } from './opening-said.ts'
@@ -65,27 +66,30 @@ function bundled(d: string): string[] {
 }
 
 /**
- * Strokes of the paths at `hrefs` at each width and opacity of `strokes`, each
- * width's opacity set on its group so that where two paths overlap it shows as
- * one.
+ * Strokes of the paths `lines`, each defined under its `href`, at each width
+ * and opacity of `strokes`, each width's opacity set on its group so that where
+ * two paths overlap it shows as one. Returns each width as a coat of its
+ * picture.
  */
 function shallows(
   sc: Scene,
-  hrefs: readonly string[],
+  lines: readonly { d: string; href: string }[],
   parent: Element,
   strokes: readonly (readonly [number, number])[]
-): void {
-  for (const [width, opacity] of strokes) {
+): Coat[] {
+  return strokes.map(([width, opacity]) => {
     const group = sc.g({ opacity }, parent)
-    for (const href of hrefs) sc.el('use', { class: 'tk-op-shallow', href, 'stroke-width': width }, group)
-  }
+    const [like] = lines.map(({ href }) => sc.el('use', { class: 'tk-op-shallow', href, 'stroke-width': width }, group))
+    return { alpha: opacity, like: like!, paths: lines.map(({ d }) => d) }
+  })
 }
 
 /**
- * The clip holding the chart under the banner's strip, and the mask fading it
- * in from the page over the coast's cut western edge.
+ * The clip holding the chart under the banner's strip, the mask fading it in
+ * from the page over the coast's cut western edge, and the span that mask
+ * fades across.
  */
-export function bounds(sc: Scene): { clip: string; fade: string } {
+export function bounds(sc: Scene): { clip: string; fade: string; span: Fade } {
   const west = Math.min(...COASTLINE.flat().map(([longitude]) => longitude))
   const from = Math.max(300, map.at(west, 44)[0] + SHOALS[0][0] / 2)
   const clip = sc.id('chart')
@@ -99,9 +103,10 @@ export function bounds(sc: Scene): { clip: string; fade: string } {
     },
     sc.el('clipPath', { id: clip }, sc.defs)
   )
+  const span = [from, 640] as const
   const gradient = ramp(
     'linearGradient',
-    { gradientUnits: 'userSpaceOnUse', id: sc.id('west'), x1: from, x2: 640, y1: 0, y2: 0 },
+    { gradientUnits: 'userSpaceOnUse', id: sc.id('west'), x1: from, x2: span[1], y1: 0, y2: 0 },
     [
       [0, 1, 'tk-mask-out'],
       [1, 1, 'tk-mask-in']
@@ -111,27 +116,29 @@ export function bounds(sc: Scene): { clip: string; fade: string } {
   const fade = sc.id('fade')
   const mask = sc.el('mask', { height: 900, id: fade, maskUnits: 'userSpaceOnUse', width: 1600, x: 0, y: 0 }, sc.defs)
   sc.el('rect', { fill: `url(#${gradient.id})`, height: 900, width: 1600 }, mask)
-  return { clip: `url(#${clip})`, fade: `url(#${fade})` }
+  return { clip: `url(#${clip})`, fade: `url(#${fade})`, span }
 }
 
 /**
  * The tide's fringe, the shallows, and the land, wiped in from the west on
  * "Tidemark" by a curtain of the page sliding off them.
  */
-export function coast(sc: Scene, clip: string, fade: string): (ms: number) => void {
+export function coast(sc: Scene, clip: string, fade: string, span: Fade): (ms: number) => void {
   const id = sc.id('shore')
   const d = geoPath(map.projection).digits(1)(recordedShore)!
   sc.el('path', { d, id }, sc.defs)
   const lines = bundled(d).map((part, k) => {
     const line = sc.id(`shore-${k}`)
     sc.el('path', { d: part, id: line }, sc.defs)
-    return `#${line}`
+    return { d: part, href: `#${line}` }
   })
-  const held = (): SVGGElement => sc.g({ mask: fade }, sc.g({ 'clip-path': clip }))
-  const fringe = held()
-  shallows(sc, lines, fringe, FRINGE)
-  shallows(sc, lines, held(), SHOALS)
-  sc.el('use', { class: 'tk-op-land', 'fill-rule': 'evenodd', href: `#${id}` }, held())
+  const held = (parent: Element): SVGGElement => sc.g({ mask: fade }, sc.g({ 'clip-path': clip }, parent))
+  const fringe = sc.g({ class: 'tk-op-fringe' })
+  pictured(sc, fringe, 'fringe', [shallows(sc, lines, held(fringe), FRINGE)], span)
+  const ground = sc.g()
+  const shoals = shallows(sc, lines, held(ground), SHOALS)
+  const land = sc.el('use', { class: 'tk-op-land', 'fill-rule': 'evenodd', href: `#${id}` }, held(ground))
+  pictured(sc, ground, 'ground', [shoals, [{ like: land, paths: [d] }]], span)
   const edge = ramp(
     'linearGradient',
     { gradientUnits: 'objectBoundingBox', id: sc.id('wipe'), x1: 0, x2: 1, y1: 0, y2: 0 },

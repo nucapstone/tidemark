@@ -61,6 +61,14 @@ export function say(part: Element, words: string): void {
 }
 
 /**
+ * Writes `value` as the inline style `name` on `part`, only where it differs
+ * from the value standing there, an empty `value` clearing the style.
+ */
+export function styled(part: ElementCSSInlineStyle, name: string, value: string): void {
+  if (part.style.getPropertyValue(name) !== value) part.style.setProperty(name, value)
+}
+
+/**
  * A part faded in over progress `p`.
  */
 export const show = (part: SVGElement, p: number): void => put(part, 'opacity', fx(clamp(p)))

@@ -10,6 +10,17 @@ import { drawings } from './drawings.ts'
 import { CHAPTERS, localTime } from './stops.ts'
 
 /**
+ * The seconds before its change at which a slide in `BUILT_AHEAD` is built.
+ */
+const AHEAD = 3
+
+/**
+ * The indexes of the slides built during the slide before them, since building
+ * one in the first frame of the change into it freezes that frame.
+ */
+const BUILT_AHEAD: ReadonlySet<number> = new Set([4])
+
+/**
  * The indexes of the slides whose first beat runs from the start of their
  * chapter, under the transition into them, which only slide 7 does.
  */
@@ -22,6 +33,13 @@ const DRAWN_UNDER_TRANSITION: ReadonlySet<number> = new Set([6])
 const BUILT_AT_THE_CHANGE: ReadonlySet<number> = new Set([0])
 
 /**
+ * The indexes of the slides that stand on their first moment while the change
+ * brings them in, each composited for the length of it and drawn again only once
+ * its clock moves, which only slide 6 is.
+ */
+export const STILL_UNDER_CHANGE: ReadonlySet<number> = new Set([5])
+
+/**
  * A layer carries one slide. Unlike the standalone step-through, the page
  * sends each drawing its frame from the audio playhead, so even a backward
  * seek inside a beat draws the same moment as playing through it.
@@ -29,6 +47,7 @@ const BUILT_AT_THE_CHANGE: ReadonlySet<number> = new Set([0])
 function layerIn(host: HTMLElement, index: number) {
   const { recording, slide } = drawings.at(index)
   const layer = Object.assign(document.createElement('div'), { className: 'tk-layer' })
+  if (BUILT_AT_THE_CHANGE.has(index)) layer.style.willChange = 'transform'
   host.append(layer)
   const elapsed = (seconds: number, beat: number): number => Math.max(0, seconds - recording.starts[beat]!)
   const folio = index > 0 && index < CHAPTERS.length - 1 ? index + 1 : null
@@ -101,6 +120,7 @@ function handoff(host: HTMLElement, current: Layer, held?: Layer): Drawing {
   previous.layer.setAttribute('aria-hidden', 'true')
   previous.layer.style.zIndex = '1'
   current.layer.style.zIndex = '2'
+  if (STILL_UNDER_CHANGE.has(current.index)) current.layer.style.willChange = 'transform'
   const last = previous.scene.last
   // The take runs on past its last word until the change starts, and is held where it stands then.
   const stands = localTime({ beat: last, slide: previous.index }, RECORDING.slides[current.index]![0])
@@ -110,6 +130,7 @@ function handoff(host: HTMLElement, current: Layer, held?: Layer): Drawing {
   return {
     dispose() {
       settle(draw, current.layer, previous.layer)
+      current.layer.style.willChange = ''
       previous.dispose()
       veil.remove()
     },
@@ -121,22 +142,27 @@ function handoff(host: HTMLElement, current: Layer, held?: Layer): Drawing {
 }
 
 /**
+ * Hides a layer the stage holds for a change.
+ */
+function hide({ layer }: Layer): void {
+  // Hidden rather than undisplayed, since the slide measures its own words.
+  layer.style.visibility = 'hidden'
+  layer.setAttribute('aria-hidden', 'true')
+}
+
+/**
  * Holds the slide before the one on the stage, hidden, for the transition into
  * it, since building a slide can freeze the page: either the layer the playhead
- * has just left, or one built once a frame has painted, ahead of a press.
+ * has just left, or one built once a frame has painted, ahead of a press. A
+ * slide in `BUILT_AHEAD` is also held, hidden, ahead of the change into it.
  */
 export function outgoing(host: HTMLElement) {
   let held: Layer | undefined
+  let coming: Layer | undefined
   let frame = 0
   const keep = (layer: Layer): void => {
-    if (BUILT_AT_THE_CHANGE.has(layer.index)) {
-      layer.dispose()
-      return
-    }
     layer.clocked.end()
-    // Hidden rather than undisplayed, since the slide measures its own words.
-    layer.layer.style.visibility = 'hidden'
-    layer.layer.setAttribute('aria-hidden', 'true')
+    hide(layer)
     held = layer
   }
   const take = (): Layer | undefined => {
@@ -158,15 +184,38 @@ export function outgoing(host: HTMLElement) {
       })
     })
   }
+  const forget = (): void => {
+    coming?.dispose()
+    coming = undefined
+  }
+  const arrive = (index: number): Layer => {
+    if (coming?.index !== index) {
+      forget()
+      return layerIn(host, index)
+    }
+    const built = coming
+    coming = undefined
+    built.layer.style.visibility = ''
+    built.layer.removeAttribute('aria-hidden')
+    return built
+  }
   return {
     drop,
+    /** Builds the slide at `index` hidden once its change is `AHEAD` seconds off. */
+    early(index: number, seconds: number): void {
+      if (coming || !BUILT_AHEAD.has(index) || !drawings.holds(index)) return
+      if (RECORDING.slides[index]![0]! - seconds > AHEAD) return
+      coming = layerIn(host, index)
+      hide(coming)
+    },
     enter(index: number, left?: Layer): Layer {
       drop()
-      const entered = layerIn(host, index)
+      const entered = arrive(index)
       if (left?.index === index - 1) keep(left)
       else left?.dispose()
       return entered
     },
+    forget,
     into: (current: Layer): Drawing => handoff(host, current, take()),
     /** Prepares the slide before `index` where a press of Play can draw the transition into it. */
     ready(index: number, pressable: boolean): void {

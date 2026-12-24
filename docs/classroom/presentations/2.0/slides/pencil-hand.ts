@@ -5,7 +5,7 @@
 import { clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { fx } from './motion.ts'
+import { fx, put } from './motion.ts'
 import { along } from './pencil-marks.ts'
 import type { Pencil } from './pencil.ts'
 
@@ -109,14 +109,20 @@ export class Written {
   }
 
   #ink(): void {
-    this.text.setAttribute('opacity', this.#since > 0 && this.#glyphs.length > 0 ? '1' : '0')
+    const begun = this.#since > 0 && this.#glyphs.length > 0
+    this.text.setAttribute('opacity', begun ? '1' : '0')
+    let whole = true
     for (const glyph of this.#glyphs) {
       const share = clamp((this.#since - glyph.at) / glyph.duration)
+      whole &&= share === 1
       if (share !== glyph.share) {
         glyph.share = share
         glyph.path.setAttribute('visibility', share > 0 ? 'visible' : 'hidden')
         glyph.path.style.strokeDasharray = `${share.toFixed(4)} 2`
       }
     }
+    // The line wears its mask only while it is part written, since an engine draws a mask on a clear line too.
+    if (begun && !whole) put(this.text, 'mask', `url(#${this.#mask.id})`)
+    else this.text.removeAttribute('mask')
   }
 }

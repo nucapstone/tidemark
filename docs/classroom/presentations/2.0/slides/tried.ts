@@ -39,8 +39,12 @@ export const TRIED: Slide = {
     const steps = leveling(sc, locs[1]!)
     const pins = [pinned(sc, locs[0]!, ROWS[0]!, SAID.seavey), pinned(sc, locs[2]!, ROWS[2]!, SAID.harbor)]
     const plot = floor(sc)
+    let drawn: number | undefined
     sc.tick(s => {
       const now = read(s)
+      // Every mark follows from `now`, and a repeated write would still redraw the slide
+      if (now === drawn) return
+      drawn = now
       book.paint(now)
       for (const part of [held, failed, open, steps, ...pins, plot]) part.paint(now)
       fold(

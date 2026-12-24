@@ -6,7 +6,16 @@ import { interrupted, moving } from '../../../../common/presentations/gaps.ts'
 import { test } from '../../../../common/presentations/stage.ts'
 
 test('reads every style of slide 11 before a mark of the stack joins the page', () => {
-  expect(interrupted(11)).toStrictEqual([0, true])
+  expect(interrupted(11, 0.1)).toStrictEqual([0, true])
+})
+
+test('leaves slide 11 to stand alone in the first frame and draws the veil at the next', () => {
+  const { paint, veil } = moving(11)
+  const drawn = [0, 0].map(share => {
+    paint(share)
+    return veil.querySelectorAll('path[fill^="url"]').length
+  })
+  expect(drawn).toStrictEqual([0, 3])
 })
 
 describe('the columns of slide 11 stacking into slide 12’s bar', () => {
@@ -34,6 +43,19 @@ describe('the columns of slide 11 stacking into slide 12’s bar', () => {
       true,
       ['hidden', 'hidden']
     ])
+  })
+
+  test('draws each area the same whichever way the playhead reaches a moment', () => {
+    const { paint, veil } = moving(11)
+    const drawn = () =>
+      [...veil.querySelectorAll('path[fill-opacity]')].map(path =>
+        ['d', 'fill-opacity', 'transform'].map(name => path.getAttribute(name))
+      )
+    const seen = [0, 0.5, 0.999, 0.5, 0, 0].map(t => {
+      paint(t)
+      return drawn()
+    })
+    expect([seen[3], seen[4], seen[5]]).toStrictEqual([seen[1], seen[0], seen[0]])
   })
 
   test('keeps slide 12’s own bar out of sight while the areas are still in flight', () => {

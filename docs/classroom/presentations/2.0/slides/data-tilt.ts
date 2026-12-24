@@ -2,10 +2,10 @@
  * The tip slide 6's map takes while the passes land on it, and the drawing of
  * its own it moves to for that.
  */
-import type { Box, Point } from '@tidemark/kit/drawing'
+import type { Point } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { RADIANS, fx } from './motion.ts'
+import { RADIANS, fx, styled } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
 /**
@@ -30,10 +30,9 @@ const down = (y: number): string => `${fx(y / 9)}%`
 
 /**
  * The drawing the tipped map moves to: a copy of the slide's, cut at its own
- * edges, on a sheet that tips about `at`, in a frame behind it that fades in
- * from `panel`'s left and top as far as `fade` names.
+ * edges, on a sheet that tips about `at`, in a frame behind it.
  */
-function drawingOf(sc: Scene, [left, top]: Point, fade: { left: number; top: number }, [x, y]: Box) {
+function drawingOf(sc: Scene, [left, top]: Point) {
   const frame = document.createElement('div')
   const sheet = document.createElement('div')
   const view = sc.svg.cloneNode(false) as SVGSVGElement
@@ -47,13 +46,8 @@ function drawingOf(sc: Scene, [left, top]: Point, fade: { left: number; top: num
     transformOrigin: `${across(left)} ${down(top)}`
   })
   Object.assign(frame.style, {
-    // Empty while the map lies flat, and Safari composites even an empty mask slowly.
     display: 'none',
     inset: '0',
-    maskComposite: 'intersect',
-    maskImage:
-      `linear-gradient(to right, transparent ${across(x)}, #000 ${across(x + fade.left)}), ` +
-      `linear-gradient(transparent ${down(y)}, #000 ${down(y + fade.top)})`,
     pointerEvents: 'none',
     position: 'absolute',
     zIndex: '-1'
@@ -78,38 +72,29 @@ export function tipped([x, y]: Point, at: Point, angle: number): Point {
 /**
  * Tips the map back about `at` by `angle` degrees. An SVG group takes no 3D
  * transform, so the tipped map moves to a drawing of its own behind the
- * slide's, and moves back once level. The panel the map shows stays flat: the
- * tipped drawing sits in a frame that fades in from the panel's left and top as
- * far as `fade` names, in place of the group's own mask.
+ * slide's, and moves back once level.
  */
-export function tilter(
-  sc: Scene,
-  at: Point,
-  fade: { left: number; top: number },
-  group: SVGGElement,
-  panel: Box
-): (angle: number) => void {
-  const { frame, sheet, view } = drawingOf(sc, at, fade, panel)
+export function tilter(sc: Scene, at: Point, group: SVGGElement): (angle: number) => void {
+  const { frame, sheet, view } = drawingOf(sc, at)
   const slot = sc.g()
   group.before(slot)
-  const mask = group.getAttribute('mask')!
   return angle => {
     const tipping = angle > 0.01
     // The frame's z-index of -1 paints behind its layer's ground once the layer
     // loses its isolation, which a restyle or a move of the drawing does.
-    if (tipping) frame.parentElement!.style.isolation = 'isolate'
-    frame.style.display = tipping ? '' : 'none'
+    if (tipping) styled(frame.parentElement!, 'isolation', 'isolate')
+    styled(frame, 'display', tipping ? '' : 'none')
     if (tipping !== (group.parentNode === view)) {
-      if (tipping) {
-        group.removeAttribute('mask')
-        view.append(group)
-      } else {
-        group.setAttribute('mask', mask)
-        slot.after(group)
-      }
+      if (tipping) view.append(group)
+      else slot.after(group)
     }
-    sheet.style.transform = tipping
-      ? `perspective(${fx((TILT.distance * sheet.clientWidth) / 1600)}px) rotateX(${angle.toFixed(3)}deg)`
-      : ''
+    styled(
+      sheet,
+      'transform',
+      tipping
+        ? `perspective(${Number(fx((TILT.distance * sheet.clientWidth) / 1600))}px) ` +
+            `rotateX(${Number(angle.toFixed(3))}deg)`
+        : ''
+    )
   }
 }

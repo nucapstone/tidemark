@@ -25,8 +25,8 @@ export const RIM = `stroke:${BLUE}`
  */
 export function widen(ring: SVGElement, r0: number, p: number): void {
   const grown = 1 + 1.56 * p
-  ring.setAttribute('r', move.fx(r0 * grown))
-  ring.setAttribute('stroke-width', (2.5 * grown).toFixed(2))
+  move.put(ring, 'r', move.fx(r0 * grown))
+  move.put(ring, 'stroke-width', (2.5 * grown).toFixed(2))
 }
 
 /**
@@ -143,7 +143,7 @@ export function offset(sc: Scene) {
   return (now: number): void => {
     move.drawn(base, run(now, SAID.tell - 0.7, 0.7, glide))
     labels(now)
-    glint.setAttribute('y', move.fx(TOP - 160 + (((now * 1000) / 9) % (h + 300))))
+    move.put(glint, 'y', move.fx(TOP - 160 + (((now * 1000) / 9) % (h + 300))))
     move.alpha(glint, run(now, SAID.error + 0.4, 0.4))
     const p = run(now, SAID.error, lock - SAID.error, EASE.line)
     move.place(seam, 0, BASE - cut - 70 * (1 - p) * Math.sin((now - SAID.error) * 2.6))

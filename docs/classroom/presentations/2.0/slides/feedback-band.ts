@@ -12,7 +12,7 @@ import * as site from '../../stage/site.ts'
 import { BAND, dimension, label, line } from './feedback-ink.ts'
 import { SAID } from './feedback-said.ts'
 import { shore } from './feedback-shore.ts'
-import { fx, rise, show } from './motion.ts'
+import { fx, put, rise, show } from './motion.ts'
 import type { Pencil } from './pencil.ts'
 import { EASE, run } from './timeline.ts'
 
@@ -176,6 +176,8 @@ export function band(sc: Scene, pencil: Pencil): (now: number) => void {
   return now => {
     const on = run(now, SAID.swot - 0.5, 0.7, EASE.inOut) * (1 - run(now, SAID.nov - 0.8, 0.6, EASE.inOut))
     show(outer, on)
+    // WebKit draws the band's masks under a clear group, so the band is undisplayed until it shows.
+    put(outer, 'display', on > 0 ? 'inline' : 'none')
     if (on <= 0) return
     const end = Math.round(lerp(BAND.right, 934, run(now, SAID.leave - 0.7, 0.5)))
     const crestD = `${crest(BAND.left, end, now)}L${end} ${fx(surface(end, now))}`

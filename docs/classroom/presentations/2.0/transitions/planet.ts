@@ -8,7 +8,7 @@ import { bisectLeft, cumsum } from 'd3-array'
 import { H, W } from '../../stage/schemas.ts'
 import { opacityOf } from '../../stage/svg.ts'
 import type { Boxed } from '../../transition/geometry.ts'
-import { away, type Reading, unclipCorner } from '../../transition/take.ts'
+import { afterwards, away, type Reading, unclipCorner } from '../../transition/take.ts'
 import { fx } from '../slides/motion.ts'
 import { openedGlobe, portland } from './earth.ts'
 import * as frame from './frame.ts'
@@ -31,6 +31,11 @@ const MALLET_E = 990
  * The scale the pier is seen at from overhead, the Earth whole being one.
  */
 const NEAR = 48
+/**
+ * A millisecond at which the pier rests seen from overhead, ahead of the
+ * pull back that shows the Earth.
+ */
+const RESTING = (MALLET_E + HIGH_A) / 2
 /**
  * The height at which the pier stands, seen from overhead.
  */
@@ -112,34 +117,53 @@ export function planet({ defs, from, incoming, layer, outgoing, to, veil }: Read
   const [x, y] = portland
   unclipCorner(defs, layer, veil)
   const earth = node('g', {}, layer)
-  openedGlobe(incoming, earth)
+  let copied = false
   const plan = node('g', {}, layer)
   const { deck, shapes, water } = overhead(from, outgoing, plan)
   const art = to.querySelector('.tk-globe-sea')!.parentElement
   const swing = flight(0.97, MALLET_E, FIFTH, s => sineInOut(s / 0.025) * sineInOut((1 - s) / 0.15))
   const landed = 1 - Math.log(1 + 0.03 * (NEAR - 1)) / Math.log(NEAR)
   const pull = flight(landed, MALLET_A, HIGH_A, s => s * s * sineInOut((1 - s) / 0.08))
+  let turned: number | undefined
+  const stand = (): void => {
+    incoming.style.willChange = ''
+    outgoing.style.willChange = ''
+  }
   return (ms, next, last) => {
+    afterwards(stand)
+    // Each slide only fades, so on a layer of its own it is drawn once.
+    next.style.willChange = 'opacity'
+    last.style.willChange = 'opacity'
+    if (!copied && ms >= RESTING) {
+      openedGlobe(incoming, earth)
+      copied = true
+    }
     const turn = swing(ms)
-    for (const { mark, round, start, stop } of shapes) {
-      assign(mark, {
-        height: fx(lerp(start.h, stop.h, turn)),
-        rx: fx(lerp(round[0], round[1], turn)),
-        width: fx(lerp(start.w, stop.w, turn)),
-        x: fx(lerp(start.x, stop.x, turn)),
-        y: fx(lerp(start.y, stop.y, turn))
-      })
+    if (turn !== turned) {
+      turned = turn
+      for (const { mark, round, start, stop } of shapes) {
+        assign(mark, {
+          height: fx(lerp(start.h, stop.h, turn)),
+          rx: fx(lerp(round[0], round[1], turn)),
+          width: fx(lerp(start.w, stop.w, turn)),
+          x: fx(lerp(start.x, stop.x, turn)),
+          y: fx(lerp(start.y, stop.y, turn))
+        })
+      }
     }
     const pulled = pull(ms)
     const zoom = NEAR ** (1 - pulled)
     const span = (zoom - 1) / (NEAR - 1)
     const spot = `translate(${lerp(x, deck.cx, span).toFixed(2)} ${lerp(y, middle, span).toFixed(2)})`
     const about = `translate(${(-x).toFixed(3)} ${(-y).toFixed(3)})`
-    plan.setAttribute('transform', `${spot} scale(${(zoom / NEAR).toFixed(5)}) translate(${-deck.cx} ${-middle})`)
-    earth.setAttribute('transform', `${spot} scale(${zoom.toFixed(4)}) ${about}`)
     plan.style.opacity = opacityOf(Math.min(sineInOut(ms / 400), 1 - clamp((pulled - 0.5) * 4)))
     water.style.opacity = opacityOf(1 - (ms - HIGH_A) / 250)
     earth.style.opacity = opacityOf(cubicOut((ms - HIGH_A + 2) / 250))
+    // A clear group keeps its last place, so its lines are not laid out again.
+    if (plan.style.opacity !== '0') {
+      plan.setAttribute('transform', `${spot} scale(${(zoom / NEAR).toFixed(5)}) translate(${-deck.cx} ${-middle})`)
+    }
+    if (earth.style.opacity !== '0') earth.setAttribute('transform', `${spot} scale(${zoom.toFixed(4)}) ${about}`)
     away(art)
     last.style.opacity = opacityOf(1 - frame.move(ms, 50, 650))
     next.style.opacity = opacityOf(cubicOut((ms - 2400) / 600))

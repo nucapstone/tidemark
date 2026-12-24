@@ -7,7 +7,7 @@ import type { Scene } from '../../beats/scene.ts'
 import { COUNT } from '../../stage/type.ts'
 import { type Mark, dot, pop, radius } from './data-dots.ts'
 import { SAID } from './data-said.ts'
-import { alpha, fx, rise, show } from './motion.ts'
+import { alpha, fx, put, rise, say, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
 /**
@@ -59,7 +59,7 @@ function sprung(seconds: number): number {
 function lift(part: SVGElement, seconds: number): void {
   const p = sprung(seconds)
   alpha(part, p)
-  part.setAttribute('transform', `translate(0 ${fx(12 * (1 - p))})`)
+  put(part, 'transform', `translate(0 ${fx(12 * (1 - p))})`)
 }
 
 /**
@@ -68,7 +68,7 @@ function lift(part: SVGElement, seconds: number): void {
  */
 function settle(part: SVGElement, p: number): void {
   alpha(part, p)
-  part.setAttribute('transform', `translate(0 ${fx(10 * (1 - p))})`)
+  put(part, 'transform', `translate(0 ${fx(10 * (1 - p))})`)
 }
 
 /**
@@ -96,7 +96,7 @@ function days(sc: Scene, parent: Element) {
     settle(count, run(now, SAID.swot + 0.08, 0.6))
     settle(of, run(now, SAID.twentyOne - 0.2, 0.6))
     settle(again, run(now, SAID.twentyOne - 0.1, 0.6))
-    count.textContent = String(Math.min(21, Math.floor(day)))
+    say(count, String(Math.min(21, Math.floor(day))))
     show(group, 1 - run(now, SAID.swaths - 0.1, 0.5))
   }
 }
@@ -181,12 +181,12 @@ export function column(sc: Scene, marks: readonly Mark[], parent: Element) {
     counter(now, day)
     show(group, run(now, SAID.several - 0.2, 0.5))
     for (const { at, node, x, y: dy } of dots) pop(node, x, dy, now - at)
-    for (const { at, rule: under, width } of unders) under.setAttribute('width', fx(width * run(now, at, 0.7)))
+    for (const { at, rule: under, width } of unders) put(under, 'width', fx(width * run(now, at, 0.7)))
     rise(gap, run(now, SAID.gap, 0.6), 10)
     show(rule, run(now, SAID.looks - 0.6, 0.5))
     for (const [index, part] of [due, slash, label].entries()) lift(part, now - SAID.looks + 0.25 - 0.09 * index)
     lift(held, now - SAID.hold + 0.25)
-    due.textContent = counted(now, SAID.looks, 1.1, DUE)
-    held.textContent = counted(now, SAID.hold, 1.2, HELD)
+    say(due, counted(now, SAID.looks, 1.1, DUE))
+    say(held, counted(now, SAID.hold, 1.2, HELD))
   }
 }

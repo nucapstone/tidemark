@@ -87,7 +87,7 @@ describe('the grain over slide 7', () => {
     const { log } = drawingByHand()
     const still: Still = {}
     await rasterAhead(still)
-    const corners = Array.from({ length: 180 }, (_, k) => `${(k % 20) * 125},${Math.floor(k / 20) * 125}`)
+    const corners = Array.from({ length: 50 }, (_, k) => `${(k % 10) * 250},${Math.floor(k / 10) * 250}`)
     expect(log).toStrictEqual(corners.flatMap(corner => ['idle', corner]))
   })
 })
@@ -102,7 +102,7 @@ describe('each tile of the grain over slide 7', () => {
       ),
       viewed: /viewBox="([^"]+)"/u.exec(svg)![1]
     }))
-    expect(spans).toHaveLength(180)
+    expect(spans).toHaveLength(50)
     for (const { covered, viewed } of spans) expect(covered).toStrictEqual([viewed, viewed])
   })
 })
@@ -115,7 +115,7 @@ describe('the take’s grain, once for each layer', () => {
     washAhead(layer)
     await vi.waitFor(() => expect(washAt(layer)).toBeDefined())
     expect([washAt(layer)!.width, washAt(layer)!.height]).toStrictEqual([300, 200])
-    expect(log.filter(each => each !== 'idle')).toStrictEqual(['0,0', '125,0', '250,0', '0,125', '125,125', '250,125'])
+    expect(log.filter(each => each !== 'idle')).toStrictEqual(['0,0', '250,0'])
     expect(washAt(layerOf(600, 400))).toBeUndefined()
   })
 
@@ -124,7 +124,7 @@ describe('the take’s grain, once for each layer', () => {
     const now = layerOf(250, 100)
     washAhead(layerOf(500, 400))
     washAhead(now)
-    await vi.waitFor(() => expect(log.filter(each => each !== 'idle')).toHaveLength(18))
+    await vi.waitFor(() => expect(log.filter(each => each !== 'idle')).toHaveLength(5))
     await flushPromises()
     expect(washAt(now)!.width).toBe(250)
   })

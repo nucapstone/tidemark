@@ -52,7 +52,7 @@ function check(sc: Scene, parent: Element, row: Row) {
     const here = row[Math.min(4, j)]!
     const p = ramp(k % 1, 0, 0.45)
     move.place(box, lerp(prev.cx, here.cx, p), lerp(prev.top, here.top, p) - 3)
-    box.setAttribute('height', move.fx(lerp(prev.survey, here.survey, p) + 6))
+    move.put(box, 'height', move.fx(lerp(prev.survey, here.survey, p) + 6))
     move.alpha(box, ramp(k, 0, 0.3) - ramp(k, 5.2, 0.4))
     ticks.forEach((tick, i) => {
       const on = ramp(k, i + 1.15, 0.35) * (1 - ramp(k, 7, 0.6))
@@ -132,9 +132,9 @@ function pass(sc: Scene, parent: Element, row: Row) {
   )
   const dot = sc.el('circle', { cx, cy, fill: DOT }, parent)
   return (t: number): void => {
-    for (const link of links) link.setAttribute('stroke-dashoffset', move.fx(-t * 16))
-    ring.setAttribute('stroke-dashoffset', move.fx(t * 10))
-    dot.setAttribute('r', move.fx(4.5 + 1.2 * Math.sin(t * 3)))
+    for (const link of links) move.put(link, 'stroke-dashoffset', move.fx(-t * 16))
+    move.put(ring, 'stroke-dashoffset', move.fx(t * 10))
+    move.put(dot, 'r', move.fx(4.5 + 1.2 * Math.sin(t * 3)))
   }
 }
 

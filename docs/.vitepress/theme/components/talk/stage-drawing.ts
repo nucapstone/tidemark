@@ -8,7 +8,7 @@ import { RECORDING } from '../../../lib/shared/talk/recording/recorded.ts'
 import type { Stop } from '../../../lib/shared/talk/recording/recording.ts'
 import { localTime } from './stops.ts'
 import type { Layer, Outgoing } from './layers.ts'
-import { changeHeld, closingOver, firstBeatAt, outgoing, readyNext } from './layers.ts'
+import { STILL_UNDER_CHANGE, changeHeld, closingOver, firstBeatAt, outgoing, readyNext } from './layers.ts'
 
 /** A drawing laid over the slide, and how far into it the playhead stands, in milliseconds. */
 interface Cue {
@@ -100,12 +100,15 @@ export function stage(host: HTMLElement) {
   let current: Layer | undefined
   // The beat a step showed whole, which plays from its start off the recording's clock.
   let again = 0
+  // The time a slide in `STILL_UNDER_CHANGE` was last drawn at under its change.
+  let stood: number | undefined
   const before = outgoing(host)
   const over = overlaid()
   return {
     dispose() {
       over.clear()
       before.drop()
+      before.forget()
       current?.dispose()
     },
 
@@ -115,6 +118,7 @@ export function stage(host: HTMLElement) {
         over.clear()
         current = before.enter(slide, current)
         again = 0
+        stood = undefined
       }
       readyNext(slide)
       const begins = firstBeatAt(slide)
@@ -124,10 +128,14 @@ export function stage(host: HTMLElement) {
       if (stepped || beat !== again) again = stepped ? beat : 0
       // A slide whose change cannot be drawn stands landed.
       current.scene.landed = !changeHeld(slide) || changeAt(ms, slide) >= (TURNS[slide - 1]?.[1] ?? 0)
-      if (!whole && beat === again) {
-        const opens = beat === 0 ? begins : RECORDING.slides[slide]![beat]!
-        current.clocked.play(beat, (seconds - opens) * 1000, now)
-      } else showBeat(beat, current, now, playing, whole)
+      const still = whole || current.scene.landed || !STILL_UNDER_CHANGE.has(slide) ? undefined : now
+      if (still === undefined || still !== stood) {
+        if (!whole && beat === again) {
+          const opens = beat === 0 ? begins : RECORDING.slides[slide]![beat]!
+          current.clocked.play(beat, (seconds - opens) * 1000, now)
+        } else showBeat(beat, current, now, playing, whole)
+      }
+      stood = still
       if (whole) {
         over.clear()
         // At a slide's first moment, a press of Play draws the transition into it.
@@ -137,11 +145,14 @@ export function stage(host: HTMLElement) {
       const atEnd = slide === OUTLINE.length - 1 && now >= OUTLINE[slide]!.recording.total * 1000
       over.show(atEnd, cueOver(atEnd, before, current, seconds, slide))
       before.drop()
+      if (playing) before.early(slide + 1, seconds)
     },
 
     restyle() {
+      stood = undefined
       over.clear()
       before.drop()
+      before.forget()
     }
   }
 }

@@ -9,7 +9,7 @@ import { COL, LAY, ROWS, mix } from './tried-data.ts'
 import type { Row } from './tried-data.ts'
 import { SAID } from './tried-said.ts'
 import * as eased from './eased.ts'
-import { alpha, place } from './motion.ts'
+import { alpha, place, put } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
 const { bar, cell, left, ribbon, text, width } = LAY
@@ -58,7 +58,8 @@ function verdictRibbon(sc: Scene, gone: SVGGElement, r: Row, a0: number) {
   const b0 = r.mid - h / 2
   const clip = sc.el('clipPath', { id: sc.id('rb-' + r.key) }, sc.defs)
   const wipe = sc.el('rect', { height: 900, width: 0, x: left + width, y: 0 }, clip)
-  const ribs = sc.g({ 'clip-path': `url(#${clip.id})` }, gone)
+  const cut = `url(#${clip.id})`
+  const ribs = sc.g({ 'clip-path': cut }, gone)
   sc.el('path', { d: band(a0, a0 + h, b0, b0 + h), style: `fill:${r.tint}` }, ribs)
   const m = (left + width + ribbon) / 2
   const lanes = Array.from({ length: r.n }, (_, i) => {
@@ -76,7 +77,7 @@ function verdictRibbon(sc: Scene, gone: SVGGElement, r: Row, a0: number) {
       ribs
     )
   })
-  return { b0, lanes, wipe }
+  return { b0, cut, lanes, ribs, wipe }
 }
 
 /**
@@ -84,7 +85,7 @@ function verdictRibbon(sc: Scene, gone: SVGGElement, r: Row, a0: number) {
  * cells landing at its end, its count, its figure and tag, and its edge.
  */
 function verdict(sc: Scene, gone: SVGGElement, verdicts: SVGGElement, r: Row, a0: number) {
-  const { b0, lanes, wipe } = verdictRibbon(sc, gone, r, a0)
+  const { b0, cut, lanes, ribs, wipe } = verdictRibbon(sc, gone, r, a0)
   const style =
     r.key === 'open' ? 'fill:var(--tm-page);stroke:var(--tk-toronto);stroke-width:2' : 'fill:var(--tk-' + r.hue + ')'
   const cells = Array.from({ length: r.n }, (_, i) =>
@@ -114,7 +115,7 @@ function verdict(sc: Scene, gone: SVGGElement, verdicts: SVGGElement, r: Row, a0
     },
     gone
   )
-  return { cells, edge, ex, label, lanes, num, r, rms, tg, wipe }
+  return { cells, cut, edge, ex, label, lanes, num, r, ribs, rms, tg, wipe }
 }
 
 /**
@@ -122,10 +123,13 @@ function verdict(sc: Scene, gone: SVGGElement, verdicts: SVGGElement, r: Row, a0
  * count, figure, tag, and edge.
  */
 function settle(now: number, row: ReturnType<typeof verdict>, index: number): void {
-  const { cells, edge, ex, label, lanes, num, r, rms, wipe } = row
+  const { cells, cut, edge, ex, label, lanes, num, r, ribs, rms, wipe } = row
   ex.forEach((part, j) => earned(part, now, FIGURES[index]![j]!))
   if (rms) rms.textContent = (13.6 - 7.8 * run(now, SAID.seavey, 1.4, eased.quadOut)).toFixed(1)
-  wipe.setAttribute('width', ((ribbon - left - width) * run(now, r.at, 1.1, eased.quadInOut)).toFixed(1))
+  const drawn = run(now, r.at, 1.1, eased.quadInOut)
+  wipe.setAttribute('width', ((ribbon - left - width) * drawn).toFixed(1))
+  /* A ribbon drawn whole lies inside its wipe, so it needs no clip. */
+  put(ribs, 'clip-path', drawn < 1 ? cut : 'none')
   const off = (-now * FLOW).toFixed(1)
   for (const lane of lanes) lane.setAttribute('stroke-dashoffset', off)
   const each = Math.max(0.6, r.n * 0.055) / r.n

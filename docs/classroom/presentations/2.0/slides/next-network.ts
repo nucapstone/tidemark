@@ -163,7 +163,7 @@ function rail(sc: Scene, most: number) {
       move.popped(group, p + pulse / 0.7, 0.3, cx, RAIL)
       move.alpha(group, p)
       bars.settle(label, bars.arrived(now, named), 8)
-      dot.setAttribute('r', move.fx(11 + 1.4 * Math.sin(now * 1.8 + i * 0.7)))
+      move.put(dot, 'r', move.fx(11 + 1.4 * Math.sin(now * 1.8 + i * 0.7)))
     }
   })
   return (now: number): void => {

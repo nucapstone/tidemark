@@ -8,7 +8,7 @@ import { bisector, group } from 'd3-array'
 
 import { opacityOf } from '../../stage/svg.ts'
 import { matrixOf } from '../../transition/geometry.ts'
-import { away, type Reading } from '../../transition/take.ts'
+import { afterwards, away, type Reading } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
 import { fx, put } from '../slides/motion.ts'
 import { REGIONS, TARGETS, view } from '../slides/targets-data.ts'
@@ -185,7 +185,11 @@ function targets(to: SVGSVGElement, layer: SVGGElement) {
  * note and the rest spread evenly over the run, and each mark grows past its
  * size on its note, swells on a second, and swells with the rest at the end.
  */
-export function stream({ from, layer, outgoing, to }: Reading): Moment {
+export function stream({ from, incoming, layer, outgoing, to }: Reading): Moment {
+  const slides = [incoming, outgoing]
+  const release = (): void => {
+    for (const slide of slides) slide.style.willChange = ''
+  }
   const passes = [...from.querySelectorAll('circle.tk-ys-fill')]
     .filter(el => shown(el, from) && getComputedStyle(el).fillOpacity !== '0')
     .map((el, k) => Object.assign(frame.bounds(el, outgoing), { el, fill: getComputedStyle(el).fill, k }))
@@ -222,6 +226,9 @@ export function stream({ from, layer, outgoing, to }: Reading): Moment {
     }
   })
   return (ms, next, last) => {
+    afterwards(release)
+    // Each slide stands still here, so its compositing layer is drawn once and only faded.
+    for (const slide of slides) slide.style.willChange = 'transform'
     last.style.opacity = opacityOf(1 - frame.move(ms, 250, 725))
     next.style.opacity = opacityOf(frame.move(ms, 890, 2065))
     for (const paint of draw) paint(ms)

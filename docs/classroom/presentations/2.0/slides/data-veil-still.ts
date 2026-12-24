@@ -123,11 +123,16 @@ export function veilOf(
   ch: site.Plated,
   land: Element,
   marks: readonly Mark[],
-  { box, panel }: { box: Box; panel: Box }
+  { ashore, box, panel }: { ashore: number; box: Box; panel: Box }
 ): () => void {
-  const [x, y, width, height] = panel
-  const still = sc.el('image', { height, preserveAspectRatio: 'none', width, x: x - box[0], y: y - box[1] }, ch.world)
-  still.setAttribute('clip-path', land.getAttribute('clip-path')!)
+  const [x, y, width] = panel
+  // The image's own viewport cuts the picture at `ashore`, at the scale its width sets.
+  const height = ashore - (y - box[1])
+  const still = sc.el(
+    'image',
+    { height, preserveAspectRatio: 'xMinYMin slice', width, x: x - box[0], y: y - box[1] },
+    ch.world
+  )
   let drawn: boolean | undefined
   const laid = async (dark: boolean, veil: Veil): Promise<void> => {
     const address = await pictured(veil)

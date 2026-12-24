@@ -7,7 +7,7 @@ import { clamp, cubicOut, lerp, node } from '@tidemark/kit/drawing'
 import { craft } from '../../stage/site.ts'
 import * as svg from '../../stage/svg.ts'
 import { bezier } from '../../transition/geometry.ts'
-import { away, type Reading } from '../../transition/take.ts'
+import { afterwards, away, type Reading } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
 import { fx } from '../slides/motion.ts'
 import * as frame from './frame.ts'
@@ -24,6 +24,11 @@ const LEAD = 10 / 3
  */
 const RIM = 1
 const PULSES = [137, 278, 486, 524, 582, 726, 860, 968, 1018, 1066, 1092, 1240, 1498, 1529, 1583, 1638, 1675]
+/**
+ * The milliseconds at the start of the change into slide 5, before the craft
+ * visibly moves, during which that slide is drawn too faint to see.
+ */
+const WARM = 100
 
 /**
  * One half turn between mallet strikes. The two inner faces keep their
@@ -54,6 +59,9 @@ export function coins({ from, incoming, layer, outgoing, to }: Reading): Moment 
   const coinWidth = Number(strokeWidth.replace('px', '')) || 2.4
   const heading = [to.querySelector('.tk-title')!.parentElement, to.querySelector('text.tk-halo.tk-end')]
   const r0 = start.w / 2
+  const back = (): void => {
+    outgoing.style.display = ''
+  }
   return (ms, next, last) => {
     const at = ms + LEAD
     const f = frame.move(at, 80, 1440)
@@ -75,7 +83,10 @@ export function coins({ from, incoming, layer, outgoing, to }: Reading): Moment 
     for (const part of heading) away(part, false, cubicOut(clamp((ms - 1500) / 500)))
     ring.style.opacity = svg.opacityOf((0.75 + 0.25 * flash) * clamp((2000 - at) / 120))
     next.style.clipPath = at < 1480 ? `ellipse(${radii} at ${frame.origin(x, y)})` : ''
-    last.style.opacity = svg.opacityOf(1 - frame.move(at, 80, 980))
+    const faded = frame.move(at, 80, 980)
+    last.style.opacity = svg.opacityOf(1 - faded)
+    last.style.display = faded < 1 ? '' : 'none'
+    if (faded === 1) afterwards(back)
   }
 }
 
@@ -184,7 +195,10 @@ export function page({ from, incoming, layer, outgoing, to }: Reading): Moment {
     beacon.setAttribute('cx', fx(x))
     beacon.setAttribute('cy', fx(y + 14 * scale))
     beacon.style.opacity = svg.opacityOf(ms < 2000 ? flash : 0)
-    next.style.opacity = svg.opacityOf(cubicOut((ms - 900) / 800))
+    // Each slide has its own compositing layer through the change, so fading it redraws none of it.
+    next.style.willChange = last.style.willChange = ms < 2000 ? 'transform' : ''
+    // WebKit draws a layer for the first time, its slowest drawing, once the layer's opacity is above zero.
+    next.style.opacity = svg.opacityOf(ms < WARM ? 0.001 : cubicOut((ms - 900) / 800))
     last.style.opacity = svg.opacityOf(1 - frame.move(ms, 100, 800))
   }
 }

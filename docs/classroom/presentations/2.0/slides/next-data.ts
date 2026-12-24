@@ -5,6 +5,7 @@
  */
 import * as gauges from '../../stage/gauges.ts'
 import anchors from './anchors.json' with { type: 'json' }
+import { put } from './motion.ts'
 import { SAID } from './next-said.ts'
 
 export const COVERED = gauges.ACTIVE.filter(g => g.passes > 0).toSorted((a, b) => a.longitude - b.longitude)
@@ -69,7 +70,7 @@ export const barD = (x: number, top: number, w: number, h: number, r: number): s
  */
 export function span(part: SVGElement, from: number, to: number): void {
   /* An offset places the dash, since a leading dash of no length draws its round cap as a dot. */
-  part.setAttribute('stroke-dasharray', `${Math.max(0, to - from).toFixed(3)} 2`)
-  part.setAttribute('stroke-dashoffset', (-from).toFixed(3))
-  part.setAttribute('opacity', to > from ? '1' : '0')
+  put(part, 'stroke-dasharray', `${Math.max(0, to - from).toFixed(3)} 2`)
+  put(part, 'stroke-dashoffset', (-from).toFixed(3))
+  put(part, 'opacity', to > from ? '1' : '0')
 }

@@ -1,6 +1,6 @@
 /**
- * The passes slide 6 lays over its map: each live gauge's, its swaths clipped
- * to the share of its track already flown, in the order SWOT flies them, and
+ * The passes slide 6 lays over its map: each live gauge's, its swaths cut to
+ * the share of its track already flown, in the order SWOT flies them, and
  * the craft that flies the latest of them.
  */
 import { type Point, distance, lerp, polygon } from '@tidemark/kit/drawing'
@@ -10,7 +10,7 @@ import type { Scene } from '../../beats/scene.ts'
 import { ACTIVE } from '../../stage/gauges.ts'
 import * as site from '../../stage/site.ts'
 import { glide } from './eased.ts'
-import { fx } from './motion.ts'
+import { fx, put, styled } from './motion.ts'
 import { run } from './timeline.ts'
 
 /**
@@ -45,23 +45,43 @@ export const halvesOn = (ch: site.Plated, number: number): Point[][] =>
   })
 
 /**
- * Clips a pass's swaths to the share of its track already flown, through a rect
- * laid along the track whose far edge follows the craft.
+ * The corners of what a convex polygon keeps where `past`, which changes evenly
+ * along each side, is at most zero.
  */
-function growth(ch: site.Plated, id: string, number: number): (share: number) => void {
+export function cut(corners: readonly Point[], past: (corner: Point) => number): Point[] {
+  return corners.flatMap((from, k): Point[] => {
+    const to = corners[(k + 1) % corners.length]!
+    const [here, there] = [past(from), past(to)]
+    const kept = here <= 0 ? [from] : []
+    if (here <= 0 === there <= 0) return kept
+    const share = here / (here - there)
+    return [...kept, [lerp(from[0], to[0], share), lerp(from[1], to[1], share)]]
+  })
+}
+
+/**
+ * Draws a pass's swaths, the `halves` on their `paths`, as far as the share of
+ * its track already flown, cut across the track where the craft stands.
+ */
+function growth(
+  ch: site.Plated,
+  halves: readonly (readonly Point[])[],
+  number: number,
+  paths: readonly Element[]
+): (share: number) => void {
   const [[ax, ay], [bx, by]] = site.endsOf(ch, number)
   const length = distance([ax, ay], [bx, by])
   const flown = flownOn(ch, number)
-  const reach = 2000
-  const turn = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI
-  ch.defs.insertAdjacentHTML(
-    'beforeend',
-    `<clipPath id="${id}"><rect x="${-reach}" y="${-reach}" height="${2 * reach}" width="0" transform="translate(${fx(ax)} ${fx(ay)}) rotate(${fx(turn)})"/></clipPath>`
-  )
-  const rect = ch.defs.lastElementChild!.firstElementChild!
+  const along = ([x, y]: Point): number => ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / length
+  let drawn = 1
   return share => {
-    const along = share < 1 ? distance([ax, ay], flown(share)) : reach + length
-    rect.setAttribute('width', fx(reach + along))
+    if (share <= 0 || share === drawn) return
+    drawn = share
+    const far = share < 1 ? distance([ax, ay], flown(share)) : Infinity
+    for (const [k, path] of paths.entries()) {
+      const kept = share < 1 ? cut(halves[k]!, corner => along(corner) - far) : halves[k]!
+      put(path, 'd', kept.length ? polygon(kept) : '')
+    }
   }
 }
 
@@ -72,10 +92,12 @@ function growth(ch: site.Plated, id: string, number: number): (share: number) =>
  */
 export function passesOf(sc: Scene, ch: site.Plated, from: number, to: number) {
   const passes = NUMBERS.map(number => {
-    const id = sc.id(`grow${number}`)
-    const group = sc.g({ 'clip-path': `url(#${id})`, opacity: '0' }, ch.world)
-    for (const corners of halvesOn(ch, number)) sc.el('path', { class: 'tk-dt-swath', d: polygon(corners) }, group)
-    return { group, grow: growth(ch, id, number), number, start: from + ((to - from) * (number - 1)) / CYCLE.passes }
+    const group = sc.g({}, ch.world)
+    group.style.display = 'none'
+    const halves = halvesOn(ch, number)
+    const paths = halves.map(corners => sc.el('path', { class: 'tk-dt-swath', d: polygon(corners) }, group))
+    const start = from + ((to - from) * (number - 1)) / CYCLE.passes
+    return { group, grow: growth(ch, halves, number, paths), number, start }
   })
   return {
     starts: new Map(passes.map(pass => [pass.number, pass.start])),
@@ -89,17 +111,17 @@ export function passesOf(sc: Scene, ch: site.Plated, from: number, to: number) {
       const tracks = passes.map(pass => flownOn(ch, pass.number))
       return now => {
         const flying = passes.findLastIndex(({ start }) => start < now && now < start + CYCLE.swath)
-        craft.setAttribute('opacity', flying < 0 ? '0' : '1')
+        put(craft, 'opacity', flying < 0 ? '0' : '1')
         if (flying < 0) return
         const [x, y] = tracks[flying]!(run(now, passes[flying]!.start, CYCLE.swath, glide))
-        craft.setAttribute('transform', `translate(${fx(left + x)} ${fx(top + y)})`)
+        put(craft, 'transform', `translate(${fx(left + x)} ${fx(top + y)})`)
       }
     },
 
     paint(now: number): void {
       for (const pass of passes) {
         const share = run(now, pass.start, CYCLE.swath, glide)
-        pass.group.setAttribute('opacity', share > 0 ? '1' : '0')
+        styled(pass.group, 'display', share > 0 ? '' : 'none')
         pass.grow(share)
       }
     }

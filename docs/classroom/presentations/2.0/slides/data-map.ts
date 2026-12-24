@@ -3,7 +3,7 @@
  * down in the order SWOT flies them, the ground no pass covers darkened, and
  * each live gauge sized by its passes a cycle, the Kennebec's in solid ink.
  */
-import { type Box, polygon } from '@tidemark/kit/drawing'
+import type { Box } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import * as site from '../../stage/site.ts'
@@ -12,7 +12,8 @@ import { MAINE } from './data-globe.ts'
 import * as dataPasses from './data-passes.ts'
 import { TILT, tiltAt, tilter } from './data-tilt.ts'
 import { carriedWest, veilAhead, veilOf } from './data-veil-still.ts'
-import { fx, show } from './motion.ts'
+import { uncovered } from './data-wash.ts'
+import { fx, show, styled } from './motion.ts'
 import { run } from './timeline.ts'
 
 /**
@@ -33,73 +34,63 @@ const ASHORE = 816.8
 const FADE = { left: 60, top: 45 } as const
 
 /**
- * The wash over the ground no pass's swaths reach: a rect on the plate masked
- * to everything outside the passes' outlines.
+ * The wash over the ground no pass's swaths reach.
  */
-function shadeOf(sc: Scene, ch: site.Plated): SVGRectElement {
-  const id = sc.id('nopass')
-  const holes = dataPasses.NUMBERS.flatMap(number =>
-    dataPasses.halvesOn(ch, number).map(corners => `<path d="${polygon(corners)}" fill="#000"/>`)
-  ).join('')
-  const [x, y] = [TIPPED[0] - BOX[0], TIPPED[1] - BOX[1]]
-  const [, , width, height] = TIPPED
-  const area = `x="${fx(x)}" y="${fx(y)}" width="${width}" height="${height}"`
-  ch.defs.insertAdjacentHTML(
-    'beforeend',
-    `<mask id="${id}" maskUnits="userSpaceOnUse" ${area}><rect ${area} fill="#fff"/>${holes}</mask>`
-  )
-  return sc.el('rect', { class: 'tk-dt-shade', height, mask: `url(#${id})`, opacity: 0, width, x, y }, ch.world)
+function shadeOf(sc: Scene, ch: site.Plated): SVGPathElement {
+  const box: Box = [TIPPED[0] - BOX[0], TIPPED[1] - BOX[1], TIPPED[2], TIPPED[3]]
+  const swaths = dataPasses.NUMBERS.flatMap(number => dataPasses.halvesOn(ch, number))
+  return sc.el('path', { class: 'tk-dt-shade', d: uncovered(box, swaths), opacity: 0 }, ch.world)
 }
 
 /**
- * A mask over `[x, y, width, height]` filled once by each of `ramps`, a
- * gradient from its first point to its second, black to white unless it fades
- * the black already there away.
+ * A rect over `box` in the page's ground, whole at the first point of `ramp` and
+ * before it, and clear at its second and past it.
  */
-function masked(
-  ch: site.Plated,
+function grounded(
+  sc: Scene,
+  box: Box,
+  defs: Element,
   id: string,
-  [x, y, width, height]: Box,
-  ramps: readonly (readonly [x1: number, y1: number, x2: number, y2: number, clearing?: boolean])[]
-): string {
-  const area = `x="${fx(x)}" y="${fx(y)}" width="${width}" height="${height}"`
-  const fills = ramps.map(([x1, y1, x2, y2, clearing], at) => {
-    const end = clearing ? 'stop-color="#000" stop-opacity="0"' : 'stop-color="#fff"'
-    ch.defs.insertAdjacentHTML(
-      'beforeend',
-      `<linearGradient id="${id}${at}" gradientUnits="userSpaceOnUse" x1="${fx(x1)}" y1="${fx(y1)}" x2="${fx(x2)}" y2="${fx(y2)}"><stop offset="0" stop-color="#000"/><stop offset="1" ${end}/></linearGradient>`
-    )
-    return `<rect ${area} fill="url(#${id}${at})"/>`
-  })
-  ch.defs.insertAdjacentHTML(
-    'beforeend',
-    `<mask id="${id}" maskUnits="userSpaceOnUse" ${area}>${fills.join('')}</mask>`
-  )
-  return `url(#${id})`
+  parent: Element,
+  [x1, y1, x2, y2]: Box
+): SVGRectElement {
+  const [x, y, width, height] = box
+  const ends = { x1: fx(x1), x2: fx(x2), y1: fx(y1), y2: fx(y2) }
+  const ramp = sc.el('linearGradient', { ...ends, gradientUnits: 'userSpaceOnUse', id }, defs)
+  sc.el('stop', { class: 'tk-dt-page', offset: 0 }, ramp)
+  sc.el('stop', { class: 'tk-dt-page', offset: 1, 'stop-opacity': 0 }, ramp)
+  return sc.el('rect', { fill: `url(#${id})`, height: fx(height), width: fx(width), x: fx(x), y: fx(y) }, parent)
 }
 
 /**
- * Fades the map in from the column and the title and the coast out to the
- * north, ends the land at `ASHORE`, and carries it west of where its data ends,
- * which the tipped map would otherwise show.
+ * The page's ground over everything outside `PANEL`, fading out across the
+ * first `FADE` units in from its left and top edges, so what is drawn under it
+ * fades in from the column and the title.
+ */
+function edgesOf(sc: Scene): SVGGElement {
+  const [x, y, width, height] = PANEL
+  const group = sc.g()
+  const [west, north, east, south] = [-1600, -900, 3200, 1800]
+  const left: Box = [west, north, x + FADE.left - west, south - north]
+  grounded(sc, left, sc.defs, sc.id('left'), group, [x, 0, x + FADE.left, 0])
+  const top: Box = [west, north, east - west, y + FADE.top - north]
+  grounded(sc, top, sc.defs, sc.id('top'), group, [0, y, 0, y + FADE.top])
+  const past = `M${x + width} ${north}H${east}V${south}H${west}V${y + height}H${x + width}Z`
+  sc.el('path', { class: 'tk-dt-past', d: past }, group)
+  return group
+}
+
+/**
+ * Fades the coast out to the north and ends the land at `ASHORE`, under the
+ * page's ground, and carries it west of where its data ends, which the tipped
+ * map would otherwise show.
  */
 function fade(sc: Scene, ch: site.Plated, land: Element): void {
-  const [x, y] = PANEL
-  ch.group.setAttribute(
-    'mask',
-    masked(ch, sc.id('panel'), PANEL, [
-      [x, 0, x + FADE.left, 0],
-      [0, y, 0, y + FADE.top, true]
-    ])
-  )
-  const local: Box = [DRAWN[0] - BOX[0], DRAWN[1] - BOX[1], DRAWN[2], DRAWN[3]]
-  land.setAttribute('mask', masked(ch, sc.id('north'), local, [[0, -10, 0, 80]]))
-  const id = sc.id('ashore')
-  ch.defs.insertAdjacentHTML(
-    'beforeend',
-    `<clipPath id="${id}"><rect x="${fx(local[0])}" y="${fx(local[1])}" width="${local[2]}" height="${fx(ASHORE - DRAWN[1])}"/></clipPath>`
-  )
-  land.setAttribute('clip-path', `url(#${id})`)
+  const [x, y, width, height] = [DRAWN[0] - BOX[0], DRAWN[1] - BOX[1], DRAWN[2], DRAWN[3]]
+  ch.inner.removeAttribute('clip-path')
+  const north = grounded(sc, [x, y, width, 80 - y], ch.defs, sc.id('north'), ch.world, [0, -10, 0, 80])
+  const ashore = sc.el('rect', { class: 'tk-dt-past', height, width, x: fx(x), y: fx(ASHORE - BOX[1]) }, ch.world)
+  land.after(north, ashore)
   land.setAttribute('d', carriedWest(ch.fit.shore, TIPPED[0] - BOX[0]))
 }
 
@@ -131,14 +122,13 @@ export function map(sc: Scene, from: number, to: number) {
   const shade = shadeOf(sc, ch)
   const passes = dataPasses.passesOf(sc, ch, from, to)
   const gauges = gaugesOf(sc, ch, passes.starts)
-  const veil = veilOf(sc, ch, land, gauges.marks, { box: BOX, panel: TIPPED })
+  const veil = veilOf(sc, ch, land, gauges.marks, { ashore: ASHORE - BOX[1], box: BOX, panel: TIPPED })
   const craft = passes.craft([BOX[0], BOX[1]])
-  const fadeMask = ch.group.getAttribute('mask')!
-  const tilt = tilter(sc, ch.P(MAINE), FADE, ch.group, PANEL)
+  const tilt = tilter(sc, ch.P(MAINE), ch.group)
   return {
     capsule: gauges.capsule,
     ch,
-    fadeMask,
+    edges: edgesOf(sc),
     group: ch.group,
     land: land as SVGPathElement,
     marks: gauges.marks,
@@ -147,7 +137,9 @@ export function map(sc: Scene, from: number, to: number) {
       tilt(now > from - 1.5 ? tiltAt(now, to) : 0)
       passes.paint(now)
       gauges.paint(now)
-      show(shade, run(now, to + TILT.hold + 0.1, 0.9))
+      const washed = run(now, to + TILT.hold + 0.1, 0.9)
+      styled(shade, 'display', washed > 0 ? '' : 'none')
+      show(shade, washed)
       craft(now)
     }
   }

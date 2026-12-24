@@ -13,9 +13,9 @@ import { test } from '../../../../common/presentations/stage.ts'
 const elapsed = (second: number, beat: number): number => Math.max(0, second - RECORDING.starts[beat]!)
 
 /**
- * The slide drawn `at` seconds on the recording's clock.
+ * The scene of the slide, drawn `at` seconds on the recording's clock.
  */
-function seeked(at: number): SVGSVGElement {
+function drawn(at: number): Scene {
   const host = document.createElement('div')
   document.body.append(host)
   const scene = new Scene(host, TRIED, { elapsed })
@@ -28,8 +28,13 @@ function seeked(at: number): SVGSVGElement {
     at * 1000
   )
   scene.frame(at * 1000)
-  return scene.svg
+  return scene
 }
+
+/**
+ * The slide drawn `at` seconds on the recording's clock.
+ */
+const seeked = (at: number): SVGSVGElement => drawn(at).svg
 
 /**
  * The line of type on `svg` whose words open with `words`.
@@ -57,6 +62,14 @@ describe('slide 11', () => {
     [3.8, '27 JUDGED']
   ] as const)('counts the judged corrections from their word, at %s s', ([at, words]) => {
     expect(line(seeked(at), words).textContent).toBe(words)
+  })
+
+  test('writes nothing again while the recording’s second stands', () => {
+    const scene = drawn(3.8)
+    const count = line(scene.svg, '27 JUDGED').querySelector('tspan')!
+    const words = count.firstChild
+    scene.frame(3800)
+    expect(count.firstChild).toBe(words)
   })
 
   test.for([

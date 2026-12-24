@@ -63,6 +63,15 @@ describe('the gauge building the pier', () => {
     expect(slide.style.transform).toBe('translateY(4.630%)')
   })
 
+  test('paints each slide once into a layer of its own until the take ends', () => {
+    const { draw, slide } = carried()
+    draw(500)
+    const during = slide.style.willChange
+    draw(TAKE.duration)
+
+    expect([during, slide.style.willChange]).toEqual(['transform, opacity', ''])
+  })
+
   test('holds the seabed’s hatching back and leaves the datum line to the slide', () => {
     const { draw, part, veil } = carried()
     draw(1800)

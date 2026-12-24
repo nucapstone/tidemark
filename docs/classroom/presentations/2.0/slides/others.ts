@@ -10,6 +10,7 @@ import type { Scene, Slide } from '../../beats/scene.ts'
 import { heading } from '../../stage/type.ts'
 import { buildCouriers, buildLedger, flyCouriers, openLedger } from './ledger.ts'
 import { aimFocus, buildOrb, placeMarks, pose, sizeOrb } from './orb.ts'
+import { put } from './motion.ts'
 import { flyOrbit } from './orbit.ts'
 import { MOMENTS, REST, TAKE, TALK, type Moment } from './studies.ts'
 import { EASE, clock, steps } from './timeline.ts'
@@ -60,10 +61,15 @@ export const OTHERS: Slide = {
     const { entries, ledger } = buildLedger(sc, lapse)
     const couriers = buildCouriers(sc)
 
+    let carried = false
     sc.tick(s => {
       const reached = talked(s)
       // Until the talk passes `held`, the globe keeps the look the change into the slide carries it with.
-      orb.stage.classList.toggle('tk-carried', reached !== undefined && reached < TALK.held - 1e-3)
+      const carries = reached !== undefined && reached < TALK.held - 1e-3
+      // Every second before `held` draws the same frame, so it is written once.
+      if (carries && carried) return
+      carried = carries
+      orb.stage.classList.toggle('tk-carried', carried)
       const talk = reached === undefined ? undefined : Math.max(TALK.held, reached)
       const since = TAKE.starts.map((_, beat) => {
         if (talk !== undefined) return talk - TALK.beats[beat]!
@@ -78,6 +84,8 @@ export const OTHERS: Slide = {
       flyOrbit(orb, frame)
       placeMarks(orb, frame)
       const { act, heights, tops } = openLedger(ledger, entries, lapse)
+      // WebKit draws a clip under a clear group, so a shut entry's open face is undisplayed.
+      for (const { open } of entries) put(open, 'display', open.getAttribute('opacity') === '0.0' ? 'none' : 'inline')
       aimFocus(orb, frame, act)
       flyCouriers(couriers, entries, frame, tops, heights)
     })

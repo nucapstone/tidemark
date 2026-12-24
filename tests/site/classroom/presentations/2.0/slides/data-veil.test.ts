@@ -12,7 +12,7 @@ import type { Mark } from '../../../../../../docs/classroom/presentations/2.0/sl
 import type * as site from '../../../../../../docs/classroom/presentations/stage/site.ts'
 import type { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
 
-const BOXES = { box: [0, 0, 1600, 900], panel: [0, 0, 1600, 900] } as const
+const BOXES = { ashore: 900, box: [0, 0, 1600, 900], panel: [0, 0, 1600, 900] } as const
 
 /** A worker that fails as it starts. */
 function failing(): void {

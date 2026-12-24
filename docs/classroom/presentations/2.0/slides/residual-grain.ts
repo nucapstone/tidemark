@@ -69,7 +69,7 @@ export const TAKE_SEED = 7
  * The pixels across and down one tile of a raster, which keeps each idle
  * stretch's filtering short.
  */
-const TILE = 125
+const TILE = 250
 
 /**
  * The raster of the take's grain, for one size of stage at a time.
