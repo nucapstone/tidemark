@@ -6,7 +6,7 @@ import { cubicInOut } from '@tidemark/kit/drawing'
 
 import { across, down } from '../../stage/svg.ts'
 import { boxOf } from '../../transition/geometry.ts'
-import { take, type Reading } from '../../transition/take.ts'
+import { afterwards, take, type Reading } from '../../transition/take.ts'
 import type { Moment, Take } from '../../transition/transition.ts'
 import { fx, put } from '../slides/motion.ts'
 import { TURNS } from './turns.ts'
@@ -37,6 +37,28 @@ function gap(name: string, duration: number, cue: string, build: (parts: Reading
       }
     }
   })
+}
+
+/**
+ * Gives each slide a compositing layer of its own at every moment of a change,
+ * so that moving or fading the slide draws none of it again, and takes the
+ * layers back once the change has run. `next` and `last` name what moves in the
+ * incoming slide and in the outgoing one.
+ */
+export function layered(
+  { incoming, outgoing }: Pick<Reading, 'incoming' | 'outgoing'>,
+  next: string,
+  last: string = next
+): () => void {
+  const release = (): void => {
+    incoming.style.willChange = ''
+    outgoing.style.willChange = ''
+  }
+  return () => {
+    afterwards(release)
+    incoming.style.willChange = next
+    outgoing.style.willChange = last
+  }
 }
 
 /**

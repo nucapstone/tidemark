@@ -17,6 +17,13 @@ interface Cue {
   readonly draw: () => Drawing
 }
 
+/** How the reader sees a beat: playing, reached by a step, or shown whole. */
+interface Seen {
+  readonly playing: boolean
+  readonly stepped: boolean
+  readonly whole: boolean
+}
+
 /**
  * The frames, at 60 a second, that each change is held back after the
  * recording reaches the incoming slide, in the order of `TURNS`. A fraction of
@@ -70,6 +77,38 @@ function showBeat(beat: number, layer: Layer, now: number, playing: boolean, who
   else scene.go(beat, whole || held || !playing || scene.beat < 0, now)
 }
 
+/**
+ * Draws the slide on the stage at its beat, leaving one in `STILL_UNDER_CHANGE`
+ * as it stands while its clock has not moved under its change.
+ */
+function drawnSlide() {
+  // The beat a step showed whole, which plays from its start off the recording's clock.
+  let again = 0
+  // The time a slide in `STILL_UNDER_CHANGE` was last drawn at under its change.
+  let stood: number | undefined
+  return {
+    draw(layer: Layer, now: number, seconds: number, seen: Seen, { beat, slide }: Stop): void {
+      const { playing, stepped, whole } = seen
+      if (stepped || beat !== again) again = stepped ? beat : 0
+      const still = whole || layer.scene.landed || !STILL_UNDER_CHANGE.has(slide) ? undefined : now
+      if (still === undefined || still !== stood) {
+        if (!whole && beat === again) {
+          const opens = beat === 0 ? firstBeatAt(slide) : RECORDING.slides[slide]![beat]!
+          layer.clocked.play(beat, (seconds - opens) * 1000, now)
+        } else showBeat(beat, layer, now, playing, whole)
+      }
+      stood = still
+    },
+    enter(): void {
+      again = 0
+      stood = undefined
+    },
+    restyle(): void {
+      stood = undefined
+    }
+  }
+}
+
 /** The drawing a cue lays over the slide, kept from one frame to the next. */
 function overlaid() {
   let drawing: Drawing | undefined
@@ -98,12 +137,9 @@ function overlaid() {
  */
 export function stage(host: HTMLElement) {
   let current: Layer | undefined
-  // The beat a step showed whole, which plays from its start off the recording's clock.
-  let again = 0
-  // The time a slide in `STILL_UNDER_CHANGE` was last drawn at under its change.
-  let stood: number | undefined
   const before = outgoing(host)
   const over = overlaid()
+  const shown = drawnSlide()
   return {
     dispose() {
       over.clear()
@@ -117,25 +153,15 @@ export function stage(host: HTMLElement) {
       if (current?.index !== slide) {
         over.clear()
         current = before.enter(slide, current)
-        again = 0
-        stood = undefined
+        shown.enter()
       }
       readyNext(slide)
-      const begins = firstBeatAt(slide)
-      const now = localTime(stop, stepped ? undefined : seconds, begins) * 1000
+      const now = localTime(stop, stepped ? undefined : seconds, firstBeatAt(slide)) * 1000
       const ms = (seconds - RECORDING.slides[slide]![0]!) * 1000
       const whole = seenWhole(ms, playing, stepped)
-      if (stepped || beat !== again) again = stepped ? beat : 0
       // A slide whose change cannot be drawn stands landed.
       current.scene.landed = !changeHeld(slide) || changeAt(ms, slide) >= (TURNS[slide - 1]?.[1] ?? 0)
-      const still = whole || current.scene.landed || !STILL_UNDER_CHANGE.has(slide) ? undefined : now
-      if (still === undefined || still !== stood) {
-        if (!whole && beat === again) {
-          const opens = beat === 0 ? begins : RECORDING.slides[slide]![beat]!
-          current.clocked.play(beat, (seconds - opens) * 1000, now)
-        } else showBeat(beat, current, now, playing, whole)
-      }
-      stood = still
+      shown.draw(current, now, seconds, { playing, stepped, whole }, stop)
       if (whole) {
         over.clear()
         // At a slide's first moment, a press of Play draws the transition into it.
@@ -149,7 +175,7 @@ export function stage(host: HTMLElement) {
     },
 
     restyle() {
-      stood = undefined
+      shown.restyle()
       over.clear()
       before.drop()
       before.forget()

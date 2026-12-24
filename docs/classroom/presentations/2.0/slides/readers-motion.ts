@@ -200,7 +200,8 @@ export function vee(
   const draw = (p: number): void => {
     stroke(shaft, p)
     swell.style.display = p > 0 ? '' : 'none'
-    if (p > 0 && p < 1) swell.setAttribute('mask', `url(#${id})`)
+    // The ease ends a hair short of 1, so the share is read to the places `stroke` writes.
+    if (p > 0 && Math.round(p * 1000) < 1000) swell.setAttribute('mask', `url(#${id})`)
     else swell.removeAttribute('mask')
   }
   return { draw, group, head }

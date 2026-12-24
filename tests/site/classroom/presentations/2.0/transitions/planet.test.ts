@@ -112,7 +112,8 @@ describe('the move up over the pier and out to the Earth', () => {
     { copies: 1, holds: true },
     { copies: 0, holds: false }
   ])('copies the globe off slide 4 itself where it holds its carried look: $holds', ({ copies, holds }) => {
-    const { veil } = carried(holds)
+    const { draw, veil } = carried(holds)
+    draw(1400)
     expect(veil.querySelectorAll('circle[r="123"]')).toHaveLength(copies)
   })
 })

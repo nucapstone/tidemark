@@ -3,12 +3,13 @@
  * the share of its track already flown, in the order SWOT flies them, and
  * the craft that flies the latest of them.
  */
-import { type Point, distance, lerp, polygon } from '@tidemark/kit/drawing'
+import { type Box, type Point, distance, lerp, polygon } from '@tidemark/kit/drawing'
 
 import * as schedule from '../../../../.vitepress/lib/shared/schedule/schedule.ts'
 import type { Scene } from '../../beats/scene.ts'
 import { ACTIVE } from '../../stage/gauges.ts'
 import * as site from '../../stage/site.ts'
+import { uncovered } from './data-wash.ts'
 import { glide } from './eased.ts'
 import { fx, put, styled } from './motion.ts'
 import { run } from './timeline.ts'
@@ -43,6 +44,14 @@ export const halvesOn = (ch: site.Plated, number: number): Point[][] =>
     const half = outline.length / 2
     return [outline[0]!, outline[half - 1]!, outline[half]!, outline.at(-1)!].map(ch.degrees)
   })
+
+/**
+ * The wash over the ground of `box` no pass's swaths reach.
+ */
+export function shadeOf(sc: Scene, ch: site.Plated, box: Box): SVGPathElement {
+  const swaths = NUMBERS.flatMap(number => halvesOn(ch, number))
+  return sc.el('path', { class: 'tk-dt-shade', d: uncovered(box, swaths), opacity: 0 }, ch.world)
+}
 
 /**
  * The corners of what a convex polygon keeps where `past`, which changes evenly
@@ -80,7 +89,7 @@ function growth(
     const far = share < 1 ? distance([ax, ay], flown(share)) : Infinity
     for (const [k, path] of paths.entries()) {
       const kept = share < 1 ? cut(halves[k]!, corner => along(corner) - far) : halves[k]!
-      put(path, 'd', kept.length ? polygon(kept) : '')
+      put(path, 'd', kept.length > 0 ? polygon(kept) : '')
     }
   }
 }

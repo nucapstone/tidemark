@@ -12,8 +12,7 @@ import { MAINE } from './data-globe.ts'
 import * as dataPasses from './data-passes.ts'
 import { TILT, tiltAt, tilter } from './data-tilt.ts'
 import { carriedWest, veilAhead, veilOf } from './data-veil-still.ts'
-import { uncovered } from './data-wash.ts'
-import { fx, show, styled } from './motion.ts'
+import { fx, put, show, styled } from './motion.ts'
 import { run } from './timeline.ts'
 
 /**
@@ -32,15 +31,6 @@ const ASHORE = 816.8
  * How far the map fades in from the panel's left edge and from its top.
  */
 const FADE = { left: 60, top: 45 } as const
-
-/**
- * The wash over the ground no pass's swaths reach.
- */
-function shadeOf(sc: Scene, ch: site.Plated): SVGPathElement {
-  const box: Box = [TIPPED[0] - BOX[0], TIPPED[1] - BOX[1], TIPPED[2], TIPPED[3]]
-  const swaths = dataPasses.NUMBERS.flatMap(number => dataPasses.halvesOn(ch, number))
-  return sc.el('path', { class: 'tk-dt-shade', d: uncovered(box, swaths), opacity: 0 }, ch.world)
-}
 
 /**
  * A rect over `box` in the page's ground, whole at the first point of `ramp` and
@@ -117,9 +107,9 @@ export const readyVeil = (): Promise<void> => veilAhead(veiled)
  */
 export function map(sc: Scene, from: number, to: number) {
   const ch = site.recorded.plate(sc, BOX, 0, undefined, { land: 'tk-dt-shore', bare: true, shown: DRAWN })
-  const land = ch.world.querySelector('.tk-dt-shore')!
+  const land = ch.world.querySelector<SVGPathElement>('.tk-dt-shore')!
   fade(sc, ch, land)
-  const shade = shadeOf(sc, ch)
+  const shade = dataPasses.shadeOf(sc, ch, [TIPPED[0] - BOX[0], TIPPED[1] - BOX[1], TIPPED[2], TIPPED[3]])
   const passes = dataPasses.passesOf(sc, ch, from, to)
   const gauges = gaugesOf(sc, ch, passes.starts)
   const veil = veilOf(sc, ch, land, gauges.marks, { ashore: ASHORE - BOX[1], box: BOX, panel: TIPPED })
@@ -129,8 +119,6 @@ export function map(sc: Scene, from: number, to: number) {
     capsule: gauges.capsule,
     ch,
     edges: edgesOf(sc),
-    group: ch.group,
-    land: land as SVGPathElement,
     marks: gauges.marks,
     paint(now: number): void {
       veil()
@@ -141,6 +129,12 @@ export function map(sc: Scene, from: number, to: number) {
       styled(shade, 'display', washed > 0 ? '' : 'none')
       show(shade, washed)
       craft(now)
+    },
+    /** Sets the map at `opacity`, its land hidden while the globe is `falling` onto it. */
+    under(opacity: number, falling: boolean): void {
+      put(ch.group, 'opacity', opacity.toFixed(3))
+      // The veil is a separate image, so it stays over the sea while the land is hidden.
+      styled(land, 'visibility', falling ? 'hidden' : '')
     }
   }
 }

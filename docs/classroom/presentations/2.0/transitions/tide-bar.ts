@@ -6,7 +6,7 @@ import { clamp, lerp, node } from '@tidemark/kit/drawing'
 
 import * as schemas from '../../stage/schemas.ts'
 import { opacityOf, uid } from '../../stage/svg.ts'
-import { afterwards, away, type Reading, unclipCorner } from '../../transition/take.ts'
+import { away, type Reading, unclipCorner } from '../../transition/take.ts'
 import type { Moment } from '../../transition/transition.ts'
 import { SCENE } from '../slides/casebook-data.ts'
 import { fx } from '../slides/motion.ts'
@@ -219,15 +219,9 @@ export function bar({ defs, from, incoming, layer, outgoing, veil }: Reading): M
   const rules = rulesOf(body, water.drift, tank).map(piece => ruler(piece, tank, water.ink))
   const fill = filler({ clip, edge, ends, sea }, tank, water)
   const numbers = lifted(layer, from)
-  const settle = (): void => {
-    incoming.style.willChange = ''
-    outgoing.style.willChange = ''
-  }
+  const layered = frame.layered({ incoming, outgoing }, 'transform, opacity')
   return (ms, next, last) => {
-    afterwards(settle)
-    // Both slides stand still through the change, so a layer of its own draws each one once
-    next.style.willChange = 'transform, opacity'
-    last.style.willChange = 'transform, opacity'
+    layered()
     away(swell)
     away(numbers.own)
     const at = ms + frame.LEAD

@@ -14,7 +14,6 @@ import { PANEL, map, readyVeil } from './data-map.ts'
 import { RECORDING, SAID } from './data-said.ts'
 import { tiltAt, tipped } from './data-tilt.ts'
 import { glide } from './eased.ts'
-import { put, styled } from './motion.ts'
 import { EASE, clock, run } from './timeline.ts'
 
 /**
@@ -51,11 +50,7 @@ export const DATA: Slide = {
       const angle = tiltAt(now, LANDED.to)
       const shown = run(now, CLOSED - 0.5, 0.5, glide)
       const opacity = ball.paint(day, point => tipped(point, about, angle), p, PANEL, shown, about)
-      // WebKit draws what is under a fully clear group, and the landed globe is one.
-      styled(sky, 'display', p < 1 ? '' : 'none')
-      put(lower.group, 'opacity', opacity.toFixed(3))
-      // The veil is a separate image, so it stays over the sea while the land is hidden.
-      styled(lower.land, 'visibility', p < 1 ? 'hidden' : '')
+      lower.under(opacity, p < 1)
       lower.paint(now)
       words(now, day)
     })

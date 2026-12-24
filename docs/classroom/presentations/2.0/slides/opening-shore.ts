@@ -120,6 +120,23 @@ export function bounds(sc: Scene): { clip: string; fade: string; span: Fade } {
 }
 
 /**
+ * The unit vector the wipe runs along, where its curtain starts on it, and how
+ * far it travels to clear the stage's corners.
+ */
+function wiped(): { start: number; travel: number; ux: number; uy: number } {
+  const radians = (WIPE.angle * Math.PI) / 180
+  const [ux, uy] = [Math.cos(radians), Math.sin(radians)]
+  const reaches = [
+    [0, 0],
+    [1600, 0],
+    [0, 900],
+    [1600, 900]
+  ].map(([x, y]) => x! * ux + y! * uy)
+  const start = Math.min(...reaches) - WIPE.soft
+  return { start, travel: Math.max(...reaches) - start, ux, uy }
+}
+
+/**
  * The tide's fringe, the shallows, and the land, wiped in from the west on
  * "Tidemark" by a curtain of the page sliding off them.
  */
@@ -133,7 +150,7 @@ export function coast(sc: Scene, clip: string, fade: string, span: Fade): (ms: n
     return { d: part, href: `#${line}` }
   })
   const held = (parent: Element): SVGGElement => sc.g({ mask: fade }, sc.g({ 'clip-path': clip }, parent))
-  const fringe = sc.g({ class: 'tk-op-fringe' })
+  const fringe = sc.g({ 'data-fringe': '' })
   pictured(sc, fringe, 'fringe', [shallows(sc, lines, held(fringe), FRINGE)], span)
   const ground = sc.g()
   const shoals = shallows(sc, lines, held(ground), SHOALS)
@@ -151,16 +168,7 @@ export function coast(sc: Scene, clip: string, fade: string, span: Fade): (ms: n
   )
   const curtain = sc.g({}, sc.g({ 'clip-path': clip }))
   sc.el('rect', { fill: `url(#${edge.id})`, height: 6000, width: 4000, x: 0, y: -3000 }, curtain)
-  const radians = (WIPE.angle * Math.PI) / 180
-  const [ux, uy] = [Math.cos(radians), Math.sin(radians)]
-  const reaches = [
-    [0, 0],
-    [1600, 0],
-    [0, 900],
-    [1600, 900]
-  ].map(([x, y]) => x! * ux + y! * uy)
-  const start = Math.min(...reaches) - WIPE.soft
-  const travel = Math.max(...reaches) - start
+  const { start, travel, ux, uy } = wiped()
 
   return ms => {
     const run = heard(ms)

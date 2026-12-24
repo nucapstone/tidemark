@@ -22,8 +22,18 @@ export interface Coat {
  */
 export type Fade = readonly [from: number, to: number]
 
-const TALL = map.AREA.foot - map.AREA.top
-const WIDE = map.AREA.right - map.AREA.left
+/**
+ * A picture's size in screen pixels, and the box it covers in stage units.
+ */
+interface Frame {
+  height: number
+  width: number
+  wide: number
+  tall: number
+  x: number
+  y: number
+}
+
 /**
  * The address of each picture painted, by what it was painted from.
  */
@@ -44,6 +54,29 @@ async function addressed(key: string, paint: () => HTMLCanvasElement | undefined
   }
   await Object.assign(new Image(), { src: address }).decode()
   return address
+}
+
+/**
+ * The frame covering the chart whose edges fall on the screen's pixels, so its
+ * picture is shown without resampling, or nothing while `host` has no size.
+ */
+function framed(host: Element): Frame | undefined {
+  const [across, down] = [host.clientWidth * devicePixelRatio, host.clientHeight * devicePixelRatio]
+  // The stage is 1600 by 900 units, fitted whole inside its host and centered.
+  const scale = Math.min(across / 1600, down / 900)
+  if (!(scale > 0)) return undefined
+  const [ox, oy] = [(across - 1600 * scale) / 2, (down - 900 * scale) / 2]
+  const [left, top] = [Math.floor(ox + map.AREA.left * scale), Math.floor(oy + map.AREA.top * scale)]
+  const width = Math.ceil(ox + map.AREA.right * scale) - left
+  const height = Math.ceil(oy + map.AREA.foot * scale) - top
+  return {
+    height,
+    tall: height / scale,
+    wide: width / scale,
+    width,
+    x: (left - ox) / scale,
+    y: (top - oy) / scale
+  }
 }
 
 /**
@@ -71,27 +104,28 @@ function laid(pen: CanvasRenderingContext2D, { like, paths }: Coat): boolean {
 }
 
 /**
- * A pen on a canvas of `width` by `height` pixels that works in stage units, or
- * nothing where the canvas gives no context.
+ * A pen on a canvas of `frame`'s size that works in stage units, or nothing
+ * where the canvas gives no context.
  */
-function penned(width: number, height: number): CanvasRenderingContext2D | undefined {
+function penned({ height, wide, width, x, y }: Frame): CanvasRenderingContext2D | undefined {
   const pen = Object.assign(document.createElement('canvas'), { height, width }).getContext('2d')
-  pen?.setTransform(width / WIDE, 0, 0, height / TALL, (-map.AREA.left * width) / WIDE, (-map.AREA.top * height) / TALL)
+  const scale = width / wide
+  pen?.setTransform(scale, 0, 0, scale, -x * scale, -y * scale)
   return pen ?? undefined
 }
 
 /**
- * One canvas of `groups` laid over one another, each faded in along `fade` as
- * the mask fades it, or nothing where a canvas cannot draw them.
+ * One canvas of `groups` laid over one another inside the chart, each faded in
+ * along `fade` as the mask fades it, or nothing where a canvas cannot draw
+ * them.
  */
-function printed(
-  groups: readonly (readonly Coat[])[],
-  [from, to]: Fade,
-  width: number,
-  height: number
-): HTMLCanvasElement | undefined {
-  const [sheet, group, coat] = [penned(width, height), penned(width, height), penned(width, height)]
+function printed(groups: readonly (readonly Coat[])[], [from, to]: Fade, frame: Frame): HTMLCanvasElement | undefined {
+  const [sheet, group, coat] = [penned(frame), penned(frame), penned(frame)]
   if (!sheet || !group || !coat) return undefined
+  const { AREA } = map
+  sheet.beginPath()
+  sheet.rect(AREA.left, AREA.top, AREA.right - AREA.left, AREA.foot - AREA.top)
+  sheet.clip()
   const ramp = group.createLinearGradient(from, 0, to, 0)
   ramp.addColorStop(0, 'rgb(0 0 0 / 0)')
   ramp.addColorStop(1, 'rgb(0 0 0 / 1)')
@@ -104,7 +138,7 @@ function printed(
     }
     group.globalCompositeOperation = 'destination-in'
     group.fillStyle = ramp
-    group.fillRect(map.AREA.left, map.AREA.top, WIDE, TALL)
+    group.fillRect(frame.x, frame.y, frame.wide, frame.tall)
     group.globalCompositeOperation = 'source-over'
     stamp(sheet, group)
   }
@@ -126,7 +160,10 @@ function stamp(onto: CanvasRenderingContext2D, from: CanvasRenderingContext2D, a
  * Empties the canvas of `pen`.
  */
 function wipe(pen: CanvasRenderingContext2D): void {
-  pen.clearRect(map.AREA.left - 1, map.AREA.top - 1, WIDE + 2, TALL + 2)
+  pen.save()
+  pen.setTransform(1, 0, 0, 1, 0, 0)
+  pen.clearRect(0, 0, pen.canvas.width, pen.canvas.height)
+  pen.restore()
 }
 
 /**
@@ -142,8 +179,7 @@ export function pictured(
   fade: Fade
 ): void {
   const drawn = [...holder.children] as SVGElement[]
-  const box = { height: TALL, width: WIDE, x: map.AREA.left, y: map.AREA.top }
-  const picture = sc.el('image', { ...box, preserveAspectRatio: 'none' }, holder)
+  const picture = sc.el('image', { preserveAspectRatio: 'none' }, holder)
   const show = (ready: boolean): void => {
     picture.style.display = ready ? '' : 'none'
     for (const part of drawn) part.style.display = ready ? 'none' : ''
@@ -153,31 +189,44 @@ export function pictured(
 
   let wanted = ''
   const draw = async (): Promise<void> => {
-    const host = sc.svg.parentElement
-    if (!host) return
-    // The stage is 1600 by 900 units, fitted whole inside its host.
-    const scale = Math.min(host.clientWidth / 1600, host.clientHeight / 900) * devicePixelRatio
-    if (!(scale > 0)) return
-    const [width, height] = [Math.round(WIDE * scale), Math.round(TALL * scale)]
+    const frame = sc.svg.parentElement && framed(sc.svg.parentElement)
+    if (!frame) return
     const inks = groups.flat().map(({ like }) => {
       const { fill, stroke } = getComputedStyle(like)
       return `${fill} ${stroke}`
     })
-    const key = `${name} ${width} ${height} ${inks.join()}`
+    const key = `${name} ${Object.values(frame).join()} ${inks.join()}`
     if (key === wanted) return
     wanted = key
     show(false)
-    const address = await addressed(key, () => printed(groups, fade, width, height))
+    const address = await addressed(key, () => printed(groups, fade, frame))
     if (!address || key !== wanted) return
+    for (const [side, value] of Object.entries({
+      height: frame.tall,
+      width: frame.wide,
+      x: frame.x,
+      y: frame.y
+    }))
+      picture.setAttribute(side, String(value))
     if (picture.getAttribute('href') === address) return show(true)
     picture.addEventListener('load', () => key === wanted && show(true), { once: true })
     picture.setAttribute('href', address)
   }
 
-  new ResizeObserver(() => void draw()).observe(sc.svg)
-  const themed = new MutationObserver(() => {
-    if (!sc.svg.isConnected) themed.disconnect()
-    else void draw()
+  watched(sc.svg, () => void draw())
+}
+
+/**
+ * Runs `draw` as `part` changes size or the page its scheme, until the part
+ * leaves the page, which a size observer reports as one more change.
+ */
+function watched(part: Element, draw: () => void): void {
+  const themed = new MutationObserver(draw)
+  const sized = new ResizeObserver(() => {
+    if (part.isConnected) return draw()
+    sized.disconnect()
+    themed.disconnect()
   })
+  sized.observe(part)
   themed.observe(document.documentElement, { attributeFilter: ['class'] })
 }

@@ -4,9 +4,9 @@
 import { clamp, cubicOut, lerp, node } from '@tidemark/kit/drawing'
 
 import { down, opacityOf } from '../../stage/svg.ts'
-import { afterwards, away, type Reading } from '../../transition/take.ts'
+import { away, type Reading } from '../../transition/take.ts'
 import { G } from '../slides/cutaway.ts'
-import { fx } from '../slides/motion.ts'
+import { fx, put } from '../slides/motion.ts'
 import * as frame from './frame.ts'
 
 /**
@@ -64,6 +64,19 @@ function copied(built: Element, { grow, part }: Raised): Copy {
 }
 
 /**
+ * Hides a copied part and draws its copy as it stands at `ms`.
+ */
+function followed({ copy, grow, holder, live, part }: Copy, ms: number): void {
+  away(part)
+  if (live) {
+    const { opacity, strokeOpacity } = (part as SVGElement).style
+    put(copy, 'd', part.getAttribute('d')!)
+    Object.assign((copy as SVGElement).style, { opacity: opacity, strokeOpacity: strokeOpacity })
+  }
+  put(holder, 'transform', grow(ms))
+}
+
+/**
  * The share of a flight from `start` that first comes within 3% of its place on
  * `note`, its speed ramped in from zero over 30 ms and out to zero at its end.
  *
@@ -95,14 +108,6 @@ function glide(note: number, over: number, start: number): (ms: number) => numbe
  */
 function pile(x: number): string {
   return `rect.tk-wood[x="${x}"], .tk-line-pile[d^="M${x} "]`
-}
-
-/**
- * Sets `name` on `part` where it differs, since WebKit draws an SVG part again
- * after any write of one of its attributes, the same value included.
- */
-function put(part: Element, name: string, value: string): void {
-  if (part.getAttribute(name) !== value) part.setAttribute(name, value)
 }
 
 /**
@@ -170,10 +175,6 @@ function raised(
  * line comes in with the rest of the slide.
  */
 export function pier({ from, incoming, layer, outgoing, to }: Reading): frame.Moment {
-  const stand = (): void => {
-    incoming.style.willChange = ''
-    outgoing.style.willChange = ''
-  }
   const art = from.querySelector('[data-mark=gauge]')!
   const post = frame.bounds(art.querySelector('[data-close=post]')!, outgoing)
   const datum = frame.bounds(art.querySelector('[data-close=datum]')!, outgoing)
@@ -198,27 +199,17 @@ export function pier({ from, incoming, layer, outgoing, to }: Reading): frame.Mo
   gauge.querySelector<SVGTextElement>('text')!.style.textTransform = 'none'
   carried.append(gauge)
   const lift = glide(NOTES.datum, 0, NOTES.tone)
+  const layered = frame.layered({ incoming, outgoing }, 'opacity', 'transform, opacity')
   return (ms, next, last) => {
     const f = lift(ms)
     const tx = (axis - post.cx * grown) * f
     const ty = (G.bed - datum.cy * grown) * f
-    afterwards(stand)
-    // Each slide is painted once into a layer of its own, which the sink and the fades only move and blend.
-    last.style.willChange = 'transform, opacity'
-    next.style.willChange = 'opacity'
+    layered()
     // Some of the gauge's lines set their own visibility, which a hidden group does not override.
     away(art, false, 0)
     put(carried, 'transform', `translate(${fx(tx)} ${fx(ty)}) scale(${lerp(1, grown, f).toFixed(4)})`)
     carried.style.opacity = opacityOf(1 - frame.move(ms, 978, 1118))
-    for (const { copy, grow, holder, live, part } of copies) {
-      away(part)
-      if (live) {
-        const { opacity, strokeOpacity } = (part as SVGElement).style
-        put(copy, 'd', part.getAttribute('d')!)
-        Object.assign((copy as SVGElement).style, { opacity: opacity, strokeOpacity: strokeOpacity })
-      }
-      put(holder, 'transform', grow(ms))
-    }
+    for (const piece of copies) followed(piece, ms)
     away(hatch)
     for (const part of rest) away(part, ms < NOTES.sensor, frame.move(ms, NOTES.sensor, NOTES.swell))
     last.style.transform = `translateY(${down(SINK * frame.move(ms, 0, 1080))})`

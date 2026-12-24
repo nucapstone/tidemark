@@ -9,7 +9,7 @@ import type { Scene } from '../../beats/scene.ts'
 import type * as site from '../../stage/site.ts'
 import * as drop from './data-fall.ts'
 import { coastOf } from './data-veil.ts'
-import { RADIANS, fx, put } from './motion.ts'
+import { RADIANS, fx, put, styled } from './motion.ts'
 import { type Projector, coastline, facing, toView } from './sphere.ts'
 import { INCLINATION } from './studies.ts'
 
@@ -208,7 +208,7 @@ function meshOf(sc: Scene, parent: Element) {
  * The globe on `parent`, the coast of `ch`'s map brighter on it, and its
  * painter.
  */
-export function globe(sc: Scene, ch: site.Plated, parent: Element) {
+export function globe(sc: Scene, ch: site.Plated, parent: SVGElement) {
   const lines = maineCoast(ch)
   const flat = lines.flat()
   const end = spread(flat.map(point => point.map)) / spread(flat.map(point => point.globe))
@@ -224,8 +224,9 @@ export function globe(sc: Scene, ch: site.Plated, parent: Element) {
      * The mesh wound to `day` of the cycle and the ring `shown` of the way in,
      * the globe `p` of the way through its fall: it grows about Maine's own
      * point as that point moves to the map's at `to`, and Maine's coast is
-     * carried to where `laid` puts the map's. Returns the map's opacity, whole
-     * once the globe covers `panel`.
+     * carried to where `laid` puts the map's. `parent` is not displayed once the
+     * globe has landed. Returns the map's opacity, whole once the globe covers
+     * `panel`.
      */
     paint(
       day: number,
@@ -247,6 +248,8 @@ export function globe(sc: Scene, ch: site.Plated, parent: Element) {
       put(ring, 'r', fx(RING.r * lerp(RING.from, 1, shown)))
       drop.rimmed(disc, ring, p, at, RING.width)
       carry(p, at, moved, laid)
+      // WebKit draws what is under a fully clear group, and the landed globe is one.
+      styled(parent, 'display', p < 1 ? '' : 'none')
       if (p >= 1) return 1
       return p > 0 && drop.covers(panel, moved([GLOBE.cx, GLOBE.cy]), GLOBE.r * at.scale) ? 1 : at.map
     }

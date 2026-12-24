@@ -21,7 +21,7 @@ test('leaves slide 11 to stand alone in the first frame and draws the veil at th
 describe('the columns of slide 11 stacking into slide 12’s bar', () => {
   test('rolls each line of the heading over in a window holding both lines whole', () => {
     const { incoming, outgoing, paint, veil } = moving(11)
-    paint(0.999)
+    paint(0.72)
     const rolls = [...veil.querySelectorAll('g[clip-path^="url(#tkroll"]')]
     const titles = [outgoing, incoming].map(layer => layer.querySelector<SVGTextElement>('.tk-title')!)
     const boxes = titles.map(title => title.getBBox())
@@ -45,8 +45,20 @@ describe('the columns of slide 11 stacking into slide 12’s bar', () => {
     ])
   })
 
+  test.for([
+    { at: 0.05, clipped: 0 },
+    { at: 0.72, clipped: 3 },
+    { at: 0.999, clipped: 0 }
+  ])('clips $clipped lines of the heading at $at of the change', ({ at, clipped }) => {
+    const { paint, veil } = moving(11)
+    paint(at)
+    expect(veil.querySelectorAll('g[clip-path^="url(#tkroll"]')).toHaveLength(clipped)
+  })
+
   test('draws each area the same whichever way the playhead reaches a moment', () => {
     const { paint, veil } = moving(11)
+    // The veil is drawn from the change's second frame.
+    paint(0)
     const drawn = () =>
       [...veil.querySelectorAll('path[fill-opacity]')].map(path =>
         ['d', 'fill-opacity', 'transform'].map(name => path.getAttribute(name))

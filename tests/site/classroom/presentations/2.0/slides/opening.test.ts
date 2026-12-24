@@ -140,7 +140,7 @@ describe('the 2.0 opening chart at a second of the recorded talk', () => {
     { level: 0.675, second: 20.5, tide: 'half tide' },
     { level: 1, second: 23.25, tide: 'the next high water' }
   ])('holds the tide’s fringe at $level on $tide', ({ level, second }) => {
-    const fringe = drawnAt(second).querySelector('.tk-op-fringe > g > g[mask]')!
+    const fringe = drawnAt(second).querySelector('[data-fringe]')!
     expect(Number(fringe.getAttribute('opacity'))).toBeCloseTo(level, 2)
   })
 

@@ -36,6 +36,40 @@ function crossing([[ax, ay], [bx, by]]: Side, [[cx, cy], [dx, dy]]: Side): numbe
 }
 
 /**
+ * The pairs of sides, from left to right, that bound what `shapes` leave open
+ * between `west` and `east` at height `y`.
+ */
+function gapsAt(east: Side, shapes: readonly (readonly Side[])[], west: Side, y: number): [Side, Side][] {
+  const spans = shapes
+    .map(shape => shape.filter(([from, to]) => from[1] < y && to[1] > y))
+    .filter(span => span.length === 2)
+    .map(span => span.toSorted((a, b) => across(a, y) - across(b, y)) as [Side, Side])
+    .toSorted(([a], [b]) => across(a, y) - across(b, y))
+  const gaps: [Side, Side][] = []
+  let wall = west
+  for (const [left, right] of [...spans, [east, east] as const]) {
+    const end = across(left, y) < across(east, y) ? left : east
+    if (across(end, y) > across(wall, y)) gaps.push([wall, end])
+    if (across(right, y) > across(wall, y)) wall = right
+  }
+  return gaps
+}
+
+/**
+ * The heights from `low` to `high` where a corner of `quads` stands or two of
+ * `sides` cross, from the top down.
+ */
+function levelsOf(high: number, low: number, quads: readonly (readonly Point[])[], sides: Side[]): number[] {
+  const heights = [low, high, ...quads.flat().map(corner => corner[1])]
+  for (const [k, side] of sides.entries())
+    for (const other of sides.slice(k + 1)) {
+      const at = crossing(side, other)
+      if (at !== undefined) heights.push(at)
+    }
+  return [...new Set(heights)].filter(at => at >= low && at <= high).toSorted((a, b) => a - b)
+}
+
+/**
  * The sides of a polygon that rise or fall, a level one bounding no height.
  */
 const sidesOf = (corners: readonly Point[]): Side[] =>
@@ -61,39 +95,19 @@ export function uncovered([x, y, width, height]: Box, quads: readonly (readonly 
   ]
   const shapes = quads.map(sidesOf)
   const sides = [west, east, ...shapes.flat()]
-  const heights = [low, high, ...quads.flat().map(corner => corner[1])]
-  for (const [k, side] of sides.entries())
-    for (const other of sides.slice(k + 1)) {
-      const at = crossing(side, other)
-      if (at !== undefined) heights.push(at)
-    }
-  const levels = [...new Set(heights)].filter(at => at >= low && at <= high).toSorted((a, b) => a - b)
+  const levels = levelsOf(high, low, quads, sides)
   const runs: Run[] = []
   let open = new Map<string, Run>()
   for (const [k, top] of levels.slice(0, -1).entries()) {
     const bottom = levels[k + 1]!
-    const middle = (top + bottom) / 2
-    const spans = shapes
-      .map(shape => shape.filter(([from, to]) => from[1] < middle && to[1] > middle))
-      .filter(span => span.length === 2)
-      .map(span => span.toSorted((a, b) => across(a, middle) - across(b, middle)) as [Side, Side])
-      .toSorted(([a], [b]) => across(a, middle) - across(b, middle))
     const next = new Map<string, Run>()
-    let wall = west
-    const gap = (to: Side): void => {
-      const right = across(to, middle) < across(east, middle) ? to : east
-      if (across(right, middle) <= across(wall, middle)) return
-      const key = `${sides.indexOf(wall)}:${sides.indexOf(right)}`
+    for (const [left, right] of gapsAt(east, shapes, west, (top + bottom) / 2)) {
+      const key = `${sides.indexOf(left)}:${sides.indexOf(right)}`
       let run = open.get(key)
-      if (!run) runs.push((run = { bottom, left: wall, right, top }))
+      if (!run) runs.push((run = { bottom, left, right, top }))
       run.bottom = bottom
       next.set(key, run)
     }
-    for (const [left, right] of spans) {
-      gap(left)
-      if (across(right, middle) > across(wall, middle)) wall = right
-    }
-    gap(east)
     open = next
   }
   return runs

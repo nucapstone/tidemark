@@ -4,7 +4,7 @@ import { uncovered } from '../../../../../../docs/classroom/presentations/2.0/sl
 
 describe('the ground slide 6’s passes never reach', () => {
   it.each([
-    ['the whole box, with no swath over it', [], 'M0,0L10,0L10,10L0,10Z'],
+    ['the whole box, with no swath over it', [], 'M0 0 L10 0 L10 10 L0 10 Z'],
     [
       'what lies beside a swath',
       [
@@ -15,7 +15,7 @@ describe('the ground slide 6’s passes never reach', () => {
           [2, 10]
         ]
       ],
-      'M0,0L2,0L2,10L0,10ZM4,0L10,0L10,10L4,10Z'
+      'M0 0 L2 0 L2 10 L0 10 ZM4 0 L10 0 L10 10 L4 10 Z'
     ],
     [
       'no seam where two swaths lie over each other',
@@ -33,7 +33,7 @@ describe('the ground slide 6’s passes never reach', () => {
           [4, 10]
         ]
       ],
-      'M0,0L2,0L2,10L0,10ZM8,0L10,0L10,10L8,10Z'
+      'M0 0 L2 0 L2 10 L0 10 ZM8 0 L10 0 L10 10 L8 10 Z'
     ],
     [
       'nothing of a box one swath covers',

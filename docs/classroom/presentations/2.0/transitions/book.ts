@@ -178,6 +178,7 @@ export function page({ from, incoming, layer, outgoing, to }: Reading): Moment {
   const rule = ruled(layer, rules, side, top)
   const tick = ticked(layer, side, fall)
   const { beacon, ship } = shipped(layer, side.stroke)
+  const layered = frame.layered({ incoming, outgoing }, 'transform')
   return (ms, next, last) => {
     const lift = clamp(ms / 840) ** 3
     const crown = Math.max(40, side.y - 190)
@@ -195,8 +196,7 @@ export function page({ from, incoming, layer, outgoing, to }: Reading): Moment {
     beacon.setAttribute('cx', fx(x))
     beacon.setAttribute('cy', fx(y + 14 * scale))
     beacon.style.opacity = svg.opacityOf(ms < 2000 ? flash : 0)
-    // Each slide has its own compositing layer through the change, so fading it redraws none of it.
-    next.style.willChange = last.style.willChange = ms < 2000 ? 'transform' : ''
+    layered()
     // WebKit draws a layer for the first time, its slowest drawing, once the layer's opacity is above zero.
     next.style.opacity = svg.opacityOf(ms < WARM ? 0.001 : cubicOut((ms - 900) / 800))
     last.style.opacity = svg.opacityOf(1 - frame.move(ms, 100, 800))

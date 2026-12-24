@@ -8,7 +8,7 @@ import { bisectLeft, cumsum } from 'd3-array'
 import { H, W } from '../../stage/schemas.ts'
 import { opacityOf } from '../../stage/svg.ts'
 import type { Boxed } from '../../transition/geometry.ts'
-import { afterwards, away, type Reading, unclipCorner } from '../../transition/take.ts'
+import { away, type Reading, unclipCorner } from '../../transition/take.ts'
 import { fx } from '../slides/motion.ts'
 import { openedGlobe, portland } from './earth.ts'
 import * as frame from './frame.ts'
@@ -125,15 +125,9 @@ export function planet({ defs, from, incoming, layer, outgoing, to, veil }: Read
   const landed = 1 - Math.log(1 + 0.03 * (NEAR - 1)) / Math.log(NEAR)
   const pull = flight(landed, MALLET_A, HIGH_A, s => s * s * sineInOut((1 - s) / 0.08))
   let turned: number | undefined
-  const stand = (): void => {
-    incoming.style.willChange = ''
-    outgoing.style.willChange = ''
-  }
+  const layered = frame.layered({ incoming, outgoing }, 'opacity')
   return (ms, next, last) => {
-    afterwards(stand)
-    // Each slide only fades, so on a layer of its own it is drawn once.
-    next.style.willChange = 'opacity'
-    last.style.willChange = 'opacity'
+    layered()
     if (!copied && ms >= RESTING) {
       openedGlobe(incoming, earth)
       copied = true
