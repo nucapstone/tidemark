@@ -416,7 +416,10 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                     messages  = (
                         *messages,
                         f"{version} is published and its tag is {found}, while this "
-                        f"release was checked at {state.head}. Nothing was rolled over."
+                        f"run is pinned to {state.head}. Nothing was rolled over. "
+                        f"Rerun from the checkout that published {version}, whose "
+                        f".cache/release/{version}/state.json pins the commit it "
+                        "published."
                     ),
                     stage = Stage.PUBLISH,
                     state = state

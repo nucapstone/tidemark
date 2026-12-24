@@ -367,6 +367,48 @@ def release(published: Path, tmp_path: Path) -> Callable[[], ReleaseResult]:
     ).run
 
 
+def test_a_bump_put_on_main_by_hand_still_records_the_release(
+    fp        : FakeProcess,
+    published : Path,
+    tmp_path  : Path
+):
+    """
+    Asserts a rerun finding `main` moved to `2.1.0` by hand, its
+    `releases.json` without `2.0.0`, records the release on the bump branch
+    in a commit and pull request that claim no second bump.
+    """
+    shell  = DefaultShell()
+    origin = tmp_path / "origin.git"
+    hook   = origin / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+    release(published, tmp_path)()
+    hook.rename(hook.with_suffix(".junk"))
+    shell.git("switch", "--quiet", "main", cwd=published)
+    shell.run(
+        ["uv", "version", "2.1.0", "--no-locked", "--no-sync"],
+        check = True,
+        cwd   = published
+    )
+    shell.git("commit", "--quiet", "--all", "--message", "by hand", cwd=published)
+    shell.git("push", "--quiet", "origin", "main", cwd=published)
+
+    result = release(published, tmp_path)()
+
+    assert (result.exit_code, result.stage) == (ExitCode.OK, Stage.DONE), (
+        result.messages
+    )
+    assert_bumped(origin, published)
+    assert shell.git("diff", "--name-only", "main", BRANCH, cwd=origin) == str(
+        RELEASES_JSON
+    )
+    assert shell.git("log", "--format=%s", f"main..{BRANCH}", cwd=origin) == (
+        "chore(build): record 2.0.0 in releases.json"
+    )
+    [creation] = [call for call in fp.calls if list(call[:3]) == ["gh", "pr", "create"]]
+    assert "pyproject.toml" not in creation[creation.index("--body") + 1]
+
+
 def test_a_machine_with_no_git_is_told_to_install_it(
     monkeypatch : MonkeyPatch,
     published   : Path,
@@ -380,15 +422,6 @@ def test_a_machine_with_no_git_is_told_to_install_it(
     result = release(published, tmp_path)()
 
     assert result.messages[-2] == "`git` is not installed or not on `PATH`."
-
-
-def test_the_rehearsal_refuses_a_branch_named_outside_the_form(published: Path):
-    """
-    Asserts the clone refuses the branch name the bump once took, so the
-    rehearsal fails on any branch the repository would not accept.
-    """
-    with raises(CalledProcessError):
-        DefaultShell().git("branch", "release/bump-2.1.0", cwd=published)
 
 
 @mark.parametrize(
@@ -447,6 +480,15 @@ def test_a_branch_made_by_hand_leaves_the_release_able_to_finish(
     assert shell.git("rev-parse", BRANCH, cwd=published) == by_hand
     if pushed:
         shell.git("merge-base", "--is-ancestor", by_hand, BRANCH, cwd=origin)
+
+
+def test_the_rehearsal_refuses_a_branch_named_outside_the_form(published: Path):
+    """
+    Asserts the clone refuses the branch name the bump once took, so the
+    rehearsal fails on any branch the repository would not accept.
+    """
+    with raises(CalledProcessError):
+        DefaultShell().git("branch", "release/bump-2.1.0", cwd=published)
 
 
 @mark.parametrize("refused", ["push", "pull-request"])
