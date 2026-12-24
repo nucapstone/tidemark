@@ -2,10 +2,13 @@
  * The grain over slide 7's ground: two octaves of fractal noise as specks of
  * the page's ink, rastered once and drifting 6 units a second. The take into
  * the slide lays a grain of its own over the whole stage, rastered here too.
+ * A worker cannot draw an SVG, so the page draws the noise, one tile to a
+ * frame, and a worker encodes slide 7's raster.
  */
 import type { Scene } from '../../beats/scene.ts'
 import { seeded } from '../../stage/random.ts'
 import * as schemas from '../../stage/schemas.ts'
+import { asked, encoded, offPage } from './aside.ts'
 import { SAID } from './residual-said.ts'
 
 /**
@@ -14,6 +17,11 @@ import { SAID } from './residual-said.ts'
 export interface Still {
   address?: Promise<string>
 }
+
+/**
+ * A raster's pixels, as posted to the worker that encodes them.
+ */
+export type Specks = Pick<ImageData, 'data' | 'height' | 'width'>
 
 /**
  * A field of noise to raster: its seed, the units it covers, and its pixels to
@@ -72,6 +80,11 @@ export const TAKE_SEED = 7
 const TILE = 250
 
 /**
+ * The last turn given out on the page's main thread.
+ */
+const TURNS: { last?: Promise<unknown> } = {}
+
+/**
  * The raster of the take's grain, for one size of stage at a time.
  */
 const WASH: Wash = {}
@@ -88,8 +101,7 @@ const WRAP = 400
 const WIDE = schemas.W + WRAP
 
 /**
- * Draws the tiles of `field` from the `k`th on through `pen`, one to each idle
- * stretch.
+ * Draws the tiles of `field` from the `k`th on through `pen`, one to a frame.
  */
 async function drawn(field: Field, k: number, pen: CanvasRenderingContext2D | null): Promise<void> {
   const [width, height] = pixels(field)
@@ -102,7 +114,7 @@ async function drawn(field: Field, k: number, pen: CanvasRenderingContext2D | nu
     image.addEventListener('load', done, { once: true })
     image.src = `data:image/svg+xml,${encodeURIComponent(tile(field, left, top))}`
   })
-  await idle()
+  await turn()
   pen?.drawImage(image, left, top)
   // A canvas puts its draws off until it is read, so this read draws the tile in this turn.
   pen?.getImageData(0, 0, 1, 1)
@@ -129,6 +141,15 @@ async function masked(address: Promise<string>, specks: HTMLElement, wash: HTMLE
 }
 
 /**
+ * Resolves in the idle stretch after a frame of its own, so the tiles of both
+ * rasters and the read of one fall in separate frames.
+ */
+const turn = (): Promise<unknown> =>
+  (TURNS.last = Promise.resolve(TURNS.last)
+    .then(() => new Promise(requestAnimationFrame))
+    .then(idle))
+
+/**
  * A canvas of the whole of `field`, clear but for white specks.
  */
 async function noise(field: Field): Promise<HTMLCanvasElement> {
@@ -150,11 +171,12 @@ function pixels({ across, down, tall, wide }: Field): [number, number] {
  */
 async function raster(): Promise<string> {
   const canvas = await noise({ across: RATIO, down: RATIO, seed: SEED, tall: schemas.H, wide: WIDE })
-  return new Promise(done => {
-    canvas.toBlob(blob => {
-      if (blob) done(URL.createObjectURL(blob))
-    })
-  })
+  return URL.createObjectURL(
+    await offPage(
+      () => sent(canvas),
+      () => encoded(canvas)
+    )
+  )
 }
 
 /**
@@ -173,6 +195,19 @@ function screened(layer: Element): [number, number] {
     }
   }
   return [Math.round(size[0] * devicePixelRatio), Math.round(size[1] * devicePixelRatio)]
+}
+
+/**
+ * The `canvas` as a PNG encoded in a worker, which is handed its pixels.
+ */
+async function sent(canvas: HTMLCanvasElement): Promise<Blob> {
+  await turn()
+  const { data, height, width } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+  return asked(
+    () => new Worker(new URL('./residual-grain.worker.ts', import.meta.url), { type: 'module' }),
+    { data, height, width } satisfies Specks,
+    [data.buffer]
+  )
 }
 
 /**

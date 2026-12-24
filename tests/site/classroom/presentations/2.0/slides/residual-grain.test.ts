@@ -65,11 +65,43 @@ function drawingByHand(): { log: string[]; tiles: string[] } {
   )
   const pen = {
     drawImage: (_: unknown, x: number, y: number) => log.push(`${x},${y}`),
-    getImageData: () => null
+    getImageData: (_x: number, _y: number, width: number, height: number) => ({
+      data: new Uint8ClampedArray(4),
+      height,
+      width
+    })
   }
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as never)
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(done => done(new Blob()))
   return { log, tiles }
+}
+
+/**
+ * Stands in for a worker that answers what it is posted with `answer`, noting
+ * each message and the buffers handed over with it.
+ */
+function workingByHand(answer?: Blob): unknown[][] {
+  const posted: unknown[][] = []
+  vi.stubGlobal('OffscreenCanvas', vi.fn<() => void>())
+  vi.stubGlobal(
+    'Worker',
+    vi.fn(function () {
+      let answered: ((message: { data: Blob | undefined }) => void) | undefined
+      return {
+        terminate: vi.fn<() => void>(),
+
+        addEventListener(type: string, listener: (message: { data: Blob | undefined }) => void): void {
+          if (type === 'message') answered = listener
+        },
+
+        postMessage(message: unknown, transfer: Transferable[]): void {
+          posted.push([message, transfer])
+          queueMicrotask(() => answered?.({ data: answer }))
+        }
+      }
+    })
+  )
+  return posted
 }
 
 /**
@@ -89,6 +121,26 @@ describe('the grain over slide 7', () => {
     await rasterAhead(still)
     const corners = Array.from({ length: 50 }, (_, k) => `${(k % 10) * 250},${Math.floor(k / 10) * 250}`)
     expect(log).toStrictEqual(corners.flatMap(corner => ['idle', corner]))
+  })
+})
+
+describe('the raster of the grain over slide 7', () => {
+  it('is encoded in a worker handed its pixels', async () => {
+    drawingByHand()
+    const posted = workingByHand(new Blob(['aside']))
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:aside')
+    await expect(rasterAhead({})).resolves.toBe('blob:aside')
+    const [[specks, transfer]] = posted as [[{ data: Uint8ClampedArray; height: number; width: number }, unknown[]]]
+    expect([specks.width, specks.height]).toStrictEqual([2500, 1125])
+    expect(transfer).toStrictEqual([specks.data.buffer])
+    expect(HTMLCanvasElement.prototype.toBlob).not.toHaveBeenCalled()
+  })
+
+  it('is encoded on the page where the worker answers with nothing', async () => {
+    drawingByHand()
+    workingByHand()
+    await rasterAhead({})
+    expect(HTMLCanvasElement.prototype.toBlob).toHaveBeenCalledOnce()
   })
 })
 

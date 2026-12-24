@@ -7,6 +7,7 @@ import { type Box, node } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 import type * as site from '../../stage/site.ts'
+import { asked, encoded, offPage } from './aside.ts'
 import type { Mark } from './data-dots.ts'
 import { type Drawn, type Veil, inked, ringsIn } from './data-veil.ts'
 import { idle } from './residual-grain.ts'
@@ -30,31 +31,24 @@ const darkened = (): boolean => document.documentElement.classList.contains('dar
 /**
  * The `veil` as a PNG drawn on the page's own canvas.
  */
-const drawnHere = (veil: Veil): Promise<Blob> =>
-  new Promise((done, fail) => {
-    const canvas = inked((width, height) => Object.assign(document.createElement('canvas'), { height, width }), veil)
-    if (canvas) canvas.toBlob(blob => (blob ? done(blob) : fail(new Error('The veil was not encoded'))))
-    else fail(new Error('The veil was not drawn'))
-  })
+function drawnHere(veil: Veil): Promise<Blob> {
+  const canvas = inked((width, height) => Object.assign(document.createElement('canvas'), { height, width }), veil)
+  return canvas ? encoded(canvas) : Promise.reject(new Error('The veil was not drawn'))
+}
 
 /**
  * The `veil` as a PNG drawn in a worker of its own.
  */
-const drawnAside = (veil: Veil): Promise<Blob> =>
-  new Promise((done, fail) => {
-    const worker = new Worker(new URL('./data-veil.worker.ts', import.meta.url), { type: 'module' })
-    const answered = (blob?: Blob): void => {
-      worker.terminate()
-      if (blob) done(blob)
-      else fail(new Error('The veil was not drawn'))
-    }
-    worker.addEventListener('message', ({ data }: MessageEvent<Blob | undefined>) => answered(data))
-    worker.addEventListener('error', () => answered())
-    // The page sizes the canvas the veil is drawn on and hands it over whole.
-    const [, , width, height] = veil.panel
-    const canvas = new OffscreenCanvas(2 * width, 2 * height)
-    worker.postMessage({ canvas, veil } satisfies Drawn, [canvas])
-  })
+function drawnAside(veil: Veil): Promise<Blob> {
+  // The page sizes the canvas the veil is drawn on and hands it over whole.
+  const [, , width, height] = veil.panel
+  const canvas = new OffscreenCanvas(2 * width, 2 * height)
+  return asked(
+    () => new Worker(new URL('./data-veil.worker.ts', import.meta.url), { type: 'module' }),
+    { canvas, veil } satisfies Drawn,
+    [canvas]
+  )
+}
 
 /**
  * The address of the `veil`'s picture, drawn the first time it is asked for, or
@@ -65,8 +59,10 @@ function pictured(veil: Veil): Promise<string> {
   const key = JSON.stringify([box, color, marks.map(mark => [mark.gap, mark.x, mark.y]), panel, shore])
   let held = PICTURES.get(key)
   if (!held) {
-    const aside = 'Worker' in globalThis && 'OffscreenCanvas' in globalThis
-    const drawn = aside ? drawnAside(veil).catch(() => drawnHere(veil)) : drawnHere(veil)
+    const drawn = offPage(
+      () => drawnAside(veil),
+      () => drawnHere(veil)
+    )
     held = drawn.then(
       blob => URL.createObjectURL(blob),
       () => {
