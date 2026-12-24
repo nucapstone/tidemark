@@ -344,11 +344,7 @@ def prove_apart(
         generation = version(journal.parent.stat())
 
     with routed(context=get_context("spawn"), workers=1) as worker:
-        proof = worker.submit(
-            prove_in_process,
-            checkout,
-            checked_keys = checked_keys
-        )
+        proof = worker.submit(prove_in_process, checked_keys=checked_keys)
         # The pool's error omits the exit code of a worker not yet reaped
         [process] = worker._processes.values()
 
@@ -377,7 +373,6 @@ def prove_apart(
 
 
 def prove_in_process(
-    checkout      : Path,
     *,
     checked_keys  : Collection[str]          = (),
     cores_factory : Callable[[], Any] | None = None,

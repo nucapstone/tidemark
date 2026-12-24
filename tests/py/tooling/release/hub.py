@@ -7,7 +7,7 @@ verification.
 
 from base64            import b64decode
 from collections.abc   import Callable
-from graphql           import build_schema, parse, validate
+from graphql           import GraphQLSchema, parse, validate
 from json              import dumps, loads
 from pathlib           import Path
 from pytest            import CaptureFixture, MonkeyPatch, mark, param, raises
@@ -594,14 +594,11 @@ def test_hub_models_properties():
     assert not pr.issue and not pr.within(5)
 
 
-def test_the_milestone_move_matches_githubs_schema():
+def test_the_milestone_move_matches_githubs_schema(github_schema: GraphQLSchema):
     """
     Asserts the batched mutation moving issues and pull requests sends only
     the input fields GitHub's schema declares, with each one it requires.
     """
-    schema = build_schema(
-        (Path(__file__).parent / "fixtures" / "github.graphql").read_text("utf-8")
-    )
     mutation = _graphql_move_mutation(
         [
             MilestoneItem(node_id="I_1", number=1),
@@ -610,4 +607,4 @@ def test_the_milestone_move_matches_githubs_schema():
         "MI_8"
     )
 
-    assert validate(schema, parse(mutation)) == []
+    assert validate(github_schema, parse(mutation)) == []

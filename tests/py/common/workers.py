@@ -6,13 +6,12 @@ there by its module's name, as a function a test module defines is not.
 from collections.abc import Collection
 from loguru          import logger
 from os              import getpid
-from pathlib         import Path
 from signal          import SIGKILL, raise_signal
 
 from tidemark.tooling.repo.replays import Check
 
 
-def killed(checkout: Path, *, checked_keys: Collection[str] = ()):
+def killed(*, checked_keys: Collection[str] = ()):
     """
     Stands in for `prove_in_process` by ending its own process with
     `SIGKILL`.
@@ -21,9 +20,8 @@ def killed(checkout: Path, *, checked_keys: Collection[str] = ()):
 
 
 def proved(
-    checkout     : Path,
     *,
-    checked_keys : Collection[str] = ()
+    checked_keys: Collection[str] = ()
 ) -> tuple[list[Check], list[str], list[str]]:
     """
     Stands in for `prove_in_process` with one passing check.

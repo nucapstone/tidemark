@@ -395,7 +395,6 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
 
     shell = ReplayShell()
     checks, restaged_failed, drawn = prove_in_process(
-        tmp_path,
         checked_keys  = [part.model_dump_json(), "bad-json"],
         cores_factory = lambda: nullcontext("cores")
     )
@@ -425,8 +424,7 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
         classmethod(lambda cls: diff_recorded)
     )
     prove_in_process(
-        tmp_path,
-        cores_factory = lambda: nullcontext("cores")
+cores_factory = lambda: nullcontext("cores")
     )
     assert findings_computed_calls == 1
     assert schedule_computed_calls == 1
@@ -444,7 +442,7 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
         "overridden",
         staticmethod(lambda g, r, *, update=True: {"other": 1})
     )
-    prove_in_process(tmp_path, cores_factory=lambda: nullcontext("cores"))
+    prove_in_process(cores_factory=lambda: nullcontext("cores"))
     assert findings_computed_calls == 2
 
     none_measure = MagicMock(compare={}, measure={}, schedule={})
@@ -454,7 +452,7 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
         "shipped",
         classmethod(lambda cls: none_measure)
     )
-    prove_in_process(tmp_path, cores_factory=lambda: nullcontext("cores"))
+    prove_in_process(cores_factory=lambda: nullcontext("cores"))
     assert findings_computed_calls == 3
 
     # Origins.stopped reporting failures short-circuits compute and fails checks.
@@ -470,8 +468,7 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
         classmethod(lambda cls: stopped_rec)
     )
     stopped_checks, _, _ = prove_in_process(
-        tmp_path,
-        cores_factory = lambda: nullcontext("cores")
+cores_factory = lambda: nullcontext("cores")
     )
     assert len(stopped_checks) == 3
     assert all(not c.passed for c in stopped_checks)
@@ -582,8 +579,7 @@ def test_prove_in_process_judges_a_drifted_schedule_as_a_failed_table_check(
     monkeypatch.setattr(schedule, "Schedule", Scheduled)
 
     checks, _, _ = prove_in_process(
-        tmp_path,
-        cores_factory = lambda: nullcontext("cores")
+cores_factory = lambda: nullcontext("cores")
     )
 
     assert (checks[-1].lines, checks[-1].verification) == (drift, verification)
@@ -750,8 +746,7 @@ def test_one_rebuilt_measurement_reads_alike_in_a_replay_and_a_release_proof(
     monkeypatch.setattr(Samples, "over", classmethod(lambda cls: samples))
 
     checks, _, _ = prove_in_process(
-        tmp_path,
-        cores_factory = lambda: nullcontext("cores")
+cores_factory = lambda: nullcontext("cores")
     )
     proved = next(
         check for check in checks

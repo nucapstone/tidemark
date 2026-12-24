@@ -1,7 +1,7 @@
 """
 Runs the resumable, head-pinned release state machine advancing cleanly
 through `INIT -> PREFLIGHT -> STAGE -> PROVE -> REVIEW -> ATTACH -> PUBLISH
--> ROLLOVER -> DONE`, overlapping independent stages (`prove()`, GHCR
+-> ROLLOVER -> DONE`, overlapping independent stages (`prove_apart()`, GHCR
 snapshot push, and `🌊 Pages` `build` completion), enforcing the `REVIEW`
 and `PUBLISH` checkpoints, and returning deterministic exit codes.
 """
@@ -27,7 +27,7 @@ from tidemark.tooling.release.attach     import (
     wait_for_workflows
 )
 from tidemark.tooling.release.hub        import (
-    DefaultShell, GitHubHub, ReleaseHub, ReleaseShell, described
+    DefaultShell, DraftRelease, GitHubHub, ReleaseHub, ReleaseShell, described
 )
 from tidemark.tooling.release.milestones import (
     Description, Tidings, next_milestone_title, release_bytes, rollover_milestones
@@ -424,20 +424,18 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         # If release is already published, resume ROLLOVER
         if report.published_release is not None or state.published:
             published_rel = report.published_release
-            published_at  = (
-                published_rel.published_at
-                if published_rel and published_rel.published_at
-                else (
-                    self._now()
-                        .isoformat()
-                        .replace("+00:00", "Z")
-                )
-            )
-            total_bytes = release_bytes(
+            total_bytes   = release_bytes(
                 published_rel.assets if published_rel else (),
                 snapshot
             )
             if self.options.dry_run:
+                if refused := self._mistagged(state, state_path):
+                    return ReleaseResult(
+                        exit_code = ExitCode.BLOCKED,
+                        messages  = (*messages, *refused),
+                        stage     = Stage.PUBLISH,
+                        state     = state
+                    )
                 state = state.advance(
                     Stage.ROLLOVER,
                     now       = self._now(),
@@ -459,7 +457,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 closing      = closing_desc,
                 messages     = messages,
                 opening      = opening_desc,
-                published_at = published_at,
+                published_at = self._published_at(published_rel),
                 released     = released,
                 state        = state,
                 state_path   = state_path,
@@ -897,10 +895,11 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             closing      = closing_desc,
             messages     = messages,
             opening      = opening_desc,
-            published_at = (
-                self._now()
-                    .isoformat()
-                    .replace("+00:00", "Z")
+            published_at = self._published_at(
+                next(
+                    (each for each in self.hub.releases_for(version) if each.published),
+                    None
+                )
             ),
             released    = released,
             state       = state,
@@ -1037,16 +1036,8 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             )
             state.write(state_path)
 
-        tagged = tagged_commit(self.checkout, self.shell, version)
-        if tagged != state.head:
-            found = f"on {tagged}" if tagged else "missing from origin"
-            messages.append(
-                f"{version} is published and its tag is {found}, while this "
-                f"run is pinned to {state.head}. Nothing was rolled over. "
-                f"Rerun from the checkout that published {version}, whose "
-                f".cache/release/{version}/state.json pins the commit it "
-                "published."
-            )
+        if refused := self._mistagged(state, state_path):
+            messages.extend(refused)
             return _stopped(ExitCode.BLOCKED, Stage.PUBLISH)
 
         if not state.verified_attestation:
@@ -1119,6 +1110,36 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         )
         return _stopped(ExitCode.OK, Stage.DONE)
 
+    def _mistagged(self, state: ReleaseState, state_path: Path) -> tuple[str, ...]:
+        """
+        Reads the tag of the published release back from `origin` and holds
+        it to the commit `state` pins.
+
+        Returns:
+            The lines refusing the rollover, or none where the tag names that
+            commit.
+        """
+        version = state.version
+        tagged  = tagged_commit(self.checkout, self.shell, version)
+        if tagged == state.head:
+            return ()
+
+        found   = f"on {tagged}" if tagged else "missing from origin"
+        refusal = (
+            f"{version} is published and its tag is {found}, while this run is "
+            f"pinned to {state.head}. Nothing was rolled over. Rerun from the "
+            f"checkout that published {version}, whose "
+            f".cache/release/{version}/state.json pins the commit it published."
+        )
+        if not (tagged and state_path.is_file()):
+            return (refusal,)
+
+        return (
+            refusal,
+            f"Where no checkout still holds that file, confirm that {tagged} is "
+            f"the commit released, set `head` in {state_path} to it, then rerun."
+        )
+
     def _now(self) -> datetime:
         return self.now_factory() if self.now_factory is not None else datetime.now(UTC)
 
@@ -1145,6 +1166,20 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             if (state := ReleaseState.read(path))
             and state.published
             and not state.stage.reached(Stage.DONE)
+        )
+
+    def _published_at(self, release: DraftRelease | None) -> str:
+        """
+        Reads the instant `release` was published, taking it from the local
+        clock where GitHub gives none.
+        """
+        if release and release.published_at:
+            return release.published_at
+
+        return (
+            self._now()
+                .isoformat()
+                .replace("+00:00", "Z")
         )
 
     def run(self) -> ReleaseResult:

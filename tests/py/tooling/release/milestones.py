@@ -6,7 +6,7 @@ GraphQL moves and version bumps.
 """
 
 from collections.abc      import Mapping, Sequence
-from common.release_stubs import StubHub, StubShell
+from common.release_stubs import StubHub, StubShell, stand_in_uv_version
 from functools            import partial
 from json                 import loads
 from packaging.version    import Version
@@ -96,11 +96,7 @@ class BumpShell(StubShell):
         env   : Mapping[str, str] | None = None
     ) -> CompletedProcess[str]:
         self.run_calls.append(tuple(argv))
-        if list(argv[:2]) == ["uv", "version"]:
-            (self.checkout / "pyproject.toml").write_text(
-                f'[project]\nversion = "{argv[2]}"\n',
-                encoding = "utf-8"
-            )
+        stand_in_uv_version(argv, checkout=self.checkout)
         return CompletedProcess(list(argv), 0, "", "")
 
 
@@ -427,13 +423,11 @@ def test_description_edge_cases_and_reusing_existing_successor_milestone(
     assert state.bumped_version == "2.1.0"
 
 
-def test_rollover_bump_pr_idempotency_across_remote_and_local_retry_states(
-    tmp_path: Path
-):
+def test_rollover_bump_pr_idempotency_across_remote_retry_states(tmp_path: Path):
     """
     Asserts branch-based bump rollover handles already-bumped `origin/main`,
-    an existing open bump PR, an already-pushed remote bump branch, an
-    already-committed local bump branch, and empty/corrupt remote TOML.
+    an existing open bump PR, an already-pushed remote bump branch, and
+    empty/corrupt remote TOML.
     """
     checkout = tmp_path / "repo"
     checkout.mkdir()
