@@ -61,8 +61,8 @@ function timedLine(
 const lineOf = (caption: HTMLElement): number => Number(getComputedStyle(caption).lineHeight.replace('px', ''))
 
 /**
- * Cuts a caption longer than its room to a whole number of `line` heights, so
- * no line stands in part under the speaker's heading once it scrolls.
+ * Cuts a caption longer than its room to a whole number of its lines, so no line
+ * stands in part under the speaker's heading once it scrolls.
  */
 function holdWholeLines(caption: HTMLElement): void {
   const scrolled = caption.scrollTop
