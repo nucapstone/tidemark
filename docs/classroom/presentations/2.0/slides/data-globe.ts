@@ -92,6 +92,15 @@ function days(): string[] {
 }
 
 /**
+ * Sets `part` to `opacity`, and hides it where that is fully clear, since
+ * WebKit paints a clear part all the same.
+ */
+function faded(part: Element, opacity: string): void {
+  put(part, 'opacity', opacity)
+  put(part, 'visibility', Number(opacity) ? 'inherit' : 'hidden')
+}
+
+/**
  * The paint of the class `cls`'s color that fades with its distance from Maine.
  */
 function focused(sc: Scene, cls: string): string {
@@ -199,7 +208,7 @@ function meshOf(sc: Scene, parent: Element) {
   return {
     group,
     paint(day: number): void {
-      for (const [k, path] of paths.entries()) put(path, 'opacity', fx(clamp(day - k)))
+      for (const [k, path] of paths.entries()) faded(path, fx(clamp(day - k)))
     }
   }
 }
@@ -242,8 +251,8 @@ export function globe(sc: Scene, ch: site.Plated, parent: SVGElement) {
       mesh.paint(day)
       put(group, 'transform', `translate(${fx(tx)} ${fx(ty)}) scale(${at.scale.toFixed(3)}) translate(${-mx} ${-my})`)
       put(group, 'opacity', at.globe.toFixed(3))
-      for (const part of [grid, mesh.group]) put(part, 'opacity', at.tracks.toFixed(3))
-      put(land, 'opacity', at.land.toFixed(3))
+      for (const part of [grid, mesh.group]) faded(part, at.tracks.toFixed(3))
+      faded(land, at.land.toFixed(3))
       put(ring, 'opacity', fx(shown))
       put(ring, 'r', fx(RING.r * lerp(RING.from, 1, shown)))
       drop.rimmed(disc, ring, p, at, RING.width)

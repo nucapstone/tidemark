@@ -93,6 +93,22 @@ describe('the globe slide 6 falls from', () => {
 
     expect([first, last]).toStrictEqual([28.8, 16])
   })
+
+  test('hides the days not yet wound, and the land and grid once clear', () => {
+    const at = drawn()
+    const hidden = (second: number): number[] => {
+      const host = at(second)
+      return ['mesh', 'grat', 'land'].map(part => host.querySelectorAll(`.tk-dt-${part}[visibility="hidden"]`).length)
+    }
+
+    const seen = [hidden(0), hidden(SAID.swaths - 0.3), hidden(SAID.swaths + 0.7)]
+
+    expect(seen).toStrictEqual([
+      [21, 0, 0],
+      [0, 0, 0],
+      [0, 1, 1]
+    ])
+  })
 })
 
 describe('the column beside slide 6’s map', () => {
