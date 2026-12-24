@@ -13,7 +13,6 @@ export { DEFERRED } from './deferred.ts'
 export { KATEX } from './formulas.ts'
 export { recorded, talkDefines } from './recording.ts'
 export { talkHead } from './talk-sheet.ts'
-export { unwatched } from './watched.ts'
 
 /**
  * The sheet the site's utilities are built from, which sets the order of the

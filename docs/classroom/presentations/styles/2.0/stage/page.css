@@ -176,9 +176,8 @@
   fill : var(--tm-fk);
 }
 
-.tm-talk-instrument:has(.tm-talk-card:nth-child(1) .tm-talk-fact-on) .tm-talk-leader:nth-child(1) path,
-.tm-talk-instrument:has(.tm-talk-card:nth-child(2) .tm-talk-fact-on) .tm-talk-leader:nth-child(2) path,
-.tm-talk-leader[data-lit] path {
+.tm-talk-instrument:has(.tm-talk-card:nth-child(1):is(:hover, :focus-within), .tm-talk-card:nth-child(1) .tm-talk-fact-on) .tm-talk-leader:nth-child(1) path,
+.tm-talk-instrument:has(.tm-talk-card:nth-child(2):is(:hover, :focus-within), .tm-talk-card:nth-child(2) .tm-talk-fact-on) .tm-talk-leader:nth-child(2) path {
   stroke           : var(--tm-fk);
   stroke-dasharray : none;
 }
@@ -208,7 +207,7 @@
   color : inherit;
 }
 
-.tm-talk-line[data-keyed~='tm-talk-line-seek'],
+.tm-talk-line:has(.tm-talk-line-seek:focus-visible),
 .tm-talk button:focus-visible,
 .tm-talk [tabindex]:focus-visible {
   outline        : var(--tm-stroke-2) solid var(--tm-link);
@@ -1423,7 +1422,7 @@
 
 /* Under 80rem an open sentence box lies over the held fact's pills, and hides them. */
 @media (width < 80rem) {
-  .tm-talk-facts > .tm-talk-card:not([data-shut]):is(:hover, :focus-within) ~ .tm-talk-linked {
+  .tm-talk-facts:has(.tm-talk-card:not([data-shut]):is(:hover, :focus-within)) .tm-talk-linked {
     opacity : 0;
   }
 }

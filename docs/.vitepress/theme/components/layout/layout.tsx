@@ -1,13 +1,11 @@
-import { useData } from 'vitepress'
-import DefaultTheme from 'vitepress/theme-without-fonts'
+import { useData }                                              from 'vitepress'
+import DefaultTheme                                             from 'vitepress/theme-without-fonts'
 import { Suspense, type VNode, defineAsyncComponent, nextTick } from 'vue'
 
 import { READY, SPLASH } from '../../../lib/shared/site/constants.ts'
-import { CLOSING_KEY } from '../../../lib/shared/site/content-schemas.ts'
-import { Figure } from '../provenance/stamp.tsx'
-import { MARKS } from '../../shared/marks.tsx'
-import { useKeyed } from './keyed.ts'
-import { useOctober } from './season.ts'
+import { CLOSING_KEY }   from '../../../lib/shared/site/content-schemas.ts'
+import { Figure }        from '../provenance/stamp.tsx'
+import { MARKS }         from '../../shared/marks.tsx'
 
 /**
  * The switch that holds and plays the drawings, loaded as a chunk of its own.
@@ -34,29 +32,23 @@ const NotFound = defineAsyncComponent(async () => (await import('../orbit/not-fo
  */
 const closes = () => {
   const { frontmatter, page } = useData()
-  const closing = frontmatter.value[CLOSING_KEY] as unknown
-  return typeof closing === 'string' ? (
-    <section aria-label='Where this page leads'>
-      <Figure at={page.value.relativePath} name={closing} />
-    </section>
-  ) : null
+  const closing               = frontmatter.value[CLOSING_KEY] as unknown
+  return typeof closing === 'string'
+    ? <section aria-label='Where this page leads'><Figure at={page.value.relativePath} name={closing} /></section>
+    : null
 }
 
 /**
  * The rule that brings the sidebar over a page opening on a splash, which
  * keeps the sidebar hidden until the reader asks for it.
  */
-const ruled = () => (useData().frontmatter.value.pageClass === SPLASH ? <SidebarRule /> : null)
+const ruled = () => useData().frontmatter.value.pageClass === SPLASH ? <SidebarRule /> : null
 
 /**
  * Sets the ready mark on the page's root element once the flush that renders
  * the last late component ends, after each component's own mounted hooks run.
  */
-const ready = (): void => {
-  void nextTick(() => {
-    document.documentElement.setAttribute(READY, '')
-  })
-}
+const ready = (): void => { void nextTick(() => { document.documentElement.setAttribute(READY, '') }) }
 
 /**
  * The default theme's layout with the site's own pieces in its slots, meaning
@@ -69,11 +61,11 @@ const ready = (): void => {
 export const filled = (): VNode => (
   <DefaultTheme.Layout>
     {{
-      'doc-after': closes,
-      'layout-top': ruled,
-      'nav-bar-content-after': () => <MotionSwitch />,
-      'nav-bar-title-before': () => <img alt='tidemark' class='logo' src={MARKS.monogram} />,
-      'not-found': () => <NotFound />
+      'doc-after'             : closes,
+      'layout-top'            : ruled,
+      'nav-bar-content-after' : () => <MotionSwitch />,
+      'nav-bar-title-before'  : () => <img alt='tidemark' class='logo' src={MARKS.monogram} />,
+      'not-found'             : () => <NotFound />
     }}
   </DefaultTheme.Layout>
 )
@@ -84,11 +76,3 @@ export const filled = (): VNode => (
  * last of them renders.
  */
 export const Layout = (): VNode => <Suspense onResolve={ready}>{{ default: filled }}</Suspense>
-
-/**
- * Starts what marks the page for its sheets, run once from the theme's setup.
- */
-export function useLayout(): void {
-  useKeyed()
-  useOctober()
-}

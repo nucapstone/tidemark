@@ -1,10 +1,10 @@
-import { Stack } from '@tidemark/kit/controls'
-import { tv } from 'tailwind-variants/lite'
-import { withBase } from 'vitepress'
+import { Stack }           from '@tidemark/kit/controls'
+import { tv }              from 'tailwind-variants/lite'
+import { withBase }        from 'vitepress'
 import type { Ref, VNode } from 'vue'
 
-import * as plateSchemas from '../../../../lib/shared/front/plate/schemas.ts'
-import { lock } from '../../identity/emblems/browser.tsx'
+import * as plateSchemas   from '../../../../lib/shared/front/plate/schemas.ts'
+import { lock }            from '../../identity/emblems/browser.tsx'
 import { type Held, LIVE } from './live.tsx'
 
 /**
@@ -24,24 +24,24 @@ import { type Held, LIVE } from './live.tsx'
  */
 const PARTS = tv({
   slots: {
-    alone: 'caps text-quiet',
-    base: 'flex shrink-0 grow basis-auto flex-col overflow-hidden rounded-10 border edge-cashmere-text/50 on-sheer',
-    field: 'min-w-0 flex-1',
-    hint: 'm-0 min-h-line truncate text-14 leading-20 text-quiet',
-    holding: 'm-0 min-h-line truncate text-14 leading-20 text-ink',
-    host: 'text-ink',
-    layer: 'flex h-full min-w-0 flex-col justify-center',
-    light: 'size-10 rounded-pill ringed-cashmere-text/50 inset-ring-1.25',
-    lights: 'inline-flex flex-none gap-6',
-    lock: 'size-12 flex-none fill-none stroke-current',
-    marked: 'flex min-h-34 flex-wrap items-center gap-6 px-12 py-5',
-    marks: 'border-y edge-cashmere-text/35 wash-cashmere-text/7',
-    minutes: 'flex-none tm-stamp px-6 pt-4 pb-3',
-    panel: 'tm-bubble flex min-w-0 flex-col max-48:hidden',
-    path: 'min-w-0 flex-1 truncate',
-    says: 'col-start-1 min-w-0',
-    toolbar: 'flex items-center gap-12 wash-cashmere-text/7 py-6 pr-7 pl-12',
-    window: 'flex shrink-0 grow basis-auto overflow-hidden on-sheer *:flex-1',
+    alone   : 'caps text-quiet',
+    base    : 'flex shrink-0 grow basis-auto flex-col overflow-hidden rounded-10 border edge-cashmere-text/50 on-sheer',
+    field   : 'min-w-0 flex-1',
+    hint    : 'm-0 min-h-line truncate text-14 leading-20 text-quiet',
+    holding : 'm-0 min-h-line truncate text-14 leading-20 text-ink',
+    host    : 'text-ink',
+    layer   : 'flex h-full min-w-0 flex-col justify-center',
+    light   : 'size-10 rounded-pill ringed-cashmere-text/50 inset-ring-1.25',
+    lights  : 'inline-flex flex-none gap-6',
+    lock    : 'size-12 flex-none fill-none stroke-current',
+    marked  : 'flex min-h-34 flex-wrap items-center gap-6 px-12 py-5',
+    marks   : 'border-y edge-cashmere-text/35 wash-cashmere-text/7',
+    minutes : 'flex-none tm-stamp px-6 pt-4 pb-3',
+    panel   : 'tm-bubble flex min-w-0 flex-col max-48:hidden',
+    path    : 'min-w-0 flex-1 truncate',
+    says    : 'col-start-1 min-w-0',
+    toolbar : 'flex items-center gap-12 wash-cashmere-text/7 py-6 pr-7 pl-12',
+    window  : 'flex shrink-0 grow basis-auto overflow-hidden on-sheer *:flex-1',
 
     address: [
       'm-0 flex h-32 items-center gap-7 rounded-8 on-sheer pr-5 pl-11 font-numerals text-14/1.3 text-quiet',
@@ -50,11 +50,11 @@ const PARTS = tv({
 
     card: [
       'relative grid grid-cols-tile gap-x-16 gap-y-4 rounded-b-9 border-t edge-cashmere-text/35 px-12 pt-7 pb-8',
-      'wash-cashmere-text/9 hover:wash-cashmere-text/15 motion-safe:transition-colors motion-safe:duration-hover',
-      'data-keyed:outline-2 data-keyed:-outline-offset-4 data-keyed:outline-cashmere-text',
+      'wash-cashmere-text/9 has-hover:wash-cashmere-text/15 motion-safe:transition-colors motion-safe:duration-hover',
+      'has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 has-focus-visible:outline-cashmere-text',
       'after:col-start-2 after:row-start-1 after:row-end-3 after:self-center after:text-20 after:text-cashmere-text',
       'after:content-opens motion-safe:after:transition-transform motion-safe:after:duration-hover',
-      'hover:after:translate-x-3 data-keyed:after:translate-x-3'
+      'has-hover:after:translate-x-3 has-focus-visible:after:translate-x-3'
     ],
 
     mark: [
@@ -87,12 +87,8 @@ const paged = (hint: string, opener: plateSchemas.SectionPage, held?: Held): VNo
     <Stack aria-live='polite' class={PARTS.says()} data-sounding='says' shown={held ? 'held' : 'idle'}>
       {{
         default: () => [
-          <p class={PARTS.hint()} key='idle'>
-            {hint}
-          </p>,
-          <p class={PARTS.holding()} key='held'>
-            {held ? `Opens ${held.holding}` : ''}
-          </p>
+          <p class={PARTS.hint()} key='idle'>{hint}</p>,
+          <p class={PARTS.holding()} key='held'>{held ? `Opens ${held.holding}` : ''}</p>
         ]
       }}
     </Stack>
@@ -111,7 +107,12 @@ const paged = (hint: string, opener: plateSchemas.SectionPage, held?: Held): VNo
  * One slot per section stacked in place, so what the window's frame says
  * keeps one height whichever section a reader reaches.
  */
-const perSection = (at: number, cls: string, name: string, each: (section: plateSchemas.Sounded) => VNode): VNode => (
+const perSection = (
+  at   : number,
+  cls  : string,
+  name : string,
+  each : (section: plateSchemas.Sounded) => VNode
+): VNode => (
   <Stack class={cls} data-sounding={name} shown={at}>
     {{ default: () => plateSchemas.SOUNDINGS.map((section, index) => <div key={index}>{each(section)}</div>) }}
   </Stack>
@@ -129,12 +130,12 @@ const stamped = (page: plateSchemas.SectionPage): string => page.title.replace(/
  * reference the window's frame takes.
  */
 export interface Opened {
-  address: string
-  at: number
-  framed: Ref<HTMLElement | undefined>
-  hint: string
-  plates: plateSchemas.Plates
-  held?: Held
+  address : string
+  at      : number
+  framed  : Ref<HTMLElement | undefined>
+  hint    : string
+  plates  : plateSchemas.Plates
+  held?   : Held
 }
 
 /**
@@ -161,9 +162,7 @@ const sectionWindow = ({ address, at, framed, held, hint, plates }: Opened, insi
           <p class={PARTS.address()}>
             {lock(PARTS.lock())}
             <span class={PARTS.path()}>
-              <span class={PARTS.host()} data-sounding='host'>
-                {address}
-              </span>
+              <span class={PARTS.host()} data-sounding='host'>{address}</span>
               {opener.link}
             </span>
             <span class={PARTS.minutes()}>{minutes(opener)}</span>
@@ -202,33 +201,25 @@ const sectionWindow = ({ address, at, framed, held, hint, plates }: Opened, insi
  *   touch  : Whether the reader's device only touches.
  */
 export function panelOf(
-  opened: Omit<Opened, 'hint'>,
-  id: string,
-  hold: (slug: plateSchemas.Sounded['slug'], held: Held) => void,
-  touch: boolean,
-  panel?: string
+  opened : Omit<Opened, 'hint'>,
+  id     : string,
+  hold   : (slug: plateSchemas.Sounded['slug'], held: Held) => void,
+  touch  : boolean,
+  panel? : string
 ): VNode {
   const section = plateSchemas.SOUNDINGS[opened.at]!
   return (
     <div aria-describedby={id} aria-label={section.label} class={PARTS.panel()} id={panel} role='region'>
-      <p class='visually-hidden' id={id}>
-        {section.today}
-      </p>
-      {sectionWindow(
-        { ...opened, hint: LIVE[section.slug].hint[touch ? 'touch' : 'point'] },
+      <p class='visually-hidden' id={id}>{section.today}</p>
+      {sectionWindow({ ...opened, hint: LIVE[section.slug].hint[touch ? 'touch' : 'point'] },
         <Stack shown={opened.at}>
-          {{
-            default: () =>
-              plateSchemas.SOUNDINGS.map(({ slug }, index) => (
-                <div class={PARTS.layer()} key={index}>
-                  {LIVE[slug].view(opened.plates[slug].opener, index === opened.at, now => {
-                    hold(slug, now)
-                  })}
-                </div>
-              ))
-          }}
-        </Stack>
-      )}
+          {{ default: () => plateSchemas.SOUNDINGS.map(({ slug }, index) =>
+            (
+              <div class={PARTS.layer()} key={index}>
+                {LIVE[slug].view(opened.plates[slug].opener, index === opened.at, now => { hold(slug, now) })}
+              </div>
+            )) }}
+        </Stack>)}
     </div>
   )
 }
@@ -239,7 +230,7 @@ export function panelOf(
  */
 export function unstretched(framed: HTMLElement): number {
   framed.style.flex = 'none'
-  const height = framed.getBoundingClientRect().height
+  const height      = framed.getBoundingClientRect().height
   framed.style.flex = ''
   return height
 }

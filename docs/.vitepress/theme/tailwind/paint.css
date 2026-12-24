@@ -560,8 +560,7 @@
 
   [data-dimmed] & :is(.tr-disk-rim, .tr-disk-dot, .tr-disk-cross, .tr-disk-frame, image) { opacity: var(--tm-opacity-40); }
 
-  /* The links' group has no area of its own, so it is hovered only while one of its links is. */
-  [data-landed] & [data-links]:is(:hover, [data-keyed]) {
+  [data-landed] &:has(.tr-disk-link:is(:hover, :focus-visible)) {
     & .tr-disk-link:not(:hover, :focus-visible) {
       --tm-mark-shift : var(--tm-mark-aside, 0%);
       --tm-mark-size  : var(--tm-mark-kept, 1);

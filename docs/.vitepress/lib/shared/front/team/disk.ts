@@ -1,17 +1,17 @@
 import * as svg from '@tidemark/kit/drawing'
 
 import { Blank, ruling } from './blank.ts'
-import * as schemas from './schemas.ts'
-import { of } from '../../drawing/paint.ts'
-import { OFFSITE } from '../../site/constants.ts'
+import * as schemas      from './schemas.ts'
+import { of }            from '../../drawing/paint.ts'
+import { OFFSITE }       from '../../site/constants.ts'
 
 /**
  * A drawing a coin sets at its middle, as the address of its file beside the
  * words naming who or what it shows.
  */
 interface Drawing {
-  href: string
-  shows: string
+  href  : string
+  shows : string
 }
 
 /**
@@ -21,12 +21,12 @@ interface Drawing {
  * its coin for, beside the drawing at the coin's middle where one stands.
  */
 export interface Party {
-  called: string
-  label: string
-  name: string
-  place: string
-  role: string
-  drawing?: Drawing
+  called   : string
+  label    : string
+  name     : string
+  place    : string
+  role     : string
+  drawing? : Drawing
 }
 
 /**
@@ -39,8 +39,8 @@ export type Profile = readonly [service: schemas.Service, href: string]
  * GitHub login.
  */
 export interface Teammate extends Party {
-  login: string
-  profiles: readonly Profile[]
+  login    : string
+  profiles : readonly Profile[]
 }
 
 /**
@@ -51,12 +51,12 @@ function drawn(blank: Blank<schemas.Struck>, drawing?: Drawing): string[] {
   const { center, middle, spec } = blank
   if (!drawing) {
     const { arm, ring } = spec.cross
-    const reach = [middle - arm, middle + arm] as const
+    const reach         = [middle - arm, middle + arm] as const
     return [
       svg.el('path', {
-        'aria-hidden': 'true',
-        class: of('disk-cross'),
-        d: `${svg.level(middle, ...reach)} ${svg.plumb(middle, ...reach)}`
+        'aria-hidden' : 'true',
+        class         : of('disk-cross'),
+        d             : `${svg.level(middle, ...reach)} ${svg.plumb(middle, ...reach)}`
       }),
       svg.circle(center, ring, { 'aria-hidden': 'true', class: of('disk-cross') })
     ]
@@ -66,15 +66,15 @@ function drawn(blank: Blank<schemas.Struck>, drawing?: Drawing): string[] {
     svg.el('clipPath', { id: `${blank.id}-cut` }, [svg.circle(center, cut)]),
     svg.circle(center, cut, { class: of('disk-paper') }),
     svg.el('image', {
-      'aria-label': drawing.shows,
-      'clip-path': `url(#${blank.id}-cut)`,
-      height: cut * 2,
-      href: drawing.href,
-      preserveAspectRatio: 'xMidYMid slice',
-      role: 'img',
-      width: cut * 2,
-      x: middle - cut,
-      y: middle - cut
+      'aria-label'        : drawing.shows,
+      'clip-path'         : `url(#${blank.id}-cut)`,
+      height              : cut * 2,
+      href                : drawing.href,
+      preserveAspectRatio : 'xMidYMid slice',
+      role                : 'img',
+      width               : cut * 2,
+      x                   : middle - cut,
+      y                   : middle - cut
     }),
     svg.circle(center, cut, { class: of('disk-frame') })
   ]
@@ -97,54 +97,44 @@ function drawn(blank: Blank<schemas.Struck>, drawing?: Drawing): string[] {
  *     to the right, and 0 at the middle for a mark alone.
  */
 function linked(
-  blank: Blank,
-  glyph: schemas.Glyph,
-  marks: schemas.Marks,
-  name: string,
-  [service, href]: Profile,
-  side: number
+  blank   : Blank,
+  glyph   : schemas.Glyph,
+  marks   : schemas.Marks,
+  name    : string,
+  profile : Profile,
+  side    : number
 ): string {
-  const { apart, reach, size } = side === 0 ? marks.alone : marks.pair
+  const [service, href]              = profile
+  const { apart, reach, size }       = side === 0 ? marks.alone : marks.pair
   const { aside, grown, kept, lone } = marks.stage
-  const { middle } = blank
-  const at = [middle + side * apart, middle] as const
-  const share = (value: number): string => svg.percent(value / blank.spec.size)
-  const shown = svg.el(
-    'svg',
-    {
-      'aria-hidden': 'true',
-      class: of('disk-glyph'),
-      height: size,
-      viewBox: `0 0 ${glyph.width} ${glyph.height}`,
-      width: size,
-      x: at[0] - size / 2,
-      y: at[1] - size / 2
-    },
-    [glyph.body]
-  )
-  const legs = (['disk-glide', 'disk-leg', 'disk-grow'] as const).reduceRight(
-    (inside, role) => svg.el('g', { class: of(role) }, [inside]),
-    shown
-  )
+  const { middle }                   = blank
+  const at                           = [middle + side * apart, middle] as const
+  const share                        = (value: number): string => svg.percent(value / blank.spec.size)
+  const placed                       = [
+    `--tm-mark-aside:${share(side * aside)}`, `--tm-mark-at:${share(at[0])} ${share(at[1])}`,
+    `--tm-mark-grown:${side === 0 ? lone : grown}`, `--tm-mark-kept:${kept}`,
+    `--tm-mark-to:${share(-side * apart)}`
+  ]
+  const shown                        = svg.el('svg', {
+    'aria-hidden' : 'true',
+    class         : of('disk-glyph'),
+    height        : size,
+    viewBox       : `0 0 ${glyph.width} ${glyph.height}`,
+    width         : size,
+    x             : at[0] - size / 2,
+    y             : at[1] - size / 2
+  }, [glyph.body])
+  const legs                         = (['disk-glide', 'disk-leg', 'disk-grow'] as const)
+    .reduceRight((inside, role) => svg.el('g', { class: of(role) }, [inside]), shown)
 
-  return svg.el(
-    'a',
-    {
-      ...OFFSITE,
-      'aria-label': `${name} on ${schemas.NAMED[service]}`,
-      class: of('disk-link'),
-      'data-service': service,
-      href,
-      style: [
-        `--tm-mark-aside:${share(side * aside)}`,
-        `--tm-mark-at:${share(at[0])} ${share(at[1])}`,
-        `--tm-mark-grown:${side === 0 ? lone : grown}`,
-        `--tm-mark-kept:${kept}`,
-        `--tm-mark-to:${share(-side * apart)}`
-      ].join(';')
-    },
-    [svg.circle(at, reach, { class: of('disk-reach') }), legs]
-  )
+  return svg.el('a', {
+    ...OFFSITE,
+    'aria-label'   : `${name} on ${schemas.NAMED[service]}`,
+    class          : of('disk-link'),
+    'data-service' : service,
+    href,
+    style          : placed.join(';')
+  }, [svg.circle(at, reach, { class: of('disk-reach') }), legs])
 }
 
 /**
@@ -171,7 +161,10 @@ function named(blank: Blank<schemas.Struck>, name: string): string[] {
  */
 export function face(party: Party, id: string, spec: schemas.Struck = schemas.STRUCK): string {
   const blank = new Blank(spec, id)
-  return blank.root(party.label, [...blank.struck(named(blank, party.name)), ...drawn(blank, party.drawing)], 'group')
+  return blank.root(party.label, [
+    ...blank.struck(named(blank, party.name)),
+    ...drawn(blank, party.drawing)
+  ], 'group')
 }
 
 /**
@@ -189,27 +182,20 @@ export function face(party: Party, id: string, spec: schemas.Struck = schemas.ST
  *   spec     : Where each part of the coin stands.
  */
 export function reverse(
-  teammate: Teammate,
-  glyphs: schemas.Glyphs,
-  id: string,
-  marks: schemas.Marks = schemas.MARKS,
-  spec: schemas.Struck = schemas.STRUCK
+  teammate : Teammate,
+  glyphs   : schemas.Glyphs,
+  id       : string,
+  marks    : schemas.Marks  = schemas.MARKS,
+  spec     : schemas.Struck = schemas.STRUCK
 ): string {
-  const blank = new Blank(spec, id)
+  const blank        = new Blank(spec, id)
   const { profiles } = teammate
-  const side = (at: number): number => (profiles.length > 1 ? at * 2 - 1 : 0)
+  const side         = (at: number): number => profiles.length > 1 ? at * 2 - 1 : 0
 
-  return blank.root(
-    `${teammate.name}’s profiles`,
-    [
-      ...blank.struck(named(blank, teammate.name), [[teammate.login], 'disk-login']),
-      svg.circle(blank.center, spec.drawing, { class: of('disk-plate') }),
-      svg.el(
-        'g',
-        { 'data-links': '' },
-        profiles.map((profile, at) => linked(blank, glyphs[profile[0]], marks, teammate.name, profile, side(at)))
-      )
-    ],
-    'group'
-  )
+  return blank.root(`${teammate.name}’s profiles`, [
+    ...blank.struck(named(blank, teammate.name), [[teammate.login], 'disk-login']),
+    svg.circle(blank.center, spec.drawing, { class: of('disk-plate') }),
+    ...profiles.map((profile, at) =>
+      linked(blank, glyphs[profile[0]], marks, teammate.name, profile, side(at)))
+  ], 'group')
 }

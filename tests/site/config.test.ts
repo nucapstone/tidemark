@@ -80,7 +80,6 @@ describe('the site configuration', () => {
         'tidemark-formulas',
         'tidemark-deferred',
         'tidemark-bundled',
-        'tidemark-unwatched',
         'tidemark-placed',
         'tidemark-weighing',
         'tidemark-serving',
