@@ -59,7 +59,7 @@ class Standing(StrEnum):
 
 class UnnamedBump(RuntimeError):
     """
-    Raised where no single open issue is titled to bump the package to one
+    Raised where several issues are titled to bump the package to one
     release.
     """
 
@@ -468,11 +468,12 @@ def verify_pre_publish(
 ) -> list[str]:
     """
     Re-verifies `pyproject.toml`, earliest open milestone, at most one bump
-    issue for `successor` and no release or tag on its version, single draft carrying every manifest asset under
-    its SHA-256 digest beside the title, body, and prerelease flag `draft`
-    held, passing `🌊 CI` for `tree`, passing `🌊 Draft` for `head`, the
-    version's tag absent or on `head`, and `origin/main` equal to pinned
-    `head` immediately before publishing.
+    issue for `successor`, no release or tag on the version of `successor`,
+    a single draft carrying every manifest asset under its SHA-256 digest
+    beside the title, body, and prerelease flag `draft` held, passing `🌊 CI`
+    for `tree`, passing `🌊 Draft` for `head`, the version's tag absent or on
+    `head`, and `origin/main` equal to pinned `head` immediately before
+    publishing.
 
     Returns:
         List of blocking error messages (empty when safe to publish).

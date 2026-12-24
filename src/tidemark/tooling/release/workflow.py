@@ -863,8 +863,28 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 state     = state
             )
 
-        published_url = self.hub.publish_release(version, state.head)
-        state         = state.advance(
+        try:
+            published_url = self.hub.publish_release(version, state.head)
+        except Exception:
+            # `gh` can exit nonzero after GitHub has published the draft
+            try:
+                releases = self.hub.releases_for(version)
+            except CalledProcessError:
+                messages.append(
+                    f"Whether {version} was published could not be read. If it "
+                    "was, its version bump is still owed, and `mise release` "
+                    "finishes it."
+                )
+            else:
+                if any(not entry.draft for entry in releases):
+                    state.advance(
+                        Stage.PUBLISH,
+                        now       = self._now(),
+                        published = True,
+                        verified_attestation = False
+                    ).write(state_path)
+            raise
+        state = state.advance(
             Stage.PUBLISH,
             now       = self._now(),
             published = True,
@@ -1077,16 +1097,15 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         )
         state = state.advance(Stage.DONE, now=self._now(), rollover=rollover)
         state.write(state_path)
-        opened = ", ".join(
-            f"PR {url}"
-            for url in (rollover.bumped_pr_url, rollover.listed_pr_url)
-            if url
+        bump_detail = (
+            f"PR {rollover.bumped_pr_url}"
+            if rollover.bumped_pr_url
+            else rollover.bumped_version
         )
         messages.extend(
             (
                 f"rolled over milestone {released.title} -> {successor} "
-                f"(bumped to {rollover.bumped_version}; "
-                f"{opened or rollover.bumped_version})",
+                f"(bumped to {rollover.bumped_version}; {bump_detail})",
                 f"{version} rollover complete"
             )
         )
@@ -1129,8 +1148,8 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         """
         Executes or resumes the release state machine from `INIT` to `DONE`,
         ending with `ExitCode.ERROR` where a command no stage answers fails
-        or is not installed, or where rollover finds no open version bump
-        issue.
+        or is not installed, or where rollover finds several version bump
+        issues. A run that stops after publishing names the bump still owed.
 
         Returns:
             The result of the run.
@@ -1194,10 +1213,9 @@ def _rollover_writes(released: Milestone, successor: str) -> tuple[str, ...]:
         f"would move open issues and pull requests to milestone {successor}",
         f'would file the issue "Bump the package to `{target}` so each merge '
         'refreshes the release draft", assigned to you',
-        "would push `<issue>/version-bump` with pyproject.toml and uv.lock",
+        "would push `<issue>/version-bump` with pyproject.toml, uv.lock, and "
+        f"the releases.json entry for {released.version}",
         "would open the draft pull request that closes the issue",
-        "would push `<issue>/release-listing` with releases.json",
-        f"would open the draft pull request that records {released.version}",
         f"would close milestone {released.title} with its closing notes"
     )
 

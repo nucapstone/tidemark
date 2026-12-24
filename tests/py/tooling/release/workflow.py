@@ -11,6 +11,7 @@ from collections.abc      import Mapping, Sequence
 from common.release_stubs import StubHub, StubShell, make_snapshot
 from datetime             import UTC, datetime
 from io                import BytesIO
+from itertools         import groupby
 from json              import dumps, loads
 from packaging.version import Version
 from pathlib           import Path
@@ -207,9 +208,23 @@ class WorkflowHub(StubHub):
         self.closed_milestones : list[int]             = []
         self.draft_payloads    : dict[str, bytes]      = {}
         self.prs               : list[tuple[str, str]] = []
+        self.filed             : list[str]             = []
+        self.taken             : set[str]              = set()
 
     def close_milestone(self, number: int, *, description: str):
         self.closed_milestones.append(number)
+
+    def create_issue(
+        self,
+        *,
+        body      : str,
+        milestone : str,
+        title     : str,
+        labels    : Sequence[str] = ()
+    ) -> int:
+        self.filed.append(title)
+        self.open_list.append(MilestoneItem(number=901, title=title))
+        return 901
 
     def create_milestone(self, title: str, *, description: str) -> Milestone:
         created = Milestone(description=description, number=11, title=title)
@@ -258,6 +273,14 @@ class WorkflowHub(StubHub):
         return f"https://example.invalid/releases/tag/{tag}"
 
     def releases_for(self, tag: str) -> list[DraftRelease]:
+        if tag in self.taken:
+            return [
+                DraftRelease(
+                    draft    = True,
+                    html_url = f"https://example.invalid/releases/{tag}",
+                    tag_name = tag
+                )
+            ]
         if tag != "2.0.0":
             return []
         return [
@@ -770,27 +793,224 @@ def test_a_blocked_run_saves_no_approval(tmp_path: Path):
     assert release.hub.publish_calls == 0
 
 
-def test_a_bump_issue_closed_at_a_prompt_stops_the_publish(tmp_path: Path):
+@mark.parametrize(
+    ("taken", "second", "refusal"),
+    [
+        param(
+            set(),
+            True,
+            "the version bump takes one issue titled "
+            '"Bump the package to `2.1.0`", and #802, #902 are',
+            id = "second-bump-issue"
+        ),
+        param(
+            {"2.1.0"},
+            False,
+            "--next 2.1 already has a release",
+            id = "next-released"
+        )
+    ]
+)
+def test_a_change_while_the_publish_prompt_waits_stops_the_publish(
+    refusal  : str,
+    second   : bool,
+    taken    : set[str],
+    tmp_path : Path
+):
     """
-    Asserts a bump issue closed while the publish prompt waits refuses the
-    release before it is published.
+    Asserts a second bump issue, or a release on the `--next` version, made
+    while the publish prompt waits refuses the release before it is published.
     """
     release = Rehearsal(tmp_path)
 
-    def closes(question: str, *, default: bool) -> bool:
+    def changes(question: str, *, default: bool) -> bool:
 
         if "Publish immutable release" in question:
-            release.hub.open_list = []
+            release.hub.taken = taken
+            if second:
+                release.hub.open_list.append(
+                    MilestoneItem(number=902, title="Bump the package to `2.1.0`")
+                )
         return True
 
-    result = release.run(prompt=closes)
+    result = release.run(prompt=changes)
 
     assert (result.exit_code, result.stage) == (ExitCode.BLOCKED, Stage.PUBLISH)
-    assert result.messages[-1] == (
-        "the version bump takes one open issue titled "
-        '"Bump the package to `2.1.0`", and none is open'
-    )
+    assert result.messages[-1] == refusal
     assert release.hub.publish_calls == 0
+
+
+@mark.parametrize(
+    ("published_first", "readable", "owed"),
+    [
+        param(True, True, True, id="published-then-failed"),
+        param(False, True, False, id="never-published"),
+        param(True, False, False, id="publication-unreadable")
+    ]
+)
+def test_a_publish_that_errors_says_what_it_left_owed(
+    monkeypatch     : MonkeyPatch,
+    owed            : bool,
+    published_first : bool,
+    readable        : bool,
+    tmp_path        : Path
+):
+    """
+    Asserts a publish command that errors after GitHub has published reports
+    the release out and its bump owed, one that published nothing reports
+    neither, and one whose outcome cannot be read says so.
+    """
+    release      = Rehearsal(tmp_path)
+    publish      = release.hub.publish_release
+    releases_for = release.hub.releases_for
+    failed       = []
+
+    def errored(tag: str, target_commit: str) -> str:
+        if published_first:
+            publish(tag, target_commit)
+        failed.append(tag)
+        raise CalledProcessError(1, "gh", stderr="connection reset\n")
+
+    def read(tag: str) -> list[DraftRelease]:
+        if failed and not readable:
+            raise CalledProcessError(1, "gh")
+        return releases_for(tag)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(release.hub, "publish_release", errored)
+        patched.setattr(release.hub, "releases_for", read)
+        result = release.run(options=publishes)
+
+    assert (result.exit_code, result.stage) == (ExitCode.ERROR, None)
+    assert (
+        result.messages[-1]
+        == "2.0.0 is published, and its version bump is still owed. Run "
+        "`mise release` to finish it."
+    ) is owed
+    assert any(
+        message.startswith("Whether 2.0.0 was published could not be read")
+        for message in result.messages
+    ) is not readable
+    assert ReleaseState.read(release.stage / "state.json").published is owed
+
+    if published_first:
+        assert release.run().stage is Stage.DONE
+        assert release.hub.publish_calls == 1
+
+
+@mark.parametrize("tag", ["9" * 40, ""], ids=["another-commit", "no-tag"])
+def test_the_tag_is_read_back_after_publishing(tag: str, tmp_path: Path):
+    """
+    Asserts a publishing run whose tag does not name the checked commit once
+    published files no issue and opens no pull request.
+    """
+    release = Rehearsal(tmp_path)
+    publish = release.hub.publish_release
+
+    def moved(name: str, target_commit: str) -> str:
+        release.shell.tag = tag
+        return publish(name, target_commit)
+
+    release.hub.publish_release = moved
+    release.hub.open_list       = []
+
+    result = release.run(options=publishes)
+
+    assert (result.exit_code, result.stage) == (ExitCode.BLOCKED, Stage.PUBLISH)
+    assert release.hub.publish_calls == 1
+    assert (release.hub.filed, release.hub.prs) == ([], [])
+
+
+@mark.parametrize("published", [False, True], ids=["publishing", "published"])
+def test_a_release_with_no_bump_issue_files_one(published: bool, tmp_path: Path):
+    """
+    Asserts a release with no bump issue files one once its tag is read back,
+    and opens the pull request from the branch it numbers.
+    """
+    release               = Rehearsal(tmp_path)
+    release.hub.published = published
+    release.hub.open_list = []
+
+    result = release.run(options=publishes)
+
+    assert result.stage is Stage.DONE, result.messages
+    assert release.hub.filed == [
+        "Bump the package to `2.1.0` so each merge refreshes the release draft"
+    ]
+    assert release.hub.prs == [("main", "901/version-bump")]
+
+
+@mark.parametrize(
+    ("answer", "yes", "asked", "shown"),
+    [
+        param(
+            "3.0",
+            False,
+            [("Version after 2.0.0", "2.0.1")],
+            "would open milestone 3.0",
+            id = "answered"
+        ),
+        param("3.0", True, [], "would open milestone 2.0.1", id="yes-takes-offer"),
+        param(
+            "soon",
+            False,
+            [("Version after 2.0.0", "2.0.1")],
+            "Invalid version: 'soon'",
+            id = "not-a-version"
+        )
+    ]
+)
+def test_the_next_version_is_asked_for_with_the_next_patch_offered(
+    answer   : str,
+    asked    : list[tuple[str, str]],
+    shown    : str,
+    tmp_path : Path,
+    yes      : bool
+):
+    """
+    Asserts a run without `--next` asks for the next version offering the next
+    patch, takes the offer under `--yes`, and refuses an answer that is not a
+    version.
+    """
+    release = Rehearsal(tmp_path)
+    heard: list[tuple[str, str]] = []
+
+    def ask(question: str, offered: str) -> str:
+        heard.append((question, offered))
+        return answer
+
+    result = release.run(
+        ask_next = ask,
+        options  = ReleaseOptions(approve_notes=True, dry_run=True, yes=yes)
+    )
+
+    assert heard == asked
+    assert shown in result.messages
+
+
+def test_a_dry_run_names_each_write_and_sends_none(tmp_path: Path):
+    """
+    Asserts `--dry-run` before publishing names each write of the release and
+    its rollover, and sends none.
+    """
+    release = Rehearsal(tmp_path)
+
+    result = release.run(options=ReleaseOptions(approve_notes=True, dry_run=True))
+
+    assert result.exit_code is ExitCode.WAITING, result.messages
+    assert [
+        verb
+        for verb, _ in groupby(
+            message.split()[1]
+            for message in result.messages
+            if message.startswith("would ")
+        )
+    ] == ["push", "upload", "publish", "open", "move", "file", "push", "open", "close"]
+    assert (release.hub.publish_calls, release.hub.draft_assets) == (0, {})
+    assert (release.hub.filed, release.hub.prs, release.shell.oras_calls) == (
+        [], [], []
+    )
+    assert [each.title for each in release.hub.milestones] == ["2.0"]
 
 
 def test_a_bump_lost_before_its_lock_is_locked_on_the_rerun(
@@ -867,7 +1087,7 @@ def test_a_changed_next_renames_the_release_the_opening_notes_name(tmp_path: Pat
 approved  = ReleaseOptions(approve_notes=True)
 publishes = ReleaseOptions(approve_notes=True, publish=True)
 WRITES    = (
-    "publish", "state", "state", "state", "milestone", "state",
+    "publish", "state", "state", "state", "state", "milestone", "state",
     "move", "state", "checkout", "releases.json", "uv version", "commit",
     "push", "pull request", "state", "close", "state", "state"
 )
@@ -939,26 +1159,28 @@ def test_rerun_after_each_write_from_publish_to_done(
         param(True, ExitCode.ERROR, None, id="during-rollover")
     ]
 )
-def test_a_release_with_no_bump_issue_stops_and_names_it(
+def test_a_release_with_two_bump_issues_stops_and_names_them(
     outcome   : ExitCode,
     published : bool,
     stage     : Stage | None,
     tmp_path  : Path
 ):
     """
-    Asserts a run finding no open version bump issue publishes nothing and
-    says how to title one, and that a release already published keeps its
-    milestone open until one is.
+    Asserts a run finding two version bump issues publishes nothing and names
+    them, and that a release already published keeps its milestone open until
+    one is left.
     """
     release               = Rehearsal(tmp_path)
     release.hub.published = published
-    release.hub.open_list = []
+    release.hub.open_list.append(
+        MilestoneItem(number=902, title="Bump the package to `2.1.0`")
+    )
 
     result = release.run(options=publishes)
 
     assert (result.exit_code, result.stage) == (outcome, stage)
-    assert any("Bump the package to `2.1.0`" in each for each in result.messages)
-    assert result.messages[-1].startswith("Reopen or file that issue") is published
+    assert any("#802, #902 are" in each for each in result.messages)
+    assert result.messages[-1].endswith("to finish it.") is published
     assert release.hub.publish_calls == 0
     assert release.hub.closed_milestones == []
     assert release.hub.prs == []
@@ -1990,8 +2212,12 @@ def test_workflow_exit_codes_for_usage_blocked_drifted_waiting_and_error(
     ).run()
     assert retry_fail.exit_code is ExitCode.ERROR
     assert err_hub.attest_calls == 2
-    assert [result.messages[-1] for result in (err_res, retry_fail)] == [
-        "2.0.0 is published. Rerun to verify it again and finish the rollover."
+    assert [result.messages[-2:] for result in (err_res, retry_fail)] == [
+        (
+            "2.0.0 is published. Rerun to verify it again and finish the rollover.",
+            "2.0.0 is published, and its version bump is still owed. Run "
+            "`mise release` to finish it."
+        )
     ] * 2
 
     # Once attestation succeeds on resume, finishes ROLLOVER -> DONE cleanly!
@@ -2310,8 +2536,10 @@ def test_a_published_tag_off_the_checked_commit_stops_the_rollover(
     result = release.run(options=ReleaseOptions(approve_notes=True))
 
     assert (result.exit_code, result.stage) == (ExitCode.BLOCKED, Stage.PUBLISH)
-    assert result.messages[-1] == (
+    assert result.messages[-2:] == (
         f"2.0.0 is published and its tag is {found}, while this release was "
-        f"checked at {HEAD}. Nothing was rolled over."
+        f"checked at {HEAD}. Nothing was rolled over.",
+        "2.0.0 is published, and its version bump is still owed. Run "
+        "`mise release` to finish it."
     )
     assert (release.hub.closed_milestones, release.hub.prs) == ([], [])

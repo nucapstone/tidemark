@@ -98,7 +98,20 @@ def item(
 
 
 @fixture
-def published(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+def numbered() -> bool:
+    """
+    Whether the bump issue is filed before the release.
+    """
+    return True
+
+
+@fixture
+def published(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    numbered    : bool,
+    tmp_path    : Path
+) -> Path:
     """
     Builds a bare `origin` and its clone at `2.0.0` under `tmp_path`, lets
     `git`, `prose`, and `uv` run, and answers each `gh` command the steps
@@ -189,7 +202,7 @@ def published(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Path
                     title        = f"[731] {TITLE}"
                 ),
                 item("I_kwDOUafegc8AAAABr_jbxw", 732, "Carry a release through"),
-                item("I_kwDOUafegc8AAAABr_CCPw", 731, TITLE),
+                *([item("I_kwDOUafegc8AAAABr_CCPw", 731, TITLE)] if numbered else []),
                 item(
                     milestone = 12,
                     node_id   = "I_kwDOUafegc8AAAABnSh6vg",
@@ -215,6 +228,18 @@ def published(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Path
                 )
             ]
         ]
+    )
+    answered(
+        fp,
+        "issues?milestone=12&state=closed",
+        *LISTING,
+        held  = [[]],
+        times = 4
+    )
+    fp.register(
+        ["gh", "issue", "create", fp.any()],
+        occurrences = 4,
+        stdout      = f"https://github.com/{REPOSITORY}/issues/731"
     )
     answered(
         fp,
@@ -348,7 +373,65 @@ def test_the_steps_after_publishing_reach_done(
     assert body.endswith("- Closes #731\n")
 
 
-def release(published: Path, tmp_path: Path) -> Callable[[], ReleaseResult]:
+@mark.parametrize("numbered", [False])
+def test_a_release_with_no_bump_issue_files_it_and_numbers_the_branch_after_it(
+    fp        : FakeProcess,
+    published : Path,
+    tmp_path  : Path
+):
+    """
+    Asserts a published release with no bump issue files one, assigned to
+    whoever runs it, and pushes the bump to the branch it numbers.
+    """
+    result = release(published, tmp_path)()
+
+    assert (result.exit_code, result.stage) == (ExitCode.OK, Stage.DONE), (
+        result.messages
+    )
+    [filed] = [call for call in fp.calls if list(call[:3]) == ["gh", "issue", "create"]]
+    assert [
+        filed[filed.index(flag) + 1]
+        for flag in ("--title", "--assignee", "--milestone")
+    ] == [TITLE, "@me", "2.1"]
+    assert_bumped(tmp_path / "origin.git", published)
+
+
+def test_a_dry_run_of_the_rehearsal_names_each_write_and_sends_none(
+    fp        : FakeProcess,
+    published : Path,
+    tmp_path  : Path
+):
+    """
+    Asserts `--dry-run` over a published release names each write of the
+    rollover, sends no `gh` write, and moves no ref on `origin`.
+    """
+    shell  = DefaultShell()
+    origin = tmp_path / "origin.git"
+    held   = shell.git("for-each-ref", cwd=origin)
+
+    result = release(published, tmp_path, dry_run=True)()
+
+    assert result.exit_code == ExitCode.WAITING, result.messages
+    assert [
+        message.split()[1]
+        for message in result.messages
+        if message.startswith("would ")
+    ] == ["open", "move", "file", "push", "open", "close"]
+    assert [
+        call
+        for call in fp.calls
+        if call[0] == "gh"
+        and (call[1] != "api" or {"--method", "graphql"}.intersection(call))
+    ] == []
+    assert shell.git("for-each-ref", cwd=origin) == held
+
+
+def release(
+    published : Path,
+    tmp_path  : Path,
+    *,
+    dry_run : bool = False
+) -> Callable[[], ReleaseResult]:
     """
     Gives one run of the release over `published`, each call resuming the
     journal the last one left.
@@ -361,7 +444,7 @@ def release(published: Path, tmp_path: Path) -> Callable[[], ReleaseResult]:
         hub          = GitHubHub(repository=REPOSITORY),
         journal_path = tmp_path / "journal.json",
         layout       = layout,
-        options      = ReleaseOptions(approve_notes=True),
+        options      = ReleaseOptions(approve_notes=True, dry_run=dry_run),
         packs_dir    = tmp_path / "packs",
         snapshot     = snapshot
     ).run
@@ -472,8 +555,13 @@ def test_a_step_that_fails_after_publishing_finishes_on_a_rerun(
         hook.rename(hook.with_suffix(".junk"))
     second = release(published, tmp_path)()
 
-    assert (first.exit_code, first.messages[-1]) == (
-        ExitCode.ERROR, "Rerun to resume."
+    assert (first.exit_code, first.messages[-2:]) == (
+        ExitCode.ERROR,
+        (
+            "Rerun to resume.",
+            "2.0.0 is published, and its version bump is still owed. Run "
+            "`mise release` to finish it."
+        )
     )
     assert (second.exit_code, second.stage) == (ExitCode.OK, Stage.DONE), (
         second.messages

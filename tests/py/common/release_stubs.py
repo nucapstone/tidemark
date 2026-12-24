@@ -50,11 +50,12 @@ class StubHub:
     def create_pull_request(
         self,
         *,
-        base   : str,
-        body   : str,
-        head   : str,
-        title  : str,
-        labels : Sequence[str] = ()
+        base      : str,
+        body      : str,
+        head      : str,
+        milestone : str,
+        title     : str,
+        labels    : Sequence[str] = ()
     ) -> str:
         """
         Returns a placeholder pull request URL for `head`.

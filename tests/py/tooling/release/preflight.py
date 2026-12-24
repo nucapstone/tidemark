@@ -112,7 +112,7 @@ class FakeHub(StubHub):
         return self._milestones
 
     def releases_for(self, tag: str) -> list[DraftRelease]:
-        return self._releases
+        return [each for each in self._releases if each.tag_name == tag]
 
     def run_artifacts(self, run_id: int) -> list[str]:
         return self._artifacts.get(run_id, [])
@@ -143,11 +143,13 @@ class FakeShell(StubShell):
         head   : str = HEAD,
         main   : str = HEAD,
         status : str = "",
+        tag    : str = "2.0.0",
         tagged : str = ""
     ):
         self.head   = head
         self.main   = main
         self.status = status
+        self.tag    = tag
         self.tagged = tagged
 
     def git(self, *arguments: str, cwd: Path | None = None) -> str:
@@ -158,7 +160,11 @@ class FakeShell(StubShell):
             return self.main
         if arguments[:2] == ("status", "--porcelain"):
             return self.status
-        if arguments[0] == "ls-remote" and self.tagged:
+        if self.tagged and arguments[:3] == (
+            "ls-remote",
+            "origin",
+            f"refs/tags/{self.tag}"
+        ):
             return f"{self.tagged}\t{arguments[2]}"
         return ""
 
@@ -457,7 +463,12 @@ def test_the_bump_issue_is_refused_unless_one_is_titled_for_it(
     ("open_items", "refused"),
     [
         param((bump,), [], id="bump-issue-in-the-released-milestone"),
-        param((), ["bump"], id="no-bump-issue")
+        param((), [], id="no-bump-issue"),
+        param(
+            (bump, bump.model_copy(update={"number": 62})),
+            ["bump", "dispositions"],
+            id = "two-bump-issues"
+        )
     ]
 )
 def test_preflight_takes_the_bump_issue_for_no_open_work(
@@ -467,7 +478,7 @@ def test_preflight_takes_the_bump_issue_for_no_open_work(
 ):
     """
     Asserts the milestone check passes over the bump issue of the milestone
-    being released, and that preflight refuses where none is open.
+    being released, and that preflight refuses only where two are open.
     """
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
     layout, snap = make_snapshot(tmp_path)
@@ -793,14 +804,15 @@ def test_verify_pre_publish_checks_version_milestone_draft_assets_and_head(
     [
         param([bump], "", [], id="bump-open-and-untagged"),
         param([bump], HEAD, [], id="tag-on-the-checked-commit"),
+        param([], "", [], id="no-bump-issue-yet"),
         param(
-            [],
+            [bump, bump.model_copy(update={"number": 62})],
             "",
             [
-                "the version bump takes one open issue titled "
-                '"Bump the package to `2.1.0`", and none is open'
+                "the version bump takes one issue titled "
+                '"Bump the package to `2.1.0`", and #61, #62 are'
             ],
-            id = "bump-closed"
+            id = "two-bump-issues"
         ),
         param(
             [bump],
@@ -817,8 +829,9 @@ def test_the_last_check_before_publishing_reads_the_bump_issue_and_the_tag(
     tmp_path   : Path
 ):
     """
-    Asserts `verify_pre_publish` refuses a release whose bump issue has
-    closed or whose tag names a commit other than the checked one.
+    Asserts `verify_pre_publish` refuses a release with two bump issues or
+    whose tag names a commit other than the checked one, and passes one whose
+    bump issue is filed after publishing.
     """
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
     assert verify_pre_publish(
@@ -832,6 +845,83 @@ def test_the_last_check_before_publishing_reads_the_bump_issue_and_the_tag(
         successor       = "2.1",
         tree            = TREE
     ) == [*refusals, "draft 2.0.0 holds unexpected assets: talk-2.0.webm"]
+
+
+taken = mark.parametrize(
+    ("released", "tagged", "held"),
+    [
+        param("2.1.0", "", "a release", id="release"),
+        param("2.2.0", HEAD, "a tag", id="tag"),
+        param("2.1.0", HEAD, "a release and a tag", id="both")
+    ]
+)
+
+
+@taken
+def test_preflight_refuses_a_next_version_already_taken(
+    held     : str,
+    released : str,
+    tagged   : str,
+    tmp_path : Path
+):
+    """
+    Asserts preflight refuses a `--next` whose version already has a release
+    or a tag, naming which.
+    """
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
+    layout, snap = make_snapshot(tmp_path)
+
+    report = run_preflight(
+        checkout = tmp_path,
+        head     = HEAD,
+        hub      = FakeHub(
+            releases = [
+                *FakeHub().releases_for("2.0.0"),
+                seen.model_copy(update={"tag_name": released})
+            ]
+        ),
+        journal    = Journal(),
+        layout     = layout,
+        milestone  = Milestone(description=None, number=10, title="2.0"),
+        open_items = (),
+        shell      = FakeShell(tag="2.1.0", tagged=tagged),
+        snapshot   = snap,
+        successor  = "2.1",
+        tree       = TREE
+    )
+
+    assert [
+        (condition.code, condition.found)
+        for condition in report.refused
+    ] == [("next", f"--next 2.1 already has {held}")]
+
+
+@taken
+def test_the_last_check_before_publishing_refuses_a_taken_next_version(
+    held     : str,
+    released : str,
+    tagged   : str,
+    tmp_path : Path
+):
+    """
+    Asserts `verify_pre_publish` refuses a `--next` whose version took a
+    release or a tag after preflight.
+    """
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
+
+    errors = verify_pre_publish(
+        checkout        = tmp_path,
+        draft           = seen,
+        head            = HEAD,
+        hub             = FakeHub(releases=[seen.model_copy(update={"tag_name": released})]),
+        manifest_assets = {},
+        milestone       = Milestone(description=None, number=10, title="2.0"),
+        shell           = FakeShell(tag="2.1.0", tagged=tagged),
+        successor       = "2.1",
+        tree            = TREE
+    )
+
+    assert f"--next 2.1 already has {held}" in errors
 
 
 @mark.parametrize(
