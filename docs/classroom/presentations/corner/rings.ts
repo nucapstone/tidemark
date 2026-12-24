@@ -4,12 +4,16 @@
  * voice allocates nothing. A recording's waves arrive already made.
  */
 import { clamp } from '@tidemark/kit/drawing'
-import { converter, formatCss, parse } from 'culori'
+import { formatCss, modeOklch, modeRgb, parse, useMode } from 'culori/fn'
 
 import * as loop from '../beats/loop.ts'
 import { H, SPOT, W } from '../stage/schemas.ts'
 import { Onsets } from './onsets.ts'
 import * as waves from './waves.ts'
+
+// `culori/fn` reads only the registered color spaces, and the rim's computed stroke is an rgb() color.
+useMode(modeRgb)
+const toOklch = useMode(modeOklch)
 
 /**
  * A recording's waves, a take for each speaker's stretch, each take showing from
@@ -127,7 +131,7 @@ export class Printing {
    * Makes eleven shades of the rim's blue, lifting the waves in the dark.
    */
   tint(ink: string): void {
-    const base = converter('oklch')(parse(ink.trim()))
+    const base = toOklch(parse(ink.trim()))
     if (!base) return
     const dark = document.documentElement.classList.contains('dark')
     this.#lift = dark ? 1.4 : 1
