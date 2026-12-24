@@ -1,5 +1,5 @@
 <div align="center">
-<img src="../assets/identity/title.svg" alt="tidemark" width="640">
+<img src="../assets/nameplate.svg" alt="Tidemark. Satellite heights, checked against Maine’s tide gauges" width="900">
 </div>
 
 # Tidemark

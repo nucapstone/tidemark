@@ -254,6 +254,7 @@ assets         = ["catalog.tar.zst", "coops-predictions.tar.zst", "coops.tar.zst
 files          = [
     "docs/.vitepress/lib/rendered/stations.json",
     "docs/.vitepress/lib/shared/front/pier/water.json",
+    "docs/assets/nameplate.svg",
     "docs/assets/reel.gif",
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg",
@@ -276,6 +277,7 @@ acknowledgment = "Credit: U.S. Geological Survey."
 assets         = ["catalog.tar.zst", "site.tar", "usgs.tar.zst"]
 files          = [
     "docs/.vitepress/lib/rendered/stations.json",
+    "docs/assets/nameplate.svg",
     "docs/assets/reel.gif",
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg",
@@ -298,6 +300,7 @@ acknowledgment = "These research findings were informed in part by data provided
 assets         = ["catalog.tar.zst", "erddap.tar.zst", "site.tar"]
 files          = [
     "docs/.vitepress/lib/rendered/stations.json",
+    "docs/assets/nameplate.svg",
     "docs/assets/reel.gif",
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg",
@@ -335,6 +338,7 @@ files          = [
     "docs/.vitepress/lib/rendered/pass-*.json",
     "docs/.vitepress/lib/rendered/schedule.json",
     "docs/.vitepress/lib/rendered/talk.json",
+    "docs/assets/nameplate.svg",
     "docs/assets/reel.gif",
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg",
@@ -438,6 +442,7 @@ terms          = "https://geodesy.unr.edu/"
 assets         = ["site.tar"]
 files          = [
     "docs/.vitepress/lib/data/coastline.json",
+    "docs/assets/nameplate.svg",
     "docs/assets/reel.gif",
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg"
@@ -455,6 +460,7 @@ acknowledgment = "Adapted from Statistics Canada, Provinces/Territories, Cartogr
 assets         = ["site.tar"]
 files          = [
     "docs/.vitepress/lib/data/coastline.json",
+    "docs/assets/nameplate.svg",
     "docs/assets/reel.gif",
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg"
