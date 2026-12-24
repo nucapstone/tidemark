@@ -57,7 +57,7 @@ export function shadeOf(sc: Scene, ch: site.Plated, box: Box): SVGPathElement {
  * The corners of what a convex polygon keeps where `past`, which changes evenly
  * along each side, is at most zero.
  */
-export function cut(corners: readonly Point[], past: (corner: Point) => number): Point[] {
+function cut(corners: readonly Point[], past: (corner: Point) => number): Point[] {
   return corners.flatMap((from, k): Point[] => {
     const to = corners[(k + 1) % corners.length]!
     const [here, there] = [past(from), past(to)]
