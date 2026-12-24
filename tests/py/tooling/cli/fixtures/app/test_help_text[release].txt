@@ -44,8 +44,9 @@ checkpoint needed (REVIEW or PUBLISH), 12 drifted head, and 75 waiting
 │ --reason STR...       Justification paired positionally with each --waive    │
 │                       <id> (repeatable).                                     │
 │ --next STR            Explicit successor milestone title (major.minor or     │
-│                       major.minor.patch) instead of the next minor           │
-│                       milestone.                                             │
+│                       major.minor.patch), asked for at a terminal with the   │
+│                       next patch offered where omitted, and the next minor   │
+│                       elsewhere.                                             │
 │ --waive STR...        Waive one carry-forward journal.json entry or open     │
 │                       milestone item ID, paired with --reason <text>         │
 │                       (repeatable).                                          │

@@ -303,19 +303,19 @@ def _bump_pr_body(
 ) -> str:
     """
     Formats the body of the pull request that records the published release
-    `tag` in `releases.json` and, unless `main` is already `bumped`, moves the
-    package to `target`, closing the issue numbered `issue`.
+    `tag` in `releases.json` and, unless `main` is already `bumped`, moves
+    the package to `target`, closing the issue numbered `issue`.
     """
-    records = (
-        f"records the published `{tag}` release in `releases.json`, which the "
-        "site reads for each published release's date and size."
+    listing = (
+        f"the published `{tag}` release in `releases.json`, which the site reads "
+        "for each published release's date and size."
     )
     summary = (
-        f"R{records[1:]}"
+        f"Records {listing}"
         if bumped
         else f"Bumps the package to `{target}`, so the merge creates the `{target}` "
         "draft and each later merge refreshes its notes until publishing lands "
-        f"the tag. It also {records}"
+        f"the tag. It also records {listing}"
     )
     moves = (
         ""

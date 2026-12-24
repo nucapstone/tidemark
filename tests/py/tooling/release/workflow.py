@@ -273,6 +273,7 @@ class WorkflowHub(StubHub):
         return f"https://example.invalid/releases/tag/{tag}"
 
     def releases_for(self, tag: str) -> list[DraftRelease]:
+
         if tag in self.taken:
             return [
                 DraftRelease(
@@ -818,8 +819,9 @@ def test_a_change_while_the_publish_prompt_waits_stops_the_publish(
     tmp_path : Path
 ):
     """
-    Asserts a second bump issue, or a release on the `--next` version, made
-    while the publish prompt waits refuses the release before it is published.
+    Asserts a second bump issue, or a release on the `--next` version,
+    made while the publish prompt waits refuses the release before it is
+    published.
     """
     release = Rehearsal(tmp_path)
 
@@ -866,12 +868,14 @@ def test_a_publish_that_errors_says_what_it_left_owed(
     failed       = []
 
     def errored(tag: str, target_commit: str) -> str:
+
         if published_first:
             publish(tag, target_commit)
         failed.append(tag)
         raise CalledProcessError(1, "gh", stderr="connection reset\n")
 
     def read(tag: str) -> list[DraftRelease]:
+
         if failed and not readable:
             raise CalledProcessError(1, "gh")
         return releases_for(tag)
@@ -924,8 +928,8 @@ def test_the_tag_is_read_back_after_publishing(tag: str, tmp_path: Path):
 @mark.parametrize("published", [False, True], ids=["publishing", "published"])
 def test_a_release_with_no_bump_issue_files_one(published: bool, tmp_path: Path):
     """
-    Asserts a release with no bump issue files one once its tag is read back,
-    and opens the pull request from the branch it numbers.
+    Asserts a release with no bump issue files one once its tag is read
+    back, and opens the pull request from the branch it numbers.
     """
     release               = Rehearsal(tmp_path)
     release.hub.published = published
@@ -968,49 +972,23 @@ def test_the_next_version_is_asked_for_with_the_next_patch_offered(
     yes      : bool
 ):
     """
-    Asserts a run without `--next` asks for the next version offering the next
-    patch, takes the offer under `--yes`, and refuses an answer that is not a
-    version.
+    Asserts a run without `--next` asks for the next version offering the
+    next patch, takes the offer under `--yes`, and refuses an answer that is
+    not a version.
     """
-    release = Rehearsal(tmp_path)
     heard: list[tuple[str, str]] = []
 
-    def ask(question: str, offered: str) -> str:
+    def ask(question: str, offered: str, /) -> str:
         heard.append((question, offered))
         return answer
 
-    result = release.run(
+    result = Rehearsal(tmp_path).run(
         ask_next = ask,
         options  = ReleaseOptions(approve_notes=True, dry_run=True, yes=yes)
     )
 
     assert heard == asked
     assert shown in result.messages
-
-
-def test_a_dry_run_names_each_write_and_sends_none(tmp_path: Path):
-    """
-    Asserts `--dry-run` before publishing names each write of the release and
-    its rollover, and sends none.
-    """
-    release = Rehearsal(tmp_path)
-
-    result = release.run(options=ReleaseOptions(approve_notes=True, dry_run=True))
-
-    assert result.exit_code is ExitCode.WAITING, result.messages
-    assert [
-        verb
-        for verb, _ in groupby(
-            message.split()[1]
-            for message in result.messages
-            if message.startswith("would ")
-        )
-    ] == ["push", "upload", "publish", "open", "move", "file", "push", "open", "close"]
-    assert (release.hub.publish_calls, release.hub.draft_assets) == (0, {})
-    assert (release.hub.filed, release.hub.prs, release.shell.oras_calls) == (
-        [], [], []
-    )
-    assert [each.title for each in release.hub.milestones] == ["2.0"]
 
 
 def test_a_bump_lost_before_its_lock_is_locked_on_the_rerun(
@@ -1042,6 +1020,23 @@ def test_a_bump_lost_before_its_lock_is_locked_on_the_rerun(
     assert lock.read_text() == "2.1.0"
 
 
+def test_a_changed_next_renames_the_release_the_opening_notes_name(tmp_path: Path):
+    """
+    Asserts the drafted opening line follows `--next`, leaving the rest of
+    the file as edited.
+    """
+    release = Rehearsal(tmp_path)
+    release.run()
+    opening = release.stage / "opening.md"
+    opening.write_text(opening.read_text() + "\nKept by hand.\n")
+
+    release.run(options=ReleaseOptions(successor=Version("3.0")))
+
+    text = opening.read_text()
+    assert text.startswith("The 3.0 release of *Tidemark*.")
+    assert text.endswith("\nKept by hand.\n")
+
+
 @mark.parametrize("dry_run", [True, False], ids=["dry-run", "own-file"])
 def test_a_changed_next_leaves_other_opening_notes_alone(
     dry_run  : bool,
@@ -1067,21 +1062,17 @@ def test_a_changed_next_leaves_other_opening_notes_alone(
     assert opening.read_text() == "The 2.1 release of *Tidemark*.\n"
 
 
-def test_a_changed_next_renames_the_release_the_opening_notes_name(tmp_path: Path):
+def test_a_defect_in_the_proof_keeps_its_traceback(tmp_path: Path):
     """
-    Asserts the drafted opening line follows `--next`, leaving the rest of
-    the file as edited.
+    Asserts a `ValueError` from the prover reaches the caller instead of
+    reading as a blocked release.
     """
-    release = Rehearsal(tmp_path)
-    release.run()
-    opening = release.stage / "opening.md"
-    opening.write_text(opening.read_text() + "\nKept by hand.\n")
 
-    release.run(options=ReleaseOptions(successor=Version("3.0")))
+    def defective(*_arguments: object, **_fields: object):
+        raise ValueError("operands could not be broadcast")
 
-    text = opening.read_text()
-    assert text.startswith("The 3.0 release of *Tidemark*.")
-    assert text.endswith("\nKept by hand.\n")
+    with raises(ValueError, match="broadcast"):
+        Rehearsal(tmp_path).run(prover=defective)
 
 
 approved  = ReleaseOptions(approve_notes=True)
@@ -1153,22 +1144,35 @@ def test_rerun_after_each_write_from_publish_to_done(
 
 
 @mark.parametrize(
-    ("published", "outcome", "stage"),
+    ("published", "outcome", "stage", "remedy"),
     [
-        param(False, ExitCode.BLOCKED, Stage.PREFLIGHT, id="before-publishing"),
-        param(True, ExitCode.ERROR, None, id="during-rollover")
+        param(
+            False,
+            ExitCode.BLOCKED,
+            Stage.PREFLIGHT,
+            "Title one open issue that way, then rerun.",
+            id = "before-publishing"
+        ),
+        param(
+            True,
+            ExitCode.ERROR,
+            None,
+            "Leave one issue under that title, then rerun to resume.",
+            id = "during-rollover"
+        )
     ]
 )
 def test_a_release_with_two_bump_issues_stops_and_names_them(
     outcome   : ExitCode,
     published : bool,
+    remedy    : str,
     stage     : Stage | None,
     tmp_path  : Path
 ):
     """
-    Asserts a run finding two version bump issues publishes nothing and names
-    them, and that a release already published keeps its milestone open until
-    one is left.
+    Asserts a run finding two version bump issues publishes nothing, names
+    them beside what to do, and that a release already published keeps its
+    milestone open until one is left.
     """
     release               = Rehearsal(tmp_path)
     release.hub.published = published
@@ -1180,6 +1184,7 @@ def test_a_release_with_two_bump_issues_stops_and_names_them(
 
     assert (result.exit_code, result.stage) == (outcome, stage)
     assert any("#802, #902 are" in each for each in result.messages)
+    assert any(remedy in each for each in result.messages)
     assert result.messages[-1].endswith("to finish it.") is published
     assert release.hub.publish_calls == 0
     assert release.hub.closed_milestones == []
@@ -1215,19 +1220,6 @@ def test_a_missing_command_is_named_in_place_of_a_traceback(
     )
 
 
-def test_a_defect_in_the_proof_keeps_its_traceback(tmp_path: Path):
-    """
-    Asserts a `ValueError` from the prover reaches the caller instead of
-    reading as a blocked release.
-    """
-
-    def defective(*_arguments: object, **_fields: object):
-        raise ValueError("operands could not be broadcast")
-
-    with raises(ValueError, match="broadcast"):
-        Rehearsal(tmp_path).run(prover=defective)
-
-
 def test_a_draft_edited_after_a_lost_approved_run_is_not_published(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
@@ -1248,6 +1240,33 @@ def test_a_draft_edited_after_a_lost_approved_run_is_not_published(
     assert release.run(options=again).exit_code is ExitCode.BLOCKED
     assert release.hub.publish_calls == 0
     assert release.run(options=again).exit_code is ExitCode.OK
+
+
+def test_a_dry_run_names_each_write_and_sends_none(tmp_path: Path):
+    """
+    Asserts `--dry-run` before publishing names each write of the release
+    and its rollover, and sends none.
+    """
+    release = Rehearsal(tmp_path)
+
+    result = release.run(options=ReleaseOptions(approve_notes=True, dry_run=True))
+
+    assert result.exit_code is ExitCode.WAITING, result.messages
+    assert [
+        verb
+        for verb, _ in groupby(
+            message.split()[1]
+            for message in result.messages
+            if message.startswith("would ")
+        )
+    ] == ["push", "upload", "publish", "open", "move", "file", "push", "open", "close"]
+    assert (release.hub.publish_calls, release.hub.draft_assets) == (0, {})
+    assert (release.hub.filed, release.hub.prs, release.shell.oras_calls) == (
+        [],
+        [],
+        []
+    )
+    assert [each.title for each in release.hub.milestones] == ["2.0"]
 
 
 @mark.parametrize("again", [False, True], ids=["one-stop", "two-stops"])

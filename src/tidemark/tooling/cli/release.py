@@ -16,6 +16,23 @@ from typing     import Annotated
 from tidemark.tooling.cli.screen import screen
 
 
+def _terminal_ask(question: str, offered: str, /) -> str:
+    """
+    Asks `question` on the terminal with Rich's `Prompt`, returning
+    `offered` where the answer is empty or input ends.
+    """
+    from rich.prompt import Prompt
+    from rich.text   import Text
+
+    with suppress(EOFError):
+        return Prompt.ask(
+            Text(question),
+            console = screen().console,
+            default = offered
+        ).strip()
+    return offered
+
+
 def _terminal_prompt(question: str, *, default: bool) -> bool:
     """
     Prompts interactively on a TTY using Rich's `Confirm`, returning `False`
@@ -35,23 +52,6 @@ def _terminal_prompt(question: str, *, default: bool) -> bool:
             default = default
         )
     return False
-
-
-def _terminal_ask(question: str, offered: str) -> str:
-    """
-    Asks `question` on the terminal with Rich's `Prompt`, returning `offered`
-    where the answer is empty or input ends.
-    """
-    from rich.prompt import Prompt
-    from rich.text   import Text
-
-    with suppress(EOFError):
-        return Prompt.ask(
-            Text(question),
-            console = screen().console,
-            default = offered
-        ).strip()
-    return offered
 
 
 def release(

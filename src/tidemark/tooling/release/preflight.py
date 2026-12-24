@@ -347,31 +347,6 @@ def bump_issue(
     return next(iter(found), None)
 
 
-def taken_successor(
-    checkout  : Path,
-    hub       : ReleaseHub,
-    shell     : ReleaseShell,
-    successor : str
-) -> str:
-    """
-    Names what already holds the version of the `successor` milestone, a
-    release or a tag on `origin`.
-
-    Returns:
-        The refusal, or an empty string where nothing holds the version.
-    """
-    version = Milestone(description=None, number=0, title=successor).version
-    held    = [
-        name
-        for name, found in (
-            ("a release", hub.releases_for(version)),
-            ("a tag", tagged_commit(checkout, shell, version))
-        )
-        if found
-    ]
-    return f"--next {successor} already has {' and '.join(held)}" if held else ""
-
-
 def classify_draft_assets(
     draft          : DraftRelease,
     licensing      : Licensing,
@@ -454,6 +429,31 @@ def tagged_commit(checkout: Path, shell: ReleaseShell, tag: str) -> str | None:
     return listed[-2] if listed else None
 
 
+def taken_successor(
+    checkout  : Path,
+    hub       : ReleaseHub,
+    shell     : ReleaseShell,
+    successor : str
+) -> str:
+    """
+    Names what already holds the version of the `successor` milestone, a
+    release or a tag on `origin`.
+
+    Returns:
+        The refusal, or an empty string where nothing holds the version.
+    """
+    version = Milestone(description=None, number=0, title=successor).version
+    held    = [
+        name
+        for name, found in (
+            ("a release", hub.releases_for(version)),
+            ("a tag", tagged_commit(checkout, shell, version))
+        )
+        if found
+    ]
+    return f"--next {successor} already has {' and '.join(held)}" if held else ""
+
+
 def verify_pre_publish(
     *,
     checkout        : Path,
@@ -470,10 +470,10 @@ def verify_pre_publish(
     Re-verifies `pyproject.toml`, earliest open milestone, at most one bump
     issue for `successor`, no release or tag on the version of `successor`,
     a single draft carrying every manifest asset under its SHA-256 digest
-    beside the title, body, and prerelease flag `draft` held, passing `🌊 CI`
-    for `tree`, passing `🌊 Draft` for `head`, the version's tag absent or on
-    `head`, and `origin/main` equal to pinned `head` immediately before
-    publishing.
+    beside the title, body, and prerelease flag `draft` held, passing `🌊
+    CI` for `tree`, passing `🌊 Draft` for `head`, the version's tag absent
+    or on `head`, and `origin/main` equal to pinned `head` immediately
+    before publishing.
 
     Returns:
         List of blocking error messages (empty when safe to publish).
@@ -499,7 +499,12 @@ def verify_pre_publish(
     except UnnamedBump as error:
         errors.append(str(error))
 
-    if taken := taken_successor(checkout, hub, shell, successor):
+    if taken := taken_successor(
+        checkout  = checkout,
+        hub       = hub,
+        shell     = shell,
+        successor = successor
+    ):
         errors.append(taken)
 
     if (tagged := tagged_commit(checkout, shell, version)) not in (None, head):
@@ -899,7 +904,12 @@ def run_preflight(
         )
 
     if not published:
-        taken = taken_successor(checkout, hub, shell, successor)
+        taken = taken_successor(
+            checkout  = checkout,
+            hub       = hub,
+            shell     = shell,
+            successor = successor
+        )
         conditions.append(
             Condition(
                 code     = "next",

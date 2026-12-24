@@ -260,8 +260,8 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             )
 
         if (
-            self.options.successor is None
-            and self.ask_next is not None
+            self.options.successor     is None
+            and self.ask_next      is not None
             and not (prior and prior.rollover.next_milestone)
         ):
             line  = released.line
@@ -992,6 +992,11 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             )
         return None
 
+    def _fetch_head_and_tree(self) -> tuple[str, str]:
+        self.shell.git("fetch", "--quiet", "origin", "main", cwd=self.checkout)
+        head = self.shell.git("rev-parse", "origin/main", cwd=self.checkout)
+        return head, self.shell.git("rev-parse", f"{head}^{{tree}}", cwd=self.checkout)
+
     def _finish(
         self,
         *,
@@ -1111,10 +1116,13 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         )
         return _stopped(ExitCode.OK, Stage.DONE)
 
+    def _now(self) -> datetime:
+        return self.now_factory() if self.now_factory is not None else datetime.now(UTC)
+
     def _owed(self, exit_code: ExitCode) -> tuple[str, ...]:
         """
-        Words what a run ending in `exit_code` still owes on each release its
-        saved state records as published and unfinished.
+        Words what a run ending in `exit_code` still owes on each release
+        its saved state records as published and unfinished.
 
         Returns:
             One line per such release, or none where the run succeeded or is
@@ -1136,14 +1144,6 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             and not state.stage.reached(Stage.DONE)
         )
 
-    def _fetch_head_and_tree(self) -> tuple[str, str]:
-        self.shell.git("fetch", "--quiet", "origin", "main", cwd=self.checkout)
-        head = self.shell.git("rev-parse", "origin/main", cwd=self.checkout)
-        return head, self.shell.git("rev-parse", f"{head}^{{tree}}", cwd=self.checkout)
-
-    def _now(self) -> datetime:
-        return self.now_factory() if self.now_factory is not None else datetime.now(UTC)
-
     def run(self) -> ReleaseResult:
         """
         Executes or resumes the release state machine from `INIT` to `DONE`,
@@ -1158,9 +1158,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         try:
             result = self._advance(messages)
             return result.model_copy(
-                update = {
-                    "messages": (*result.messages, *self._owed(result.exit_code))
-                }
+                update = {"messages": (*result.messages, *self._owed(result.exit_code))}
             )
         except CalledProcessError as error:
             failure = (described(error), "Rerun to resume.")

@@ -396,6 +396,30 @@ def test_a_release_with_no_bump_issue_files_it_and_numbers_the_branch_after_it(
     assert_bumped(tmp_path / "origin.git", published)
 
 
+def release(
+    published : Path,
+    tmp_path  : Path,
+    *,
+    dry_run   : bool = False
+) -> Callable[[], ReleaseResult]:
+    """
+    Gives one run of the release over `published`, each call resuming the
+    journal the last one left.
+    """
+    layout, snapshot = make_snapshot(tmp_path)
+
+    return ReleaseWorkflow(
+        cache_root   = tmp_path / "cache",
+        checkout     = published,
+        hub          = GitHubHub(repository=REPOSITORY),
+        journal_path = tmp_path / "journal.json",
+        layout       = layout,
+        options      = ReleaseOptions(approve_notes=True, dry_run=dry_run),
+        packs_dir    = tmp_path / "packs",
+        snapshot     = snapshot
+    ).run
+
+
 def test_a_dry_run_of_the_rehearsal_names_each_write_and_sends_none(
     fp        : FakeProcess,
     published : Path,
@@ -424,30 +448,6 @@ def test_a_dry_run_of_the_rehearsal_names_each_write_and_sends_none(
         and (call[1] != "api" or {"--method", "graphql"}.intersection(call))
     ] == []
     assert shell.git("for-each-ref", cwd=origin) == held
-
-
-def release(
-    published : Path,
-    tmp_path  : Path,
-    *,
-    dry_run : bool = False
-) -> Callable[[], ReleaseResult]:
-    """
-    Gives one run of the release over `published`, each call resuming the
-    journal the last one left.
-    """
-    layout, snapshot = make_snapshot(tmp_path)
-
-    return ReleaseWorkflow(
-        cache_root   = tmp_path / "cache",
-        checkout     = published,
-        hub          = GitHubHub(repository=REPOSITORY),
-        journal_path = tmp_path / "journal.json",
-        layout       = layout,
-        options      = ReleaseOptions(approve_notes=True, dry_run=dry_run),
-        packs_dir    = tmp_path / "packs",
-        snapshot     = snapshot
-    ).run
 
 
 def test_a_machine_with_no_git_is_told_to_install_it(

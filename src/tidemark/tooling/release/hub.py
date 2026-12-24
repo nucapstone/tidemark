@@ -738,10 +738,20 @@ class GitHubHub(BaseModel, extra="forbid", frozen=True):
         Files an issue in `milestone` through `gh`, assigned to whoever runs
         the release, and returns its number.
         """
-        flags = [flag for label in labels for flag in ("--label", label)]
         filed = self._gh(
-            "issue", "create", "--repo", self.repository, "--title", title,
-            "--body", body, "--assignee", "@me", "--milestone", milestone, *flags
+            "issue",
+            "create",
+            "--repo",
+            self.repository,
+            "--title",
+            title,
+            "--body",
+            body,
+            "--assignee",
+            "@me",
+            "--milestone",
+            milestone,
+            *(flag for label in labels for flag in ("--label", label))
         )
         return int(filed.strip().rsplit("/", 1)[-1])
 

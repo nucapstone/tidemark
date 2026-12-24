@@ -161,8 +161,7 @@ class FakeShell(StubShell):
         if arguments[:2] == ("status", "--porcelain"):
             return self.status
         if self.tagged and arguments[:3] == (
-            "ls-remote",
-            "origin",
+            "ls-remote", "origin",
             f"refs/tags/{self.tag}"
         ):
             return f"{self.tagged}\t{arguments[2]}"
@@ -444,8 +443,8 @@ def test_the_bump_issue_is_refused_unless_one_is_titled_for_it(
     items : list[MilestoneItem]
 ):
     """
-    Asserts no other item stands for the bump issue, and that two such issues
-    are refused under the title one takes.
+    Asserts no other item stands for the bump issue, and that two such
+    issues are refused under the title one takes.
     """
     if held == "none":
         assert bump_issue(items, "2.1") is None
@@ -460,25 +459,28 @@ def test_the_bump_issue_is_refused_unless_one_is_titled_for_it(
 
 
 @mark.parametrize(
-    ("open_items", "refused"),
+    ("open_items", "refused", "carried"),
     [
-        param((bump,), [], id="bump-issue-in-the-released-milestone"),
-        param((), [], id="no-bump-issue"),
+        param((bump,), [], [], id="bump-issue-in-the-released-milestone"),
+        param((), [], [], id="no-bump-issue"),
         param(
             (bump, bump.model_copy(update={"number": 62})),
             ["bump", "dispositions"],
+            [f"item:{bump.number}", "item:62"],
             id = "two-bump-issues"
         )
     ]
 )
 def test_preflight_takes_the_bump_issue_for_no_open_work(
+    carried    : list[str],
     open_items : tuple[MilestoneItem, ...],
     refused    : list[str],
     tmp_path   : Path
 ):
     """
-    Asserts the milestone check passes over the bump issue of the milestone
-    being released, and that preflight refuses only where two are open.
+    Asserts the milestone check passes over the one bump issue of the
+    milestone being released, and that two are refused and carried as open
+    work.
     """
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
     layout, snap = make_snapshot(tmp_path)
@@ -498,7 +500,7 @@ def test_preflight_takes_the_bump_issue_for_no_open_work(
     )
 
     assert [condition.code for condition in report.refused] == refused
-    assert report.dispositions == ()
+    assert [entry.id for entry in report.dispositions] == carried
 
 
 def test_preflight_passes_when_pages_build_done_even_while_deploy_runs(tmp_path: Path):
@@ -829,9 +831,9 @@ def test_the_last_check_before_publishing_reads_the_bump_issue_and_the_tag(
     tmp_path   : Path
 ):
     """
-    Asserts `verify_pre_publish` refuses a release with two bump issues or
-    whose tag names a commit other than the checked one, and passes one whose
-    bump issue is filed after publishing.
+    Asserts `verify_pre_publish` refuses a release with two bump issues
+    or whose tag names a commit other than the checked one, and passes one
+    whose bump issue is filed after publishing.
     """
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
     assert verify_pre_publish(
@@ -910,10 +912,10 @@ def test_the_last_check_before_publishing_refuses_a_taken_next_version(
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
 
     errors = verify_pre_publish(
-        checkout        = tmp_path,
-        draft           = seen,
-        head            = HEAD,
-        hub             = FakeHub(releases=[seen.model_copy(update={"tag_name": released})]),
+        checkout = tmp_path,
+        draft    = seen,
+        head     = HEAD,
+        hub      = FakeHub(releases=[seen.model_copy(update={"tag_name": released})]),
         manifest_assets = {},
         milestone       = Milestone(description=None, number=10, title="2.0"),
         shell           = FakeShell(tag="2.1.0", tagged=tagged),

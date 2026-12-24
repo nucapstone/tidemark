@@ -7,10 +7,11 @@ routing, and terminal prompt handling.
 
 from common.repo import ROOT
 from importlib   import import_module
+from io          import StringIO
 from pathlib     import Path
-from pytest      import MonkeyPatch
+from pytest      import CaptureFixture, MonkeyPatch, mark, param
 
-from tidemark.tooling.cli.release      import _terminal_prompt, release
+from tidemark.tooling.cli.release      import _terminal_ask, _terminal_prompt, release
 from tidemark.tooling.release.state    import ExitCode, Stage
 from tidemark.tooling.release.workflow import ReleaseResult, ReleaseWorkflow
 
@@ -127,3 +128,28 @@ def test_terminal_prompt_handles_non_tty_tty_and_eof(monkeypatch: MonkeyPatch):
 
     monkeypatch.setattr(Confirm, "ask", staticmethod(raise_eof))
     assert _terminal_prompt("Publish?", default=False) is False
+
+
+@mark.parametrize(
+    ("typed", "answer"),
+    [
+        param("  2.2  \n", "2.2", id="version-typed"),
+        param("\n", "2.0.1", id="empty-answer"),
+        param("", "2.0.1", id="input-ends")
+    ]
+)
+def test_terminal_ask_offers_a_version_the_answer_replaces(
+    answer      : str,
+    typed       : str,
+    capsys      : CaptureFixture[str],
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts `_terminal_ask` shows its question beside the offered version,
+    takes a typed one without its padding, and keeps the offered one where
+    the answer is empty or input ends.
+    """
+    monkeypatch.setattr("sys.stdin", StringIO(typed))
+
+    assert _terminal_ask("Version after 2.0.0", "2.0.1") == answer
+    assert "Version after 2.0.0 (2.0.1)" in capsys.readouterr().out
