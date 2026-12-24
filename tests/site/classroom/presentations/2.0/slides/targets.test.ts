@@ -22,6 +22,16 @@ describe('slide 9 while held', () => {
     })
     expect([...new Set(written)]).toEqual([])
   })
+
+  test('lights one figure and its two lines alone on the last beat', () => {
+    const scene = staged(TARGETS_SLIDE)
+    scene.go(4, true, 60_000)
+    scene.frame(60_000)
+    const lit = (selector: string) =>
+      [...scene.svg.querySelectorAll(selector)].filter(part => Number(part.getAttribute('opacity')) > 0)
+
+    expect([lit('.tk-fig-m').length, lit('.tk-lede').length]).toEqual([1, 2])
+  })
 })
 
 describe('slide 9’s coast window', () => {
