@@ -28,6 +28,19 @@ class StubHub:
         Records or ignores a milestone close.
         """
 
+    def create_issue(
+        self,
+        *,
+        body      : str,
+        milestone : str,
+        title     : str,
+        labels    : Sequence[str] = ()
+    ) -> int:
+        """
+        Returns a placeholder number for a filed issue.
+        """
+        return 101
+
     def create_milestone(self, title: str, *, description: str) -> Milestone:
         """
         Returns a placeholder milestone for `title`.

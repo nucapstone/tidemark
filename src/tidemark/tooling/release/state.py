@@ -202,8 +202,7 @@ class RolloverState(
 
     bumped_branch: str | None = None
     """
-    Remote branch name carrying the post-publish version and `releases.json`
-    bump commit.
+    Remote branch name carrying the post-publish version bump commit.
     """
 
     bumped_commit: str | None = None
@@ -213,13 +212,19 @@ class RolloverState(
 
     bumped_pr_url: str | None = None
     """
-    Pull request URL proposing the post-publish version and `releases.json`
-    bump against `main`, once opened.
+    Pull request URL proposing the post-publish version bump against `main`,
+    once opened.
     """
 
     bumped_version: str | None = None
     """
     Next version applied after publishing.
+    """
+
+    listed_pr_url: str | None = None
+    """
+    Pull request URL proposing the published release's entry in
+    `releases.json`, once opened.
     """
 
     milestone_closed: bool = False

@@ -258,6 +258,8 @@ class WorkflowHub(StubHub):
         return f"https://example.invalid/releases/tag/{tag}"
 
     def releases_for(self, tag: str) -> list[DraftRelease]:
+        if tag != "2.0.0":
+            return []
         return [
             DraftRelease(
                 assets       = tuple(self.draft_assets.values()),
@@ -353,7 +355,9 @@ class WorkflowShell(StubShell):
         if arguments[:2] == ("status", "--porcelain"):
             return " M pyproject.toml\n" if self.dirty else ""
         if arguments[:2] == ("ls-remote", "origin"):
-            return f"{self.tag}\t{arguments[2]}" if self.tag else ""
+            if self.tag and arguments[2] == "refs/tags/2.0.0":
+                return f"{self.tag}\t{arguments[2]}"
+            return ""
         if arguments[0] == "commit":
             self.dirty = False
             self.head  = "c" * 40

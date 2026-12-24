@@ -37,6 +37,23 @@ def _terminal_prompt(question: str, *, default: bool) -> bool:
     return False
 
 
+def _terminal_ask(question: str, offered: str) -> str:
+    """
+    Asks `question` on the terminal with Rich's `Prompt`, returning `offered`
+    where the answer is empty or input ends.
+    """
+    from rich.prompt import Prompt
+    from rich.text   import Text
+
+    with suppress(EOFError):
+        return Prompt.ask(
+            Text(question),
+            console = screen().console,
+            default = offered
+        ).strip()
+    return offered
+
+
 def release(
     *,
     adopt_asset   : Annotated[
@@ -153,7 +170,8 @@ def release(
         Parameter(
             help = (
                 "Explicit successor milestone title (`major.minor` or "
-                "`major.minor.patch`) instead of the next minor milestone."
+                "`major.minor.patch`), asked for at a terminal with the next patch "
+                "offered where omitted, and the next minor elsewhere."
             ),
             name = "--next"
         )
@@ -255,6 +273,7 @@ def release(
         sorted(path for path in checkout.glob(Release.media) if path.is_file())
     )
     workflow = ReleaseWorkflow(
+        ask_next    = _terminal_ask if stdin.isatty() else None,
         checkout    = checkout,
         media_files = media_files,
         options     = options,

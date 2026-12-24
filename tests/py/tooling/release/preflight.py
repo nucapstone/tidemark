@@ -438,14 +438,18 @@ def test_the_bump_issue_is_refused_unless_one_is_titled_for_it(
     items : list[MilestoneItem]
 ):
     """
-    Asserts no other open item, and no two issues, stand for the bump issue,
-    and that the refusal gives the title one takes.
+    Asserts no other item stands for the bump issue, and that two such issues
+    are refused under the title one takes.
     """
+    if held == "none":
+        assert bump_issue(items, "2.1") is None
+        return
+
     with raises(UnnamedBump) as refused:
         bump_issue(items, "2.1")
 
     assert str(refused.value).endswith(
-        f'"Bump the package to `2.1.0`", and {held} is open'
+        f'"Bump the package to `2.1.0`", and {held} are'
     )
 
 

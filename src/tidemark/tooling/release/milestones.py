@@ -7,6 +7,7 @@ closing the released milestone without double-dispatching on retry.
 """
 
 from collections.abc   import Callable, Sequence
+from functools         import partial
 from itertools         import takewhile
 from json              import dumps, loads
 from markdown_it       import MarkdownIt
@@ -217,6 +218,101 @@ class Description(
                 partial.write_bytes(renamed)
 
 
+class Proposal(
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
+    """
+    One branch and draft pull request a rollover proposes against `main`.
+    """
+
+    body: str
+    """
+    Body of the pull request.
+    """
+
+    branch: str
+    """
+    Branch on `origin` the pull request is opened from.
+    """
+
+    message: str
+    """
+    Message of the commit the branch takes.
+    """
+
+    paths: tuple[str, ...]
+    """
+    Files the commit holds.
+    """
+
+    title: str
+    """
+    Title of the pull request.
+    """
+
+    def opened(self, hub: ReleaseHub, milestone: str) -> str:
+        """
+        Reuses the open pull request from `branch`, or opens one in
+        `milestone`.
+
+        Returns:
+            The web URL of the pull request.
+        """
+        return hub.find_open_pull_request(head=self.branch) or hub.create_pull_request(
+            base      = "main",
+            body      = self.body,
+            head      = self.branch,
+            labels    = ("⛵ tooling",),
+            milestone = milestone,
+            title     = self.title
+        )
+
+    def pushed(
+        self,
+        *,
+        checkout : Path,
+        held     : Callable[[str], bool],
+        shell    : ReleaseShell,
+        write    : Callable[[], object]
+    ) -> str:
+        """
+        Puts the change `write` makes on `origin`'s `branch`, keeping a
+        branch already there whose head `held` accepts. Otherwise commits on a
+        detached head, on top of any commits the branch holds that `main`
+        lacks, so the push is a fast-forward and no local branch is read or
+        moved.
+
+        Returns:
+            The commit at the head of `branch`.
+        """
+        base   = "origin/main"
+        remote = shell.git("ls-remote", "--heads", "origin", self.branch, cwd=checkout)
+        if remote.strip():
+            shell.git("fetch", "--quiet", "origin", self.branch, cwd=checkout)
+            head = remote.split()[0]
+            if held("FETCH_HEAD"):
+                return head
+            if shell.git("rev-list", f"{base}..{head}", cwd=checkout):
+                base = head
+
+        shell.git("checkout", "--detach", base, cwd=checkout)
+        write()
+        if shell.git("status", "--porcelain", cwd=checkout):
+            shell.git("add", "--", *self.paths, cwd=checkout)
+            shell.git("commit", "--quiet", "--message", self.message, cwd=checkout)
+        shell.git(
+            "push",
+            "--quiet",
+            "origin",
+            f"HEAD:refs/heads/{self.branch}",
+            cwd = checkout
+        )
+        return shell.git("rev-parse", "HEAD", cwd=checkout)
+
+
 class Tidings(
     BaseModel,
     extra                    = "forbid",
@@ -294,16 +390,15 @@ class Tidings(
 
 def _bump_pr_body(issue: int, released_version: str, target: str) -> str:
     """
-    Formats the pull request body for a post-publish version bump and the
-    update to `releases.json`, closing the bump issue numbered `issue`.
+    Formats the pull request body for a post-publish version bump, closing the
+    issue numbered `issue`.
     """
     return (
         "### 🌊 Quick Summary\n\n"
-        f"Records `{released_version}` in `{RELEASES_JSON}` and moves "
-        f"`pyproject.toml` and `uv.lock` to `{target}` after publishing.\n\n"
+        f"Moves `pyproject.toml` and `uv.lock` to `{target}` after publishing "
+        f"`{released_version}`.\n\n"
         "---\n\n"
         "### 🗺️ Key Changes\n\n"
-        f"- Updates `{RELEASES_JSON}` with published release `{released_version}`\n\n"
         f"- Moves `[project].version` in `pyproject.toml` and `uv.lock` to "
         f"`{target}`\n\n"
         "---\n\n"
@@ -335,79 +430,59 @@ def _declared_version(checkout: Path, ref: str, shell: ReleaseShell) -> str | No
     )
 
 
-def _push_bump(
-    *,
-    branch      : str,
-    checkout    : Path,
-    published   : str,
-    shell       : ReleaseShell,
-    tag         : str,
-    target      : str,
-    total_bytes : int
-) -> str:
+def _listing_pr_body(issue: int, released_version: str) -> str:
     """
-    Puts the bump on `origin`'s `branch`, keeping one already there that
-    declares `target` and records `tag`. Otherwise commits on a detached
-    head, on top of any commits `branch` holds that `main` lacks, so the
-    push is a fast-forward and no local branch is read or moved.
+    Formats the pull request body that records the published
+    `released_version` for the site, beside the issue numbered `issue`.
+    """
+    return (
+        "### 🌊 Quick Summary\n\n"
+        f"Records `{released_version}` in `{RELEASES_JSON}`, which the site "
+        "reads for each published release's date and size.\n\n"
+        "---\n\n"
+        "### 🗺️ Key Changes\n\n"
+        f"- Adds published release `{released_version}` to `{RELEASES_JSON}`\n\n"
+        "---\n\n"
+        "### 🪢 Related Issues\n\n"
+        f"- Part of #{issue}\n"
+    )
+
+
+def _numbering_issue(
+    hub       : ReleaseHub,
+    milestone : int,
+    released  : str,
+    successor : str,
+    target    : str
+) -> tuple[int, str]:
+    """
+    Finds the issue titled to bump the package to `target`, open or closed in
+    `milestone`, and files it there where there is none.
 
     Returns:
-        The commit at the head of `branch`.
+        The issue's number and title.
     """
-    base       = "origin/main"
-    remote_ref = shell.git("ls-remote", "--heads", "origin", branch, cwd=checkout)
-    if remote_ref.strip():
-        shell.git("fetch", "--quiet", "origin", branch, cwd=checkout)
-        head = remote_ref.split()[0]
-        if (
-            _declared_version(checkout, "FETCH_HEAD", shell) == target
-            and _records_release(
-                checkout = checkout,
-                ref      = "FETCH_HEAD",
-                shell    = shell,
-                tag      = tag
-            )
-        ):
-            return head
-        if shell.git("rev-list", f"{base}..{head}", cwd=checkout):
-            base = head
+    found = bump_issue(
+        [*hub.open_items(), *hub.merged_milestone_items(milestone)],
+        successor
+    )
+    if found is not None:
+        return found.number, found.title
 
-    shell.git("checkout", "--detach", base, cwd=checkout)
-    update_releases_manifest(
-        checkout    = checkout,
-        published   = published,
-        tag         = tag,
-        total_bytes = total_bytes
+    title = f"Bump the package to `{target}` so each merge refreshes the release draft"
+    return (
+        hub.create_issue(
+            body = (
+                f"Publishing `{released}` leaves `[project].version` at the version "
+                f"it shipped, so move it to `{target}`. The site's listing of "
+                f"`{released}` in `{RELEASES_JSON}` follows in its own pull request."
+            ),
+            labels    = ("⛵ tooling",),
+            milestone = successor,
+            title     = title
+        ),
+        title
     )
-    shell.run(
-        ["uv", "version", target, "--no-locked", "--no-sync"],
-        check = True,
-        cwd   = checkout
-    )
-    if shell.git("status", "--porcelain", cwd=checkout):
-        shell.git(
-            "add",
-            "--",
-            "pyproject.toml",
-            "uv.lock",
-            str(RELEASES_JSON),
-            cwd = checkout
-        )
-        shell.git(
-            "commit",
-            "--quiet",
-            "--message",
-            f"chore(build): bump version to {target} after {tag}",
-            cwd = checkout
-        )
-    shell.git(
-        "push",
-        "--quiet",
-        "origin",
-        f"HEAD:refs/heads/{branch}",
-        cwd = checkout
-    )
-    return shell.git("rev-parse", "HEAD", cwd=checkout)
 
 
 def _records_release(
@@ -492,18 +567,18 @@ def rollover_milestones(
     1. Records `pages_run_id` without double-dispatching `🌊 Pages`.
     2. Opens or reuses the successor milestone (`next_milestone`).
     3. Batches open issue & PR moves via GraphQL, skipping already-moved items.
-    4. Updates `releases.json` and bumps the repository to the next
-       version on the bump issue's branch (`<N>/version-bump`) with a pull
-       request closing that issue against protected `main`, reusing remote
-       `origin/main`, a pushed bump, or an open bump PR on retries, and
-       committing on top of whatever else that branch holds.
+    4. Finds or files the issue that numbers the release, bumps the version
+       on `<N>/version-bump` with a pull request closing that issue, and
+       records the release in `releases.json` on `<N>/release-listing` with a
+       pull request of its own, reusing what `origin/main`, a pushed branch,
+       or an open pull request already holds.
     5. Closes the released milestone with `closing_text`, last, so that a
        retry after any earlier failure still reads it as the earliest open
        milestone.
 
     Raises:
-        UnnamedBump: Where `origin/main` is not yet bumped and no single
-                     open issue is titled to bump it.
+        UnnamedBump: Where `main` still needs a change and several issues
+                     are titled to bump the package.
     """
     def _save(progress: RolloverState) -> RolloverState:
 
@@ -557,50 +632,82 @@ def rollover_milestones(
     target = Milestone(description=None, number=next_number, title=successor).version
     if updated.bumped_version != target:
         shell.git("fetch", "--quiet", "origin", "main", cwd=checkout)
-        if _declared_version(checkout, "origin/main", shell) == target:
-            commit_sha = shell.git("rev-parse", "origin/main", cwd=checkout)
-            updated    = _save(
-                updated.model_copy(
-                    update = {
-                        "bumped_branch"  : None,
-                        "bumped_commit"  : commit_sha or updated.bumped_commit,
-                        "bumped_pr_url"  : None,
-                        "bumped_version" : target
-                    }
+        bumped = _declared_version(checkout, "origin/main", shell) == target
+        listed = _records_release(
+            checkout = checkout,
+            ref      = "origin/main",
+            shell    = shell,
+            tag      = released.version
+        )
+        proposed : dict[str, str | None] = {
+            "bumped_branch" : None,
+            "bumped_commit" : updated.bumped_commit,
+            "bumped_pr_url" : None,
+            "listed_pr_url" : None
+        }
+        if bumped:
+            proposed["bumped_commit"] = (
+                shell.git("rev-parse", "origin/main", cwd=checkout)
+                or updated.bumped_commit
+            )
+        if not (bumped and listed):
+            number, title = _numbering_issue(
+                hub       = hub,
+                milestone = next_number,
+                released  = released.version,
+                successor = successor,
+                target    = target
+            )
+        if not bumped:
+            bump = Proposal(
+                body    = _bump_pr_body(number, released.version, target),
+                branch  = f"{number}/version-bump",
+                message = f"chore(build): bump version to {target} after {released.version}",
+                paths   = ("pyproject.toml", "uv.lock"),
+                title   = f"[{number}] {title}"
+            )
+            proposed["bumped_branch"] = bump.branch
+            proposed["bumped_commit"] = bump.pushed(
+                checkout = checkout,
+                held     = lambda ref: _declared_version(checkout, ref, shell) == target,
+                shell    = shell,
+                write    = partial(
+                    shell.run,
+                    ["uv", "version", target, "--no-locked", "--no-sync"],
+                    check = True,
+                    cwd   = checkout
                 )
             )
-        else:
-            issue      = bump_issue(open_items, successor)
-            branch     = f"{issue.number}/version-bump"
-            commit_sha = _push_bump(
-                branch      = branch,
-                checkout    = checkout,
-                published   = published_at,
-                shell       = shell,
-                tag         = released.version,
-                target      = target,
-                total_bytes = total_bytes
+            proposed["bumped_pr_url"] = bump.opened(hub, successor)
+        if not listed:
+            listing = Proposal(
+                body    = _listing_pr_body(number, released.version),
+                branch  = f"{number}/release-listing",
+                message = f"chore(build): record release {released.version} for the site",
+                paths   = (str(RELEASES_JSON),),
+                title   = f"[{number}] Record the `{released.version}` release on the site"
             )
-            pr_url = hub.find_open_pull_request(head=branch)
-            if pr_url is None:
-                pr_url = hub.create_pull_request(
-                    base      = "main",
-                    body      = _bump_pr_body(issue.number, released.version, target),
-                    head      = branch,
-                    labels    = ("⛵ tooling",),
-                    milestone = successor,
-                    title     = f"[{issue.number}] {issue.title}"
-                )
-            updated = _save(
-                updated.model_copy(
-                    update = {
-                        "bumped_branch"  : branch,
-                        "bumped_commit"  : commit_sha,
-                        "bumped_pr_url"  : pr_url,
-                        "bumped_version" : target
-                    }
+            listing.pushed(
+                checkout = checkout,
+                held     = lambda ref: _records_release(
+                    checkout = checkout,
+                    ref      = ref,
+                    shell    = shell,
+                    tag      = released.version
+                ),
+                shell = shell,
+                write = partial(
+                    update_releases_manifest,
+                    checkout    = checkout,
+                    published   = published_at,
+                    tag         = released.version,
+                    total_bytes = total_bytes
                 )
             )
+            proposed["listed_pr_url"] = listing.opened(hub, successor)
+        updated = _save(
+            updated.model_copy(update={**proposed, "bumped_version": target})
+        )
 
     # Close released milestone.
     if not updated.milestone_closed:
