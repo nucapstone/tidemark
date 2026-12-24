@@ -26,11 +26,11 @@ export const IDENTITY = [
  * Which drawings sit inside which sections of which page, matched on the
  * heading's own words, or over which region, matched on the name its markers
  * carry, so renaming a section or a region moves its drawing or fails the
- * suite. Two drawings in one section follow each other in the order listed,
+ * suite, and a placement naming neither sits under the page's title. Two drawings in one section follow each other in the order listed,
  * and each page setting out a table ends on the plates opening their sections.
  */
 const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
-  [sectionPage('background', 'talk')]: [{ after: 'The Talk as of `2.0.0`', draw: 'talk' }],
+  [sectionPage('background', 'talk')]: [{ draw: 'talk' }],
   [sectionPage('identity', 'index')]: IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
   [sectionPage('identity', 'kit')]: [{ defers: true, draw: 'kit', region: 'kit-sources' }],
   [sectionPage('methods', 'heights')]: [

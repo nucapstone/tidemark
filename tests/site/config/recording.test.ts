@@ -1,13 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import type { Connect } from 'vite'
+import type { BuildOptions, Connect, ResolveModulePreloadDependenciesFn } from 'vite'
 import { describe, expect, it, vi } from 'vitest'
 
 import { recorded, talkDefines } from '../../../docs/.vitepress/lib/config/recording.ts'
 import { projectFacts } from '../../../docs/.vitepress/lib/shared/site/manifest.ts'
-import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { TALK_SHEET, TRACKS } from '../../../docs/.vitepress/lib/shared/talk/tracks.ts'
+import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
+import { TALK_SHEET, TRACKS } from '../../../docs/.vitepress/lib/shared/talk/recording/tracks.ts'
 import { NAMES } from '../../../docs/.vitepress/theme/components/talk/stops.ts'
 import { test } from '../common/harness/checkout.ts'
 
@@ -76,6 +76,18 @@ describe("the recording's tracks", () => {
     expect(css).not.toMatch(/var\(--(?:toronto|toronto-text|apricot|celadon|tm-font-mono)\b/u)
   })
 
+  it('orders the sublayers of `legacy` ahead of every rule in the talk sheet', async () => {
+    const { body } = await requested(`/tidemark/${TALK_SHEET}`)
+    expect(String(body[0])).toContain('@layer legacy {\n@layer theme, base, components, utilities;\n')
+  })
+
+  it("declares the handwriting's 400 weight alone in the talk sheet and sets slide 5's hand in it", async () => {
+    const { body } = await requested(`/tidemark/${TALK_SHEET}`)
+    const css = String(body[0])
+    expect(css.match(/font-family:Kalam;font-weight:\d+/gu)).toStrictEqual(['font-family:Kalam;font-weight:400'])
+    expect(css).toMatch(/\.tk-feedback \.tk-hand\s*\{[^}]*font-family:\s*Kalam/u)
+  })
+
   it('passes on every request for anything but a track', async () => {
     expect(await requested('/tidemark/background/talk')).toStrictEqual({ body: [], header: [] })
   })
@@ -109,5 +121,18 @@ describe('the facts the talk is built with', () => {
     )
     expect(defined['import.meta.env.TIDEMARK_HOST']).toBe(projectFacts(import.meta.url).host)
     expect(defined['import.meta.env.TIDEMARK_REPOSITORY']).toMatch(/^[^/]+\/[^/]+$/u)
+  })
+})
+
+describe('what the talk’s player preloads', () => {
+  const { build } = (recorded(import.meta.url).config as () => { build: BuildOptions })()
+  const { resolveDependencies } = build.modulePreload as { resolveDependencies: ResolveModulePreloadDependenciesFn }
+
+  it.each([
+    ['assets/chunks/talk.BNbIBnPf.js', ['assets/talk.css']],
+    ['assets/chunks/team.BNbIBnPf.js', ['assets/talk.css', 'assets/chunks/svg.js']]
+  ])('preloads beside %s only what its own imports leave out', (file, kept) => {
+    const deps = ['assets/talk.css', 'assets/chunks/svg.js']
+    expect(resolveDependencies(file, deps, { hostId: 'theme.js', hostType: 'js' })).toStrictEqual(kept)
   })
 })

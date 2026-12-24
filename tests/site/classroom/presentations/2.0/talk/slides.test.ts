@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, expect, onTestFinished } from 'vitest'
 
+import { RECORDING } from '../../../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
 import { SLIDES } from '../../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
 import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
+import { heading } from '../../../../../../docs/classroom/presentations/stage/type.ts'
 import { after } from '../../../../common/harness/mounting.ts'
 import { broken, staged, staging, test } from '../../../../common/presentations/stage.ts'
 
@@ -36,4 +38,49 @@ describe('each slide of the 2.0 talk', () => {
       expect(odd).toStrictEqual([])
     }
   )
+})
+
+test('stops slide 10’s clock where the change into slide 11 begins', () => {
+  expect(SLIDES[9]!.recording.total).toBeCloseTo(RECORDING.slides[10]![0]! - RECORDING.voices![9]![0]!, 2)
+})
+
+describe('the head of each slide of the 2.0 talk', () => {
+  test.for(SLIDES.map(({ slide }) => ({ name: slide.name, slide })))(
+    'sets the kicker and the folio of $name on 88 and its title on 158',
+    ({ slide }) => {
+      staging()
+      const host = document.createElement('div')
+      document.body.append(host)
+      const scene = new Scene(
+        host,
+        {
+          ...slide,
+          draw: sc => {
+            heading(sc, 'KICKER', 'Title')
+          }
+        },
+        { folio: 1 }
+      )
+      onTestFinished(() => {
+        scene.dispose()
+      })
+      expect(
+        [...scene.svg.querySelectorAll('text')].map(text => [text.textContent, text.getAttribute('y')])
+      ).toStrictEqual([
+        ['KICKER', '88'],
+        ['Title', '158'],
+        ['01', '88']
+      ])
+    }
+  )
+
+  test('sets the closing slide’s own kicker and page number on 88', () => {
+    staging()
+    const scene = staged(SLIDES.at(-1)!.slide)
+    const marks = [...scene.svg.querySelectorAll('text')].filter(text => ['CLOSING', '13'].includes(text.textContent))
+    expect(marks.map(text => [text.textContent, text.getAttribute('y')])).toStrictEqual([
+      ['CLOSING', '88'],
+      ['13', '88']
+    ])
+  })
 })

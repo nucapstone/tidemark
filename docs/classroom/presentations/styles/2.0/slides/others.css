@@ -1,0 +1,179 @@
+/* Slide 4 of the 2.0 talk, what others measured: a globe under SWOT's orbit, each study's
+   instruments on it in that study's hue, the dashed rings that pick out its place, and the ledger
+   of studies beside it, each entry shut to a line or open on its figure and plot. */
+
+@utility tk-others {
+  --tk-shore : light-dark(var(--tm-cashmere-ink), var(--tm-cashmere));
+
+  & .tk-halo-stop { stop-color: var(--tk-toronto); }
+
+  & .tk-shade-stop { stop-color: var(--tm-page); }
+
+  /* The globe as the change into the slide carries it: no washes or clip, so the far shores lie
+     along the limb, and every line at its weight on screen. */
+  & .tk-carried {
+    & * { vector-effect: non-scaling-stroke; }
+
+    & [clip-path] { clip-path: none; }
+
+    & [fill^='url'] { display: none; }
+  }
+
+  & .tk-globe-sea {
+    fill         : light-dark(color-mix(in oklab, var(--tm-toronto) 16%, var(--tm-ground)), color-mix(in oklab, var(--tm-toronto) 24%, var(--tm-dark)));
+    stroke       : var(--tk-toronto);
+    stroke-width : 3;
+  }
+
+  & .tk-grat {
+    fill         : none;
+    opacity      : 0.55;
+    stroke       : var(--tk-toronto);
+    stroke-width : 1.2;
+  }
+
+  & .tk-land {
+    fill            : light-dark(color-mix(in oklab, var(--tm-toronto-pale) 22%, var(--tm-ground-lift)), color-mix(in oklab, var(--tm-toronto) 16%, var(--tm-dark-lift)));
+    stroke          : var(--tk-shore);
+    stroke-linejoin : round;
+    stroke-width    : 1.1;
+  }
+
+  & .tk-orbit {
+    fill           : none;
+    stroke         : var(--tk-toronto);
+    stroke-linecap : round;
+  }
+
+  & .tk-orbit-front { stroke-width: 2.5; }
+
+  & .tk-orbit-back {
+    stroke-dasharray : 2 8;
+    stroke-width     : 2;
+  }
+
+  & .tk-world {
+    stroke-dasharray : 10 12;
+    stroke-width     : 3;
+  }
+
+  & .tk-track {
+    fill             : none;
+    stroke           : var(--tk-toronto);
+    stroke-dasharray : 7 6;
+    stroke-linecap   : round;
+    stroke-width     : 3;
+  }
+
+  & .tk-ring {
+    fill         : none;
+    stroke-width : 2.5;
+  }
+
+  & .tk-ring-blue { stroke: var(--tk-toronto); }
+
+  & .tk-ring-warm { stroke: var(--tk-apricot); }
+
+  & .tk-focus {
+    stroke-dasharray : 8 8;
+    stroke-width     : 3;
+  }
+
+  & .tk-glyph {
+    stroke          : var(--tm-ink);
+    stroke-linejoin : round;
+    stroke-width    : 1.8;
+  }
+
+  & .tk-glyph-buoy { fill: var(--tk-toronto); }
+
+  & .tk-glyph-station { fill: var(--tk-celadon); }
+
+  & .tk-glyph-staff { fill: color-mix(in srgb, var(--tk-apricot) var(--tk-jumped, 0%), var(--tm-page)); }
+
+  & .tk-glyph-pier {
+    fill         : var(--tk-apricot);
+    stroke-width : 2.6;
+  }
+
+  & .tk-rule {
+    fill         : none;
+    stroke       : var(--tm-quiet);
+    stroke-width : 1.5;
+  }
+
+  & .tk-spine { fill: var(--tk-toronto); }
+
+  & .tk-entry-who { font-size: 24px; }
+
+  & .tk-entry-who-s { font-size: 20px; }
+
+  & .tk-entry-note { font-size: 24px; }
+
+  & .tk-entry-fig-s {
+    fill      : var(--tm-ink);
+    font-size : 20px;
+  }
+
+  & .tk-wake {
+    fill           : none;
+    stroke-linecap : round;
+    stroke-width   : 3;
+  }
+
+  & .tk-axis {
+    fill         : none;
+    stroke       : var(--tm-quiet);
+    stroke-width : 1.5;
+  }
+
+  & .tk-axis-ink { stroke: var(--tm-ink); }
+
+  & .tk-axis-dash { stroke-dasharray: 4 5; }
+
+  & .tk-axis-mean { stroke-width: 3; }
+
+  & .tk-axis-span {
+    stroke-linecap : round;
+    stroke-width   : 2;
+  }
+
+  & .tk-ink-fill { fill: var(--tm-ink); }
+
+  & .tk-bar { fill: var(--tk-toronto); }
+
+  & .tk-gap { fill: var(--tk-toronto); }
+
+  & .tk-record {
+    fill            : none;
+    stroke          : var(--tm-ink);
+    stroke-linejoin : round;
+    stroke-width    : 2.4;
+  }
+
+  & .tk-study-line {
+    fill           : none;
+    stroke         : var(--tk-toronto);
+    stroke-linecap : round;
+    stroke-width   : 3;
+  }
+
+  & .tk-study-fan { stroke-width: 3.5; }
+
+  & .tk-study-dotted { stroke-dasharray: 2 7; }
+
+  & .tk-study-track { stroke-width: 2; }
+
+  & .tk-study-beam {
+    stroke-dasharray : 6 6;
+    stroke-linecap   : butt;
+  }
+
+  & .tk-study-head { fill: var(--tk-toronto); }
+
+  & .tk-study-craft * {
+    fill         : var(--tm-page);
+    stroke       : var(--tm-ink);
+    stroke-width : 2.2;
+  }
+}

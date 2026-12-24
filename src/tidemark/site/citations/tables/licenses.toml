@@ -7,7 +7,9 @@ files          = [
     "docs/.vitepress/lib/markdown/**/*.ts",
     "docs/.vitepress/lib/rendered/**",
     "docs/.vitepress/lib/shared/**/*.ts",
-    "docs/.vitepress/lib/shared/talk/recording.json",
+    "docs/.vitepress/lib/shared/talk/recording/levels.json",
+    "docs/.vitepress/lib/shared/talk/recording/recording.json",
+    "docs/.vitepress/lib/shared/talk/rings/*.json",
     "docs/.vitepress/theme/**/*.css",
     "docs/.vitepress/theme/**/*.ts",
     "docs/.vitepress/theme/**/*.tsx",
@@ -147,6 +149,10 @@ copyrights = [
 embedded   = true
 packages   = ["katex"]
 
+[[licenses."OFL-1.1".holders]]
+copyrights = ["Copyright (c) 2014 Indian Type Foundry (info@indiantypefoundry.com)"]
+packages   = ["@fontsource/kalam"]
+
 [[licenses."OFL-1.1".families]]
 copyright = "Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)"
 family    = "JetBrains Mono"
@@ -248,6 +254,7 @@ assets         = ["catalog.tar.zst", "coops-predictions.tar.zst", "coops.tar.zst
 files          = [
     "docs/.vitepress/lib/rendered/stations.json",
     "docs/.vitepress/lib/shared/front/pier/water.json",
+    "docs/assets/nameplate.svg",
     "docs/assets/reel.gif",
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg",
@@ -270,6 +277,7 @@ acknowledgment = "Credit: U.S. Geological Survey."
 assets         = ["catalog.tar.zst", "site.tar", "usgs.tar.zst"]
 files          = [
     "docs/.vitepress/lib/rendered/stations.json",
+    "docs/assets/nameplate.svg",
     "docs/assets/reel.gif",
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg",
@@ -292,6 +300,7 @@ acknowledgment = "These research findings were informed in part by data provided
 assets         = ["catalog.tar.zst", "erddap.tar.zst", "site.tar"]
 files          = [
     "docs/.vitepress/lib/rendered/stations.json",
+    "docs/assets/nameplate.svg",
     "docs/assets/reel.gif",
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg",
@@ -329,6 +338,7 @@ files          = [
     "docs/.vitepress/lib/rendered/pass-*.json",
     "docs/.vitepress/lib/rendered/schedule.json",
     "docs/.vitepress/lib/rendered/talk.json",
+    "docs/assets/nameplate.svg",
     "docs/assets/reel.gif",
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg",
@@ -432,6 +442,7 @@ terms          = "https://geodesy.unr.edu/"
 assets         = ["site.tar"]
 files          = [
     "docs/.vitepress/lib/data/coastline.json",
+    "docs/assets/nameplate.svg",
     "docs/assets/reel.gif",
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg"
@@ -449,6 +460,7 @@ acknowledgment = "Adapted from Statistics Canada, Provinces/Territories, Cartogr
 assets         = ["site.tar"]
 files          = [
     "docs/.vitepress/lib/data/coastline.json",
+    "docs/assets/nameplate.svg",
     "docs/assets/reel.gif",
     "docs/pages/figures/network_cycle.svg",
     "docs/pages/figures/network_map.svg"

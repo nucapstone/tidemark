@@ -21,7 +21,7 @@ export const COL = { fig: 976, map: 1340, x0: 750, x1: 950 } as const
 export const FOLD = {
   back: 0.7,
   cols: [96, 586, 1076],
-  delay: [0.1, 0.26, 0.62],
+  delay: [0.1, 0.26, 0.64],
   grow: 1.15,
   length: 2.4,
   picture: 420,
@@ -62,13 +62,13 @@ export const ROWS: readonly Row[] = [
     fig: '',
     hue: 'toronto',
     key: 'held',
-    lane: mix(62, 'var(--tm-toronto)'),
+    lane: mix(62, 'var(--tk-toronto)'),
     mid: 300,
     n: 4,
     ring: false,
     station: 'NWLON_8419870',
     tag: 'SEAVEY ISLAND',
-    tint: mix(20, 'var(--tm-toronto)'),
+    tint: mix(20, 'var(--tk-toronto)'),
     verdict: 'held.'
   },
   {
@@ -76,12 +76,12 @@ export const ROWS: readonly Row[] = [
     fig: 'Made it worse',
     hue: 'apricot',
     key: 'failed',
-    lane: mix(52, 'var(--tm-apricot)'),
+    lane: mix(52, 'var(--tk-apricot)'),
     mid: 452,
     n: 16,
     ring: false,
     tag: 'GNSS · LEVELING',
-    tint: mix(14, 'var(--tm-apricot)'),
+    tint: mix(14, 'var(--tk-apricot)'),
     verdict: 'failed.'
   },
   {
@@ -89,13 +89,13 @@ export const ROWS: readonly Row[] = [
     fig: 'Partner gauges',
     hue: 'toronto',
     key: 'open',
-    lane: mix(34, 'var(--tm-toronto)'),
+    lane: mix(34, 'var(--tk-toronto)'),
     mid: 604,
     n: 7,
     ring: true,
     station: 'NWLON_8413320',
     tag: 'HELPED BAR HARBOR',
-    tint: mix(12, 'var(--tm-toronto)'),
+    tint: mix(12, 'var(--tk-toronto)'),
     verdict: 'open.'
   }
 ]

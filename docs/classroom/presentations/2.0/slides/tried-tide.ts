@@ -7,8 +7,9 @@ import type { Scene } from '../../beats/scene.ts'
 import { stroke } from './casebook-icons.ts'
 import { COL, ROWS, mix } from './tried-data.ts'
 import { SAID } from './tried-said.ts'
+import { glide, sprung } from './eased.ts'
 import { alpha, drawn, popped } from './motion.ts'
-import { EASE, run } from './timeline.ts'
+import { run } from './timeline.ts'
 
 const { x0, x1 } = COL
 const TAU = 2 * Math.PI
@@ -37,24 +38,24 @@ const wave = (mid: number, amp: number, cycles: number, shift: number): string =
  */
 export function tide(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
-  const misfit = sc.el('path', { style: `fill:${mix(40, 'var(--tm-apricot)')}` }, group)
+  const misfit = sc.el('path', { style: `fill:${mix(40, 'var(--tk-apricot)')}` }, group)
   const gauge = stroke(sc, group, '', INK, 3.5, { pathLength: 1 })
-  const model = stroke(sc, group, '', 'stroke:var(--tm-toronto)', 3.5, { 'stroke-dasharray': '10 7' })
+  const model = stroke(sc, group, '', 'stroke:var(--tk-toronto)', 3.5, { 'stroke-dasharray': '10 7' })
   return {
     paint(now: number): void {
-      const slide = 0.14 + (0.025 - 0.14) * run(now, SAID.seavey, 1.4, EASE.spring)
+      const slide = 0.14 + (0.025 - 0.14) * sprung(now, SAID.seavey, 0.18, 1.4)
       const drift = Math.max(0, now - SAID.seavey - 1.5) * 0.03
       const water = wave(HELD, 30, 1.5, drift)
       const back = points(HELD, 30, 1.5, slide + drift)
         .toReversed()
         .join('L')
-      alpha(group, run(now, SAID.fixed, 0.5))
+      alpha(group, run(now, SAID.fixed, 0.5, glide))
       gauge.setAttribute('d', water)
-      drawn(gauge, run(now, SAID.fixed, 1.2))
+      drawn(gauge, run(now, SAID.fixed, 1.2, glide))
       model.setAttribute('d', wave(HELD, 30, 1.5, slide + drift))
-      alpha(model, run(now, SAID.fixed + 0.7, 0.6))
+      alpha(model, run(now, SAID.fixed + 0.7, 0.6, glide))
       misfit.setAttribute('d', `${water}L${back}Z`)
-      alpha(misfit, run(now, SAID.fixed + 0.7, 0.6))
+      alpha(misfit, run(now, SAID.fixed + 0.7, 0.6, glide))
     }
   }
 }
@@ -67,10 +68,10 @@ export function tide(sc: Scene, parent: Element) {
 export function waves(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
   const zero = stroke(sc, group, `M${x0} ${FAIL}H${x1}`, `stroke:${mix(40, 'var(--tm-ink)')}`, 1.5, { pathLength: 1 })
-  const band = sc.el('path', { style: `fill:${mix(28, 'var(--tm-apricot)')}` }, group)
+  const band = sc.el('path', { style: `fill:${mix(28, 'var(--tk-apricot)')}` }, group)
   const swing = stroke(sc, group, '', INK, 3, { pathLength: 1 })
-  const fix = stroke(sc, group, '', 'stroke:var(--tm-apricot)', 3, { 'stroke-dasharray': '7 5' })
-  const left = stroke(sc, group, '', 'stroke:var(--tm-apricot)', 3.5)
+  const fix = stroke(sc, group, '', 'stroke:var(--tk-apricot)', 3, { 'stroke-dasharray': '7 5' })
+  const left = stroke(sc, group, '', 'stroke:var(--tk-apricot)', 3.5)
   const rings = Array.from({ length: 6 }, (_, i) =>
     sc.el(
       'circle',
@@ -82,11 +83,11 @@ export function waves(sc: Scene, parent: Element) {
     paint(now: number): void {
       const six = SAID.six
       const drift = Math.max(0, now - six - 2.3) * 0.03
-      const grow = 1 + 0.9 * run(now, six + 0.7, 1.5, EASE.spring)
-      alpha(group, run(now, SAID.blewitt, 0.4))
-      drawn(zero, run(now, SAID.blewitt, 0.6))
+      const grow = 1 + 0.9 * sprung(now, six + 0.7, 0.25, 1.5)
+      alpha(group, run(now, SAID.blewitt, 0.4, glide))
+      drawn(zero, run(now, SAID.blewitt, 0.6, glide))
       swing.setAttribute('d', wave(FAIL, 14, 1.5, drift))
-      drawn(swing, run(now, SAID.rise, 0.9))
+      drawn(swing, run(now, SAID.rise, 0.9, glide))
       fix.setAttribute('d', wave(FAIL, -12.6, 1.5, drift))
       alpha(fix, run(now, six, 0.6))
       const err = wave(FAIL, 14 * grow, 1.5, drift)

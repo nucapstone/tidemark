@@ -1,17 +1,11 @@
 /**
  * The engineer's cutaway slide 3 draws on its blueprint ground: the pier in
- * wood over the seabed, the radar gauge on its arm, the tide moving through
- * it, and the dimensions of the three lengths read off it.
+ * wood over the seabed, the radar gauge on its arm, and the water the tide
+ * moves through it.
  */
-import { clamp, smoothstep } from '@tidemark/kit/drawing'
-
 import type { Scene } from '../../beats/scene.ts'
-
-/**
- * A length the slide dimensions: the gauge's distance, SWOT's height, or the
- * survey's.
- */
-export type Length = 'd' | 'h' | 'z'
+import * as cues from './measurement-cues.ts'
+import { SAID } from './measurement-said.ts'
 
 /**
  * The cutaway's geometry: the deck and its piles, the sensor's column and its
@@ -30,55 +24,36 @@ export const G = {
   sensor: { x: 836, y: 256 },
   surf: 428
 } as const
-/**
- * The draftsman's arrowhead's length and half width, and a witness tick's
- * half length.
- */
-export const HEAD = { length: 16, tick: 11, width: 5.5 } as const
-
-export const ease = (u: number): number => smoothstep(clamp(u))
 
 /**
- * A letter in the math face, its size and hue the sheet's.
+ * The pier as the change into the recorded talk's slide leaves it: until
+ * `until` seconds into the first beat its water lies over everything drawn
+ * under it and stands `tide` seconds along, nothing pings in the window, and
+ * the gauge has no glint or light.
  */
-export const letter = (sc: Scene, x: number, y: number, value: string, cls: string, parent?: Element): SVGTextElement =>
-  sc.text(x, y, value, `tk-math-l tk-letter tk-letter-${value} ${cls}`, {}, parent)
+const HELD = { tide: 2.4, until: 2.32 } as const
 
 /**
- * A dimension's shaft from `y0` to `y1` at `x`, stopping short of its heads.
+ * Whether the pier still stands as the change into the slide leaves it.
  */
-export function shaft(x: number, y0: number, y1: number): string {
-  const k = Math.sign(y1 - y0) * HEAD.length * 0.7
-  return `M${x} ${(y0 + k).toFixed(1)}V${(y1 - k).toFixed(1)}`
-}
+export const held = (sc: Scene): boolean => cues.recorded(sc) && cues.since(sc, 0) < HELD.until
 
 /**
- * A dimension's two slim filled arrowheads.
+ * The seconds the pier's water has run.
  */
-function heads(x: number, y0: number, y1: number): string {
-  const k = Math.sign(y1 - y0) * HEAD.length
-  const one = (from: number, to: number): string =>
-    `M${x} ${from.toFixed(1)}L${x - HEAD.width} ${(from + to).toFixed(1)}Q${x} ${(from + to * 0.78).toFixed(1)} ${x + HEAD.width} ${(from + to).toFixed(1)}Z`
-  return one(y0, k) + one(y1, -k)
-}
-
-/**
- * The witness tick across each end of a dimension.
- */
-const ticks = (x: number, y0: number, y1: number): string =>
-  `M${x - HEAD.tick} ${y0.toFixed(1)}H${x + HEAD.tick}M${x - HEAD.tick} ${y1.toFixed(1)}H${x + HEAD.tick}`
+export const tideTime = (sc: Scene): number => (held(sc) ? HELD.tide : cues.running(sc))
 
 /**
  * The water's surface at `x`, its level moved by the tide and its crests by
  * the phase `phase`.
  */
-const surface = (x: number, level: number, phase: number): number =>
-  level + 4 * Math.sin((x / 170) * 2 * Math.PI + phase) + 1.4 * Math.sin((x / 170) * 15.1 - phase * 1.7)
+export const surface = (x: number, level: number, phase: number): number =>
+  level + 4 * Math.sin((x / 170) * 6.283 + phase) + 1.4 * Math.sin((x / 170) * 15.1 - phase * 1.7)
 
 /**
  * The crest from `from` to `to`.
  */
-function crest(from: number, to: number, level: number, phase: number): string {
+export function crest(from: number, to: number, level: number, phase: number): string {
   let d = ''
   for (let x = from; x <= to + 12; x += 12)
     d += `${d ? 'L' : 'M'}${Math.min(x, to)} ${surface(Math.min(x, to), level, phase).toFixed(1)}`
@@ -105,26 +80,63 @@ export function grid(sc: Scene): void {
 }
 
 /**
+ * The pier's wood: its deck, and each pile banded wet through the tide's reach
+ * and grown over beneath it.
+ */
+function timber(sc: Scene): void {
+  const { bed, deck, deckY, piles, sensor, surf } = G
+  const reach = (surf - sensor.y) * 0.1 + 6
+  const low = surf + reach
+  const foot = bed + 16
+  const wood = sc.g()
+  sc.el('rect', { class: 'tk-wood', height: 22, width: deck[1] - deck[0], x: deck[0], y: deckY }, wood)
+  for (const x of piles) {
+    sc.el('rect', { class: 'tk-wood', height: foot - deckY - 22, width: 16, x, y: deckY + 22 }, wood)
+    sc.el('rect', { class: 'tk-wet', height: 2 * reach, width: 16, x, y: surf - reach }, wood)
+    let weed = `M${x} ${foot}V${low + 2}`
+    let spots = ''
+    for (let k = 0; k < 5; k++) {
+      weed += `L${x + 4 * k} ${(low - 3 + (5 * ((k * 7 + x) % 3)) / 2).toFixed(1)}`
+      spots += `M${x + 3 + ((k * 5 + x) % 11)} ${(low - 8 - k * 5).toFixed(1)}h1.6`
+    }
+    sc.el('path', { class: 'tk-growth', d: `${weed}V${foot}Z` }, wood)
+    sc.el('path', { class: 'tk-spots', d: spots }, wood)
+  }
+}
+
+/**
+ * The datum's dash-dot line, with its name and the swell it gives as the name
+ * is said.
+ */
+function datumLine(sc: Scene): void {
+  const { datum } = G
+  const line = cues.centered(sc.el('path', { class: 'tk-line tk-line-datum', d: `M0 ${datum}H1600` }))
+  cues.cue(sc, 1, cues.into(1, SAID.navd + 0.4), cues.hop(0.7), q => {
+    line.style.transform = `scale(${(1 + 0.02 * q).toFixed(4)})`
+  })
+}
+
+/**
  * The pier in wood, the water over it, and the seabed, datum, and drawn lines
- * of its construction, each drawn along its length on the first beat.
+ * of its construction, all standing whole from the first beat.
  */
 export function pier(sc: Scene): { surf: SVGPathElement; water: SVGPathElement } {
   const { bed, datum, deck, deckY, piles, sensor, surf } = G
-  const reach = (surf - sensor.y) * 0.1 + 6
-  const wood = sc.at(0, sc.g(), 'fade')
-  sc.el('rect', { class: 'tk-wood', height: 22, width: deck[1] - deck[0], x: deck[0], y: deckY }, wood)
-  for (const x of piles) {
-    sc.el('rect', { class: 'tk-wood', height: bed + 16 - deckY - 22, width: 16, x, y: deckY + 22 }, wood)
-    sc.el('rect', { class: 'tk-wet', height: 2 * reach, width: 16, x, y: surf - reach }, wood)
-    sc.el('path', { class: 'tk-growth', d: `M${x} ${bed + 16}V${surf + reach + 2}H${x + 16}V${bed + 16}Z` }, wood)
-  }
-  const water = sc.at(0, sc.el('path', { class: 'tk-water' }), 'fade')
+  const line = (d: string, cls: string): SVGPathElement => sc.el('path', { class: `tk-line ${cls}`, d })
+  timber(sc)
+  const water = sc.el('path', { class: 'tk-water' })
   let hatch = ''
   for (let x = 16; x <= 1616; x += 22) hatch += `M${x} ${bed}l-16 22`
-  sc.at(0, sc.el('path', { class: 'tk-line', d: `M0 ${bed}H1600` }), 'draw')
-  sc.at(0, sc.el('path', { class: 'tk-line tk-line-thin', d: hatch }), 'draw')
-  sc.at(0, sc.el('path', { class: 'tk-line tk-line-datum', d: `M0 ${datum}H1600` }), 'draw')
-  sc.at(1, sc.text(96, datum - 16, 'NAVD 88', 'tk-label-ink tk-label-wide tk-halo'), 'rise')
+  const seabed = line(`M0 ${bed}H1600`, 'tk-line-bed')
+  line(hatch, 'tk-line-hatch')
+  datumLine(sc)
+  const name = sc.text(96, datum - 16, 'NAVD 88', 'tk-label-ink tk-label-wide tk-halo')
+  cues.rise(sc, 1, cues.into(1, SAID.navd - 0.2), name)
+  line(`M${deck[0]} ${deckY}H${deck[1]}V${deckY + 22}H${deck[0]}Z`, 'tk-line-wood tk-line-deck')
+  for (const x of piles) {
+    const sides = `M${x} ${deckY + 22}V${bed + 16}M${x + 16} ${deckY + 22}V${bed + 16}`
+    line(sides, 'tk-line-wood tk-line-pile')
+  }
   const braceTop = deckY + 40
   const braceEnd = Math.min(surf - 40, deckY + 200)
   let braces = ''
@@ -133,27 +145,19 @@ export function pier(sc: Scene): { surf: SVGPathElement; water: SVGPathElement }
     const b = piles[i + 1]!
     braces += `M${a} ${braceTop}L${b} ${braceEnd}M${b} ${braceTop}L${a} ${braceEnd}`
   }
+  line(braces, 'tk-line-wood tk-line-brace')
   const armY = deckY + 11
-  sc.at(
-    0,
-    sc.el('path', { class: 'tk-line tk-line-wood', d: `M${deck[0]} ${deckY}H${deck[1]}V${deckY + 22}H${deck[0]}Z` }),
-    'draw'
-  )
-  sc.at(
-    0,
-    sc.el('path', {
-      class: 'tk-line tk-line-wood',
-      d: piles.map(x => `M${x} ${deckY + 22}V${bed + 16}M${x + 16} ${deckY + 22}V${bed + 16}`).join('')
-    }),
-    'draw'
-  )
-  sc.at(0, sc.el('path', { class: 'tk-line tk-line-thin tk-line-wood', d: braces }), 'draw')
-  sc.at(
-    0,
-    sc.el('path', { class: 'tk-line', d: `M${deck[1]} ${armY}H${sensor.x + 18}M${sensor.x} ${armY}V${sensor.y - 26}` }),
-    'draw'
-  )
-  return { surf: sc.at(0, sc.el('path', { class: 'tk-line tk-line-surface' }), 'fade'), water }
+  const arm = line(`M${deck[1]} ${armY}H${sensor.x + 18}M${sensor.x} ${armY}V${sensor.y - 26}`, '')
+  const crestLine = sc.el('path', { class: 'tk-line tk-line-surface' })
+  sc.tick(s => {
+    if (held(s)) {
+      if (sc.svg.lastChild !== crestLine) sc.svg.append(water, crestLine)
+    } else if (water.nextSibling !== seabed) {
+      seabed.before(water)
+      arm.after(crestLine)
+    }
+  })
+  return { surf: crestLine, water }
 }
 
 /**
@@ -162,136 +166,18 @@ export function pier(sc: Scene): { surf: SVGPathElement; water: SVGPathElement }
  */
 export function gauge(sc: Scene): SVGCircleElement {
   const { x, y } = G.sensor
-  const group = sc.at(0, sc.g(), 'grow')
+  const group = sc.g()
   sc.el('rect', { class: 'tk-ink-fill', height: 12, rx: 2.5, width: 14, x: x - 7, y: G.deckY + 5 }, group)
   sc.el('rect', { class: 'tk-gauge', height: 19, rx: 6, width: 34, x: x - 17, y: y - 31 }, group)
+  const glint = sc.el('path', { class: 'tk-glint', d: `M${x - 11} ${y - 26.5}H${x + 3}` }, group)
   const light = sc.el('circle', { class: 'tk-light', cx: x + 9.5, cy: y - 22, r: 2.6 }, group)
-  sc.el(
-    'path',
-    { class: 'tk-gauge', d: `M${x - 7} ${y - 12}H${x + 7}L${x + 13} ${y - 1}Q${x} ${y + 2.5} ${x - 13} ${y - 1}Z` },
-    group
-  )
+  const horn = `M${x - 7} ${y - 12}H${x + 7}L${x + 13} ${y - 1}Q${x} ${y + 2.5} ${x - 13} ${y - 1}Z`
+  sc.el('path', { class: 'tk-gauge', d: horn }, group)
+  sc.el('ellipse', { class: 'tk-mouth', cx: x, cy: y - 1, rx: 12, ry: 2.4 }, group)
+  sc.tick(s => {
+    const visibility = held(s) ? 'hidden' : ''
+    glint.style.visibility = visibility
+    light.style.visibility = visibility
+  })
   return light
-}
-
-/**
- * One length's dimension: its shaft, its heads and ticks, and its letter, set
- * between `y0` and `y1` with the letter at `at`.
- */
-function dimension(sc: Scene, length: Length, beat: number, parent: Element): (y0: number, y1: number) => void {
-  const x = G.dim[length]
-  const group = sc.g({}, parent)
-  const pole = sc.at(beat, sc.el('path', { class: `tk-dim tk-stroke-${length}` }, group), 'draw')
-  const ends = sc.at(beat, sc.g({}, group), 'fade')
-  const tip = sc.el('path', { class: `tk-fill-${length}` }, ends)
-  const tick = sc.el('path', { class: `tk-dim tk-dim-tick tk-stroke-${length}` }, ends)
-  const mark = sc.at(beat, sc.g({}, group), 'grow')
-  const name = letter(
-    sc,
-    length === 'z' ? x + 28 : x - 24,
-    18,
-    length,
-    `tk-halo tk-dim-letter ${length === 'z' ? '' : 'tk-end'}`,
-    mark
-  )
-  return (y0, y1) => {
-    pole.setAttribute('d', shaft(x, y0, y1))
-    tip.setAttribute('d', heads(x, y0, y1))
-    tick.setAttribute('d', ticks(x, y0, y1))
-    name.setAttribute('y', ((y0 + y1) / 2 + 18).toFixed(1))
-  }
-}
-
-/**
- * The three dimensions, the gauge's and the satellite's inside `stack`, which
- * slides across on the third beat, and the survey's set once.
- */
-export function dimensions(sc: Scene) {
-  const dims = sc.g()
-  const stack = sc.g({}, dims)
-  const dimD = dimension(sc, 'd', 0, stack)
-  const dimH = dimension(sc, 'h', 2, dims)
-  dimension(sc, 'z', 1, dims)(G.datum, G.sensor.y)
-  return { dimD, dimH, stack }
-}
-
-/**
- * The radar's cone, its three pings, and the ripples they make on the water,
- * with the line out to the survey's column.
- */
-export function radar(sc: Scene) {
-  sc.at(
-    0,
-    sc.el('path', {
-      class: 'tk-line tk-line-thin tk-line-ext',
-      d: `M${G.sensor.x + 18} ${G.sensor.y}H${G.dim.z + 14}`
-    }),
-    'draw'
-  )
-  const cone = sc.at(0, sc.el('path', { class: 'tk-cone' }), 'fade')
-  const pings = [0, 1, 2].map(() => sc.at(0, sc.el('path', { class: 'tk-ping' }), 'fade'))
-  const ripples = [0, 1, 2].map(() => sc.at(0, sc.el('ellipse', { class: 'tk-ripple' }), 'fade'))
-  return { cone, pings, ripples }
-}
-
-/**
- * The cone's half width at `q` of the way down.
- */
-const half = (q: number): number => 6 + 16 * q
-
-/**
- * One ping `q` of the way down the radar's cone, and the ripple it makes.
- */
-function pulse(parts: { ping: SVGElement; ripple: SVGElement }, q: number, top: number, bottom: number): void {
-  const { ping, ripple } = parts
-  const w = half(q) - 2
-  const y = top + q * (bottom - 5 - top)
-  ping.setAttribute(
-    'd',
-    `M${(G.sensor.x - w).toFixed(1)} ${y.toFixed(1)}Q${G.sensor.x} ${(y + 4 + 6 * q).toFixed(1)} ${(G.sensor.x + w).toFixed(1)} ${y.toFixed(1)}`
-  )
-  ping.style.strokeOpacity = (clamp(q / 0.12) * (1 - q) ** 0.6).toFixed(3)
-  const rx = 8 + 26 * q
-  ripple.setAttribute('cx', String(G.sensor.x))
-  ripple.setAttribute('cy', bottom.toFixed(1))
-  ripple.setAttribute('rx', rx.toFixed(1))
-  ripple.setAttribute('ry', (rx * 0.2).toFixed(1))
-  ripple.style.strokeOpacity = (0.7 * (1 - q) ** 1.5).toFixed(3)
-}
-
-/**
- * The moving parts of the cutaway the tide acts on.
- */
-export interface Tide {
-  cone: SVGElement
-  dimD: (y0: number, y1: number) => void
-  dimH: (y0: number, y1: number) => void
-  light: SVGElement
-  pings: SVGElement[]
-  ripples: SVGElement[]
-  surf: SVGElement
-  water: SVGElement
-}
-
-/**
- * The water, its dimensions, and the radar's pings at `sec` seconds into the
- * slide: the level rising and falling a tenth of the gauge's reach.
- */
-export function flowTide(tide: Tide, sec: number): void {
-  const phase = sec * 1.3
-  const level = G.surf + (G.surf - G.sensor.y) * 0.1 * Math.sin(sec * 0.42)
-  tide.water.setAttribute('d', `${crest(-20, 1620, level, phase)}L1620 ${G.bed}L-20 ${G.bed}Z`)
-  tide.surf.setAttribute('d', crest(-20, 1620, level, phase))
-  tide.dimD(G.sensor.y, surface(G.dim.d, level, phase))
-  tide.dimH(G.datum, surface(G.dim.h, level, phase))
-  const bottom = surface(G.sensor.x, level, phase)
-  const top = G.sensor.y + 6
-  tide.cone.setAttribute(
-    'd',
-    `M${G.sensor.x - half(0)} ${top}L${G.sensor.x - half(1)} ${(bottom - 5).toFixed(1)}M${G.sensor.x + half(0)} ${top}L${G.sensor.x + half(1)} ${(bottom - 5).toFixed(1)}`
-  )
-  tide.pings.forEach((ping, index) =>
-    pulse({ ping, ripple: tide.ripples[index]! }, (sec / 1.6 + index / 3) % 1, top, bottom)
-  )
-  tide.light.style.opacity = (0.45 + 0.55 * clamp(1 - (((sec / 1.6) % (1 / 3)) * 3) / 0.4)).toFixed(3)
 }

@@ -8,45 +8,54 @@
 import type { Slide } from '../../beats/scene.ts'
 import { heading } from '../../stage/type.ts'
 import { column } from './data-column.ts'
-import { globe } from './data-globe.ts'
-import { map } from './data-map.ts'
+import { FALL } from './data-fall.ts'
+import { MAINE, globe } from './data-globe.ts'
+import { PANEL, map, readyVeil } from './data-map.ts'
 import { RECORDING, SAID } from './data-said.ts'
+import { tiltAt, tipped } from './data-tilt.ts'
+import { glide } from './eased.ts'
 import { EASE, clock, run } from './timeline.ts'
 
 /**
- * When the globe starts to fall, how long it takes, and when the passes begin
- * and end landing on the map.
+ * The second the mesh closes and the globe starts to fall, and when the passes
+ * begin and end landing on the map.
  */
-const FALL = { from: SAID.swaths - 0.3, length: 1.3 } as const
-const LANDED = { from: FALL.from + FALL.length + 0.15, to: SAID.kennebec - 1 } as const
+const CLOSED = SAID.swaths - 0.3
+const LANDED = { from: SAID.swaths + 1.15, to: SAID.kennebec - 2.825 } as const
 
 /**
  * Slide 6 in its four beats: the mesh and the fall, the gap, the record's
  * counts, and the sources.
  */
 export const DATA: Slide = {
+  ahead: readyVeil,
   beats: ['The mesh', 'The gap', 'The record', 'The sources'],
   cls: 'tk-data',
   name: 'Where SWOT sees Maine',
 
-  draw(sc) {
+  *draw(sc) {
     const read = clock(RECORDING)
-    const lower = map(sc, LANDED.from, LANDED.to)
-    const ball = globe(sc, sc.svg)
-    const [mx, my] = lower.ch.P({ latitude: 44.4, longitude: -68.9 })
+    const lower = yield* map(sc, LANDED.from, LANDED.to)
+    yield
+    const sky = sc.g()
+    const ball = globe(sc, lower.ch, sky)
+    yield
+    const about = lower.ch.P(MAINE)
+    // The map and the falling globe fade at the panel's edges under one drawing over both.
+    sc.svg.append(lower.edges)
     heading(sc, 'DATA', 'Where SWOT sees Maine')
     const words = column(sc, lower.marks, sc.svg)
     sc.tick(s => {
       const now = read(s)
-      const day = 21 * Math.min(1, Math.max(0, (now - SAID.swot) / (FALL.from - SAID.swot)))
-      const share = run(now, FALL.from, FALL.length, EASE.inOut)
-      ball.paint(day)
-      ball.fall(share, mx, my)
-      ball.ring.setAttribute('opacity', String(run(now, FALL.from - 0.5, 0.5)))
-      ball.group.setAttribute('opacity', String(1 - run(now, FALL.from + FALL.length * 0.4, FALL.length * 0.6)))
-      lower.group.setAttribute('opacity', String(run(now, FALL.from + FALL.length * 0.4, FALL.length * 0.6)))
+      const day = 21 * run(now, SAID.swot, CLOSED - SAID.swot, EASE.line)
+      const p = run(now, CLOSED, FALL, EASE.line)
+      const angle = tiltAt(now, LANDED.to)
+      const shown = run(now, CLOSED - 0.5, 0.5, glide)
+      const opacity = ball.paint(day, point => tipped(point, about, angle), p, PANEL, shown, about)
+      lower.under(opacity, p < 1)
       lower.paint(now)
       words(now, day)
     })
+    yield
   }
 }

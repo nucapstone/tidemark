@@ -1,10 +1,53 @@
 /* Slide 10 of the 2.0 talk, the big misses are the gauges: the water's pen line, Toronto's stroke
-   along the sea, the brook, and the harbor. */
+   along the sea, the brook, and the harbor, the gauges' marks as apricot rings filled in the page's
+   ground, and the figures in the display face's old-style numerals. */
+
+/* The bound's sign in Georgia, whose stroke is lighter than the display face's. */
+@font-face {
+  font-family   : 'Casebook Bound';
+  src           : local('Georgia');
+  unicode-range : U+2264;
+}
 
 @utility tk-casebook {
+  --cb-apricot : light-dark(var(--tm-apricot-ink), var(--tm-apricot));
+  --cb-toronto : light-dark(var(--tm-toronto), var(--tm-toronto-mid));
+
+  & :is(.tk-fig, .tk-fig-s) {
+    font-family          : 'Casebook Bound', var(--tm-font-display);
+    font-variant-numeric : tabular-nums;
+  }
+
+  & text.tk-title { letter-spacing: -0.01em; }
+
+  /* The rim around a word is wide and lets what lies under it, such as the sea, tint it. */
+  & .tk-halo {
+    stroke-opacity : 0.6;
+    stroke-width   : 10px;
+  }
+
+  & .tk-gauge-target {
+    fill         : var(--tm-page);
+    stroke       : var(--cb-apricot);
+    stroke-width : 2.4;
+  }
+
+  /* The locator's coast: the land in the page's ground inside a quiet shore, on a sea Toronto tints.
+     The recorded page paints the shore from a layer this sheet cannot outrank, so the shore takes
+     its ink, opacity, and weight through the variables that paint reads. */
+  & .plate {
+    --tk-sea          : color-mix(in srgb, var(--cb-toronto) 16%, transparent);
+    --tm-opacity-80   : 1;
+    --tm-stroke-0\.75 : 1px;
+    --tm-stroke-1\.15 : 1px;
+    --tr-sand         : color-mix(in srgb, var(--tm-ink) 30%, transparent);
+
+    & .tr-land-wash { display: none; }
+  }
+
   & .tk-cb-pen {
     fill            : none;
-    stroke          : var(--tm-toronto);
+    stroke          : var(--tm-toronto-shown);
     stroke-linecap  : round;
     stroke-linejoin : round;
   }

@@ -6,6 +6,23 @@
 @import './page.css';
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 
+/* VitePress resets every element's box and borders from a layer above this sheet's, which only an
+   important declaration outranks. */
+.tk-frame * {
+  box-sizing   : content-box !important;
+  border-style : none !important;
+}
+
+/* Slide 5's handwriting, in the face only this sheet declares. */
+.tk-feedback .tk-hand {
+  font-family : Kalam, var(--vp-font-family-base);
+  font-size   : 30px;
+  font-style  : normal;
+  font-weight : 400;
+}
+
+.tk-feedback .tk-hand-note { font-size : 28px; }
+
 @source '../../../2.0';
 @source '../../../beats';
 @source '../../../corner';

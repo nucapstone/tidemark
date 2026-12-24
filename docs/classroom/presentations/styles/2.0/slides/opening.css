@@ -1,6 +1,9 @@
 /* Slide 1 of the 2.0 talk, the opening: a nautical chart under a banner, in the chart's double neatline. */
 
 @utility tk-chart-opening {
+  /* The chart's blue, which the dark page lifts a step. */
+  --tk-op-blue : light-dark(var(--tm-toronto), var(--tm-toronto-mid));
+
   & .tk-neat {
     fill            : none;
     stroke          : var(--tm-ink);
@@ -73,6 +76,12 @@
     font-style : italic;
   }
 
+  & .tk-quote-mark {
+    fill        : var(--tk-op-blue);
+    font-family : var(--tm-font-display);
+    font-size   : 160px;
+  }
+
   & .tk-partner-label {
     fill      : var(--tm-deep);
     font-size : 24px;
@@ -85,5 +94,74 @@
 
   & .tk-partner-lab { font-style: italic; }
 
-  & .tk-gauge-mark.on { fill: var(--tm-toronto); }
+  & .tk-op-shallow {
+    fill            : none;
+    stroke          : var(--tk-op-blue);
+    stroke-linecap  : round;
+    stroke-linejoin : round;
+  }
+
+  & .tk-op-land {
+    fill            : light-dark(color-mix(in oklab, var(--tm-toronto-pale) 22%, var(--tm-ground-lift)), color-mix(in oklab, var(--tm-toronto) 16%, var(--tm-dark-lift)));
+    stroke          : light-dark(var(--tm-cashmere-ink), var(--tm-cashmere));
+    stroke-linejoin : round;
+    stroke-width    : 1.1;
+  }
+
+  & .tk-op-curtain { stop-color: var(--tm-page); }
+
+  & .tk-mask-in { stop-color: white; }
+
+  & .tk-mask-out { stop-color: black; }
+
+  & .tk-op-graticule {
+    fill         : none;
+    stroke       : color-mix(in srgb, var(--tk-op-blue) 18%, transparent);
+    stroke-width : 1;
+  }
+
+  & .tk-op-degree {
+    font-size   : 24px;
+    font-weight : 400;
+  }
+
+  & .tk-op-ping {
+    fill         : none;
+    stroke       : var(--tk-op-blue);
+    stroke-width : 3;
+  }
+
+  & .tk-op-track {
+    fill             : none;
+    stroke           : var(--tm-deep);
+    stroke-dasharray : 4 10;
+    stroke-width     : 2;
+  }
+
+  & .tk-op-swath { fill: color-mix(in srgb, var(--tk-op-blue) 22%, transparent); }
+
+  & .tk-op-swot {
+    fill      : var(--tm-deep);
+    font-size : 24px;
+  }
+
+  & .gauge circle { stroke-width: 2.4; }
+
+  & .tk-op-sheen { stop-color: var(--tm-ground-lift); }
+
+  & .tk-op-ripple {
+    fill         : var(--tm-ground-lift);
+    fill-opacity : 0.1;
+    stroke       : var(--tm-ground-lift);
+  }
+
+  & .tk-op-halo {
+    fill         : none;
+    stroke       : var(--tm-toronto-pale);
+    stroke-width : 2.5;
+  }
+
+  & .tk-op-swot-word { fill: var(--tm-deep); }
+
+  & .tk-op-survey-word { fill: var(--tm-cashmere-text); }
 }

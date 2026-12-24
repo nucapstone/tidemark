@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 
 import type { Loads, Weighed } from '../lib/config/weighing.ts'
-import { TALK_SHEET } from '../lib/shared/talk/tracks.ts'
+import { TALK_SHEET } from '../lib/shared/talk/recording/tracks.ts'
 
 /**
  * The most each visual's data may weigh in the chunk holding it, gzipped.
@@ -67,7 +67,7 @@ export default [
   ...Object.entries(LOADS.pages).map(([page, files]) => {
     const talk = WEIGHED['talk']!.files.includes(page)
     return {
-      limit: above(talk ? 389 : 373.25),
+      limit: above(talk ? 324.62 : 373.25),
       name: `The first load of ${page}`,
       path: built(talk ? [...files, TALK_SHEET] : files)
     }

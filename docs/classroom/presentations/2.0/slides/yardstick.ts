@@ -7,24 +7,13 @@
  */
 import type { Slide } from '../../beats/scene.ts'
 import { heading } from '../../stage/type.ts'
-import { fx, rise } from './motion.ts'
-import { EASE, clock, run } from './timeline.ts'
+import { put } from './motion.ts'
+import { clock } from './timeline.ts'
 import { bridge } from './yardstick-bridge.ts'
-import { chart } from './yardstick-chart.ts'
+import { chart, claims, viewAt } from './yardstick-chart.ts'
 import { coast } from './yardstick-coast.ts'
-import { OFFSET, type View } from './yardstick-data.ts'
 import { clipOf, dots } from './yardstick-dots.ts'
 import { RECORDING, SAID } from './yardstick-said.ts'
-
-/**
- * The claim under the chart each beat makes, with the second it comes in and
- * the second it leaves.
- */
-const CLAIMS = [
-  [`SWOT reads ${OFFSET.toFixed(1)} cm above the gauge at the median.`, SAID.medianClaim, SAID.within - 0.3],
-  ['All five within 5 cm, each from over a hundred passes.', SAID.within + 0.9, SAID.those - 0.3],
-  [`Those ${OFFSET.toFixed(1)} cm come off every other gauge’s reading.`, SAID.every, Infinity]
-] as const
 
 /**
  * Slide 8 in its four beats: the anchors, the median, the band, and the
@@ -46,25 +35,19 @@ export const YARDSTICK: Slide = {
     const layers = { over: sc.g({}, world), under }
     const axis = chart(sc, sc.svg, layers)
     const swarm = dots(sc, layers.under, shore.origins)
+    // The chart's zero is drawn on the stage after the world, and the median line has to cross over it.
+    sc.svg.append(world)
     const clip = clipOf(sc)
-    const lines = CLAIMS.map(([words]) => sc.text(80, 838, words, 'tk-lede tk-is-ink', { opacity: 0 }))
+    const claimed = claims(sc)
     sc.tick(s => {
       const now = read(s)
-      const view: View = {
-        part: run(now, SAID.within - 0.5, 1.3, EASE.spring),
-        sh: OFFSET * run(now, SAID.those, 1.4, EASE.spring),
-        z: run(now, SAID.each + 0.45, 1.6, EASE.line)
-      }
+      const view = viewAt(s.beat, s.now, now)
       shore.paint(now)
       first.paint(now)
       axis.paint(now, view)
       swarm.paint(now, view)
-      world.setAttribute('clip-path', now >= SAID.each + 0.45 ? clip : 'none')
-      lines.forEach((line, k) => {
-        const [, from, until] = CLAIMS[k]!
-        rise(line, run(now, from, 0.7, EASE.spring))
-        line.setAttribute('opacity', fx(Math.min(1, run(now, from, 0.35) * 2) * (1 - run(now, until, 0.35))))
-      })
+      put(world, 'clip-path', now >= SAID.each + 0.45 ? clip : 'none')
+      claimed(now)
     })
   }
 }

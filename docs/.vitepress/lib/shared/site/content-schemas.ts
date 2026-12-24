@@ -20,7 +20,8 @@ export interface Entry {
 
 /**
  * Which drawing sits inside a page, at the end of the section headed `after`,
- * right beneath its heading where it `opens` the section, or around that
+ * or of the page's title section where no `after` names one, right beneath
+ * that heading where it `opens` the section, or around that
  * section's own words where it `wraps` them, so the drawing lays those words
  * out beside itself. Where the section also embeds the committed
  * drawing the widget opens on, `rests` names it, and the renderer sets the
@@ -29,8 +30,8 @@ export interface Entry {
  * plate does.
  */
 interface Headed {
-  after: string
   draw: Opening
+  after?: string
   defers?: never
   of?: string
   opens?: boolean

@@ -27,12 +27,24 @@
 }
 
 .Layout:has(.tm-talk) .vp-doc h1 + p {
-  max-width     : min(100%, var(--tm-space-1280));
-  margin-top    : var(--tm-space-2);
-  margin-bottom : var(--tm-space-8);
-  font-size     : var(--tm-text-14\.5);
-  line-height   : var(--tm-leading-1\.45);
-  color         : var(--tm-quiet);
+  margin-top     : var(--tm-space-8);
+  margin-bottom  : var(--tm-space-24);
+  font-family    : var(--vp-font-family-mono);
+  font-size      : var(--tm-text-11\.2);
+  line-height    : var(--tm-leading-1\.45);
+  letter-spacing : var(--tm-tracking-0\.1);
+  text-transform : uppercase;
+  color          : var(--tm-quiet);
+}
+
+.Layout:has(.tm-talk) .vp-doc h1 + p code {
+  font                 : inherit;
+  font-weight          : var(--tm-weight-600);
+  font-variant-numeric : lining-nums tabular-nums;
+  background           : transparent;
+  border               : 0;
+  padding              : 0;
+  color                : var(--tm-ink);
 }
 
 .Layout:has(.tm-talk) .vp-doc table code {
@@ -129,18 +141,54 @@
 }
 
 .tm-talk-instrument {
+  position              : relative;
   display               : grid;
   grid-template-columns : minmax(0, 1fr);
-  background            : transparent;
-  position              : relative;
+  grid-template-areas   : 'slide' 'row' 'words';
+  column-gap            : var(--tm-space-24);
+  row-gap               : var(--tm-space-10);
 }
 
-.tm-talk-instrument::before {
-  content    : '';
-  position   : absolute;
-  width      : var(--tm-space-176);
-  height     : var(--tm-space-1);
-  background : color-mix(in srgb, var(--tm-talk-hue-text) var(--tm-share-55), transparent);
+.tm-talk-slide {
+  grid-area : slide;
+  min-width : 0;
+}
+
+/* A dotted leader runs from each fact card to its row on the slide, solid while the card is pointed at. */
+.tm-talk-leaders {
+  position       : absolute;
+  inset          : 0;
+  z-index        : 1;
+  width          : 100%;
+  height         : 100%;
+  overflow       : visible;
+  fill           : none;
+  pointer-events : none;
+}
+
+.tm-talk-leader path {
+  stroke           : color-mix(in srgb, var(--tm-fk) var(--tm-share-70), var(--tm-rule));
+  stroke-width     : var(--tm-stroke-1\.5);
+  stroke-dasharray : 1.5 2.5;
+}
+
+.tm-talk-leader circle {
+  fill : var(--tm-fk);
+}
+
+.tm-talk-instrument:has(.tm-talk-card:nth-child(1):is(:hover, :focus-within), .tm-talk-card:nth-child(1) .tm-talk-fact-on) .tm-talk-leader:nth-child(1) path,
+.tm-talk-instrument:has(.tm-talk-card:nth-child(2):is(:hover, :focus-within), .tm-talk-card:nth-child(2) .tm-talk-fact-on) .tm-talk-leader:nth-child(2) path {
+  stroke           : var(--tm-fk);
+  stroke-dasharray : none;
+}
+
+.tm-talk-instrument:has(.tm-talk-zoomed) .tm-talk-leaders {
+  display : none;
+}
+
+.tm-talk-words {
+  grid-area : words;
+  min-width : 0;
 }
 
 .vp-doc .tm-talk p,
@@ -204,7 +252,6 @@
   flex    : none;
 }
 
-.tm-talk-counter,
 .tm-talk-mono {
   font-family          : var(--vp-font-family-mono);
   font-size            : var(--tm-text-10\.5);
@@ -355,32 +402,34 @@
   font-size     : var(--tm-text-11);
 }
 
-.tm-talk-staff {
-  display      : grid;
-  gap          : var(--tm-space-6);
-  padding      : var(--tm-space-8) 0;
-  border-block : var(--tm-space-1) solid var(--tm-rule);
+/* Each side of the timeline keeps room for half the playhead's portrait. */
+.tm-talk-tracks {
+  --tm-row              : var(--tm-space-24);
+  --tm-side             : var(--tm-space-14);
+  display               : grid;
+  grid-template-columns : auto minmax(0, 1fr);
+  align-items           : start;
+  column-gap            : var(--tm-side);
+  padding-inline-end    : var(--tm-side);
+  min-width             : 0;
 }
 
-.tm-talk-rail,
-.tm-talk-tape .tm-talk-sl {
-  display : none;
-}
-
-.tm-talk-heads,
 .tm-talk-faces {
-  display         : flex;
-  align-items     : center;
-  justify-content : space-between;
-  gap             : var(--tm-space-8);
+  display            : grid;
+  grid-template-rows : repeat(3, var(--tm-row));
+  place-items        : center;
 }
 
 .tm-talk .tm-talk-face {
   display       : grid;
   place-items   : center;
+  width         : var(--tm-space-24);
+  height        : var(--tm-space-24);
+  padding       : 0;
+  border        : 0;
   border-radius : var(--tm-radius-pill);
-  width         : var(--tm-space-26);
-  height        : var(--tm-space-26);
+  background    : transparent;
+  cursor        : pointer;
 }
 
 .tm-talk-face[aria-pressed='true'] .tm-talk-sp-img,
@@ -388,106 +437,67 @@
   box-shadow : 0 0 0 var(--tm-space-3) color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-26), transparent);
 }
 
-.tm-talk-scale {
-  display               : grid;
-  grid-template-columns : minmax(0, 1fr);
-  margin-inline         : var(--tm-space-12);
-  gap                   : var(--tm-space-4);
-}
-
-.tm-talk-graduations,
-.tm-talk-index {
-  position : relative;
-  height   : var(--tm-space-24);
-}
-
-.tm-talk-mark,
-.tm-talk .tm-talk-index-step {
-  position             : absolute;
-  display              : flex;
-  justify-content      : center;
-  align-items          : center;
-  width                : var(--tm-space-24);
-  height               : var(--tm-space-24);
-  top                  : 0;
-  left                 : calc(var(--tm-a) * 100%);
-  transform            : translateX(-50%);
-  color                : var(--tm-quiet);
-  font-family          : var(--vp-font-family-mono);
-  font-size            : var(--tm-text-10);
-  font-weight          : var(--tm-weight-600);
-  letter-spacing       : var(--tm-tracking-0\.06);
-  line-height          : var(--tm-leading-1);
-  font-variant-numeric : tabular-nums;
-}
-
-.tm-talk .tm-talk-index-step:is(:hover, [aria-pressed='true']) {
-  color       : var(--tm-talk-hue-text);
-  font-weight : var(--tm-weight-700);
-}
-
-.tm-talk-tfield,
-.tm-talk-vfield {
+.tm-talk-tfield {
   position       : relative;
   container-type : size;
   width          : 100%;
+  height         : calc(3 * var(--tm-row));
+  cursor         : ew-resize;
   touch-action   : none;
   user-select    : none;
 }
 
-.tm-talk-tfield {
-  height     : calc(3 * var(--tm-space-24));
-  margin-top : var(--tm-space-24);
-  cursor     : ew-resize;
-}
-
-.tm-talk-vfield {
-  height : 100%;
-  cursor : ns-resize;
-}
-
-.tm-talk-passes {
-  position       : absolute;
-  inset          : 0;
+.tm-talk-lines {
+  display        : block;
   width          : 100%;
   height         : 100%;
+  overflow       : visible;
   fill           : none;
   pointer-events : none;
 }
 
-.tm-talk-swaths {
-  stroke       : color-mix(in srgb, var(--tm-apricot-shown) var(--tm-share-22), transparent);
-  stroke-width : 0.75;
+.tm-talk-lines :is(line, path) {
+  vector-effect : non-scaling-stroke;
 }
 
-.tm-talk-meridian {
-  stroke : color-mix(in srgb, var(--tm-talk-hue-text) var(--tm-share-16), var(--tm-rule));
+.tm-talk-ahead {
+  stroke       : color-mix(in srgb, var(--tm-talk-hue-text) var(--tm-share-45), var(--tm-page));
+  stroke-width : 1.5;
 }
 
-.tm-talk-meridian-on {
-  stroke : color-mix(in srgb, var(--tm-talk-hue-text) var(--tm-share-42), var(--tm-rule));
+.tm-talk-voiced {
+  stroke         : var(--tm-talk-hue-text);
+  stroke-width   : 1.6;
+  stroke-linecap : round;
+}
+
+.tm-talk-ttick {
+  stroke       : color-mix(in srgb, var(--tm-talk-hue-text) var(--tm-share-70), var(--tm-page));
+  stroke-width : 1.25;
 }
 
 .tm-talk-handoff {
-  stroke           : color-mix(in srgb, var(--tm-ink) var(--tm-share-30), var(--tm-rule));
-  stroke-dasharray : 2 2;
+  stroke           : color-mix(in srgb, var(--tm-ink) var(--tm-share-55), var(--tm-page));
+  stroke-width     : 1.5;
+  stroke-dasharray : 2 3;
 }
 
-.tm-talk-tblock {
-  --tm-axis : 100cqw;
-}
-
-.tm-talk-vblock {
-  --tm-axis : 100cqh;
-}
-
-.tm-talk .tm-talk-tblock,
-.tm-talk .tm-talk-vblock {
-  --tm-start       : calc(var(--tm-a) * var(--tm-axis));
-  --tm-duration    : calc(var(--tm-d) * var(--tm-axis));
+/* A slide's clear button covers its stretch of its speaker's track. */
+.tm-talk .tm-talk-tblock {
+  --tm-start       : calc(var(--tm-a) * 100cqw);
+  --tm-duration    : calc(var(--tm-d) * 100cqw);
   --tm-block-size  : max(var(--tm-space-24), var(--tm-duration) - var(--tm-space-2));
-  --tm-block-start : min(var(--tm-axis) - var(--tm-block-size), var(--tm-start) + var(--tm-space-1));
-  --tm-block-mid   : calc(var(--tm-block-start) + var(--tm-block-size) / 2);
+  --tm-block-start : min(100cqw - var(--tm-block-size), var(--tm-start) + var(--tm-space-1));
+  position         : absolute;
+  left             : var(--tm-block-start);
+  width            : var(--tm-block-size);
+  top              : calc(var(--tm-lane) * var(--tm-row));
+  height           : var(--tm-row);
+  padding          : 0;
+  border           : 0;
+  border-radius    : var(--tm-radius-6);
+  background       : transparent;
+  cursor           : pointer;
 }
 
 /* Only the pointer target grows back from a shared edge. */
@@ -495,179 +505,83 @@
   --tm-block-start : calc(var(--tm-start) + var(--tm-duration) - var(--tm-space-1) - var(--tm-block-size));
 }
 
-/* Measure from the target's center so changes in border thickness never move the marks. */
-.tm-talk-tmarks,
-.tm-talk-vmarks {
-  --tm-origin    : calc(50% + var(--tm-start) - var(--tm-block-mid));
-  position       : absolute;
-  pointer-events : none;
-}
-
-.tm-talk-tmarks {
-  inset-block : calc(var(--tm-space-6) + var(--tm-space-1));
-  left        : var(--tm-origin);
-  width       : var(--tm-duration);
-}
-
-.tm-talk-vmarks {
-  inset-inline : var(--tm-space-5);
-  top          : var(--tm-origin);
-  height       : var(--tm-duration);
-}
-
-.tm-talk .tm-talk-tblock,
-.tm-talk .tm-talk-vblock {
-  position   : absolute;
-  padding    : 0;
-  border     : 0;
-  background : transparent;
-}
-
-.tm-talk-tblock {
-  left   : var(--tm-block-start);
-  width  : var(--tm-block-size);
-  top    : calc(var(--tm-lane) * var(--tm-space-24));
-  height : var(--tm-space-24);
-}
-
-.tm-talk-vblock {
-  top    : var(--tm-block-start);
-  height : var(--tm-block-size);
-  left   : calc(var(--tm-lane) * 100% / 3);
-  width  : calc(100% / 3);
-}
-
-.tm-talk-tmarks,
-.tm-talk-vmarks {
-  border-radius : var(--tm-radius-pill);
-  background    : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-18), var(--tm-page));
-  box-shadow    : inset 0 0 0 var(--tm-space-1) color-mix(in srgb, var(--tm-talk-hue-text) var(--tm-share-55), var(--tm-rule));
-}
-
-.tm-talk button:is(:hover, [aria-current]) :is(.tm-talk-tmarks, .tm-talk-vmarks) {
-  box-shadow : inset 0 0 0 var(--tm-space-1) var(--tm-talk-hue-text);
-}
-
-.tm-talk-telapsed,
-.tm-talk-velapsed,
-.tm-talk-tspan,
-.tm-talk-vspan {
-  position      : absolute;
-  border-radius : var(--tm-radius-pill);
-  background    : var(--tm-talk-hue-text);
-}
-
-.tm-talk-telapsed,
-.tm-talk-velapsed {
-  background : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-35), transparent);
-}
-
-.tm-talk-telapsed {
-  inset-block : 0;
-  left        : 0;
-  width       : calc(var(--tm-e) * 100%);
-}
-
-.tm-talk-velapsed {
-  inset-inline : 0;
-  top          : 0;
-  height       : calc(var(--tm-e) * 100%);
-}
-
-.tm-talk-tspan {
-  inset-block : 0;
-  left        : calc(var(--tm-s) * 100%);
-  width       : calc(var(--tm-w) * 100%);
-}
-
-.tm-talk-vspan {
-  inset-inline : 0;
-  top          : calc(var(--tm-s) * 100%);
-  height       : calc(var(--tm-w) * 100%);
-}
-
-.tm-talk-ttick,
-.tm-talk-vtick {
-  position   : absolute;
-  background : var(--tm-talk-hue-text);
-}
-
-.tm-talk-ttick {
-  inset-block : var(--tm-space-1);
-  left        : calc(var(--tm-t) * 100%);
-  width       : var(--tm-space-1);
-  transform   : translateX(-50%);
-}
-
-.tm-talk-vtick {
-  inset-inline : var(--tm-space-1);
-  top          : calc(var(--tm-t) * 100%);
-  height       : var(--tm-space-1);
-  transform    : translateY(-50%);
-}
-
-.tm-talk-ttick-on,
-.tm-talk-vtick-on {
-  background : var(--tm-page);
-}
-
-.tm-talk-tnow,
-.tm-talk-vnow {
-  position       : absolute;
-  background     : var(--tm-talk-hue-text);
-  pointer-events : none;
-  z-index        : var(--tm-stack-4);
+.tm-talk .tm-talk-tblock:is(:hover, [aria-current]) {
+  background : color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-12), transparent);
 }
 
 .tm-talk-tnow {
-  inset-block : 0;
-  left        : calc(var(--tm-a) * 100%);
-  width       : var(--tm-space-2);
-  transform   : translateX(-50%);
-  transition  : left var(--tm-time-move) var(--tm-glide);
-}
-
-.tm-talk-vnow {
-  inset-inline : 0;
-  top          : calc(var(--tm-a) * 100%);
-  height       : var(--tm-space-2);
-  transform    : translateY(-50%);
-  transition   : top var(--tm-time-move) var(--tm-glide);
+  position       : absolute;
+  inset-block    : 0;
+  left           : calc(var(--tm-a) * 100%);
+  width          : var(--tm-stroke-1);
+  background     : var(--tm-ink);
+  pointer-events : none;
+  z-index        : var(--tm-stack-4);
+  transition     : left var(--tm-time-move) var(--tm-glide);
 }
 
 .tm-talk .tm-talk-medallion {
   position      : absolute;
+  top           : calc((var(--tm-lane) + 0.5) * var(--tm-row));
+  left          : 50%;
   max-width     : none;
-  width         : var(--tm-space-24);
-  height        : var(--tm-space-24);
+  width         : var(--tm-space-26);
+  height        : var(--tm-space-26);
   margin        : 0;
-  border        : var(--tm-stroke-1\.5) solid var(--tm-talk-hue-text);
+  border        : var(--tm-stroke-2) solid var(--tm-talk-hue-text);
   border-radius : var(--tm-radius-pill);
   background    : var(--tm-page);
   object-fit    : cover;
   transform     : translate(-50%, -50%);
 }
 
-.tm-talk-tnow img {
-  top  : calc(-1 * var(--tm-space-12));
-  left : 50%;
+/* The speaking face is pushed by the voice. */
+.tm-talk .tm-talk-tnow .tm-talk-medallion {
+  box-shadow : 0 0 0 calc(var(--tm-space-2) + var(--tm-level) * var(--tm-space-8)) color-mix(in srgb, var(--tm-talk-hue) var(--tm-share-45), transparent);
 }
 
-.tm-talk-vnow img {
-  left : calc((var(--tm-lane) + 0.5) * 100% / 3);
-  top  : 50%;
-}
-
-.tm-talk-tape-instant .tm-talk-tnow,
-.tm-talk-tape-instant .tm-talk-vnow {
+.tm-talk-tracks-instant .tm-talk-tnow {
   transition : none;
+}
+
+.tm-talk-index {
+  position    : relative;
+  grid-column : 2;
+  height      : var(--tm-space-24);
+}
+
+.tm-talk .tm-talk-index-step {
+  position             : absolute;
+  top                  : 0;
+  left                 : clamp(var(--tm-space-12), var(--tm-a) * 100%, 100% - var(--tm-space-12));
+  transform            : translateX(-50%);
+  display              : flex;
+  justify-content      : center;
+  align-items          : center;
+  width                : var(--tm-space-24);
+  height               : var(--tm-space-24);
+  padding              : 0;
+  border               : 0;
+  background           : transparent;
+  color                : var(--tm-quiet);
+  font-family          : var(--vp-font-family-mono);
+  font-size            : var(--tm-text-10);
+  font-weight          : var(--tm-weight-600);
+  letter-spacing       : var(--tm-tracking-0\.06);
+  line-height          : var(--tm-leading-1);
+  font-variant-numeric : tabular-nums;
+  cursor               : pointer;
+}
+
+.tm-talk .tm-talk-index-step:is(:hover, [aria-pressed='true']) {
+  color       : var(--tm-talk-hue-text);
+  font-weight : var(--tm-weight-700);
 }
 
 .tm-talk-tghost {
   position       : absolute;
   left           : calc(var(--tm-a) * 100%);
-  top            : calc(-1 * var(--tm-space-2));
-  bottom         : calc(-1 * var(--tm-space-2));
+  inset-block    : calc(-1 * var(--tm-space-2));
   width          : var(--tm-stroke-1);
   background     : color-mix(in srgb, var(--tm-ink) var(--tm-share-55), transparent);
   pointer-events : none;
@@ -680,7 +594,7 @@
   left          : 0;
   transform     : translateX(calc(-100% * var(--tm-a)));
   display       : inline-flex;
-  align-items   : baseline;
+  align-items   : center;
   gap           : var(--tm-space-6);
   padding       : var(--tm-space-4) var(--tm-space-8);
   border        : var(--tm-stroke-1) solid var(--tm-rule);
@@ -707,119 +621,19 @@
   font-weight : var(--tm-weight-600);
 }
 
-.tm-talk-vghost {
-  position       : absolute;
-  top            : calc(var(--tm-a) * 100%);
-  left           : calc(-1 * var(--tm-space-2));
-  right          : calc(-1 * var(--tm-space-2));
-  height         : var(--tm-stroke-1);
-  background     : color-mix(in srgb, var(--tm-ink) var(--tm-share-55), transparent);
-  pointer-events : none;
-  z-index        : var(--tm-stack-5);
-}
-
-.tm-talk-vtip {
-  position      : absolute;
-  left          : calc(100% + var(--tm-space-10));
-  top           : 50%;
-  transform     : translateY(-50%);
-  display       : inline-flex;
-  align-items   : baseline;
-  gap           : var(--tm-space-6);
-  padding       : var(--tm-space-4) var(--tm-space-8);
-  border        : var(--tm-stroke-1) solid var(--tm-rule);
-  border-radius : var(--tm-radius-6);
-  background    : var(--tm-raised);
-  color         : var(--tm-ink);
-  box-shadow    : var(--tm-rise);
-  white-space   : nowrap;
-}
-
-@media (width >= 80rem) {
-  .tm-talk-instrument {
-    grid-template-columns : calc(var(--tm-space-176) + var(--tm-space-10)) minmax(0, 1fr);
-    border-block          : var(--tm-space-1) solid var(--tm-rule);
-  }
-
-  .tm-talk-tape {
-    display : none;
-  }
-
-  .tm-talk-rail {
-    display            : grid;
-    align-self         : start;
-    grid-template-rows : auto calc(var(--tm-space-480) + var(--tm-space-40));
-    padding            : var(--tm-space-12) var(--tm-space-10) var(--tm-space-16);
-    gap                : var(--tm-space-16);
-    border-block       : 0;
-    border-inline-end  : var(--tm-space-1) solid var(--tm-rule);
-  }
-
-  .tm-talk-heads,
-  .tm-talk-scale {
-    display               : grid;
-    grid-template-columns : var(--tm-space-40) minmax(0, 1fr) var(--tm-space-24);
-    gap                   : var(--tm-space-6);
-    margin                : 0;
-    text-align            : center;
-  }
-
-  .tm-talk-faces {
-    display               : grid;
-    grid-template-columns : repeat(3, minmax(0, 1fr));
-    justify-items         : center;
-    gap                   : 0;
-  }
-
-  .tm-talk-graduations,
-  .tm-talk-index {
-    height : 100%;
-  }
-
-  .tm-talk-mark,
-  .tm-talk .tm-talk-index-step {
-    top       : calc(var(--tm-a) * 100%);
-    left      : 0;
-    transform : translateY(-50%);
-  }
-
-  .tm-talk-mark {
-    width           : 100%;
-    justify-content : flex-end;
-    gap             : var(--tm-space-4);
-  }
-
-  .tm-talk-mark::after {
-    content    : '';
-    width      : var(--tm-space-5);
-    height     : var(--tm-space-1);
-    background : var(--tm-rule);
-  }
-}
-
-.tm-talk-deck {
-  min-width : 0;
-}
-
-.tm-talk-stage-head {
-  display         : flex;
-  align-items     : center;
-  justify-content : space-between;
-  gap             : var(--tm-space-6);
-  padding         : var(--tm-space-10) 0 var(--tm-space-4);
-}
-
-.tm-talk-stage-head .tm-talk-mono {
-  display     : flex;
-  align-items : center;
-  min-height  : var(--tm-space-26);
-}
-
 .tm-talk-linked {
+  display         : flex;
+  justify-content : flex-end;
+  align-items     : center;
+  gap             : var(--tm-space-6);
+  height          : var(--tm-space-26);
+}
+
+.tm-talk-linked-tag {
   display        : flex;
   align-items    : center;
   gap            : var(--tm-space-6);
-  margin-left    : auto;
+  height         : var(--tm-space-26);
   padding-inline : var(--tm-space-8);
   border         : var(--tm-stroke-1) solid color-mix(in srgb, var(--tm-fk) var(--tm-share-45), var(--tm-rule));
   border-radius  : var(--tm-radius-pill);
@@ -832,21 +646,6 @@
   color          : var(--tm-fk);
 }
 
-.tm-talk-linked button {
-  min-height : var(--tm-space-24);
-}
-
-@media (width < 48rem) {
-  .tm-talk-stage-head:has(.tm-talk-linked) .tm-talk-counter {
-    display : none;
-  }
-
-  .tm-talk-linked {
-    margin-left : 0;
-  }
-}
-
-.tm-talk-stage-head .tm-talk-mono,
 .tm-talk-speaker {
   color       : var(--tm-talk-hue-text);
   font-weight : var(--tm-weight-700);
@@ -866,18 +665,9 @@
 }
 
 @media (width < 48rem) {
-  .tm-talk-stage {
-    position : relative;
-  }
-
-  .tm-talk-zoom {
-    position : absolute;
-    top      : calc(100% + var(--tm-space-6));
-    right    : 0;
-  }
-
-  .tm-talk-voice-head {
-    padding-inline-end : var(--tm-space-96);
+  .tm-talk .tm-talk-zoom {
+    justify-self : end;
+    margin-top   : var(--tm-space-6);
   }
 
   .tm-talk-zoomed .tm-talk-frame {
@@ -918,7 +708,7 @@
   font-family : var(--vp-font-family-base);
   font-size   : var(--tm-text-15\.68);
   line-height : var(--tm-leading-1\.55);
-  color       : var(--tm-ink);
+  color       : var(--tm-quiet);
 }
 
 .tm-talk-line {
@@ -985,7 +775,7 @@
 .tm-talk-facts {
   display       : grid;
   align-content : start;
-  border-top    : var(--tm-space-1) solid var(--tm-rule);
+  gap           : var(--tm-space-6);
 }
 
 .tm-talk .tm-talk-fact {
@@ -993,7 +783,7 @@
   display       : flex;
   align-items   : center;
   gap           : var(--tm-space-6);
-  padding       : var(--tm-space-6) var(--tm-space-2);
+  padding       : var(--tm-space-6);
   border-bottom : var(--tm-space-1) solid color-mix(in srgb, var(--tm-fk) var(--tm-share-26), var(--tm-rule));
   background    : transparent;
   text-align    : left;
@@ -1052,6 +842,7 @@
   line-height : var(--tm-leading-1\.3);
   color       : var(--tm-ink);
   min-width   : 0;
+  text-wrap   : balance;
 }
 
 @media (48rem <= width < 80rem) {
@@ -1061,76 +852,63 @@
   }
 
   .tm-talk-facts {
-    border-top   : 0;
     padding-left : var(--tm-space-16);
     border-left  : var(--tm-space-1) solid var(--tm-rule);
   }
 }
 
 @media (width >= 80rem) {
-  .tm-talk-deck {
-    padding-inline : var(--tm-space-12);
+  .tm-talk-instrument {
+    grid-template-columns : minmax(0, 69fr) minmax(0, 31fr);
+    grid-template-areas   : 'slide words' 'row row';
+    align-items           : start;
   }
 
-  .vp-doc .tm-talk .tm-talk-stage,
-  .tm-talk-readout {
-    width         : 100%;
-    max-width     : calc(var(--tm-space-736) + var(--tm-space-176) + var(--tm-space-4));
-    margin-inline : auto;
+  /* The words stand exactly as tall as the slide, and a longer caption scrolls in its own box. */
+  .tm-talk-words {
+    position   : relative;
+    align-self : stretch;
   }
 
-  .tm-talk-readout {
-    padding-top : 0;
+  .tm-talk-words .tm-talk-readout {
+    position           : absolute;
+    inset              : 0;
+    grid-template-rows : minmax(0, auto) auto;
+    align-content      : start;
+    padding            : 0;
   }
 
-  .tm-talk-facts {
-    order             : -1;
-    grid-auto-flow    : column;
-    grid-auto-columns : minmax(0, 1fr);
-    justify-items     : center;
-    padding-top       : var(--tm-space-22);
+  .tm-talk-words .tm-talk-voice {
+    display        : flex;
+    flex-direction : column;
+    min-height     : 0;
   }
 
-  .tm-talk-facts:has(:nth-child(3)) {
-    grid-template-columns : minmax(0, 42fr) minmax(0, 28fr) minmax(0, 30fr);
+  /* The side padding keeps a focused word's outline inside the box that scrolls. */
+  .vp-doc .tm-talk-words .tm-talk-caption {
+    min-height          : 0;
+    margin-inline-start : calc(-1 * var(--tm-space-4));
+    padding-inline      : var(--tm-space-4);
+    overflow-y          : auto;
+    overscroll-behavior : contain;
   }
 
-  .tm-talk .tm-talk-fact {
-    margin-inline : var(--tm-space-4);
-    padding       : var(--tm-space-4) var(--tm-space-10);
-    border        : var(--tm-space-1) solid color-mix(in srgb, var(--tm-fk) var(--tm-share-45), var(--tm-rule));
-    border-radius : var(--tm-radius-pill);
+  /* A caption running on below its box fades out over its last line. */
+  .vp-doc .tm-talk-words .tm-talk-caption[data-more] {
+    mask-image : linear-gradient(var(--tm-ink) calc(100% - var(--tm-text-15\.68) * var(--tm-leading-1\.55)), transparent);
   }
+}
 
-  /* Anchor each leader to its oval, even when the value wraps. */
-  .tm-talk-fact::before,
-  .tm-talk-fact::after {
-    content        : '';
-    position       : absolute;
-    bottom         : 100%;
-    left           : 50%;
-    transform      : translateX(-50%);
-    pointer-events : none;
-    color          : color-mix(in srgb, var(--tm-fk) var(--tm-share-70), var(--tm-rule));
-  }
+.tm-talk-words .tm-talk-fval {
+  flex : 1 1 0;
+}
 
-  .tm-talk-fact::before {
-    height      : var(--tm-space-22);
-    border-left : var(--tm-stroke-1\.5) dotted currentColor;
-  }
-
-  .tm-talk-fact::after {
-    width         : var(--tm-space-4);
-    height        : var(--tm-space-4);
-    border-radius : var(--tm-radius-pill);
-    background    : currentColor;
-    box-shadow    : 0 calc(-1 * var(--tm-space-20)) currentColor;
-  }
-
-  .tm-talk-fact-on::before,
-  .tm-talk-fact-on::after {
-    color : var(--tm-fk);
-  }
+/* The key and time stand centered on the card while a long value wraps between them. */
+.tm-talk-words .tm-talk-fact {
+  width          : 100%;
+  padding-inline : var(--tm-space-12);
+  border         : var(--tm-stroke-1) solid color-mix(in srgb, var(--tm-fk) var(--tm-share-45), var(--tm-rule));
+  border-radius  : var(--tm-radius-10);
 }
 
 .tm-talk .tm-talk-fact-on {
@@ -1138,28 +916,111 @@
   background   : color-mix(in srgb, var(--tm-fk) var(--tm-share-8), var(--tm-page));
 }
 
-.tm-talk-bar,
-.tm-talk-bar-transport,
 .tm-talk-foot-beats,
 .tm-talk-bdots,
 .tm-talk-foot-actions,
-.tm-talk-steps {
+.tm-talk-tools {
   display     : flex;
   align-items : center;
+  gap         : var(--tm-space-2);
+}
+
+.tm-talk-foot-actions,
+.tm-talk-tools {
+  gap : var(--tm-space-6);
 }
 
 .tm-talk-bar {
-  flex-wrap       : wrap;
-  justify-content : space-between;
-  border-bottom   : var(--tm-space-1) solid var(--tm-rule);
-  padding-block   : var(--tm-space-10);
-  gap             : var(--tm-space-8);
+  grid-area             : row;
+  display               : grid;
+  grid-template-columns : auto auto minmax(0, 1fr) auto;
+  align-items           : center;
+  column-gap            : var(--tm-space-12);
+  padding-block         : var(--tm-space-5);
+  border-block          : var(--tm-stroke-1) solid var(--tm-rule);
 }
 
-.tm-talk-bar-transport,
-.tm-talk-foot-actions {
-  gap       : var(--tm-space-6);
-  flex-wrap : wrap;
+/* The stepper keeps room for the most beats any slide has. */
+.tm-talk-clock {
+  display       : grid;
+  justify-items : center;
+  gap           : var(--tm-space-6);
+  min-width     : calc(var(--tm-beats) * (var(--tm-space-26) + var(--tm-space-2)) + 2 * var(--tm-space-28) + var(--tm-space-2));
+}
+
+/*
+ * Below 80rem the timeline takes a row of its own, under the play button, the
+ * time, and the tools. The time and the beat count share one line over the
+ * stepper, and the slide numbers' own box is the space under the timeline.
+ */
+@media (width < 80rem) {
+  .tm-talk-bar {
+    grid-template-columns : auto auto minmax(0, 1fr);
+    row-gap               : var(--tm-space-4);
+    padding-block         : var(--tm-space-8) var(--tm-space-0);
+  }
+
+  .tm-talk-clock {
+    grid-template-columns : auto auto;
+    justify-content       : center;
+    gap                   : var(--tm-space-0) var(--tm-space-16);
+  }
+
+  .tm-talk-foot-beats {
+    grid-column : 1 / -1;
+  }
+
+  .tm-talk-foot-actions {
+    justify-self : end;
+  }
+
+  .tm-talk-tracks {
+    grid-column : 1 / -1;
+    grid-row    : 2;
+  }
+}
+
+@media (width < 48rem) {
+  .tm-talk-bar {
+    grid-template-columns : auto minmax(0, 1fr) auto;
+    column-gap            : var(--tm-space-6);
+  }
+
+  .tm-talk-clock {
+    justify-self : center;
+  }
+
+  .tm-talk-tracks {
+    --tm-side : var(--tm-space-10);
+  }
+
+  .tm-talk .tm-talk-index-minor {
+    display : none;
+  }
+
+  .tm-talk .tm-talk-medallion {
+    width  : var(--tm-space-18);
+    height : var(--tm-space-18);
+  }
+}
+
+@media (width >= 80rem) {
+  .tm-talk-tracks {
+    --tm-row : var(--tm-space-36);
+  }
+}
+
+/* Under 90rem the tools stand two to a row, which leaves the timeline room for its slide numbers. */
+@media (80rem <= width < 90rem) {
+  .tm-talk-foot-actions {
+    display               : grid;
+    grid-template-columns : auto auto;
+    justify-items         : center;
+  }
+
+  .tm-talk-foot-actions .tm-talk-tools {
+    display : contents;
+  }
 }
 
 .tm-talk .tm-talk-play {
@@ -1211,8 +1072,7 @@
   color : var(--tm-quiet);
 }
 
-.tm-talk .tm-talk-bdot,
-.tm-talk .tm-talk-step {
+.tm-talk .tm-talk-bdot {
   display              : inline-flex;
   align-items          : center;
   justify-content      : center;
@@ -1220,7 +1080,9 @@
   min-width            : var(--tm-space-26);
   height               : var(--tm-space-28);
   padding              : var(--tm-space-2) var(--tm-space-4);
+  border               : 0;
   border-bottom        : var(--tm-stroke-1\.5) solid transparent;
+  background           : transparent;
   color                : var(--tm-quiet);
   font-family          : var(--vp-font-family-mono);
   font-size            : var(--tm-text-10\.5);
@@ -1228,6 +1090,7 @@
   line-height          : var(--tm-leading-1);
   letter-spacing       : var(--tm-tracking-0\.06);
   font-variant-numeric : tabular-nums;
+  cursor               : pointer;
 }
 
 .tm-talk .tm-talk-bdot {
@@ -1238,19 +1101,6 @@
   .tm-talk .tm-talk-bdot {
     min-width : var(--tm-space-24);
   }
-
-  .tm-talk-bar {
-    gap           : var(--tm-space-4);
-    padding-block : var(--tm-space-6);
-  }
-
-  .tm-talk-foot-actions {
-    margin-left : auto;
-  }
-}
-
-.tm-talk .tm-talk-step:not(:disabled) {
-  color : var(--tm-ink);
 }
 
 .tm-talk-vernier-mark {
@@ -1259,8 +1109,7 @@
   background : var(--tm-rule);
 }
 
-.tm-talk .tm-talk-bdot:is(:hover, [aria-pressed='true']),
-.tm-talk .tm-talk-step:hover:not(:disabled) {
+.tm-talk .tm-talk-bdot:is(:hover, [aria-pressed='true']) {
   color               : var(--tm-talk-hue-text);
   border-bottom-color : currentColor;
 }
@@ -1268,6 +1117,50 @@
 .tm-talk-bdot[aria-pressed='true'] .tm-talk-vernier-mark {
   height     : calc(var(--tm-space-6) + var(--tm-space-1));
   background : currentColor;
+}
+
+.tm-talk-more {
+  display : grid;
+  gap     : var(--tm-space-10);
+}
+
+.tm-talk-more[hidden] {
+  display : none;
+}
+
+@media (width >= 48rem) {
+  .vp-doc .tm-talk .tm-talk-slides {
+    columns    : 2;
+    column-gap : var(--tm-space-24);
+  }
+}
+
+.tm-talk .tm-talk-slides button {
+  display        : flex;
+  align-items    : center;
+  gap            : var(--tm-space-12);
+  width          : 100%;
+  min-height     : var(--tm-space-30);
+  padding        : var(--tm-space-6) 0;
+  border         : 0;
+  border-bottom  : var(--tm-stroke-1) solid var(--tm-rule);
+  background     : transparent;
+  font-family    : var(--vp-font-family-mono);
+  font-size      : var(--tm-text-11);
+  line-height    : var(--tm-leading-1\.3);
+  letter-spacing : var(--tm-tracking-0\.08);
+  text-transform : uppercase;
+  text-align     : left;
+  cursor         : pointer;
+}
+
+.tm-talk .tm-talk-slides button:is(:hover, [aria-current]) {
+  color : var(--tm-talk-hue-text);
+}
+
+.tm-talk-slideby {
+  margin-left : auto;
+  color       : var(--tm-quiet);
 }
 
 .tm-talk-sheet {
@@ -1376,4 +1269,310 @@
 
 .tm-talk-tbeat[aria-current] .tm-talk-twords {
   color : var(--tm-ink);
+}
+
+.Layout:has(.tm-talk) .vp-doc table td:first-child {
+  white-space : nowrap;
+}
+
+/* A caption's words ink in as they are said. */
+.tm-talk-heard {
+  color : var(--tm-ink);
+}
+
+.tm-talk-tok .tm-talk-heard {
+  color : inherit;
+}
+
+/* Each fact card waits dashed, lights when its words are said, and opens on hover or focus. */
+.tm-talk-card {
+  position     : relative;
+  display      : grid;
+  justify-self : stretch;
+  min-width    : 0;
+}
+
+.tm-talk-fwhen {
+  margin-inline-start  : auto;
+  font-family          : var(--vp-font-family-mono);
+  font-size            : var(--tm-text-10);
+  font-weight          : var(--tm-weight-600);
+  line-height          : var(--tm-leading-1\.3);
+  letter-spacing       : var(--tm-tracking-0\.08);
+  font-variant-numeric : tabular-nums;
+  color                : var(--tm-quiet);
+}
+
+.tm-talk .tm-talk-card-said .tm-talk-fact {
+  background : color-mix(in srgb, var(--tm-fk) var(--tm-share-10), var(--tm-page));
+}
+
+.tm-talk .tm-talk-card-unsaid .tm-talk-fact {
+  border-style : dashed;
+  border-color : var(--tm-rule);
+}
+
+.tm-talk .tm-talk-card-unsaid :is(.tm-talk-fkey, .tm-talk-fval) {
+  color : var(--tm-quiet);
+}
+
+.tm-talk .tm-talk-card-fresh .tm-talk-fact {
+  animation : tm-talk-strike var(--tm-time-fade) var(--tm-glide);
+}
+
+@keyframes tm-talk-strike {
+  from { box-shadow : 0 0 0 0 var(--tm-fk); }
+  to   { box-shadow : 0 0 0 var(--tm-space-12) transparent; }
+}
+
+.tm-talk-pop {
+  position     : absolute;
+  top          : 100%;
+  inset-inline : 0;
+  z-index      : 8;
+  padding-top  : var(--tm-space-6);
+  visibility   : hidden;
+  opacity      : 0;
+  transition   : opacity var(--tm-time-hover) var(--tm-glide), visibility var(--tm-time-hover) var(--tm-glide);
+}
+
+.tm-talk-card:hover .tm-talk-pop,
+.tm-talk-card:focus-within .tm-talk-pop {
+  visibility : visible;
+  opacity    : 1;
+}
+
+.tm-talk-card[data-shut] .tm-talk-pop {
+  visibility : hidden;
+  opacity    : 0;
+}
+
+/*
+ * Beside the slide a fact's sentence box stays inside the words' column: whole
+ * below its card where it fits, else whole above it. Where neither does, it
+ * stands below the card, or above where little room is left below, so the card
+ * stays in reach. The column's foot is the last fallback. A short box scrolls
+ * its quote and keeps the button whole.
+ */
+@media (width >= 80rem) {
+  .tm-talk-words .tm-talk-card {
+    position : static;
+  }
+
+  .tm-talk-words .tm-talk-pop {
+    display        : flex;
+    flex-direction : column;
+    top            : auto;
+    bottom         : 0;
+    max-height     : 100%;
+    padding-block  : var(--tm-space-6);
+  }
+
+  .tm-talk-words .tm-talk-popsheet {
+    grid-template-rows  : auto minmax(0, auto);
+    gap                 : var(--tm-space-6);
+    min-height          : 0;
+    padding             : var(--tm-space-10);
+    overflow-y          : auto;
+    overscroll-behavior : contain;
+  }
+
+  .vp-doc .tm-talk .tm-talk-words .tm-talk-quote {
+    overflow-y          : auto;
+    overscroll-behavior : contain;
+    font-size           : var(--tm-text-14);
+    line-height         : var(--tm-leading-1\.45);
+  }
+
+  .vp-doc .tm-talk .tm-talk-words .tm-talk-quote[data-more] {
+    mask-image : linear-gradient(var(--tm-ink) calc(100% - var(--tm-text-14) * var(--tm-leading-1\.45)), transparent);
+  }
+
+  @supports (anchor-scope: all) {
+    .tm-talk-words .tm-talk-card {
+      anchor-scope : --tm-talk-said;
+    }
+
+    .tm-talk-words .tm-talk-fact {
+      anchor-name : --tm-talk-said;
+    }
+
+    .tm-talk-words .tm-talk-pop {
+      position-anchor        : --tm-talk-said;
+      top                    : anchor(bottom);
+      bottom                 : auto;
+      position-try-fallbacks : flip-block, --tm-talk-under, --tm-talk-over, --tm-talk-foot;
+    }
+  }
+}
+
+/*
+ * Under 90rem the column is short, so the sentence box stops at a height that
+ * leaves the caption in view, and drops its line of time marks.
+ */
+@media (80rem <= width < 90rem) {
+  .tm-talk-words .tm-talk-pop {
+    max-height : var(--tm-space-140);
+  }
+
+  .tm-talk-words .tm-talk-quote + .tm-talk-popline {
+    display : none;
+  }
+}
+
+/* Under 80rem an open sentence box lies over the held fact's pills, and hides them. */
+@media (width < 80rem) {
+  .tm-talk-facts:has(.tm-talk-card:not([data-shut]):is(:hover, :focus-within)) .tm-talk-linked {
+    opacity : 0;
+  }
+}
+
+@position-try --tm-talk-under {
+  top        : anchor(bottom);
+  bottom     : 0;
+  min-height : var(--tm-space-128);
+}
+
+@position-try --tm-talk-over {
+  top        : 0;
+  bottom     : anchor(top);
+  min-height : var(--tm-space-128);
+}
+
+@position-try --tm-talk-foot {
+  top    : auto;
+  bottom : 0;
+}
+
+.tm-talk-popsheet {
+  display       : grid;
+  justify-items : start;
+  gap           : var(--tm-space-10);
+  padding       : var(--tm-space-14);
+  border        : var(--tm-stroke-1) solid var(--tm-fk);
+  border-radius : var(--tm-radius-10);
+  background    : var(--tm-raised);
+  box-shadow    : var(--tm-rise);
+}
+
+.vp-doc .tm-talk .tm-talk-popsheet p {
+  margin : 0;
+}
+
+.tm-talk-popline {
+  display              : flex;
+  align-items          : center;
+  gap                  : var(--tm-space-10);
+  width                : 100%;
+  font-family          : var(--vp-font-family-mono);
+  font-size            : var(--tm-text-10);
+  font-weight          : var(--tm-weight-600);
+  line-height          : var(--tm-leading-1\.3);
+  letter-spacing       : var(--tm-tracking-0\.08);
+  font-variant-numeric : tabular-nums;
+  text-transform       : uppercase;
+  color                : var(--tm-quiet);
+}
+
+.vp-doc .tm-talk .tm-talk-quote {
+  font-family : var(--tm-font-display);
+  font-size   : var(--tm-text-16);
+  line-height : var(--tm-leading-1\.55);
+  color       : var(--tm-ink);
+}
+
+.tm-talk-quote mark {
+  background    : color-mix(in srgb, var(--tm-fk) var(--tm-share-22), transparent);
+  border-bottom : var(--tm-stroke-2) solid var(--tm-fk);
+  color         : inherit;
+}
+
+.tm-talk-poprule {
+  position   : relative;
+  flex       : 1;
+  height     : var(--tm-space-2);
+  background : var(--tm-rule);
+}
+
+.tm-talk-poprule i {
+  position   : absolute;
+  top        : calc(-1 * var(--tm-space-4));
+  width      : var(--tm-stroke-1);
+  height     : var(--tm-space-10);
+  background : var(--tm-quiet);
+}
+
+.tm-talk-poprule b {
+  position      : absolute;
+  top           : calc(-1 * var(--tm-space-4));
+  width         : var(--tm-space-10);
+  height        : var(--tm-space-10);
+  margin-left   : calc(-0.5 * var(--tm-space-10));
+  border-radius : var(--tm-radius-pill);
+  background    : var(--tm-fk);
+}
+
+/* Each chip's text box ends at its cap height and its baseline. */
+@supports (text-box: trim-both cap alphabetic) {
+  .tm-talk-fkey,
+  .tm-talk-fval,
+  .tm-talk-fwhen,
+  .tm-talk-linked span,
+  :is(.tm-talk-tbtn, .tm-talk-zbtn, .tm-talk-index-step, .tm-talk-time) > span,
+  .tm-talk-beatno,
+  .tm-talk-slides button > span,
+  .tm-talk-voice-head > span:not(.tm-talk-sp),
+  .tm-talk-popline > span:not(.tm-talk-poprule),
+  .tm-talk-ttip-tc,
+  .tm-talk-ttip-name,
+  .Layout:has(.tm-talk) .vp-doc table code {
+    text-box : trim-both cap alphabetic;
+  }
+
+  .Layout:has(.tm-talk) .vp-doc table code {
+    display     : inline-block;
+    padding     : var(--tm-space-5) var(--tm-space-6);
+    line-height : var(--tm-leading-1);
+  }
+
+  /* The arrows are drawn below the middle of a capital, so their chips raise them. */
+  .Layout:has(.tm-talk) .vp-doc table code.tm-talk-arrow {
+    padding-block : calc(var(--tm-space-5) - 0.1em) calc(var(--tm-space-5) + 0.1em);
+  }
+
+  .tm-talk .tm-talk-fact {
+    padding-block : var(--tm-space-10);
+  }
+
+  .tm-talk-ttip {
+    padding-block : var(--tm-space-8);
+  }
+
+  @media (width >= 80rem) {
+    .tm-talk .tm-talk-fact {
+      padding-block : var(--tm-space-8);
+    }
+  }
+}
+
+/* Without `text-box`, each line box centers its capitals this far low. */
+@supports not (text-box: trim-both cap alphabetic) {
+  .tm-talk-linked span:not(.tm-talk-fdot, .tm-talk-linked-tag) {
+    position : relative;
+    top      : -0.07em;
+  }
+
+  .tm-talk-fkey,
+  .tm-talk-fval,
+  .tm-talk-fwhen {
+    position : relative;
+    top      : -0.02em;
+  }
+
+  .tm-talk-voice-head > span:not(.tm-talk-sp),
+  .tm-talk-popline > span:not(.tm-talk-poprule),
+  .tm-talk-ttip-tc {
+    position : relative;
+    top      : -0.12em;
+  }
 }

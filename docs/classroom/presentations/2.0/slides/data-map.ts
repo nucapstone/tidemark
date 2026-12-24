@@ -3,184 +3,140 @@
  * down in the order SWOT flies them, the ground no pass covers darkened, and
  * each live gauge sized by its passes a cycle, the Kennebec's in solid ink.
  */
-import { type Box, polygon } from '@tidemark/kit/drawing'
+import type { Box } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { ACTIVE, type Gauge, IN_GAP } from '../../stage/gauges.ts'
 import * as site from '../../stage/site.ts'
-import { bearing } from '../../stage/svg.ts'
-import { SAID } from './data-said.ts'
-import { fx, ping, show } from './motion.ts'
-import { EASE, run } from './timeline.ts'
+import { gaugesOf, spotsOf } from './data-dots.ts'
+import { MAINE } from './data-globe.ts'
+import * as dataPasses from './data-passes.ts'
+import { TILT, tiltAt, tilter } from './data-tilt.ts'
+import { carriedWest, veilAhead, veilOf } from './data-veil-still.ts'
+import { fx, put, show, styled } from './motion.ts'
+import { run } from './timeline.ts'
 
 /**
- * The map's box on the stage, right of the column, and the passes in a cycle
- * and the seconds a pass takes to lay its swaths.
+ * The box the gauges are fitted to on the stage, the panel the map shows right
+ * of the column and below the title, the panel widened and carried up to the
+ * stage's top for the veil and shade, whose edges would otherwise tip into view
+ * inside it, the wider box the plate draws so the tipped map still fills the
+ * panel, and the stage height the land and its veil end at.
  */
-const BOX: Box = [500, 170, 1100, 730]
-const CYCLE = { passes: 584, swath: 0.9 } as const
+const BOX: Box = [551.6, 192.4, 921.2, 612.4]
+export const PANEL: Box = [500, 160, 1100, 740]
+const TIPPED: Box = [300, 0, 1500, 900]
+const DRAWN: Box = [300, -300, 1500, 1300]
+const ASHORE = 816.8
+/**
+ * How far the map fades in from the panel's left edge and from its top.
+ */
+const FADE = { left: 60, top: 45 } as const
 
 /**
- * One live gauge as the map and the column draw it.
+ * A rect over `box` in the page's ground, whole at the first point of `ramp` and
+ * before it, and clear at its second and past it.
  */
-export interface Mark {
-  at: number
-  gap: boolean
-  gauge: Gauge
-  node: SVGGElement
-  x: number
-  y: number
+function grounded(
+  sc: Scene,
+  box: Box,
+  defs: Element,
+  id: string,
+  parent: Element,
+  [x1, y1, x2, y2]: Box
+): SVGRectElement {
+  const [x, y, width, height] = box
+  const ends = { x1: fx(x1), x2: fx(x2), y1: fx(y1), y2: fx(y2) }
+  const ramp = sc.el('linearGradient', { ...ends, gradientUnits: 'userSpaceOnUse', id }, defs)
+  sc.el('stop', { class: 'tk-dt-page', offset: 0 }, ramp)
+  sc.el('stop', { class: 'tk-dt-page', offset: 1, 'stop-opacity': 0 }, ramp)
+  return sc.el('rect', { fill: `url(#${id})`, height: fx(height), width: fx(width), x: fx(x), y: fx(y) }, parent)
 }
 
 /**
- * A gauge's radius for the passes a cycle it holds.
+ * The page's ground over everything outside `PANEL`, fading out across the
+ * first `FADE` units in from its left and top edges, so what is drawn under it
+ * fades in from the column and the title.
  */
-export const radius = (passes: number): number => 5 + 1.6 * passes
-
-/**
- * A gauge's dot: filled in its source's hue, stronger for each pass, or in ink
- * where no pass reaches it.
- */
-export function dot(sc: Scene, gauge: Gauge, parent: Element, x = 0, y = 0): { node: SVGGElement; gap: boolean } {
-  const gap = IN_GAP.some(other => other.station === gauge.station)
-  const node = sc.g({ transform: `translate(${fx(x)} ${fx(y)})` }, parent)
-  sc.el(
-    'circle',
-    {
-      class: `tk-dt-dot tk-dt-${gap ? 'gap' : gauge.network}`,
-      r: gap ? 7.5 : radius(gauge.numbers.length),
-      style: gap ? '' : `fill:color-mix(in srgb, var(--dt-hue) ${44 + 14 * gauge.numbers.length}%, var(--tm-page))`
-    },
-    node
-  )
-  return { gap, node }
+function edgesOf(sc: Scene): SVGGElement {
+  const [x, y, width, height] = PANEL
+  const group = sc.g()
+  const [west, north, east, south] = [-1600, -900, 3200, 1800]
+  const left: Box = [west, north, x + FADE.left - west, south - north]
+  grounded(sc, left, sc.defs, sc.id('left'), group, [x, 0, x + FADE.left, 0])
+  const top: Box = [west, north, east - west, y + FADE.top - north]
+  grounded(sc, top, sc.defs, sc.id('top'), group, [0, y, 0, y + FADE.top])
+  const past = `M${x + width} ${north}H${east}V${south}H${west}V${y + height}H${x + width}Z`
+  sc.el('path', { class: 'tk-dt-past', d: past }, group)
+  return group
 }
 
 /**
- * A dot grown into place at (`x`, `y`) over progress `p`, overshooting and
- * settling.
+ * Fades the coast out to the north and ends the land at `ASHORE`, under the
+ * page's ground, and carries it west of where its data ends, which the tipped
+ * map would otherwise show.
  */
-export function pop(node: SVGGElement, x: number, y: number, p: number): void {
-  node.setAttribute('transform', `translate(${fx(x)} ${fx(y)}) scale(${Math.max(p, 0.001).toFixed(3)})`)
-  node.setAttribute('opacity', fx(p * 3))
+function fade(sc: Scene, ch: site.Plated, land: Element): void {
+  const [x, y, width, height] = [DRAWN[0] - BOX[0], DRAWN[1] - BOX[1], DRAWN[2], DRAWN[3]]
+  ch.inner.removeAttribute('clip-path')
+  const north = grounded(sc, [x, y, width, 80 - y], ch.defs, sc.id('north'), ch.world, [0, -10, 0, 80])
+  const ashore = sc.el('rect', { class: 'tk-dt-past', height, width, x: fx(x), y: fx(ASHORE - BOX[1]) }, ch.world)
+  land.after(north, ashore)
+  land.setAttribute('d', carriedWest(ch.fit.shore, TIPPED[0] - BOX[0]))
 }
 
 /**
- * The second each source is named, which sends a ring round its gauges.
+ * What the veil's picture is drawn from, laid out as `map` lays its plate.
  */
-const NAMED = { lowcost: SAID.neracoos, noaa: SAID.noaa, usgs: SAID.usgs } as const
-
-/**
- * The dashed capsule round the Kennebec's gauges.
- */
-function capsuleOf(sc: Scene, kennebec: readonly Mark[], parent: Element): SVGRectElement {
-  const xs = kennebec.map(mark => mark.x)
-  const ys = kennebec.map(mark => mark.y)
-  const pad = 22
-  const width = Math.max(...xs) - Math.min(...xs) + 2 * pad
-  return sc.el(
-    'rect',
-    {
-      class: 'tk-dt-capsule',
-      height: Math.max(...ys) - Math.min(...ys) + 2 * pad,
-      opacity: 0,
-      rx: width / 2,
-      width,
-      x: Math.min(...xs) - pad,
-      y: Math.min(...ys) - pad
-    },
-    parent
-  )
-}
-
-/**
- * The wash over the ground no pass's swaths reach: a rect on the plate masked
- * to everything outside the passes' outlines.
- */
-function shadeOf(sc: Scene, ch: site.Plated, numbers: readonly number[]): SVGRectElement {
-  const id = sc.id('nopass')
-  const holes = numbers
-    .flatMap(number =>
-      site.SWATH_OF.get(number)!.map(outline => `<path d="${polygon(outline.map(ch.degrees))}" fill="#000"/>`)
-    )
-    .join('')
-  const [, , width, height] = BOX
-  ch.defs.insertAdjacentHTML(
-    'beforeend',
-    `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#fff"/>${holes}</mask>`
-  )
-  return sc.el('rect', { class: 'tk-dt-shade', height, mask: `url(#${id})`, opacity: 0, width }, ch.world)
-}
-
-/**
- * Two rings on each gauge: one for its source's name, one for a fresh clone.
- */
-const ringsOf = (sc: Scene, marks: readonly Mark[], parent: Element): SVGCircleElement[][] =>
-  marks.map(mark => {
-    const r = radius(mark.gauge.numbers.length) + 4
-    return [0, 1].map(() => sc.el('circle', { class: 'tk-dt-ping', cx: mark.x, cy: mark.y, opacity: 0, r }, parent))
+function veiled() {
+  const fit = site.recorded.fitOf(BOX, undefined, 0)
+  const marks = spotsOf(gauge => {
+    const [x, y] = fit.at(gauge)
+    return [BOX[0] + x, BOX[1] + y]
   })
-
-function passesOf(sc: Scene, ch: site.Plated, from: number, to: number) {
-  const numbers = [...new Set(ACTIVE.flatMap(gauge => gauge.numbers))].toSorted((a, b) => a - b)
-  const passes = numbers.map(number => {
-    const group = site.halves(sc, ch, number)
-    group.setAttribute('opacity', '0')
-    return { group, number, start: from + ((to - from) * (number - 1)) / CYCLE.passes }
-  })
-  return { numbers, passes }
+  return { box: BOX, marks, panel: TIPPED, shore: carriedWest(fit.shore, TIPPED[0] - BOX[0]) }
 }
+
+/**
+ * Draws the veil's picture before the slide is built.
+ */
+export const readyVeil = (): Promise<void> => veilAhead(veiled)
 
 /**
  * The map's passes and gauges, and its painter at `now`, with the passes
- * landing from `from` to `to`.
+ * landing from `from` to `to`. It pauses after the coast and after the gauges.
  */
-export function map(sc: Scene, from: number, to: number) {
-  const ch = site.plate(sc, BOX, 26)
-  const { numbers, passes } = passesOf(sc, ch, from, to)
-  const shade = shadeOf(sc, ch, numbers)
-  const marks: Mark[] = ACTIVE.map(gauge => {
-    const [x, y] = ch.P(gauge)
-    const { gap, node } = dot(sc, gauge, ch.top, x, y)
-    const landed = Math.min(
-      ...passes.filter(pass => gauge.numbers.includes(pass.number)).map(pass => pass.start + CYCLE.swath / 2)
-    )
-    return { at: gap ? SAID.kennebec : landed, gap, gauge, node, x, y }
-  })
-  const gaps = marks.filter(mark => mark.gap)
-  const capsule = capsuleOf(sc, gaps, ch.top)
-  const rings = ringsOf(sc, marks, ch.top)
-  const craft = site.craft(ch.top, 0.5)
-  const tracks = passes.map(pass => site.endsOf(ch, pass.number))
+export function* map(sc: Scene, from: number, to: number) {
+  const ch = site.recorded.plate(sc, BOX, 0, undefined, { land: 'tk-dt-shore', bare: true, shown: DRAWN })
+  const land = ch.world.querySelector<SVGPathElement>('.tk-dt-shore')!
+  fade(sc, ch, land)
+  yield
+  const shade = dataPasses.shadeOf(sc, ch, [TIPPED[0] - BOX[0], TIPPED[1] - BOX[1], TIPPED[2], TIPPED[3]])
+  const passes = dataPasses.passesOf(sc, ch, from, to)
+  const gauges = gaugesOf(sc, ch, passes.starts)
+  yield
+  const veil = veilOf(sc, ch, land, gauges.marks, { ashore: ASHORE - BOX[1], box: BOX, panel: TIPPED })
+  const craft = passes.craft([BOX[0], BOX[1]])
+  const tilt = tilter(sc, ch.P(MAINE), ch.group)
   return {
-    capsule,
+    capsule: gauges.capsule,
     ch,
-    group: ch.group,
-    marks,
+    edges: edgesOf(sc),
+    marks: gauges.marks,
     paint(now: number): void {
-      let flying = -1
-      passes.forEach((pass, index) => {
-        const share = run(now, pass.start, CYCLE.swath, EASE.inOut)
-        pass.group.setAttribute('opacity', fx(share))
-        if (share > 0 && share < 1) flying = index
-      })
-      marks.forEach((mark, index) => {
-        pop(mark.node, mark.x, mark.y, run(now, mark.at, 0.5, EASE.spring))
-        const r = radius(mark.gauge.numbers.length) + 4
-        ping(rings[index]![0]!, now - NAMED[mark.gauge.network], r, r * 2.6, 1.1)
-        ping(rings[index]![1]!, now - SAID.fresh - 0.04 * (index % 9), r, r * 2.2, 1)
-      })
-      show(shade, run(now, to + CYCLE.swath - 0.2, 0.9))
-      show(capsule, run(now, SAID.gap - 0.2, 0.6))
-      craft.setAttribute('opacity', flying < 0 ? '0' : '1')
-      if (flying >= 0) {
-        const [[ax, ay], [cx, cy]] = tracks[flying]!
-        const share = run(now, passes[flying]!.start, CYCLE.swath, EASE.inOut)
-        craft.setAttribute(
-          'transform',
-          `translate(${fx(BOX[0] + ax + (cx - ax) * share)} ${fx(BOX[1] + ay + (cy - ay) * share)}) rotate(${fx(bearing(cx - ax, cy - ay))})`
-        )
-      }
+      veil()
+      tilt(now > from - 1.5 ? tiltAt(now, to) : 0)
+      passes.paint(now)
+      gauges.paint(now)
+      const washed = run(now, to + TILT.hold + 0.1, 0.9)
+      styled(shade, 'display', washed > 0 ? '' : 'none')
+      show(shade, washed)
+      craft(now)
+    },
+    /** Sets the map at `opacity`, its land hidden while the globe is `falling` onto it. */
+    under(opacity: number, falling: boolean): void {
+      put(ch.group, 'opacity', opacity.toFixed(3))
+      // The veil is a separate image, so it stays over the sea while the land is hidden.
+      styled(land, 'visibility', falling ? 'hidden' : '')
     }
   }
 }

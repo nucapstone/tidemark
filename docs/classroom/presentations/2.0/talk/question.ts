@@ -1,19 +1,38 @@
 /**
  * The question, its readers and the measurements that came before it.
  */
-import { MEASUREMENT } from '../slides/measurement.ts'
-import { OPENING } from '../slides/opening.ts'
-import { OTHERS } from '../slides/others.ts'
-import { READERS } from '../slides/readers.ts'
-
-const INTRO = { starts: [0, 8.87, 17.41], total: 28.51 }
-const CAMERA = { starts: [0, 14.94, 23.6, 40.34], total: 46.56 }
-const LEVEL = { starts: [0, 7.3, 14.58, 17.82, 23.7], total: 28.36 }
-const GLOBE = { starts: [0, 3.66, 13.58, 23.14, 28.98], total: 34.62 }
+import { RECORDING as LEVEL } from '../slides/measurement-said.ts'
+import { RECORDING } from '../slides/opening-said.ts'
+import { TAKE } from '../slides/readers-motion.ts'
+import { REST, TAKE as STUDIES } from '../slides/studies.ts'
 
 export const QUESTION = [
-  { recording: INTRO, slide: OPENING, speaker: 'emma' },
-  { recording: CAMERA, slide: READERS, speaker: 'kaylee' },
-  { recording: LEVEL, slide: MEASUREMENT, speaker: 'emma' },
-  { recording: GLOBE, slide: OTHERS, speaker: 'emma' }
+  {
+    beats: ['The team', 'The partner', 'The question'],
+    name: 'Opening',
+    recording: RECORDING,
+    rest: 0.9,
+    speaker: 'emma'
+  },
+  {
+    beats: ['The forecast', 'The cost', "The lab's gauges", 'The survey'],
+    name: "Who reads Maine's tide",
+    recording: { ...TAKE, total: TAKE.total + 0.9 },
+    rest: 0.9,
+    speaker: 'kaylee'
+  },
+  {
+    beats: ['The gauge', 'The survey', 'SWOT', 'The equation', 'The bar'],
+    name: 'One number, read two ways',
+    recording: LEVEL,
+    rest: 0.9,
+    speaker: 'emma'
+  },
+  {
+    beats: ['The orbit', 'Bass Strait', 'The East Coast', 'The Atlantic', 'Maine'],
+    name: 'What others measured',
+    recording: STUDIES,
+    rest: REST,
+    speaker: 'emma'
+  }
 ] as const

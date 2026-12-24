@@ -1,0 +1,10 @@
+/* Slide 13 of the 2.0 talk, the closing: its labels at the stage's size and its figures' numerals. */
+
+@utility tk-closing {
+  & text:is(.tk-label, .tk-label-ink) { @apply stage-text-11; }
+
+  & .tk-fig { font-variant-numeric: tabular-nums; }
+
+  /* The recording sets the end card's name at whole-pixel advances. */
+  & [data-cue='closing'] text:not([class]) { text-rendering: auto; }
+}

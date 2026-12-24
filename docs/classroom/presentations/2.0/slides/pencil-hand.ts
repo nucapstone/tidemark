@@ -5,10 +5,15 @@
 import { clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { fx } from './motion.ts'
+import { fx, put } from './motion.ts'
 import { along } from './pencil-marks.ts'
 import type { Pencil } from './pencil.ts'
 
+/**
+ * How the point bobs as it writes: the units it moves either way, the second on
+ * the slide's clock its wave starts from, and the seconds a radian of it takes.
+ */
+const BOB = { height: 3, start: 0.01, turn: 0.023 } as const
 /**
  * How long a written letter takes: a base, and more for each unit of its
  * width, and the pause a space leaves, all in seconds.
@@ -26,6 +31,7 @@ export class Written {
   readonly #mask: SVGMaskElement
   readonly #sc: Scene
   readonly #pencil: Pencil
+  #since = 0
 
   constructor(pencil: Pencil, sc: Scene, text: SVGTextElement, mask: SVGMaskElement) {
     this.#pencil = pencil
@@ -35,19 +41,20 @@ export class Written {
   }
 
   /**
-   * Measures each letter and lays out the strokes that uncover it.
+   * Measures each letter and lays out the strokes that uncover it, inked at once
+   * as far as the line has come.
    */
   fit(): void {
+    const words = this.text.textContent ?? ''
+    // Every box is read before the first write, so one layout serves the line.
+    const boxes = Array.from({ length: words.length }, (_, index) =>
+      words[index] === ' ' ? null : this.#extent(index)
+    )
     this.#mask.replaceChildren()
     this.#glyphs = []
-    const words = this.text.textContent ?? ''
     let at = 0
-    for (let index = 0; index < words.length; index++) {
-      if (words[index] === ' ') {
-        at += INK.space
-        continue
-      }
-      const box = this.#extent(index)
+    for (const [index, box] of boxes.entries()) {
+      if (words[index] === ' ') at += INK.space
       if (!box) continue
       const pad = 3
       const count = Math.max(2, Math.ceil((box.width + 2 * pad) / 7))
@@ -76,6 +83,7 @@ export class Written {
       at += duration
     }
     this.duration = at
+    this.#ink()
   }
 
   #extent(index: number): DOMRect | null {
@@ -90,22 +98,31 @@ export class Written {
    * Writes the line as it stands `now`, once it began at `from`.
    */
   run(now: number, from: number): void {
-    const since = now - from
-    this.text.setAttribute('opacity', since > 0 && this.#glyphs.length > 0 ? '1' : '0')
+    this.#since = now - from
+    this.#ink()
+    const bob = BOB.height * Math.sin((now - BOB.start) / BOB.turn)
+    for (const { at, box, share } of this.#glyphs) {
+      if (share > 0 && share < 1) {
+        this.#pencil.reach(box.x + share * box.width, box.y + box.height * 0.62 + bob, from + at)
+      }
+    }
+  }
+
+  #ink(): void {
+    const begun = this.#since > 0 && this.#glyphs.length > 0
+    this.text.setAttribute('opacity', begun ? '1' : '0')
+    let whole = true
     for (const glyph of this.#glyphs) {
-      const share = clamp((since - glyph.at) / glyph.duration)
+      const share = clamp((this.#since - glyph.at) / glyph.duration)
+      whole &&= share === 1
       if (share !== glyph.share) {
         glyph.share = share
         glyph.path.setAttribute('visibility', share > 0 ? 'visible' : 'hidden')
         glyph.path.style.strokeDasharray = `${share.toFixed(4)} 2`
       }
-      if (share > 0 && share < 1) {
-        this.#pencil.reach(
-          glyph.box.x + share * glyph.box.width,
-          glyph.box.y + glyph.box.height * 0.62 + 3 * Math.sin(now * 43.5),
-          from + glyph.at
-        )
-      }
     }
+    // The line wears its mask only while it is part written, since an engine draws a mask on a clear line too.
+    if (begun && !whole) put(this.text, 'mask', `url(#${this.#mask.id})`)
+    else this.text.removeAttribute('mask')
   }
 }

@@ -10,7 +10,7 @@ The pages in this section explain why a gauge's reading is unusable until its se
 
 [The Unsurveyed Gauge](network.md) starts from why a coastal flood forecast reaches so few Maine towns, explains what a low-cost gauge measures and what its survey supplies, and ends on what a satellite could change.
 
-[The Talk as of `2.0.0`](talk.md) plays the team's talk on the project, a chapter for each slide, with the figure each slide shows drawn beside the recording.
+[The recorded talk](talk.md "titled") plays the team's talk on the project as of `1.5.0`, a chapter for each slide, with the figure each slide shows drawn beside the recording.
 
 Once the problem is clear, [Data](../data/index.md) says where each kind of data the comparison reads comes from.
 

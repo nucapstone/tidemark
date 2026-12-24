@@ -3,13 +3,25 @@ import path from 'node:path'
 
 import { type Plugin, type ViteDevServer, runnerImport } from 'vite'
 
-import type { Talk } from '../../../classroom/presentations/deck/deck.ts'
+import type { Talk } from '../../../classroom/presentations/deck/talk.ts'
 import { projectFacts } from '../shared/site/manifest.ts'
 import { docsDir } from '../shared/site/paths.ts'
-import { RECORDING } from '../shared/talk/recorded.ts'
-import { captions, chapters, problems, track } from '../shared/talk/recording.ts'
-import { TALK_SHEET, TRACKS } from '../shared/talk/tracks.ts'
+import { RECORDING } from '../shared/talk/recording/recorded.ts'
+import { captions, chapters, problems, track } from '../shared/talk/recording/recording.ts'
+import { TALK_SHEET, TRACKS } from '../shared/talk/recording/tracks.ts'
 import { compileTalkSheet } from './talk-sheet.ts'
+
+/** The chunk a client build writes for the talk's player. */
+const PLAYER = /\/talk\.[\w-]{8}\.js$/u
+
+/**
+ * Names what an import of the chunk at `filename` preloads, which for the
+ * talk's player is its stylesheets alone, leaving the player's chunk to import
+ * each script itself.
+ */
+function preloaded(filename: string, deps: string[]): string[] {
+  return PLAYER.test(filename) ? deps.filter(dep => dep.endsWith('.css')) : deps
+}
 
 /**
  * The facts the closing slide names that the package's manifest declares, as
@@ -76,6 +88,7 @@ export function recorded(metaUrl: string): Plugin {
   let writing: Promise<Record<string, string>> | undefined
   const written = (): Promise<Record<string, string>> => (writing ??= made())
   return {
+    config: () => ({ build: { modulePreload: { resolveDependencies: preloaded } } }),
     configureServer(server: ViteDevServer) {
       server.middlewares.use((request, response, next) => {
         const file = request.url?.slice(server.config.base.length) ?? ''

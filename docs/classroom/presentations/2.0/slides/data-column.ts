@@ -5,23 +5,28 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import { COUNT } from '../../stage/type.ts'
-import { type Mark, dot, pop, radius } from './data-map.ts'
+import { type Mark, dot, pop, radius } from './data-dots.ts'
 import { SAID } from './data-said.ts'
-import { fx, rise, show } from './motion.ts'
+import { alpha, fx, put, rise, say, show } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 
 /**
- * A dot in the column, and the second its gauge lands on the map.
+ * A dot in the column, the second its gauge lands on the map, and whether no
+ * pass reaches the gauge.
  */
 interface Dotted {
   at: number
+  gap: boolean
   node: SVGGElement
   x: number
   y: number
 }
 
-const DUE = 3309
-const HELD = 3173
+/**
+ * The times a pass was due over a gauge, and the looks the fetched passes hold.
+ */
+export const DUE = 3309
+export const HELD = 3173
 const NETS = [
   ['lowcost', 'NERACOOS', SAID.neracoos],
   ['noaa', 'NOAA', SAID.noaa],
@@ -33,6 +38,38 @@ const NETS = [
  */
 const counted = (now: number, from: number, length: number, to: number): string =>
   COUNT.format(Math.round(to * run(now, from, length, EASE.out)))
+
+/**
+ * How far a spring damped at 0.82, with a perceived length of 0.6 s, has come
+ * `seconds` after it is let go.
+ */
+function sprung(seconds: number): number {
+  if (seconds <= 0) return 0
+  const damping = 0.82
+  const turn = (2 * Math.PI) / 0.6
+  const swing = turn * Math.sqrt(1 - damping ** 2)
+  const wave = Math.cos(swing * seconds) + ((damping * turn) / swing) * Math.sin(swing * seconds)
+  return 1 - Math.exp(-damping * turn * seconds) * wave
+}
+
+/**
+ * A figure's part `seconds` into its rise: fading in as it springs up into
+ * place.
+ */
+function lift(part: SVGElement, seconds: number): void {
+  const p = sprung(seconds)
+  alpha(part, p)
+  put(part, 'transform', `translate(0 ${fx(12 * (1 - p))})`)
+}
+
+/**
+ * A mark settled `p` of the way down into place, fading in over the whole of
+ * its way.
+ */
+function settle(part: SVGElement, p: number): void {
+  alpha(part, p)
+  put(part, 'transform', `translate(0 ${fx(10 * (1 - p))})`)
+}
 
 /**
  * The width a run of words takes, measured once the faces load.
@@ -51,16 +88,16 @@ function widthOf(text: SVGTextElement): number {
 function days(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
   const label = sc.text(80, 300, 'DAY', 'tk-label tk-is-ink tk-halo', {}, group)
-  const count = sc.text(80, 368, '0', 'tk-fig-m tk-halo', {}, group)
-  const of = sc.text(80, 470, '21 days', 'tk-fig-s tk-is-toronto tk-halo', {}, group)
-  const again = sc.text(80, 508, 'THEN THE TRACKS REPEAT', 'tk-label tk-is-ink tk-halo', {}, group)
+  const count = sc.text(80, 366, '0', 'tk-fig-m tk-halo', {}, group)
+  const of = sc.text(80, 468, '21 days', 'tk-fig-s tk-is-toronto tk-halo', {}, group)
+  const again = sc.text(80, 506, 'THEN THE TRACKS REPEAT', 'tk-label tk-is-ink tk-halo', {}, group)
   return (now: number, day: number): void => {
-    rise(label, run(now, SAID.swot, 0.6), 10)
-    rise(count, run(now, SAID.swot + 0.08, 0.6), 10)
-    rise(of, run(now, SAID.twentyOne - 0.2, 0.6), 10)
-    rise(again, run(now, SAID.twentyOne - 0.1, 0.6), 10)
-    count.textContent = String(Math.min(21, Math.floor(day)))
-    show(group, 1 - run(now, SAID.swaths + 0.2, 0.5))
+    settle(label, run(now, SAID.swot, 0.6))
+    settle(count, run(now, SAID.swot + 0.08, 0.6))
+    settle(of, run(now, SAID.twentyOne - 0.2, 0.6))
+    settle(again, run(now, SAID.twentyOne - 0.1, 0.6))
+    say(count, String(Math.min(21, Math.floor(day))))
+    show(group, 1 - run(now, SAID.swaths - 0.1, 0.5))
   }
 }
 
@@ -69,9 +106,9 @@ function days(sc: Scene, parent: Element) {
  */
 function rowOf(sc: Scene, list: readonly Mark[], parent: Element, y: number): Dotted[] {
   return list.map((mark, index) => {
-    const x = 92 + 27 * (index % 12)
-    const row = y + 44 + 34 * Math.floor(index / 12)
-    return { at: mark.at, node: dot(sc, mark.gauge, parent, x, row).node, x, y: row }
+    const x = 92 + 26 * (index % 12)
+    const row = y + 42 + 32 * Math.floor(index / 12)
+    return { at: mark.at, gap: mark.gap, node: dot(sc, mark.gauge, parent, x, row).node, x, y: row }
   })
 }
 
@@ -100,10 +137,10 @@ function sources(sc: Scene, marks: readonly Mark[], parent: Element) {
       ),
       width: widthOf(title) || name.length * 17
     })
-    dots.push(...rowOf(sc, list, group, y))
-    y += 66 + 34 * Math.ceil(list.length / 12)
+    dots.push(...rowOf(sc, list, parent, y))
+    y += 64 + 32 * Math.ceil(list.length / 12)
   }
-  const key = [1, 2, 3, 4].map((passes, index) => {
+  for (const [index, passes] of [1, 2, 3, 4].entries()) {
     const x = 92 + 56 * index
     sc.el(
       'circle',
@@ -117,9 +154,8 @@ function sources(sc: Scene, marks: readonly Mark[], parent: Element) {
       group
     )
     sc.text(x + 16, y + 8, String(passes), 'tk-label tk-is-ink', {}, group)
-    return x
-  })
-  sc.text(key.at(-1)! + 46, y + 8, 'PASSES', 'tk-label', {}, group)
+  }
+  sc.text(320, y + 8, 'PASSES', 'tk-label', {}, group)
   return { dots, group, unders, y }
 }
 
@@ -130,6 +166,9 @@ export function column(sc: Scene, marks: readonly Mark[], parent: Element) {
   const counter = days(sc, parent)
   const { dots, group, unders, y } = sources(sc, marks, parent)
   const gap = sc.g({ opacity: 0 }, parent)
+  for (const { x, y: cy } of dots.filter(held => held.gap)) {
+    sc.el('circle', { class: 'tk-dt-capsule', cx: x, cy, r: 15 }, gap)
+  }
   sc.el('circle', { class: 'tk-dt-capsule', cx: 92, cy: y + 48, r: 15 }, gap)
   sc.el('circle', { class: 'tk-dt-dot tk-dt-gap', cx: 92, cy: y + 48, r: 7.5 }, gap)
   sc.text(124, y + 56, 'KENNEBEC: NO PASS', 'tk-label', {}, gap)
@@ -141,13 +180,13 @@ export function column(sc: Scene, marks: readonly Mark[], parent: Element) {
   return (now: number, day: number): void => {
     counter(now, day)
     show(group, run(now, SAID.several - 0.2, 0.5))
-    for (const { at, node, x, y: dy } of dots) pop(node, x, dy, run(now, at, 0.5, EASE.spring))
-    for (const { at, rule: under, width } of unders) under.setAttribute('width', fx(width * run(now, at, 0.7)))
+    for (const { at, node, x, y: dy } of dots) pop(node, x, dy, now - at)
+    for (const { at, rule: under, width } of unders) put(under, 'width', fx(width * run(now, at, 0.7)))
     rise(gap, run(now, SAID.gap, 0.6), 10)
     show(rule, run(now, SAID.looks - 0.6, 0.5))
-    for (const part of [due, slash, label]) rise(part, run(now, SAID.looks - 0.25, 0.5), 12)
-    rise(held, run(now, SAID.hold - 0.25, 0.5), 12)
-    due.textContent = counted(now, SAID.looks, 1.1, DUE)
-    held.textContent = counted(now, SAID.hold, 1.2, HELD)
+    for (const [index, part] of [due, slash, label].entries()) lift(part, now - SAID.looks + 0.25 - 0.09 * index)
+    lift(held, now - SAID.hold + 0.25)
+    say(due, counted(now, SAID.looks, 1.1, DUE))
+    say(held, counted(now, SAID.hold, 1.2, HELD))
   }
 }

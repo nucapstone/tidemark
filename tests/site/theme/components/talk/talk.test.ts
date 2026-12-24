@@ -3,8 +3,9 @@ import { flushPromises } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
 import { localTime } from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
+import { RECORDING as CLOSE, VOICE_END } from '../../../../../docs/classroom/presentations/2.0/slides/closing-said.ts'
 import { test } from '../../../common/harness/mounting.ts'
 import { mounted, staged } from './mounted.ts'
 
@@ -54,27 +55,22 @@ describe('the recording and its tracks', () => {
 })
 
 describe('the recorded talk', () => {
-  test.each(['.tm-talk-vblock', '.tm-talk-tblock'])(
-    'marks the current chapter and adjacent pairs in %s',
-    async selector => {
-      const talk = await mounted(RECORDING.slides[2]![1])
-      const blocks = talk.findAll(`button${selector}`)
-      expect(blocks).toHaveLength(13)
-      expect(blocks.findIndex(block => block.attributes('aria-current') === 'true')).toBe(2)
-      expect(
-        blocks
-          .filter(block => block.classes().includes('tm-talk-block-pair'))
-          .map(block => block.attributes('aria-label')?.slice(6, 8))
-      ).toEqual(['03', '06'])
-    }
-  )
+  test.each(['.tm-talk-tblock'])('marks the current chapter and adjacent pairs in %s', async selector => {
+    const talk = await mounted(RECORDING.slides[2]![1])
+    const blocks = talk.findAll(`button${selector}`)
+    expect(blocks).toHaveLength(13)
+    expect(blocks.findIndex(block => block.attributes('aria-current') === 'true')).toBe(2)
+    expect(
+      blocks
+        .filter(block => block.classes().includes('tm-talk-block-pair'))
+        .map(block => block.attributes('aria-label')?.slice(6, 8))
+    ).toEqual(['03', '06'])
+  })
 
-  test('links desktop stage metadata, active beat ticks, tri-dot TEAM highlights, and attached punctuation', async () => {
+  test('counts the beat, marks the beats ahead, tri-dot TEAM highlights, and attached punctuation', async () => {
     const talk = await mounted(0)
-    expect(talk.findAll('[aria-label="Speakers"]').map(node => node.attributes('role'))).toEqual(['group', 'group'])
-    expect(talk.findAll('.tm-talk-counter')).toHaveLength(1)
-    expect(talk.get('.tm-talk-stage-head .tm-talk-counter').text()).toBe('PLATE 01 / 13 · PART I · THE QUESTION')
-    expect(talk.get('.tm-talk-stage-head .tm-talk-mono').text()).toBe('BEAT 01 / 03')
+    expect(talk.findAll('[aria-label="Speakers"]').map(node => node.attributes('role'))).toEqual(['group'])
+    expect(talk.get('.tm-talk-beatno').text()).toBe('BEAT 01 / 03')
     expect(talk.find('.tm-talk-fdot-tri').exists()).toBe(true)
     await talk.get('button.tm-talk-fk-team').trigger('click')
     expect(
@@ -83,19 +79,17 @@ describe('the recorded talk', () => {
     expect(talk.get('.tm-talk-caption').text()).toContain('Emma Morse,')
     expect(talk.get('.tm-talk-caption').text()).toContain('James Parkington.')
     await talk.get('button[aria-label="Next beat"]').trigger('click')
-    expect(talk.get('.tm-talk-stage-head .tm-talk-mono').text()).toBe('BEAT 02 / 03')
-    expect(talk.findAll('.tm-talk-vtick-on')).toHaveLength(1)
-    expect(talk.findAll('.tm-talk-ttick-on')).toHaveLength(1)
+    expect(talk.get('.tm-talk-beatno').text()).toBe('BEAT 02 / 03')
   })
 })
 
 test('jumps from the index and portraits to the corresponding slide and speaker', async () => {
   const talk = await mounted()
-  await talk.findAll('.tm-talk-tape .tm-talk-index-step')[2]!.trigger('click')
+  await talk.findAll('.tm-talk-index-step')[6]!.trigger('click')
   await talk.findAll('.tm-talk-bdot')[2]!.trigger('click')
   expect(talk.findAll('.tm-talk-bdot').map(node => node.text())).toEqual(['01', '02', '03', '04', '05'])
   expect(talk.findAll('.tm-talk-fkey').map(node => node.text())).toEqual(['DATUM', 'CHAIN', 'VARIABLE'])
-  await talk.get('.tm-talk-rail .tm-talk-face').trigger('click')
+  await talk.get('.tm-talk-faces .tm-talk-face').trigger('click')
   expect(talk.get('audio').element.currentTime).toBe(0)
 })
 
@@ -110,11 +104,11 @@ describe('the slide timeline and caption', () => {
 
   const chapters = RECORDING.slides.map(([at], index) => ({ at, index }))
   test.each(chapters)(
-    'jumps to slide $index at $at from the vertical rail and sets the address',
+    'jumps to slide $index at $at from its stretch of track and sets the address',
     async ({ at, index }) => {
       const talk = await mounted()
       const audio = talk.get('audio').element
-      const block = talk.findAll('button.tm-talk-vblock')[index]!
+      const block = talk.findAll('button.tm-talk-tblock')[index]!
       await block.trigger('click')
       expect(audio.currentTime).toBe(at)
       expect(block.attributes('aria-current')).toBe('true')
@@ -145,14 +139,14 @@ describe('chapter gestures', () => {
     const talk = await mounted()
     const audio = talk.get('audio').element
     const play = vi.spyOn(audio, 'play').mockResolvedValue()
-    const rail = talk.get('.tm-talk-vfield')
+    const rail = talk.get('.tm-talk-tfield')
     const block = rail.get('button')
-    vi.spyOn(rail.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 80, 500))
+    vi.spyOn(rail.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 500, 50))
     await block.trigger('pointerdown', { button: 0, clientX: 10, clientY: 12, pointerId: 1 })
-    await block.trigger('pointermove', { clientX: 10, clientY: 200, pointerId: 1 })
+    await block.trigger('pointermove', { clientX: 200, clientY: 12, pointerId: 1 })
     expect(audio.currentTime).toBeCloseTo(RECORDING.duration * 0.4)
     expect(location.hash).toBe('')
-    await block.trigger('pointerup', { clientY: 250, pointerId: 1 })
+    await block.trigger('pointerup', { clientX: 250, pointerId: 1 })
     await block.trigger('click', { detail: 1 })
     expect(play).not.toHaveBeenCalled()
     expect(location.hash).toBe(`#t=${RECORDING.duration / 2}`)
@@ -162,22 +156,17 @@ describe('chapter gestures', () => {
   })
 })
 
-describe('pointer capture on the timelines', () => {
-  test('keeps a scrub with its first pointer across both timelines, even outside the rail', async () => {
+describe('pointer capture on the tracks', () => {
+  test('keeps a scrub with its first pointer, even outside the track', async () => {
     const talk = await mounted()
-    const rail = talk.get('.tm-talk-vfield')
     const tape = talk.get('.tm-talk-tfield')
-    vi.spyOn(rail.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 80, 500))
     vi.spyOn(tape.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 50))
-    await rail.trigger('pointerdown', { button: 0, clientY: 250, pointerId: 1 })
-    await rail.trigger('pointerleave')
-    await rail.trigger('pointermove', { clientY: 400, pointerId: 2 })
-    await tape.trigger('pointerdown', { button: 0, clientX: 50, pointerId: 2 })
-    await tape.trigger('pointermove', { clientX: 60, pointerId: 2 })
+    await tape.trigger('pointerdown', { button: 0, clientX: 200, pointerId: 1 })
+    await tape.trigger('pointerleave')
+    await tape.trigger('pointermove', { clientX: 320, pointerId: 2 })
     expect(talk.get('audio').element.currentTime).toBe(RECORDING.duration / 2)
-    expect(talk.find('.tm-talk-vtip').exists()).toBe(true)
-    expect(talk.find('.tm-talk-ttip').exists()).toBe(false)
-    await rail.trigger('pointerup', { clientY: 550, pointerId: 1 })
+    expect(talk.find('.tm-talk-ttip').exists()).toBe(true)
+    await tape.trigger('pointerup', { clientX: 440, pointerId: 1 })
     expect(talk.get('audio').element.currentTime).toBe(RECORDING.duration)
   })
 
@@ -267,16 +256,16 @@ describe('the clocks of the edited talk', () => {
     const last = { beat: 3, slide: 11 }
     expect(localTime(first, 491.31)).toBe(0)
     expect(localTime(first, 493.52)).toBe(0)
-    expect(localTime(first, 501.95)).toBeCloseTo(8.6)
-    expect(localTime(last, 553.85)).toBeCloseTo(64.04)
-    expect(localTime(last, 559.02)).toBeCloseTo(69.34)
-    expect(localTime(last)).toBeCloseTo(69.34)
+    expect(localTime(first, 501.95)).toBeCloseTo(8.43)
+    expect(localTime(last, 553.85)).toBeCloseTo(60.33)
+    expect(localTime(last, 559.02)).toBeCloseTo(65.5)
+    expect(localTime(last)).toBeCloseTo(65.83)
   })
 
   test('lets the last frame of the closing slide settle after the last word', () => {
     const closing = { beat: 2, slide: 12 }
-    expect(localTime(closing, 591.35)).toBeCloseTo(30.12)
-    expect(localTime(closing, 598)).toBeCloseTo(30.58)
+    expect(localTime(closing, 591.35)).toBeCloseTo(VOICE_END)
+    expect(localTime(closing, 598)).toBeCloseTo(CLOSE.total)
   })
 })
 
@@ -289,8 +278,8 @@ describe('the pages naming the talk', () => {
   test('reads every page that links the talk', () => {
     expect(Object.keys(pages)).toHaveLength(3)
   })
-  test.each(Object.entries(pages))('%s names the release the recording comes from', (_, text) => {
-    expect(text.match(/\d+\.\d+\.\d+/gu)).toContain(RECORDING.release)
-    expect(text).toContain(`as of \`${RECORDING.release}\``)
+  test.each(Object.entries(pages))('%s names the version the talk is as of', (_, text) => {
+    expect(text.match(/\d+\.\d+\.\d+/gu)).toContain(RECORDING.asOf)
+    expect(text).toContain(`as of \`${RECORDING.asOf}\``)
   })
 })

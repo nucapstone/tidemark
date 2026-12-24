@@ -3,16 +3,20 @@
  * recorded talk shows. A slide timed to individual words carries the clock
  * of its original take, before the recording was edited.
  */
-import type { Talk } from '../../deck/deck.ts'
-import type { Recording } from '../slides/timeline.ts'
-import { FINDINGS } from './findings.ts'
-import { METHOD } from './method.ts'
-import { QUESTION } from './question.ts'
+import type { Talk } from '../../deck/talk.ts'
+import { dressed } from './dressed.ts'
+import { FINDINGS_SLIDES } from './findings-slides.ts'
+import { METHOD_SLIDES } from './method-slides.ts'
+import { type Chapter, OUTLINE } from './outline.ts'
+import { QUESTION_SLIDES } from './question-slides.ts'
+
+/** Every slide's drawing, in the order of `OUTLINE`. */
+const DRAWINGS = [...QUESTION_SLIDES, ...METHOD_SLIDES, ...FINDINGS_SLIDES]
 
 /**
- * Where a drawing holds past the last word, keep that rest out of the
- * spoken interval when mapping the edited master back to the take.
+ * The talk's slides in order, each wearing the type, hues, and marks they
+ * share, with its head where the talk's boards set it.
  */
-type Chapter = Talk['slides'][number] & { recording: Recording; rest?: number }
-
-export const SLIDES: readonly Chapter[] = [...QUESTION, ...METHOD, ...FINDINGS]
+export const SLIDES: readonly (Chapter & Talk['slides'][number])[] = OUTLINE.map((chapter, index) =>
+  Object.assign({ slide: dressed(DRAWINGS[index]!) }, chapter)
+)

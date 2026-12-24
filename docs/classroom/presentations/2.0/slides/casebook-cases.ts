@@ -3,13 +3,13 @@
  * Brook's culvert under the street, and the hairline SWOT's processing moved
  * a gauge by.
  */
-import { clamp } from '@tidemark/kit/drawing'
-
 import type { Scene } from '../../beats/scene.ts'
 import { GAP, SCENE } from './casebook-data.ts'
-import { HUE, dimension, filled, head, label, pivot, sine, stroke, tag } from './casebook-icons.ts'
+import { HUE, dimension, filled, head, label, pivot, place, sine, stroke, tag } from './casebook-icons.ts'
 import { SAID } from './casebook-said.ts'
-import { alpha, drawn, popped, place } from './motion.ts'
+import { sprung } from './eased.ts'
+import { alpha, drawn, popped } from './motion.ts'
+import { glide } from './opening-motion.ts'
 import { EASE, run } from './timeline.ts'
 
 const {
@@ -23,12 +23,12 @@ const {
 } = SCENE
 
 /**
- * A part that rises `dy` into place from `at` while it fades in, `k` times its
+ * A part sprung up `dy` into place from `at` while it fades in, `k` times its
  * size.
  */
 function risen(part: SVGElement, now: number, at: number, dy = 10, k = 1): void {
-  const p = run(now, at, 0.5)
-  alpha(part, p * 2)
+  const p = sprung(now, at, 0.18, 0.6)
+  alpha(part, p)
   place(part, 0, dy * (1 - p), k)
 }
 
@@ -49,23 +49,24 @@ function arrow(sc: Scene, parent: Element, x: number, y0: number, y1: number, hu
  */
 export function jonesport(sc: Scene, scene: SVGGElement) {
   const group = sc.g({}, scene)
-  const ghost = stroke(sc, group, `M${right + 8} ${water}H1180`, 'stroke:var(--tm-apricot);stroke-dasharray:4 8', 2.5)
-  const drop = arrow(sc, group, gap, water + 6, GAP.drop, 'tm-apricot')
+  const dashed = 'stroke:var(--tm-apricot-shown);stroke-dasharray:4 8'
+  const ghost = stroke(sc, group, `M${right + 8} ${water}H1180`, dashed, 2.5)
+  const drop = arrow(sc, group, gap, water + 6, GAP.drop, 'tm-apricot-shown')
   const dropL = label(sc, gap + 20, water + 76, 'GAUGE DROPS', { halo: true, hue: HUE.apricot }, group)
-  const jump = arrow(sc, group, 1000, water - 6, GAP.jonesport, 'tm-toronto')
+  const jump = arrow(sc, group, 1000, water - 6, GAP.jonesport, 'cb-toronto')
   const jumpL = label(sc, 1020, water - 60, 'SWOT +40.2', { halo: true, hue: HUE.toronto }, group)
   pivot(dropL, jumpL)
   return {
     paint(now: number): void {
       alpha(group, 1 - run(now, SAID.lindsey, 0.36))
       alpha(ghost, now >= SAID.dropped ? 1 : 0)
-      drawn(drop.shaft, run(now, SAID.dropped + 0.1, 0.7))
+      drawn(drop.shaft, run(now, SAID.dropped + 0.1, 0.7, glide))
       popped(drop.head, run(now, SAID.dropped + 0.7, 0.4), 0.4, gap, GAP.drop)
-      drawn(jump.shaft, run(now, SAID.jump - 0.2, 0.8))
+      drawn(jump.shaft, run(now, SAID.jump - 0.2, 0.8, glide))
       popped(jump.head, run(now, SAID.jump + 0.5, 0.4), 0.4, 1000, GAP.jonesport)
       const swell = 1 + 0.12 * Math.sin(Math.PI * run(now, SAID.same, 0.6, EASE.line))
       risen(dropL, now, SAID.dropped + 0.5, 10, swell)
-      risen(jumpL, now, SAID.jump + 0.2, 10, swell)
+      risen(jumpL, now, SAID.jump + 0.16, 10, swell)
     }
   }
 }
@@ -100,7 +101,7 @@ function brookWater(sc: Scene, group: SVGGElement, radius: number) {
     'rect',
     {
       height: 36,
-      style: 'fill:color-mix(in srgb, var(--tm-toronto) 45%, transparent)',
+      style: 'fill:color-mix(in srgb, var(--cb-toronto) 45%, transparent)',
       width: 2 * radius - 4,
       x: post - radius + 2,
       y: bed - 36
@@ -134,7 +135,7 @@ export function lindsey(sc: Scene, scene: SVGGElement) {
     sc,
     group,
     `${waves}V${bed}H1080Z`,
-    'fill:color-mix(in srgb, var(--tm-toronto) 30%, transparent)'
+    'fill:color-mix(in srgb, var(--cb-toronto) 30%, transparent)'
   )
   const harborW = sc.el('path', { class: 'tk-cb-pen', d: waves, pathLength: 1, 'stroke-width': 4 }, group)
   const harborL = label(sc, 1280, 536, 'THE HARBOR', { anchor: 'end', halo: true, hue: HUE.toronto }, group)
@@ -148,20 +149,20 @@ export function lindsey(sc: Scene, scene: SVGGElement) {
     paint(now: number): void {
       alpha(group, 1 - run(now, SAID.processing, 0.42))
       const set = run(now, SAID.sits, 0.6)
-      drawn(wall, run(now, SAID.sits, 0.9))
+      drawn(wall, run(now, SAID.sits, 0.9, glide))
       alpha(wall, set)
       alpha(courses, set)
-      alpha(brook, run(now, SAID.sits + 0.5, 0.5))
-      alpha(brookW, run(now, SAID.sits + 0.5, 0.5))
+      alpha(brook, run(now, SAID.sits + 0.5, 0.48, glide))
+      alpha(brookW, run(now, SAID.sits + 0.5, 0.48, glide))
       risen(brookL, now, SAID.sits + 0.7)
       const street = run(now, SAID.main - 0.2, 0.6)
       place(deck, 0, 0, street, 1)
       alpha(deck, 0.72 * street)
-      risen(deckL, now, SAID.main)
+      risen(deckL, now, SAID.main + 0.015)
       const bay = run(now, SAID.harbor - 0.2, 0.6)
       place(harbor, 0, 0, 1, bay)
       alpha(harbor, bay)
-      drawn(harborW, run(now, SAID.harbor - 0.1, 0.6))
+      drawn(harborW, run(now, SAID.harbor - 0.1, 0.6, glide))
       risen(harborL, now, SAID.harbor)
       risen(harborS, now, SAID.sees - 0.1)
     }
@@ -200,13 +201,13 @@ export function processing(sc: Scene, scene: SVGGElement) {
   hair.style.transformOrigin = 'center left'
   return {
     paint(now: number): void {
-      alpha(group, 1 - run(now, SAID.again, 0.36))
+      alpha(group, 1 - run(now, SAID.again, 0.16))
       const bar = run(now, SAID.sixteen, 0.5)
       place(hair, 0, 0, bar, 1)
       alpha(hair, bar)
-      drawn(lead, run(now, SAID.sixteen + 0.2, 0.4))
-      risen(named, now, SAID.sixteen + 0.4)
-      alpha(ref, clamp(run(now, SAID.processing + 0.9, 0.5)))
+      drawn(lead, run(now, SAID.sixteen + 0.2, 0.4, glide))
+      risen(named, now, SAID.sixteen + 0.3)
+      alpha(ref, run(now, SAID.processing + 0.9, 0.5, glide))
       risen(refL, now, SAID.processing + 1.2)
     }
   }

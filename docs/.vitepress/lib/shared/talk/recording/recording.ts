@@ -17,6 +17,11 @@ export interface Line {
  * beats begins, the first being the slide's own.
  */
 export interface Recording {
+  /**
+   * The version the talk's findings are as of, which the pages naming the talk
+   * state and which can be earlier than the `release` holding the file.
+   */
+  readonly asOf?: string
   readonly duration: number
   readonly file: string
   readonly lines: readonly Line[]
@@ -145,6 +150,18 @@ export const heldIn = (hash: string): number | undefined => {
  * to a millisecond, the same precision as the tracks.
  */
 export const addressOf = (seconds: number): string => `#t=${Math.round(seconds * 1000) / 1000}`
+
+/** The second the recording starts from, past the digital silence opening the master. */
+export const FIRST_SOUND = 0.55
+
+/**
+ * The second the page stands at in `player`, which is the start while the player
+ * rests on the first sound ahead of a press.
+ */
+export function standingAt(player: HTMLAudioElement | undefined): number {
+  const at = player?.currentTime ?? 0
+  return player?.paused && Math.abs(at - FIRST_SOUND) < 0.01 ? 0 : at
+}
 
 /**
  * Whether every moment of `list` comes after the one before it.

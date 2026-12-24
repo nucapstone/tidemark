@@ -14,6 +14,11 @@ export { Written } from './pencil-hand.ts'
  * The pencil's body in wood and its graphite point, drawn from the tip.
  */
 const BODY = 'M1 -9L6 -12L25 -41L18 -45Z'
+/**
+ * The hand's face, asked for by name since no page text waits on it until the
+ * first words are set.
+ */
+const HAND = '1em Kalam'
 const POINT = 'M0 0L1 -9L6 -12Z'
 
 /**
@@ -31,11 +36,18 @@ export class Pencil {
     this.#nib = sc.g({ opacity: 0 })
     sc.el('path', { class: 'tk-pencil-wood', d: BODY }, this.#nib)
     sc.el('path', { class: 'tk-pencil-point', d: POINT }, this.#nib)
-    void document.fonts?.ready.then(() => this.refit())
+    let measured = ''
+    // Queued here, so it runs once the slide has drawn and made its first fits.
+    queueMicrotask(() => {
+      measured = this.#widths()
+    })
+    void Promise.all([document.fonts?.load?.(HAND), document.fonts?.ready]).then(
+      () => this.#widths() !== measured && this.refit()
+    )
   }
 
   /**
-   * Runs `fit` now and again whenever the faces load.
+   * Runs `fit` now, and again where a face that loads changes a line's width.
    */
   fit(fit: () => void): void {
     fit()
@@ -100,7 +112,6 @@ export class Pencil {
     )
     const id = sc.id(`hand${index}`)
     const mask = sc.el('mask', { height: 900, id, maskUnits: 'userSpaceOnUse', width: 1600, x: 0, y: 0 }, sc.defs)
-    text.setAttribute('mask', `url(#${id})`)
     const seed = index * 53
     const dys = Array.from(words, (_, at) => 1.6 * jit(seed + at * 3))
     text.setAttribute('rotate', Array.from(words, (_, at) => fx(2.6 * jit(seed + 700 + at))).join(' '))
@@ -115,5 +126,24 @@ export class Pencil {
       written.fit()
     })
     return written
+  }
+
+  /**
+   * The width of every line of words on the slide, which a face that loads
+   * changes.
+   */
+  #widths(): string {
+    return Array.from(this.#sc.svg.querySelectorAll('text'), widthOf).join()
+  }
+}
+
+/**
+ * The width a line of words takes, or zero before it lays out.
+ */
+export function widthOf(text: SVGTextElement): number {
+  try {
+    return text.getComputedTextLength()
+  } catch {
+    return 0
   }
 }

@@ -1,25 +1,26 @@
 /**
- * The lens slide 7 opens on: Maine's coast falls to Bar Harbor, one real
- * pass's samples sweep in line by line, a 5 km ring and the coast cut sort them
- * into the three classes the key names, and the map outside 10 km closes to a
+ * The lens slide 7 opens on: Maine's coast about Bar Harbor, one real pass's
+ * samples sweeping in line by line, a 5 km ring and the coast cut sorting them
+ * into the three classes the key names, and the map outside 10 km closing to a
  * lens. Later beats tilt the lens flat into the sea's surface over the datum
  * chain.
  */
-import { clamp } from '@tidemark/kit/drawing'
+import { type Box, type Point, clamp, distance } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { BY_STATION } from '../../stage/gauges.ts'
+import { BY_STATION, type Located } from '../../stage/gauges.ts'
 import * as site from '../../stage/site.ts'
 import { NARRATED } from '../../1.0/talk/pass.ts'
-import { fx, drawn, rise, show } from './motion.ts'
-import { RECORDING, SAID } from './residual-said.ts'
+import { RADIANS, fx, drawn, rise, show } from './motion.ts'
+import { fade } from './residual-ink.ts'
+import { RECORDED, SAID } from './residual-said.ts'
 import { EASE, run } from './timeline.ts'
 
 /**
  * The lens's center and radius on the stage, and the stage's pixels to a
  * kilometer on it.
  */
-export const LENS = { cx: 328, cy: 440, km: 26.4, r: 264 } as const
+export const LENS = { cx: 328, cy: 440, km: 24.5, r: 245 } as const
 
 /**
  * How far the lens's samples reach beyond the gauge, and the ring that keeps
@@ -28,11 +29,28 @@ export const LENS = { cx: 328, cy: 440, km: 26.4, r: 264 } as const
 const RING = 5
 
 /**
- * When the map falls to the gauge, the samples sweep in, and the outside
- * closes.
+ * The share of the way at `u` along CSS's `cubic-bezier(0.32, 0.72, 0, 1)`,
+ * which leaves fast and settles long, its curve's parameter found by halving.
  */
-const FALL = { from: 0.25, to: Math.max(1.65, SAID.thousands - 0.2) } as const
-const SWEEP = { from: SAID.thousands - 0.1, length: 1.8 } as const
+export function glide(u: number): number {
+  const at = clamp(u)
+  if (at === 0 || at === 1) return at
+  let [low, high] = [0, 1]
+  for (let step = 0; step < 24; step++) {
+    const t = (low + high) / 2
+    if (0.96 * (1 - t) ** 2 * t + t ** 3 < at) low = t
+    else high = t
+  }
+  return 2.16 * (1 - low) ** 2 * low + 3 * (1 - low) * low ** 2 + low ** 3
+}
+
+/**
+ * When the samples sweep in at a steady pace, the gauge is ringed and named,
+ * and the outside closes. The first `held` lines show from the start, as the
+ * camera from the slide before carries them in.
+ */
+const SWEEP = { from: SAID.thousands - 0.1, held: 30, length: 1.8 } as const
+const NAMED = SAID.thousands + 0.54
 const CLOSE = { from: SAID.coastline + 0.7, length: 0.9 } as const
 
 /**
@@ -48,6 +66,7 @@ export interface Tone {
 }
 
 const BAR_HARBOR = BY_STATION.get('NWLON_8413320')!
+const FRAME: Box = [0, 0, 1600, 900]
 const NAMES = [
   ['BEYOND 5 KM', 'tk-rs-f-quiet'],
   ['BY THE SHORE', 'tk-rs-f-apricot'],
@@ -63,7 +82,7 @@ const circles = (points: readonly (readonly [number, number])[], r: number): str
 
 /**
  * The pass's samples by cross-track line, each as the three classes' points:
- * beyond the ring (two of every three left out), within it but on or near the
+ * beyond the ring (the third of every three kept), within it but on or near the
  * shore, and kept.
  */
 function lines(): readonly (readonly (readonly [number, number])[][])[] {
@@ -73,7 +92,7 @@ function lines(): readonly (readonly (readonly [number, number])[][])[] {
   const by = new Map<number, [number, number][][]>()
   for (const sample of NARRATED.samples) {
     const at = sample.distance > RING * 1000 ? 0 : kept.has(sample) ? 2 : 1
-    if (at === 0 && far++ % 3) continue
+    if (at === 0 && far++ % 3 !== 2) continue
     if (!by.has(sample.line)) by.set(sample.line, [[], [], []])
     by.get(sample.line)![at]!.push([sample.east * u, -sample.north * u])
   }
@@ -81,21 +100,65 @@ function lines(): readonly (readonly (readonly [number, number])[][])[] {
 }
 
 /**
- * The coast plate falling to Bar Harbor, clipped to the lens once the outside
- * closes, and the tilt group that lays the whole lens flat.
+ * How many times its size the coast plate fitted by `fit` draws under the lens,
+ * whose kilometer runs east along Bar Harbor's parallel, at 111.32 km to a
+ * degree of longitude on the equator.
+ */
+function enlarged(fit: ReturnType<typeof site.fitOf>): number {
+  const { latitude, longitude } = BAR_HARBOR
+  const east = { latitude, longitude: longitude + 1 / (111.32 * Math.cos(latitude * RADIANS)) }
+  return LENS.km / distance(fit.at(BAR_HARBOR), fit.at(east))
+}
+
+/**
+ * Where `place` stands on the stage under the lens, which holds Bar Harbor at
+ * its center.
+ */
+export function onLens(place: Located): Point {
+  const fit = site.recorded.fitOf(FRAME)
+  const full = enlarged(fit)
+  const [[x, y], [px, py]] = [fit.at(place), fit.at(BAR_HARBOR)]
+  return [LENS.cx + full * (x - px), LENS.cy + full * (y - py)]
+}
+
+/**
+ * The coast plate with Bar Harbor at the lens's center, drawn twice: `around`,
+ * the map that fades beyond the lens, and `core`, its copy clipped to the lens.
+ * Both lie in the tilt group that lays the whole lens flat, and that in the
+ * `data-map` group, which holds the whole plate.
  */
 function plate(sc: Scene) {
-  const ch = site.plate(sc, [0, 0, 1600, 900], 26)
+  const ch = site.recorded.plate(sc, FRAME, 26, undefined, { land: 'tk-rs-shore', bare: true })
   const [px, py] = ch.local(BAR_HARBOR)
-  const tilt = sc.g({})
-  sc.svg.insertBefore(tilt, sc.svg.firstChild)
-  const clipId = sc.id('lens')
-  sc.el('circle', { cx: LENS.cx, cy: LENS.cy, r: LENS.r }, sc.el('clipPath', { id: clipId }, sc.defs))
-  const clipped = sc.g({}, tilt)
-  clipped.append(ch.group)
+  const full = enlarged(ch.fit)
+  ch.world.setAttribute(
+    'transform',
+    `translate(${fx(LENS.cx - full * px)} ${fx(LENS.cy - full * py)}) scale(${full.toFixed(4)})`
+  )
+  const map = sc.g({ 'data-map': '' })
+  sc.svg.insertBefore(map, sc.svg.firstChild)
+  const tilt = sc.g({}, map)
+  const lensId = sc.id('lens')
+  sc.el('circle', { cx: LENS.cx, cy: LENS.cy, r: LENS.r }, sc.el('clipPath', { id: lensId }, sc.defs))
+  const holeId = sc.id('beyond')
   const hole = `M0 0H1600V900H0Z M${LENS.cx - LENS.r + 1} ${LENS.cy}a${LENS.r - 1} ${LENS.r - 1} 0 1 0 ${2 * LENS.r - 2} 0a${LENS.r - 1} ${LENS.r - 1} 0 1 0 ${2 - 2 * LENS.r} 0Z`
-  const cover = sc.el('path', { class: 'tk-rs-cover', d: hole, 'fill-rule': 'evenodd', opacity: 0 }, clipped)
-  return { ch, clipId, clipped, cover, full: LENS.km / site.kilometer(ch.fit, BAR_HARBOR), px, py, tilt }
+  sc.el('path', { 'clip-rule': 'evenodd', d: hole }, sc.el('clipPath', { id: holeId }, sc.defs))
+  const around = sc.g({}, tilt)
+  around.append(ch.group)
+  const core = sc.g({ 'clip-path': `url(#${lensId})` }, tilt)
+  core.append(ch.world.cloneNode(true))
+  return { around, core, holeId, tilt }
+}
+
+/**
+ * Leaves the map `outside` of its strength beyond the lens. The map itself
+ * fades, with no cover over it, so the ground under the slide shows through.
+ */
+function close({ around, core, holeId }: ReturnType<typeof plate>, outside: number): void {
+  core.setAttribute('display', outside < 1 ? 'inline' : 'none')
+  around.setAttribute('display', outside > 0 ? 'inline' : 'none')
+  around.setAttribute('opacity', outside.toFixed(2))
+  around.setAttribute('clip-path', outside < 1 ? `url(#${holeId})` : 'none')
 }
 
 /**
@@ -146,8 +209,8 @@ function legend(sc: Scene) {
  * the shore's, and the kept.
  */
 function strengths(now: number, { kept, shore }: Tone): readonly [number, number, number] {
-  const far = 1 - 0.85 * run(now, SAID.within, 0.7, EASE.inOut)
-  const by = 1 - 0.85 * run(now, SAID.coastline, 0.7, EASE.inOut)
+  const far = 1 - 0.85 * run(now, SAID.within, 0.7, glide)
+  const by = 1 - 0.85 * run(now, SAID.coastline, 0.7, glide)
   return [far, by + (1 - by) * shore, kept]
 }
 
@@ -163,34 +226,23 @@ export function lens(sc: Scene) {
     labels: field.labels,
     paint(now: number, tone: Tone): void {
       const { kept, lift, shore, tilt: flat } = tone
-      const f = run(now, FALL.from, FALL.to - FALL.from, EASE.inOut)
-      const k = Math.exp(Math.log(base.full) * f)
-      const gx = base.px + (LENS.cx - base.px) * f
-      const gy = base.py + (LENS.cy - base.py) * f
-      base.ch.world.setAttribute(
-        'transform',
-        `translate(${fx(gx - k * base.px)} ${fx(gy - k * base.py)}) scale(${k.toFixed(4)})`
-      )
-      show(field.group, f >= 1 ? 1 : 0)
-      show(field.rim, run(now, FALL.to, 0.4))
-      const swept = run(now, SWEEP.from, SWEEP.length, EASE.inOut) * field.sweeps.length
+      show(field.rim, run(now, NAMED, 0.4))
+      const swept = Math.max(SWEEP.held, run(now, SWEEP.from, SWEEP.length, EASE.line) * field.sweeps.length)
       field.sweeps.forEach((sweep, at) => sweep.setAttribute('opacity', at < swept ? '1' : '0'))
       const [far, by] = strengths(now, { kept, lift, shore, tilt: flat })
       ;[far, by, kept].forEach((strength, at) => field.dots.style.setProperty(`--o${at}`, strength.toFixed(2)))
       drawn(field.ring, run(now, SAID.within - 0.2, 0.8, EASE.out))
       rise(field.km, run(now, SAID.five - 0.2, 0.5), 8)
-      rise(field.name, run(now, FALL.to, 0.5), 8)
+      fade(field.name, run(now, NAMED, 0.47), 8)
       paintKey(key, now, [far, by, kept * (1 - 0.7 * flat)])
-      const outside = 1 - clamp(run(now, CLOSE.from, CLOSE.length, EASE.inOut))
-      base.cover.setAttribute('opacity', (1 - outside).toFixed(2))
-      base.clipped.setAttribute('clip-path', outside <= 0 ? `url(#${base.clipId})` : 'none')
+      close(base, 1 - clamp(run(now, CLOSE.from, CLOSE.length, glide)))
       base.tilt.setAttribute(
         'transform',
         flat > 0
           ? `translate(0 ${fx((lift - LENS.cy) * flat)}) translate(${LENS.cx} ${LENS.cy}) scale(1 ${(1 - 0.84 * flat).toFixed(4)}) translate(${-LENS.cx} ${-LENS.cy})`
           : ''
       )
-      show(field.labels, 1 - run(now, SAID.ellipsoid - 1.5, 0.4) + run(now, RECORDING.starts[4]! - 0.3, 0.4))
+      show(field.labels, 1 - run(now, SAID.ellipsoid - 1.5, 0.4) + run(now, RECORDED - 0.3, 0.4))
     }
   }
 }

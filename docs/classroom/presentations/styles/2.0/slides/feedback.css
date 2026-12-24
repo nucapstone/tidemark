@@ -2,14 +2,17 @@
    over a band drawn as slide 3's cutaway, and two November cards stamped with their ratings. */
 
 @utility tk-feedback {
-  --tk-graphite : color-mix(in srgb, var(--tm-ink) 62%, var(--tm-page));
+  --tk-graphite : light-dark(color-mix(in srgb, var(--tm-quiet) 77%, var(--tm-toronto-haze)), color-mix(in srgb, color-mix(in srgb, var(--tm-quiet) 70%, var(--tm-ground)) 75%, var(--tm-toronto-pale)));
   --tk-line     : light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale));
 
-  & .tk-fb-toronto { --hue: var(--tm-toronto); --hue-text: var(--tm-deep); }
+  /* Linux Chrome otherwise rounds each letter's advance to a whole pixel, which narrows the plan's lines. */
+  text-rendering: geometricPrecision;
 
-  & .tk-fb-celadon { --hue: var(--tm-celadon); --hue-text: var(--tm-celadon-text); }
+  & .tk-fb-toronto { --hue: var(--tk-toronto); --hue-text: var(--tm-deep); }
 
-  & .tk-fb-apricot { --hue: var(--tm-apricot); --hue-text: var(--tm-apricot-text); }
+  & .tk-fb-celadon { --hue: var(--tk-celadon); --hue-text: var(--tm-celadon-text); }
+
+  & .tk-fb-apricot { --hue: var(--tk-apricot); --hue-text: var(--tm-apricot-text); }
 
   & .tk-stroke {
     fill            : var(--tk-graphite);
@@ -35,12 +38,12 @@
   & .tk-hand {
     fill        : var(--tk-graphite);
     font-family : var(--vp-font-family-base);
-    font-size   : 30px;
+    font-size   : 28px;
     font-style  : italic;
     font-weight : 500;
   }
 
-  & .tk-hand-note { font-size: 28px; }
+  & .tk-hand-note { font-size: 26px; }
 
   & .tk-uncover {
     fill            : none;
@@ -48,7 +51,7 @@
     stroke-linejoin : round;
   }
 
-  & .tk-fb-label { font-size: 24px; }
+  & .tk-fb-label { @apply tk-label stage-text-12; }
 
   & .tk-fb-plan {
     font-family : var(--vp-font-family-mono);
@@ -65,21 +68,23 @@
 
   & .tk-fb-rule-book {
     fill         : none;
-    stroke       : color-mix(in srgb, var(--tm-toronto) 55%, transparent);
+    stroke       : color-mix(in srgb, var(--tk-toronto) 40%, transparent);
     stroke-width : 1.5;
   }
 
+  & .tk-fb-rule-head { stroke: color-mix(in srgb, var(--tk-toronto) 55%, transparent); }
+
   & .tk-fb-chip {
-    fill         : color-mix(in srgb, var(--tm-toronto) 16%, var(--tm-page));
-    stroke       : var(--tm-toronto);
+    fill         : color-mix(in srgb, var(--tk-toronto) 16%, var(--tm-page));
+    stroke       : var(--tk-toronto);
     stroke-width : 2;
   }
 
   & .tk-fb-chip-words { fill: var(--tm-deep); }
 
-  & .tk-fb-swath-bar { fill: color-mix(in srgb, var(--tm-toronto) 32%, transparent); }
+  & .tk-fb-swath-bar { fill: color-mix(in srgb, var(--tk-toronto) 32%, transparent); }
 
-  & .tk-fb-dot { fill: var(--tm-apricot); }
+  & .tk-fb-dot { fill: var(--tk-apricot); }
 
   & .tk-fb-line {
     fill            : none;
@@ -89,7 +94,7 @@
     stroke-width    : 2.4;
   }
 
-  & .tk-fb-arm { stroke-width: 2.2; }
+  & :is(.tk-fb-arm, .tk-fb-crest) { stroke-width: 2.2; }
 
   & .tk-fb-brace {
     stroke         : light-dark(var(--tm-cashmere-deep), var(--tm-cashmere));
@@ -118,6 +123,8 @@
     stroke-width : 2;
   }
 
+  & .tk-fb-pier-deck { stroke-width: 2.2; }
+
   & .tk-fb-edge {
     fill            : var(--hue);
     stroke          : var(--tm-ink);
@@ -131,9 +138,14 @@
     stroke-width : 1;
   }
 
+  & .tk-fb-eye-lit {
+    fill   : var(--tk-celadon);
+    stroke : var(--tm-page);
+  }
+
   & .tk-fb-beam {
     fill             : none;
-    stroke           : var(--tm-celadon);
+    stroke           : var(--tk-celadon);
     stroke-dasharray : 3 5;
     stroke-linecap   : round;
     stroke-opacity   : 0.6;
@@ -142,7 +154,7 @@
 
   & .tk-fb-ring {
     fill         : none;
-    stroke       : var(--tm-celadon);
+    stroke       : var(--tk-celadon);
     stroke-width : 2.5;
   }
 
@@ -155,9 +167,15 @@
 
   & .tk-fb-head { fill: var(--hue); }
 
-  & .tk-fb-celadon-line { --hue: var(--tm-celadon); }
+  & .tk-fb-celadon-line { --hue: var(--tk-celadon); }
 
-  & .tk-fb-toronto-line { --hue: var(--tm-toronto); }
+  & .tk-fb-toronto-line { --hue: var(--tk-toronto); }
+
+  & .tk-fb-craft :is(path, rect) {
+    fill         : var(--tm-page);
+    stroke       : var(--tm-ink);
+    stroke-width : 2.2px;
+  }
 
   & .tk-fb-swath {
     fill         : var(--tk-line);
@@ -213,14 +231,14 @@
 
   & .tk-fb-signal {
     fill           : none;
-    stroke         : var(--tm-toronto);
+    stroke         : var(--tk-toronto);
     stroke-linecap : round;
     stroke-width   : 2.5;
   }
 
   & .tk-fb-rule {
     fill         : none;
-    stroke       : var(--tm-toronto);
+    stroke       : var(--tk-toronto);
     stroke-width : 2;
   }
 

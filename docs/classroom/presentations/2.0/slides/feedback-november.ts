@@ -90,13 +90,13 @@ function method(sc: Scene, kind: 'base' | 'net', parent: Element): SVGPathElemen
  * A rating stamp: a double-ruled plate in the card's hue with its words.
  */
 function stamp(sc: Scene, info: (typeof CARDS)[number], parent: Element) {
-  const width = monoWidth(info.stamp, 24, 0) + 56
-  const group = sc.g({ class: `tk-fb-stamp tk-fb-${info.hue}`, opacity: 0 }, parent)
+  const width = Math.round(monoWidth(info.stamp, 24, 0.1) + 56)
+  const group = sc.g({ class: `tk-fb-${info.hue}`, opacity: 0 }, parent)
   const inner = sc.g({}, group)
   sc.el('rect', { class: 'tk-fb-stamp-outer', height: 54, rx: 6, width, x: 0, y: 0 }, inner)
   sc.el('rect', { class: 'tk-fb-stamp-inner', height: 44, rx: 3, width: width - 10, x: 5, y: 5 }, inner)
   sc.text(width / 2, 35.5, info.stamp, 'tk-fb-label tk-fb-stamp-words tk-mid', {}, inner)
-  const burst = sc.el('path', { class: 'tk-fb-burst', opacity: 0 }, parent)
+  const burst = sc.el('path', { class: `tk-fb-burst tk-fb-${info.hue}`, opacity: 0 }, parent)
   return { burst, inner, stamped: group, width }
 }
 
@@ -134,7 +134,7 @@ function card(sc: Scene, info: (typeof CARDS)[number]) {
   )
   const gauges = info.gauges.map((words, index) => {
     const row = sc.g({ opacity: 0 }, index ? group : dim)
-    sc.el('circle', { class: 'tk-gauge tk-gauge-target', cx: info.x + 33, cy: CARD.top + 146 + index * 46, r: 8 }, row)
+    sc.el('circle', { class: 'tk-gauge-target', cx: info.x + 33, cy: CARD.top + 146 + index * 46, r: 8 }, row)
     const text = sc.text(info.x + 54, CARD.top + 155 + index * 46, words, 'tk-fb-name tk-is-ink', {}, row)
     return { at: info.at + 0.3 + index * 0.38, row, text }
   })
@@ -199,12 +199,16 @@ export function november(sc: Scene, page: SVGGElement): (now: number) => void {
   const stonington = cards[1]!.gauges[1]!
   const mark = sc.el('path', { class: 'tk-fb-fill tk-fb-toronto', d: 'M0 0h24v36l-12-9-12 9z', opacity: 0 }, sc.g())
   const back = sc.text(0, CARD.top + 201, 'COMES BACK', 'tk-fb-label tk-is-ink', { opacity: 0 })
+  let named = 0
   return now => {
     rise(rated, run(now, SAID.nov - 0.1, 0.7, EASE.spring), 8)
     for (const one of cards) paint(now, one)
     let end = cards[1]!.info.x + 54
     try {
-      end += stonington.text.getComputedTextLength()
+      const width = named || stonington.text.getComputedTextLength()
+      // A width read while a face loads is the fallback face's, so it is read again.
+      if (document.fonts?.status !== 'loading') named = width
+      end += width
     } catch {
       end += 200
     }

@@ -6,13 +6,8 @@ import { type Live, clamp, cubicOut, node } from '@tidemark/kit/drawing'
 
 import * as schemas from '../stage/schemas.ts'
 import { uid } from '../stage/svg.ts'
+import { type Arrival, ARRIVALS } from './arrivals.ts'
 import * as loop from './loop.ts'
-
-/**
- * How a part comes in on its beat: fading, rising, growing, drawing along its
- * length, or sliding out from beneath the slide's first card.
- */
-export type Arrival = keyof typeof ARRIVALS
 
 /**
  * A slide may carry a page number and follow a recording. Its playhead
@@ -22,18 +17,23 @@ export type Arrival = keyof typeof ARRIVALS
 interface Framing {
   elapsed?: (seconds: number, beat: number) => number
   folio?: number | null
+  inParts?: boolean
 }
 
 /**
  * A slide as the talk plays it: its name, which a reader hears in place of the
  * drawing, the beats a speaker steps through, the classes its drawing carries,
- * and the drawing itself.
+ * and the drawing itself, which may pause between its parts. A player calls
+ * `ahead` before the slide first shows, for what takes too long to draw as it
+ * opens.
  */
 export interface Slide {
   beats: readonly string[]
   cls: string
-  draw: (sc: Scene) => void
+  draw: (sc: Scene) => Iterable<void> | void
   name: string
+  ahead?: () => unknown
+  head?: schemas.Head
 }
 
 /**
@@ -46,18 +46,6 @@ interface Tick {
 }
 
 /**
- * The class each way of coming in on a beat takes, written out whole so the
- * sheet builds each one.
- */
-const ARRIVALS = {
-  draw: 'tk-bt-draw',
-  fade: 'tk-bt-fade',
-  grow: 'tk-bt-grow',
-  rise: 'tk-bt-rise',
-  unstack: 'tk-bt-unstack'
-} as const
-
-/**
  * A slide drawn on the stage, stepping through its beats.
  */
 export class Scene implements loop.Framed {
@@ -66,9 +54,18 @@ export class Scene implements loop.Framed {
    */
   beat = -1
   /**
+   * Whether a transition has set its carried parts down on the slide, which
+   * then stand whole whatever the slide's clock reads.
+   */
+  landed = false
+  /**
    * The time of the frame the scene last drew.
    */
   now = performance.now()
+  /**
+   * The drawing still to be done, each `next` of it one part of the slide.
+   */
+  readonly parts: Generator<void, void>
   readonly slide: Slide
   readonly svg: SVGSVGElement
 
@@ -79,9 +76,9 @@ export class Scene implements loop.Framed {
   #moving = false
   readonly #started: (number | null)[]
   readonly #ticks: Tick[] = []
-  readonly #timed: SVGElement[]
+  #timed: SVGElement[] = []
 
-  constructor(host: Element, slide: Slide, { elapsed, folio = null }: Framing = {}) {
+  constructor(host: Element, slide: Slide, { elapsed, folio = null, inParts = false }: Framing = {}) {
     this.#elapsed = elapsed
     this.slide = slide
     this.svg = node(
@@ -95,14 +92,24 @@ export class Scene implements loop.Framed {
       host
     )
     this.#started = slide.beats.map(() => null)
-    slide.draw(this)
+    this.parts = this.#drawing(folio)
+    if (inParts) this.parts.next()
+    else Array.from(this.parts)
+  }
+
+  /**
+   * Draws the slide, page number, and first frame, pausing where `draw` does.
+   */
+  *#drawing(folio: number | null): Generator<void, void> {
+    const parts = this.slide.draw(this)
+    if (parts) yield* parts
     if (folio) {
-      const { head, right } = schemas.BOX
-      this.text(right, head, String(folio).padStart(2, '0'), 'tk-label tk-end tk-halo')
+      const { kicker } = this.slide.head ?? schemas.HEAD
+      this.text(schemas.BOX.right, kicker, String(folio).padStart(2, '0'), 'tk-label tk-end tk-halo')
     }
     this.#timed = [...this.svg.querySelectorAll<SVGElement>('[data-at],[data-until],[data-dim]')]
     this.frame(this.now)
-    if (!elapsed) loop.add(this)
+    if (!this.#elapsed) loop.add(this)
   }
 
   /**
@@ -184,9 +191,10 @@ export class Scene implements loop.Framed {
   go(beat: number, instant = false, now = performance.now()): void {
     const to = Math.round(clamp(beat, 0, this.last))
     this.now = now
+    const whole = instant || to < this.beat
     this.#started.forEach((started, b) => {
       if (b > to) this.#started[b] = null
-      else if (started === null) this.#started[b] = instant || b < to ? this.now - 1e6 : this.now
+      else if (started === null || whole) this.#started[b] = whole || b < to ? this.now - 1e6 : this.now
     })
     if (instant) {
       this.svg.classList.add('tk-instant')

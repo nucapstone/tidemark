@@ -4,8 +4,10 @@
  * it, a wash once the offset is within 5 cm, a disc once the spread is too,
  * and the dashed miss otherwise.
  */
+import { lerp } from '@tidemark/kit/drawing'
+
 import type { Scene } from '../../beats/scene.ts'
-import { fx } from './motion.ts'
+import { fx, keyed, put } from './motion.ts'
 
 type Kind = 0 | 1 | 2
 
@@ -70,11 +72,11 @@ export interface Layers {
 }
 
 /**
- * A layer of a mark brought in to progress `p`, growing from `from` of its size.
+ * A layer of a mark brought in to progress `p`, standing at `size` of its own.
  */
-function layer(part: SVGElement, p: number, from: number): void {
-  part.setAttribute('opacity', fx(Math.min(1, p * 3)))
-  part.setAttribute('transform', `scale(${(from + (1 - from) * p).toFixed(3)})`)
+function layer(part: SVGElement, p: number, size: number): void {
+  put(part, 'opacity', fx(Math.min(1, p * 3)))
+  put(part, 'transform', `scale(${size.toFixed(3)})`)
 }
 
 /**
@@ -90,10 +92,10 @@ export function mark(sc: Scene, parent: Element, r: number, kind: Kind, hue: str
   return {
     group,
     paint({ disc: d, miss: m, pulse, wash: w }: Layers): void {
-      layer(disc, d, 0.4)
-      layer(wash, w, 0)
-      layer(miss, m, 0.6)
-      group.setAttribute('transform', `scale(${pulse.toFixed(3)})`)
+      layer(disc, d, keyed([0.4, 1.15, 1], d))
+      layer(wash, w, w)
+      layer(miss, m, lerp(1.7, 1, m))
+      put(group, 'transform', `scale(${pulse.toFixed(3)})`)
     }
   }
 }

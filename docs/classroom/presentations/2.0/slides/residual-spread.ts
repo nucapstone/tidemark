@@ -8,15 +8,17 @@ import { mean } from 'd3-array'
 import { median } from '../../../../.vitepress/lib/shared/heights/statistics.ts'
 import { NARRATED } from '../../1.0/talk/pass.ts'
 import type { Scene } from '../../beats/scene.ts'
-import { fx, drawn, rise, scaled, show } from './motion.ts'
+import { quadOut } from './eased.ts'
+import { alpha, fx, drawn, rise, scaled, show } from './motion.ts'
 import { CARD, HEAD, LEFT, RIGHT, pen } from './residual-ink.ts'
+import { glide } from './residual-lens.ts'
 import { SAID } from './residual-said.ts'
 import { EASE, run } from './timeline.ts'
 
 /**
  * The axis's heights in meters and its bins, and the box the bars stand in.
  */
-const AXIS = { bin: 0.02, high: -23.6, low: -24.4 } as const
+const AXIS = { bin: 0.02, high: -23.572, low: -24.372 } as const
 const BINS = Math.round((AXIS.high - AXIS.low) / AXIS.bin)
 const BASE = CARD.bottom - 58
 const FROM = LEFT + 24
@@ -81,12 +83,8 @@ function bars(sc: Scene, parent: Element, kept: readonly number[], strays: reado
   const column = (x: number, count: number, out: boolean): void => {
     const top = BASE - count * unit
     sc.el('rect', { class: 'tk-rs-f-apricot', height: count * unit, rx: 2, width: 12, x, y: top }, over)
-    pen(
-      sc,
-      out ? `M${x + 1} ${fx(top - 26)}l8 8-8 8` : `M${x + 11} ${fx(top - 26)}l-8 8 8 8`,
-      'tk-rs-apricot-s',
-      over
-    ).setAttribute('stroke-width', '3')
+    const chevron = out ? `M${x + 1} ${fx(top - 26)}l8 8-8 8` : `M${x + 11} ${fx(top - 26)}l-8 8 8 8`
+    pen(sc, chevron, 'tk-rs-apricot-s', over).style.strokeWidth = '3'
   }
   column(FROM - 24, strays.filter(height => height < AXIS.low).length, false)
   column(TO + 12, strays.filter(height => height >= AXIS.high).length, true)
@@ -108,9 +106,8 @@ function parts(sc: Scene, tape: Element) {
   const meant = sc.g({}, group)
   sc.text(0, HEAD + 180, 'MEAN', 'tk-label tk-mid', {}, meant)
   const { nodes, over } = bars(sc, group, kept, strays)
-  const axis = pen(sc, `M${FROM} ${BASE}H${TO}`, 'tk-rs-ink-s', group)
+  const axis = pen(sc, `M${FROM} ${BASE}H${TO}`, 'tk-rs-axis', group)
   const line = pen(sc, `M${fx(middle)} ${BASE + 6}V${HEAD + 106}`, 'tk-rs-ink-s', group)
-  line.setAttribute('stroke-width', '4')
   const meanLine = sc.el('path', { class: 'tk-rs-mean', d: `M0 ${BASE + 6}V${HEAD + 194}` }, group)
   const pull = pen(sc, '', 'tk-rs-quiet-s', group)
   return {
@@ -135,26 +132,25 @@ function parts(sc: Scene, tape: Element) {
  */
 function paintParts(part: ReturnType<typeof parts>, now: number): void {
   const arrive = SAID.median
-  show(part.group, run(now, arrive - 0.7, 0.3) * (1 - run(now, SAID.ellipsoid - 1.3, 0.45)))
+  alpha(part.group, run(now, arrive - 0.7, 0.3, glide) * (1 - run(now, SAID.ellipsoid - 1.3, 0.45, quadOut)))
   drawn(part.axis, run(now, arrive - 0.8, 0.6))
-  part.bars.forEach(({ node }, index) =>
-    scaled(node, 1, run(now, arrive - 0.5 + 0.018 * index, 0.6, EASE.out), 0, BASE)
-  )
+  part.bars.forEach(({ node }, index) => {
+    const risen = run(now, arrive - 0.5 + 0.018 * index, 0.6, EASE.out)
+    scaled(node, 1, risen, 0, BASE)
+    alpha(node, risen)
+  })
   const entered = run(now, arrive, 0.5)
   rise(part.named, entered, 8)
   show(part.named, Math.min(1, 2 * entered) * (1 - run(now, SAID.ellipsoid - 1.55, 0.25)))
   drawn(part.line, run(now, arrive + 0.1, 0.5))
-  part.line.setAttribute(
-    'stroke-width',
-    (4 + 5 * Math.sin(Math.PI * run(now, SAID.stray + 0.4, 0.7, v => v))).toFixed(1)
-  )
+  part.line.style.strokeWidth = (4 + 5 * Math.sin(Math.PI * run(now, SAID.stray + 0.4, 0.7, v => v))).toFixed(1)
   const strayed = run(now, SAID.stray - 0.1, 0.5)
   part.over.setAttribute('opacity', strayed.toFixed(2))
   part.over.setAttribute('transform', `translate(0 ${fx(-30 * (1 - strayed))})`)
   const shown = run(now, SAID.mean - 0.3, 0.3)
   show(part.meant, shown)
   show(part.meanLine, shown)
-  const slid = at(part.pulled + (part.drag - part.pulled) * run(now, SAID.mean, 0.9, EASE.inOut))
+  const slid = at(part.pulled + (part.drag - part.pulled) * run(now, SAID.mean, 0.9, glide))
   part.meanLine.setAttribute('transform', `translate(${fx(slid)} 0)`)
   part.meant.setAttribute('transform', `translate(${fx(slid)} 0)`)
   const reach = part.middle + 6

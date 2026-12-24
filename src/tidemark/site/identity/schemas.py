@@ -1420,7 +1420,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                         shown = 320,
                         side  = "width"
                     ),
-                    surface = "The front page, the README, and the base preview card"
+                    surface = "The base preview card"
                 ),
 
                 "docs/assets/identity/touch.svg": Emblem(

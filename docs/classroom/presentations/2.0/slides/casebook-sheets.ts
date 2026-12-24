@@ -5,14 +5,27 @@
  * the next lands over their ground, and SWOT's flag under the open case.
  */
 import type { Scene } from '../../beats/scene.ts'
-import { COLUMN, OPEN, SHEETS } from './casebook-data.ts'
-import { HUE, ICON, label, pivot, widthOf } from './casebook-icons.ts'
+import { COLUMN, OPEN, SHEETS, softSpring } from './casebook-data.ts'
+import { HUE, ICON, figureAt, grayed, label, pivot, place, widthOf } from './casebook-icons.ts'
 import { PICS } from './casebook-pics.ts'
 import { SAID } from './casebook-said.ts'
-import { alpha, keyed, place, rise } from './motion.ts'
+import { lift, quadInOut, sprung } from './eased.ts'
+import { alpha } from './motion.ts'
 import { EASE, run, steps } from './timeline.ts'
 
 type Box = readonly [number, number, number, number] | null
+
+/**
+ * The cover's pins: they stand off their place by `off` across and down until
+ * "turned" draws them home, their gray copy comes over them ahead of SWOT's
+ * craft, and their color leaves only as Stonington's figure lands on its card.
+ */
+const PINS = { bare: OPEN[1] + 1.37, gray: SAID.swot - 0.48, off: [11.25, 15] } as const
+
+/**
+ * A second before the recording, for what already stands as the slide opens.
+ */
+const STANDING = -1
 
 /**
  * The second each pictogram of each case lands, the lines each case's
@@ -22,13 +35,13 @@ const SAYS = [
   [SAID.turned, SAID.swot],
   [SAID.published, SAID.bar],
   [SAID.steady, SAID.after, SAID.matches],
-  [SAID.october, SAID.reason, SAID.jump],
+  [SAID.october, SAID.reason - 0.225, SAID.jump - 0.065],
   [SAID.gauge, SAID.main, SAID.harbor],
   [SAID.processing, SAID.sixteen],
   [SAID.rated, SAID.even]
 ] as const
 const FLAG_WORDS = 'FLAGGED BY SWOT'
-const FLAGS_IN = [SAID.matches + 0.2, SAID.same + 0.2, SAID.sees + 0.1, SAID.again + 0.6] as const
+const FLAGS_IN = [SAID.matches + 0.2, SAID.same + 0.135, SAID.sees + 0.085, SAID.again + 0.6] as const
 const FLAGS_OUT = [SAID.jonesport, SAID.lindsey, SAID.processing] as const
 
 /**
@@ -76,7 +89,7 @@ function schedule(boxes: readonly (readonly Box[])[]): Timing {
     }
     time.inAt[k] = prev >= 0 ? pos + 0.3 : pos
     SAYS[k]!.forEach((word, i) => {
-      const at = Math.max(word, time.inAt[k]! + 0.36)
+      const at = k === 0 && i === 0 ? STANDING : Math.max(word, time.inAt[k]! + 0.36)
       standing = standing.filter(r => {
         if (!meets(r.box, boxes[k]![i]!)) return true
         time.ghostOut[r.k]![r.i] = Math.max(at - 0.15, r.ready)
@@ -85,6 +98,7 @@ function schedule(boxes: readonly (readonly Box[])[]): Timing {
       time.land[k]![i] = at
     })
   })
+  time.ghostIn[0]![0] = PINS.gray
   return time
 }
 
@@ -101,18 +115,18 @@ function boxOf(part: SVGGraphicsElement): Box {
 }
 
 /**
- * SWOT's flag, a Toronto pill led by the craft, in color and in gray.
+ * SWOT's flag, a Toronto pill led by the craft, in color over its gray copy.
  */
 function flag(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
-  const [hot, cold] = [{}, { style: 'filter:grayscale(1);opacity:.45' }].map(attributes => {
+  const [, hot] = [{ style: `${grayed('gray-flag', sc)};opacity:.45` }, {}].map(attributes => {
     const piece = sc.g({}, sc.g(attributes, group))
     sc.el(
       'rect',
       {
         height: 42,
         rx: 21,
-        style: 'fill:var(--tm-toronto)',
+        style: 'fill:var(--cb-toronto)',
         width: 80 + widthOf(FLAG_WORDS.length),
         x: 80,
         y: COLUMN.flag
@@ -124,17 +138,20 @@ function flag(sc: Scene, parent: Element) {
     return piece
   }) as [SVGGElement, SVGGElement]
   pivot(group)
-  return { cold, group, hot }
+  return { group, hot }
 }
 
 function sheetsOf(sc: Scene, left: SVGGElement) {
   return SHEETS.map((sheet, k) => {
     const group = sc.g({}, left)
-    label(sc, 82, COLUMN.name, sheet.name, { hue: HUE.toronto }, group)
-    sc.text(76, COLUMN.figure, sheet.fig, 'tk-fig', { style: 'font-size:140px' }, group)
-    label(sc, 82, COLUMN.unit, sheet.unit, { ink: true }, group)
-    const band = sc.g({ transform: `translate(82 ${COLUMN.band})` }, left)
-    const gray = sc.g({ style: 'filter:grayscale(1);opacity:.45', transform: `translate(82 ${COLUMN.band})` }, left)
+    const name = label(sc, 82, COLUMN.name, sheet.name, { hue: HUE.toronto }, group)
+    // The handoff from slide 9 flies its own count and pins onto the cover's, which `data-cover` marks.
+    const held: Record<string, string> = k === 0 ? { 'data-cover': '' } : {}
+    figureAt(sc, group, 76, COLUMN.figure, sheet.fig, 140, { ...held, style: 'font-size:140px' })
+    const unit = label(sc, 82, COLUMN.unit, sheet.unit, { ink: true }, group)
+    const band = sc.g({ ...held, transform: `translate(82 ${COLUMN.band})` }, left)
+    const style = `${grayed(`gray-sheet-${k}`, sc)};opacity:.45`
+    const gray = sc.g({ style, transform: `translate(82 ${COLUMN.band})` }, left)
     const piece = (parent: SVGGElement) =>
       PICS[k]!.map(draw => {
         const part = sc.g({}, parent)
@@ -144,40 +161,50 @@ function sheetsOf(sc: Scene, left: SVGGElement) {
     const lines = piece(band)
     const ghosts = piece(gray)
     pivot(lines)
-    return { boxes: lines.map(boxOf), ghosts, group, lines }
+    return { ghosts, group, lines, words: [name, unit] }
   })
 }
 
+/**
+ * The times as read at `now`. Only the second a gray piece leaves depends on
+ * the boxes, and none leaves before the second case opens, so the boxes are
+ * first read at the first frame drawn from then on.
+ */
+function timed(sheets: ReturnType<typeof sheetsOf>): (now: number) => Timing {
+  const early = schedule(sheets.map(({ lines }) => lines.map(() => null)))
+  let read: Timing | undefined
+  return now => (now < OPEN[1] ? early : (read ??= schedule(sheets.map(({ lines }) => lines.map(boxOf)))))
+}
+
 function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: number): void {
-  sheets.forEach(({ ghosts, group, lines }, k) => {
+  sheets.forEach(({ ghosts, group, lines, words }, k) => {
     const inAt = time.inAt[k]!
     const out = time.leave[k] ?? Infinity
+    const cover = k === 0
     alpha(
       group,
-      steps(now, 0, [
-        [inAt, 0.56, 1],
+      steps(now, cover ? 1 : 0, [
+        [inAt, 0.56, 1, softSpring],
         [out, 0.28, 0, EASE.in]
       ])
     )
+    // Every sheet enters from 28 to the right, the cover's count landing there from slide 9.
     place(
       group,
       steps(now, 28, [
-        [inAt, 0.56, 0, EASE.spring],
+        [inAt, 0.56, 0, softSpring],
         [out, 0.28, -28, EASE.in]
       ]),
       0
     )
+    if (cover) for (const word of words) alpha(word, run(now, inAt, 0.56))
     lines.forEach((line, i) => {
       const land = time.land[k]![i]!
-      const p = run(now, land, 0.56, EASE.spring)
-      alpha(
-        line,
-        steps(now, 0, [
-          [land, 0.3, 1],
-          [out, 0.4, 0]
-        ])
-      )
-      place(line, 0, 12 * (1 - p), 0.9 + 0.1 * p)
+      const p = sprung(now, land, 0.2, 0.56)
+      const pins = cover && i === 0
+      alpha(line, p * steps(now, 1, [[pins ? PINS.bare : out, pins ? 0.05 : 0.4, 0]]))
+      const off = pins ? 1 - run(now, SAID.turned, 0.5) : 0
+      place(line, PINS.off[0] * off, PINS.off[1] * off + 12 * (1 - p), 0.9 + 0.1 * p)
       alpha(
         ghosts[i]!,
         steps(now, 0, [
@@ -194,37 +221,41 @@ function paintSheets(sheets: ReturnType<typeof sheetsOf>, time: Timing, now: num
  * of them, and a painter of the column and the flag at `now`.
  */
 export function column(sc: Scene) {
-  const left = sc.g({ class: 'tk-cb-left' })
+  const left = sc.g()
   const sheets = sheetsOf(sc, left)
-  const time = schedule(sheets.map(sheet => sheet.boxes))
+  const timeAt = timed(sheets)
   const pill = flag(sc, left)
   const close = sc.text(80, 777, 'So SWOT can already flag a gauge whose datum is wrong.', 'tk-lede tk-halo', {
     style: 'font-size:36px;fill:var(--tm-ink)'
   })
   return {
     paint(now: number): void {
-      paintSheets(sheets, time, now)
+      paintSheets(sheets, timeAt(now), now)
       const lit = steps(
         now,
         1,
         FLAGS_OUT.flatMap(
           (out, i) =>
             [
-              [out, 0.4, 0],
+              [out, 0.1, 0, EASE.line],
               [FLAGS_IN[i + 1]!, 0.3, 1]
             ] as const
         )
       )
-      rise(close, run(now, SAID.flag - 0.3, 0.5), 14)
+      lift(close, now, SAID.flag - 0.3, 14)
       alpha(pill.hot, lit)
-      alpha(pill.cold, 1 - lit)
-      alpha(pill.group, run(now, FLAGS_IN[0]!, 0.5))
-      const grow = 0.6 + 0.4 * run(now, FLAGS_IN[0]!, 0.52, EASE.spring)
+      const popped = sprung(now, FLAGS_IN[0]! - 0.065, 0.32, 0.52)
+      alpha(pill.group, popped)
+      const grow = 0.6 + 0.4 * popped
       place(
         pill.group,
         0,
         0,
-        FLAGS_IN.slice(1).reduce((k, at) => k * keyed([1, 1.1, 1], run(now, at, 0.52, EASE.line)), grow)
+        // Each later pop grows the pill by a tenth and back, eased at both ends of each half.
+        FLAGS_IN.slice(1).reduce(
+          (k, at) => k * (1 + 0.1 * quadInOut(1 - Math.abs(2 * run(now, at, 0.52, EASE.line) - 1))),
+          grow
+        )
       )
     }
   }

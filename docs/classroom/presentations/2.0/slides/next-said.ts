@@ -1,26 +1,29 @@
 /**
- * Slide 12's recording: where each beat opens, and the second each word the
- * motions follow is spoken, 0.1 s early as the beats are cued.
+ * Slide 12's recording, in seconds of the edited talk counted from the slide's
+ * first word at 493.52: where each beat opens, and the second at which the
+ * motions each word cues begin, 0.1 s early as the beats are cued. Each beat
+ * spans exactly its stretch of the talk, which plays the slide at the
+ * recording's own pace.
  */
 import type { Recording } from './timeline.ts'
 
-export const RECORDING: Recording = { starts: [0, 8.6, 37.28, 64.04], total: 69.34 }
+export const RECORDING: Recording = { starts: [0, 8.43, 35.57, 60.33], total: 65.83 }
 
 export const SAID = {
-  add: 50.44,
-  agency: 33.54,
-  any: 6.32,
-  compare: 46.68,
-  crosses: 22.7,
-  error: 3.98,
-  kennebec: 64.24,
-  leave: 38.3,
-  pass: 11.26,
-  same: 7.76,
-  split: 54.92,
-  tell: 3.38,
-  together: 11.5,
-  two: 17.42,
-  unknown: 13.82,
-  which: 28.26
+  add: 47.89,
+  agency: 31.95,
+  any: 6.19,
+  compare: 44.49,
+  crosses: 21.92,
+  error: 3.88,
+  kennebec: 60.53,
+  leave: 36.58,
+  pass: 11.13,
+  same: 7.63,
+  split: 52.02,
+  tell: 3.28,
+  together: 11.37,
+  two: 16.99,
+  unknown: 13.65,
+  which: 27.08
 } as const

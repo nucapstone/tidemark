@@ -13,7 +13,7 @@ import { type Plugin, defineConfig, runnerImport } from 'vite'
 import { components, layered, stylesheets } from '../../../.vitepress/lib/config/plugins.ts'
 import { projectFacts } from '../../../.vitepress/lib/shared/site/manifest.ts'
 import * as paths from '../../../.vitepress/lib/shared/site/paths.ts'
-import type { Talk } from '../deck/deck.ts'
+import type { Talk } from '../deck/talk.ts'
 
 /**
  * The sheet a talk's utilities are built from, which builds on the site's.
@@ -75,7 +75,9 @@ function listed(root: string): Plugin {
         .map(id => id.split('?', 1)[0]!)
         .filter(id => path.isAbsolute(id) && id.startsWith(root))
         .map(id => path.relative(root, id))
-      const files = [...modules, ...sheetsUnder(root)]
+      // A worker is bundled apart, so the modules above leave its entry out.
+      const workers = globSync('docs/classroom/presentations/**/*.worker.ts', { cwd: root })
+      const files = [...modules, ...workers, ...sheetsUnder(root)]
       this.emitFile({ fileName: READ, source: JSON.stringify([...new Set(files)].toSorted()), type: 'asset' })
     }
   }

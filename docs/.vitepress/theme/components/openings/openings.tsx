@@ -199,7 +199,7 @@ const LevelHeld = defineAsyncComponent(async () => (await import('../tables/held
  */
 const KeyRecompute = defineAsyncComponent(async () => (await import('../analysis/keys.tsx')).KeyRecompute)
 /** The recorded talk, loaded apart from the page holding it. */
-const RecordedTalk = defineAsyncComponent(async () => (await import('../talk/talk.tsx')).RecordedTalk)
+const RecordedTalk = defineAsyncComponent(async () => (await import('../talk/apart.ts')).TalkApart)
 /** The team and its partners, loaded only on the front page. */
 const Team = defineAsyncComponent(async () => (await import('../front/team/team.tsx')).Team)
 /** The two ways to establish a gauge's elevation, loaded only on the front page. */

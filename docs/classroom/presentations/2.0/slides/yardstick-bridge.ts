@@ -5,17 +5,23 @@
  * too high and a satellite reading high. The passes then gather on an arc into
  * the gauge's mark on the coast.
  */
-import { clamp, cubicInOut } from '@tidemark/kit/drawing'
+import { clamp, cubicInOut, lerp } from '@tidemark/kit/drawing'
 import { median } from 'd3-array'
 
 import type { Scene } from '../../beats/scene.ts'
-import { drawn, fx, rise, show } from './motion.ts'
+import { glide, lift, quadInOut } from './eased.ts'
+import { drawn, fx, put, say, show, trimmed } from './motion.ts'
 import { EASE, run } from './timeline.ts'
 import { ANCHORS, RADIUS, signed, swarm } from './yardstick-data.ts'
 import { SAID } from './yardstick-said.ts'
 import { scenes } from './yardstick-scenes.ts'
 
 const BASE = 560
+/**
+ * The seconds a pass takes to fall into the swarm and its ring to spread, and
+ * the height it falls from where no words stand over it.
+ */
+const DROP = { fall: 0.42, ring: 0.42, top: 236 } as const
 const bx = (value: number): number => 140 + (value + 15) * 24
 const smooth = (u: number): number => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u))
 
@@ -50,21 +56,104 @@ function axis(sc: Scene, parent: Element) {
     )
   )
   const count = sc.text(80, 344, 'PASSES 0', 'tk-mono tk-is-quiet', {}, parent)
-  const words = [...marks, sc.text(80, 300, 'ONE GAUGE, EVERY PASS', 'tk-label tk-is-ink', {}, parent), count]
+  const title = sc.text(80, 300, 'ONE GAUGE, EVERY PASS', 'tk-label tk-is-ink', {}, parent)
+  const words = [...marks, title, count]
   return {
     count,
+    title,
     paint(now: number): void {
-      lines.forEach(line => drawn(line, run(now, 0.1, 0.7)))
-      words.forEach((word, k) => rise(word, run(now, 0.25 + 0.04 * k, 0.6), 8))
+      lines.forEach((line, k) => {
+        drawn(line, run(now, 0.16 + 0.12 * k, 0.7, glide))
+        show(line, run(now, 0.16 + 0.12 * k, 0.15, glide))
+      })
+      words.forEach((word, k) => lift(word, now, 0.31 + 0.04 * k, 8))
     }
   }
 }
 
 /**
- * The passes as dots on the swarm, the running median's line and figure, and
- * the brace over the gap from zero to the final median.
+ * The height each drop starts from, the running median's figure read where it
+ * stands as the drop sets out, halfway down, and as it lands.
  */
-function rain(sc: Scene, parent: Element, count: SVGElement) {
+function startsOf(
+  falls: readonly { x: number; y: number }[],
+  figure: SVGTextElement,
+  span: number,
+  words: readonly SVGTextElement[]
+): number[] {
+  const shown = figure.textContent
+  figure.textContent = `${signed(0)} cm`
+  const own = figure.getBBox()
+  figure.textContent = shown
+  const still = words.map(word => word.getBBox())
+  return falls.map(({ x, y }, k) => {
+    const lands = SAID.passes + (span * (k + 1)) / falls.length
+    const moving = [DROP.fall, DROP.fall / 2, 0].flatMap(lead => {
+      const n = Math.floor(k + 1 - (lead / span) * falls.length)
+      if (n <= 0 || lands - lead < SAID.median - 0.2) return []
+      const left = bx(median(SHUFFLED.slice(0, n))!) - own.width / 2
+      return [{ height: own.height, width: own.width, x: left, y: own.y }]
+    })
+    return Math.max(
+      DROP.top,
+      ...[...still, ...moving]
+        .filter(box => x > box.x - 12 && x < box.x + box.width + 12 && box.y < y)
+        .map(box => box.y + box.height + 10)
+    )
+  })
+}
+
+/**
+ * A drop for each pass, falling to its place in the swarm on the second the
+ * count takes it in, narrow in flight and round as it lands, then the ring it
+ * leaves. A drop starts below any heading, count, or figure over its column.
+ */
+function drops(
+  sc: Scene,
+  parent: Element,
+  places: readonly (readonly [number, number])[],
+  words: readonly SVGTextElement[],
+  figure: SVGTextElement
+) {
+  const falls = places.map(([x, y]) => ({
+    drop: sc.el('ellipse', { class: 'tk-ys-fill', opacity: 0, style: GAUGE.hue }, parent),
+    ring: sc.el('ellipse', { class: 'tk-ys-splash', opacity: 0, style: GAUGE.hue }, parent),
+    x,
+    y
+  }))
+  let tops: number[] | undefined
+  let held = -1
+
+  return (now: number, end: number): void => {
+    const at = Math.min(now, end + DROP.ring)
+    if (at === held) return
+    held = at
+    const span = end - SAID.passes
+    tops ??= startsOf(falls, figure, span, words)
+    falls.forEach(({ drop, ring, x, y }, k) => {
+      const lands = SAID.passes + (span * (k + 1)) / falls.length
+      const share = clamp((at - (lands - DROP.fall)) / DROP.fall)
+      const fall = smooth(share)
+      const splash = clamp((at - lands) / DROP.ring)
+      put(drop, 'cx', fx(x))
+      put(drop, 'cy', fx(lerp(tops![k]!, y, fall)))
+      put(drop, 'rx', (RADIUS * lerp(0.75, 1, fall)).toFixed(2))
+      put(drop, 'ry', (RADIUS * lerp(1.9, 1, fall)).toFixed(2))
+      put(drop, 'opacity', (at < lands ? EASE.inOut(share * 4) : 0).toFixed(3))
+      put(ring, 'cx', fx(x))
+      put(ring, 'cy', fx(y + RADIUS * 0.6))
+      put(ring, 'rx', (RADIUS * (1 + 3.2 * EASE.out(splash))).toFixed(2))
+      put(ring, 'ry', (RADIUS * (0.4 + 0.9 * EASE.out(splash))).toFixed(2))
+      put(ring, 'opacity', (splash > 0 && splash < 1 ? 0.7 * (1 - splash) : 0).toFixed(3))
+    })
+  }
+}
+
+/**
+ * A dot for each pass, hidden at its place in the swarm, and the rows the
+ * places stand on.
+ */
+function swarmed(sc: Scene, parent: Element) {
   const rows = swarm(SHUFFLED.map(bx), BASE - 100, 90, RADIUS)
   const dots = SHUFFLED.map((value, k) =>
     sc.el(
@@ -80,30 +169,55 @@ function rain(sc: Scene, parent: Element, count: SVGElement) {
       parent
     )
   )
+  return { dots, rows }
+}
+
+/**
+ * The passes as dots on the swarm, each dropped in from above, the running
+ * median's line and figure, and the brace over the gap from zero to the final
+ * median.
+ */
+function rain(sc: Scene, parent: Element, count: SVGTextElement, title: SVGTextElement) {
+  const { dots, rows } = swarmed(sc, parent)
   const rule = `M0 ${BASE - 210}V${BASE + 4}`
   const halo = sc.el('path', { class: 'tk-ys-halo', d: rule, opacity: 0, 'stroke-width': 10 }, parent)
   const line = sc.el('path', { class: 'tk-ys-water', d: rule, opacity: 0, 'stroke-width': 4 }, parent)
-  const label = sc.text(0, BASE - 226, '', 'tk-fig-s tk-mid tk-is-toronto', { opacity: 0 }, parent)
+  const label = sc.text(
+    0,
+    BASE - 226,
+    '',
+    'tk-fig-s tk-mid tk-is-toronto',
+    { opacity: 0, style: 'font-size:30px' },
+    parent
+  )
+  const fall = drops(
+    sc,
+    parent,
+    SHUFFLED.map((value, k) => [bx(value), rows[k]!] as const),
+    [title, count],
+    label
+  )
   let held = -1
   return {
     dots,
     rows,
     paint(now: number, end: number): void {
+      fall(now, end)
       const n = Math.floor(run(now, SAID.passes, end - SAID.passes, EASE.line) * dots.length)
       if (n !== held) {
         held = n
-        dots.forEach((dot, k) => dot.setAttribute('opacity', k < n ? '1' : '0'))
-        count.textContent = `PASSES ${n}`
+        dots.forEach((dot, k) => put(dot, 'opacity', k < n ? '1' : '0'))
+        say(count, `PASSES ${n}`)
         if (n) {
           const mid = median(SHUFFLED.slice(0, n))!
-          for (const part of [halo, line]) part.setAttribute('transform', `translate(${fx(bx(mid))} 0)`)
-          label.setAttribute('x', fx(bx(mid)))
-          label.textContent = `${signed(mid)} cm`
+          for (const part of [halo, line]) put(part, 'transform', `translate(${fx(bx(mid))} 0)`)
+          put(label, 'x', fx(bx(mid)))
+          say(label, `${signed(mid)} cm`)
         }
       }
     },
     show(now: number, gone: number): void {
-      for (const part of [halo, line, label]) show(part, run(now, SAID.median - 0.2, 0.3) * (1 - gone))
+      for (const part of [halo, line, label]) show(part, run(now, SAID.median - 0.2, 0.3, glide) * (1 - gone))
     }
   }
 }
@@ -128,17 +242,17 @@ export function bridge(sc: Scene, parent: Element, out: number, [tx, ty]: readon
     back
   )
   const sea = scenes(sc, back, { at: [(pair[0] + pair[1]) / 2, BASE + 64], node: brace })
-  const falling = rain(sc, parent, lines.count)
+  const falling = rain(sc, parent, lines.count, lines.title)
   const xs = SHUFFLED.map(bx)
   const [left, right] = [Math.min(...xs), Math.max(...xs)]
   const early = xs.map(x => ((x - left) / Math.max(1, right - left)) * 0.3)
   const rainEnd = SAID.misplaced - 0.5
   return {
     paint(now: number): void {
-      const gone = run(now, out, 0.6, EASE.inOut)
-      back.setAttribute('opacity', fx(1 - gone))
+      put(back, 'opacity', fx(1 - run(now, out, 0.6, quadInOut)))
       lines.paint(now)
-      drawn(brace, run(now, SAID.misplaced - 0.2, 0.5))
+      trimmed(brace, run(now, SAID.misplaced - 0.2, 0.5, glide))
+      show(brace, run(now, SAID.misplaced - 0.2, 0.15, glide))
       sea.paint(now, SAID.misplaced - 0.7, out + 0.7)
       falling.paint(now, rainEnd)
       const f = run(now, out, SAID.anchors - out, EASE.line)
@@ -146,10 +260,10 @@ export function bridge(sc: Scene, parent: Element, out: number, [tx, ty]: readon
       falling.dots.forEach((dot, k) => {
         const u = clamp((f - early[k]!) / 0.7)
         const e = cubicInOut(u)
-        dot.setAttribute('cx', fx(xs[k]! + (tx - xs[k]!) * e))
-        dot.setAttribute('cy', fx(falling.rows[k]! + (ty - falling.rows[k]!) * e - 70 * Math.sin(Math.PI * e)))
-        dot.setAttribute('r', (RADIUS * (1 - 0.35 * e)).toFixed(2))
-        if (u > 0) dot.setAttribute('opacity', fx(1 - smooth((u - 0.8) / 0.2)))
+        put(dot, 'cx', fx(xs[k]! + (tx - xs[k]!) * e))
+        put(dot, 'cy', fx(falling.rows[k]! + (ty - falling.rows[k]!) * e - 70 * Math.sin(Math.PI * e)))
+        put(dot, 'r', (RADIUS * (1 - 0.35 * e)).toFixed(2))
+        put(dot, 'fill-opacity', fx(1 - smooth((u - 0.8) / 0.2)))
       })
     }
   }

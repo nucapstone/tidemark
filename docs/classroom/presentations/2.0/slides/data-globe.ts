@@ -1,27 +1,51 @@
 /**
  * The globe slide 6 opens on: the Earth turned to Maine, SWOT's tracks wound
- * round it one day at a time until the 21-day mesh closes.
+ * round it one day at a time until the 21-day mesh closes, and its fall onto
+ * the map.
  */
-import { clamp, lerp } from '@tidemark/kit/drawing'
+import { type Point, clamp, lerp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { RADIANS, fx } from './motion.ts'
-import { type Projector, coastline, facing, graticule, toView } from './sphere.ts'
+import type * as site from '../../stage/site.ts'
+import * as drop from './data-fall.ts'
+import { coastOf } from './data-veil.ts'
+import { RADIANS, fx, put, styled } from './motion.ts'
+import { type Projector, coastline, facing, toView } from './sphere.ts'
 import { INCLINATION } from './studies.ts'
 
 /**
  * The globe's center and radius on the stage, and the longitude and latitude
  * it is turned to.
  */
-const GLOBE = { cx: 1050, cy: 530, lat: 32, lon: -69, r: 300 } as const
+const GLOBE = { cx: 860, cy: 500, lat: 32, lon: -69, r: 290 } as const
 /**
  * Maine, where the globe closes in.
  */
-const MAINE = [-68.9, 44.4] as const
+export const MAINE = { latitude: 44.4, longitude: -68.9 } as const
 /**
  * Revolutions in a cycle, and the days they take.
  */
 const CYCLE = { days: 21, revolutions: 292 } as const
+/**
+ * The degrees between the graticule's meridians and between its parallels, and
+ * the latitude of the parallel nearest each pole.
+ */
+const GRID = { meridians: 20, parallels: 15, polar: 75 } as const
+/**
+ * The ring round Maine: its radius, how much larger it closes in from, and its
+ * stroke.
+ */
+const RING = { from: 1.8, r: 16, width: 2.5 } as const
+/**
+ * The focus about Maine: its radius as a share of the globe's, and where the
+ * mesh and land start to fade from whole and how much of them is left at it.
+ */
+const FOCUS = { left: 0.3, r: 1.1, whole: 0.27 } as const
+/**
+ * The light on the sea: where its gradient is centered from the globe's center
+ * and how far it reaches, as shares of the radius.
+ */
+const LIGHT = { r: 1.5, x: -0.35, y: -0.4 } as const
 
 /**
  * The globe's projection on the stage: a point past the limb is pressed onto
@@ -40,7 +64,7 @@ const stage: Projector = (() => {
 /**
  * Where Maine stands on the globe.
  */
-const MAINE_AT = stage(MAINE[0], MAINE[1]).slice(0, 2) as [number, number]
+const MAINE_AT = stage(MAINE.longitude, MAINE.latitude).slice(0, 2) as [number, number]
 
 /**
  * The paths each day of the cycle adds to the mesh: that day's revolutions,
@@ -68,46 +92,175 @@ function days(): string[] {
 }
 
 /**
- * The globe on `parent`, and its painter, which draws the mesh at day `day` of
- * the cycle, each day's tracks fading in over their own day.
+ * Sets `part` to `opacity`, and hides it where that is fully clear, since
+ * WebKit paints a clear part all the same.
  */
-export function globe(sc: Scene, parent: Element) {
+function faded(part: Element, opacity: string): void {
+  put(part, 'opacity', opacity)
+  put(part, 'visibility', Number(opacity) ? 'inherit' : 'hidden')
+}
+
+/**
+ * The paint of the class `cls`'s color that fades with its distance from Maine.
+ */
+function focused(sc: Scene, cls: string): string {
+  const id = sc.id(cls)
+  const [cx, cy] = MAINE_AT
+  const fade = sc.el(
+    'radialGradient',
+    { cx: fx(cx), cy: fx(cy), gradientUnits: 'userSpaceOnUse', id, r: fx(FOCUS.r * GLOBE.r) },
+    sc.defs
+  )
+  sc.el('stop', { class: cls, offset: FOCUS.whole }, fade)
+  sc.el('stop', { class: cls, offset: 1, 'stop-opacity': FOCUS.left }, fade)
+  return `url(#${id})`
+}
+
+/**
+ * The graticule, its meridians run from pole to pole.
+ */
+function graticule(): string {
+  let d = ''
+  for (let lon = -180; lon < 180; lon += GRID.meridians)
+    d += facing(Array.from({ length: 46 }, (_, k) => stage(lon, -90 + 4 * k)))
+  for (let lat = -GRID.polar; lat <= GRID.polar; lat += GRID.parallels)
+    d += facing(Array.from({ length: 91 }, (_, k) => stage(-180 + 4 * k, lat)))
+  return d
+}
+
+/**
+ * The map's coast of Maine as lines of points, each also laid back onto the
+ * globe: the shore is unprojected, the plate being all but linear over so small
+ * a span, and projected as the globe's own land is.
+ */
+function maineCoast(ch: site.Plated): drop.Carried[][] {
+  const { latitude: lat, longitude: lon } = MAINE
+  const [x0, y0] = ch.fit.at(MAINE)
+  const east = ch.fit.at({ latitude: lat, longitude: lon + 1 })[0] - x0
+  const north = ch.fit.at({ latitude: lat + 1, longitude: lon })[1] - y0
+  const [sx, sy] = ch.P(MAINE)
+  const point = (pair: string): drop.Carried => {
+    const [x, y] = pair.split(',').map(Number) as [number, number]
+    const [gx, gy] = stage(lon + (x - x0) / east, lat + (y - y0) / north)
+    return { globe: [gx, gy], map: [sx + x - x0, sy + y - y0] }
+  }
+  const lines = coastOf(drop.widened(ch.fit))
+    .split('M')
+    .filter(Boolean)
+    .map(line => {
+      const points = line.replace('Z', '').split('L').map(point)
+      if (line.endsWith('Z')) points.push(points[0]!)
+      return points
+    })
+  return drop.inked(lines)
+}
+
+/**
+ * The sea on `parent`: the disc, lit from its upper left.
+ */
+function seaOf(sc: Scene, parent: Element): SVGCircleElement {
+  const id = sc.id('sea')
+  const [cx, cy] = [GLOBE.cx + LIGHT.x * GLOBE.r, GLOBE.cy + LIGHT.y * GLOBE.r]
+  const light = sc.el(
+    'radialGradient',
+    { cx: fx(cx), cy: fx(cy), gradientUnits: 'userSpaceOnUse', id, r: fx(LIGHT.r * GLOBE.r) },
+    sc.defs
+  )
+  sc.el('stop', { class: 'tk-dt-lit', offset: 0 }, light)
+  sc.el('stop', { class: 'tk-dt-deep', offset: 1 }, light)
+  return sc.el('circle', { class: 'tk-dt-disc', cx: GLOBE.cx, cy: GLOBE.cy, fill: `url(#${id})`, r: GLOBE.r }, parent)
+}
+
+/**
+ * How far the `points` spread about their mean.
+ */
+function spread(points: readonly Point[]): number {
+  const mean = [0, 1].map(axis => points.reduce((sum, point) => sum + point[axis]!, 0) / points.length)
+  const squares = points.reduce((sum, [x, y]) => sum + (x - mean[0]!) ** 2 + (y - mean[1]!) ** 2, 0)
+  return Math.sqrt(squares / points.length)
+}
+
+/**
+ * The globe's sea, land, graticule, and Maine's coast from `lines`, on
+ * `parent`.
+ */
+function ground(sc: Scene, lines: readonly (readonly drop.Carried[])[], parent: Element) {
+  const disc = seaOf(sc, parent)
+  // The projection presses every point onto the disc, so the land needs no cut at the limb.
+  const land = sc.el('path', { class: 'tk-land tk-dt-land', d: coastline(stage) }, parent)
+  land.style.fill = focused(sc, 'tk-dt-at-land')
+  land.style.stroke = focused(sc, 'tk-dt-at-shore')
+  const grid = sc.el('path', { class: 'tk-dt-grat', d: graticule() }, parent)
+  const maine = sc.el('path', { class: 'tk-dt-maine', d: drop.traced(lines, point => point.globe) }, parent)
+  return { disc, grid, land, maine }
+}
+
+/**
+ * The mesh on `parent`, fading with its distance from Maine, and its painter at
+ * day `day` of the cycle, each day's tracks fading in over their own day. Each
+ * day is a path of its own, so the mesh brightens where the days' tracks cross.
+ */
+function meshOf(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
-  sc.el('circle', { class: 'tk-dt-disc', cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r }, group)
-  sc.el('path', { class: 'tk-dt-grat', d: graticule(stage) }, group)
-  const clip = sc.id('globe')
-  sc.el('circle', { cx: GLOBE.cx, cy: GLOBE.cy, r: GLOBE.r }, sc.el('clipPath', { id: clip }, sc.defs))
-  sc.el('path', { class: 'tk-land tk-dt-land', 'clip-path': `url(#${clip})`, d: coastline(stage) }, group)
-  const each = days()
-  const total = ['']
-  for (const path of each) total.push(total.at(-1)! + path)
-  const done = sc.el('path', { class: 'tk-dt-mesh' }, group)
-  const fresh = sc.el('path', { class: 'tk-dt-mesh' }, group)
-  const [mx, my] = MAINE_AT
-  const ring = sc.el('circle', { class: 'tk-dt-ring', cx: fx(mx), cy: fx(my), opacity: 0, r: 16 }, group)
-  let shown = -1
+  const stroke = focused(sc, 'tk-dt-at-mesh')
+  const paths = days().map(d => sc.el('path', { class: 'tk-dt-mesh', d }, group))
+  for (const path of paths) path.style.stroke = stroke
   return {
     group,
-    ring,
     paint(day: number): void {
-      const k = Math.min(CYCLE.days, Math.floor(day))
-      if (k !== shown) {
-        shown = k
-        done.setAttribute('d', total[k]!)
-        fresh.setAttribute('d', k < CYCLE.days ? each[k]! : '')
-      }
-      fresh.setAttribute('opacity', fx(k < CYCLE.days ? clamp(day - k) : 0))
-    },
+      for (const [k, path] of paths.entries()) faded(path, fx(clamp(day - k)))
+    }
+  }
+}
+
+/**
+ * The globe on `parent`, the coast of `ch`'s map brighter on it, and its
+ * painter.
+ */
+export function globe(sc: Scene, ch: site.Plated, parent: SVGElement) {
+  const lines = maineCoast(ch)
+  const flat = lines.flat()
+  const end = spread(flat.map(point => point.map)) / spread(flat.map(point => point.globe))
+  const group = sc.g({}, parent)
+  const { disc, grid, land, maine } = ground(sc, lines, group)
+  const mesh = meshOf(sc, group)
+  const [mx, my] = MAINE_AT
+  const ring = sc.el('circle', { class: 'tk-dt-ring', cx: fx(mx), cy: fx(my), opacity: 0 }, group)
+  const carried = sc.el('path', { class: 'tk-dt-carried', visibility: 'hidden' }, parent)
+  const carry = drop.carrier(lines, maine, carried)
+  return {
     /**
-     * The globe fallen `share` of the way to the map's Maine at (`x`, `y`): it
-     * grows about Maine's own point as that point moves to the map's.
+     * The mesh wound to `day` of the cycle and the ring `shown` of the way in,
+     * the globe `p` of the way through its fall: it grows about Maine's own
+     * point as that point moves to the map's at `to`, and Maine's coast is
+     * carried to where `laid` puts the map's. `parent` is not displayed once the
+     * globe has landed. Returns the map's opacity, whole once the globe covers
+     * `panel`.
      */
-    fall(share: number, x: number, y: number): void {
-      const scale = 9 ** share
-      group.setAttribute(
-        'transform',
-        `translate(${fx(lerp(mx, x, share))} ${fx(lerp(my, y, share))}) scale(${scale.toFixed(3)}) translate(${-mx} ${-my})`
-      )
+    paint(
+      day: number,
+      laid: (point: Point) => Point,
+      p: number,
+      panel: readonly [number, number, number, number],
+      shown: number,
+      to: Point
+    ): number {
+      const at = drop.falling(day, end, p)
+      const [tx, ty] = [lerp(mx, to[0], at.way), lerp(my, to[1], at.way)]
+      const moved = ([x, y]: Point): Point => [(x - mx) * at.scale + tx, (y - my) * at.scale + ty]
+      mesh.paint(day)
+      put(group, 'transform', `translate(${fx(tx)} ${fx(ty)}) scale(${at.scale.toFixed(3)}) translate(${-mx} ${-my})`)
+      put(group, 'opacity', at.globe.toFixed(3))
+      for (const part of [grid, mesh.group]) faded(part, at.tracks.toFixed(3))
+      faded(land, at.land.toFixed(3))
+      put(ring, 'opacity', fx(shown))
+      put(ring, 'r', fx(RING.r * lerp(RING.from, 1, shown)))
+      drop.rimmed(disc, ring, p, at, RING.width)
+      carry(p, at, moved, laid)
+      // WebKit draws what is under a fully clear group, and the landed globe is one.
+      styled(parent, 'display', p < 1 ? '' : 'none')
+      if (p >= 1) return 1
+      return p > 0 && drop.covers(panel, moved([GLOBE.cx, GLOBE.cy]), GLOBE.r * at.scale) ? 1 : at.map
     }
   }
 }

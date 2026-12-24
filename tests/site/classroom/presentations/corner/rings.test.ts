@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, vi } from 'vitest'
 
-import { CANVAS, Printing } from '../../../../../docs/classroom/presentations/corner/rings.ts'
+import { CANVAS, Printing, type Recorded } from '../../../../../docs/classroom/presentations/corner/rings.ts'
+import { printed } from '../../../../../docs/classroom/presentations/corner/waves.ts'
 import { holding, test } from '../../../common/harness/mounting.ts'
 import { voiced } from '../../../common/presentations/audio.ts'
 import { BLUE, canvases } from '../../../common/presentations/stage.ts'
@@ -165,5 +166,66 @@ describe('the waves on the portrait rim', () => {
     const reset = spoken(rings, canvas, [0.8, 0.8, 0.8])
     const again = spoken(rings, canvas, [0, 0.8, 0.8])
     expect([first, reset, again]).toStrictEqual([1, 0, 1])
+  })
+})
+
+/**
+ * A recording of one wave a take, each take showing from `shown` and its wave
+ * born at `born` seconds.
+ */
+function recording(...takes: (readonly [shown: number, born: number])[]): Recorded {
+  return {
+    takes: takes.map(([shown, born]) => ({ shown, waves: [printed([born, 270, 40, 6, 150, 1, 5, 0.6, 9999])] }))
+  }
+}
+
+/**
+ * The corners of the rings standing at the last of `seconds`, a frame drawn at
+ * each of them in turn.
+ */
+function printedAt(seconds: readonly number[], voice = recording([0, 1.5])): number[][] {
+  const canvas = drawnOn()
+  const rings = printing()
+  rings.fit(canvas)
+  const line = vi.spyOn(canvas.getContext('2d')!, 'lineTo')
+  for (const second of seconds) {
+    line.mockClear()
+    rings.draw(canvas, 1000 * second, voice, { alpha: 1, size: 1 })
+  }
+  return line.mock.calls.map(call => call.map(value => Math.round(value * 1000)))
+}
+
+/** The moments of a recording played through to `end`, `rate` frames a second. */
+function played(end: number, rate: number): number[] {
+  return Array.from({ length: Math.round(end * rate) + 1 }, (_, frame) => (frame * end) / Math.round(end * rate))
+}
+
+describe('the rings of a recording', () => {
+  test.for([
+    { seconds: played(2, 25), title: 'played at 25 frames a second' },
+    { seconds: played(2, 144), title: 'played at 144 frames a second' },
+    { seconds: [2], title: 'opened on that moment' },
+    { seconds: [...played(3, 60), 2], title: 'sought back to' },
+    { seconds: [1, 2], title: 'jumped ahead to' }
+  ])('stand the same when $title as when played at 60', ({ seconds }) => {
+    const steady = printedAt(played(2, 60))
+    expect(steady.length).toBeGreaterThan(0)
+    expect(printedAt(seconds)).toStrictEqual(steady)
+  })
+
+  test.for([
+    { fills: 1, seconds: 1.2, title: 'the first take’s wave' },
+    { fills: 0, seconds: 1.55, title: 'nothing once the next take shows' },
+    { fills: 1, seconds: 1.8, title: 'the next take’s wave' }
+  ])('fill $title at $seconds s', ({ fills, seconds }) => {
+    const canvas = drawnOn()
+    const fill = vi.spyOn(canvas.getContext('2d')!, 'fill')
+    printing().draw(canvas, 1000 * seconds, recording([0, 1], [1.5, 1.6]), { alpha: 1, size: 1 })
+    expect(fill).toHaveBeenCalledTimes(fills)
+  })
+
+  test('read a row’s level at each tenth of a second from its digits', () => {
+    const { level } = printed([0, 270, 40, 6, 150, 1, 5, 0.6, 9009])
+    expect([level[0], level[7], level[14]]).toStrictEqual([1, 0, 1])
   })
 })

@@ -6,27 +6,32 @@
 import { clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { drawn, fx, rise, show } from './motion.ts'
+import { alpha, drawn, fx, put, show } from './motion.ts'
+import { glide, lift } from './targets-motion.ts'
 import { run } from './timeline.ts'
-import { PLOT, type View } from './targets-data.ts'
+import { PLOT, type View, view } from './targets-data.ts'
 import { SAID } from './targets-said.ts'
 
+/**
+ * The two bands' names, which stand where the first view sets them and fade as
+ * it widens.
+ */
 function labels(sc: Scene, parent: Element) {
+  const first = view(0)
   const labV = sc.g({}, parent)
   const labH = sc.g({}, parent)
   const textV = sc.g({ opacity: 0 }, labV)
   const textH = sc.g({ opacity: 0 }, labH)
-  sc.text(0, PLOT.top - 14, 'OFFSET WITHIN 5 CM', 'tk-label tk-halo tk-is-toronto', { 'text-anchor': 'middle' }, textV)
+  const cls = 'tk-label tk-halo tk-is-toronto'
+  sc.text(first.sx(0), PLOT.top - 14, 'OFFSET WITHIN 5 CM', cls, { 'text-anchor': 'middle' }, textV)
   for (const [j, words] of ['SPREAD', 'WITHIN 5 CM'].entries())
-    sc.text(PLOT.left + 14, j * 28, words, 'tk-label tk-halo tk-is-toronto', {}, textH)
-  return (now: number, v: View, z: number): void => {
+    sc.text(PLOT.left + 14, first.sy(5) + 32 + j * 28, words, cls, {}, textH)
+  return (now: number, z: number): void => {
     const fade = fx(clamp(1 - z * 4))
-    rise(textV, run(now, SAID.ten, 0.5), 8)
-    labV.setAttribute('transform', `translate(${fx(v.sx(0))} 0)`)
-    labV.setAttribute('opacity', fade)
-    labH.setAttribute('transform', `translate(0 ${fx(v.sy(5) + 32)})`)
-    rise(textH, run(now, SAID.eight, 0.5), 8)
-    labH.setAttribute('opacity', fade)
+    lift(textV, now - SAID.ten, 8)
+    put(labV, 'opacity', fade)
+    lift(textH, now - SAID.eight, 8)
+    put(labH, 'opacity', fade)
   }
 }
 
@@ -50,17 +55,23 @@ export function bands(sc: Scene, parent: Element) {
       const h = 5 * v.ky
       const p = run(now, SAID.ten - 0.3, 0.8)
       const q = run(now, SAID.eight - 0.4, 0.8)
-      across.setAttribute('x', fx(x + (w * (1 - p)) / 2))
-      across.setAttribute('width', fx(w * p))
+      put(across, 'x', fx(x + (w * (1 - p)) / 2))
+      put(across, 'width', fx(w * p))
       show(across, p)
-      edgeV.setAttribute('d', `M${fx(x)} ${PLOT.top}V${PLOT.base}M${fx(x + w)} ${PLOT.top}V${PLOT.base}`)
-      show(edgeV, p)
-      upward.setAttribute('y', fx(y + h * (1 - q)))
-      upward.setAttribute('height', fx(h * q))
+      put(
+        edgeV,
+        'd',
+        `M${fx(x + (w * (1 - p)) / 2)} ${PLOT.top}V${PLOT.base}M${fx(x + (w * (1 + p)) / 2)} ${PLOT.top}V${PLOT.base}`
+      )
+      alpha(edgeV, p)
+      put(edgeV, 'stroke-width', (2 * p).toFixed(2))
+      put(upward, 'y', fx(y + h * (1 - q)))
+      put(upward, 'height', fx(h * q))
       show(upward, q)
-      edgeH.setAttribute('d', `M${PLOT.left} ${fx(y + h * (1 - q))}H${PLOT.right}`)
-      show(edgeH, q)
-      paintLabels(now, v, z)
+      put(edgeH, 'd', `M${PLOT.left} ${fx(y)}H${PLOT.right}`)
+      alpha(edgeH, q)
+      put(edgeH, 'stroke-width', (2 * q).toFixed(2))
+      paintLabels(now, z)
       for (const part of [fill, pen]) {
         for (const [name, value] of [
           ['x', x],
@@ -68,10 +79,10 @@ export function bands(sc: Scene, parent: Element) {
           ['width', w],
           ['height', h]
         ] as const)
-          part.setAttribute(name, fx(value))
+          put(part, name, fx(value))
       }
-      show(fill, run(now, SAID.spread, 0.5))
-      drawn(pen, run(now, SAID.spread, 0.9))
+      show(fill, run(now, SAID.spread, 0.5, glide))
+      drawn(pen, run(now, SAID.spread, 0.9, glide))
     }
   }
 }

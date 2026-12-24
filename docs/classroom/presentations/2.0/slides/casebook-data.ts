@@ -5,13 +5,15 @@
  */
 import * as gauges from '../../stage/gauges.ts'
 import { SAID } from './casebook-said.ts'
-import { EASE, steps } from './timeline.ts'
+import { sprung } from './eased.ts'
+import { type Ease, EASE, steps } from './timeline.ts'
 
 /**
  * The staff and the sea on the 1600 by 900 stage: the staff's post and board,
  * the sea bed, the water line's rest, a centimeter's height, where the gap's
- * dimension stands, and the sea's left and right ends. The badge's box stays
- * clear: nothing stands at x 1215 and y 670 or below.
+ * dimension stands, the sea's left and right ends, and how many units a second
+ * its swell runs west. The badge's box stays clear: nothing stands at x 1215
+ * and y 670 or below.
  */
 export const SCENE = {
   bed: 646,
@@ -21,9 +23,24 @@ export const SCENE = {
   left: 560,
   post: 700,
   right: 1520,
+  swell: 18,
   top: 270,
   water: 520
 } as const
+
+/**
+ * A spring over a move's own length, held on its end from there: `sprung` at
+ * `bounce`, with a spring as long as `share` of the move.
+ */
+export const springOver =
+  (bounce: number, share: number = 1): Ease =>
+  u =>
+    u >= 1 ? 1 : sprung(u, 0, bounce, share)
+
+/**
+ * The spring a plain move settles on, which passes its end by under 1%.
+ */
+export const softSpring = springOver(0.16, 0.98)
 
 /**
  * The left column's rows: the name, the figure's baseline, the unit, the
@@ -35,6 +52,19 @@ export const COLUMN = { band: 482, flag: 608, figure: 382, name: 248, unit: 458 
  * The locator's tile and the row of cards along the foot.
  */
 export const LOCATOR = { height: 140, width: 280, x: 1240, y: 230 } as const
+
+/**
+ * How far below its place the tile stands until the cover's words lift it.
+ */
+export const LOCATOR_DROP = 16
+
+/**
+ * The corners the locator's coast is fitted to.
+ */
+export const LOCATOR_VIEW = [
+  { latitude: 44.25, longitude: -69.272 },
+  { latitude: 44.406, longitude: -67.116 }
+] as const
 export const CARDS = { gap: 18, height: 44, margin: 4, top: 678, width: 156 } as const
 
 /**
@@ -123,7 +153,7 @@ export function levels(now: number): { mark: number; sea: number } {
       [SAID.again + 0.3, 1.2, GAP.stonington]
     ]),
     sea: steps(now, water, [
-      [SAID.jump - 0.3, 1.1, GAP.jonesport, EASE.spring],
+      [SAID.jump - 0.37, 1.1, GAP.jonesport, springOver(0.09)],
       [SAID.lindsey + 0.1, 1.1, SCENE.bed + 40, EASE.inOut],
       [SAID.processing + 0.3, 1.1, water]
     ])

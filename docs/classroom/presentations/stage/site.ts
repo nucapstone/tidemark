@@ -11,6 +11,7 @@ import { Plate } from '../../../.vitepress/lib/shared/front/cycle/plate.ts'
 import { type Fitting, SETTLING } from '../../../.vitepress/lib/shared/front/cycle/schemas.ts'
 import { FILTER } from '../../../.vitepress/lib/shared/schedule/network.ts'
 import * as schedule from '../../../.vitepress/lib/shared/schedule/schedule.ts'
+import { Charted } from './coast.ts'
 import { GAUGES, type Located } from './gauges.ts'
 import { bearing, pointed, share } from './svg.ts'
 
@@ -45,6 +46,18 @@ export interface Plated {
   world: SVGGElement
 }
 
+/**
+ * The classroom board's map, for a plate that asks for it: the class its land
+ * and thin coast take in place of the site's wash and pen, whether its sea is
+ * the page, and the box it shows, which may run past the box its places are
+ * fitted to.
+ */
+interface Penned {
+  land: string
+  bare?: boolean
+  shown?: Box
+}
+
 const MARKS = SETTLING.marks
 /**
  * Where each half swath begins and ends off the nadir track, in kilometers, as
@@ -61,6 +74,75 @@ export const SWATH_OF: ReadonlyMap<number, readonly (readonly Point[])[]> = new 
     [schedule.SWATHS[2 * index]!, schedule.SWATHS[2 * index + 1]!]
   ])
 )
+
+/**
+ * The site's plate and passes, drawn with the site's own coast.
+ */
+export const { fitOf, plate } = platesOf(Plate)
+/**
+ * `fitOf` and `plate` drawing the recorded talk's coast.
+ */
+export const recorded = platesOf(Charted)
+
+/**
+ * The sea, the land laid over whatever is drawn under it so swaths show on water
+ * alone, the land's wash and the shore's pen line, and a top for marks in the
+ * stage's own units, all on the plate `fit` inside `box` on the stage. A
+ * `penned` plate draws the board's map instead.
+ */
+function laid(box: Box, fit: Plate, sc: Drawn, penned?: Penned): Plated {
+  const [bx, by, bw, bh] = box
+  const [sx, sy, sw, sh] = penned?.shown ?? box
+  const id = sc.id('p')
+  const names = { clip: `${id}k`, edge: `${id}e`, fade: `${id}f`, shore: `${id}s` }
+  const group = sc.g({ class: 'plate' })
+  const clip = `<clipPath id="${id}c"><rect x="${sx}" y="${sy}" width="${sw}" height="${sh}"/></clipPath>`
+  const defined = fit.defined(names, { height: bh, top: 0 })
+  const defs = inserted(`<defs>${clip}${defined}</defs>`, group) as SVGDefsElement
+  const inner = sc.g({ 'clip-path': `url(#${id}c)` }, group)
+  if (!penned?.bare) node('rect', { class: 'tk-sea', height: bh, width: bw, x: bx, y: by }, inner)
+  const world = sc.g({ transform: `translate(${bx} ${by})` }, inner)
+  const under = sc.g({}, world)
+  if (penned) {
+    node('path', { class: penned.land, d: fit.shore, 'fill-rule': 'evenodd' }, world)
+  } else {
+    node('use', { class: 'tk-land', 'fill-rule': 'evenodd', href: `#${names.shore}` }, world)
+    inserted(fit.coast(names), world)
+  }
+  const top = sc.g({}, inner)
+  let swaths: SVGGElement | undefined
+  return {
+    P: place => {
+      const [x, y] = fit.at(place)
+      return [bx + x, by + y]
+    },
+    box: box,
+    defs: defs,
+    degrees: ([longitude, latitude]) => fit.at({ latitude, longitude }),
+    fit: fit,
+    group: group,
+    inner: inner,
+    local: place => fit.at(place),
+    names: names,
+    steps: () => (swaths ??= sc.g({ filter: `url(#${FILTER})` }, under)),
+    top: top,
+    under: under,
+    world: world
+  }
+}
+
+/**
+ * The stage's plates of the class `Shored`, which draws their coast: `fitOf`
+ * fits one to the places `view` frames, `pad` inside a box the size of `box`,
+ * and `plate` also lays it on the stage.
+ */
+function platesOf(Shored: typeof Plate) {
+  const fitted = (box: Box, view: readonly Located[] = GAUGES, pad = 26): Plate =>
+    new Shored(view, { ...SETTLING.plate, height: box[3], pad, width: box[2] } satisfies Fitting)
+  const lay = (sc: Drawn, box: Box, pad: number, view?: readonly Located[], penned?: Penned): Plated =>
+    laid(box, fitted(box, view, pad), sc, penned)
+  return { fitOf: fitted, plate: lay }
+}
 
 /**
  * Where a gauge falls along a pass, from zero where the satellite comes in to
@@ -89,13 +171,6 @@ export function endsOf(ch: Plated, number: number): [Point, Point] {
 }
 
 /**
- * The site's plate fitted to the places `view` frames, `pad` inside a box the
- * size of `box`.
- */
-export const fitOf = (box: Box, view: readonly Located[] = GAUGES, pad = 26): Plate =>
-  new Plate(view, { ...SETTLING.plate, height: box[3], pad, width: box[2] } satisfies Fitting)
-
-/**
  * One pass's two half swaths on a plate, drawn through the site's steps filter
  * under the land.
  */
@@ -119,49 +194,6 @@ export function halves(sc: Drawn, ch: Plated, number: number): SVGGElement {
 export function kilometer(fit: Plate, place: Located): number {
   const north = fit.at({ latitude: place.latitude + 1 / 111.13, longitude: place.longitude })
   return distance(fit.at(place), north)
-}
-
-/**
- * The coast on the site's plate fitted to every gauge, or to the places `view`
- * frames, `pad` inside `box` on the stage: the sea, the land laid over whatever is drawn under it so swaths
- * show on water alone, the land's wash and the shore's pen line, and a top for
- * marks in the stage's own units.
- */
-export function plate(sc: Drawn, box: Box, pad: number, view: readonly Located[] = GAUGES): Plated {
-  const [bx, by, bw, bh] = box
-  const fit = fitOf(box, view, pad)
-  const id = sc.id('p')
-  const names = { clip: `${id}k`, edge: `${id}e`, fade: `${id}f`, shore: `${id}s` }
-  const group = sc.g({ class: 'plate' })
-  const clip = `<clipPath id="${id}c"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}"/></clipPath>`
-  const defined = fit.defined(names, { height: bh, top: 0 })
-  const defs = inserted(`<defs>${clip}${defined}</defs>`, group) as SVGDefsElement
-  const inner = sc.g({ 'clip-path': `url(#${id}c)` }, group)
-  node('rect', { class: 'tk-sea', height: bh, width: bw, x: bx, y: by }, inner)
-  const world = sc.g({ transform: `translate(${bx} ${by})` }, inner)
-  const under = sc.g({}, world)
-  node('use', { class: 'tk-land', 'fill-rule': 'evenodd', href: `#${names.shore}` }, world)
-  inserted(fit.coast(names), world)
-  const top = sc.g({}, inner)
-  let swaths: SVGGElement | undefined
-  return {
-    P: place => {
-      const [x, y] = fit.at(place)
-      return [bx + x, by + y]
-    },
-    box: box,
-    defs: defs,
-    degrees: ([longitude, latitude]) => fit.at({ latitude, longitude }),
-    fit: fit,
-    group: group,
-    inner: inner,
-    local: place => fit.at(place),
-    names: names,
-    steps: () => (swaths ??= sc.g({ filter: `url(#${FILTER})` }, under)),
-    top: top,
-    under: under,
-    world: world
-  }
 }
 
 /**

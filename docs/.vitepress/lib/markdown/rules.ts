@@ -1,14 +1,14 @@
 import type { MarkdownRenderer } from 'vitepress'
 
 import { captionMark, citeMark, listMark, runMark } from './citing.ts'
-import { embedDrawings, embedSandbox }              from './embedding.ts'
-import { formulaMark }                              from './formula.ts'
-import { glossaryMark }                             from './glossary.ts'
-import { lengthMark }                               from './length.ts'
-import { nameMark }                                 from './name.ts'
-import { placeFigures, scrolledMark }               from './placing.ts'
-import { joinMark, swatchMark }                     from './swatch.ts'
-import { wholeMark }                                from './whole.ts'
+import { embedDrawings, embedSandbox } from './embedding.ts'
+import { formulaMark } from './formula.ts'
+import { glossaryMark } from './glossary.ts'
+import { lengthMark } from './length.ts'
+import { nameMark, titleMark } from './name.ts'
+import { placeFigures, scrolledMark } from './placing.ts'
+import { joinMark, swatchMark } from './swatch.ts'
+import { wholeMark } from './whole.ts'
 
 /**
  * Every rule the site adds to VitePress's renderer, beginning with the formula
@@ -17,10 +17,10 @@ import { wholeMark }                                from './whole.ts'
  * replaces how a single kind of token renders or walks the page as it is
  * parsed, and the glossary rule and the embedding rule each do both. A walk
  * registered after markdown-it's inline rules lands directly behind it, so the
- * name rule reads the text first, the length rule second, and the glossary
- * last. The swatch rule reads only code spans, which no other rule rewrites,
- * and the rule setting each table in a block that scrolls replaces only how a
- * table's opening and closing tags render.
+ * title rule words its links first, the name rule reads the text next, the
+ * length rule after it, and the glossary last. The swatch rule reads only code
+ * spans, which no other rule rewrites, and the rule setting each table in a
+ * block that scrolls replaces only how a table's opening and closing tags render.
  * The rule setting the parts of each definition in the list of sources, the
  * embedding rule's walk, the rule keeping a run whole, the rule marking each
  * shared key's row, the rule setting a drawing's caption, the rule holding each
@@ -44,6 +44,7 @@ export function markdownRules(md: MarkdownRenderer): void {
   glossaryMark(md)
   lengthMark(md)
   nameMark(md)
+  titleMark(md)
   swatchMark(md)
   scrolledMark(md)
   wholeMark(md)

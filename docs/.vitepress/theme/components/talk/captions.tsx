@@ -1,178 +1,36 @@
-import { type PropType, type Ref, type VNode, defineComponent, shallowRef } from 'vue'
+import { useEventListener, useResizeObserver } from '@vueuse/core'
+import { type PropType, type Ref, type VNode, computed, defineComponent, shallowRef, watch } from 'vue'
 
-import type { FactChip, SemanticKind } from './cues.ts'
+import type { FactChip } from './cues.ts'
+import { factCard, linkedSlot, linksOf } from './facts.tsx'
 import { SpeakerDot } from './icons.tsx'
-import { type Beat, PEOPLE, type Speaker, clock } from './stops.ts'
+import { heardTo } from './moments.ts'
+import { type LinkedFact, type Links, annotateText } from './phrases.tsx'
+import { type Beat, type Chapter, PEOPLE, clock } from './stops.ts'
 
 export { cueOf } from './cues.ts'
+export type { LinkedFact } from './phrases.tsx'
 
 /**
- * Ordered semantic matcher table for live talk-track captioning. Longer, more
- * specific phrases come first so they win over substrings.
+ * What one layout of a caption holds, its lengths in CSS pixels, with each
+ * word's foot and the count of characters said before it.
  */
-const RULES: readonly { kind: SemanticKind; re: RegExp }[] = [
-  { kind: 'emma', re: /\b(?:Emma Morse|Emma's equation|Emma's question|Emma)\b/gu },
-  { kind: 'kaylee', re: /\b(?:Kaylee Faherty|Kaylee's map|Kaylee)\b/gu },
-  { kind: 'james', re: /\b(?:James Parkington|James)\b/gu },
-  {
-    kind: 'place',
-    re: /\b(?:Dr\. Hannah Baranes|Dr\. Baranes|Gulf of Maine Research Institute|National Weather Service|U\.S\. East Coast|Tidemark|Seavey Island|East Boothbay|Jordan's Pier|Lindsey Brook|Bar Harbor|Fore River|Main Street|Stonington|Jonesport|Kennebec|Machias|Portland|Australia|NERACOOS|NOAA|USGS|Maine|Bath|tidemark\.fyi)\b/gu
-  },
-  {
-    kind: 'metric',
-    re: /\$75,000 to over a million dollars|\b(?:3,309 looks|3,173|21 days|16 forecast points|12 NOAA gauges|17 low-cost gauges|10 of the 17|8 of those|eight of seventeen|four big misses|other four|other 9|five anchors|five|27 corrections|4 held|16 didn't hold up|7 that are still open|within 5 centimeters|within 5 cm|within 5 kilometers|within 5|about a centimeter|3\.3 centimeters|30 centimeters|20 kilometers|3 centimeters|3 cm|80 and 73 centimeters|39 centimeters|40 centimeter jump|1\.6 centimeters|0\.8 centimeters|about 10 cm|three to four centimeters|over a hundred passes|tens of centimeters|about half the gauges|October 20, 2025|2022|January 2024|November|one unknown|two)\b/gu
-  },
-  {
-    kind: 'datum',
-    re: /\b(?:Surface Water and Ocean Topography|North American reference frame|median absolute deviation|real-time GPS network|Blewitt's GNSS land motion|satellite's ellipsoid|geoid's height|h plus d equals z|NAVD 88|NAVD88|SWOT|GNSS|MAD|network fit|offset and a tilt|pass offsets and tilts|residuals?|ellipsoid|altimetry|benchmark|yardstick|datums?|median|mean)\b|(?<=\b(?:the|call|Turning|supplies|hold|takes|equals)\s)[dhz]\b/gu
-  },
-  {
-    kind: 'key',
-    re: /\b(?:corrected for how the land itself moves|the gap we set out to fill|flag a gauge whose datum is wrong|a satellite can already do the survey crew's job|reproduces from a fresh clone|stand in for the survey|pull SWOT's error away from each survey's|leave out one gauge at a time|split the error by its sources|step by step|makes SWOT our yardstick|turned out not to be SWOT at all|already fixed their datums|one of the gauges SWOT flagged|single command)\b/gu
-  }
-]
-
-interface Span {
-  end: number
-  fact?: FactChip
-  kind: SemanticKind
-  start: number
-}
-
-const TRAILING_PUNCT = /^[,.;:?!]/u
-
-/** Resolves a phrase's natural semantic hue when a rule matches it verbatim. */
-function kindFor(phrase: string, fallback: SemanticKind): SemanticKind {
-  for (const rule of RULES) {
-    rule.re.lastIndex = 0
-    const hit = rule.re.exec(phrase)
-    if (hit && hit.index === 0 && hit[0].length === phrase.length) return rule.kind
-  }
-  return fallback
-}
-
-export interface LinkedFact {
-  fact: FactChip
-  origin: HTMLElement
-}
-
-interface Links {
-  active: FactChip | undefined
-  facts: readonly FactChip[]
-  preview: (fact?: FactChip) => void
-  selected: FactChip | undefined
-  toggle: (fact: FactChip, event: Event) => void
-}
-
-function token(span: Span, text: string, links: Links): VNode {
-  const { end, fact, kind, start } = span
-  const tight = TRAILING_PUNCT.test(text.slice(end))
-  const classes = ['tm-talk-tok', `tm-talk-tok-${kind}`, tight && 'tm-talk-tok-tight']
-  const phrase = text.slice(start, end)
-  if (!fact)
-    return (
-      <strong class={classes} key={start}>
-        {phrase}
-      </strong>
-    )
-  return (
-    <span
-      aria-pressed={links.selected === fact}
-      class={[...classes, links.active === fact && 'tm-talk-highlight']}
-      key={start}
-      onClick={event => {
-        event.stopPropagation()
-        links.toggle(fact, event)
-      }}
-      onKeydown={event => {
-        if (event.key !== 'Enter' && event.key !== ' ') return
-        event.preventDefault()
-        if (!event.repeat) links.toggle(fact, event)
-      }}
-      onMouseenter={() => {
-        links.preview(fact)
-      }}
-      onMouseleave={() => {
-        links.preview()
-      }}
-      role='button'
-      tabindex={0}
-      title={`${fact.label}: ${fact.value}`}
-    >
-      {phrase}
-    </span>
-  )
-}
-
-/** Match exact links before general terms so two facts can share a color. */
-function annotateText(text: string, links: Links): (string | VNode)[] {
-  const found: Span[] = []
-  for (const fact of links.facts) {
-    for (const phrase of fact.phrases) {
-      const start = text.indexOf(phrase)
-      if (start >= 0) found.push({ end: start + phrase.length, fact, kind: kindFor(phrase, fact.kind), start })
-    }
-  }
-  for (const rule of RULES) {
-    rule.re.lastIndex = 0
-    for (const match of text.matchAll(rule.re)) {
-      const start = match.index
-      const end = start + match[0].length
-      if (!found.some(span => start < span.end && end > span.start)) {
-        found.push({ end, kind: rule.kind, start })
-      }
-    }
-  }
-  found.sort((a, b) => a.start - b.start)
-  const nodes: (string | VNode)[] = []
-  let cursor = 0
-  for (const span of found) {
-    if (span.start > cursor) nodes.push(text.slice(cursor, span.start))
-    nodes.push(token(span, text, links))
-    cursor = span.end
-  }
-  if (cursor < text.length) nodes.push(text.slice(cursor))
-  return nodes
-}
-
-function factDot(kind: SemanticKind): VNode {
-  if (kind !== 'team') return <span aria-hidden='true' class='tm-talk-fdot' />
-  return (
-    <span aria-hidden='true' class='tm-talk-fdot-tri'>
-      <span class='tm-talk-fdot-s tm-talk-hue-celadon' />
-      <span class='tm-talk-fdot-s tm-talk-hue-ube' />
-      <span class='tm-talk-fdot-s tm-talk-hue-apricot' />
-    </span>
-  )
-}
-
-function factChip(fact: FactChip, links: Links): VNode {
-  return (
-    <button
-      aria-pressed={links.selected === fact}
-      class={['tm-talk-fact', `tm-talk-fk-${fact.kind}`, links.active === fact && 'tm-talk-fact-on']}
-      key={fact.label}
-      onClick={event => {
-        links.toggle(fact, event)
-      }}
-      onMouseenter={() => {
-        links.preview(fact)
-      }}
-      onMouseleave={() => {
-        links.preview()
-      }}
-      title={`${fact.label}: ${fact.value}`}
-      type='button'
-    >
-      {factDot(fact.kind)}
-      <span class='tm-talk-fkey'>{fact.label}</span>
-      <span class='tm-talk-fval'>{fact.value}</span>
-    </button>
-  )
+interface Laid {
+  at: number
+  height: number
+  line: number
+  most: number
+  words: { bottom: number; start: number }[]
 }
 
 /** Keep the seek button beside the inline phrase controls, with focus on the whole line. */
-function timedLine(line: Beat['lines'][number], links: Links, spoken: number, seek: (at: number) => void): VNode {
+function timedLine(
+  line: Beat['lines'][number],
+  links: Links,
+  spoken: number,
+  seek: (at: number) => void,
+  time: number
+): VNode {
   return (
     <span key={line.index}>
       <span
@@ -193,10 +51,101 @@ function timedLine(line: Beat['lines'][number], links: Links, spoken: number, se
           }}
           type='button'
         />
-        {annotateText(line.words, links)}
+        {annotateText(line.words, links, heardTo(line, time))}
       </span>{' '}
     </span>
   )
+}
+
+/** A caption's line height in CSS pixels. */
+const lineOf = (caption: HTMLElement): number => Number(getComputedStyle(caption).lineHeight.replace('px', ''))
+
+/**
+ * Cuts a caption longer than its room to a whole number of its lines, so no line
+ * stands in part under the speaker's heading once it scrolls.
+ */
+function holdWholeLines(caption: HTMLElement): void {
+  const scrolled = caption.scrollTop
+  caption.style.maxHeight = ''
+  if (caption.scrollHeight - caption.clientHeight > 1) {
+    const line = lineOf(caption)
+    caption.style.maxHeight = `${Math.max(1, Math.floor(caption.clientHeight / line)) * line}px`
+  }
+  caption.scrollTop = scrolled
+}
+
+/**
+ * Scrolls a caption in its own box by whole lines, leaving the page where it is,
+ * until the line holding the last of the `heard` characters stands above the
+ * box's last line. It reads nothing from the page.
+ */
+function followWords(caption: HTMLElement, heard: number, laid: Laid): void {
+  const said = laid.words.findLast(word => word.start < heard)
+  const foot = laid.height - laid.line
+  let next = heard ? laid.at : 0
+  if (said && (said.bottom - laid.at > foot || said.bottom <= laid.at))
+    next = Math.min(laid.most, Math.max(0, Math.ceil((said.bottom - foot) / laid.line) * laid.line))
+  if (next !== laid.at) caption.scrollTop = laid.at = next
+  caption.toggleAttribute('data-more', laid.most - laid.at > 1)
+}
+
+/** Reads a caption's box, and where each word stands where it overflows. */
+function laidOut(caption: HTMLElement): Laid {
+  const at = caption.scrollTop
+  const height = caption.clientHeight
+  const most = caption.scrollHeight - height
+  const words: Laid['words'] = []
+  if (most <= 1) return { at, height, line: 0, most, words }
+  const line = lineOf(caption)
+  const top = caption.getBoundingClientRect().top - at
+  const range = document.createRange()
+  let before = 0
+  for (const row of caption.querySelectorAll('.tm-talk-line')) {
+    const texts = document.createTreeWalker(row, NodeFilter.SHOW_TEXT)
+    for (let text = texts.nextNode() as Text | null; text; text = texts.nextNode() as Text | null) {
+      for (const word of text.data.matchAll(/\S+/gu)) {
+        range.setStart(text, word.index)
+        range.setEnd(text, word.index + word[0].length)
+        words.push({ bottom: range.getBoundingClientRect().bottom - top, start: before + word.index })
+      }
+      before += text.length
+    }
+  }
+  return { at, height, line, most, words }
+}
+
+/**
+ * Keeps `caption` following the words heard of its beat, measuring it once a
+ * beat and again as its box or a face changes. Returns what its scroll calls.
+ */
+function useFollowing(caption: Ref<HTMLElement | undefined>, beat: () => Beat, heard: () => number): () => void {
+  const said = computed(heard)
+  let laid: Laid | undefined
+  const follow = (): void => {
+    if (caption.value && laid) followWords(caption.value, said.value, laid)
+  }
+  const measure = (): void => {
+    if (!caption.value) return
+    holdWholeLines(caption.value)
+    laid = laidOut(caption.value)
+    follow()
+  }
+  // Resizing the observed box inside its observer's callback raises a loop error.
+  const later = (): void => {
+    requestAnimationFrame(measure)
+  }
+  useResizeObserver(caption, later)
+  // A held box keeps its size as the window grows, so only the window reports that.
+  useEventListener(globalThis.window, 'resize', later)
+  useEventListener(globalThis.document?.fonts, 'loadingdone', measure)
+  watch(beat, measure, { flush: 'post' })
+  watch(said, follow, { flush: 'post' })
+  // A scroll by hand moves the place the next word is followed from.
+  return () => {
+    if (!caption.value || !laid) return
+    laid.at = caption.value.scrollTop
+    caption.value.toggleAttribute('data-more', laid.most - laid.at > 1)
+  }
 }
 
 /**
@@ -207,45 +156,50 @@ export const BeatCaption = defineComponent({
   name: 'BeatCaption',
   props: {
     beat: { required: true, type: Object as PropType<Beat> },
+    chapter: { required: true, type: Object as PropType<Chapter> },
     facts: { required: true, type: Array as PropType<readonly FactChip[]> },
+    onPlayFrom: { required: true, type: Function as PropType<(time: number) => void> },
     onSeek: { required: true, type: Function as PropType<(time: number) => void> },
     playing: { required: true, type: Boolean },
     selected: { required: true, type: Object as PropType<Ref<LinkedFact | undefined>> },
-    speaker: { required: true, type: String as PropType<Speaker> },
-    spoken: { required: true, type: Number }
+    spoken: { required: true, type: Number },
+    time: { required: true, type: Number }
   },
   setup(props) {
     const { selected } = props
+    const caption = shallowRef<HTMLElement>()
     const hovered = shallowRef<FactChip>()
+    const scrolled = useFollowing(
+      caption,
+      () => props.beat,
+      () => props.beat.lines.reduce((sum, line) => sum + heardTo(line, props.time), 0)
+    )
     return (): VNode => {
-      const links: Links = {
-        active: selected.value?.fact ?? hovered.value,
-        facts: props.facts,
-        preview: fact => {
-          if (!selected.value) hovered.value = fact
-        },
-        selected: selected.value?.fact,
-        toggle: (fact, event) => {
-          hovered.value = undefined
-          selected.value =
-            selected.value?.fact === fact ? undefined : { fact, origin: event.currentTarget as HTMLElement }
-        }
-      }
+      const links = linksOf(props.facts, hovered, selected)
       return (
         <div class='tm-talk-readout'>
           <div aria-live={props.playing ? 'off' : 'polite'} class='tm-talk-voice'>
             <div class='tm-talk-voice-head'>
-              <SpeakerDot decorative speaker={props.speaker} />
-              <span class='tm-talk-speaker'>{PEOPLE[props.speaker].name}</span>
-              <span aria-hidden='true'>·</span>
-              <span>{props.beat.name}</span>
+              <SpeakerDot decorative speaker={props.chapter.speaker} />
+              <span class='tm-talk-speaker'>{PEOPLE[props.chapter.speaker].name}</span>
+              <span aria-hidden='true' class='tm-talk-voice-sep'>
+                ·
+              </span>
+              <span class='tm-talk-beatname'>{props.beat.name}</span>
             </div>
-            <p class='tm-talk-caption'>
-              {props.beat.lines.map(line => timedLine(line, links, props.spoken, props.onSeek))}
+            <p class='tm-talk-caption' onScroll={scrolled} ref={caption}>
+              {props.beat.lines.map(line => timedLine(line, links, props.spoken, props.onSeek, props.time))}
             </p>
           </div>
           <div aria-label='Beat key facts' class='tm-talk-facts' role='group'>
-            {props.facts.map(fact => factChip(fact, links))}
+            {props.facts.map(fact =>
+              factCard(props.chapter, props.beat.index, fact, links, {
+                from: props.onPlayFrom,
+                playing: props.playing,
+                time: props.time
+              })
+            )}
+            {linkedSlot(selected)}
           </div>
         </div>
       )

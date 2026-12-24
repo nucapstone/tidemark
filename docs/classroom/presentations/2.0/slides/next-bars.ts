@@ -4,6 +4,7 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import { stroke } from './casebook-icons.ts'
+import { glide, quadInOut, sprung } from './eased.ts'
 import * as move from './motion.ts'
 import * as data from './next-data.ts'
 import { SAID } from './next-said.ts'
@@ -12,10 +13,21 @@ import * as time from './timeline.ts'
 const { BASE, BIG } = data
 const { cut, h, w, x } = BIG
 const TOP = BASE - h
-const UBE = 'var(--tm-ube)'
-export const AXIS = 'stroke:var(--tm-rule)'
-export const BLUE = 'var(--tm-toronto)'
-export const PEN = `stroke:${BLUE}`
+const UBE = 'var(--tk-ube)'
+export const AXIS = 'stroke:var(--tm-quiet)'
+export const BLUE = 'var(--tk-toronto)'
+export const DOT = 'var(--tm-toronto-shown)'
+export const PEN = `stroke:${DOT}`
+export const RIM = `stroke:${BLUE}`
+
+/**
+ * A ring of radius `r0` widened by `p` of its growth, its stroke with it.
+ */
+export function widen(ring: SVGElement, r0: number, p: number): void {
+  const grown = 1 + 1.56 * p
+  move.put(ring, 'r', move.fx(r0 * grown))
+  move.put(ring, 'stroke-width', (2.5 * grown).toFixed(2))
+}
 
 /**
  * The blended color of the unsplit offset and the light that passes down it.
@@ -77,7 +89,29 @@ function offsetBar(sc: Scene) {
     width: w,
     x
   })
-  return { glint, group, parts, upper, whole }
+  return { glint, parts, upper, whole }
+}
+
+/**
+ * The words beside Port Clyde's bar: its gauge, the question the shared passes
+ * answer, and the name of each part.
+ */
+function words(sc: Scene) {
+  const label = sc.text(x, 236, 'ONE GAUGE · PORT CLYDE', 'tk-label-ink')
+  const ask = sc.text(220, 432, 'Which part is which?', 'stage-text-14')
+  const survey = sc.text(220, TOP + 46, 'THE SURVEY’S PART', 'tk-label', {
+    style: 'fill:var(--tk-ube)'
+  })
+  const swot = sc.text(220, BASE - 67, 'SWOT’S PART', 'tk-label', { style: 'fill:var(--tm-link)' })
+  return (now: number): void => {
+    const rise = -10 * time.run(now, SAID.split, 0.46, time.EASE.line)
+    const asked = sprung(now, SAID.same, 0.18, 0.6)
+    settle(label, arrived(now, SAID.tell), 12)
+    settle(ask, asked, 14)
+    move.alpha(ask, asked - arrived(now, SAID.together - 0.2))
+    settle(survey, arrived(now, SAID.together + 0.4), 12, rise)
+    settle(swot, arrived(now, SAID.together + 0.54), 12)
+  }
 }
 
 /**
@@ -85,9 +119,12 @@ function offsetBar(sc: Scene) {
  * where the two parts separate, and the survey alone lights up on “compare”.
  */
 export function offset(sc: Scene) {
-  const { glint, group, parts, upper, whole } = offsetBar(sc)
+  const { glint, parts, upper, whole } = offsetBar(sc)
   const ink = 'stroke:var(--tm-ink)'
-  const seam = stroke(sc, sc.svg, `M${x - 14} 0h${w + 28}`, ink, 3, { 'stroke-dasharray': '8 6' })
+  const seam = stroke(sc, sc.svg, `M${x - 14} 0h${w + 28}`, ink, 3, {
+    'stroke-dasharray': '8 6',
+    'stroke-linecap': 'butt'
+  })
   const check = sc.el('rect', {
     fill: 'none',
     height: h - cut + 6,
@@ -98,41 +135,48 @@ export function offset(sc: Scene) {
     x: x - 5,
     y: TOP - 5
   })
-  const base = stroke(sc, sc.svg, `M${x} ${BASE}H500`, AXIS, 2, { pathLength: 1 })
-  const label = sc.text(x, 236, 'ONE GAUGE · PORT CLYDE', 'tk-label-ink')
-  const ask = sc.text(220, 432, 'Which part is which?', 'stage-text-14')
-  const survey = sc.text(220, TOP + 46, 'THE SURVEY’S PART', 'tk-label', {
-    style: 'fill:var(--tm-ube-text)'
-  })
-  const swot = sc.text(220, BASE - 67, 'SWOT’S PART', 'tk-label', { style: 'fill:var(--tm-link)' })
+  const base = stroke(sc, sc.svg, `M${x} ${BASE}H500`, AXIS, 1.5, { pathLength: 1 })
+  const labels = words(sc)
   const lock = SAID.together
+  const parted = lock + 0.1
   const { EASE, run } = time
   return (now: number): void => {
-    move.drawn(base, run(now, SAID.tell - 0.7, 0.7))
-    move.scaled(group, 1, run(now, SAID.tell - 0.3, 1.1, EASE.spring), x, BASE)
-    move.alpha(group, run(now, SAID.tell - 0.3, 1.1))
-    move.rise(label, run(now, SAID.tell, 0.7), 12)
-    glint.setAttribute('y', move.fx(TOP - 160 + (((now * 1000) / 9) % (h + 300))))
+    move.drawn(base, run(now, SAID.tell - 0.7, 0.7, glide))
+    labels(now)
+    move.put(glint, 'y', move.fx(TOP - 160 + (((now * 1000) / 9) % (h + 300))))
     move.alpha(glint, run(now, SAID.error + 0.4, 0.4))
     const p = run(now, SAID.error, lock - SAID.error, EASE.line)
     move.place(seam, 0, BASE - cut - 70 * (1 - p) * Math.sin((now - SAID.error) * 2.6))
-    move.alpha(seam, now < SAID.error + 0.6 ? 0 : 1 - run(now, lock + 0.2, 0.3))
-    move.rise(ask, run(now, SAID.same, 0.7) + run(now, lock - 0.2, 0.3))
-    move.alpha(ask, run(now, SAID.same, 0.35) - run(now, lock - 0.2, 0.3))
-    move.alpha(parts, now >= lock ? 1 : 0)
-    move.alpha(whole, 1 - run(now, lock, 0.5))
-    const split = run(now, SAID.split, 1, EASE.spring)
-    const lift = 20 * run(now, lock + 0.1, 0.9, EASE.spring)
-    move.place(upper, 0, -lift - move.keyed([0, 20, 10], split))
-    move.rise(survey, run(now, lock + 0.4, 0.7) + (split * 10) / 12, 12)
-    move.rise(swot, run(now, lock + 0.54, 0.7), 12)
+    move.alpha(seam, now < SAID.error + 0.6 ? 0 : 1 - run(now, lock + 0.2, 0.2, EASE.line))
+    move.alpha(parts, now >= parted ? 1 : 0)
+    move.alpha(whole, now >= parted ? 0 : 1)
+    const lift = 20 * sprung(now, parted, 0.38, 0.9)
+    /* The survey's part springs up on the word, holds, then settles halfway back. */
+    const raised = 20 * sprung(now, SAID.split, 0.32, 0.52) - 10 * sprung(now, SAID.split + 0.97, 0.32, 0.52)
+    move.place(upper, 0, -lift - raised)
     move.alpha(check, pulse(now, SAID.compare, 1.3))
   }
 }
 
 /**
- * The rise and fall of a mark that flashes once.
+ * How far a mark has arrived at `now`, having set out at `at`, on the fade the
+ * recording brings every mark in on.
+ */
+export const arrived = (now: number, at: number): number => time.run(now, at, 0.5)
+
+/**
+ * A mark at progress `p` of its arrival: as strong as it is far along, `dy`
+ * below its place at the start, and moved `shift` from that place.
+ */
+export function settle(part: SVGElement, p: number, dy = 0, shift = 0): void {
+  move.alpha(part, p)
+  move.place(part, 0, dy * (1 - p) + shift)
+}
+
+/**
+ * The rise and fall of a mark that flashes once, eased in and out over each
+ * half.
  */
 export function pulse(now: number, start: number, length: number): number {
-  return move.keyed([0, 1, 0], time.run(now, start, length, time.EASE.inOut))
+  return quadInOut(move.keyed([0, 1, 0], time.run(now, start, length, time.EASE.line)))
 }

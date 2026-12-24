@@ -6,12 +6,13 @@
 import { lerp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { drawn, fx, ping, rise } from './motion.ts'
+import { carried, drawn, fx, put, rise } from './motion.ts'
 import { EASE, run } from './timeline.ts'
+import { glide, ripple } from './targets-motion.ts'
 import { REGIONS, TARGETS, type Target, type View, view } from './targets-data.ts'
 import { SAID } from './targets-said.ts'
 import { mark } from './targets-marks.ts'
-import { CHART_PACE, FAR, layersOf, ranks } from './targets-states.ts'
+import { CHART_PACE, FAR, SPOTS, layersOf, ranks } from './targets-states.ts'
 
 const FIRST = view(0)
 const NEAR = TARGETS.filter(target => !target.far).toSorted((a, b) => a.off - b.off)
@@ -55,21 +56,24 @@ export function points(sc: Scene, parent: Element, sites: ReadonlyMap<Target, re
         const j = ORDER.indexOf(one.target)
         const enter = SAID.seventeen + 0.15 + j * 0.07
         const out = SAID.off + 0.2 + Math.abs(one.target.off) * 0.04
-        rise(one.drop, run(now, enter, 0.76, EASE.spring), -46)
-        ping(one.rip, now - enter - 0.26, 7.2, 28.8, 0.9)
-        drawn(one.line, run(now, out, 0.5))
-        if (now > out) one.line.setAttribute('opacity', fx(1 - run(now, SAID.off + 2.6, 0.7, EASE.line)))
-        one.at.setAttribute('transform', `translate(${fx(v.sx(one.target.off))} ${fx(v.sy(one.target.mad))})`)
+        rise(one.drop, carried(run(now, enter, 0.76, EASE.spring), sc), -46)
+        const spot = SPOTS[one.target.name]
+        const rung = spot !== undefined && now >= spot + 0.1 ? spot + 0.1 : enter + 0.26
+        ripple(one.rip, now - rung)
+        const faded = now > out ? fx(1 - run(now, SAID.off + 2.6, 0.7, glide)) : undefined
+        drawn(one.line, run(now, out, 0.5, glide), faded)
+        put(one.at, 'transform', `translate(${fx(v.sx(one.target.off))} ${fx(v.sy(one.target.mad))})`)
         one.it.paint(layersOf(now, one.target, RANKS, CHART_PACE, 1.6))
       }
       far.forEach(({ at, drop, target }, i) => {
         const f = run(now, SAID.four + 0.3 + i * 0.16, 1, EASE.inOut)
         const [px, py] = sites.get(target)!
-        at.setAttribute(
+        put(
+          at,
           'transform',
           `translate(${fx(lerp(px, v.sx(target.off), f))} ${fx(lerp(py, v.sy(target.mad), f) - Math.sin(Math.PI * f) * 60)})`
         )
-        drop.setAttribute('opacity', f > 0 ? '1' : '0')
+        put(drop, 'opacity', f > 0 ? '1' : '0')
       })
     }
   }

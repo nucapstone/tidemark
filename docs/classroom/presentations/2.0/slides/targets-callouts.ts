@@ -6,7 +6,8 @@
 import { clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { drawn, fx, rise } from './motion.ts'
+import { drawn, fx } from './motion.ts'
+import { glide, lift } from './targets-motion.ts'
 import { run } from './timeline.ts'
 import { type Target, signed } from './targets-data.ts'
 import { SAID } from './targets-said.ts'
@@ -16,14 +17,14 @@ const HIGH = 44
 const RIGHT = 1552
 
 /**
- * Where each card's near edge stands from its mark, up and across, and the
- * side the card extends to.
+ * Where each card stands: its anchor's place across and down, and whether the
+ * card starts or ends there.
  */
 const CARDS: Record<string, readonly [number, number, 'end' | 'start']> = {
-  Jonesport: [60, -150, 'start'],
-  'Jordan’s Pier': [-20, -95, 'end'],
-  'Lindsey Brook': [-40, 100, 'end'],
-  Stonington: [-30, -80, 'end']
+  Jonesport: [1400, 245, 'start'],
+  'Jordan’s Pier': [1170, 405, 'start'],
+  'Lindsey Brook': [900, 543, 'start'],
+  Stonington: [1135, 458, 'end']
 }
 
 /**
@@ -35,12 +36,13 @@ const tint = (miss: number): number => Math.round(16 + 26 * clamp(Math.log(miss 
  * One card and its leader to the mark at `site`.
  */
 function card(sc: Scene, parent: Element, target: Target, site: readonly [number, number]) {
-  const [dx, dy, side] = CARDS[target.name]!
+  const [x, y, side] = CARDS[target.name]!
   const words = target.name.toUpperCase()
   const offset = signed(target.off)
   const width = words.length * 15 * 0.6 * 1.12 + 14 + offset.length * 26 * 0.6 + 32
-  const left = Math.min(side === 'end' ? site[0] + dx - width : site[0] + dx, RIGHT - width)
-  const mid = [left + width / 2, site[1] + dy] as const
+  const slot = Math.max(target.name.length * 13, offset.length * 15.8) + 36
+  const left = Math.min((side === 'end' ? x - slot : x) + (slot - width) / 2, RIGHT - width)
+  const mid = [left + width / 2, y + 13] as const
   const ex = site[0] - mid[0]
   const ey = site[1] - mid[1]
   const d = Math.hypot(ex, ey)
@@ -75,8 +77,8 @@ export function callouts(sc: Scene, parent: Element, sites: ReadonlyMap<Target, 
     paint(now: number): void {
       cards.forEach(({ group, lead }, i) => {
         const at = SAID.four + i * 0.16
-        rise(group, run(now, at, 0.5), 8)
-        drawn(lead, run(now, at + 0.15, 0.5))
+        lift(group, now - at, 8)
+        drawn(lead, run(now, at + 0.15, 0.5, glide))
       })
     }
   }

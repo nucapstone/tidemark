@@ -4,7 +4,8 @@
  * on the stage, and the four steps the thread carries.
  */
 import * as gauges from '../../stage/gauges.ts'
-import { seeded } from '../../stage/random.ts'
+import anchors from './anchors.json' with { type: 'json' }
+import { put } from './motion.ts'
 import { SAID } from './next-said.ts'
 
 export const COVERED = gauges.ACTIVE.filter(g => g.passes > 0).toSorted((a, b) => a.longitude - b.longitude)
@@ -19,7 +20,7 @@ export const PASSES = [...new Set(COVERED.flatMap(g => [...g.numbers]))].toSorte
 export const BASE = 570
 export const RAIL = 290
 export const BIG = { cut: 150, h: 270, w: 104, x: 80 } as const
-export const ROW = { end: 1500, hub0: 780, hub1: 1380, newHub: 1470, start: 620, width: 18 } as const
+export const ROW = { end: 1500, hub0: 780, hub1: 1380, newHub: 1470, rail: 736, start: 620, width: 18 } as const
 export const LINE = { arrowTip: 1211, ends: [80, 1205], radius: 66, scale: 0.62, y: 770 } as const
 export const PLAN_X = [190, 480, 770, 1060] as const
 
@@ -48,8 +49,15 @@ export const HUB_AT = new Map(
 /**
  * The heights of each covered gauge's two parts, the survey's above SWOT's.
  */
-const random = seeded(31)
+const MODULUS = 2_147_483_647
+let state = 31
+const random = (): number => (state = (state * 16_807) % MODULUS) / MODULUS
 export const HEIGHTS = COVERED.map(() => ({ own: 24 + random() * 40, survey: 14 + random() * 30 }))
+
+/**
+ * Whether `station` is one of the anchors, whose columns carry a plate.
+ */
+export const anchored = (station: string): boolean => Object.hasOwn(anchors, station)
 
 /**
  * A bar's outline from its foot `h` up, its top corners rounded by `r`.
@@ -61,6 +69,8 @@ export const barD = (x: number, top: number, w: number, h: number, r: number): s
  * A stroke of length one drawn between `from` and `to` along itself.
  */
 export function span(part: SVGElement, from: number, to: number): void {
-  part.setAttribute('stroke-dasharray', `0 ${from.toFixed(3)} ${Math.max(0, to - from).toFixed(3)} 2`)
-  part.setAttribute('opacity', to > from ? '1' : '0')
+  /* An offset places the dash, since a leading dash of no length draws its round cap as a dot. */
+  put(part, 'stroke-dasharray', `${Math.max(0, to - from).toFixed(3)} 2`)
+  put(part, 'stroke-dashoffset', (-from).toFixed(3))
+  put(part, 'opacity', to > from ? '1' : '0')
 }

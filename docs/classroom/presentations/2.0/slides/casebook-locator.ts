@@ -5,10 +5,10 @@
  */
 import type { Scene } from '../../beats/scene.ts'
 import * as site from '../../stage/site.ts'
-import { BAR, LOCATOR, PLACES } from './casebook-data.ts'
-import { ICON, target } from './casebook-icons.ts'
+import { BAR, LOCATOR, LOCATOR_DROP, LOCATOR_VIEW, OPEN, PLACES, softSpring } from './casebook-data.ts'
+import { ICON, place, target } from './casebook-icons.ts'
 import { SAID } from './casebook-said.ts'
-import { alpha, fx, keyed, place, popped } from './motion.ts'
+import { alpha, fx, keyed, popped } from './motion.ts'
 import { EASE, run, steps } from './timeline.ts'
 
 /**
@@ -50,13 +50,13 @@ function ringAt(now: number, pins: Pins): { k: number; o: number; x: number; y: 
     }
     const [px, py] = pins[pin]!
     if (on) {
-      x.push([at + 0.06, 0.76, px, EASE.spring])
-      y.push([at + 0.06, 0.76, py, EASE.spring])
+      x.push([at + 0.06, 0.76, px, softSpring])
+      y.push([at + 0.06, 0.76, py, softSpring])
     } else {
       x.push([at, 0.001, px])
       y.push([at, 0.001, py])
       o.push([at + 0.12, 0.62, 1])
-      k.push([at + 0.12, 0.001, 2], [at + 0.12, 0.62, 1, EASE.spring])
+      k.push([at + 0.12, 0.001, 2], [at + 0.12, 0.62, 1, softSpring])
     }
     on = true
   }
@@ -72,7 +72,7 @@ export function locator(sc: Scene) {
   sc.el('rect', { class: 'tk-card', height, rx: 12, style: 'stroke-width:1.5px', width, x, y }, group)
   const clip = sc.el('clipPath', { id: sc.id('loc') }, sc.defs)
   sc.el('rect', { height, rx: 12, width, x, y }, clip)
-  const ch = site.plate(sc, [x, y, width, height], 14, [...PLACES, BAR])
+  const ch = site.recorded.plate(sc, [x, y, width, height], 14, LOCATOR_VIEW)
   group.append(ch.group)
   ch.group.setAttribute('clip-path', `url(#${clip.id})`)
   const home = ch.P(BAR)
@@ -82,21 +82,19 @@ export function locator(sc: Scene) {
     const [px, py] = ch.P(place0)
     const pin = sc.g({}, group)
     target(sc, pin, px, py, 7)
-    const check = sc.el('circle', { cx: px, cy: py, r: 4, style: 'fill:var(--tm-toronto)' }, pin)
-    return { check, pin, px, py }
+    const check = sc.el('circle', { cx: px, cy: py, r: 4, style: 'fill:var(--cb-toronto)' }, pin)
+    return { check, px, py }
   })
   const ring = sc.el(
     'circle',
-    { cx: 0, cy: 0, fill: 'none', r: 16, stroke: 'var(--tm-toronto)', 'stroke-width': 3 },
+    { cx: 0, cy: 0, fill: 'none', r: 16, stroke: 'var(--cb-toronto)', 'stroke-width': 3 },
     group
   )
   const spots: Pins = pins.map(({ px, py }) => [px, py])
   return {
     paint(now: number): void {
-      alpha(group, run(now, SAID.four + 0.3, 0.62))
-      place(group, 0, 16 * (1 - run(now, SAID.four + 0.3, 0.62, EASE.spring)))
-      pins.forEach(({ check, pin, px, py }, i) => {
-        popped(pin, run(now, SAID.four + 0.5 + i * 0.11, 0.4), 0.3, px, py)
+      place(group, 0, LOCATOR_DROP * (1 - run(now, OPEN[0] + 0.13, 0.62, softSpring)))
+      pins.forEach(({ check, px, py }, i) => {
         const lit = run(now, CHECKS[i]!, 0.4)
         const beat = run(now, SAID.flag + i * 0.09, 0.6, EASE.line)
         const k = (0.2 + 0.8 * lit) * keyed([1, 1.8, 1], beat)

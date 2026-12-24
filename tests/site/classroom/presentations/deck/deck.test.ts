@@ -2,7 +2,8 @@
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { Slide } from '../../../../../docs/classroom/presentations/beats/scene.ts'
-import { Deck, type Talk } from '../../../../../docs/classroom/presentations/deck/deck.ts'
+import { Deck } from '../../../../../docs/classroom/presentations/deck/deck.ts'
+import type { Talk } from '../../../../../docs/classroom/presentations/deck/talk.ts'
 import * as sound from '../../../../../docs/classroom/presentations/sound/sound.ts'
 import { run, type Take } from '../../../../../docs/classroom/presentations/transition/transition.ts'
 import { holding } from '../../../common/harness/mounting.ts'
@@ -97,7 +98,7 @@ const onStage = (host: HTMLElement): string | null | undefined =>
  * change through the `hashchange` happy-dom sends, so the deck never hears of
  * it late.
  */
-async function started(hash = ''): Promise<HTMLElement> {
+async function started(hash = '', talk: Talk = TALK): Promise<HTMLElement> {
   if (location.hash !== hash) {
     const heard = new Promise<void>(resolve => {
       window.addEventListener('hashchange', () => resolve(), { once: true })
@@ -108,7 +109,7 @@ async function started(hash = ''): Promise<HTMLElement> {
   Object.assign(seen, unseen())
   const host = document.createElement('div')
   document.body.append(host)
-  deck = new Deck(host, TALK)
+  deck = new Deck(host, talk)
   return host
 }
 

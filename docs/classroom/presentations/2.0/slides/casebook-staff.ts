@@ -5,10 +5,10 @@
  * riding the staff with the gap between the two.
  */
 import type { Scene } from '../../beats/scene.ts'
-import { HUE, dimension, label, pivot, sine, stroke, tag } from './casebook-icons.ts'
-import { SCENE, levels } from './casebook-data.ts'
+import { HUE, dimension, label, pivot, place, sine, stroke, tag } from './casebook-icons.ts'
+import { SCENE, levels, springOver } from './casebook-data.ts'
 import { SAID } from './casebook-said.ts'
-import { alpha, fx, keyed, place } from './motion.ts'
+import { alpha, fx, keyed } from './motion.ts'
 import { EASE, run, steps } from './timeline.ts'
 
 const {
@@ -24,6 +24,7 @@ const {
 } = SCENE
 const SINK = 112
 const INK = 'color-mix(in srgb, var(--tm-ink) '
+const settle = springOver(0.14)
 
 /**
  * The staff's pile, cap, bolts and graduated board, with the numeral each
@@ -93,13 +94,19 @@ function clips(sc: Scene) {
 }
 
 /**
- * The sea's still shelf, its moving body, and the labels that ride with it.
+ * The sea bed, a hairline with a faint shelf of sand along it.
  */
-function tide(sc: Scene, scene: SVGGElement, ids: ReturnType<typeof clips>) {
+function seaBed(sc: Scene, scene: SVGGElement, ids: ReturnType<typeof clips>): void {
   const shelf = sc.g({ mask: ids.mask }, scene)
   const style = 'fill:color-mix(in srgb, var(--tm-cashmere, var(--tm-quiet)) 40%, transparent)'
   sc.el('rect', { height: 10, style, width: end - edge, x: edge, y: bed - 10 }, shelf)
   stroke(sc, shelf, `M${edge} ${bed}H${end}`, 'stroke:var(--tm-ink);opacity:.5', 2)
+}
+
+/**
+ * The sea's moving body and the labels that ride with it.
+ */
+function tide(sc: Scene, scene: SVGGElement, ids: ReturnType<typeof clips>) {
   const outer = sc.g({ 'clip-path': ids.sea }, scene)
   const masked = sc.g({ mask: ids.mask }, outer)
   const body = sc.g({}, masked)
@@ -108,7 +115,7 @@ function tide(sc: Scene, scene: SVGGElement, ids: ReturnType<typeof clips>) {
   const wave = surface(water, 4)
   sc.el(
     'path',
-    { d: `${wave}V${bed + 260}H${edge - 80}Z`, style: 'fill:color-mix(in srgb, var(--tm-toronto) 30%, transparent)' },
+    { d: `${wave}V${bed + 260}H${edge - 80}Z`, style: 'fill:color-mix(in srgb, var(--cb-toronto) 30%, transparent)' },
     swell
   )
   for (const [dy, a] of [
@@ -116,7 +123,7 @@ function tide(sc: Scene, scene: SVGGElement, ids: ReturnType<typeof clips>) {
     [62, 0.22],
     [96, 0.14]
   ] as const)
-    stroke(sc, swell, surface(water + dy, 2.5), `stroke:var(--tm-toronto);opacity:${a}`, 2)
+    stroke(sc, swell, surface(water + dy, 2.5), `stroke:var(--cb-toronto);opacity:${a}`, 2)
   sc.el('path', { class: 'tk-cb-pen', d: wave, 'stroke-width': 4 }, swell)
   const labels = sc.g({}, scene)
   const named = tag(sc, labels, end, water - 16, 'SWOT’S WATER LINE', 'swot', { halo: true, hue: HUE.toronto }, 42)
@@ -131,7 +138,7 @@ function tide(sc: Scene, scene: SVGGElement, ids: ReturnType<typeof clips>) {
     16
   )
   pivot(named, noaa)
-  return { body, bed: shelf, labels, masked, named, noaa, swell }
+  return { body, labels, named, noaa, swell }
 }
 
 /**
@@ -141,8 +148,8 @@ function tide(sc: Scene, scene: SVGGElement, ids: ReturnType<typeof clips>) {
 function mark(sc: Scene, scene: SVGGElement) {
   const move = sc.g({}, scene)
   const group = sc.g({}, move)
-  stroke(sc, group, `M${right + 8} ${water}H1180`, 'stroke:var(--tm-apricot);stroke-dasharray:10 8', 3)
-  const style = 'fill:var(--tm-apricot)'
+  stroke(sc, group, `M${right + 8} ${water}H1180`, 'stroke:var(--tm-apricot-shown);stroke-dasharray:10 8', 3)
+  const style = 'fill:var(--tm-apricot-shown)'
   sc.el('rect', { height: 6, rx: 2, style, width: right - left + 12, x: left - 6, y: water - 3 }, group)
   const d = `M${left - 30} ${water - 12}L${left - 10} ${water}L${left - 30} ${water + 12}Z`
   sc.el('path', { d, style }, group)
@@ -171,16 +178,14 @@ interface Marked {
  * ghost level at `now`.
  */
 function markings(now: number, { gapG, gauge, ghost, water0 }: Marked): void {
-  const first = SAID.four + 0.7
   alpha(
     water0.named,
-    steps(now, 0, [
-      [first, 0.4, 1],
+    steps(now, 1, [
       [SAID.lindsey, 0.36, 0],
       [SAID.processing + 0.9, 0.5, 1]
     ])
   )
-  place(water0.named, 0, 10 * (1 - run(now, first, 0.5)), pulse(now, SAID.matches - 0.3))
+  place(water0.named, 0, 0, pulse(now, SAID.matches - 0.3))
   alpha(
     water0.noaa,
     steps(now, 0, [
@@ -191,13 +196,11 @@ function markings(now: number, { gapG, gauge, ghost, water0 }: Marked): void {
   place(water0.noaa, 0, 10 * (1 - run(now, SAID.bar - 0.1, 0.5)), pulse(now, SAID.matches - 0.3))
   alpha(
     gauge.group,
-    steps(now, 0, [
-      [SAID.stonington + 0.4, 0.52, 1],
+    steps(now, 1, [
       [SAID.lindsey, 0.36, 0],
       [SAID.again + 0.2, 0.4, 1]
     ])
   )
-  place(gauge.group, -24 * (1 - run(now, SAID.stonington + 0.4, 0.52, EASE.spring)), 0)
   alpha(
     gauge.named,
     steps(now, 0, [
@@ -220,12 +223,29 @@ function markings(now: number, { gapG, gauge, ghost, water0 }: Marked): void {
 }
 
 /**
+ * A clock giving the seconds `swell` has run at `t` seconds on the page's clock,
+ * counted from the last frame a change marked it before the slide landed.
+ */
+function swellClock(sc: Scene, swell: SVGElement): (t: number) => number {
+  let from = 0
+  return t => {
+    // A change marks the swell on each frame it draws, and the mark is spent here.
+    if (swell.dataset.held !== undefined) {
+      if (!sc.landed) from = t
+      delete swell.dataset.held
+    }
+    return t - from
+  }
+}
+
+/**
  * The staff, the sea, the mark, and the gap between the mark and the water
  * line, with a painter of them at `now` and `t` seconds on the page's clock,
  * the sea and the mark standing at `level`.
  */
 export function staffAndSea(sc: Scene, scene: SVGGElement) {
   const ids = clips(sc)
+  seaBed(sc, scene, ids)
   const outer = sc.g({ 'clip-path': ids.staff }, scene)
   const staff = sc.g({}, outer)
   const numerals = board(sc, staff)
@@ -238,25 +258,22 @@ export function staffAndSea(sc: Scene, scene: SVGGElement) {
   const gapHead = sc.el('path', { style: 'fill:var(--tm-ink)' }, gapG)
   const gapName = label(sc, gap + 24, water, 'THE MISS', { halo: true, ink: true }, gapG)
   const ghost = sc.g({}, scene)
-  stroke(sc, ghost, `M${left - 6} ${water - 73.3 * cm}H${right + 6}`, 'stroke:var(--tm-apricot);opacity:.7', 3)
+  const faded = 'stroke:var(--tm-apricot-shown);opacity:.7'
+  stroke(sc, ghost, `M${left - 6} ${water - 73.3 * cm}H${right + 6}`, faded, 3)
   pivot(ghost, gauge.group)
   const sunk = numerals.filter(numeral => +numeral.getAttribute('y')! + SINK > bed)
-  const entry = SAID.four - 0.2
+  const swum = swellClock(sc, water0.swell)
   return {
     paint(now: number, t: number): void {
       const level = levels(now)
       const dive = steps(now, 0, [
-        [SAID.sits - 0.2, 0.9, SINK, EASE.spring],
-        [SAID.processing + 0.2, 0.9, 0, EASE.spring]
+        [SAID.sits - 0.2, 0.9, SINK, settle],
+        [SAID.processing + 0.2, 0.9, 0, settle]
       ])
-      for (const part of [staff, nums]) {
-        place(part, 0, 60 * (1 - run(now, entry, 0.9, EASE.spring)) + dive)
-        alpha(part, run(now, entry, 0.9))
-      }
-      alpha(water0.bed, run(now, entry, 0.7))
-      alpha(water0.masked, run(now, entry, 0.7))
+      place(staff, 0, dive)
+      place(nums, 0, dive)
       const shift = `translate(0 ${fx(level.sea - water)})`
-      water0.swell.setAttribute('transform', `translate(${(-(t * 18) % 80).toFixed(2)} 0)`)
+      water0.swell.setAttribute('transform', `translate(${(-(swum(t) * SCENE.swell) % 80).toFixed(2)} 0)`)
       water0.body.setAttribute('transform', shift)
       water0.labels.setAttribute('transform', shift)
       gauge.move.setAttribute('transform', `translate(0 ${fx(level.mark - water)})`)

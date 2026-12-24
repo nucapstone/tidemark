@@ -141,7 +141,8 @@ export class Page {
     const center = async () => {
       await scroll()
       return read(node => {
-        const { x, y, width, height } = node.getBoundingClientRect()
+        // A wrapped inline element has one box per line, and the middle of their union can miss it.
+        const { x, y, width, height } = node.getClientRects()[0] ?? node.getBoundingClientRect()
         return { x: x + width / 2, y: y + height / 2 }
       })
     }

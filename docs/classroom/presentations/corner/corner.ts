@@ -12,6 +12,7 @@ import { setHundredths, uid } from '../stage/svg.ts'
 import { STAMP, chip } from '../stage/type.ts'
 import { PORTRAITS, type Speaker } from './portraits.ts'
 import * as rings from './rings.ts'
+import { UNITS } from './waves.ts'
 
 /**
  * An entrance under way: when the speaker lands, on the corner's clock, who
@@ -34,7 +35,8 @@ export const ENTRANCE = { chip: 0.15, exit: 0.5, lead: 1.1, tail: 0.55 } as cons
 
 /**
  * The corner on one frame: the portrait in its circle, the rings printed from
- * the voice around it, and the stamp naming the speaker.
+ * the voice around it, and the stamp naming the speaker. A corner on an
+ * external clock is the recorded talk's.
  */
 export class Corner implements loop.Framed {
   /** The clock the corner runs on, in seconds, which an entrance lands by. */
@@ -42,7 +44,7 @@ export class Corner implements loop.Framed {
   /** The person standing in the corner now. */
   person: Speaker | null = null
   /** The recorded or live voice the rings follow. */
-  voice: rings.Voice | null = null
+  voice: rings.Recorded | rings.Voice | null = null
 
   readonly svg: SVGSVGElement
 
@@ -55,17 +57,19 @@ export class Corner implements loop.Framed {
   readonly #moves: Record<'from' | 'size' | 'slide' | 'to', SVGTransform>
   readonly #observer: UseResizeObserverReturn
   readonly #photo: SVGImageElement
+  readonly #recorded: boolean
   readonly #rim: SVGCircleElement
   readonly #rings = new rings.Printing()
   #shown = { alpha: 1, size: 1 }
-  #tuck = [0, 0]
+  #tuck: readonly number[] | null = null
 
   constructor(frame: HTMLElement, externalClock = false) {
+    this.#recorded = externalClock
     const { cx, cy, r } = schemas.SPOT
     this.#canvas = rings.canvasIn(frame)
     this.svg = node('svg', { 'aria-hidden': 'true', class: 'tk-corner', viewBox: schemas.VIEW_BOX })
     const clip = uid('face')
-    const grown = `translate(${cx} ${cy}) scale(${rings.UNITS.toFixed(3)})`
+    const grown = `translate(${cx} ${cy}) scale(${UNITS.toFixed(3)})`
     frame.append(this.svg)
     node('circle', { cx, cy, r }, node('clipPath', { id: clip }, node('defs', {}, this.svg)))
     const extras = node('g', { transform: grown }, this.svg)
@@ -141,7 +145,7 @@ export class Corner implements loop.Framed {
   frame(now: number): void {
     this.clock = now / 1000
     if (this.#entry) this.#entering(this.clock)
-    this.voice?.read()
+    if (this.voice && 'read' in this.voice) this.voice.read()
     this.#rings.draw(this.#canvas, now, this.voice, this.#shown)
   }
 
@@ -170,11 +174,7 @@ export class Corner implements loop.Framed {
     this.#label.replaceChildren()
     const name = `${person[0]!.toUpperCase()}${person.slice(1)}`
     chip(this.#label, 'stamp', STAMP.right, schemas.SPOT.cy, name, STAMP.drawn)
-    // The stamp comes out from behind the circle, starting two thirds of the way back toward its middle.
-    const box = this.#label.getBBox()
-    const { cx, cy } = schemas.SPOT
-    const [mx, my] = [box.x + box.width / 2, box.y + box.height / 2]
-    this.#tuck = box.width ? [(cx - mx) * 0.66, (cy - my) * 0.66] : [0, 0]
+    this.#tuck = null
   }
 
   /**
@@ -203,12 +203,22 @@ export class Corner implements loop.Framed {
   }
 
   /**
+   * How far the stamp stands back toward the circle's middle while behind it,
+   * two thirds of the way, read off the page once it first has to move, since
+   * reading its box brings the page's styles up to date.
+   */
+  #behind(): readonly number[] {
+    return (this.#tuck ??= schemas.behind(this.#label.getBBox()))
+  }
+
+  /**
    * The stamp `share` of the way out from behind the circle to its place,
    * fading in as it comes.
    */
   #chip(share: number): void {
     const out = cubicOut(share)
-    this.#moves.slide.setTranslate(this.#tuck[0]! * (1 - out), this.#tuck[1]! * (1 - out))
+    const [x, y] = out < 1 ? this.#behind() : [0, 0]
+    this.#moves.slide.setTranslate(x! * (1 - out), y! * (1 - out))
     setHundredths(this.#label, 'opacity', out, this.#last, 1)
   }
 
@@ -225,6 +235,9 @@ export class Corner implements loop.Framed {
       if (share < 1) {
         this.#chip(1 - clamp(share / 0.3))
         this.#pose(-ENTRANCE.lead * cubicInOut((share - 0.2) / 0.8))
+        // A leaving portrait fades across the whole exit.
+        const standing = 1 - cubicInOut(share)
+        if (this.#recorded) this.#place(0.9 + 0.1 * standing, standing)
         return
       }
       entry.leave = null

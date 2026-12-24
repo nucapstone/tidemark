@@ -4,11 +4,10 @@
  * seventeen to the ten within 5 cm of offset, the eight that also keep their
  * spread, the nine that miss, and the four that miss by tens of centimeters.
  */
-import { clamp } from '@tidemark/kit/drawing'
-
 import type { Scene } from '../../beats/scene.ts'
-import { fx, rise } from './motion.ts'
-import { EASE, run } from './timeline.ts'
+import { alpha, fx, put } from './motion.ts'
+import { glide, lift } from './targets-motion.ts'
+import { run } from './timeline.ts'
 import { SAID } from './targets-said.ts'
 
 const X = 900
@@ -75,7 +74,7 @@ const READOUTS: readonly Readout[] = [
  */
 function figure(sc: Scene, readout: Readout): SVGTextElement {
   const [count, rest] = readout.count.split(' of ')
-  const node = sc.text(X, Y, '', 'tk-fig-m tk-tg-count', { opacity: 0 })
+  const node = sc.text(X, Y, '', 'tk-fig-m', { opacity: 0 })
   sc.el('tspan', { class: readout.tone, text: count }, node)
   if (rest) sc.el('tspan', { class: 'tk-is-quiet', text: ` of ${rest}` }, node)
   return node
@@ -97,17 +96,18 @@ export function figures(sc: Scene) {
   const first = parts[0]!.node.firstElementChild!
   return {
     paint(now: number): void {
-      for (const { lines, node, readout } of parts) {
-        const gone = 1 - run(now, readout.until - 0.2, 0.2, EASE.line)
-        const p = run(now, readout.from, 0.5)
-        rise(node, p, 12)
-        node.setAttribute('opacity', fx(clamp(p * 2) * gone))
-        for (const { at, node: line } of lines) {
-          rise(line, run(now, at, 0.5), 10)
-          line.setAttribute('opacity', fx(clamp(run(now, at, 0.5) * 2) * gone))
+      parts.forEach(({ lines, node, readout }, k) => {
+        const gone = 1 - run(now, readout.until - 0.2, 0.2, glide)
+        if (k === 0) lift(node, now - readout.from, 16, gone)
+        else {
+          const p = run(now, readout.from, 0.5, glide)
+          alpha(node, Number(p.toFixed(2)) * gone)
+          put(node, 'transform', `translate(0 ${fx(12 * (1 - p))})`)
         }
-      }
-      first.textContent = String(Math.round(17 * run(now, SAID.seventeen, 0.9)))
+        for (const { at, node: line } of lines) lift(line, now - at, 10, gone)
+      })
+      const count = String(Math.round(17 * run(now, SAID.seventeen, 0.9)))
+      if (first.textContent !== count) first.textContent = count
     }
   }
 }

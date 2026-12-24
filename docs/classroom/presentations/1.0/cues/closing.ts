@@ -7,9 +7,9 @@
  * with a pale tint and sheen, a low slow swell, a soft heave, and letters that
  * sag and slip away.
  */
-import type { Cue } from '../../deck/deck.ts'
-import * as sound   from '../../sound/sound.ts'
-import { Flood }    from './flood.ts'
+import type { Cue } from '../../deck/talk.ts'
+import * as sound from '../../sound/sound.ts'
+import { Flood } from './flood.ts'
 
 /**
  * The closing cue over the last slide's drawing `svg`, the speaker's `corner`

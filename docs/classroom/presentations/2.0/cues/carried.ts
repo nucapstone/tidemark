@@ -12,6 +12,7 @@ import { share } from './clock.ts'
 export const HIT = 520
 export const FAR = Math.hypot(W / 2, H / 2) + 60
 const JOIN = 36
+const LINE = 40
 
 /**
  * The front reaches the far corners at 1.9 seconds.
@@ -22,6 +23,7 @@ interface Piece {
   at: number
   d: number
   el: SVGGElement
+  glyph?: true
   next?: Piece
   push: number
   ux: number
@@ -62,12 +64,28 @@ function copyOf(part: SVGElement): SVGElement {
 }
 
 /**
- * The letters keep the colors and weights of their own spans. The letter
- * just ahead on either side of the impact limits how far each can move.
+ * The letters farthest out first, each holding the nearest letter ahead of it
+ * on its line out from the impact, which limits how far it can move.
  */
-function letters(text: SVGTextElement, svg: SVGSVGElement, group: SVGGElement): Piece[] {
+export function ordered<P extends { d: number; next?: P; ux: number; uy: number; x: number; y: number }>(
+  unordered: readonly P[]
+): P[] {
+  const out = unordered.toSorted((a, b) => b.d - a.d)
+  for (const [i, p] of out.entries()) {
+    const next = out.slice(0, i).findLast(q => q.d > p.d && Math.abs((q.x - p.x) * p.uy - (q.y - p.y) * p.ux) < LINE)
+    if (next) p.next = next
+  }
+  return out
+}
+
+/**
+ * Reads each letter of `text`, and returns one function per letter that adds
+ * its copy to `group`. The letters keep the colors and weights of their own
+ * spans.
+ */
+function letters(text: SVGTextElement, svg: SVGSVGElement, group: SVGGElement): (() => Piece)[] {
   const matrix = matrixOf(text, svg)
-  const line: Piece[] = []
+  const line: (() => Piece)[] = []
   const walk = document.createTreeWalker(text, NodeFilter.SHOW_TEXT)
   const count = text.getNumberOfChars()
   let index = 0
@@ -79,9 +97,7 @@ function letters(text: SVGTextElement, svg: SVGSVGElement, group: SVGGElement): 
       const box = text.getExtentOfChar(i)
       const at = text.getStartPositionOfChar(i)
       const mid = matrix.transformPoint({ x: box.x + box.width / 2, y: box.y + box.height / 2 })
-      const wrap = node('g', {}, group)
-      const body = node('text', { text: char, transform: matrix.toString(), x: at.x, y: at.y }, wrap)
-      for (const key of [
+      const styles = [
         'fill',
         'stroke',
         'stroke-width',
@@ -92,26 +108,26 @@ function letters(text: SVGTextElement, svg: SVGSVGElement, group: SVGGElement): 
         'font-style',
         'letter-spacing',
         'opacity'
-      ])
-        body.style.setProperty(key, look.getPropertyValue(key))
-      body.style.textAnchor = 'start'
-      line.push(piece(wrap, mid.x, mid.y))
+      ].map(key => [key, look.getPropertyValue(key)] as const)
+      line.push(() => {
+        const wrap = node('g', {}, group)
+        const body = node('text', { text: char, transform: matrix.toString(), x: at.x, y: at.y }, wrap)
+        for (const [key, value] of styles) body.style.setProperty(key, value)
+        body.style.textAnchor = 'start'
+        return { ...piece(wrap, mid.x, mid.y), glyph: true }
+      })
     }
-  }
-  line.sort((a, b) => b.d - a.d)
-  for (const [i, p] of line.entries()) {
-    const next = line.slice(0, i).findLast(q => q.ux * p.ux > 0 && Math.abs(q.y - p.y) < 40)
-    if (next) p.next = next
   }
   return line
 }
 
 /**
- * The drawing reads every box before the first frame. The ring carries only
+ * Every box and style is read before the first copy is added, since a read
+ * after an addition lays the whole drawing out again. The ring carries only
  * the parts the last beat shows, keeping each in its original paint order.
  */
 function partsOf(svg: SVGSVGElement, sheet: SVGGElement, pieces: SVGGElement): Piece[] {
-  const parts: Piece[] = []
+  const copies: (() => Piece | undefined)[] = []
   const painted = 'path,rect,circle,ellipse,line,image,use,text'
   const shapes = svg.querySelectorAll<SVGGraphicsElement>(painted)
   for (const shape of shapes) {
@@ -124,7 +140,7 @@ function partsOf(svg: SVGSVGElement, sheet: SVGGElement, pieces: SVGGElement): P
     }
     if (alpha < 0.05) continue
     if (shape instanceof SVGTextElement) {
-      parts.push(...letters(shape, svg, pieces))
+      copies.push(...letters(shape, svg, pieces))
       continue
     }
     const m = matrixOf(shape, svg)
@@ -134,27 +150,30 @@ function partsOf(svg: SVGSVGElement, sheet: SVGGElement, pieces: SVGGElement): P
     const high = box.height * Math.hypot(m.c, m.d)
     if (wide * high < 1) continue
     const small = Math.max(wide, high) <= 120
-    const body = node('g', {}, small ? pieces : sheet)
     const chain: Element[] = []
     for (let el: Element | null = shape.parentElement; el && el !== svg; el = el.parentElement) {
       chain.push(el)
     }
-    let hold = body
-    for (const group of chain.toReversed()) {
-      const wrap = group.cloneNode(false) as SVGGElement
-      wrap.removeAttribute('id')
-      hold.append(wrap)
-      hold = wrap
-    }
-    hold.append(copyOf(shape))
-    if (small) parts.push(piece(body, mid.x, mid.y))
+    copies.push(() => {
+      const body = node('g', {}, small ? pieces : sheet)
+      let hold = body
+      for (const group of chain.toReversed()) {
+        const wrap = group.cloneNode(false) as SVGGElement
+        wrap.removeAttribute('id')
+        hold.append(wrap)
+        hold = wrap
+      }
+      hold.append(copyOf(shape))
+      return small ? piece(body, mid.x, mid.y) : undefined
+    })
   }
-  return parts
+  return copies.map(copy => copy()).filter(part => part !== undefined)
 }
 
 /** The front moves each mark radially from its place on the held slide. */
 export function carried(svg: SVGSVGElement, sheet: SVGGElement, pieces: SVGGElement): (ms: number) => void {
   const parts = partsOf(svg, sheet, pieces)
+  const glyphs = ordered(parts.filter(p => p.glyph))
   return ms => {
     sheet.setAttribute(
       'transform',
@@ -165,10 +184,13 @@ export function carried(svg: SVGSVGElement, sheet: SVGGElement, pieces: SVGGElem
     for (const p of parts) {
       const t = Math.max(0, ms - p.at) / 1000
       p.push = 0.4 * lifted(r - p.d) + (300 * t * t) / (1 + t)
-      if (p.next) {
-        const slack = 0.1 * (p.next.d - p.d)
-        p.push -= lifted(p.push - p.next.push - slack, Math.min(12, slack))
-      }
+    }
+    for (const p of glyphs) {
+      if (!p.next) continue
+      const slack = 0.1 * (p.next.d - p.d)
+      p.push -= lifted(p.push - p.next.push - slack, Math.min(12, slack))
+    }
+    for (const p of parts) {
       const k = p.push
       const gone = Math.max(smoothstep(share(k, 30, 300)), smoothstep(share(ms - p.at, 400, 1300)))
       p.el.style.display = gone >= 1 ? 'none' : ''

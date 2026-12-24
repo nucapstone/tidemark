@@ -12,8 +12,8 @@ export type Piece = (sc: Scene, g: SVGGElement) => void
 
 const INK = 'stroke:var(--tm-ink)'
 const QUIET = 'stroke:color-mix(in srgb, var(--tm-ink) 35%, transparent)'
-const APR = 'stroke:var(--tm-apricot)'
-const TOR = 'stroke:var(--tm-toronto)'
+const APR = 'stroke:var(--tm-apricot-shown)'
+const TOR = 'stroke:var(--cb-toronto)'
 const IN = [
   [8, 80],
   [16, 70],
@@ -46,7 +46,8 @@ const GREY = 'fill:color-mix(in srgb, var(--tm-ink) 12%, var(--tm-page))'
 function flat(sc: Scene, g: SVGGElement, y: number): void {
   target(sc, g, 16, y, 10)
   stroke(sc, g, `M34 ${y}H270`, APR, 3.5)
-  for (const x of [80, 140, 200, 260]) sc.el('circle', { cx: x, cy: y, r: 5, style: 'fill:var(--tm-apricot)' }, g)
+  const style = 'fill:var(--tm-apricot-shown)'
+  for (const x of [80, 140, 200, 260]) sc.el('circle', { cx: x, cy: y, r: 5, style }, g)
 }
 
 /**
@@ -58,7 +59,7 @@ function calendar(sc: Scene, g: SVGGElement): void {
     { height: 102, rx: 8, style: 'fill:var(--tm-page);stroke:var(--tm-ink);stroke-width:2', width: 92, x: 0, y: 4 },
     g
   )
-  filled(sc, g, 'M0 30V12Q0 4 8 4H84Q92 4 92 12V30Z', 'fill:var(--tm-apricot)')
+  filled(sc, g, 'M0 30V12Q0 4 8 4H84Q92 4 92 12V30Z', 'fill:var(--tm-apricot-shown)')
   label(sc, 46, 24, 'OCT', { anchor: 'middle', hue: HUE.page, size: 18 }, g)
   sc.text(46, 76, '20', 'tk-fig-s', { style: 'font-size:40px', 'text-anchor': 'middle' }, g)
   label(sc, 46, 98, '2025', { anchor: 'middle', hue: HUE.quiet, size: 16 }, g)
@@ -70,8 +71,8 @@ function calendar(sc: Scene, g: SVGGElement): void {
  */
 function scatters(sc: Scene, g: SVGGElement): void {
   for (const [x0, points, hue] of [
-    [0, IN, 'tm-toronto'],
-    [104, OUT, 'tm-apricot']
+    [0, IN, 'cb-toronto'],
+    [104, OUT, 'tm-apricot-shown']
   ] as const) {
     sc.el(
       'rect',
@@ -104,7 +105,7 @@ function culvert(sc: Scene, g: SVGGElement): void {
   )
   sc.el(
     'rect',
-    { height: 12, style: 'fill:color-mix(in srgb, var(--tm-toronto) 45%, transparent)', width: 48, x: 256, y: 92 },
+    { height: 12, style: 'fill:color-mix(in srgb, var(--cb-toronto) 45%, transparent)', width: 48, x: 256, y: 92 },
     g
   )
   placed(sc, g, 'gauge', 280, 80)
@@ -115,7 +116,7 @@ function culvert(sc: Scene, g: SVGGElement): void {
  */
 function harbor(sc: Scene, g: SVGGElement): void {
   const wave = sine(362, 460, 84, 3, 4, (2 * Math.PI) / 32)
-  filled(sc, g, `${wave}V106H362Z`, 'fill:color-mix(in srgb, var(--tm-toronto) 30%, transparent)')
+  filled(sc, g, `${wave}V106H362Z`, 'fill:color-mix(in srgb, var(--cb-toronto) 30%, transparent)')
   stroke(sc, g, wave, TOR, 3)
   stroke(sc, g, 'M398 42L384 74M424 42L438 74', TOR, 2, { 'stroke-dasharray': '3 5' })
   placed(sc, g, 'swot', 411, 30, 1.2)
@@ -208,7 +209,7 @@ export const PICS: readonly (readonly Piece[])[] = [
     (sc, g) => {
       placed(sc, g, 'swot', 54, 54, 1.4)
       stroke(sc, g, 'M14 46A42 42 0 0 1 84 22M94 62A42 42 0 0 1 24 86', TOR, 2.6)
-      filled(sc, g, 'M90 14L86 30L76 20ZM18 94L22 78L32 88Z', 'fill:var(--tm-toronto)')
+      filled(sc, g, 'M90 14L86 30L76 20ZM18 94L22 78L32 88Z', 'fill:var(--cb-toronto)')
     },
     bars
   ],

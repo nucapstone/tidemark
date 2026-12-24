@@ -1,12 +1,40 @@
 import { useEventListener } from '@vueuse/core'
 import { type Ref, onScopeDispose, shallowRef, watch } from 'vue'
 
+import { standingAt } from '../../../lib/shared/talk/recording/recording.ts'
+
+/** Has the player buffer the recording ahead of a press once the page itself has loaded. */
+function bufferOnceLoaded(audio: Ref<HTMLAudioElement | undefined>): void {
+  const buffer = (): void => {
+    if (audio.value && document.readyState === 'complete') audio.value.preload = 'auto'
+  }
+  useEventListener('load', buffer, { once: true })
+  watch(audio, buffer, { flush: 'post', immediate: true })
+}
+
+/**
+ * Whether a press or a stall has left the recording asked for and not yet
+ * sounding.
+ */
+function followWaiting(audio: Ref<HTMLAudioElement | undefined>) {
+  const waiting = shallowRef(false)
+  useEventListener(audio, ['playing', 'pause', 'ended'], event => {
+    if (event.type === 'playing' || audio.value!.paused) waiting.value = false
+  })
+  useEventListener(audio, 'waiting', () => {
+    waiting.value = !audio.value!.paused
+  })
+  return waiting
+}
+
 /** A failed media source and a rejected play request both release the transport. */
 function audioStart(audio: Ref<HTMLAudioElement | undefined>, stopped: () => void) {
+  const waiting = followWaiting(audio)
   const error = shallowRef('')
   const failed = (): void => {
     audio.value?.pause()
     stopped()
+    waiting.value = false
     error.value = 'The recording could not play. Press Play to try again.'
   }
   // A failed <source> can leave play() pending indefinitely without an audio error.
@@ -27,12 +55,14 @@ function audioStart(audio: Ref<HTMLAudioElement | undefined>, stopped: () => voi
       player.currentTime = at
     }
     error.value = ''
+    // A player already sounding fires no further `playing` event.
+    if (player.paused) waiting.value = true
     void player.play().catch((reason: unknown) => {
       if (reason instanceof DOMException && reason.name === 'AbortError') return
       if (audio.value === player) failed()
     })
   }
-  return { error, startPlayback }
+  return { error, startPlayback, waiting }
 }
 
 /**
@@ -51,12 +81,12 @@ export function followAudio(audio: Ref<HTMLAudioElement | undefined>) {
       frame = 0
     }
   }
-  const { error, startPlayback } = audioStart(audio, () => {
+  const { error, startPlayback, waiting } = audioStart(audio, () => {
     playing.value = false
     stopFrame()
   })
   const readTime = (): void => {
-    currentTime.value = audio.value!.currentTime
+    currentTime.value = standingAt(audio.value)
   }
   const tick = (): void => {
     if (!playing.value || !audio.value) {
@@ -81,6 +111,7 @@ export function followAudio(audio: Ref<HTMLAudioElement | undefined>) {
     }
   })
   watch(audio, syncMute, { flush: 'post' })
+  bufferOnceLoaded(audio)
   onScopeDispose(stopFrame)
-  return { currentTime, error, muted, playing, readTime, startPlayback }
+  return { currentTime, error, muted, playing, readTime, startPlayback, waiting }
 }

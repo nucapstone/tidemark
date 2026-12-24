@@ -4,6 +4,8 @@
  */
 import type { Point } from '@tidemark/kit/drawing'
 
+import type { Recording } from './timeline.ts'
+
 /**
  * A pose of the globe: the longitude and latitude at its center and its zoom.
  */
@@ -18,32 +20,74 @@ export interface View {
  * falls, by the beat it falls in.
  */
 export const MOMENTS = {
-  alt: [3, 6],
-  buoys: [1, 3.6],
+  alt: [3, 1.18],
+  buoys: [1, 4.66],
   bass: [1, 0],
-  checked: [0, 0.8],
-  coast: [2, 4],
-  fan: [2, 0.3],
-  gap: [4, 11],
-  hay: [1, 2.4],
-  jumps: [3, 11],
-  konst: [2, 9],
-  level: [4, 5],
-  low: [1, 6.5],
-  neu: [4, 3],
-  noaa: [2, 3],
+  checked: [0, 0.54],
+  coast: [2, 0.98],
+  fan: [2, 0],
+  gap: [4, 4.16],
+  hay: [1, 1.14],
+  jumps: [3, 2.48],
+  konst: [2, 6.58],
+  level: [4, 2.46],
+  low: [1, 3.1],
+  neu: [4, 2.14],
+  noaa: [2, 4.64],
   none: [4, 0],
-  ray: [3, 0.5],
-  scratch: [4, 8],
-  spread: [1, 9.5]
+  ray: [3, 0],
+  scratch: [4, 2.98],
+  spread: [1, 7.28]
 } as const
 export type Moment = keyof typeof MOMENTS
 
 /**
- * How long each turn of the globe takes, and the view each beat's turn lands
- * on.
+ * The seconds the slide draws on for after its voice ends, until the change
+ * into the next slide begins.
+ */
+export const REST = 0.9
+/**
+ * The take's beats: the second each opens at and the second it ends, the last
+ * one's rest included.
+ */
+export const TAKE: Recording = { starts: [0, 3.66, 13.58, 23.14, 28.98], total: 34.62 + REST }
+/**
+ * The slide on the recorded talk, in seconds of the talk after the change into
+ * the slide ends: the second each beat's moments are counted from, the second of
+ * the opening that the change carries in, which the slide holds until the talk
+ * passes it, where the talk's player puts each of the take's beat openings, the
+ * end of its voice, and the end of its rest, and the moments spoken apart from
+ * their beats.
+ */
+export const TALK: {
+  beats: readonly number[]
+  held: number
+  pace: readonly number[]
+  said: Partial<Record<Moment, number>>
+} = {
+  beats: [0, 3.566, 13.5, 22.761, 28.31],
+  held: 1.8,
+  pace: [0, 3.59, 13.5, 22.83, 28.36, 33.75, 33.75 + REST],
+  said: { gap: 32.24, none: 28.518 }
+}
+/**
+ * How long each turn of the globe takes on the recorded talk.
  */
 export const TURN = 2.2
+/**
+ * The seconds each turn of the globe opens before its study is named on the
+ * recorded talk, one per turn. A deck stepped by beats opens each turn with its
+ * beat and shortens it by as much, so it lands at the same second.
+ */
+export const LEADS = [0.6, 0.4, 0.3, 0.1] as const
+/**
+ * The seconds before a turn of the globe opens, on the recorded talk, over
+ * which SWOT, the first beat's orbit, and the ring round the last place fade.
+ */
+export const EVE = { craft: 0.35, orbit: 0.25, ring: 0.3 } as const
+/**
+ * The view each beat's turn of the globe lands on.
+ */
 export const VIEWS: readonly View[] = [
   { lat: 18, lon: -20, z: 1 },
   { lat: -39, lon: 146.2, z: 3 },
@@ -116,15 +160,16 @@ export const MAINE: Point = [-69.1, 44.1]
  */
 export const FOCUS = [{ at: [146, -39.6], r: 62 }, { at: [-74.3, 37.8], r: 110 }, null, { at: MAINE, r: 44 }] as const
 /**
- * The pass of each view: the moment it crosses its place, the place, and the
- * pace along the orbit in radians a second.
+ * The pass of each view: the moment it crosses its place, the seconds after
+ * that moment the crossing falls, the place, and the pace along the orbit in
+ * radians a second.
  */
 export const PASSES = [
-  { at: [-28, 8], pace: 0.32, when: 'checked' },
-  { at: [146, -39.6], pace: 0.1, when: 'buoys' },
-  { at: [-74.3, 37.8], pace: 0.13, when: 'coast' },
-  { at: [-42, 26], pace: 0.28, when: 'alt' },
-  { at: MAINE, pace: 0.12, when: 'level' }
+  { after: 0.85, at: [-28, 8], pace: 0.32, when: 'checked' },
+  { after: 0.7, at: [146, -39.6], pace: 0.1, when: 'buoys' },
+  { after: 0, at: [-74.3, 37.8], pace: 0.13, when: 'coast' },
+  { after: 0, at: [-42, 26], pace: 0.28, when: 'alt' },
+  { after: 0, at: MAINE, pace: 0.12, when: 'level' }
 ] as const
 /**
  * Each study's ledger entry: who and when, the figure and the note it opens

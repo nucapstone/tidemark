@@ -522,6 +522,7 @@
   --tm-dash-dotted: 1.5 3.5;
   --tm-dash-fetching: 0.035 0.025;
   --tm-dash-gap: 2 2.5;
+  --tm-dash-gap_up: 3 3.5;
   --tm-dash-gapped: 4 4;
   --tm-dash-guide: 3 3;
   --tm-dash-here: 1 1;
@@ -531,6 +532,7 @@
   --tm-dash-ring: 100;
   --tm-dash-rule: 1 2;
   --tm-dash-track: 2 7;
+  --tm-dash-track_up: 3 9;
   --tm-dash-travel: 7 5;
   --tm-dash-unfetched: 0.02 0.025;
   --tm-dash-unknown: 5 4;

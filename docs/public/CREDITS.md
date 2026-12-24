@@ -138,6 +138,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
 - `katex`: Copyright (c) 2009-2010, Design Science, Inc. (<www.mathjax.org>) Copyright (c) 2014-2018 Khan Academy (<www.khanacademy.org>), with Reserved Font Names KaTeX_AMS, KaTeX_Caligraphic, KaTeX_Fraktur, KaTeX_Main, KaTeX_Math, KaTeX_SansSerif, KaTeX_Script, KaTeX_Size1, KaTeX_Size2, KaTeX_Size3, KaTeX_Size4, KaTeX_Typewriter.
+- `@fontsource/kalam`: Copyright (c) 2014 Indian Type Foundry (info@indiantypefoundry.com)
 
 ## Open Database License 1.0
 

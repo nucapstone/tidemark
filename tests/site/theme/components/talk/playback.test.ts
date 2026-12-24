@@ -1,29 +1,14 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { effectScope, nextTick, shallowRef } from 'vue'
+import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { nextTick } from 'vue'
 
-import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { usePlayback } from '../../../../../docs/.vitepress/theme/components/talk/playback.ts'
+import { RECORDING } from '../../../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
+import { stage } from '../../../../../docs/.vitepress/theme/components/talk/stage-drawing.ts'
+import { SLIDES } from '../../../../../docs/classroom/presentations/2.0/talk/slides.ts'
+import { everyDrawing, framed, staging, test } from '../../../common/presentations/stage.ts'
+import { player } from './player.ts'
 
-/**
- * An audio element with a clock the test advances between media events.
- */
-async function player(hash = '') {
-  history.replaceState(null, '', '/background/talk' + hash)
-  const audio = document.createElement('audio')
-  Object.defineProperty(audio, 'currentTime', { configurable: true, value: 0, writable: true })
-  const play = vi.spyOn(audio, 'play').mockResolvedValue()
-  const pause = vi.spyOn(audio, 'pause').mockImplementation(() => {})
-  const scope = effectScope()
-  onTestFinished(() => {
-    scope.stop()
-    history.replaceState(null, '', '/')
-  })
-  const element = shallowRef<HTMLAudioElement | undefined>(audio)
-  const playback = scope.run(() => usePlayback(element))!
-  await nextTick()
-  return { audio, element, pause, play, playback }
-}
+beforeAll(everyDrawing)
 
 describe('the recording’s playhead', () => {
   it('opens at the chapter pressed before metadata arrives, ahead of the original shared time', async () => {
@@ -207,86 +192,51 @@ describe('playback between native events', () => {
   })
 })
 
-describe('changes to the audio element during playback', () => {
-  it('ignores an interrupted play request and a late failure from a replaced player', async () => {
-    const { element, pause, play, playback } = await player()
-    play.mockRejectedValueOnce(new DOMException('Playback interrupted', 'AbortError'))
-    playback.togglePlay()
-    await nextTick()
-    expect(playback.error.value).toBe('')
+describe('a beat step on the player', () => {
+  // The second beat of the second slide, which is given a part that arrives on it.
+  const STOP = { beat: 1, slide: 1 }
+  const starts = RECORDING.slides[STOP.slide]![STOP.beat]!
 
-    const pending = Promise.withResolvers<void>()
-    play.mockReturnValueOnce(pending.promise)
+  it('stands on the beat as drawn until play starts it from its opening', async () => {
+    const { audio, playback } = await player()
+    playback.go(STOP)
+    audio.dispatchEvent(new Event('seeking'))
+    expect([audio.currentTime, playback.stepped.value, playback.shown.value]).toStrictEqual([starts, true, STOP])
     playback.togglePlay()
-    const replacement = document.createElement('audio')
-    const stop = vi.spyOn(replacement, 'pause')
-    element.value = replacement
-    pending.reject(new Error('Previous recording failed'))
-    await nextTick()
-    expect(playback.error.value).toBe('')
-    expect(pause).not.toHaveBeenCalled()
-    expect(stop).not.toHaveBeenCalled()
+    expect([audio.currentTime, playback.stepped.value]).toStrictEqual([starts, false])
   })
 
-  it('reads the native clock between events and stops scheduling frames when the element leaves', async () => {
-    vi.useFakeTimers()
+  it('gives the figure back to the recording on a seek made elsewhere', async () => {
+    const { audio, playback } = await player()
+    playback.go(STOP)
+    audio.currentTime = starts + 1
+    audio.dispatchEvent(new Event('seeking'))
+    expect(playback.stepped.value).toBe(false)
+  })
+
+  test('draws the beat whole, then eases its parts in again as the recording plays it', () => {
+    staging()
+    const drawn = SLIDES[STOP.slide]!.slide.draw
+    vi.spyOn(SLIDES[STOP.slide]!.slide, 'draw').mockImplementation(sc => {
+      drawn(sc)
+      sc.at(STOP.beat, sc.g({ id: 'arriving' }))
+    })
+    const still = vi.fn<() => void>()
+    const easing = { cancel: still, currentTime: 0, pause: still, transitionProperty: 'opacity' }
+    vi.spyOn(Element.prototype, 'getAnimations').mockReturnValue([easing as unknown as Animation])
+    const host = framed()
+    const view = stage(host)
     onTestFinished(() => {
-      vi.useRealTimers()
+      view.dispose()
     })
-    const { audio, element, playback } = await player()
-    const frames = vi.spyOn(window, 'requestAnimationFrame')
-    Object.defineProperty(audio, 'paused', { value: false })
-    audio.dispatchEvent(new Event('playing'))
-    audio.currentTime = 15
-    vi.advanceTimersToNextFrame()
-    expect(playback.time.value).toBe(15)
-    element.value = undefined
-    audio.currentTime = 16
-    vi.advanceTimersToNextFrame()
-    expect(playback.time.value).toBe(15)
-    expect(frames).toHaveBeenCalledTimes(2)
-  })
-})
+    const on = () => host.querySelector('#arriving')!.classList.contains('on')
 
-describe('native media synchronization', () => {
-  it('writes currentTime once on seek without queuing a second reactive seek', async () => {
-    const { audio, playback } = await player()
-    let time = 0
-    const writes: number[] = []
-    Object.defineProperty(audio, 'currentTime', {
-      configurable: true,
-      get: () => time,
-      set: (seconds: number) => {
-        time = seconds
-        writes.push(seconds)
-      }
-    })
-    playback.playSlide(1)
-    await nextTick()
-    expect(writes).toStrictEqual([30.8])
-  })
+    view.place(STOP, starts, true, false)
+    const stepped = on()
+    view.place(STOP, starts, false, true)
+    const pressed = on()
+    view.place(STOP, starts + 0.25, false, true)
 
-  it('reads playing state from the element across late play events, buffering, and end', async () => {
-    const { audio, playback } = await player()
-    let paused = true
-    let ended = false
-    Object.defineProperties(audio, {
-      ended: { configurable: true, get: () => ended },
-      paused: { configurable: true, get: () => paused }
-    })
-    playback.step(1)
-    audio.dispatchEvent(new Event('play'))
-    expect([playback.playing.value, playback.stepped.value]).toStrictEqual([false, true])
-    paused = false
-    audio.dispatchEvent(new Event('play'))
-    await nextTick()
-    expect([playback.playing.value, playback.stepped.value]).toStrictEqual([true, false])
-    audio.dispatchEvent(new Event('waiting'))
-    expect(playback.playing.value).toBe(true)
-    audio.dispatchEvent(new Event('pause'))
-    expect(playback.playing.value).toBe(true)
-    ended = true
-    audio.dispatchEvent(new Event('ended'))
-    expect(playback.playing.value).toBe(false)
+    expect([stepped, pressed, on(), Math.round(easing.currentTime)]).toStrictEqual([true, false, true, 250])
   })
 })

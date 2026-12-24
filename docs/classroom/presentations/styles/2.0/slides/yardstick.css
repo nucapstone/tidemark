@@ -3,7 +3,25 @@
    median figures. */
 
 @utility tk-yardstick {
+  /* The figures keep the display face's old-style numerals. */
+  & :is(.tk-fig-m, .tk-fig-s) { font-variant-numeric: tabular-nums; }
+
+  & .tk-lede { font-size: 32px; }
+
+  & text.tk-label { letter-spacing: 0.04em; }
+
+  & text.tk-mono {
+    font-size   : 26px;
+    font-weight : 400;
+  }
+
   & .tk-ys-fill { fill: var(--ys); }
+
+  & .tk-ys-splash {
+    fill         : none;
+    stroke       : var(--ys);
+    stroke-width : 1.2;
+  }
 
   & .tk-ys-ring {
     fill         : none;
@@ -20,7 +38,7 @@
 
   & .tk-ys-water {
     fill           : none;
-    stroke         : var(--tm-toronto);
+    stroke         : var(--tk-toronto);
     stroke-linecap : round;
   }
 
@@ -35,9 +53,9 @@
     stroke : var(--tm-rule);
   }
 
-  & .tk-ys-sea { fill: color-mix(in srgb, var(--tm-toronto) 14%, transparent); }
+  & .tk-ys-sea { fill: color-mix(in srgb, var(--tk-toronto) 14%, transparent); }
 
-  & .tk-ys-band { fill: color-mix(in srgb, var(--tm-toronto) 9%, transparent); }
+  & .tk-ys-band { fill: color-mix(in srgb, var(--tk-toronto) 9%, transparent); }
 
   & .tk-ys-staff {
     fill         : var(--tm-page);
@@ -46,12 +64,21 @@
   }
 
   & .tk-ys-wing {
-    fill         : color-mix(in srgb, var(--tm-toronto) 30%, var(--tm-page));
-    stroke       : var(--tm-toronto);
+    fill         : color-mix(in srgb, var(--tk-toronto) 30%, var(--tm-page));
+    stroke       : var(--tk-toronto);
     stroke-width : 2;
   }
 
   & .tk-ys-coast { will-change: opacity; }
+
+  & .tk-ys-main { fill: color-mix(in srgb, var(--tk-toronto) 10%, var(--tm-page)); }
+
+  & .tk-ys-shore {
+    fill          : var(--tm-page);
+    stroke        : var(--tm-quiet);
+    stroke-width  : 1.1;
+    vector-effect : non-scaling-stroke;
+  }
 
   & .tk-ys-place {
     fill           : var(--tm-ink);

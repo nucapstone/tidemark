@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { describe, expect, vi } from 'vitest'
+import { describe, expect, onTestFinished, vi } from 'vitest'
 
-import { SLIDES }                        from '../../../../../../docs/classroom/presentations/1.0/slides/slides.ts'
-import type { Scene }                    from '../../../../../../docs/classroom/presentations/beats/scene.ts'
-import { FRAME, after }                  from '../../../../common/harness/mounting.ts'
+import { SLIDES } from '../../../../../../docs/classroom/presentations/1.0/slides/slides.ts'
+import { Scene } from '../../../../../../docs/classroom/presentations/beats/scene.ts'
+import { heading } from '../../../../../../docs/classroom/presentations/stage/type.ts'
+import { FRAME, after } from '../../../../common/harness/mounting.ts'
 import { broken, staged, staging, test } from '../../../../common/presentations/stage.ts'
 
 /**
@@ -13,9 +14,9 @@ import { broken, staged, staging, test } from '../../../../common/presentations/
  * horizon.
  */
 const MOVING: Readonly<Record<string, readonly number[]>> = {
-  'Closing'                   : [0, 1],
-  'One Number, Read Two Ways' : [0, 1, 2, 3, 4, 5, 6],
-  'Who Reads Maine’s Tide'    : [3]
+  Closing: [0, 1],
+  'One Number, Read Two Ways': [0, 1, 2, 3, 4, 5, 6],
+  'Who Reads Maine’s Tide': [3]
 }
 /**
  * The most frames a slide takes to come to rest once an instant step to a
@@ -27,12 +28,14 @@ const RESTING = 6
  * Each beat of each slide of the talk beside whether the slide's drawing
  * stands still once the beat's motion ends.
  */
-const BEATS = SLIDES.flatMap(({ slide }) => slide.beats.map((_, beat) => ({
-  beat  : beat,
-  name  : slide.name,
-  slide : slide,
-  still : !(MOVING[slide.name] ?? []).includes(beat)
-})))
+const BEATS = SLIDES.flatMap(({ slide }) =>
+  slide.beats.map((_, beat) => ({
+    beat: beat,
+    name: slide.name,
+    slide: slide,
+    still: !(MOVING[slide.name] ?? []).includes(beat)
+  }))
+)
 /**
  * The first beat of each slide, which the slide steps to from no beat at all.
  */
@@ -83,14 +86,44 @@ describe('each slide of the talk', () => {
     }
   )
 
-  test.for(BEATS)('stands still on beat $beat of $name once its motion ends: $still', async ({
-    beat,
-    slide,
-    still
-  }) => {
-    staging()
-    const scene = staged(slide)
-    await document.fonts.ready
-    expect(rests(scene, beat)).toBe(still)
-  })
+  test.for(BEATS)(
+    'stands still on beat $beat of $name once its motion ends: $still',
+    async ({ beat, slide, still }) => {
+      staging()
+      const scene = staged(slide)
+      await document.fonts.ready
+      expect(rests(scene, beat)).toBe(still)
+    }
+  )
+})
+
+describe('the head of each slide of the 1.0 talk', () => {
+  test.for(SLIDES.map(({ slide }) => ({ name: slide.name, slide })))(
+    'keeps the kicker and the folio of $name on 96 and its title on 160',
+    ({ slide }) => {
+      staging()
+      const host = document.createElement('div')
+      document.body.append(host)
+      const scene = new Scene(
+        host,
+        {
+          ...slide,
+          draw: sc => {
+            heading(sc, 'KICKER', 'Title')
+          }
+        },
+        { folio: 1 }
+      )
+      onTestFinished(() => {
+        scene.dispose()
+      })
+      expect(
+        [...scene.svg.querySelectorAll('text')].map(text => [text.textContent, text.getAttribute('y')])
+      ).toStrictEqual([
+        ['KICKER', '96'],
+        ['Title', '160'],
+        ['01', '96']
+      ])
+    }
+  )
 })

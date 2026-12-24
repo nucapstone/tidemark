@@ -1,0 +1,56 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE alias       = "levels"
+#MISE description = "Write the loudness of the recorded talk, which its rail draws the voices from, to docs/.vitepress/lib/shared/talk/recording/levels.json, read in a headless `agent-browser` off the master recording given, or off the copy under docs/public/recording/"
+#MISE dir         = "docs"
+
+node --input-type=module - "$@" <<'JS'
+  import { execFileSync }  from 'node:child_process'
+  import { createHash }    from 'node:crypto'
+  import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+  import { tmpdir }        from 'node:os'
+  import path              from 'node:path'
+  import { pathToFileURL } from 'node:url'
+
+  import recording from './.vitepress/lib/shared/talk/recording/recording.json' with { type: 'json' }
+
+  const master = process.argv[2] ?? `public/recording/${recording.file}`
+  const sha256 = createHash('sha256').update(readFileSync(master)).digest('hex')
+  if (sha256 !== recording.sha256) throw new Error(`${master} is ${sha256}, not the recording's ${recording.sha256}`)
+
+  // The root mean square of each 1/20 s of the one channel at 48 kHz, from the mean squares of each 1/60 s, kept in
+  // millionths of full scale.
+  const measure = async file => {
+    const bytes = await (await fetch(file)).arrayBuffer()
+    const samples = (await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(bytes)).getChannelData(0)
+    const power = Float32Array.from({ length: Math.ceil(samples.length / 800) }, (_, step) => {
+      const span = samples.subarray(step * 800, (step + 1) * 800)
+      let sum = 0
+      for (const sample of span) sum += sample ** 2
+      return sum / span.length
+    })
+    return Array.from({ length: Math.ceil(power.length / 3) }, (_, index) => {
+      const span = power.subarray(index * 3, (index + 1) * 3)
+      let sum = 0
+      for (const step of span) sum += step
+      return Math.round(Math.fround(Math.sqrt(sum / span.length)) * 1_000_000)
+    })
+  }
+
+  const folder = mkdtempSync(path.join(tmpdir(), 'tidemark-levels-'))
+  const page = path.join(folder, 'levels.html')
+  writeFileSync(page, '<!doctype html><meta charset="utf-8">')
+  copyFileSync(master, path.join(folder, recording.file))
+
+  const browser = (...args) =>
+    execFileSync('agent-browser', ['--session', 'levels', ...args], { encoding: 'utf8', maxBuffer: 2 ** 24 })
+  let levels
+  try {
+    browser('--args', '--mute-audio,--allow-file-access-from-files', 'open', pathToFileURL(page).href)
+    levels = JSON.parse(JSON.parse(browser('eval', `(${measure})('${recording.file}').then(JSON.stringify)`)))
+  } finally {
+    browser('close')
+  }
+  const target = '.vitepress/lib/shared/talk/recording/levels.json'
+  writeFileSync(target, `${JSON.stringify({ sha256, levels })}\n`)
+  console.log(`${target}: ${levels.length} readings`)
+JS

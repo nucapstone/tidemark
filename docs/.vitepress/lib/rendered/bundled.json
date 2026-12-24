@@ -23,155 +23,160 @@
             "Copyright 2017 The Literata Project Authors (https://github.com/googlefonts/literata)"
         ]
     },
-    "@fontsource/young-serif"             : {
+    "@fontsource/kalam"          : {
+        "license"    : "OFL-1.1",
+        "copyrights" :
+            ["Copyright (c) 2014 Indian Type Foundry (info@indiantypefoundry.com)"]
+    },
+    "@fontsource/young-serif"    : {
         "license"    : "OFL-1.1",
         "copyrights" : [
             "Copyright 2023 The Young Serif Project Authors (https://github.com/noirblancrouge/YoungSerif)"
         ]
     },
-    "@iconify-json/simple-icons"          : {
+    "@iconify-json/simple-icons" : {
         "license"    : "CC0-1.0",
         "copyrights" : []
     },
-    "@vue/reactivity"          : {
+    "@vue/reactivity"            : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2018-present, Yuxi (Evan) You"]
     },
-    "@vue/runtime-core"        : {
+    "@vue/runtime-core"          : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2018-present, Yuxi (Evan) You"]
     },
-    "@vue/runtime-dom"         : {
+    "@vue/runtime-dom"           : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2018-present, Yuxi (Evan) You"]
     },
-    "@vue/shared"              : {
+    "@vue/shared"                : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2018-present, Yuxi (Evan) You"]
     },
-    "@vueuse/core"             : {
+    "@vueuse/core"               : {
         "license"    : "MIT",
         "copyrights" : [
             "Copyright (c) 2019-PRESENT Anthony Fu<https://github.com/antfu>"
         ]
     },
-    "@vueuse/integrations"     : {
+    "@vueuse/integrations"       : {
         "license"    : "MIT",
         "copyrights" : [
             "Copyright (c) 2019-PRESENT Anthony Fu<https://github.com/antfu>"
         ]
     },
-    "@vueuse/shared"           : {
+    "@vueuse/shared"             : {
         "license"    : "MIT",
         "copyrights" : [
             "Copyright (c) 2019-PRESENT Anthony Fu<https://github.com/antfu>"
         ]
     },
-    "@zag-js/accordion"        : {
+    "@zag-js/accordion"          : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/anatomy"          : {
+    "@zag-js/anatomy"            : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/aria-hidden"      : {
+    "@zag-js/aria-hidden"        : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/collapsible"      : {
+    "@zag-js/collapsible"        : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/collection"       : {
+    "@zag-js/collection"         : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/combobox"         : {
+    "@zag-js/combobox"           : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/core"             : {
+    "@zag-js/core"               : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/dialog"           : {
+    "@zag-js/dialog"             : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/dismissable"      : {
+    "@zag-js/dismissable"        : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/dom-query"        : {
+    "@zag-js/dom-query"          : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/focus-trap"       : {
+    "@zag-js/focus-trap"         : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/focus-visible"    : {
+    "@zag-js/focus-visible"      : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/interact-outside" : {
+    "@zag-js/interact-outside"   : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/live-region"      : {
+    "@zag-js/live-region"        : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/meter"            : {
+    "@zag-js/meter"              : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/pagination"       : {
+    "@zag-js/pagination"         : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/popper"           : {
+    "@zag-js/popper"             : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/radio-group"      : {
+    "@zag-js/radio-group"        : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/remove-scroll"    : {
+    "@zag-js/remove-scroll"      : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/select"           : {
+    "@zag-js/select"             : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/slider"           : {
+    "@zag-js/slider"             : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/switch"           : {
+    "@zag-js/switch"             : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/tabs"             : {
+    "@zag-js/tabs"               : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/toggle-group"     : {
+    "@zag-js/toggle-group"       : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/types"            : {
+    "@zag-js/types"              : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/utils"            : {
+    "@zag-js/utils"              : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
-    "@zag-js/vue"              : {
+    "@zag-js/vue"                : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },

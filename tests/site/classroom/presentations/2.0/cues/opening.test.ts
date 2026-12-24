@@ -16,7 +16,7 @@ describe('the 2.0 opening cue', () => {
     const scene = staged(OPENING)
     scene.go(0, true)
     const stop = OPENING_CUE.play(scene.svg, {} as Corner)
-    const odd = await [700, 700, 1200, 800, 900].reduce(async (done: Promise<string[]>, step) => {
+    const odd = await [700, 700, 1200, 800, 900, 500].reduce(async (done: Promise<string[]>, step) => {
       const seen = await done
       await after(step)
       return [...seen, ...broken(scene.svg)]

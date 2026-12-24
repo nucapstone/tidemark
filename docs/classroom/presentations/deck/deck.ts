@@ -9,22 +9,13 @@ import { landing } from '@tidemark/kit/controls'
 import { useEventListener, useFullscreen } from '@vueuse/core'
 
 import * as loop from '../beats/loop.ts'
-import { Scene, type Slide } from '../beats/scene.ts'
+import type { Scene } from '../beats/scene.ts'
 import { Corner, ENTRANCE } from '../corner/corner.ts'
 import { Microphone } from '../corner/microphone.ts'
-import type { Speaker } from '../corner/portraits.ts'
 import * as sound from '../sound/sound.ts'
-import { ZOOM } from '../stage/schemas.ts'
-import { type Take, run } from '../transition/transition.ts'
-
-/**
- * A cue at one end of the talk: the sound it plays and what it does to the
- * slide it plays over, which hands back what stops it early.
- */
-export interface Cue {
-  play: (svg: SVGSVGElement, corner: Corner) => () => void
-  voice: string
-}
+import { run } from '../transition/transition.ts'
+import { frameIn, placed } from './place.ts'
+import type { Talk } from './talk.ts'
 
 /**
  * Where a talk stands: the slide on the stage and its beat, the opening not
@@ -33,19 +24,6 @@ export interface Cue {
 interface Stop {
   beat: number
   slide: number
-}
-
-/**
- * A talk as the step-through plays it: its slides in order, each with its
- * speaker, the transition after each slide but the last, its two cues, and
- * its sounds.
- */
-export interface Talk {
-  closing: Cue
-  gaps: readonly Take[]
-  opening: Cue & { lead: number }
-  slides: readonly { slide: Slide; speaker: Speaker }[]
-  sounds: sound.Sounds
 }
 
 /**
@@ -73,7 +51,7 @@ export class Deck {
   #pending = 0
   #running: (() => void) | null = null
   #scene: Scene
-  readonly #spoken = new Set<Speaker>()
+  readonly #spoken = new Set<Talk['slides'][number]['speaker']>()
   readonly #stops: readonly Stop[]
   #stopped: (() => void) | null = null
   #at = 0
@@ -85,9 +63,7 @@ export class Deck {
     this.#stops = talk.slides.flatMap(({ slide }, index) => slide.beats.map((_, beat) => ({ beat, slide: index })))
     sound.join(talk.sounds)
     host.classList.add('tk-deck')
-    this.#frame = Object.assign(document.createElement('div'), { className: 'tk-frame tk-stage' })
-    this.#frame.style.setProperty('--tk-zoom', String(ZOOM))
-    host.append(this.#frame)
+    this.#frame = frameIn(host)
     this.#corner = new Corner(this.#frame)
     ;[this.#layer, this.#scene] = this.#place(0)
     this.#corner.set(talk.slides[0]!.speaker)
@@ -154,15 +130,20 @@ export class Deck {
   }
 
   /**
-   * Draws a slide's first beat on its own layer under the corner.
+   * Draws slide `index` on its own layer under the corner.
    */
   #place(index: number): [HTMLElement, Scene] {
-    const layer = Object.assign(document.createElement('div'), { className: 'tk-layer' })
-    this.#frame.insertBefore(layer, this.#frame.querySelector('.tk-rings'))
     const folio = index > 0 && index < this.#talk.slides.length - 1 ? index + 1 : null
-    const scene = new Scene(layer, this.#talk.slides[index]!.slide, { folio })
-    scene.go(0, true)
-    return [layer, scene]
+    return placed(folio, this.#frame, this.#talk.slides[index]!.slide)
+  }
+
+  /**
+   * Swaps the slide on the stage for a fresh drawing of slide `index`.
+   */
+  #replace(index: number): void {
+    this.#scene.dispose()
+    this.#layer.remove()
+    ;[this.#layer, this.#scene] = this.#place(index)
   }
 
   /**
@@ -215,9 +196,7 @@ export class Deck {
       this.#running?.()
       this.#running = null
       this.#closedOver = false
-      this.#scene.dispose()
-      this.#layer.remove()
-      ;[this.#layer, this.#scene] = this.#place(slide)
+      this.#replace(slide)
     }
     this.#scene.go(beat, true)
     this.#corner.settle()

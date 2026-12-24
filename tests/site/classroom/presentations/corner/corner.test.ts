@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-import { node }                                 from '@tidemark/kit/drawing'
+import { node } from '@tidemark/kit/drawing'
 import { describe, expect, onTestFinished, vi } from 'vitest'
 
-import { Corner, ENTRANCE }            from '../../../../../docs/classroom/presentations/corner/corner.ts'
-import { PORTRAITS }                   from '../../../../../docs/classroom/presentations/corner/portraits.ts'
-import { after, holding }              from '../../../common/harness/mounting.ts'
-import { voiced }                      from '../../../common/presentations/audio.ts'
+import { Corner, ENTRANCE } from '../../../../../docs/classroom/presentations/corner/corner.ts'
+import { PORTRAITS } from '../../../../../docs/classroom/presentations/corner/portraits.ts'
+import { after, holding } from '../../../common/harness/mounting.ts'
+import { voiced } from '../../../common/presentations/audio.ts'
 import { BLUE, framed, staging, test } from '../../../common/presentations/stage.ts'
 
 /**
@@ -16,7 +16,9 @@ function cornered(): Corner {
   staging()
   vi.spyOn(window, 'getComputedStyle').mockReturnValue({ stroke: BLUE } as CSSStyleDeclaration)
   const corner = new Corner(framed())
-  onTestFinished(() => { corner.dispose() })
+  onTestFinished(() => {
+    corner.dispose()
+  })
   return corner
 }
 
@@ -44,7 +46,7 @@ describe('the speaker’s corner at rest', () => {
 
   test('reads its voice every frame and prints the rings from it', async () => {
     const corner = cornered()
-    const voice  = voiced(0.7)
+    const voice = voiced(0.7)
     corner.voice = voice
     await after(1000)
     expect(voice.read).toHaveBeenCalledTimes(62)
@@ -52,17 +54,15 @@ describe('the speaker’s corner at rest', () => {
 
   test('sinks its portrait into a part, its rings stilled, and puts both back in their place', () => {
     const corner = cornered()
-    const into   = node('g')
-    const rings  = document.querySelector<HTMLElement>('.tk-rings')!
-    const back   = corner.sink(into)
-    const sunk   = [corner.svg.parentNode === into, rings.style.visibility]
+    const into = node('g')
+    const rings = document.querySelector<HTMLElement>('.tk-rings')!
+    const back = corner.sink(into)
+    const sunk = [corner.svg.parentNode === into, rings.style.visibility]
     back()
-    const home   = [corner.svg.parentNode === into, rings.style.visibility]
+    const home = [corner.svg.parentNode === into, rings.style.visibility]
     corner.restyle()
     corner.dispose()
-    expect([sunk, home, document.querySelector('.tk-rings')]).toStrictEqual([
-      [true, 'hidden'], [false, ''], null
-    ])
+    expect([sunk, home, document.querySelector('.tk-rings')]).toStrictEqual([[true, 'hidden'], [false, ''], null])
   })
 })
 
@@ -77,7 +77,9 @@ describe('a speaker’s entrance', () => {
     await after(2000)
     const landed = [posed(corner), corner.showing]
     expect([waiting, forming, landed]).toStrictEqual([
-      ['0.00', '0.00', PORTRAITS.emma], false, [['1.00', '1.00', PORTRAITS.emma], true]
+      ['0.00', '0.00', PORTRAITS.emma],
+      false,
+      [['1.00', '1.00', PORTRAITS.emma], true]
     ])
   })
 
@@ -97,12 +99,30 @@ describe('a speaker’s entrance', () => {
     await holding()
     const corner = cornered()
     corner.enter('james', corner.clock + 2)
-    const held   = [corner.person, corner.showing]
+    const held = [corner.person, corner.showing]
     await holding(false)
     corner.enter('emma', corner.clock + 2)
     corner.settle()
     corner.settle()
     const settled = [posed(corner), corner.showing]
-    expect([held, settled]).toStrictEqual([['james', true], [['1.00', '1.00', PORTRAITS.emma], true]])
+    expect([held, settled]).toStrictEqual([
+      ['james', true],
+      [['1.00', '1.00', PORTRAITS.emma], true]
+    ])
+  })
+})
+
+describe('a speaker’s stamp', () => {
+  test('has its box read only once the stamp has to move', async () => {
+    const corner = cornered()
+    const boxes = vi.spyOn(SVGGraphicsElement.prototype, 'getBBox')
+    const label = corner.svg.querySelector('.tk-label')
+    const reads = () => boxes.mock.contexts.filter(part => part === label).length
+    corner.set('kaylee')
+    await after(100)
+    corner.enter('james', corner.clock + 1 + ENTRANCE.exit + ENTRANCE.lead, corner.clock + 1)
+    const waiting = reads()
+    await after(4000)
+    expect([waiting, reads()]).toStrictEqual([0, 2])
   })
 })

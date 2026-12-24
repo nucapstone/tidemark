@@ -6,8 +6,9 @@
 import { clamp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
-import { fx, rise, show } from './motion.ts'
-import { EASE, run } from './timeline.ts'
+import { fx, put, show } from './motion.ts'
+import { glide, lift } from './targets-motion.ts'
+import { run } from './timeline.ts'
 import { PLOT, type View, onPlot, signed } from './targets-data.ts'
 
 const XA = [-10, -5, 0, 5, 10] as const
@@ -25,9 +26,9 @@ const tick = (sc: Scene, words: string, anchor: string, parent: Element): SVGTex
  * A tick placed at (`x`, `y`) at opacity `o`.
  */
 function level(node: SVGElement, x: number, y: number, o: number): void {
-  node.setAttribute('x', fx(x))
-  node.setAttribute('y', fx(y))
-  node.setAttribute('opacity', o.toFixed(2))
+  put(node, 'x', fx(x))
+  put(node, 'y', fx(y))
+  put(node, 'opacity', o.toFixed(2))
 }
 
 /**
@@ -36,7 +37,9 @@ function level(node: SVGElement, x: number, y: number, o: number): void {
  */
 export function axes(sc: Scene, parent: Element) {
   const near = sc.g({ opacity: 0 }, parent)
-  const grid = [...YA.slice(1), ...YB].map(() => sc.el('path', { class: 'tk-tg-grid' }, parent))
+  const grid = [...YA.slice(1), ...YB].map((_, k) =>
+    sc.el('path', { class: 'tk-tg-grid' }, k < YA.length - 1 ? near : parent)
+  )
   const base = sc.el('path', { class: 'tk-tg-axis', d: `M${PLOT.left} ${PLOT.base}H${PLOT.right}`, opacity: 0 }, parent)
   const zero = sc.el('path', { class: 'tk-tg-zero', pathLength: 1 }, parent)
   const xa = XA.map(value => ({ node: tick(sc, value ? signed(value, 0) : '0', 'middle', near), value }))
@@ -49,18 +52,18 @@ export function axes(sc: Scene, parent: Element) {
     paint(now: number, v: View, z: number, drawn: number): void {
       const zin = clamp(z * 2 - 1)
       const zout = clamp(1 - z * 3)
-      show(near, run(now, 0.1, 0.6, EASE.line))
-      base.setAttribute('opacity', fx(run(now, 0.1, 0.6, EASE.line)))
-      rise(xCap, run(now, 0.3, 0.5), 8)
-      rise(yCap, run(now, 0.34, 0.5), 8)
-      zero.setAttribute('d', `M${fx(v.sx(0))} ${PLOT.base}V${PLOT.top}`)
-      zero.setAttribute('stroke-dasharray', '1')
-      zero.setAttribute('stroke-dashoffset', (1 - drawn).toFixed(3))
-      zero.setAttribute('opacity', drawn > 0 ? '1' : '0')
+      show(near, run(now, 0.1, 0.6, glide))
+      put(base, 'opacity', fx(run(now, 0.1, 0.6, glide)))
+      lift(yCap, now - 0.3, 8)
+      lift(xCap, now - 0.34, 8)
+      put(zero, 'd', `M${fx(v.sx(0))} ${PLOT.base}V${PLOT.top}`)
+      put(zero, 'stroke-dasharray', '1')
+      put(zero, 'stroke-dashoffset', (1 - drawn).toFixed(3))
+      put(zero, 'opacity', drawn > 0 ? '1' : '0')
       grid.forEach((line, k) => {
         const row = k < 3 ? YA[k + 1]! : YB[k - 3]!
-        line.setAttribute('d', `M${PLOT.left} ${fx(v.sy(row))}H${PLOT.right}`)
-        line.setAttribute('opacity', k < 3 ? '1' : zin.toFixed(2))
+        put(line, 'd', `M${PLOT.left} ${fx(v.sy(row))}H${PLOT.right}`)
+        put(line, 'opacity', k < 3 ? '1' : zin.toFixed(2))
       })
       for (const { node, value } of xa) level(node, v.sx(value), PLOT.base + 38, zout)
       for (const { node, value } of xb) level(node, v.sx(value), PLOT.base + 38, zin * onPlot(v.sx(value) - PLOT.left))

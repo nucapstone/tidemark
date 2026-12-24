@@ -2,7 +2,10 @@
    cycle's swaths, and each gauge in its source's hue, sized by its passes a cycle. */
 
 @utility tk-data {
-  & .tk-dt-lowcost { --dt-hue: var(--tm-toronto); --dt-hue-text: var(--tm-deep); }
+  --dt-shore-ink : light-dark(var(--tm-cashmere-ink), var(--tm-cashmere));
+  --dt-shore-out : light-dark(color-mix(in oklab, var(--tm-cashmere-ink) 50%, var(--tm-cashmere-deep)), color-mix(in oklab, var(--tm-cashmere) 50%, var(--tm-cashmere-ink)));
+
+  & .tk-dt-lowcost { --dt-hue: var(--tk-toronto); --dt-hue-text: var(--tm-deep); }
 
   & .tk-dt-noaa { --dt-hue: light-dark(var(--tm-seacaller), var(--tm-seacaller-lift)); --dt-hue-text: var(--dt-hue); }
 
@@ -19,29 +22,48 @@
 
   & .tk-dt-under { fill: var(--dt-hue); }
 
+  & .tk-dt-lit { stop-color: var(--tm-raised); }
+
+  & .tk-dt-deep { stop-color: color-mix(in srgb, var(--tk-toronto) 22%, transparent); }
+
   & .tk-dt-disc {
-    fill         : var(--tm-raised);
-    stroke       : var(--tm-ink);
-    stroke-width : 2.5;
+    stroke        : color-mix(in srgb, var(--tm-ink) 70%, transparent);
+    stroke-width  : 1.5;
+    vector-effect : non-scaling-stroke;
   }
 
+  & .tk-dt-disc.tk-is-falling { stroke : var(--tm-ink); }
+
   & .tk-dt-grat {
-    fill         : none;
-    stroke       : var(--tm-rule);
-    stroke-width : 1;
+    fill          : none;
+    stroke        : color-mix(in srgb, var(--tm-ink) 14%, transparent);
+    stroke-width  : 1;
+    vector-effect : non-scaling-stroke;
   }
 
   & .tk-dt-land {
-    stroke          : color-mix(in srgb, var(--tm-cashmere-deep) 55%, transparent);
     stroke-linejoin : round;
     stroke-width    : 1;
     vector-effect   : non-scaling-stroke;
   }
 
+  & .tk-dt-maine {
+    fill            : none;
+    stroke          : var(--dt-shore-out);
+    stroke-linejoin : round;
+    vector-effect   : non-scaling-stroke;
+  }
+
+  & .tk-dt-carried {
+    fill            : none;
+    stroke          : color-mix(in oklab, var(--dt-shore-ink) var(--dt-carried, 0%), var(--dt-shore-out));
+    stroke-linejoin : round;
+    vector-effect   : non-scaling-stroke;
+  }
+
   & .tk-dt-mesh {
     fill          : none;
-    stroke        : color-mix(in srgb, var(--tm-toronto) 60%, transparent);
-    stroke-width  : 1.1;
+    stroke-width  : 1.5;
     vector-effect : non-scaling-stroke;
   }
 
@@ -64,7 +86,7 @@
     stroke-width : 2.5;
   }
 
-  & .tk-dt-key { stroke: var(--tm-page); stroke-width: 1.5; }
+  & .tk-dt-key { stroke: none; }
 
   & .tk-dt-capsule {
     fill             : none;
@@ -75,7 +97,7 @@
 
   & .tk-dt-ping {
     fill         : none;
-    stroke       : var(--tm-toronto);
+    stroke       : var(--dt-hue, var(--tk-toronto));
     stroke-width : 2.5;
   }
 
@@ -84,6 +106,28 @@
     stroke       : var(--tm-rule);
     stroke-width : 1.5;
   }
+
+  & .tk-dt-shore {
+    fill            : light-dark(color-mix(in oklab, var(--tm-toronto-pale) 22%, var(--tm-ground-lift)), color-mix(in oklab, var(--tm-toronto) 16%, var(--tm-dark-lift)));
+    stroke          : var(--dt-shore-ink);
+    stroke-linejoin : round;
+    stroke-width    : 1.1;
+    vector-effect   : non-scaling-stroke;
+  }
+
+  & .tk-dt-swath { fill: color-mix(in srgb, var(--tk-toronto) 11%, transparent); }
+
+  /* The page's ground, laid over the map where it fades out. */
+  & .tk-dt-page { stop-color: var(--tm-page); }
+
+  & .tk-dt-past { fill: var(--tm-page); }
+
+  /* The colors of the globe's land, shore, and mesh, each in a gradient that fades from Maine. */
+  & .tk-dt-at-land { stop-color: light-dark(color-mix(in oklab, var(--tm-toronto-pale) 22%, var(--tm-ground-lift)), color-mix(in oklab, var(--tm-toronto) 16%, var(--tm-dark-lift))); }
+
+  & .tk-dt-at-shore { stop-color: color-mix(in srgb, var(--dt-shore-out) 55%, transparent); }
+
+  & .tk-dt-at-mesh { stop-color: color-mix(in srgb, color-mix(in srgb, var(--tk-toronto) 72%, var(--tm-quiet)) 52%, transparent); }
 
   & .tk-dt-shade { fill: light-dark(rgb(26 26 26 / 0.3), rgb(0 0 0 / 0.62)); }
 }
