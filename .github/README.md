@@ -1,5 +1,5 @@
 <div align="center">
-<img src="https://raw.githubusercontent.com/nucapstone/tidemark/main/docs/assets/identity/title.svg" alt="tidemark" width="640">
+<img src="https://raw.githubusercontent.com/nucapstone/tidemark/main/docs/assets/nameplate.svg" alt="Tidemark. Satellite heights, checked against Maine’s tide gauges" width="900">
 
 [![Python](https://raw.githubusercontent.com/nucapstone/tidemark/main/docs/assets/badges/python.svg)![3.15+](https://img.shields.io/badge/3.15+-5069ad?style=for-the-badge)](https://www.python.org/)
 [![Coverage](https://raw.githubusercontent.com/nucapstone/tidemark/main/docs/assets/badges/coverage.svg)![percent](https://img.shields.io/badge/dynamic/json?url=https://tidemark.fyi/coverage.json&query=%24&suffix=%25&style=for-the-badge&label=&color=5069ad)](https://github.com/nucapstone/tidemark/actions/workflows/pages.yml?query=branch%3Amain)

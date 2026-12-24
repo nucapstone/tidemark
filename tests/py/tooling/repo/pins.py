@@ -598,8 +598,8 @@ def test_a_file_or_an_asset_the_declaration_leaves_out_is_named(
         param(r"main/docs/assets/reel\.gif", "other/docs/assets/reel.gif", id="branch"),
         param(r"seals/dark\.svg", "seals/missing.svg", id="srcset"),
         param(
-            r'https://[^"]+/docs/assets/identity/title\.svg',
-            "../docs/assets/identity/title.svg",
+            r'https://[^"]+/docs/assets/nameplate\.svg',
+            "../docs/assets/nameplate.svg",
             id = "relative"
         )
     ]
