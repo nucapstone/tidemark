@@ -13,6 +13,11 @@ import { type Drawn, type Veil, inked, ringsIn } from './data-veil.ts'
 import { idle } from './residual-grain.ts'
 
 /**
+ * An image of each picture drawn, which keeps the picture decoded for the slide
+ * that lays it.
+ */
+const DECODED = new Set<HTMLImageElement>()
+/**
  * Each picture's address by what it is drawn from.
  */
 const PICTURES = new Map<string, Promise<string>>()
@@ -64,7 +69,13 @@ function pictured(veil: Veil): Promise<string> {
       () => drawnHere(veil)
     )
     held = drawn.then(
-      blob => URL.createObjectURL(blob),
+      blob => {
+        const address = URL.createObjectURL(blob)
+        const picture = Object.assign(new Image(), { src: address })
+        DECODED.add(picture)
+        void picture.decode().catch(() => DECODED.delete(picture))
+        return address
+      },
       () => {
         PICTURES.delete(key)
         return ''

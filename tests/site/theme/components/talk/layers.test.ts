@@ -90,7 +90,7 @@ describe('the slide queued to be built hidden', () => {
 })
 
 /** A player that has played to two seconds short of slide 6, and the layer built for it. */
-function nearing() {
+function nearing(frames = 12) {
   staging()
   const host = framed()
   const view = stage(host)
@@ -100,7 +100,8 @@ function nearing() {
   const start = RECORDING.slides[5]![0]!
   const place = (seconds: number, stepped = false): void =>
     view.place(stopAt(RECORDING.slides, seconds), seconds, stepped, !stepped)
-  place(start - 2)
+  // Each frame draws one part of the slide, and the whole of it is painted after the last.
+  Array.from({ length: frames }, () => place(start - 2))
   const layer = host.querySelector(`svg[aria-label="${SLIDES[5]!.slide.name}"]`)!.parentElement!
   const held = () => [
     layer.style.visibility,
@@ -110,7 +111,7 @@ function nearing() {
     layer.getAttribute('inert'),
     layer.getAttribute('aria-hidden')
   ]
-  return { held, place, start }
+  return { held, layer, place, start }
 }
 
 describe('slide 6 ahead of the change into it', () => {
@@ -127,6 +128,14 @@ describe('slide 6 ahead of the change into it', () => {
       ['', '', 'transform', '2', null, null],
       ['', '', '', '', null, null]
     ])
+  })
+
+  test('is drawn whole, to its page number, where the change comes before its last part', () => {
+    const { layer, place, start } = nearing(1)
+    const numbered = (): boolean => [...layer.querySelectorAll('text')].some(text => text.textContent === '06')
+    const before = numbered()
+    place(start + 0.5)
+    expect([before, numbered()]).toStrictEqual([false, true])
   })
 
   test.for([

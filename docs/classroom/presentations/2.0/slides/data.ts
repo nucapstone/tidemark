@@ -33,11 +33,13 @@ export const DATA: Slide = {
   cls: 'tk-data',
   name: 'Where SWOT sees Maine',
 
-  draw(sc) {
+  *draw(sc) {
     const read = clock(RECORDING)
-    const lower = map(sc, LANDED.from, LANDED.to)
+    const lower = yield* map(sc, LANDED.from, LANDED.to)
+    yield
     const sky = sc.g()
     const ball = globe(sc, lower.ch, sky)
+    yield
     const about = lower.ch.P(MAINE)
     // The map and the falling globe fade at the panel's edges under one drawing over both.
     sc.svg.append(lower.edges)
@@ -54,5 +56,6 @@ export const DATA: Slide = {
       lower.paint(now)
       words(now, day)
     })
+    yield
   }
 }

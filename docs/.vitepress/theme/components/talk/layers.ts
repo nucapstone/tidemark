@@ -38,13 +38,13 @@ export const STILL_UNDER_CHANGE: ReadonlySet<number> = new Set([5])
  * sends each drawing its frame from the audio playhead, so even a backward
  * seek inside a beat draws the same moment as playing through it.
  */
-function layerIn(host: HTMLElement, index: number) {
+function layerIn(host: HTMLElement, index: number, inParts = false) {
   const { recording, slide } = drawings.at(index)
   const layer = Object.assign(document.createElement('div'), { className: 'tk-layer' })
   host.append(layer)
   const elapsed = (seconds: number, beat: number): number => Math.max(0, seconds - recording.starts[beat]!)
   const folio = index > 0 && index < CHAPTERS.length - 1 ? index + 1 : null
-  const scene = new Scene(layer, slide, { elapsed, folio })
+  const scene = new Scene(layer, slide, { elapsed, folio, inParts })
   return {
     clocked: new ClockedBeat(scene),
     index,
@@ -150,7 +150,7 @@ function hide({ layer }: Layer): void {
  */
 function paintUnder({ layer }: Layer): void {
   // WebKit paints a layer only once its opacity is above zero.
-  Object.assign(layer.style, { opacity: '0.001', willChange: 'transform', zIndex: '-1' })
+  Object.assign(layer.style, { opacity: '0.001', visibility: '', willChange: 'transform', zIndex: '-1' })
   layer.toggleAttribute('inert', true)
   layer.setAttribute('aria-hidden', 'true')
 }
@@ -186,16 +186,24 @@ function arriving(host: HTMLElement) {
       }
       entered = coming
       coming = undefined
+      // Draws whatever parts of the slide are left.
+      Array.from(entered.scene.parts)
       uncover(entered)
       return entered
     },
-    /** Builds the slide at `index` out of sight once its change is `AHEAD` seconds off. */
+    /**
+     * Builds the slide at `index` out of sight once its change is `AHEAD`
+     * seconds off, a part on each call, and paints it once it stands whole.
+     */
     early(index: number, seconds: number): void {
-      if (coming || !BUILT_AHEAD.has(index) || !drawings.holds(index)) return
+      if (coming) {
+        if (coming.scene.parts.next().done && STILL_UNDER_CHANGE.has(coming.index)) paintUnder(coming)
+        return
+      }
+      if (!BUILT_AHEAD.has(index) || !drawings.holds(index)) return
       if (RECORDING.slides[index]![0]! - seconds > AHEAD) return
-      coming = layerIn(host, index)
-      if (STILL_UNDER_CHANGE.has(index)) paintUnder(coming)
-      else hide(coming)
+      coming = layerIn(host, index, true)
+      hide(coming)
     },
     forget,
     /** Takes back the compositing layer of the slide entered from here. */

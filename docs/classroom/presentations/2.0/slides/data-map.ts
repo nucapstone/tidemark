@@ -103,15 +103,17 @@ export const readyVeil = (): Promise<void> => veilAhead(veiled)
 
 /**
  * The map's passes and gauges, and its painter at `now`, with the passes
- * landing from `from` to `to`.
+ * landing from `from` to `to`. It pauses after the coast and after the gauges.
  */
-export function map(sc: Scene, from: number, to: number) {
+export function* map(sc: Scene, from: number, to: number) {
   const ch = site.recorded.plate(sc, BOX, 0, undefined, { land: 'tk-dt-shore', bare: true, shown: DRAWN })
   const land = ch.world.querySelector<SVGPathElement>('.tk-dt-shore')!
   fade(sc, ch, land)
+  yield
   const shade = dataPasses.shadeOf(sc, ch, [TIPPED[0] - BOX[0], TIPPED[1] - BOX[1], TIPPED[2], TIPPED[3]])
   const passes = dataPasses.passesOf(sc, ch, from, to)
   const gauges = gaugesOf(sc, ch, passes.starts)
+  yield
   const veil = veilOf(sc, ch, land, gauges.marks, { ashore: ASHORE - BOX[1], box: BOX, panel: TIPPED })
   const craft = passes.craft([BOX[0], BOX[1]])
   const tilt = tilter(sc, ch.P(MAINE), ch.group)
