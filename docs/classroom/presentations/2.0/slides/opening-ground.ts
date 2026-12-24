@@ -90,6 +90,18 @@ function framed(host: Element): Frame | undefined {
 }
 
 /**
+ * The colors `coats` are filled and stroked in on the page.
+ */
+function inked(coats: readonly Coat[]): string {
+  return coats
+    .map(({ like }) => {
+      const { fill, stroke } = getComputedStyle(like)
+      return `${fill} ${stroke}`
+    })
+    .join()
+}
+
+/**
  * Draws `coat` on `pen`, and reports whether the canvas took its colors, which
  * an engine that cannot read one leaves as they stood.
  */
@@ -155,6 +167,15 @@ function printed(groups: readonly (readonly Coat[])[], [from, to]: Fade, frame: 
 }
 
 /**
+ * The image that has the picture kept under `key` loaded, where no slide on the
+ * page shows it.
+ */
+function spared(key: string): SVGImageElement | undefined {
+  const image = loaded.get(key)
+  return image && !image.isConnected && image.getAttribute('href') === made.get(key) ? image : undefined
+}
+
+/**
  * Lays `from` over `onto`, pixel for pixel, at the opacity `alpha`.
  */
 function stamp(onto: CanvasRenderingContext2D, from: CanvasRenderingContext2D, alpha = 1): void {
@@ -201,15 +222,11 @@ export function pictured(
   const draw = async (): Promise<void> => {
     const frame = sc.svg.parentElement && framed(sc.svg.parentElement)
     if (!frame) return
-    const inks = groups.flat().map(({ like }) => {
-      const { fill, stroke } = getComputedStyle(like)
-      return `${fill} ${stroke}`
-    })
-    const key = `${name} ${Object.values(frame).join()} ${inks.join()}`
+    const key = `${name} ${Object.values(frame).join()} ${inked(groups.flat())}`
     if (key === wanted) return
     wanted = key
-    const spare = loaded.get(key)
-    if (spare && !spare.isConnected && spare.getAttribute('href') === made.get(key)) {
+    const spare = spared(key)
+    if (spare) {
       picture.replaceWith(spare)
       picture = spare
       return show(true)
