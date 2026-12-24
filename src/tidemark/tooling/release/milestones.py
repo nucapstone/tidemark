@@ -220,6 +220,51 @@ class Description(
                 partial.write_bytes(renamed)
 
 
+class MainNumbering(BaseModel, extra="forbid", frozen=True):
+    """
+    What `origin/main` holds of the numbering that follows a release.
+    """
+
+    bumped: bool
+    """
+    Whether it declares the next version.
+    """
+
+    recorded: bool
+    """
+    Whether it declares the next version and its `releases.json` also holds
+    the release.
+    """
+
+    @property
+    def owed(self) -> str:
+        """
+        Names what a published release still owes.
+        """
+        if not self.bumped:
+            return "version bump"
+
+        return "milestone rollover" if self.recorded else "`releases.json` entry"
+
+    @classmethod
+    def read(cls, checkout: Path, shell: ReleaseShell, tag: str, target: str) -> Self:
+        """
+        Reads what the last fetched `origin/main` holds of the next version
+        `target` and of the release `tag`.
+        """
+        bumped = _declared_version(checkout, "origin/main", shell) == target
+        return cls(
+            bumped   = bumped,
+            recorded = bumped
+            and _records_release(
+                checkout = checkout,
+                ref      = "origin/main",
+                shell    = shell,
+                tag      = tag
+            )
+        )
+
+
 class Tidings(
     BaseModel,
     extra                    = "forbid",
@@ -636,13 +681,14 @@ def rollover_milestones(
     target = Milestone(description=None, number=next_number, title=successor).version
     if updated.bumped_version != target:
         shell.git("fetch", "--quiet", "origin", "main", cwd=checkout)
-        bumped = _declared_version(checkout, "origin/main", shell) == target
-        if bumped and _records_release(
+        main = MainNumbering.read(
             checkout = checkout,
-            ref      = "origin/main",
             shell    = shell,
-            tag      = released.version
-        ):
+            tag      = released.version,
+            target   = target
+        )
+        bumped = main.bumped
+        if main.recorded:
             commit_sha = shell.git("rev-parse", "origin/main", cwd=checkout)
             updated    = _save(
                 updated.model_copy(

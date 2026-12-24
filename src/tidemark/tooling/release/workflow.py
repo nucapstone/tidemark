@@ -30,7 +30,8 @@ from tidemark.tooling.release.hub        import (
     DefaultShell, DraftRelease, GitHubHub, ReleaseHub, ReleaseShell, described
 )
 from tidemark.tooling.release.milestones import (
-    Description, Tidings, next_milestone_title, release_bytes, rollover_milestones
+    Description, MainNumbering, Tidings, next_milestone_title, release_bytes,
+    rollover_milestones
 )
 from tidemark.tooling.release.preflight  import (
     PreflightReport, UnnamedBump, run_preflight, tagged_commit, verify_pre_publish
@@ -445,7 +446,16 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                     exit_code = ExitCode.WAITING,
                     messages  = (
                         *messages,
-                        *_rollover_writes(released, successor),
+                        *_rollover_writes(
+                            main = MainNumbering.read(
+                                checkout = self.checkout,
+                                shell    = self.shell,
+                                tag      = version,
+                                target   = _target_version(successor)
+                            ),
+                            released  = released,
+                            successor = successor
+                        ),
                         f"{version} dry-run: rollover pending"
                     ),
                     stage = Stage.ROLLOVER,
@@ -682,7 +692,16 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                         for asset in manifest.assets
                     ),
                     f"would publish release {version} and its tag at {state.head}",
-                    *_rollover_writes(released, successor)
+                    *_rollover_writes(
+                        main = MainNumbering.read(
+                            checkout = self.checkout,
+                            shell    = self.shell,
+                            tag      = version,
+                            target   = _target_version(successor)
+                        ),
+                        released  = released,
+                        successor = successor
+                    )
                 ]
             )
             messages.append(f"{version} dry-run passed; no changes sent.")
@@ -1160,8 +1179,8 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             command = f"{command} --approve-notes"
         releases = ReleaseState.directory("any", root=self.cache_root).parent
         return tuple(
-            f"{state.version} is published, and its version bump is still owed. "
-            f"Run `{command}` to finish it."
+            f"{state.version} is published, and its {self._still_owed(state)} is "
+            f"still owed. Run `{command}` to finish it."
             for path in sorted(releases.glob("*/state.json"))
             if (state := ReleaseState.read(path))
             and state.published
@@ -1181,6 +1200,24 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 .isoformat()
                 .replace("+00:00", "Z")
         )
+
+    def _still_owed(self, state: ReleaseState) -> str:
+        """
+        Names what the published release of `state` still owes `main`,
+        taking it to be the version bump where `origin/main` cannot be read.
+        """
+        if successor := state.rollover.next_milestone:
+            try:
+                return MainNumbering.read(
+                    checkout = self.checkout,
+                    shell    = self.shell,
+                    tag      = state.version,
+                    target   = _target_version(successor)
+                ).owed
+            except (OSError, ValueError):
+                pass
+
+        return "version bump"
 
     def run(self) -> ReleaseResult:
         """
@@ -1238,22 +1275,37 @@ def _live_packed_records() -> Mapping[Tar, Packed]:
     return records(Catalog.shipped())
 
 
-def _rollover_writes(released: Milestone, successor: str) -> tuple[str, ...]:
+def _rollover_writes(
+    main      : MainNumbering,
+    released  : Milestone,
+    successor : str
+) -> tuple[str, ...]:
     """
     Names each write the rollover of the `released` milestone to `successor`
-    sends where no earlier run made it.
+    sends where no earlier run made it, leaving out what `main` already
+    holds.
     """
-    target = Milestone(description=None, number=0, title=successor).version
+    entry    = f"the releases.json entry for {released.version}"
+    held     = entry if main.bumped else f"pyproject.toml, uv.lock, and {entry}"
+    numbered = (
+        f'would file the issue "Bump the package to `{_target_version(successor)}` '
+        'so each merge refreshes the release draft", assigned to you',
+        f"would push `<issue>/version-bump` with {held}",
+        "would open the draft pull request that closes the issue"
+    )
     return (
         f"would open milestone {successor}",
         f"would move open issues and pull requests to milestone {successor}",
-        f'would file the issue "Bump the package to `{target}` so each merge '
-        'refreshes the release draft", assigned to you',
-        "would push `<issue>/version-bump` with pyproject.toml, uv.lock, and "
-        f"the releases.json entry for {released.version}",
-        "would open the draft pull request that closes the issue",
+        *(() if main.recorded else numbered),
         f"would close milestone {released.title} with its closing notes"
     )
+
+
+def _target_version(successor: str) -> str:
+    """
+    Reads the package version the milestone titled `successor` releases.
+    """
+    return Milestone(description=None, number=0, title=successor).version
 
 
 def _unattested(error: CalledProcessError, version: str) -> tuple[str, str, str]:
