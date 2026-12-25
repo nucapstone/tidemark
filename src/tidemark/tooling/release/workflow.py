@@ -433,12 +433,6 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                     stage = Stage.PUBLISH,
                     state = state
                 )
-            published_rel = report.published_release
-            published_at  = self._published_at(published_rel)
-            total_bytes   = release_bytes(
-                published_rel.assets if published_rel else (),
-                snapshot
-            )
             if self.options.dry_run:
                 state = state.advance(
                     Stage.ROLLOVER,
@@ -476,6 +470,17 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                     verified_attestation = True
                 )
                 state.write(state_path)
+            # GitHub can still list the draft, which carries the same assets
+            published_rel = report.published_release or min(
+                self.hub.releases_for(version),
+                default = None,
+                key     = lambda each: each.draft
+            )
+            published_at = self._published_at(published_rel)
+            total_bytes  = release_bytes(
+                published_rel.assets if published_rel else (),
+                snapshot
+            )
             sending = Approval.of(closing_desc.text, opening_desc.text)
             if state.approval is None or state.approval.notes != sending.notes:
                 conditions = (closing_desc.condition, opening_desc.condition)
@@ -936,12 +941,6 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 state     = state
             )
 
-        published_at = self._published_at(
-            next(
-                (each for each in self.hub.releases_for(version) if each.published),
-                None
-            )
-        )
         messages.append(f"published immutable release {version}: {published_url}")
         state = state.advance(
             Stage.PUBLISH,
@@ -950,6 +949,12 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             verified_attestation = True
         )
         state.write(state_path)
+        published_at = self._published_at(
+            next(
+                (each for each in self.hub.releases_for(version) if each.published),
+                None
+            )
+        )
 
         # ROLLOVER
         rollover = rollover_milestones(
