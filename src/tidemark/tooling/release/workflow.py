@@ -986,7 +986,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             successor
         )
         branch = f"{issue.number if issue else '<issue>'}/version-bump"
-        pushed = False
+        pushed = None
         if issue and self.shell.git(
             "ls-remote",
             "--heads",
@@ -995,10 +995,11 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             cwd = self.checkout
         ):
             self.shell.git("fetch", "--quiet", "origin", branch, cwd=self.checkout)
-            pushed = held(ref="FETCH_HEAD").recorded
+            pushed = held(ref="FETCH_HEAD")
 
+        bumped  = main.bumped or (pushed and pushed.bumped)
         entry   = f"the releases.json entry for {tag}"
-        content = entry if main.bumped else f"pyproject.toml, uv.lock, and {entry}"
+        content = entry if bumped else f"pyproject.toml, uv.lock, and {entry}"
         return (
             *(
                 ()
@@ -1008,7 +1009,11 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                     'merge refreshes the release draft", assigned to you',
                 )
             ),
-            *(() if pushed else (f"would push `{branch}` with {content}",)),
+            *(
+                ()
+                if pushed and pushed.recorded
+                else (f"would push `{branch}` with {content}",)
+            ),
             *(
                 ()
                 if issue and self.hub.find_open_pull_request(head=branch)

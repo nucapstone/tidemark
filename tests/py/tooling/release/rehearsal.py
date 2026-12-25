@@ -18,7 +18,7 @@ from subprocess import CalledProcessError
 
 from tidemark.sources.storage            import oci
 from tidemark.tooling.release.hub        import DefaultShell, GitHubHub
-from tidemark.tooling.release.milestones import RELEASES_JSON
+from tidemark.tooling.release.milestones import RELEASES_JSON, update_releases_manifest
 from tidemark.tooling.release.state      import ExitCode, Stage
 from tidemark.tooling.release.workflow   import (
     ReleaseOptions,
@@ -490,6 +490,60 @@ def test_a_dry_run_of_the_rehearsal_names_each_write_and_sends_none(
         and (call[1] != "api" or {"--method", "graphql"}.intersection(call))
     ] == []
     assert shell.git("for-each-ref", cwd=origin) == held
+
+
+@mark.parametrize(
+    ("recorded", "pushes"),
+    [
+        param(True, [], id="branch-holds-both"),
+        param(
+            False,
+            [f"would push `{BRANCH}` with the releases.json entry for 2.0.0"],
+            id = "branch-lacks-the-release"
+        )
+    ]
+)
+def test_a_dry_run_lists_only_the_push_a_bumped_branch_on_origin_lacks(
+    published : Path,
+    pushes    : list[str],
+    recorded  : bool,
+    tmp_path  : Path
+):
+    """
+    Asserts `--dry-run` fetches a bump branch `origin` holds at `2.1.0`,
+    listing no push where the branch records the release and only the
+    `releases.json` entry where it does not.
+    """
+    shell, worktree = DefaultShell(), tmp_path / "held"
+    shell.git(
+        "worktree",
+        "add",
+        "--quiet",
+        "-b",
+        BRANCH,
+        str(worktree),
+        cwd = published
+    )
+    shell.run(
+        ["uv", "version", "2.1.0", "--no-locked", "--no-sync"],
+        check = True,
+        cwd   = worktree
+    )
+    if recorded:
+        update_releases_manifest(
+            checkout    = worktree,
+            published   = "2026-12-25T00:00:00Z",
+            tag         = "2.0.0",
+            total_bytes = 1
+        )
+    shell.git("commit", "--all", "--quiet", "--message", "by hand", cwd=worktree)
+    shell.git("push", "--quiet", "origin", BRANCH, cwd=worktree)
+
+    result = release(published, tmp_path, dry_run=True)()
+
+    assert [
+        line for line in result.messages if line.startswith("would push `")
+    ] == pushes
 
 
 def test_a_machine_with_no_git_is_told_to_install_it(
