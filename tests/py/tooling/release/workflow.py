@@ -1802,22 +1802,25 @@ def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: P
 
 
 @mark.parametrize(
-    ("catches_up", "recorded"),
+    ("drafts", "recorded"),
     [
-        param(True, "2026-12-21T08:30:15Z", id="listed-after-attestation"),
-        param(False, "2026-12-20T12:00:00Z", id="still-a-draft")
+        param((False,), "2026-12-21T08:30:15Z", id="listed-after-attestation"),
+        param((True, False), "2026-12-21T08:30:15Z", id="listed-behind-a-draft"),
+        param((True,), "2026-12-20T12:00:00Z", id="still-a-draft"),
+        param((), "2026-12-20T12:00:00Z", id="unlisted")
     ]
 )
-def test_a_rerun_counts_every_asset_while_github_lists_the_draft(
-    catches_up  : bool,
+def test_a_rerun_counts_every_asset_while_github_lags(
+    drafts      : tuple[bool, ...],
     monkeypatch : MonkeyPatch,
     recorded    : str,
     tmp_path    : Path
 ):
     """
     Asserts a rerun past the publish records every asset's size while GitHub
-    lists the draft, and GitHub's publish instant where the release is
-    listed once the attestation verifies.
+    lists only the draft or nothing, and GitHub's publish instant where
+    the release is listed, alone or behind a draft, once the attestation
+    verifies.
     """
     release                = Rehearsal(tmp_path)
     release.hub.draft_text = {"published_at": "2026-12-21T08:30:15Z"}
@@ -1831,11 +1834,11 @@ def test_a_rerun_counts_every_asset_while_github_lists_the_draft(
 
     def lagging(tag: str) -> list[DraftRelease]:
 
-        if catches_up and release.hub.attest_calls > checked:
-            return listed(tag)
+        [current] = listed(tag)
+        pending   = current.model_copy(update={"draft": True, "published_at": None})
         return [
-            each.model_copy(update={"draft": True, "published_at": None})
-            for each in listed(tag)
+            pending if draft or release.hub.attest_calls == checked else current
+            for draft in drafts
         ]
 
     monkeypatch.setattr(release.hub, "releases_for", lagging)
@@ -1853,6 +1856,41 @@ def test_a_rerun_counts_every_asset_while_github_lists_the_draft(
             recorded
         )
     ]
+
+
+@mark.parametrize(
+    "head",
+    [
+        param(None, id="unsealed"),
+        param("d" * 40, id="sealed-for-another-commit")
+    ]
+)
+def test_a_rerun_with_no_assets_to_count_waits_for_github(
+    head        : str | None,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts a rerun past the publish rolls nothing over while GitHub lists
+    no release and no manifest is sealed for the published commit.
+    """
+    release               = Rehearsal(tmp_path)
+    release.hub.attest_ok = False
+    release.run(options=publishes)
+    release.hub.attest_ok = True
+    monkeypatch.setattr(release.hub, "releases_for", Mock(return_value=[]))
+
+    path   = release.stage / "manifest.json"
+    sealed = ReleaseManifest.read(path)
+    path.rename(tmp_path / "manifest.json")
+    if head:
+        path.write_text(sealed.model_copy(update={"head": head}).model_dump_json())
+
+    result = release.run(options=publishes)
+
+    assert result.exit_code is ExitCode.WAITING, result.messages
+    assert "Rerun once GitHub lists it" in result.messages[-1]
+    assert (release.hub.closed_milestones, release.hub.prs) == ([], [])
 
 
 @mark.parametrize(

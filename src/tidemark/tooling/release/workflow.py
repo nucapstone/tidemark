@@ -476,12 +476,25 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 default = None,
                 key     = lambda each: each.draft
             )
-            published_at = self._published_at(published_rel)
-            total_bytes  = release_bytes(
-                published_rel.assets if published_rel else (),
-                snapshot
+            sealed  = ReleaseManifest.read(stage_dir / "manifest.json")
+            counted = published_rel or (
+                sealed if sealed and sealed.head == state.head else None
             )
-            sending = Approval.of(closing_desc.text, opening_desc.text)
+            if counted is None:
+                return ReleaseResult(
+                    exit_code = ExitCode.WAITING,
+                    messages  = (
+                        *messages,
+                        f"{version} is published, but GitHub lists no release for it "
+                        f"and {stage_dir} holds no manifest sealed for {state.head}, "
+                        "so its size cannot be recorded. Rerun once GitHub lists it."
+                    ),
+                    stage = Stage.PUBLISH,
+                    state = state
+                )
+            published_at = self._published_at(published_rel)
+            total_bytes  = release_bytes(counted.assets, snapshot)
+            sending      = Approval.of(closing_desc.text, opening_desc.text)
             if state.approval is None or state.approval.notes != sending.notes:
                 conditions = (closing_desc.condition, opening_desc.condition)
                 messages.extend(cond.shown for cond in conditions)
