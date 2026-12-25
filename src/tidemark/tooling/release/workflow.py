@@ -32,7 +32,7 @@ from tidemark.tooling.release.hub        import (
     described
 )
 from tidemark.tooling.release.milestones import (
-    Description, MainNumbering, Tidings, next_milestone_title, release_bytes,
+    Description, MainNumbering, Tidings, bump_base, next_milestone_title, release_bytes,
     rollover_milestones
 )
 from tidemark.tooling.release.preflight  import (
@@ -986,20 +986,13 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             successor
         )
         branch = f"{issue.number if issue else '<issue>'}/version-bump"
-        pushed = None
-        if issue and self.shell.git(
-            "ls-remote",
-            "--heads",
-            "origin",
-            branch,
-            cwd = self.checkout
-        ):
-            self.shell.git("fetch", "--quiet", "origin", branch, cwd=self.checkout)
-            pushed = held(ref="FETCH_HEAD")
-
-        bumped  = main.bumped or (pushed and pushed.bumped)
+        base   = (
+            held(ref=bump_base(branch, self.checkout, self.shell))
+            if issue
+            else main
+        )
         entry   = f"the releases.json entry for {tag}"
-        content = entry if bumped else f"pyproject.toml, uv.lock, and {entry}"
+        content = entry if base.bumped else f"pyproject.toml, uv.lock, and {entry}"
         return (
             *(
                 ()
@@ -1011,7 +1004,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             ),
             *(
                 ()
-                if pushed and pushed.recorded
+                if base.recorded
                 else (f"would push `{branch}` with {content}",)
             ),
             *(

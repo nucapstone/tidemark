@@ -75,7 +75,9 @@ class BumpShell(StubShell):
             return self.remote_branch
         if arguments[0] == "show" and arguments[1].startswith("FETCH_HEAD:"):
             return self.branch_releases
-        if arguments[0] == "rev-list":
+        if arguments[0] == "merge-base":
+            return arguments[1]
+        if arguments[0] == "rev-list" or arguments == ("rev-parse", "FETCH_HEAD"):
             return self.ahead
         if arguments[:2] == ("status", "--porcelain"):
             return " M pyproject.toml\n" if self.dirty else ""
@@ -322,7 +324,7 @@ def test_a_closed_bump_issue_is_not_filed_again(tmp_path: Path):
     ("ahead", "base"),
     [
         param("", "origin/main", id="holds-none"),
-        param("d" * 40, "d" * 40, id="holds-commits-main-lacks")
+        param("d" * 40, "FETCH_HEAD", id="holds-commits-main-lacks")
     ]
 )
 def test_rollover_commits_the_bump_on_what_the_branch_holds(
@@ -472,6 +474,7 @@ def test_rollover_bump_pr_idempotency_across_remote_retry_states(tmp_path: Path)
     )
     pr_shell = BumpShell(
         checkout,
+        ahead           = "f" * 40,
         branch_releases = '[{"tag": "2.0.0"}]',
         branch_toml     = '[project]\nversion = "2.1.0"\n',
         remote_branch   = f"{'f' * 40}\trefs/heads/61/version-bump",
@@ -498,6 +501,7 @@ def test_rollover_bump_pr_idempotency_across_remote_retry_states(tmp_path: Path)
     pushed_hub   = RolloverHub()
     pushed_shell = BumpShell(
         checkout,
+        ahead           = "d" * 40,
         branch_releases = '[{"tag": "2.0.0"}]',
         branch_toml     = '[project]\nversion = "2.1.0"\n',
         remote_branch   = f"{'d' * 40}\trefs/heads/61/version-bump",

@@ -542,6 +542,7 @@ class BranchingShell(WorkflowShell):
     def __init__(self, checkout: Path, ledger: Ledger):
         super().__init__(checkout)
         self.bumped                 = ""
+        self.fetched                = ""
         self.ledger                 = ledger
         self.pushed: dict[str, str] = {}
 
@@ -549,8 +550,9 @@ class BranchingShell(WorkflowShell):
 
         match arguments:
             case ("ls-remote", "--heads", *_, branch):
-                commit = self.pushed.get(branch)
-                return f"{commit}\trefs/heads/{branch}" if commit else ""
+                self.fetched = self.pushed.get(branch, "")
+                return f"{self.fetched}\trefs/heads/{branch}" if self.fetched else ""
+            case ("rev-list", _) | ("rev-parse", "FETCH_HEAD"): return self.fetched
             case ("checkout", *_): pass
             case ("commit", *_):
                 self.dirty = False

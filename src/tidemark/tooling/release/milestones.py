@@ -353,15 +353,18 @@ def _bump_pr_body(
     *,
     bumped      : bool,
     issue       : int,
+    moved       : bool,
     published   : str,
     tag         : str,
     target      : str,
     total_bytes : int
 ) -> str:
     """
-    Formats the body of the pull request that records the published release
-    `tag` in `releases.json` and, unless `main` is already `bumped`, moves
-    the package to `target`, closing the issue numbered `issue`.
+    Formats the body of the pull request that records the published
+    release `tag` in `releases.json` and closes the issue numbered `issue`.
+    Its summary announces the bump to `target` unless `main` is already
+    `bumped`, and its changes list the move to `target` where the branch
+    `moved` the package since it left `main`.
     """
     listing = (
         f"the published `{tag}` release in `releases.json`, which the site reads "
@@ -375,10 +378,10 @@ def _bump_pr_body(
         f"the tag. It also records {listing}"
     )
     moves = (
-        ""
-        if bumped
-        else f"- Moves `[project].version` in `pyproject.toml` to `{target}` "
+        f"- Moves `[project].version` in `pyproject.toml` to `{target}` "
         "through `uv version`, which writes the same version into `uv.lock`\n"
+        if moved
+        else ""
     )
     return (
         "### 🌊 Quick Summary\n\n"
@@ -482,21 +485,15 @@ def _push_bump(
     Returns:
         The commit at the head of `branch`.
     """
-    base       = "origin/main"
-    remote_ref = shell.git("ls-remote", "--heads", "origin", branch, cwd=checkout)
-    if remote_ref.strip():
-        shell.git("fetch", "--quiet", "origin", branch, cwd=checkout)
-        head = remote_ref.split()[0]
-        if MainNumbering.read(
-            checkout = checkout,
-            ref      = "FETCH_HEAD",
-            shell    = shell,
-            tag      = tag,
-            target   = target
-        ).recorded:
-            return head
-        if shell.git("rev-list", f"{base}..{head}", cwd=checkout):
-            base = head
+    base = bump_base(branch, checkout, shell)
+    if MainNumbering.read(
+        checkout = checkout,
+        ref      = base,
+        shell    = shell,
+        tag      = tag,
+        target   = target
+    ).recorded:
+        return shell.git("rev-parse", base, cwd=checkout)
 
     shell.git("checkout", "--detach", base, cwd=checkout)
     update_releases_manifest(
@@ -557,6 +554,22 @@ def _records_release(
         isinstance(entry, dict) and entry.get("tag") == tag
         for entry in loads(raw or "[]")
     )
+
+
+def bump_base(branch: str, checkout: Path, shell: ReleaseShell) -> str:
+    """
+    Fetches `branch` where `origin` holds it and picks the ref the bump
+    commits on.
+
+    Returns:
+        `FETCH_HEAD`, the head of `branch`, where it holds commits
+        `origin/main` lacks, and `origin/main` otherwise.
+    """
+    if shell.git("ls-remote", "--heads", "origin", branch, cwd=checkout):
+        shell.git("fetch", "--quiet", "origin", branch, cwd=checkout)
+        if shell.git("rev-list", "origin/main..FETCH_HEAD", cwd=checkout):
+            return "FETCH_HEAD"
+    return "origin/main"
 
 
 def next_milestone_title(released: Milestone, successor: Version | None) -> str:
@@ -741,8 +754,18 @@ def rollover_milestones(
                 pr_url = hub.create_pull_request(
                     base = "main",
                     body = _bump_pr_body(
-                        bumped      = bumped,
-                        issue       = number,
+                        bumped = bumped,
+                        issue  = number,
+                        moved  = target != _declared_version(
+                            checkout = checkout,
+                            ref      = shell.git(
+                                "merge-base",
+                                "origin/main",
+                                commit_sha,
+                                cwd = checkout
+                            ),
+                            shell = shell
+                        ),
                         published   = published_at,
                         tag         = released.version,
                         target      = target,

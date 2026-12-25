@@ -187,7 +187,7 @@ def published(
                 {"description": "", "number": 12, "title": "2.1"}
             ]
         ],
-        times = 4
+        times = 6
     )
     answered(
         fp,
@@ -211,7 +211,7 @@ def published(
                 )
             ]
         ],
-        times = 4
+        times = 6
     )
     answered(
         fp,
@@ -304,6 +304,27 @@ def published(
     )
 
     return checkout
+
+
+def push_by_hand(branch: str, checkout: Path, *, bumped: bool):
+    """
+    Commits the bump to `2.1.0`, or a note where not `bumped`, to `branch`
+    in `checkout`, and pushes it to `origin`. The message names `branch`, so
+    one change made to two branches in the same second is two commits.
+    """
+    shell = DefaultShell()
+    shell.git("switch", "--quiet", branch, cwd=checkout)
+    if bumped:
+        shell.run(
+            ["uv", "version", "2.1.0", "--no-locked", "--no-sync"],
+            check = True,
+            cwd   = checkout
+        )
+    else:
+        (checkout / "NOTES.md").write_text("by hand\n", encoding="utf-8")
+    shell.git("add", "--all", cwd=checkout)
+    shell.git("commit", "--quiet", "--message", f"by hand on {branch}", cwd=checkout)
+    shell.git("push", "--quiet", "origin", branch, cwd=checkout)
 
 
 @mark.parametrize(
@@ -411,46 +432,95 @@ def release(
     ).run
 
 
+@mark.parametrize(
+    ("linked", "by_hand", "listed", "commit", "moved"),
+    [
+        param(
+            False,
+            None,
+            "the releases.json entry for 2.0.0",
+            f"chore(build): record 2.0.0 in releases.json\n\n{RELEASES_JSON}",
+            False,
+            id = "no-branch-on-origin"
+        ),
+        param(
+            True,
+            None,
+            "the releases.json entry for 2.0.0",
+            f"chore(build): record 2.0.0 in releases.json\n\n{RELEASES_JSON}",
+            False,
+            id = "branch-level-with-the-old-main"
+        ),
+        param(
+            True,
+            False,
+            "pyproject.toml, uv.lock, and the releases.json entry for 2.0.0",
+            "chore(build): bump version to 2.1.0 after 2.0.0\n\n"
+            f"{RELEASES_JSON}\npyproject.toml\nuv.lock",
+            True,
+            id = "branch-one-commit-ahead"
+        ),
+        param(
+            True,
+            True,
+            "the releases.json entry for 2.0.0",
+            f"chore(build): record 2.0.0 in releases.json\n\n{RELEASES_JSON}",
+            True,
+            id = "branch-bumped-before-main"
+        )
+    ]
+)
 def test_a_bump_put_on_main_by_hand_still_records_the_release(
+    by_hand   : bool | None,
+    commit    : str,
     fp        : FakeProcess,
+    linked    : bool,
+    listed    : str,
+    moved     : bool,
     published : Path,
     tmp_path  : Path
 ):
     """
     Asserts a rerun finding `main` moved to `2.1.0` by hand, its
-    `releases.json` without `2.0.0`, records the release on the bump branch
-    in a commit and pull request that claim no second bump.
+    `releases.json` without `2.0.0`, records the release on the bump branch.
+    `--dry-run` lists the files that commit changes, and the pull request
+    names the move to `2.1.0` only where the branch makes it, never as a
+    second bump.
     """
     shell  = DefaultShell()
     origin = tmp_path / "origin.git"
-    hook   = origin / "hooks" / "pre-receive"
+    if linked:
+        shell.git("push", "--quiet", "origin", f"main:{BRANCH}", cwd=published)
+    if by_hand is not None:
+        push_by_hand(BRANCH, published, bumped=by_hand)
+    hook = origin / "hooks" / "pre-receive"
     hook.write_text("#!/bin/sh\nexit 1\n")
     hook.chmod(0o755)
     release(published, tmp_path)()
     hook.rename(hook.with_suffix(".junk"))
-    shell.git("switch", "--quiet", "main", cwd=published)
-    shell.run(
-        ["uv", "version", "2.1.0", "--no-locked", "--no-sync"],
-        check = True,
-        cwd   = published
-    )
-    shell.git("commit", "--quiet", "--all", "--message", "by hand", cwd=published)
-    shell.git("push", "--quiet", "origin", "main", cwd=published)
+    push_by_hand("main", published, bumped=True)
 
+    dry    = release(published, tmp_path, dry_run=True)()
     result = release(published, tmp_path)()
 
+    assert [line for line in dry.messages if line.startswith("would push `")] == [
+        f"would push `{BRANCH}` with {listed}"
+    ]
     assert (result.exit_code, result.stage) == (ExitCode.OK, Stage.DONE), (
         result.messages
     )
     assert_bumped(origin, published)
-    assert shell.git("diff", "--name-only", "main", BRANCH, cwd=origin) == str(
-        RELEASES_JSON
-    )
-    assert shell.git("log", "--format=%s", f"main..{BRANCH}", cwd=origin) == (
-        "chore(build): record 2.0.0 in releases.json"
+    assert commit == shell.git(
+        "show",
+        "--format=%s",
+        "--name-only",
+        BRANCH,
+        cwd = origin
     )
     [creation] = [call for call in fp.calls if list(call[:3]) == ["gh", "pr", "create"]]
-    assert "pyproject.toml" not in creation[creation.index("--body") + 1]
+    body       = creation[creation.index("--body") + 1]
+    assert "Bumps the package" not in body
+    assert ("pyproject.toml" in body) is moved
 
 
 @mark.parametrize(
