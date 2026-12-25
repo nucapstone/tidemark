@@ -816,7 +816,7 @@ tidemark release [OPTIONS]
 | `--opening` | A path | Optional | *File holding the successor milestone's opening description, replacing the drafted `opening.md` under `.cache/release/<version>/`* |
 | `--publish` | No value | Off | *Explicitly cross the irreversible `PUBLISH` checkpoint to lock the GitHub Immutable Release (`--yes` alone never publishes)* |
 | `--reason` | Text, any number of times | Optional | *Justification paired positionally with each `--waive <id>` (repeatable)* |
-| `--next` | Text | Optional | *Explicit successor milestone title (`major.minor` or `major.minor.patch`) instead of the next minor milestone* |
+| `--next` | Text | Optional | *Explicit successor milestone title (`major.minor` or `major.minor.patch`), asked for at a terminal with the next patch offered where omitted, and the next minor elsewhere* |
 | `--waive` | Text, any number of times | Optional | *Waive one carry-forward `journal.json` entry or open milestone item ID, paired with `--reason <text>` (repeatable)* |
 | `--yes` | No value | Off | *Accept non-publish prompts automatically without crossing `PUBLISH` (which always requires `--publish` or interactive confirmation)* |
 

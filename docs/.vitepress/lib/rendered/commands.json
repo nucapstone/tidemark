@@ -1690,7 +1690,7 @@
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
-                        "Explicit successor milestone title (`major.minor` or `major.minor.patch`) instead of the next minor milestone.",
+                        "Explicit successor milestone title (`major.minor` or `major.minor.patch`), asked for at a terminal with the next patch offered where omitted, and the next minor elsewhere.",
                     "left"       : "Optional",
                     "name"       : "--next",
                     "positional" : false,
