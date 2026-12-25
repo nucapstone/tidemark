@@ -475,12 +475,12 @@ def _push_bump(
     total_bytes : int
 ) -> str:
     """
-    Puts the bump on `origin`'s `branch`, keeping one already there that
-    declares `target` and records `tag`. Otherwise commits on a detached
-    head, on top of any commits `branch` holds that `main` lacks, so the
-    push is a fast-forward and no local branch is read or moved. Where that
-    head already declares `target`, the commit is titled for the record of
-    `tag` alone.
+    Puts the bump on `origin`'s `branch`, keeping one already there that is
+    ahead of `main`, declares `target`, and records `tag`. Otherwise commits
+    on a detached head, on top of any commits `branch` holds that `main`
+    lacks, so the push is a fast-forward and no local branch is read or
+    moved. Where that head already declares `target`, the commit is titled
+    for the record of `tag` alone.
 
     Returns:
         The commit at the head of `branch`.
