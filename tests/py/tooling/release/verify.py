@@ -7,13 +7,16 @@ evaluation in `prove_in_process`, manifest/staging verification, and
 
 from collections.abc      import Callable, Mapping, Sequence
 from common.release_stubs import StubShell, make_snapshot
+from common.workers       import killed, proved
 from contextlib           import nullcontext
 from datetime             import UTC, datetime
 from io                import StringIO
 from json              import loads
+from multiprocessing   import popen_fork
+from os                import WNOHANG, getpid
 from pathlib           import Path
 from polars            import DataFrame, col, concat, lit
-from pytest            import CaptureFixture, MonkeyPatch, mark, param
+from pytest            import CaptureFixture, MonkeyPatch, mark, param, raises
 from pytest_subprocess import FakeProcess
 from rich.console      import Console
 from shlex             import join
@@ -37,11 +40,12 @@ from tidemark.sources.swot              import schedule
 from tidemark.sources.swot.origins      import Origins
 from tidemark.sources.swot.samples      import Samples
 from tidemark.tooling.cli.replay        import replay
+from tidemark.tooling.release           import verify
 from tidemark.tooling.release.hub       import ReleaseShell
 from tidemark.tooling.release.state     import AssetEntry, ReleaseManifest
 from tidemark.tooling.release.verify    import (
-    CoveredTree, ProofRecord, StagedParts, prove, prove_in_process,
-    run_staged_replay, verify_staging_manifest
+    CoveredTree, ProofRecord, StagedParts, prove, prove_apart,
+    prove_in_process, run_staged_replay, verify_staging_manifest
 )
 from tidemark.tooling.repo              import observer
 from tidemark.tooling.repo.clones       import Clone
@@ -49,10 +53,9 @@ from tidemark.tooling.repo.replays      import Check, Checked, Replay, ReplaySco
 from tidemark.tooling.repo.verification import Verification
 
 pytestmark = mark.reads()
-
-NOW  = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
-HEAD = "a" * 40
-TREE = "b" * 40
+NOW        = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+HEAD       = "a" * 40
+TREE       = "b" * 40
 
 
 class ReplayShell(StubShell):
@@ -62,7 +65,8 @@ class ReplayShell(StubShell):
     """
 
     def __init__(self, *, returncode: int = 0, stdout: str = "ok\n"):
-        self.calls: list[tuple[str, ...]] = []
+        self.calls : list[tuple[str, ...]] = []
+        self.pids  : set[int]              = set()
         self.returncode = returncode
         self.stdout     = stdout
 
@@ -75,6 +79,7 @@ class ReplayShell(StubShell):
         env   : Mapping[str, str] | None = None
     ) -> CompletedProcess[str]:
         self.calls.append(tuple(argv))
+        self.pids.add(getpid())
         return CompletedProcess(list(argv), self.returncode, self.stdout, "")
 
 
@@ -226,6 +231,66 @@ def test_covered_tree_and_proof_record_cache_reuse(tmp_path: Path):
     assert StagedParts.read(tmp_path / "missing.json") == StagedParts()
 
 
+def test_prove_apart_refuses_tables_changed_while_its_commands_run(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts a table published between the proof and its last command ends
+    the proof.
+    """
+
+    class PublishingShell(ReplayShell):
+
+        def run(self, argv: Sequence[str], **options: Any) -> CompletedProcess[str]:
+            """
+            Publishes a table ahead of answering.
+            """
+            with atomic.publication() as stage:
+                stage(tmp_path / "table.parquet").write_bytes(b"changed")
+            return super().run(argv, **options)
+
+    monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
+    monkeypatch.setattr(verify, "prove_in_process", proved)
+
+    with raises(RuntimeError, match="Tables changed"):
+        prove_apart(tmp_path, shell=PublishingShell())
+
+
+@mark.parametrize(
+    "late", [param(False, id="as-timed"), param(True, id="reaped-late")]
+)
+def test_prove_apart_reports_the_signal_that_ended_its_worker(
+    late        : bool,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts a worker ending without a result raises with its exit code,
+    one not yet reaped as the pool writes its error included, and that no
+    command runs after it.
+    """
+    if late:
+        polled = popen_fork.Popen.poll
+
+        def unreaped(popen: popen_fork.Popen, flag: int = WNOHANG) -> int | None:
+            """
+            Reaps the child only on a blocking wait.
+            """
+            return popen.returncode if flag == WNOHANG else polled(popen, flag)
+
+        monkeypatch.setattr(popen_fork.Popen, "poll", unreaped)
+
+    monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
+    monkeypatch.setattr(verify, "prove_in_process", killed)
+    shell = ReplayShell()
+
+    with raises(RuntimeError, match="exit code -9"):
+        prove_apart(tmp_path, shell=shell)
+
+    assert shell.calls == []
+
+
 def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
@@ -233,8 +298,8 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
     """
     Asserts `prove_in_process` evaluates `ComparedTables.overridden` exactly
     once in a fresh empty Hamilton cache across `Comparison`, `Tides`,
-    `Accuracy`, and `Temperature`, computes `Findings` and `Schedule`, runs
-    catalog/render checks, and batches `Samples.restaged`.
+    `Accuracy`, and `Temperature`, computes `Findings` and `Schedule`, and
+    batches `Samples.restaged`.
     """
     from tidemark.analysis.matchup     import comparison, findings
     from tidemark.analysis.network     import fitted as net_fitted
@@ -330,10 +395,8 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
 
     shell = ReplayShell()
     checks, restaged_failed, drawn = prove_in_process(
-        tmp_path,
         checked_keys  = [part.model_dump_json(), "bad-json"],
-        cores_factory = lambda: nullcontext("cores"),
-        shell         = shell
+        cores_factory = lambda: nullcontext("cores")
     )
 
     assert overridden_calls == 1
@@ -361,8 +424,7 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
         classmethod(lambda cls: diff_recorded)
     )
     prove_in_process(
-        tmp_path,
-        cores_factory = lambda: nullcontext("cores")
+cores_factory = lambda: nullcontext("cores")
     )
     assert findings_computed_calls == 1
     assert schedule_computed_calls == 1
@@ -380,7 +442,7 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
         "overridden",
         staticmethod(lambda g, r, *, update=True: {"other": 1})
     )
-    prove_in_process(tmp_path, cores_factory=lambda: nullcontext("cores"))
+    prove_in_process(cores_factory=lambda: nullcontext("cores"))
     assert findings_computed_calls == 2
 
     none_measure = MagicMock(compare={}, measure={}, schedule={})
@@ -390,7 +452,7 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
         "shipped",
         classmethod(lambda cls: none_measure)
     )
-    prove_in_process(tmp_path, cores_factory=lambda: nullcontext("cores"))
+    prove_in_process(cores_factory=lambda: nullcontext("cores"))
     assert findings_computed_calls == 3
 
     # Origins.stopped reporting failures short-circuits compute and fails checks.
@@ -406,25 +468,68 @@ def test_prove_in_process_evaluates_overridden_once_and_runs_batched_restaged(
         classmethod(lambda cls: stopped_rec)
     )
     stopped_checks, _, _ = prove_in_process(
-        tmp_path,
-        cores_factory = lambda: nullcontext("cores")
+cores_factory = lambda: nullcontext("cores")
     )
     assert len(stopped_checks) == 3
     assert all(not c.passed for c in stopped_checks)
     assert any("compare input drifted" in line for line in stopped_checks[0].lines)
 
-    from pytest import raises
 
-    def publish(*args: object) -> dict:
+@mark.usefixtures("data")
+def test_prove_starts_no_command_from_the_process_that_ran_the_proof(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts `prove` runs its proof in a process other than the one every
+    command starts from.
+    """
+    checkout, layout, snapshot, manifest, staging = _build_staged_fixture(tmp_path)
+    monkeypatch.setattr(verify, "prove_in_process", proved)
+    shell = ReplayShell()
 
-        with atomic.publication() as stage:
-            stage(tmp_path / "table.parquet").write_bytes(b"changed")
-        return {}
+    result = prove(
+        checkout    = checkout,
+        layout      = layout,
+        licensing   = Licensing.shipped(),
+        manifest    = manifest,
+        now         = NOW,
+        proof_path  = tmp_path / "proof.json",
+        shell       = shell,
+        snapshot    = snapshot,
+        staged_path = tmp_path / "staged.json",
+        staging     = staging
+    )
 
-    monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
-    fake_samples.restaged.side_effect = publish
-    with raises(RuntimeError, match="Tables changed"):
-        prove_in_process(tmp_path, cores_factory=lambda: nullcontext("cores"))
+    assert result.passed
+    assert len(shell.calls) == 3
+    assert int(result.checks[0].lines[0]) not in shell.pids
+
+
+@mark.parametrize(
+    ("status", "ending"),
+    [
+        param(1, "returned non-zero exit status 1.", id="exit-status"),
+        param(-11, "died with <Signals.SIGSEGV: 11>.", id="signal")
+    ]
+)
+def test_a_failed_replay_opens_its_lines_on_the_exit_status_or_signal(
+    ending   : str,
+    status   : int,
+    tmp_path : Path
+):
+    """
+    Asserts a failed command's lines open on how it ended, above what it
+    printed.
+    """
+    check = run_staged_replay(
+        tmp_path,
+        ReplayShell(returncode=status, stdout="boom\n"),
+        tmp_path
+    )
+
+    assert check.lines[0].endswith(ending)
+    assert check.lines[1:] == ["boom"]
 
 
 @mark.parametrize(
@@ -474,8 +579,7 @@ def test_prove_in_process_judges_a_drifted_schedule_as_a_failed_table_check(
     monkeypatch.setattr(schedule, "Schedule", Scheduled)
 
     checks, _, _ = prove_in_process(
-        tmp_path,
-        cores_factory = lambda: nullcontext("cores")
+cores_factory = lambda: nullcontext("cores")
     )
 
     assert (checks[-1].lines, checks[-1].verification) == (drift, verification)
@@ -642,9 +746,7 @@ def test_one_rebuilt_measurement_reads_alike_in_a_replay_and_a_release_proof(
     monkeypatch.setattr(Samples, "over", classmethod(lambda cls: samples))
 
     checks, _, _ = prove_in_process(
-        tmp_path,
-        cores_factory = lambda: nullcontext("cores"),
-        shell         = ReplayShell()
+cores_factory = lambda: nullcontext("cores")
     )
     proved = next(
         check for check in checks

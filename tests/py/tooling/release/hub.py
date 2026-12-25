@@ -6,9 +6,11 @@ verification.
 """
 
 from base64            import b64decode
+from collections.abc   import Callable
+from graphql           import GraphQLSchema, parse, validate
 from json              import dumps, loads
 from pathlib           import Path
-from pytest            import MonkeyPatch, mark, raises
+from pytest            import CaptureFixture, MonkeyPatch, mark, param, raises
 from pytest_subprocess import FakeProcess
 from stat              import S_IMODE
 from subprocess        import CalledProcessError
@@ -16,7 +18,7 @@ from subprocess        import CalledProcessError
 from tidemark.tooling.release import hub as release_hub
 from tidemark.tooling.release.hub import (
     DefaultShell, DraftAsset, DraftRelease, GitHubHub, JobInfo, MilestoneItem,
-    WorkflowRunInfo, _graphql_move_mutation
+    WorkflowRunInfo, _graphql_move_mutation, described
 )
 
 
@@ -57,6 +59,7 @@ def test_oras_copy_uses_private_temporary_credentials(
         argv     : list[str],
         *,
         encoding : str,
+        stderr   : int,
         env      : dict[str, str] | None = None
     ) -> str:
 
@@ -267,7 +270,7 @@ def test_github_hub_api_methods_and_graphql_batching(
             "api",
             (
                 "repos/nucapstone/tidemark/pulls?state=open&"
-                "head=nucapstone:release/bump-2.1.0&base=main"
+                "head=nucapstone:731/version-bump&base=main"
             )
         ],
         stdout = dumps([{"html_url": "https://ex/pull/710"}])
@@ -278,7 +281,7 @@ def test_github_hub_api_methods_and_graphql_batching(
             "api",
             (
                 "repos/nucapstone/tidemark/pulls?state=open&"
-                "head=nucapstone:release/bump-2.2.0&base=main"
+                "head=nucapstone:740/version-bump&base=main"
             )
         ],
         stdout = dumps([])
@@ -286,7 +289,7 @@ def test_github_hub_api_methods_and_graphql_batching(
     fp.register(
         [
             "gh", "pr", "create", "--repo", "nucapstone/tidemark",
-            "--base", "main", "--head", "release/bump-2.1.0", "--title",
+            "--base", "main", "--head", "731/version-bump", "--title",
             "chore(build): bump", "--body", "body", "--assignee", "@me",
             "--draft", "--milestone", "2.1", "--label", "⛵ tooling"
         ],
@@ -366,15 +369,13 @@ def test_github_hub_api_methods_and_graphql_batching(
         )
         == tmp_path / "assets" / "talk-2.0.webm"
     )
-    assert (
-        hub.find_open_pull_request(head="release/bump-2.1.0") == "https://ex/pull/710"
-    )
-    assert hub.find_open_pull_request(head="release/bump-2.2.0") is None
+    assert hub.find_open_pull_request(head="731/version-bump") == "https://ex/pull/710"
+    assert hub.find_open_pull_request(head="740/version-bump") is None
     assert (
         hub.create_pull_request(
             base      = "main",
             body      = "body",
-            head      = "release/bump-2.1.0",
+            head      = "731/version-bump",
             labels    = ("⛵ tooling",),
             milestone = "2.1",
             title     = "chore(build): bump"
@@ -384,7 +385,7 @@ def test_github_hub_api_methods_and_graphql_batching(
     hub.upload_asset("2.0.0", path=tmp_path / "site.tar")
     hub.delete_asset("2.0.0", name="stale.bin")
     assert hub.publish_release("2.0.0", "headsha") == "https://ex/2.0.0"
-    assert hub.verify_release_attestation("2.0.0") is True
+    hub.verify_release_attestation("2.0.0")
     assert hub.create_milestone("2.1", description="next").number == 8
     assert hub.milestone_node_id(8) == "MI_8"
 
@@ -395,6 +396,130 @@ def test_github_hub_api_methods_and_graphql_batching(
 
     mutation = _graphql_move_mutation(items, "MI_8")
     assert "updateIssue" in mutation and "updatePullRequest" in mutation
+
+
+@mark.parametrize(
+    ("refusals", "said", "calls"),
+    [
+        param(2, "no attestations for tag 2.0.0", 3, id="served-on-the-third"),
+        param(10, "no attestations for tag 2.0.0", 10, id="never-served"),
+        param(2, "release not found", 3, id="release-not-yet-readable"),
+        param(1, "HTTP 401: Bad credentials", 1, id="another-failure")
+    ]
+)
+def test_release_attestation_is_retried_only_while_none_is_served(
+    calls       : int,
+    refusals    : int,
+    said        : str,
+    capsys      : CaptureFixture[str],
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts `gh release verify` runs again, up to ten times in all, only
+    while it finds no release or no attestation, saying once what it waits
+    for, and otherwise raises with what it printed.
+    """
+    command = ["gh", "release", "verify", "2.0.0", "--repo", "nucapstone/tidemark"]
+    waits: list[float] = []
+    monkeypatch.setattr(GitHubHub.patience, "sleep", waits.append)
+    for _ in range(refusals):
+        fp.register(command, returncode=1, stderr=said)
+    if refusals < calls:
+        fp.register(command)
+    verify = GitHubHub(repository="nucapstone/tidemark").verify_release_attestation
+
+    if refusals < calls:
+        verify("2.0.0")
+    else:
+        with raises(CalledProcessError) as refused:
+            verify("2.0.0")
+        assert refused.value.stderr == said
+
+    assert fp.call_count(command) == calls
+    assert len(waits) == calls - 1
+    assert capsys.readouterr().out == (
+        "Waiting up to about four minutes for GitHub to serve release 2.0.0 and "
+        "its attestation.\n"
+        if waits
+        else ""
+    )
+
+
+@mark.parametrize(
+    ("command", "start"),
+    [
+        param(
+            ["git", "fetch"],
+            lambda: DefaultShell().git("fetch"),
+            id = "git"
+        ),
+        param(
+            ["gh", "auth", "token"],
+            lambda: DefaultShell().oras_copy(
+                destination = "ghcr.io/nucapstone/data",
+                digest      = "sha256:0",
+                layout      = Path("oci")
+            ),
+            id = "token"
+        ),
+        param(
+            [
+                "gh", "release", "edit", "2.0.0", "--repo",
+                "nucapstone/tidemark", "--draft=false", "--target", "headsha"
+            ],
+            lambda: GitHubHub(repository="nucapstone/tidemark").publish_release(
+                "2.0.0",
+                "headsha"
+            ),
+            id = "gh"
+        )
+    ]
+)
+def test_a_failed_command_carries_what_it_printed(
+    command     : list[str],
+    start       : Callable[[], str],
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts a command the shell or hub runs keeps its standard error on the
+    error it raises.
+    """
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    fp.register(command, returncode=1, stderr="fatal: refused\n")
+
+    with raises(CalledProcessError) as refused:
+        start()
+
+    assert refused.value.stderr == "fatal: refused\n"
+
+
+@mark.parametrize(
+    ("error", "said"),
+    [
+        param(
+            CalledProcessError(1, "gh", output="out\n", stderr="err\n"),
+            "Command 'gh' returned non-zero exit status 1.\nout\nerr",
+            id = "exit-status"
+        ),
+        param(
+            CalledProcessError(-11, "gh", stderr=""),
+            "Command 'gh' died with <Signals.SIGSEGV: 11>.",
+            id = "signal"
+        ),
+        param(ValueError("unreadable"), "unreadable", id="no-command")
+    ]
+)
+def test_described_names_the_status_or_signal_above_both_streams(
+    error : Exception,
+    said  : str
+):
+    """
+    Asserts a failed command is described by how it ended and what it
+    printed, and any other error by its message.
+    """
+    assert described(error) == said
 
 
 def test_hub_models_properties():
@@ -467,3 +592,19 @@ def test_hub_models_properties():
     )
     assert issue.issue and issue.within(5) and not issue.within(6)
     assert not pr.issue and not pr.within(5)
+
+
+def test_the_milestone_move_matches_githubs_schema(github_schema: GraphQLSchema):
+    """
+    Asserts the batched mutation moving issues and pull requests sends only
+    the input fields GitHub's schema declares, with each one it requires.
+    """
+    mutation = _graphql_move_mutation(
+        [
+            MilestoneItem(node_id="I_1", number=1),
+            MilestoneItem(is_pr=True, node_id="PR_2", number=2)
+        ],
+        "MI_8"
+    )
+
+    assert validate(github_schema, parse(mutation)) == []

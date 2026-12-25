@@ -1,0 +1,28 @@
+type Mutation {
+  updateIssue(input: UpdateIssueInput!): UpdateIssuePayload
+  updatePullRequest(input: UpdatePullRequestInput!): UpdatePullRequestPayload
+}
+
+type Query {
+  id: ID!
+}
+
+input UpdateIssueInput {
+  clientMutationId: String
+  id: ID!
+  milestoneId: ID
+}
+
+type UpdateIssuePayload {
+  clientMutationId: String
+}
+
+input UpdatePullRequestInput {
+  clientMutationId: String
+  milestoneId: ID
+  pullRequestId: ID!
+}
+
+type UpdatePullRequestPayload {
+  clientMutationId: String
+}

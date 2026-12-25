@@ -1020,7 +1020,7 @@ def test_packing_and_verification_lock_data_before_the_repository(
 
     monkeypatch.setattr(Origins, "shipped", staticmethod(stop))
     with raises(RuntimeError, match="reached verification"):
-        prove_in_process(Store.repository())
+        prove_in_process()
     assert order == [True]
 
 

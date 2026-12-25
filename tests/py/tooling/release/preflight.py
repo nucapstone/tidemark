@@ -9,24 +9,32 @@ verification.
 
 from common.release_stubs import StubHub, StubShell, make_snapshot
 from datetime             import UTC, datetime
-from pathlib              import Path
+from os      import devnull
+from pathlib import Path
+from pytest  import MonkeyPatch, mark, param, raises
 
 from tidemark.site.citations.licenses  import Licensing
 from tidemark.sources.storage.releases import Milestone, Pack, Packed, Tar
 from tidemark.sources.storage.store    import Fingerprint
 from tidemark.tooling.release.hub       import (
-    DraftAsset, DraftRelease, JobInfo, MilestoneItem, WorkflowRunInfo
+    DefaultShell, DraftAsset, DraftRelease, JobInfo, MilestoneItem, WorkflowRunInfo
 )
 from tidemark.tooling.release.preflight import (
-    build_dispositions, classify_draft_assets,
-    is_media_asset, run_preflight, verify_pre_publish
+    UnnamedBump, build_dispositions, bump_issue, classify_draft_assets,
+    is_media_asset, run_preflight, tagged_commit, verify_pre_publish
 )
 from tidemark.tooling.release.state     import Journal, Waiver
 
 NOW  = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 HEAD = "a" * 40
 TREE = "b" * 40
-seen = DraftRelease(draft=True, html_url="https://ex", tag_name="2.0.0")
+bump = MilestoneItem(
+    milestone_number = 10,
+    number           = 61,
+    title            = "Bump the package to `2.1.0`"
+)
+seen       = DraftRelease(draft=True, html_url="https://ex", tag_name="2.0.0")
+pytestmark = mark.reads()
 
 
 class FakeHub(StubHub):
@@ -42,6 +50,7 @@ class FakeHub(StubHub):
         commit_runs : list[WorkflowRunInfo] | None    = None,
         jobs        : dict[int, list[JobInfo]] | None = None,
         milestones  : list[Milestone] | None          = None,
+        open_items  : list[MilestoneItem] | None      = None,
         releases    : list[DraftRelease] | None       = None
     ):
         self._artifacts = artifacts or {100: ["github-pages"]}
@@ -86,7 +95,8 @@ class FakeHub(StubHub):
         self._milestones = milestones if milestones is not None else [
             Milestone(description=None, number=10, title="2.0")
         ]
-        self._releases = releases if releases is not None else [
+        self._open_items = open_items if open_items is not None else [bump]
+        self._releases   = releases if releases is not None else [
             DraftRelease(
                 assets   = (DraftAsset(name="talk-2.0.webm", size=100),),
                 draft    = True,
@@ -94,6 +104,9 @@ class FakeHub(StubHub):
                 tag_name = "2.0.0"
             )
         ]
+
+    def open_items(self) -> list[MilestoneItem]:
+        return self._open_items
 
     def open_milestones(self) -> list[Milestone]:
         return self._milestones
@@ -124,10 +137,18 @@ class FakeShell(StubShell):
     Minimal injected shell answering `git` queries deterministically.
     """
 
-    def __init__(self, *, head: str = HEAD, main: str = HEAD, status: str = ""):
+    def __init__(
+        self,
+        *,
+        head   : str = HEAD,
+        main   : str = HEAD,
+        status : str = "",
+        tagged : str = ""
+    ):
         self.head   = head
         self.main   = main
         self.status = status
+        self.tagged = tagged
 
     def git(self, *arguments: str, cwd: Path | None = None) -> str:
 
@@ -137,6 +158,8 @@ class FakeShell(StubShell):
             return self.main
         if arguments[:2] == ("status", "--porcelain"):
             return self.status
+        if arguments[0] == "ls-remote" and self.tagged:
+            return f"{self.tagged}\t{arguments[2]}"
         return ""
 
 
@@ -233,6 +256,7 @@ def test_preflight_additional_branches_and_pre_publish_states(tmp_path: Path):
             open_items = (),
             shell      = FakeShell(),
             snapshot   = snap,
+            successor  = "2.1",
             tree       = TREE
         )
         by_code = {c.code: c for c in rep.conditions}
@@ -256,6 +280,7 @@ def test_preflight_additional_branches_and_pre_publish_states(tmp_path: Path):
             manifest_assets = {},
             milestone       = milestone,
             shell           = FakeShell(),
+            successor       = "2.1",
             tree            = TREE
         )
     )
@@ -269,6 +294,7 @@ def test_preflight_additional_branches_and_pre_publish_states(tmp_path: Path):
             manifest_assets = {},
             milestone       = milestone,
             shell           = FakeShell(),
+            successor       = "2.1",
             tree            = TREE
         )
     )
@@ -322,6 +348,7 @@ def test_preflight_blocks_version_drift_dirty_tree_unknown_assets_and_open_items
         open_items = items,
         shell      = FakeShell(status=" M file.py"),
         snapshot   = None,
+        successor  = "2.1",
         tree       = TREE
     )
     assert {
@@ -352,6 +379,113 @@ def test_preflight_blocks_version_drift_dirty_tree_unknown_assets_and_open_items
     assert (media, unknown) == ((), ())
 
 
+@mark.parametrize(
+    ("title", "version"),
+    [
+        param(
+            "Bump the package to `2.1.0` so each merge refreshes the release draft",
+            "2.1",
+            id = "as-filed"
+        ),
+        param("bump the package to 2.0.1.", "2.0.1", id="bare-and-ending-a-sentence")
+    ]
+)
+def test_the_bump_issue_is_found_by_its_title(title: str, version: str):
+    """
+    Asserts the open issue titled for the release of the next milestone is
+    the bump issue.
+    """
+    named = MilestoneItem(number=61, title=title)
+
+    assert bump_issue(
+        [MilestoneItem(number=60, title="Other"), named],
+        version
+    ) == named
+
+
+@mark.parametrize(
+    ("items", "held"),
+    [
+        param([], "none", id="nothing-open"),
+        param([MilestoneItem(number=1, title="Bump ruff to 2.1.0")], "none", id="tool"),
+        param(
+            [MilestoneItem(number=1, title="Bump the package to `2.1.01`")],
+            "none",
+            id = "longer-version"
+        ),
+        param(
+            [MilestoneItem(number=1, title="Bump the package to `12.1.0`")],
+            "none",
+            id = "other-major"
+        ),
+        param(
+            [MilestoneItem(is_pr=True, number=1, title="Bump the package to `2.1.0`")],
+            "none",
+            id = "pull-request"
+        ),
+        param(
+            [
+                MilestoneItem(number=number, title="Bump the package to `2.1.0`")
+                for number in (1, 2)
+            ],
+            "#1, #2",
+            id = "two-issues"
+        )
+    ]
+)
+def test_the_bump_issue_is_refused_unless_one_is_titled_for_it(
+    held  : str,
+    items : list[MilestoneItem]
+):
+    """
+    Asserts no other open item, and no two issues, stand for the bump issue,
+    and that the refusal gives the title one takes.
+    """
+    with raises(UnnamedBump) as refused:
+        bump_issue(items, "2.1")
+
+    assert str(refused.value).endswith(
+        f'"Bump the package to `2.1.0`", and {held} is open'
+    )
+
+
+@mark.parametrize(
+    ("open_items", "refused"),
+    [
+        param((bump,), [], id="bump-issue-in-the-released-milestone"),
+        param((), ["bump"], id="no-bump-issue")
+    ]
+)
+def test_preflight_takes_the_bump_issue_for_no_open_work(
+    open_items : tuple[MilestoneItem, ...],
+    refused    : list[str],
+    tmp_path   : Path
+):
+    """
+    Asserts the milestone check passes over the bump issue of the milestone
+    being released, and that preflight refuses where none is open.
+    """
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
+    layout, snap = make_snapshot(tmp_path)
+
+    report = run_preflight(
+        checkout   = tmp_path,
+        head       = HEAD,
+        hub        = FakeHub(),
+        journal    = Journal(),
+        layout     = layout,
+        milestone  = Milestone(description=None, number=10, title="2.0"),
+        open_items = open_items,
+        shell      = FakeShell(),
+        snapshot   = snap,
+        successor  = "2.1",
+        tree       = TREE
+    )
+
+    assert [condition.code for condition in report.refused] == refused
+    assert report.dispositions == ()
+
+
 def test_preflight_passes_when_pages_build_done_even_while_deploy_runs(tmp_path: Path):
     """
     Asserts preflight passes when `🌊 Pages` `build` job completed with
@@ -371,9 +505,10 @@ def test_preflight_passes_when_pages_build_done_even_while_deploy_runs(tmp_path:
         journal    = Journal(),
         layout     = layout,
         milestone  = Milestone(description=None, number=10, title="2.0"),
-        open_items = (),
+        open_items = (bump,),
         shell      = FakeShell(),
         snapshot   = snap,
+        successor  = "2.1",
         tree       = TREE
     )
     assert not report.blocked
@@ -433,6 +568,7 @@ def test_preflight_prefers_passing_ci_and_refuses_completed_non_passing_runs(
         packs_dir      = tmp_path / "empty-packs",
         shell          = FakeShell(),
         snapshot       = snap,
+        successor      = "2.1",
         tree           = TREE
     )
     by_code = {c.code: c for c in rep_ok.conditions}
@@ -481,6 +617,7 @@ def test_preflight_prefers_passing_ci_and_refuses_completed_non_passing_runs(
             open_items = (),
             shell      = FakeShell(),
             snapshot   = snap,
+            successor  = "2.1",
             tree       = TREE
         )
         conds = {c.code: c for c in rep.conditions}
@@ -514,6 +651,7 @@ def test_preflight_short_circuits_on_published_and_handles_waiting_and_failed_ru
         milestone  = milestone,
         open_items = (),
         shell      = FakeShell(),
+        successor  = "2.1",
         tree       = TREE
     )
     assert pub_report.published_release is not None and not pub_report.blocked
@@ -565,6 +703,7 @@ def test_preflight_short_circuits_on_published_and_handles_waiting_and_failed_ru
         packs_dir      = tmp_path / "empty-packs",
         shell          = FakeShell(head="0" * 40),
         snapshot       = snap,
+        successor      = "2.1",
         tree           = TREE
     )
     assert {c.code for c in wait_report.waiting} == {"ci", "draft-workflow", "pages"}
@@ -609,6 +748,7 @@ def test_verify_pre_publish_checks_version_milestone_draft_assets_and_head(
         manifest_assets = {"site.tar": digest},
         milestone       = milestone,
         shell           = FakeShell(),
+        successor       = "2.1",
         tree            = TREE
     ) == []
 
@@ -635,9 +775,99 @@ def test_verify_pre_publish_checks_version_milestone_draft_assets_and_head(
         manifest_assets = {"site.tar": digest},
         milestone       = milestone,
         shell           = FakeShell(main="9" * 40),
+        successor       = "2.1",
         tree            = TREE
     )
     assert len(errors) == 6
     assert any("drifted" in err for err in errors)
     assert any("🌊 CI has not passed" in err for err in errors)
     assert any("🌊 Draft has not passed" in err for err in errors)
+
+
+@mark.parametrize(
+    ("open_items", "tagged", "refusals"),
+    [
+        param([bump], "", [], id="bump-open-and-untagged"),
+        param([bump], HEAD, [], id="tag-on-the-checked-commit"),
+        param(
+            [],
+            "",
+            [
+                "the version bump takes one open issue titled "
+                '"Bump the package to `2.1.0`", and none is open'
+            ],
+            id = "bump-closed"
+        ),
+        param(
+            [bump],
+            "9" * 40,
+            [f"tag 2.0.0 is on {'9' * 40}, not {HEAD}"],
+            id = "tag-on-another-commit"
+        )
+    ]
+)
+def test_the_last_check_before_publishing_reads_the_bump_issue_and_the_tag(
+    open_items : list[MilestoneItem],
+    refusals   : list[str],
+    tagged     : str,
+    tmp_path   : Path
+):
+    """
+    Asserts `verify_pre_publish` refuses a release whose bump issue has
+    closed or whose tag names a commit other than the checked one.
+    """
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
+    assert verify_pre_publish(
+        checkout        = tmp_path,
+        draft           = seen,
+        head            = HEAD,
+        hub             = FakeHub(open_items=open_items),
+        manifest_assets = {},
+        milestone       = Milestone(description=None, number=10, title="2.0"),
+        shell           = FakeShell(tagged=tagged),
+        successor       = "2.1",
+        tree            = TREE
+    ) == [*refusals, "draft 2.0.0 holds unexpected assets: talk-2.0.webm"]
+
+
+@mark.parametrize(
+    ("tag", "there"),
+    [
+        param("2.0.0", True, id="lightweight"),
+        param("2.0.1", True, id="annotated"),
+        param("2.0.2", False, id="missing")
+    ]
+)
+def test_a_tag_is_read_as_the_commit_it_names_on_origin(
+    monkeypatch : MonkeyPatch,
+    tag         : str,
+    there       : bool,
+    tmp_path    : Path
+):
+    """
+    Asserts `tagged_commit` reads the commit under a lightweight or
+    annotated tag on `origin`, and nothing for a tag not there.
+    """
+    for variable, value in (
+        ("GIT_AUTHOR_EMAIL", "release@example.invalid"),
+        ("GIT_AUTHOR_NAME", "Release"),
+        ("GIT_COMMITTER_EMAIL", "release@example.invalid"),
+        ("GIT_COMMITTER_NAME", "Release"),
+        ("GIT_CONFIG_GLOBAL", devnull),
+        ("GIT_CONFIG_SYSTEM", devnull)
+    ):
+        monkeypatch.setenv(variable, value)
+    shell            = DefaultShell()
+    origin, checkout = tmp_path / "origin", tmp_path / "checkout"
+    for repository in (origin, checkout):
+        shell.git("init", "--quiet", str(repository))
+    for arguments in (
+        ("commit", "--quiet", "--allow-empty", "--message", "release"),
+        ("tag", "2.0.0"),
+        ("tag", "--annotate", "--message", "release", "2.0.1")
+    ):
+        shell.git(*arguments, cwd=origin)
+    shell.git("remote", "add", "origin", str(origin), cwd=checkout)
+
+    commit = shell.git("rev-parse", "HEAD", cwd=origin)
+    assert tagged_commit(checkout, shell, tag) == (commit if there else None)

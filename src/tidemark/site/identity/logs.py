@@ -7,9 +7,10 @@ library's warning prints where `Screen` prints every log line:
   at its own level, from the line that wrote it
 - `route`, which hands loguru each record Python writes to standard error
   when no handler takes it and each warning Python shows
-- `pool`, the pool of worker processes each command and step opens, whose
-  workers each start on one BLAS and one Polars thread and route theirs
-  into the logger of the process that opened it
+- `routed`, a pool of worker processes that route theirs into the logger of
+  the process that opened it, where that process routes its own
+- `pool`, the `routed` pool each command and step opens, whose workers each
+  start on one BLAS and one Polars thread
 """
 
 import logging
@@ -18,7 +19,8 @@ import warnings
 from concurrent.futures import ProcessPoolExecutor
 from inspect            import currentframe
 from loguru             import Logger, logger
-from os                 import environ
+from multiprocessing.context import BaseContext
+from os import environ
 
 
 class InterceptHandler(logging.Handler):
@@ -51,13 +53,10 @@ class InterceptHandler(logging.Handler):
 
 def pool() -> ProcessPoolExecutor:
     """
-    Opens a pool of worker processes, one for each processor core, each
-    started in Python's default context, spawn on macOS and forkserver on
-    Linux, the context loguru makes a queued sink's queue in. Where this
-    process routes the warnings Python shows, as every command's screen has
-    it do, each worker starts by running `route` over this process's logger,
-    whose queued sinks then take each line the worker logs, as loguru's
-    documentation sets out for a pool.
+    Opens a pool of worker processes through `routed`, one for each
+    processor core, each started in Python's default context, spawn on macOS
+    and forkserver on Linux, the context loguru makes a queued sink's queue
+    in.
 
     Each worker loads NumPy and Polars on its own, whose BLAS (OpenBLAS
     on Linux, Accelerate on macOS) and Rayon pool otherwise open a thread
@@ -78,10 +77,7 @@ def pool() -> ProcessPoolExecutor:
         )
     )
 
-    if warnings.showwarning is warned:
-        return ProcessPoolExecutor(initargs=(logger,), initializer=route)
-
-    return ProcessPoolExecutor()
+    return routed()
 
 
 def route(parent: Logger = logger):
@@ -90,13 +86,37 @@ def route(parent: Logger = logger):
     a record of a warning or worse that no handler of its logger takes, and
     logs each warning Python shows through loguru, naming its category, from
     the line that raised it. It first installs `parent` as the logger of
-    this process, which in a worker of `pool` is the logger of the process
+    this process, which in a worker of `routed` is the logger of the process
     that opened the pool, so each line any module of the worker logs reaches
     that process's sinks.
     """
     parent.reinstall()
     logging.lastResort   = InterceptHandler(logging.WARNING)
     warnings.showwarning = warned
+
+
+def routed(
+    *,
+    context : BaseContext | None = None,
+    workers : int | None         = None
+) -> ProcessPoolExecutor:
+    """
+    Opens a pool of `workers` processes, or one for each processor core,
+    started in `context` or else Python's default. Where this process
+    routes the warnings Python shows, as every command's screen has it
+    do, each worker starts by running `route` over this process's logger,
+    whose queued sinks then take each line the worker logs, as loguru's
+    documentation sets out for a pool.
+    """
+    if warnings.showwarning is warned:
+        return ProcessPoolExecutor(
+            workers,
+            context,
+            initargs    = (logger,),
+            initializer = route
+        )
+
+    return ProcessPoolExecutor(workers, context)
 
 
 def warned(message: Warning, *_: object):

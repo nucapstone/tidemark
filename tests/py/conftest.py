@@ -42,14 +42,12 @@ from pytest             import (
 from pytest_subprocess import FakeProcess
 from requests          import PreparedRequest, Response
 from requests.adapters import HTTPAdapter
-from syrupy.assertion  import SnapshotAssertion
-from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
-from tempfile      import mkdtemp
-from threading     import Barrier, BrokenBarrierError
-from time          import time_ns
-from time_machine  import TimeMachineFixture, escape_hatch
-from types         import SimpleNamespace
-from unittest.mock import MagicMock, Mock, patch
+from tempfile          import mkdtemp
+from threading         import Barrier, BrokenBarrierError
+from time              import time_ns
+from time_machine      import TimeMachineFixture, escape_hatch
+from types             import SimpleNamespace
+from unittest.mock     import MagicMock, Mock, patch
 
 from tidemark.analysis.geodesy.coast      import Coastline
 from tidemark.analysis.matchup.comparison import Comparison
@@ -87,18 +85,6 @@ from tidemark.sources.swot.schemas     import OpendapPass
 from tidemark.tooling.cli              import fetch
 
 pytest_plugins = ["common.isolation"]
-
-
-class PlainFile(SingleFileSnapshotExtension):
-    """
-    Writes each snapshot as a plain text file at
-    `fixtures/<module>/<test>.txt` beside the tests that read it, the
-    `fixtures` directory named by the `--snapshot-dirname` option in
-    `[tool.pytest]`.
-    """
-
-    _write_mode    = WriteMode.TEXT
-    file_extension = "txt"
 
 
 @fixture
@@ -738,14 +724,6 @@ def shore(data: Store) -> Coastline:
         The request the cut was written under.
     """
     return coasted()
-
-
-@fixture
-def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
-    """
-    Routes every snapshot through the plain-file extension.
-    """
-    return snapshot.use_extension(PlainFile)
 
 
 @fixture
