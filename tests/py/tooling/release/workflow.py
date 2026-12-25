@@ -1810,7 +1810,7 @@ def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: P
         param((), "2026-12-20T12:00:00Z", id="unlisted")
     ]
 )
-def test_a_rerun_counts_every_asset_while_github_lags(
+def test_a_rerun_counts_every_asset_while_github_lists_the_draft(
     drafts      : tuple[bool, ...],
     monkeypatch : MonkeyPatch,
     recorded    : str,
