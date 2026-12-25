@@ -424,11 +424,6 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
 
         # If release is already published, resume ROLLOVER
         if report.published_release is not None or state.published:
-            published_rel = report.published_release
-            total_bytes   = release_bytes(
-                published_rel.assets if published_rel else (),
-                snapshot
-            )
             if self.options.dry_run:
                 if refused := self._mistagged(state, state_path):
                     return ReleaseResult(
@@ -464,15 +459,15 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             state = state.advance(state.stage, now=self._now(), published=True)
             state.write(state_path)
             return self._finish(
-                closing      = closing_desc,
-                messages     = messages,
-                opening      = opening_desc,
-                published_at = self._published_at(published_rel),
-                released     = released,
-                state        = state,
-                state_path   = state_path,
-                successor    = successor,
-                total_bytes  = total_bytes
+                closing    = closing_desc,
+                listed     = report.published_release,
+                messages   = messages,
+                opening    = opening_desc,
+                released   = released,
+                snapshot   = snapshot,
+                state      = state,
+                state_path = state_path,
+                successor  = successor
             )
 
         unheld = verify_archive(
@@ -911,20 +906,15 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         messages.append(f"published immutable release {version}: {published_url}")
 
         return self._finish(
-            closing      = closing_desc,
-            messages     = messages,
-            opening      = opening_desc,
-            published_at = self._published_at(
-                next(
-                    (each for each in self.hub.releases_for(version) if each.published),
-                    None
-                )
-            ),
-            released    = released,
-            state       = state,
-            state_path  = state_path,
-            successor   = successor,
-            total_bytes = release_bytes(manifest.assets, snapshot)
+            closing    = closing_desc,
+            listed     = None,
+            messages   = messages,
+            opening    = opening_desc,
+            released   = released,
+            snapshot   = snapshot,
+            state      = state,
+            state_path = state_path,
+            successor  = successor
         )
 
     def _ask_notes(self, *, shown: Sequence[str], version: str) -> bool:
@@ -1018,20 +1008,22 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
     def _finish(
         self,
         *,
-        closing      : Description,
-        messages     : list[str],
-        opening      : Description,
-        published_at : str,
-        released     : Milestone,
-        state        : ReleaseState,
-        state_path   : Path,
-        successor    : str,
-        total_bytes  : int
+        closing    : Description,
+        listed     : DraftRelease | None,
+        messages   : list[str],
+        opening    : Description,
+        released   : Milestone,
+        snapshot   : SnapshotManifest,
+        state      : ReleaseState,
+        state_path : Path,
+        successor  : str
     ) -> ReleaseResult:
         """
         Carries a published release to `DONE`: reads its tag back, verifies
-        its attestation and the approval of its notes, then rolls its
-        milestone over.
+        its attestation, reads its publish time and size, holds its notes
+        to the approved ones, then rolls its milestone over. Where `listed`
+        is `None`, the release is read from GitHub once the attestation
+        verifies.
 
         Returns:
             The result at the stage where the run finished or stopped.
@@ -1080,7 +1072,25 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             )
             state.write(state_path)
 
-        sending = Approval.of(closing.text, opening.text)
+        # GitHub can still list the draft, which carries the same assets
+        listed = listed or min(
+            self.hub.releases_for(version),
+            default = None,
+            key     = lambda each: each.draft
+        )
+        sealed  = ReleaseManifest.read(state_path.with_name("manifest.json"))
+        counted = listed or (sealed if sealed and sealed.head == state.head else None)
+        if counted is None:
+            messages.append(
+                f"{version} is published, but GitHub lists no release for it and "
+                f"{state_path.parent} holds no manifest sealed for {state.head}, so "
+                "its size cannot be recorded. Rerun once GitHub lists it."
+            )
+            return _stopped(ExitCode.WAITING, Stage.PUBLISH)
+
+        published_at = self._published_at(listed)
+        total_bytes  = release_bytes(counted.assets, snapshot)
+        sending      = Approval.of(closing.text, opening.text)
         if state.approval is None or state.approval.notes != sending.notes:
             conditions = (closing.condition, opening.condition)
             messages.extend(cond.shown for cond in conditions)

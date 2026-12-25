@@ -1753,25 +1753,33 @@ def test_a_draft_edited_after_the_publish_stop_is_not_published(
     assert release.run(options=ReleaseOptions(publish=True)).exit_code is ExitCode.OK
 
 
-def test_a_state_holding_notes_approved_loads_unapproved(tmp_path: Path):
+def test_a_release_list_refused_after_publishing_still_reports_the_publish(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
     """
-    Asserts a state saved with `notes_approved` keeps its progress and reads
-    as not approved.
+    Asserts a run whose release list fails once the attestation verifies has
+    already reported the publish and saved the attestation as verified.
     """
     release = Rehearsal(tmp_path)
-    release.run(options=approved)
-    path  = release.stage / "state.json"
-    saved = loads(path.read_bytes())
-    del saved["approval"]
-    path.write_text(dumps({**saved, "notes_approved": True}))
+    listed  = release.hub.releases_for
 
-    held = ReleaseState.read(path)
+    def refused(tag: str) -> list[DraftRelease]:
 
-    assert held is not None
-    assert (held.approval, held.stage) == (None, Stage.PUBLISH)
-    stopped = release.run(options=ReleaseOptions(publish=True))
-    assert stopped.exit_code is ExitCode.CHECKPOINT
-    assert release.hub.publish_calls == 0
+        if release.hub.attest_calls:
+            raise CalledProcessError(1, ["gh"])
+        return listed(tag)
+
+    monkeypatch.setattr(release.hub, "releases_for", refused)
+
+    result = release.run(options=publishes)
+
+    assert result.exit_code is ExitCode.ERROR, result.messages
+    assert (
+        "published immutable release 2.0.0: "
+        "https://example.invalid/releases/tag/2.0.0"
+    ) in result.messages
+    assert ReleaseState.read(release.stage / "state.json").verified_attestation
 
 
 @draft_edits
@@ -1802,21 +1810,24 @@ def test_a_draft_edited_while_a_prompt_waits_is_not_published(
     assert release.hub.publish_calls == 0
 
 
-def test_an_asset_replaced_while_the_prompt_waits_is_not_published(tmp_path: Path):
+def test_a_state_holding_notes_approved_loads_unapproved(tmp_path: Path):
     """
-    Asserts the draft is checked again after the publish prompt is answered.
+    Asserts a state saved with `notes_approved` keeps its progress and reads
+    as not approved.
     """
     release = Rehearsal(tmp_path)
+    release.run(options=approved)
+    path  = release.stage / "state.json"
+    saved = loads(path.read_bytes())
+    del saved["approval"]
+    path.write_text(dumps({**saved, "notes_approved": True}))
 
-    def replaced(question: str, *, default: bool) -> bool:
-        release.hub.draft_assets["site.tar"] = DraftAsset(
-            digest = "sha256:" + "e"*64,
-            name   = "site.tar",
-            size   = 1
-        )
-        return True
+    held = ReleaseState.read(path)
 
-    assert release.run(options=approved, prompt=replaced).exit_code is ExitCode.BLOCKED
+    assert held is not None
+    assert (held.approval, held.stage) == (None, Stage.PUBLISH)
+    stopped = release.run(options=ReleaseOptions(publish=True))
+    assert stopped.exit_code is ExitCode.CHECKPOINT
     assert release.hub.publish_calls == 0
 
 
@@ -1845,6 +1856,24 @@ def test_a_closed_release_is_not_marked_done(
     release.run(options=ReleaseOptions(dry_run=dry_run))
 
     assert ReleaseState.read(path).stage is Stage.ROLLOVER
+
+
+def test_an_asset_replaced_while_the_prompt_waits_is_not_published(tmp_path: Path):
+    """
+    Asserts the draft is checked again after the publish prompt is answered.
+    """
+    release = Rehearsal(tmp_path)
+
+    def replaced(question: str, *, default: bool) -> bool:
+        release.hub.draft_assets["site.tar"] = DraftAsset(
+            digest = "sha256:" + "e"*64,
+            name   = "site.tar",
+            size   = 1
+        )
+        return True
+
+    assert release.run(options=approved, prompt=replaced).exit_code is ExitCode.BLOCKED
+    assert release.hub.publish_calls == 0
 
 
 def test_drift_before_publishing_says_how_to_start_over(tmp_path: Path):
@@ -1927,6 +1956,36 @@ def test_each_prompt_shows_the_lines_it_approves(tmp_path: Path):
         assert str(release.stage / "closing.md") in question
         assert "change its visibility to Public" in question
     assert "attached" in publish
+
+
+@mark.parametrize("published", [False, True], ids=["publishing", "resumed"])
+@mark.parametrize(
+    ("given", "recorded"),
+    [
+        param("2026-12-21T08:30:15Z", "2026-12-21T08:30:15Z", id="github"),
+        param(None, "2026-12-20T12:00:00Z", id="local-clock")
+    ]
+)
+def test_the_release_record_takes_the_instant_github_gives(
+    given     : str | None,
+    published : bool,
+    recorded  : str,
+    tmp_path  : Path
+):
+    """
+    Asserts a run publishing the release, like one resuming past it, records
+    the instant GitHub says it was published, and reads the local clock only
+    where GitHub gives none.
+    """
+    release                = Rehearsal(tmp_path)
+    release.hub.draft_text = {"published_at": given}
+    release.hub.published  = published
+
+    result = release.run(options=publishes)
+
+    assert result.exit_code is ExitCode.OK, result.messages
+    entries = loads((release.checkout / RELEASES_JSON).read_text(encoding="utf-8"))
+    assert [entry["published"] for entry in entries] == [recorded]
 
 
 def test_full_resumable_workflow_checkpoints_and_yes_never_publishes(tmp_path: Path):
@@ -2097,34 +2156,97 @@ def test_next_can_change_until_rollover(tmp_path: Path):
     assert [each.title for each in release.hub.milestones] == ["3.0"]
 
 
-@mark.parametrize("published", [False, True], ids=["publishing", "resumed"])
 @mark.parametrize(
-    ("given", "recorded"),
+    ("drafts", "recorded"),
     [
-        param("2026-12-21T08:30:15Z", "2026-12-21T08:30:15Z", id="github"),
-        param(None, "2026-12-20T12:00:00Z", id="local-clock")
+        param((False,), "2026-12-21T08:30:15Z", id="listed-after-attestation"),
+        param((True, False), "2026-12-21T08:30:15Z", id="listed-behind-a-draft"),
+        param((True,), "2026-12-20T12:00:00Z", id="still-a-draft"),
+        param((), "2026-12-20T12:00:00Z", id="unlisted")
     ]
 )
-def test_the_release_record_takes_the_instant_github_gives(
-    given     : str | None,
-    published : bool,
-    recorded  : str,
-    tmp_path  : Path
+def test_a_rerun_counts_every_asset_while_github_lists_the_draft(
+    drafts      : tuple[bool, ...],
+    monkeypatch : MonkeyPatch,
+    recorded    : str,
+    tmp_path    : Path
 ):
     """
-    Asserts a run publishing the release, like one resuming past it, records
-    the instant GitHub says it was published, and reads the local clock only
-    where GitHub gives none.
+    Asserts a rerun past the publish records every asset's size while GitHub
+    lists only the draft or nothing, and GitHub's publish instant where
+    the release is listed, alone or behind a draft, once the attestation
+    verifies.
     """
     release                = Rehearsal(tmp_path)
-    release.hub.draft_text = {"published_at": given}
-    release.hub.published  = published
+    release.hub.draft_text = {"published_at": "2026-12-21T08:30:15Z"}
+    release.hub.attest_ok  = False
+    lost = release.run(options=publishes)
+    assert lost.exit_code is ExitCode.ERROR, lost.messages
+
+    release.hub.attest_ok = True
+    checked               = release.hub.attest_calls
+    listed                = release.hub.releases_for
+
+    def lagging(tag: str) -> list[DraftRelease]:
+
+        return [
+            current.model_copy(update={"draft": True, "published_at": None})
+            if draft or release.hub.attest_calls == checked
+            else current
+            for current in listed(tag)
+            for draft in drafts
+        ]
+
+    monkeypatch.setattr(release.hub, "releases_for", lagging)
 
     result = release.run(options=publishes)
 
     assert result.exit_code is ExitCode.OK, result.messages
     entries = loads((release.checkout / RELEASES_JSON).read_text(encoding="utf-8"))
-    assert [entry["published"] for entry in entries] == [recorded]
+    assert [(entry["bytes"], entry["published"]) for entry in entries] == [
+        (
+            milestones.release_bytes(
+                tuple(release.hub.draft_assets.values()),
+                release.snapshot
+            ),
+            recorded
+        )
+    ]
+
+
+@mark.parametrize(
+    "head",
+    [
+        param(None, id="unsealed"),
+        param("d" * 40, id="sealed-for-another-commit")
+    ]
+)
+def test_a_rerun_with_no_assets_to_count_waits_for_github(
+    head        : str | None,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts a rerun past the publish rolls nothing over while GitHub lists
+    no release and no manifest is sealed for the published commit.
+    """
+    release               = Rehearsal(tmp_path)
+    release.hub.attest_ok = False
+    release.run(options=publishes)
+    release.hub.attest_ok = True
+    monkeypatch.setattr(release.hub, "releases_for", Mock(return_value=[]))
+
+    path   = release.stage / "manifest.json"
+    sealed = ReleaseManifest.read(path)
+    path.rename(tmp_path / "manifest.json")
+    if head:
+        path.write_text(sealed.model_copy(update={"head": head}).model_dump_json())
+
+    result = release.run(options=publishes)
+
+    assert result.exit_code is ExitCode.WAITING, result.messages
+    assert "Rerun once GitHub lists it" in result.messages[-1]
+    assert (release.hub.closed_milestones, release.hub.prs) == ([], [])
 
 
 @mark.parametrize(
@@ -2432,10 +2554,11 @@ def test_an_archived_release_the_registry_lacks_blocks_the_release(
 
 def test_workflow_interactive_prompts_drift_and_failure_branches(tmp_path: Path):
     """
-    Asserts the exit code and stage of interactive `REVIEW` and `PUBLISH`
-    prompts under `--defer-open` and `--drop-asset`, a dry run on a
-    published release, a waiting stage, a refused upload, a failed proof,
-    refused notes, and drift before `ATTACH` and `PUBLISH`.
+    Asserts the exit code of interactive `REVIEW` and `PUBLISH` prompts
+    under `--defer-open` and `--drop-asset`, a dry run on a published
+    release, and a waiting stage, and the exit code and stage of a refused
+    upload, a failed proof, refused notes, and drift before `ATTACH` and
+    `PUBLISH`.
     """
     checkout, layout, snapshot, packs_dir, records = _setup_env(tmp_path)
 
@@ -2503,7 +2626,7 @@ def test_workflow_interactive_prompts_drift_and_failure_branches(tmp_path: Path)
     ).run()
     assert stage_wait.exit_code is ExitCode.WAITING
 
-    # Attach error (unrecognized asset introduced after preflight) -> BLOCKED (10)
+    # Refused upload -> BLOCKED (10) at ATTACH
     class LateRogueHub(WorkflowHub):
 
         def upload_asset(self, tag: str, *, path: Path):
