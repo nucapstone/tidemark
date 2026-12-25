@@ -1279,6 +1279,83 @@ def test_a_dry_run_leaves_out_what_the_draft_and_registry_hold(tmp_path: Path):
     )
 
 
+def test_a_dry_run_lists_the_push_to_a_branch_that_lacks_the_bump(tmp_path: Path):
+    """
+    Asserts `--dry-run` names the push where the bump issue's branch holds
+    only commits made by hand.
+    """
+    release = Rehearsal(tmp_path)
+    release.shell.pushed["802/version-bump"] = "e" * 40
+    release.shell.bumped = '[project]\nversion = "2.0.0"\n'
+
+    result = release.run(options=ReleaseOptions(dry_run=True))
+
+    assert result.exit_code is ExitCode.WAITING, result.messages
+    assert (
+        "would push `802/version-bump` with pyproject.toml, uv.lock, and the "
+        "releases.json entry for 2.0.0"
+    ) in result.messages
+
+
+def test_a_dry_run_lists_the_upload_replacing_a_changed_asset(tmp_path: Path):
+    """
+    Asserts `--dry-run` names the upload replacing a `site.tar` on the draft
+    whose digest differs from the staged one.
+    """
+    release = Rehearsal(tmp_path)
+    release.hub.draft_assets["site.tar"] = DraftAsset(
+        digest = f"sha256:{'0' * 64}",
+        name   = "site.tar",
+        size   = 1,
+        state  = "uploaded"
+    )
+
+    messages = release.run(options=ReleaseOptions(dry_run=True)).messages
+
+    assert "would upload site.tar to the 2.0.0 draft" in messages
+
+
+def test_a_dry_run_names_each_write_and_sends_none(tmp_path: Path):
+    """
+    Asserts `--dry-run` before publishing names each write of the release
+    and its rollover, and sends none.
+    """
+    release = Rehearsal(tmp_path)
+
+    result = release.run(options=ReleaseOptions(approve_notes=True, dry_run=True))
+
+    assert result.exit_code is ExitCode.WAITING, result.messages
+    assert [
+        verb
+        for verb, _ in groupby(
+            message.split()[1]
+            for message in result.messages
+            if message.startswith("would ")
+        )
+    ] == ["push", "upload", "publish", "open", "move", "push", "open", "close"]
+    assert (release.hub.publish_calls, release.hub.draft_assets) == (0, {})
+    assert (release.hub.filed, release.hub.prs, release.shell.oras_calls) == (
+        [],
+        [],
+        []
+    )
+    assert [each.title for each in release.hub.milestones] == ["2.0"]
+
+
+def test_a_finished_release_owes_nothing_when_the_next_one_stops(tmp_path: Path):
+    """
+    Asserts a run stopped on `2.1` names nothing owed on `2.0.0`, whose
+    rollover finished.
+    """
+    release = Rehearsal(tmp_path)
+    assert release.run(options=publishes).stage is Stage.DONE
+
+    result = release.run()
+
+    assert result.exit_code is ExitCode.BLOCKED, result.messages
+    assert [line for line in result.messages if "still owed" in line] == []
+
+
 @mark.parametrize("published", [False, True], ids=["unpublished", "published"])
 @mark.parametrize(
     ("version", "entries", "pushed"),
@@ -1362,33 +1439,6 @@ def test_a_dry_run_lists_the_writes_the_next_run_sends(fatal: int, tmp_path: Pat
     ]
 
 
-def test_a_dry_run_names_each_write_and_sends_none(tmp_path: Path):
-    """
-    Asserts `--dry-run` before publishing names each write of the release
-    and its rollover, and sends none.
-    """
-    release = Rehearsal(tmp_path)
-
-    result = release.run(options=ReleaseOptions(approve_notes=True, dry_run=True))
-
-    assert result.exit_code is ExitCode.WAITING, result.messages
-    assert [
-        verb
-        for verb, _ in groupby(
-            message.split()[1]
-            for message in result.messages
-            if message.startswith("would ")
-        )
-    ] == ["push", "upload", "publish", "open", "move", "push", "open", "close"]
-    assert (release.hub.publish_calls, release.hub.draft_assets) == (0, {})
-    assert (release.hub.filed, release.hub.prs, release.shell.oras_calls) == (
-        [],
-        [],
-        []
-    )
-    assert [each.title for each in release.hub.milestones] == ["2.0"]
-
-
 def test_a_manifest_sealed_for_another_head_stops_before_the_push(tmp_path: Path):
     """
     Asserts a manifest left from another head blocks a run before anything
@@ -1407,6 +1457,32 @@ def test_a_manifest_sealed_for_another_head_stops_before_the_push(tmp_path: Path
     assert f"Move {release.stage} aside" in result.messages[-1]
     assert len(release.shell.oras_calls) == 1
     assert not prover.called
+
+
+def test_a_milestone_closed_by_hand_is_reported_for_its_notes(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts a rerun finishing a release whose milestone was closed by hand
+    after the bump says to check its closing notes.
+    """
+    release = Rehearsal(tmp_path)
+    with monkeypatch.context() as patched:
+        patched.setattr(
+            release.hub,
+            "close_milestone",
+            Mock(side_effect=CalledProcessError(1, "gh"))
+        )
+        assert release.run(options=publishes).exit_code is ExitCode.ERROR
+    release.hub.milestones = [
+        each for each in release.hub.milestones if each.number != 10
+    ]
+
+    result = release.run()
+
+    assert result.exit_code is ExitCode.OK
+    assert "check that it carries the approved closing notes" in result.messages[0]
 
 
 @mark.parametrize(
@@ -1533,32 +1609,6 @@ def test_a_draft_edited_after_the_review_stop_is_not_published(
     assert release.run(options=publishes).exit_code is ExitCode.OK
 
 
-def test_a_milestone_closed_by_hand_is_reported_for_its_notes(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
-    """
-    Asserts a rerun finishing a release whose milestone was closed by hand
-    after the bump says to check its closing notes.
-    """
-    release = Rehearsal(tmp_path)
-    with monkeypatch.context() as patched:
-        patched.setattr(
-            release.hub,
-            "close_milestone",
-            Mock(side_effect=CalledProcessError(1, "gh"))
-        )
-        assert release.run(options=publishes).exit_code is ExitCode.ERROR
-    release.hub.milestones = [
-        each for each in release.hub.milestones if each.number != 10
-    ]
-
-    result = release.run()
-
-    assert result.exit_code is ExitCode.OK
-    assert "check that it carries the approved closing notes" in result.messages[0]
-
-
 def test_a_missing_file_keeps_its_traceback(monkeypatch: MonkeyPatch, tmp_path: Path):
     """
     Asserts a `FileNotFoundError` naming no command reaches the caller.
@@ -1591,28 +1641,6 @@ def test_a_moved_tag_is_pushed_again_on_the_next_run(tmp_path: Path):
     assert len(release.shell.oras_calls) == 2
 
 
-@mark.parametrize("changed", ["closing.md", "opening.md", "dispositions"])
-def test_a_change_after_approval_is_asked_about_again(changed: str, tmp_path: Path):
-    """
-    Asserts neither edited notes nor a new disposition publish on an earlier
-    approval.
-    """
-    release = Rehearsal(tmp_path)
-    release.run(options=approved)
-    if changed == "dispositions":
-        release.hub.open_list.append(
-            MilestoneItem(milestone_number=10, node_id="I_702", number=702)
-        )
-    else:
-        (release.stage / changed).write_text("Something nobody approved.\n")
-
-    result = release.run(options=ReleaseOptions(defer_open=True, publish=True))
-
-    assert result.exit_code is ExitCode.CHECKPOINT
-    assert result.stage is Stage.REVIEW
-    assert release.hub.publish_calls == 0
-
-
 def test_a_new_site_archive_is_replayed_again(tmp_path: Path):
     """
     Asserts a recorded proof is reused for the same `site.tar` alone.
@@ -1637,6 +1665,47 @@ def test_a_new_site_archive_is_replayed_again(tmp_path: Path):
         site(payload)
         release.run(options=dry, replay_runner=replayed)
         assert len(replays) == expected
+
+
+@mark.parametrize("changed", ["closing.md", "opening.md", "dispositions"])
+def test_a_change_after_approval_is_asked_about_again(changed: str, tmp_path: Path):
+    """
+    Asserts neither edited notes nor a new disposition publish on an earlier
+    approval.
+    """
+    release = Rehearsal(tmp_path)
+    release.run(options=approved)
+    if changed == "dispositions":
+        release.hub.open_list.append(
+            MilestoneItem(milestone_number=10, node_id="I_702", number=702)
+        )
+    else:
+        (release.stage / changed).write_text("Something nobody approved.\n")
+
+    result = release.run(options=ReleaseOptions(defer_open=True, publish=True))
+
+    assert result.exit_code is ExitCode.CHECKPOINT
+    assert result.stage is Stage.REVIEW
+    assert release.hub.publish_calls == 0
+
+
+def test_a_private_release_reads_its_archive_with_credentials(
+    archive  : dict[str, str],
+    tmp_path : Path
+):
+    """
+    Asserts `--allow-private` reads archived pins with credentials.
+    """
+    archive["1.3.0"] = "sha256:" + "3"*64
+    puller           = Mock()
+    puller.manifest.side_effect = Unseeded("stop")
+
+    Rehearsal(tmp_path).run(
+        options = ReleaseOptions(allow_private=True),
+        puller  = puller
+    )
+
+    assert puller.manifest.call_args.kwargs["access"] is Access.AUTHENTICATED
 
 
 @mark.parametrize(
@@ -1728,25 +1797,6 @@ def test_the_successor_survives_a_run_lost_before_it_was_saved(
     assert "4.0" not in [each.title for each in release.hub.milestones]
 
 
-def test_a_private_release_reads_its_archive_with_credentials(
-    archive  : dict[str, str],
-    tmp_path : Path
-):
-    """
-    Asserts `--allow-private` reads archived pins with credentials.
-    """
-    archive["1.3.0"] = "sha256:" + "3"*64
-    puller           = Mock()
-    puller.manifest.side_effect = Unseeded("stop")
-
-    Rehearsal(tmp_path).run(
-        options = ReleaseOptions(allow_private=True),
-        puller  = puller
-    )
-
-    assert puller.manifest.call_args.kwargs["access"] is Access.AUTHENTICATED
-
-
 def test_a_proof_whose_process_dies_after_staging_blocks_at_prove(tmp_path: Path):
     """
     Asserts a proof run again for a changed site, whose process ends without
@@ -1783,6 +1833,19 @@ def test_a_published_release_closed_by_hand_is_not_dropped(tmp_path: Path):
     assert result.exit_code is ExitCode.BLOCKED
     assert "Reopen the milestone" in result.messages[0]
     assert not ReleaseState.directory("2.1.0", root=release.cache).exists()
+
+
+def test_a_published_release_rolls_over_after_main_moves(tmp_path: Path):
+    """
+    Asserts a release published before its state was saved is not reported
+    as drifted once `main` moves.
+    """
+    release = Rehearsal(tmp_path)
+    release.run(options=approved)
+    release.hub.published = True
+    release.shell.main    = "d" * 40
+
+    assert release.run().exit_code is ExitCode.OK
 
 
 @mark.parametrize(
@@ -1825,17 +1888,33 @@ def test_a_failed_command_is_reported_with_its_status_and_output(
     assert "Command 'gh' returned non-zero exit status 1.\nHTTP 500" in result.messages
 
 
-def test_a_published_release_rolls_over_after_main_moves(tmp_path: Path):
+def test_a_release_list_refused_after_publishing_still_reports_the_publish(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
     """
-    Asserts a release published before its state was saved is not reported
-    as drifted once `main` moves.
+    Asserts a run whose release list fails once the attestation verifies has
+    already reported the publish and saved the attestation as verified.
     """
     release = Rehearsal(tmp_path)
-    release.run(options=approved)
-    release.hub.published = True
-    release.shell.main    = "d" * 40
+    listed  = release.hub.releases_for
 
-    assert release.run().exit_code is ExitCode.OK
+    def refused(tag: str) -> list[DraftRelease]:
+
+        if release.hub.attest_calls:
+            raise CalledProcessError(1, ["gh"])
+        return listed(tag)
+
+    monkeypatch.setattr(release.hub, "releases_for", refused)
+
+    result = release.run(options=publishes)
+
+    assert result.exit_code is ExitCode.ERROR, result.messages
+    assert (
+        "published immutable release 2.0.0: "
+        "https://example.invalid/releases/tag/2.0.0"
+    ) in result.messages
+    assert ReleaseState.read(release.stage / "state.json").verified_attestation
 
 
 draft_edits = mark.parametrize(
@@ -1880,33 +1959,18 @@ def test_a_draft_edited_after_the_publish_stop_is_not_published(
     assert release.run(options=ReleaseOptions(publish=True)).exit_code is ExitCode.OK
 
 
-def test_a_release_list_refused_after_publishing_still_reports_the_publish(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
+def test_a_rerun_keeps_the_next_version_answered_before(tmp_path: Path):
     """
-    Asserts a run whose release list fails once the attestation verifies has
-    already reported the publish and saved the attestation as verified.
+    Asserts a rerun at a terminal keeps the next version the first run was
+    answered with, without asking again.
     """
     release = Rehearsal(tmp_path)
-    listed  = release.hub.releases_for
+    ask     = Mock(return_value="2.1")
 
-    def refused(tag: str) -> list[DraftRelease]:
+    release.run(ask_next=ask)
 
-        if release.hub.attest_calls:
-            raise CalledProcessError(1, ["gh"])
-        return listed(tag)
-
-    monkeypatch.setattr(release.hub, "releases_for", refused)
-
-    result = release.run(options=publishes)
-
-    assert result.exit_code is ExitCode.ERROR, result.messages
-    assert (
-        "published immutable release 2.0.0: "
-        "https://example.invalid/releases/tag/2.0.0"
-    ) in result.messages
-    assert ReleaseState.read(release.stage / "state.json").verified_attestation
+    assert release.run(ask_next=ask).state.rollover.next_milestone == "2.1"
+    ask.assert_called_once()
 
 
 @draft_edits

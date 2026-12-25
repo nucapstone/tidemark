@@ -98,6 +98,34 @@ def test_release_cli_forwards_options_and_returns_workflow_exit_code(
     assert release() == int(ExitCode.BLOCKED)
 
 
+@mark.parametrize("terminal", [False, True], ids=["elsewhere", "at-a-terminal"])
+def test_release_cli_asks_for_the_next_version_only_at_a_terminal(
+    monkeypatch : MonkeyPatch,
+    terminal    : bool,
+    tmp_path    : Path
+):
+    """
+    Asserts `tidemark release` asks for the next version only where stdin is
+    a terminal.
+    """
+    from tidemark.sources.storage.store import Store
+
+    asks: list[bool] = []
+    release_mod      = import_module("tidemark.tooling.cli.release")
+
+    def fake_run(self: ReleaseWorkflow) -> ReleaseResult:
+        asks.append(self.ask_next is not None)
+        return ReleaseResult(exit_code=ExitCode.OK, messages=(), stage=Stage.DONE)
+
+    monkeypatch.setattr(Store, "repository", staticmethod(lambda: tmp_path))
+    monkeypatch.setattr(ReleaseWorkflow, "run", fake_run)
+    monkeypatch.setattr(release_mod.stdin, "isatty", lambda: terminal)
+
+    release()
+
+    assert asks == [terminal]
+
+
 def test_release_cli_rejects_mismatched_waivers_blank_reason_and_bad_next():
     """
     Asserts invalid `--waive`/`--reason` pairs and invalid `--next` exit `2`
