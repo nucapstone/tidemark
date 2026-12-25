@@ -896,7 +896,8 @@ def run_preflight(
                 found = (
                     f"#{bump.number} takes the version bump after publishing"
                     if bump
-                    else "the version bump takes an issue filed after publishing"
+                    else "no open issue takes the version bump, so publishing files "
+                    f"one unless milestone {successor} holds it closed"
                 ),
                 remedy   = "",
                 standing = Standing.READY

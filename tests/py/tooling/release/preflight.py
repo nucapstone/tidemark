@@ -898,6 +898,51 @@ def test_preflight_refuses_a_next_version_already_taken(
     ] == [("next", f"--next 2.1 already has {held}")]
 
 
+@mark.parametrize(
+    ("open_items", "found"),
+    [
+        param([bump], "#61 takes the version bump after publishing", id="open"),
+        param(
+            [],
+            "no open issue takes the version bump, so publishing files one unless "
+            "milestone 2.1 holds it closed",
+            id = "none-open"
+        )
+    ]
+)
+def test_preflight_names_the_issue_the_version_bump_takes(
+    found      : str,
+    open_items : list[MilestoneItem],
+    tmp_path   : Path
+):
+    """
+    Asserts preflight names the open bump issue, and where none is open says
+    publishing files one unless the next milestone holds it closed.
+    """
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
+    layout, snap = make_snapshot(tmp_path)
+
+    report = run_preflight(
+        checkout   = tmp_path,
+        head       = HEAD,
+        hub        = FakeHub(open_items=open_items),
+        journal    = Journal(),
+        layout     = layout,
+        milestone  = Milestone(description=None, number=10, title="2.0"),
+        open_items = open_items,
+        shell      = FakeShell(),
+        snapshot   = snap,
+        successor  = "2.1",
+        tree       = TREE
+    )
+
+    assert [
+        condition.found
+        for condition in report.conditions
+        if condition.code == "bump"
+    ] == [found]
+
+
 @taken
 def test_the_last_check_before_publishing_refuses_a_taken_next_version(
     held     : str,
