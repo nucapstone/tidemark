@@ -13,6 +13,7 @@ from functools          import partial
 from packaging.version  import Version
 from pathlib            import Path
 from pydantic           import BaseModel, InstanceOf
+from shlex              import join
 from subprocess         import CalledProcessError
 from typing             import Any, Protocol, runtime_checkable
 
@@ -27,14 +28,16 @@ from tidemark.tooling.release.attach     import (
     wait_for_workflows
 )
 from tidemark.tooling.release.hub        import (
-    DefaultShell, DraftRelease, GitHubHub, ReleaseHub, ReleaseShell, described
+    DefaultShell, DraftRelease, GitHubHub, MilestoneItem, ReleaseHub, ReleaseShell,
+    described
 )
 from tidemark.tooling.release.milestones import (
     Description, MainNumbering, Tidings, next_milestone_title, release_bytes,
     rollover_milestones
 )
 from tidemark.tooling.release.preflight  import (
-    PreflightReport, UnnamedBump, run_preflight, tagged_commit, verify_pre_publish
+    PreflightReport, UnnamedBump, bump_issue, run_preflight, tagged_commit,
+    verify_pre_publish
 )
 from tidemark.tooling.release.state      import (
     Approval, ExitCode, Journal, ReleaseManifest, ReleaseState, RolloverState,
@@ -441,15 +444,12 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                     exit_code = ExitCode.WAITING,
                     messages  = (
                         *messages,
-                        *_rollover_writes(
-                            main = MainNumbering.read(
-                                checkout = self.checkout,
-                                shell    = self.shell,
-                                tag      = version,
-                                target   = _target_version(successor)
-                            ),
-                            released  = released,
-                            successor = successor
+                        *self._rollover_writes(
+                            open_items = open_items,
+                            opened     = opened,
+                            released   = released,
+                            rollover   = state.rollover,
+                            successor  = successor
                         ),
                         f"{version} dry-run: rollover pending"
                     ),
@@ -677,25 +677,31 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         if self.options.dry_run:
             messages.extend(
                 [
-                    "would push the data snapshot to GHCR",
+                    *(
+                        ()
+                        if state.pushed_snapshot
+                        else ("would push the data snapshot to GHCR",)
+                    ),
                     *(
                         f"would delete {name} from the {version} draft"
                         for name in state.dropped_assets
+                        if name in report.draft.by_name
                     ),
                     *(
                         f"would upload {asset.name} to the {version} draft"
                         for asset in manifest.assets
+                        if not (
+                            (carried := report.draft.by_name.get(asset.name))
+                            and carried.holds(asset.sha256)
+                        )
                     ),
                     f"would publish release {version} and its tag at {state.head}",
-                    *_rollover_writes(
-                        main = MainNumbering.read(
-                            checkout = self.checkout,
-                            shell    = self.shell,
-                            tag      = version,
-                            target   = _target_version(successor)
-                        ),
-                        released  = released,
-                        successor = successor
+                    *self._rollover_writes(
+                        open_items = open_items,
+                        opened     = opened,
+                        released   = released,
+                        rollover   = state.rollover,
+                        successor  = successor
                     )
                 ]
             )
@@ -884,8 +890,8 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             except CalledProcessError:
                 messages.append(
                     f"Whether {version} was published could not be read. If it "
-                    "was, its version bump is still owed, and `mise release` "
-                    "finishes it."
+                    "was, its version bump is still owed, and "
+                    f"`{self._resuming(ExitCode.ERROR)}` finishes it."
                 )
             else:
                 if any(not entry.draft for entry in releases):
@@ -946,6 +952,69 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 default = False
             )
         return False
+
+    def _bump_writes(
+        self,
+        *,
+        milestone  : int | None,
+        open_items : Sequence[MilestoneItem],
+        successor  : str,
+        tag        : str
+    ) -> tuple[str, ...]:
+        """
+        Names each write that numbers `main` for `successor` and records the
+        release `tag`, leaving out an issue open or closed in `milestone`, a
+        pushed branch, and an open pull request that already do so.
+        """
+        target = _target_version(successor)
+        held   = partial(
+            MainNumbering.read,
+            checkout = self.checkout,
+            shell    = self.shell,
+            tag      = tag,
+            target   = target
+        )
+        main = held()
+        if main.recorded:
+            return ()
+
+        issue = bump_issue(
+            [
+                *open_items,
+                *(self.hub.merged_milestone_items(milestone) if milestone else ())
+            ],
+            successor
+        )
+        branch = f"{issue.number if issue else '<issue>'}/version-bump"
+        pushed = False
+        if issue and self.shell.git(
+            "ls-remote",
+            "--heads",
+            "origin",
+            branch,
+            cwd = self.checkout
+        ):
+            self.shell.git("fetch", "--quiet", "origin", branch, cwd=self.checkout)
+            pushed = held(ref="FETCH_HEAD").recorded
+
+        entry   = f"the releases.json entry for {tag}"
+        content = entry if main.bumped else f"pyproject.toml, uv.lock, and {entry}"
+        return (
+            *(
+                ()
+                if issue
+                else (
+                    f'would file the issue "Bump the package to `{target}` so each '
+                    'merge refreshes the release draft", assigned to you',
+                )
+            ),
+            *(() if pushed else (f"would push `{branch}` with {content}",)),
+            *(
+                ()
+                if issue and self.hub.find_open_pull_request(head=branch)
+                else ("would open the draft pull request that closes the issue",)
+            )
+        )
 
     def _close_out(self, open_versions: set[str]) -> ReleaseResult | None:
         """
@@ -1184,13 +1253,10 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         if exit_code in (ExitCode.OK, ExitCode.WAITING):
             return ()
 
-        command = "mise release"
-        if exit_code == ExitCode.CHECKPOINT:
-            command = f"{command} --approve-notes"
         releases = ReleaseState.directory("any", root=self.cache_root).parent
         return tuple(
             f"{state.version} is published, and its {self._still_owed(state)} is "
-            f"still owed. Run `{command}` to finish it."
+            f"still owed. Run `{self._resuming(exit_code)}` to finish it."
             for path in sorted(releases.glob("*/state.json"))
             if (state := ReleaseState.read(path))
             and state.published
@@ -1209,6 +1275,65 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             self._now()
                 .isoformat()
                 .replace("+00:00", "Z")
+        )
+
+    def _resuming(self, exit_code: ExitCode) -> str:
+        """
+        Words the command that finishes a published release after a run
+        ending in `exit_code`, naming the closing and opening files this run
+        was given.
+        """
+        words = ["mise", "release"]
+        for flag, notes in (
+            ("--closing", self.options.closing),
+            ("--opening", self.options.opening)
+        ):
+            if notes:
+                words += [flag, str(notes)]
+        if exit_code == ExitCode.CHECKPOINT:
+            words.append("--approve-notes")
+        return join(words)
+
+    def _rollover_writes(
+        self,
+        *,
+        open_items : Sequence[MilestoneItem],
+        opened     : Sequence[Milestone],
+        released   : Milestone,
+        rollover   : RolloverState,
+        successor  : str
+    ) -> tuple[str, ...]:
+        """
+        Names each write the rollover of the `released` milestone to
+        `successor` sends, leaving out what `rollover` records as made and
+        what GitHub and `origin` already hold.
+        """
+        number = rollover.next_milestone_number or next(
+            (each.number for each in opened if each.title == successor),
+            None
+        )
+        moving = any(
+            not item.within(number) and item.number not in rollover.moved_items
+            for item in open_items
+        )
+        return (
+            *(() if number else (f"would open milestone {successor}",)),
+            *(
+                (f"would move open issues and pull requests to milestone {successor}",)
+                if moving
+                else ()
+            ),
+            *(
+                ()
+                if rollover.bumped_version == _target_version(successor)
+                else self._bump_writes(
+                    milestone  = number,
+                    open_items = open_items,
+                    successor  = successor,
+                    tag        = released.version
+                )
+            ),
+            f"would close milestone {released.title} with its closing notes"
         )
 
     def _still_owed(self, state: ReleaseState) -> str:
@@ -1283,32 +1408,6 @@ def _live_packed_records() -> Mapping[Tar, Packed]:
     from tidemark.tooling.cli.pack       import records
 
     return records(Catalog.shipped())
-
-
-def _rollover_writes(
-    main      : MainNumbering,
-    released  : Milestone,
-    successor : str
-) -> tuple[str, ...]:
-    """
-    Names each write the rollover of the `released` milestone to `successor`
-    sends where no earlier run made it, leaving out what `main` already
-    holds.
-    """
-    entry    = f"the releases.json entry for {released.version}"
-    held     = entry if main.bumped else f"pyproject.toml, uv.lock, and {entry}"
-    numbered = (
-        f'would file the issue "Bump the package to `{_target_version(successor)}` '
-        'so each merge refreshes the release draft", assigned to you',
-        f"would push `<issue>/version-bump` with {held}",
-        "would open the draft pull request that closes the issue"
-    )
-    return (
-        f"would open milestone {successor}",
-        f"would move open issues and pull requests to milestone {successor}",
-        *(() if main.recorded else numbered),
-        f"would close milestone {released.title} with its closing notes"
-    )
 
 
 def _target_version(successor: str) -> str:

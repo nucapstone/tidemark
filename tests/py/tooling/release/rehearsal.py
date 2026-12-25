@@ -453,14 +453,23 @@ def test_a_bump_put_on_main_by_hand_still_records_the_release(
     assert "pyproject.toml" not in creation[creation.index("--body") + 1]
 
 
+@mark.parametrize(
+    ("numbered", "writes"),
+    [
+        param(True, ["move", "push", "open", "close"], id="bump-issue-open"),
+        param(False, ["move", "file", "push", "open", "close"], id="no-bump-issue")
+    ]
+)
 def test_a_dry_run_of_the_rehearsal_names_each_write_and_sends_none(
     fp        : FakeProcess,
     published : Path,
-    tmp_path  : Path
+    tmp_path  : Path,
+    writes    : list[str]
 ):
     """
-    Asserts `--dry-run` over a published release names each write of the
-    rollover, sends no `gh` write, and moves no ref on `origin`.
+    Asserts `--dry-run` over a published release, its next milestone open,
+    names each write of the rollover, filing the bump issue only where none
+    is open, sends no `gh` write, and moves no ref on `origin`.
     """
     shell  = DefaultShell()
     origin = tmp_path / "origin.git"
@@ -473,7 +482,7 @@ def test_a_dry_run_of_the_rehearsal_names_each_write_and_sends_none(
         message.split()[1]
         for message in result.messages
         if message.startswith("would ")
-    ] == ["open", "move", "file", "push", "open", "close"]
+    ] == writes
     assert [
         call
         for call in fp.calls

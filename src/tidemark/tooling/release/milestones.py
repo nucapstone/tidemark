@@ -222,7 +222,8 @@ class Description(
 
 class MainNumbering(BaseModel, extra="forbid", frozen=True):
     """
-    What `origin/main` holds of the numbering that follows a release.
+    What `origin/main`, or a branch bound for it, holds of the numbering
+    that follows a release.
     """
 
     bumped: bool
@@ -247,18 +248,26 @@ class MainNumbering(BaseModel, extra="forbid", frozen=True):
         return "milestone rollover" if self.recorded else "`releases.json` entry"
 
     @classmethod
-    def read(cls, checkout: Path, shell: ReleaseShell, tag: str, target: str) -> Self:
+    def read(
+        cls,
+        checkout : Path,
+        shell    : ReleaseShell,
+        tag      : str,
+        target   : str,
+        *,
+        ref      : str = "origin/main"
+    ) -> Self:
         """
-        Reads what the last fetched `origin/main` holds of the next version
-        `target` and of the release `tag`.
+        Reads what the last fetched `ref` holds of the next version `target`
+        and of the release `tag`.
         """
-        bumped = _declared_version(checkout, "origin/main", shell) == target
+        bumped = _declared_version(checkout, ref, shell) == target
         return cls(
             bumped   = bumped,
             recorded = bumped
             and _records_release(
                 checkout = checkout,
-                ref      = "origin/main",
+                ref      = ref,
                 shell    = shell,
                 tag      = tag
             )
@@ -478,15 +487,13 @@ def _push_bump(
     if remote_ref.strip():
         shell.git("fetch", "--quiet", "origin", branch, cwd=checkout)
         head = remote_ref.split()[0]
-        if (
-            _declared_version(checkout, "FETCH_HEAD", shell) == target
-            and _records_release(
-                checkout = checkout,
-                ref      = "FETCH_HEAD",
-                shell    = shell,
-                tag      = tag
-            )
-        ):
+        if MainNumbering.read(
+            checkout = checkout,
+            ref      = "FETCH_HEAD",
+            shell    = shell,
+            tag      = tag,
+            target   = target
+        ).recorded:
             return head
         if shell.git("rev-list", f"{base}..{head}", cwd=checkout):
             base = head

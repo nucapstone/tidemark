@@ -1242,6 +1242,126 @@ def test_a_draft_edited_after_a_lost_approved_run_is_not_published(
     assert release.run(options=again).exit_code is ExitCode.OK
 
 
+def test_a_dry_run_leaves_out_a_bump_issue_closed_in_the_next_milestone(tmp_path: Path):
+    """
+    Asserts `--dry-run` files no bump issue where one is closed in the next
+    milestone, and names the branch that issue numbers.
+    """
+    release = Rehearsal(tmp_path)
+    release.hub.milestones.append(Milestone(description=None, number=11, title="2.1"))
+    closed = next(item for item in release.hub.open_list if item.number == 802)
+    release.hub.open_list.remove(closed)
+    release.hub.merged_list.append(closed)
+
+    messages = release.run(options=ReleaseOptions(dry_run=True)).messages
+
+    assert not any(line.startswith("would file") for line in messages)
+    assert any(line.startswith("would push `802/version-bump`") for line in messages)
+
+
+def test_a_dry_run_leaves_out_what_the_draft_and_registry_hold(tmp_path: Path):
+    """
+    Asserts `--dry-run` after a run stopped to publish lists no push of the
+    data snapshot, no upload, and no removal of an asset already dropped.
+    """
+    release = Rehearsal(tmp_path)
+    release.hub.draft_assets["extra.txt"] = DraftAsset(name="extra.txt", size=1)
+    dropping = approved.model_copy(update={"drop_assets": ("extra.txt",)})
+
+    before = release.run(options=dropping.model_copy(update={"dry_run": True}))
+    assert "would delete extra.txt from the 2.0.0 draft" in before.messages
+    assert release.run(options=dropping).stage is Stage.PUBLISH
+    after = release.run(options=ReleaseOptions(dry_run=True))
+
+    assert after.exit_code is ExitCode.WAITING, after.messages
+    assert next(line for line in after.messages if line.startswith("would ")) == (
+        f"would publish release 2.0.0 and its tag at {HEAD}"
+    )
+
+
+@mark.parametrize("published", [False, True], ids=["unpublished", "published"])
+@mark.parametrize(
+    ("version", "entries", "pushed"),
+    [
+        param(
+            "2.0.0",
+            "[]",
+            "pyproject.toml, uv.lock, and the releases.json entry for 2.0.0",
+            id = "main-unbumped"
+        ),
+        param("2.1.0", "[]", "the releases.json entry for 2.0.0", id="main-bumped"),
+        param("2.1.0", '[{"tag": "2.0.0"}]', None, id="main-holds-both")
+    ]
+)
+def test_a_dry_run_lists_only_the_bump_writes_main_lacks(
+    entries     : str,
+    monkeypatch : MonkeyPatch,
+    published   : bool,
+    pushed      : str | None,
+    tmp_path    : Path,
+    version     : str
+):
+    """
+    Asserts `--dry-run` lists the push to the open bump issue's branch and
+    its pull request only where `main` lacks the bump or the record, and
+    lists the manifest and lockfile only where it lacks the bump.
+    """
+    release               = Rehearsal(tmp_path)
+    release.hub.published = published
+    pose_main(
+        entries     = entries,
+        monkeypatch = monkeypatch,
+        release     = release,
+        version     = version
+    )
+
+    result = release.run(options=ReleaseOptions(approve_notes=True, dry_run=True))
+
+    assert result.exit_code is ExitCode.WAITING, result.messages
+    assert [
+        line
+        for line in result.messages
+        if line.startswith(("would file", "would push `", "would open the draft"))
+    ] == (
+        [
+            f"would push `802/version-bump` with {pushed}",
+            "would open the draft pull request that closes the issue"
+        ]
+        if pushed
+        else []
+    )
+
+
+@mark.parametrize("fatal", range(9))
+def test_a_dry_run_lists_the_writes_the_next_run_sends(fatal: int, tmp_path: Path):
+    """
+    Asserts `--dry-run` after a run lost at any write from publishing on
+    lists the writes the next run sends, in order, and sends none.
+    """
+    release = Rehearsal(tmp_path, fatal=fatal)
+    listed  = {
+        "close"        : "would close milestone 2.0 with its closing notes",
+        "milestone"    : "would open milestone 2.1",
+        "move"         : "would move open issues and pull requests to milestone 2.1",
+        "pull request" : "would open the draft pull request that closes the issue",
+        "push"         : (
+            "would push `802/version-bump` with pyproject.toml, uv.lock, and the "
+            "releases.json entry for 2.0.0"
+        )
+    }
+    with raises(Killed):
+        release.run(options=publishes)
+    landed = len(release.ledger.writes)
+
+    dry = release.run(options=ReleaseOptions(dry_run=True))
+
+    assert len(release.ledger.writes) == landed
+    assert release.run(options=approved).exit_code is ExitCode.OK
+    assert [line for line in dry.messages if line.startswith("would ")] == [
+        listed[write] for write in release.ledger.writes[landed:] if write in listed
+    ]
+
+
 def test_a_dry_run_names_each_write_and_sends_none(tmp_path: Path):
     """
     Asserts `--dry-run` before publishing names each write of the release
@@ -1259,7 +1379,7 @@ def test_a_dry_run_names_each_write_and_sends_none(tmp_path: Path):
             for message in result.messages
             if message.startswith("would ")
         )
-    ] == ["push", "upload", "publish", "open", "move", "file", "push", "open", "close"]
+    ] == ["push", "upload", "publish", "open", "move", "push", "open", "close"]
     assert (release.hub.publish_calls, release.hub.draft_assets) == (0, {})
     assert (release.hub.filed, release.hub.prs, release.shell.oras_calls) == (
         [],
@@ -1287,61 +1407,6 @@ def test_a_manifest_sealed_for_another_head_stops_before_the_push(tmp_path: Path
     assert f"Move {release.stage} aside" in result.messages[-1]
     assert len(release.shell.oras_calls) == 1
     assert not prover.called
-
-
-@mark.parametrize("published", [False, True], ids=["unpublished", "published"])
-@mark.parametrize(
-    ("version", "entries", "pushed"),
-    [
-        param(
-            "2.0.0",
-            "[]",
-            "pyproject.toml, uv.lock, and the releases.json entry for 2.0.0",
-            id = "main-unbumped"
-        ),
-        param("2.1.0", "[]", "the releases.json entry for 2.0.0", id="main-bumped"),
-        param("2.1.0", '[{"tag": "2.0.0"}]', None, id="main-holds-both")
-    ]
-)
-def test_a_dry_run_lists_only_the_bump_writes_main_lacks(
-    entries     : str,
-    monkeypatch : MonkeyPatch,
-    published   : bool,
-    pushed      : str | None,
-    tmp_path    : Path,
-    version     : str
-):
-    """
-    Asserts `--dry-run` lists the bump issue, its push, and its pull request
-    only where `main` lacks the bump or the record, and lists the manifest
-    and lockfile only where it lacks the bump.
-    """
-    release               = Rehearsal(tmp_path)
-    release.hub.published = published
-    pose_main(
-        entries     = entries,
-        monkeypatch = monkeypatch,
-        release     = release,
-        version     = version
-    )
-
-    result = release.run(options=ReleaseOptions(approve_notes=True, dry_run=True))
-
-    assert result.exit_code is ExitCode.WAITING, result.messages
-    assert [
-        line
-        for line in result.messages
-        if line.startswith(("would file", "would push `", "would open the draft"))
-    ] == (
-        [
-            'would file the issue "Bump the package to `2.1.0` so each merge '
-            'refreshes the release draft", assigned to you',
-            f"would push `<issue>/version-bump` with {pushed}",
-            "would open the draft pull request that closes the issue"
-        ]
-        if pushed
-        else []
-    )
 
 
 @mark.parametrize(
@@ -1383,6 +1448,68 @@ def test_the_owed_line_names_what_main_lacks(
         f"2.0.0 is published, and its {owed} is still owed. Run `mise release` to "
         "finish it."
     )
+
+
+@mark.parametrize(
+    "given",
+    [(), ("closing",), ("opening",), ("closing", "opening")],
+    ids = ["neither", "closing", "opening", "both"]
+)
+@mark.parametrize("stopped", ["unattested", "unapproved", "unreadable"])
+def test_the_command_that_finishes_a_release_names_the_note_files_given(
+    given       : tuple[str, ...],
+    monkeypatch : MonkeyPatch,
+    stopped     : str,
+    tmp_path    : Path
+):
+    """
+    Asserts a run stopped after publishing, or unable to read whether it
+    published, names a command carrying the `--closing` and `--opening`
+    files it was given, and `--approve-notes` where its notes await
+    approval.
+    """
+    release = Rehearsal(tmp_path)
+    release.run()
+    notes = {name: tmp_path / f"own {name}.md" for name in given}
+    for name, path in notes.items():
+        path.write_text(
+            f"{(release.stage / f'{name}.md').read_text()}\nKept by hand.\n"
+        )
+    command = "mise release" + "".join(
+        f" --{name} '{path}'" for name, path in notes.items()
+    )
+    failed = Mock(side_effect=CalledProcessError(1, "gh"))
+
+    if stopped == "unattested":
+        release.hub.attest_ok = False
+    elif stopped == "unapproved":
+        release.hub.published = True
+        command               = f"{command} --approve-notes"
+    else:
+
+        def unread(tag: str, target_commit: str) -> str:
+            monkeypatch.setattr(release.hub, "releases_for", failed)
+            return failed()
+
+        monkeypatch.setattr(release.hub, "publish_release", unread)
+
+    result = release.run(
+        options = ReleaseOptions(
+            approve_notes = stopped != "unapproved",
+            publish       = True,
+            **notes
+        )
+    )
+
+    assert any(
+        line.endswith(
+            (
+                f"still owed. Run `{command}` to finish it.",
+                f"still owed, and `{command}` finishes it."
+            )
+        )
+        for line in result.messages
+    ), result.messages
 
 
 @mark.parametrize("again", [False, True], ids=["one-stop", "two-stops"])
