@@ -51,6 +51,18 @@ const BOXES: Readonly<Record<string, (part: Element) => readonly number[]>> = {
  * visibility no sheet sets.
  */
 const INITIAL = { opacity: '1', strokeWidth: '1px', visibility: 'visible' } as const
+/**
+ * Spies on the canvas methods `vitest-canvas-mock` replaces, so `restoreMocks`
+ * puts the originals back over its stand-ins along with every other spy.
+ */
+const spying = vi.hoisted(() => (): void => {
+  for (const method of ['getContext', 'toBlob', 'toDataURL'] as const) {
+    vi.spyOn(HTMLCanvasElement.prototype, method)
+  }
+})
+
+// `vitest-canvas-mock` replaces the methods as it loads too, so the first spies go on ahead of its import.
+vi.hoisted(spying)
 
 /**
  * A page like every component test's whose frames fire on its stopped clock,
@@ -111,9 +123,10 @@ export const broken = (svg: SVGSVGElement): string[] =>
 /**
  * Draws every canvas on the page through the 2D context `vitest-canvas-mock`
  * stands in with, which keeps every call drawn on it, since happy-dom draws
- * on none.
+ * on none, until the test ends.
  */
 export const canvases = (): void => {
+  spying()
   setupVitestCanvasMock(window)
 }
 
