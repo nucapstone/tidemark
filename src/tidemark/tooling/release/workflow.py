@@ -13,6 +13,7 @@ from functools          import partial
 from packaging.version  import Version
 from pathlib            import Path
 from pydantic           import BaseModel, InstanceOf
+from shlex              import join
 from subprocess         import CalledProcessError
 from typing             import Any, Protocol, runtime_checkable
 
@@ -27,13 +28,16 @@ from tidemark.tooling.release.attach     import (
     wait_for_workflows
 )
 from tidemark.tooling.release.hub        import (
-    DefaultShell, DraftRelease, GitHubHub, ReleaseHub, ReleaseShell, described
+    DefaultShell, DraftRelease, GitHubHub, MilestoneItem, ReleaseHub, ReleaseShell,
+    described
 )
 from tidemark.tooling.release.milestones import (
-    Description, Tidings, next_milestone_title, release_bytes, rollover_milestones
+    Description, MainNumbering, Tidings, bump_base, next_milestone_title, release_bytes,
+    rollover_milestones
 )
 from tidemark.tooling.release.preflight  import (
-    PreflightReport, UnnamedBump, run_preflight, tagged_commit, verify_pre_publish
+    PreflightReport, UnnamedBump, bump_issue, run_preflight, tagged_commit,
+    verify_pre_publish
 )
 from tidemark.tooling.release.state      import (
     Approval, ExitCode, Journal, ReleaseManifest, ReleaseState, RolloverState,
@@ -179,6 +183,7 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
 
     checkout       : Path
     options        : ReleaseOptions
+    ask_next       : Callable[[str, str], str] | None = None
     cache_root     : Path | None            = None
     hub            : InstanceOf[ReleaseHub] = GitHubHub()
     journal_path   : Path | None            = None
@@ -257,6 +262,29 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 stage     = prior.stage,
                 state     = prior
             )
+
+        if (
+            self.options.successor     is None
+            and self.ask_next      is not None
+            and not (prior and prior.rollover.next_milestone)
+        ):
+            line  = released.line
+            patch = f"{line.major}.{line.minor}.{line.micro + 1}"
+            try:
+                successor = next_milestone_title(
+                    released,
+                    Version(
+                        patch
+                        if self.options.yes
+                        else self.ask_next(f"Version after {version}", patch)
+                    )
+                )
+            except ValueError as error:
+                return ReleaseResult(
+                    exit_code = ExitCode.USAGE,
+                    messages  = (str(error),),
+                    stage     = Stage.INIT
+                )
 
         # Pin head at INIT; fail with ExitCode.DRIFTED (12) if origin/main moved
         if (
@@ -356,15 +384,6 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 if drafted:
                     path.unlink()
 
-        def _persist_rollover(progress: RolloverState):
-            nonlocal state
-            state = state.advance(
-                Stage.ROLLOVER,
-                now      = self._now(),
-                rollover = progress
-            )
-            state.write(state_path)
-
         # PREFLIGHT
         layout    = self.layout or OciLayout()
         licensing = self.licensing or Licensing.shipped()
@@ -406,34 +425,16 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         )
         messages.extend(cond.shown for cond in report.conditions)
 
-        # If release is already published, verify attestation and resume ROLLOVER
+        # If release is already published, resume ROLLOVER
         if report.published_release is not None or state.published:
-            tagged = tagged_commit(self.checkout, self.shell, version)
-            if tagged != state.head:
-                found = f"on {tagged}" if tagged else "missing from origin"
-                return ReleaseResult(
-                    exit_code = ExitCode.BLOCKED,
-                    messages  = (
-                        *messages,
-                        f"{version} is published and its tag is {found}, while this "
-                        f"run is pinned to {state.head}. Nothing was rolled over. "
-                        f"Rerun from the checkout that published {version}, whose "
-                        f".cache/release/{version}/state.json pins the commit it "
-                        "published.",
-                        *(
-                            (
-                                "Where no checkout still holds that file, confirm "
-                                f"that {tagged} is the commit released, set `head` "
-                                f"in {state_path} to it, then rerun.",
-                            )
-                            if tagged and state_path.is_file()
-                            else ()
-                        )
-                    ),
-                    stage = Stage.PUBLISH,
-                    state = state
-                )
             if self.options.dry_run:
+                if refused := self._mistagged(state, state_path):
+                    return ReleaseResult(
+                        exit_code = ExitCode.BLOCKED,
+                        messages  = (*messages, *refused),
+                        stage     = Stage.PUBLISH,
+                        state     = state
+                    )
                 state = state.advance(
                     Stage.ROLLOVER,
                     now       = self._now(),
@@ -441,116 +442,32 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 )
                 return ReleaseResult(
                     exit_code = ExitCode.WAITING,
-                    messages  = (*messages, f"{version} dry-run: rollover pending"),
-                    stage     = Stage.ROLLOVER,
-                    state     = state
-                )
-            if not state.verified_attestation:
-                try:
-                    self.hub.verify_release_attestation(version)
-                except CalledProcessError as error:
-                    state = state.advance(
-                        Stage.PUBLISH,
-                        now       = self._now(),
-                        published = True,
-                        verified_attestation = False
-                    )
-                    state.write(state_path)
-                    messages.extend(_unattested(error, version))
-                    return ReleaseResult(
-                        exit_code = ExitCode.ERROR,
-                        messages  = tuple(messages),
-                        stage     = Stage.PUBLISH,
-                        state     = state
-                    )
-                state = state.advance(
-                    Stage.PUBLISH,
-                    now       = self._now(),
-                    published = True,
-                    verified_attestation = True
-                )
-                state.write(state_path)
-            # GitHub can still list the draft, which carries the same assets
-            published_rel = report.published_release or min(
-                self.hub.releases_for(version),
-                default = None,
-                key     = lambda each: each.draft
-            )
-            sealed  = ReleaseManifest.read(stage_dir / "manifest.json")
-            counted = published_rel or (
-                sealed if sealed and sealed.head == state.head else None
-            )
-            if counted is None:
-                return ReleaseResult(
-                    exit_code = ExitCode.WAITING,
                     messages  = (
                         *messages,
-                        f"{version} is published, but GitHub lists no release for it "
-                        f"and {stage_dir} holds no manifest sealed for {state.head}, "
-                        "so its size cannot be recorded. Rerun once GitHub lists it."
+                        *self._rollover_writes(
+                            open_items = open_items,
+                            opened     = opened,
+                            released   = released,
+                            rollover   = state.rollover,
+                            successor  = successor
+                        ),
+                        f"{version} dry-run: rollover pending"
                     ),
-                    stage = Stage.PUBLISH,
+                    stage = Stage.ROLLOVER,
                     state = state
                 )
-            published_at = self._published_at(published_rel)
-            total_bytes  = release_bytes(counted.assets, snapshot)
-            sending      = Approval.of(closing_desc.text, opening_desc.text)
-            if state.approval is None or state.approval.notes != sending.notes:
-                conditions = (closing_desc.condition, opening_desc.condition)
-                messages.extend(cond.shown for cond in conditions)
-                if any(cond.refused for cond in conditions):
-                    return ReleaseResult(
-                        exit_code = ExitCode.BLOCKED,
-                        messages  = tuple(messages),
-                        stage     = Stage.REVIEW,
-                        state     = state
-                    )
-                if not self._ask_notes(shown=messages, version=version) or (
-                    closing_desc.rewritten or opening_desc.rewritten
-                ):
-                    messages.append(
-                        f"REVIEW checkpoint: {version} is published and its notes "
-                        f"are not the approved ones. Review {closing_path} and "
-                        f"{opening_path}, then rerun with --approve-notes."
-                    )
-                    return ReleaseResult(
-                        exit_code = ExitCode.CHECKPOINT,
-                        messages  = tuple(messages),
-                        stage     = Stage.REVIEW,
-                        state     = state
-                    )
-                state = state.model_copy(update={"approval": sending})
-            state = state.advance(
-                Stage.ROLLOVER,
-                now       = self._now(),
-                published = True
-            )
+            state = state.advance(state.stage, now=self._now(), published=True)
             state.write(state_path)
-            rollover = rollover_milestones(
-                checkout     = self.checkout,
-                closing_text = closing_desc.text,
-                hub          = self.hub,
-                on_step      = _persist_rollover,
-                opening_text = opening_desc.text,
-                pages_run_id = state.site_run_id,
-                published_at = published_at,
-                released     = released,
-                rollover     = state.rollover,
-                shell        = self.shell,
-                successor    = successor,
-                total_bytes  = total_bytes
-            )
-            state = state.advance(
-                Stage.DONE,
-                now      = self._now(),
-                rollover = rollover
-            )
-            state.write(state_path)
-            return ReleaseResult(
-                exit_code = ExitCode.OK,
-                messages  = (*messages, f"{version} rollover complete"),
-                stage     = Stage.DONE,
-                state     = state
+            return self._finish(
+                closing    = closing_desc,
+                listed     = report.published_release,
+                messages   = messages,
+                opening    = opening_desc,
+                released   = released,
+                snapshot   = snapshot,
+                state      = state,
+                state_path = state_path,
+                successor  = successor
             )
 
         unheld = verify_archive(
@@ -758,6 +675,36 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
             state.write(state_path)
 
         if self.options.dry_run:
+            messages.extend(
+                [
+                    *(
+                        ()
+                        if state.pushed_snapshot
+                        else ("would push the data snapshot to GHCR",)
+                    ),
+                    *(
+                        f"would delete {name} from the {version} draft"
+                        for name in state.dropped_assets
+                        if name in report.draft.by_name
+                    ),
+                    *(
+                        f"would upload {asset.name} to the {version} draft"
+                        for asset in manifest.assets
+                        if not (
+                            (carried := report.draft.by_name.get(asset.name))
+                            and carried.holds(asset.sha256)
+                        )
+                    ),
+                    f"would publish release {version} and its tag at {state.head}",
+                    *self._rollover_writes(
+                        open_items = open_items,
+                        opened     = opened,
+                        released   = released,
+                        rollover   = state.rollover,
+                        successor  = successor
+                    )
+                ]
+            )
             messages.append(f"{version} dry-run passed; no changes sent.")
             return ReleaseResult(
                 exit_code = ExitCode.WAITING,
@@ -934,77 +881,46 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 state     = state
             )
 
-        published_url = self.hub.publish_release(version, state.head)
-        state         = state.advance(
+        try:
+            published_url = self.hub.publish_release(version, state.head)
+        except Exception:
+            # `gh` can exit nonzero after GitHub has published the draft
+            try:
+                releases = self.hub.releases_for(version)
+            except CalledProcessError:
+                messages.append(
+                    f"Whether {version} was published could not be read. If it "
+                    "was, its version bump is still owed, and "
+                    f"`{self._resuming(ExitCode.ERROR)}` finishes it."
+                )
+            else:
+                if any(not entry.draft for entry in releases):
+                    state.advance(
+                        Stage.PUBLISH,
+                        now       = self._now(),
+                        published = True,
+                        verified_attestation = False
+                    ).write(state_path)
+            raise
+        state = state.advance(
             Stage.PUBLISH,
             now       = self._now(),
             published = True,
             verified_attestation = False
         )
         state.write(state_path)
-
-        try:
-            self.hub.verify_release_attestation(version)
-        except CalledProcessError as error:
-            messages.extend(_unattested(error, version))
-            return ReleaseResult(
-                exit_code = ExitCode.ERROR,
-                messages  = tuple(messages),
-                stage     = Stage.PUBLISH,
-                state     = state
-            )
-
         messages.append(f"published immutable release {version}: {published_url}")
-        state = state.advance(
-            Stage.PUBLISH,
-            now       = self._now(),
-            published = True,
-            verified_attestation = True
-        )
-        state.write(state_path)
-        published_at = self._published_at(
-            next(
-                (each for each in self.hub.releases_for(version) if each.published),
-                None
-            )
-        )
 
-        # ROLLOVER
-        rollover = rollover_milestones(
-            checkout     = self.checkout,
-            closing_text = closing_desc.text,
-            hub          = self.hub,
-            on_step      = _persist_rollover,
-            opening_text = opening_desc.text,
-            pages_run_id = state.site_run_id,
-            published_at = published_at,
-            released     = released,
-            rollover     = state.rollover,
-            shell        = self.shell,
-            successor    = successor,
-            total_bytes  = release_bytes(manifest.assets, snapshot)
-        )
-        state = state.advance(
-            Stage.DONE,
-            now      = self._now(),
-            rollover = rollover
-        )
-        state.write(state_path)
-        bump_detail = (
-            f"PR {rollover.bumped_pr_url}"
-            if rollover.bumped_pr_url
-            else rollover.bumped_version
-        )
-        messages.append(
-            f"rolled over milestone {released.title} -> {successor} "
-            f"(bumped to {rollover.bumped_version}; {bump_detail})"
-        )
-
-        return ReleaseResult(
-            exit_code = ExitCode.OK,
-            messages  = tuple(messages),
-            stage     = Stage.DONE,
-            state     = state
+        return self._finish(
+            closing    = closing_desc,
+            listed     = None,
+            messages   = messages,
+            opening    = opening_desc,
+            released   = released,
+            snapshot   = snapshot,
+            state      = state,
+            state_path = state_path,
+            successor  = successor
         )
 
     def _ask_notes(self, *, shown: Sequence[str], version: str) -> bool:
@@ -1036,6 +952,67 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 default = False
             )
         return False
+
+    def _bump_writes(
+        self,
+        *,
+        milestone  : int | None,
+        open_items : Sequence[MilestoneItem],
+        successor  : str,
+        tag        : str
+    ) -> tuple[str, ...]:
+        """
+        Names each write that numbers `main` for `successor` and records the
+        release `tag`, leaving out an issue open or closed in `milestone`, a
+        pushed branch, and an open pull request that already do so.
+        """
+        target = _target_version(successor)
+        held   = partial(
+            MainNumbering.read,
+            checkout = self.checkout,
+            shell    = self.shell,
+            tag      = tag,
+            target   = target
+        )
+        main = held()
+        if main.recorded:
+            return ()
+
+        issue = bump_issue(
+            [
+                *open_items,
+                *(self.hub.merged_milestone_items(milestone) if milestone else ())
+            ],
+            successor
+        )
+        branch = f"{issue.number if issue else '<issue>'}/version-bump"
+        base   = (
+            held(ref=bump_base(branch, self.checkout, self.shell))
+            if issue
+            else main
+        )
+        entry   = f"the releases.json entry for {tag}"
+        content = entry if base.bumped else f"pyproject.toml, uv.lock, and {entry}"
+        return (
+            *(
+                ()
+                if issue
+                else (
+                    f'would file the issue "Bump the package to `{target}` so each '
+                    'merge refreshes the release draft", assigned to you',
+                )
+            ),
+            *(
+                ()
+                if base.recorded
+                else (f"would push `{branch}` with {content}",)
+            ),
+            *(
+                ()
+                if issue and self.hub.find_open_pull_request(head=branch)
+                else ("would open the draft pull request that closes the issue",)
+            )
+        )
 
     def _close_out(self, open_versions: set[str]) -> ReleaseResult | None:
         """
@@ -1095,8 +1072,194 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
         head = self.shell.git("rev-parse", "origin/main", cwd=self.checkout)
         return head, self.shell.git("rev-parse", f"{head}^{{tree}}", cwd=self.checkout)
 
+    def _finish(
+        self,
+        *,
+        closing    : Description,
+        listed     : DraftRelease | None,
+        messages   : list[str],
+        opening    : Description,
+        released   : Milestone,
+        snapshot   : SnapshotManifest,
+        state      : ReleaseState,
+        state_path : Path,
+        successor  : str
+    ) -> ReleaseResult:
+        """
+        Carries a published release to `DONE`: reads its tag back, verifies
+        its attestation, reads its publish time and size, holds its notes
+        to the approved ones, then rolls its milestone over. Where `listed`
+        is `None`, the release is read from GitHub once the attestation
+        verifies.
+
+        Returns:
+            The result at the stage where the run finished or stopped.
+        """
+        version = released.version
+
+        def _stopped(exit_code: ExitCode, stage: Stage) -> ReleaseResult:
+            return ReleaseResult(
+                exit_code = exit_code,
+                messages  = tuple(messages),
+                stage     = stage,
+                state     = state
+            )
+
+        def _persist_rollover(progress: RolloverState):
+            nonlocal state
+            state = state.advance(
+                Stage.ROLLOVER,
+                now      = self._now(),
+                rollover = progress
+            )
+            state.write(state_path)
+
+        if refused := self._mistagged(state, state_path):
+            messages.extend(refused)
+            return _stopped(ExitCode.BLOCKED, Stage.PUBLISH)
+
+        if not state.verified_attestation:
+            try:
+                self.hub.verify_release_attestation(version)
+            except CalledProcessError as error:
+                state = state.advance(
+                    Stage.PUBLISH,
+                    now       = self._now(),
+                    published = True,
+                    verified_attestation = False
+                )
+                state.write(state_path)
+                messages.extend(_unattested(error, version))
+                return _stopped(ExitCode.ERROR, Stage.PUBLISH)
+            state = state.advance(
+                Stage.PUBLISH,
+                now       = self._now(),
+                published = True,
+                verified_attestation = True
+            )
+            state.write(state_path)
+
+        # GitHub can still list the draft, which carries the same assets
+        listed = listed or min(
+            self.hub.releases_for(version),
+            default = None,
+            key     = lambda each: each.draft
+        )
+        sealed  = ReleaseManifest.read(state_path.with_name("manifest.json"))
+        counted = listed or (sealed if sealed and sealed.head == state.head else None)
+        if counted is None:
+            messages.append(
+                f"{version} is published, but GitHub lists no release for it and "
+                f"{state_path.parent} holds no manifest sealed for {state.head}, so "
+                "its size cannot be recorded. Rerun once GitHub lists it."
+            )
+            return _stopped(ExitCode.WAITING, Stage.PUBLISH)
+
+        published_at = self._published_at(listed)
+        total_bytes  = release_bytes(counted.assets, snapshot)
+        sending      = Approval.of(closing.text, opening.text)
+        if state.approval is None or state.approval.notes != sending.notes:
+            conditions = (closing.condition, opening.condition)
+            messages.extend(cond.shown for cond in conditions)
+            if any(cond.refused for cond in conditions):
+                return _stopped(ExitCode.BLOCKED, Stage.REVIEW)
+            if not self._ask_notes(shown=messages, version=version) or (
+                closing.rewritten or opening.rewritten
+            ):
+                messages.append(
+                    f"REVIEW checkpoint: {version} is published and its notes "
+                    f"are not the approved ones. Review {closing.path} and "
+                    f"{opening.path}, then rerun with --approve-notes."
+                )
+                return _stopped(ExitCode.CHECKPOINT, Stage.REVIEW)
+            state = state.model_copy(update={"approval": sending})
+
+        state = state.advance(Stage.ROLLOVER, now=self._now(), published=True)
+        state.write(state_path)
+        rollover = rollover_milestones(
+            checkout     = self.checkout,
+            closing_text = closing.text,
+            hub          = self.hub,
+            on_step      = _persist_rollover,
+            opening_text = opening.text,
+            pages_run_id = state.site_run_id,
+            published_at = published_at,
+            released     = released,
+            rollover     = state.rollover,
+            shell        = self.shell,
+            successor    = successor,
+            total_bytes  = total_bytes
+        )
+        state = state.advance(Stage.DONE, now=self._now(), rollover=rollover)
+        state.write(state_path)
+        bump_detail = (
+            f"PR {rollover.bumped_pr_url}"
+            if rollover.bumped_pr_url
+            else rollover.bumped_version
+        )
+        messages.extend(
+            (
+                f"rolled over milestone {released.title} -> {successor} "
+                f"(bumped to {rollover.bumped_version}; {bump_detail})",
+                f"{version} rollover complete"
+            )
+        )
+        return _stopped(ExitCode.OK, Stage.DONE)
+
+    def _mistagged(self, state: ReleaseState, state_path: Path) -> tuple[str, ...]:
+        """
+        Reads the tag of the published release back from `origin` and holds
+        it to the commit `state` pins.
+
+        Returns:
+            The lines refusing the rollover, or none where the tag names that
+            commit.
+        """
+        version = state.version
+        tagged  = tagged_commit(self.checkout, self.shell, version)
+        if tagged == state.head:
+            return ()
+
+        found   = f"on {tagged}" if tagged else "missing from origin"
+        refusal = (
+            f"{version} is published and its tag is {found}, while this run is "
+            f"pinned to {state.head}. Nothing was rolled over. Rerun from the "
+            f"checkout that published {version}, whose "
+            f".cache/release/{version}/state.json pins the commit it published."
+        )
+        if not (tagged and state_path.is_file()):
+            return (refusal,)
+
+        return (
+            refusal,
+            f"Where no checkout still holds that file, confirm that {tagged} is "
+            f"the commit released, set `head` in {state_path} to it, then rerun."
+        )
+
     def _now(self) -> datetime:
         return self.now_factory() if self.now_factory is not None else datetime.now(UTC)
+
+    def _owed(self, exit_code: ExitCode) -> tuple[str, ...]:
+        """
+        Words what a run ending in `exit_code` still owes on each release
+        its saved state records as published and unfinished.
+
+        Returns:
+            One line per such release, or none where the run succeeded or is
+            waiting.
+        """
+        if exit_code in (ExitCode.OK, ExitCode.WAITING):
+            return ()
+
+        releases = ReleaseState.directory("any", root=self.cache_root).parent
+        return tuple(
+            f"{state.version} is published, and its {self._still_owed(state)} is "
+            f"still owed. Run `{self._resuming(exit_code)}` to finish it."
+            for path in sorted(releases.glob("*/state.json"))
+            if (state := ReleaseState.read(path))
+            and state.published
+            and not state.stage.reached(Stage.DONE)
+        )
 
     def _published_at(self, release: DraftRelease | None) -> str:
         """
@@ -1112,38 +1275,124 @@ class ReleaseWorkflow(BaseModel, extra="forbid", frozen=True):
                 .replace("+00:00", "Z")
         )
 
+    def _resuming(self, exit_code: ExitCode) -> str:
+        """
+        Words the command that finishes a published release after a run
+        ending in `exit_code`, naming the closing and opening files this run
+        was given.
+        """
+        words = ["mise", "release"]
+        for flag, notes in (
+            ("--closing", self.options.closing),
+            ("--opening", self.options.opening)
+        ):
+            if notes:
+                words += [flag, str(notes)]
+        if exit_code == ExitCode.CHECKPOINT:
+            words.append("--approve-notes")
+        return join(words)
+
+    def _rollover_writes(
+        self,
+        *,
+        open_items : Sequence[MilestoneItem],
+        opened     : Sequence[Milestone],
+        released   : Milestone,
+        rollover   : RolloverState,
+        successor  : str
+    ) -> tuple[str, ...]:
+        """
+        Names each write the rollover of the `released` milestone to
+        `successor` sends, leaving out what `rollover` records as made and
+        what GitHub and `origin` already hold.
+        """
+        number = rollover.next_milestone_number or next(
+            (each.number for each in opened if each.title == successor),
+            None
+        )
+        moving = any(
+            not item.within(number) and item.number not in rollover.moved_items
+            for item in open_items
+        )
+        return (
+            *(() if number else (f"would open milestone {successor}",)),
+            *(
+                (f"would move open issues and pull requests to milestone {successor}",)
+                if moving
+                else ()
+            ),
+            *(
+                ()
+                if rollover.bumped_version == _target_version(successor)
+                else self._bump_writes(
+                    milestone  = number,
+                    open_items = open_items,
+                    successor  = successor,
+                    tag        = released.version
+                )
+            ),
+            f"would close milestone {released.title} with its closing notes"
+        )
+
+    def _still_owed(self, state: ReleaseState) -> str:
+        """
+        Names what the published release of `state` still owes `main`,
+        taking it to be the version bump where `origin/main` cannot be read.
+        """
+        if successor := state.rollover.next_milestone:
+            try:
+                return MainNumbering.read(
+                    checkout = self.checkout,
+                    shell    = self.shell,
+                    tag      = state.version,
+                    target   = _target_version(successor)
+                ).owed
+            except (OSError, ValueError):
+                pass
+
+        return "version bump"
+
     def run(self) -> ReleaseResult:
         """
         Executes or resumes the release state machine from `INIT` to `DONE`,
         ending with `ExitCode.ERROR` where a command no stage answers fails
-        or is not installed, or where rollover finds no open version bump
-        issue.
+        or is not installed, or where rollover finds several version bump
+        issues. A run that stops after publishing names the bump still owed.
 
         Returns:
             The result of the run.
         """
         messages: list[str] = []
         try:
-            return self._advance(messages)
+            result = self._advance(messages)
+            return result.model_copy(
+                update = {"messages": (*result.messages, *self._owed(result.exit_code))}
+            )
         except CalledProcessError as error:
             failure = (described(error), "Rerun to resume.")
         except UnnamedBump as error:
             failure = (
                 str(error),
-                "Reopen or file that issue, leaving one open under the title, "
-                "then rerun to resume."
+                "Leave one issue under that title, then rerun to resume."
             )
         except FileNotFoundError as error:
-            if error.filename not in ("gh", "git", "uv"):
+            if error.filename in ("gh", "git", "uv"):
+                failure = (
+                    f"`{error.filename}` is not installed or not on `PATH`.",
+                    "Install it (`mise install` provides `gh` and `uv`), then rerun "
+                    "through `mise release` to resume."
+                )
+            elif self._owed(ExitCode.ERROR):
+                failure = (str(error),)
+            else:
                 raise
-            failure = (
-                f"`{error.filename}` is not installed or not on `PATH`.",
-                "Install it (`mise install` provides `gh` and `uv`), then rerun "
-                "through `mise release` to resume."
-            )
+        except Exception as error:
+            if not self._owed(ExitCode.ERROR):
+                raise
+            failure = (f"{type(error).__name__}: {error}",)
         return ReleaseResult(
             exit_code = ExitCode.ERROR,
-            messages  = (*messages, *failure),
+            messages  = (*messages, *failure, *self._owed(ExitCode.ERROR)),
             stage     = None
         )
 
@@ -1157,6 +1406,13 @@ def _live_packed_records() -> Mapping[Tar, Packed]:
     from tidemark.tooling.cli.pack       import records
 
     return records(Catalog.shipped())
+
+
+def _target_version(successor: str) -> str:
+    """
+    Reads the package version the milestone titled `successor` releases.
+    """
+    return Milestone(description=None, number=0, title=successor).version
 
 
 def _unattested(error: CalledProcessError, version: str) -> tuple[str, str, str]:

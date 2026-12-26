@@ -59,7 +59,7 @@ class Standing(StrEnum):
 
 class UnnamedBump(RuntimeError):
     """
-    Raised where no single open issue is titled to bump the package to one
+    Raised where several issues are titled to bump the package to one
     release.
     """
 
@@ -316,17 +316,20 @@ def build_dispositions(
     return tuple(dispositions)
 
 
-def bump_issue(items: Collection[MilestoneItem], successor: str) -> MilestoneItem:
+def bump_issue(
+    items     : Collection[MilestoneItem],
+    successor : str
+) -> MilestoneItem | None:
     """
-    Finds the open issue, titled *"Bump the package to ..."*, whose
-    number names the branch that moves the package to the release of the
-    `successor` milestone.
+    Finds the issue, titled *"Bump the package to ..."*, whose number names
+    the branch that moves the package to the release of the `successor`
+    milestone.
 
     Returns:
-        The one issue among `items` so titled.
+        The one issue among `items` so titled, or `None` where none is.
 
     Raises:
-        UnnamedBump: Where none or several are.
+        UnnamedBump: Where several are.
     """
     version = Milestone(description=None, number=0, title=successor).version
     titled  = rf"bump the package to `?{escape(version)}(?!\.?\d)"
@@ -335,13 +338,13 @@ def bump_issue(items: Collection[MilestoneItem], successor: str) -> MilestoneIte
         for item in items
         if item.issue and match(titled, item.title, IGNORECASE)
     ]
-    if len(found) != 1:
-        numbers = ", ".join(f"#{item.number}" for item in found) or "none"
+    if len(found) > 1:
+        numbers = ", ".join(f"#{item.number}" for item in found)
         raise UnnamedBump(
-            f"the version bump takes one open issue titled "
-            f'"Bump the package to `{version}`", and {numbers} is open'
+            f"the version bump takes one issue titled "
+            f'"Bump the package to `{version}`", and {numbers} are'
         )
-    return found[0]
+    return next(iter(found), None)
 
 
 def classify_draft_assets(
@@ -426,6 +429,31 @@ def tagged_commit(checkout: Path, shell: ReleaseShell, tag: str) -> str | None:
     return listed[-2] if listed else None
 
 
+def taken_successor(
+    checkout  : Path,
+    hub       : ReleaseHub,
+    shell     : ReleaseShell,
+    successor : str
+) -> str:
+    """
+    Names what already holds the version of the `successor` milestone, a
+    release or a tag on `origin`.
+
+    Returns:
+        The refusal, or an empty string where nothing holds the version.
+    """
+    version = Milestone(description=None, number=0, title=successor).version
+    held    = [
+        name
+        for name, found in (
+            ("a release", hub.releases_for(version)),
+            ("a tag", tagged_commit(checkout, shell, version))
+        )
+        if found
+    ]
+    return f"--next {successor} already has {' and '.join(held)}" if held else ""
+
+
 def verify_pre_publish(
     *,
     checkout        : Path,
@@ -439,12 +467,13 @@ def verify_pre_publish(
     tree            : str
 ) -> list[str]:
     """
-    Re-verifies `pyproject.toml`, earliest open milestone, the open bump
-    issue for `successor`, single draft carrying every manifest asset under
-    its SHA-256 digest beside the title, body, and prerelease flag `draft`
-    held, passing `🌊 CI` for `tree`, passing `🌊 Draft` for `head`, the
-    version's tag absent or on `head`, and `origin/main` equal to pinned
-    `head` immediately before publishing.
+    Re-verifies `pyproject.toml`, earliest open milestone, at most one bump
+    issue for `successor`, no release or tag on the version of `successor`,
+    a single draft carrying every manifest asset under its SHA-256 digest
+    beside the title, body, and prerelease flag `draft` held, passing `🌊
+    CI` for `tree`, passing `🌊 Draft` for `head`, the version's tag absent
+    or on `head`, and `origin/main` equal to pinned `head` immediately
+    before publishing.
 
     Returns:
         List of blocking error messages (empty when safe to publish).
@@ -469,6 +498,14 @@ def verify_pre_publish(
         bump_issue(hub.open_items(), successor)
     except UnnamedBump as error:
         errors.append(str(error))
+
+    if taken := taken_successor(
+        checkout  = checkout,
+        hub       = hub,
+        shell     = shell,
+        successor = successor
+    ):
+        errors.append(taken)
 
     if (tagged := tagged_commit(checkout, shell, version)) not in (None, head):
         errors.append(f"tag {version} is on {tagged}, not {head}")
@@ -855,10 +892,31 @@ def run_preflight(
     else:
         conditions.append(
             Condition(
-                code     = "bump",
-                found    = f"#{bump.number} takes the version bump after publishing",
+                code  = "bump",
+                found = (
+                    f"#{bump.number} takes the version bump after publishing"
+                    if bump
+                    else "no open issue takes the version bump, so publishing files "
+                    f"one unless milestone {successor} holds it closed"
+                ),
                 remedy   = "",
                 standing = Standing.READY
+            )
+        )
+
+    if not published:
+        taken = taken_successor(
+            checkout  = checkout,
+            hub       = hub,
+            shell     = shell,
+            successor = successor
+        )
+        conditions.append(
+            Condition(
+                code     = "next",
+                found    = taken or f"--next {successor} has no release and no tag",
+                remedy   = "Rerun with --next naming a version not yet released.",
+                standing = Standing.of(taken)
             )
         )
 

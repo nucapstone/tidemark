@@ -220,6 +220,60 @@ class Description(
                 partial.write_bytes(renamed)
 
 
+class MainNumbering(BaseModel, extra="forbid", frozen=True):
+    """
+    What `origin/main`, or a branch bound for it, holds of the numbering
+    that follows a release.
+    """
+
+    bumped: bool
+    """
+    Whether it declares the next version.
+    """
+
+    recorded: bool
+    """
+    Whether it declares the next version and its `releases.json` also holds
+    the release.
+    """
+
+    @property
+    def owed(self) -> str:
+        """
+        Names what a published release still owes.
+        """
+        if not self.bumped:
+            return "version bump"
+
+        return "milestone rollover" if self.recorded else "`releases.json` entry"
+
+    @classmethod
+    def read(
+        cls,
+        checkout : Path,
+        shell    : ReleaseShell,
+        tag      : str,
+        target   : str,
+        *,
+        ref      : str = "origin/main"
+    ) -> Self:
+        """
+        Reads what the last fetched `ref` holds of the next version `target`
+        and of the release `tag`.
+        """
+        bumped = _declared_version(checkout, ref, shell) == target
+        return cls(
+            bumped   = bumped,
+            recorded = bumped
+            and _records_release(
+                checkout = checkout,
+                ref      = ref,
+                shell    = shell,
+                tag      = tag
+            )
+        )
+
+
 class Tidings(
     BaseModel,
     extra                    = "forbid",
@@ -296,34 +350,47 @@ class Tidings(
 
 
 def _bump_pr_body(
-    issue            : int,
-    released_version : str,
-    target           : str,
     *,
-    declared         : bool
+    bumped      : bool,
+    issue       : int,
+    moved       : bool,
+    published   : str,
+    tag         : str,
+    target      : str,
+    total_bytes : int
 ) -> str:
     """
-    Formats the pull request body for the post-publish update to
-    `releases.json`, closing the bump issue numbered `issue`, and names the
-    move to `target` unless `main` has already `declared` it.
+    Formats the body of the pull request that records the published
+    release `tag` in `releases.json` and closes the issue numbered `issue`.
+    Its summary announces the bump to `target` unless `main` is already
+    `bumped`, and its changes list the move to `target` where the branch
+    `moved` the package since it left `main`.
     """
-    moves = (
-        "" if declared else f" and moves `pyproject.toml` and `uv.lock` to `{target}`"
+    listing = (
+        f"the published `{tag}` release in `releases.json`, which the site reads "
+        "for each published release's date and size."
     )
-    moved = (
-        ""
-        if declared
-        else "- Moves `[project].version` in `pyproject.toml` and `uv.lock` to "
-        f"`{target}`\n\n"
+    summary = (
+        f"Records {listing}"
+        if bumped
+        else f"Bumps the package to `{target}`, so the merge creates the `{target}` "
+        "draft and each later merge refreshes its notes until publishing lands "
+        f"the tag. It also records {listing}"
+    )
+    moves = (
+        f"- Moves `[project].version` in `pyproject.toml` to `{target}` "
+        "through `uv version`, which writes the same version into `uv.lock`\n"
+        if moved
+        else ""
     )
     return (
         "### 🌊 Quick Summary\n\n"
-        f"Records `{released_version}` in `{RELEASES_JSON}`{moves} after "
-        "publishing.\n\n"
+        f"{summary}\n\n"
         "---\n\n"
         "### 🗺️ Key Changes\n\n"
-        f"- Updates `{RELEASES_JSON}` with published release `{released_version}`\n\n"
-        f"{moved}"
+        f"{moves}"
+        f"- Adds `{tag}` to `{RELEASES_JSON}`, published at `{published}` with "
+        f"{total_bytes:,} bytes\n\n"
         "---\n\n"
         "### 🪢 Related Issues\n\n"
         f"- Closes #{issue}\n"
@@ -353,6 +420,50 @@ def _declared_version(checkout: Path, ref: str, shell: ReleaseShell) -> str | No
     )
 
 
+def _numbering_issue(
+    hub        : ReleaseHub,
+    milestone  : int,
+    open_items : Sequence[MilestoneItem],
+    released   : str,
+    successor  : str,
+    target     : str,
+    *,
+    bumped     : bool
+) -> tuple[int, str]:
+    """
+    Finds the issue titled to bump the package to `target`, among
+    `open_items` or closed in `milestone`, and files it in `successor` where
+    there is none, its body asking for the record of `released` alone where
+    `main` is already `bumped`.
+
+    Returns:
+        The issue's number and title.
+    """
+    found = bump_issue(
+        [*open_items, *hub.merged_milestone_items(milestone)],
+        successor
+    )
+    if found is not None:
+        return found.number, found.title
+
+    title = f"Bump the package to `{target}` so each merge refreshes the release draft"
+    owed  = (
+        f"`main` already declares `{target}`, so record `{released}`"
+        if bumped
+        else f"Publishing `{released}` leaves `[project].version` at the version "
+        f"it shipped, so move it to `{target}` and record `{released}`"
+    )
+    return (
+        hub.create_issue(
+            body      = f"{owed} in `{RELEASES_JSON}` for the site.",
+            labels    = ("⛵ tooling",),
+            milestone = successor,
+            title     = title
+        ),
+        title
+    )
+
+
 def _push_bump(
     *,
     branch      : str,
@@ -364,33 +475,25 @@ def _push_bump(
     total_bytes : int
 ) -> str:
     """
-    Puts the bump on `origin`'s `branch`, keeping one already there that
-    declares `target` and records `tag`. Otherwise commits on a detached
-    head, on top of any commits `branch` holds that `main` lacks, so the
-    push is a fast-forward and no local branch is read or moved. Where that
-    head already declares `target`, the commit is titled for the record of
-    `tag` alone.
+    Puts the bump on `origin`'s `branch`, keeping one already there that is
+    ahead of `main`, declares `target`, and records `tag`. Otherwise commits
+    on a detached head, on top of any commits `branch` holds that `main`
+    lacks, so the push is a fast-forward and no local branch is read or
+    moved. Where that head already declares `target`, the commit is titled
+    for the record of `tag` alone.
 
     Returns:
         The commit at the head of `branch`.
     """
-    base       = "origin/main"
-    remote_ref = shell.git("ls-remote", "--heads", "origin", branch, cwd=checkout)
-    if remote_ref.strip():
-        shell.git("fetch", "--quiet", "origin", branch, cwd=checkout)
-        head = remote_ref.split()[0]
-        if (
-            _declared_version(checkout, "FETCH_HEAD", shell) == target
-            and _records_release(
-                checkout = checkout,
-                ref      = "FETCH_HEAD",
-                shell    = shell,
-                tag      = tag
-            )
-        ):
-            return head
-        if shell.git("rev-list", f"{base}..{head}", cwd=checkout):
-            base = head
+    base = bump_base(branch, checkout, shell)
+    if MainNumbering.read(
+        checkout = checkout,
+        ref      = base,
+        shell    = shell,
+        tag      = tag,
+        target   = target
+    ).recorded:
+        return shell.git("rev-parse", base, cwd=checkout)
 
     shell.git("checkout", "--detach", base, cwd=checkout)
     update_releases_manifest(
@@ -451,6 +554,22 @@ def _records_release(
         isinstance(entry, dict) and entry.get("tag") == tag
         for entry in loads(raw or "[]")
     )
+
+
+def bump_base(branch: str, checkout: Path, shell: ReleaseShell) -> str:
+    """
+    Fetches `branch` where `origin` holds it and picks the ref the bump
+    commits on.
+
+    Returns:
+        `FETCH_HEAD`, the head of `branch`, where it holds commits
+        `origin/main` lacks, and `origin/main` otherwise.
+    """
+    if shell.git("ls-remote", "--heads", "origin", branch, cwd=checkout):
+        shell.git("fetch", "--quiet", "origin", branch, cwd=checkout)
+        if shell.git("rev-list", "origin/main..FETCH_HEAD", cwd=checkout):
+            return "FETCH_HEAD"
+    return "origin/main"
 
 
 def next_milestone_title(released: Milestone, successor: Version | None) -> str:
@@ -516,20 +635,19 @@ def rollover_milestones(
     1. Records `pages_run_id` without double-dispatching `🌊 Pages`.
     2. Opens or reuses the successor milestone (`next_milestone`).
     3. Batches open issue & PR moves via GraphQL, skipping already-moved items.
-    4. Updates `releases.json` and bumps the repository to the next
-       version on the bump issue's branch (`<N>/version-bump`) with a pull
-       request closing that issue against protected `main`, reusing an
-       `origin/main` that declares that version and records the release, a
-       pushed bump, or an open bump PR on retries, and committing on top of
-       whatever else that branch holds.
+    4. Finds or files the issue that numbers the release, then puts the next
+       version and the release's `releases.json` entry on `<N>/version-bump`
+       with a pull request closing that issue, reusing an `origin/main` that
+       declares that version and records the release, a pushed branch, or an
+       open pull request.
     5. Closes the released milestone with `closing_text`, last, so that a
        retry after any earlier failure still reads it as the earliest open
        milestone.
 
     Raises:
         UnnamedBump: Where `origin/main` lacks the next version or the
-                     release's record and no single open issue is titled to
-                     bump it.
+                     release's record and several issues are titled to bump
+                     the package.
     """
     def _save(progress: RolloverState) -> RolloverState:
 
@@ -583,13 +701,14 @@ def rollover_milestones(
     target = Milestone(description=None, number=next_number, title=successor).version
     if updated.bumped_version != target:
         shell.git("fetch", "--quiet", "origin", "main", cwd=checkout)
-        declared = _declared_version(checkout, "origin/main", shell) == target
-        if declared and _records_release(
+        main = MainNumbering.read(
             checkout = checkout,
-            ref      = "origin/main",
             shell    = shell,
-            tag      = released.version
-        ):
+            tag      = released.version,
+            target   = target
+        )
+        bumped = main.bumped
+        if main.recorded:
             commit_sha = shell.git("rev-parse", "origin/main", cwd=checkout)
             updated    = _save(
                 updated.model_copy(
@@ -603,16 +722,24 @@ def rollover_milestones(
             )
         else:
             try:
-                issue = bump_issue(open_items, successor)
+                number, title = _numbering_issue(
+                    bumped     = bumped,
+                    hub        = hub,
+                    milestone  = next_number,
+                    open_items = open_items,
+                    released   = released.version,
+                    successor  = successor,
+                    target     = target
+                )
             except UnnamedBump as error:
-                if not declared:
+                if not bumped:
                     raise
                 raise UnnamedBump(
                     f"{error}. `main` already declares `{target}`, but its "
                     f"`{RELEASES_JSON}` lacks `{released.version}`, which a pull "
                     "request closing that issue records"
                 ) from error
-            branch     = f"{issue.number}/version-bump"
+            branch     = f"{number}/version-bump"
             commit_sha = _push_bump(
                 branch      = branch,
                 checkout    = checkout,
@@ -627,15 +754,27 @@ def rollover_milestones(
                 pr_url = hub.create_pull_request(
                     base = "main",
                     body = _bump_pr_body(
-                        declared         = declared,
-                        issue            = issue.number,
-                        released_version = released.version,
-                        target           = target
+                        bumped = bumped,
+                        issue  = number,
+                        moved  = target != _declared_version(
+                            checkout = checkout,
+                            ref      = shell.git(
+                                "merge-base",
+                                "origin/main",
+                                commit_sha,
+                                cwd = checkout
+                            ),
+                            shell = shell
+                        ),
+                        published   = published_at,
+                        tag         = released.version,
+                        target      = target,
+                        total_bytes = total_bytes
                     ),
                     head      = branch,
                     labels    = ("⛵ tooling",),
                     milestone = successor,
-                    title     = f"[{issue.number}] {issue.title}"
+                    title     = f"[{number}] {title}"
                 )
             updated = _save(
                 updated.model_copy(

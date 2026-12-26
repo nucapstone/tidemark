@@ -18,7 +18,7 @@ from subprocess import CalledProcessError
 
 from tidemark.sources.storage            import oci
 from tidemark.tooling.release.hub        import DefaultShell, GitHubHub
-from tidemark.tooling.release.milestones import RELEASES_JSON
+from tidemark.tooling.release.milestones import RELEASES_JSON, update_releases_manifest
 from tidemark.tooling.release.state      import ExitCode, Stage
 from tidemark.tooling.release.workflow   import (
     ReleaseOptions,
@@ -98,7 +98,20 @@ def item(
 
 
 @fixture
-def published(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+def numbered() -> bool:
+    """
+    Whether the bump issue is filed before the release.
+    """
+    return True
+
+
+@fixture
+def published(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    numbered    : bool,
+    tmp_path    : Path
+) -> Path:
     """
     Builds a bare `origin` and its clone at `2.0.0` under `tmp_path`, lets
     `git`, `prose`, and `uv` run, and answers each `gh` command the steps
@@ -174,7 +187,7 @@ def published(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Path
                 {"description": "", "number": 12, "title": "2.1"}
             ]
         ],
-        times = 4
+        times = 6
     )
     answered(
         fp,
@@ -189,7 +202,7 @@ def published(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Path
                     title        = f"[731] {TITLE}"
                 ),
                 item("I_kwDOUafegc8AAAABr_jbxw", 732, "Carry a release through"),
-                item("I_kwDOUafegc8AAAABr_CCPw", 731, TITLE),
+                *([item("I_kwDOUafegc8AAAABr_CCPw", 731, TITLE)] if numbered else []),
                 item(
                     milestone = 12,
                     node_id   = "I_kwDOUafegc8AAAABnSh6vg",
@@ -198,7 +211,7 @@ def published(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Path
                 )
             ]
         ],
-        times = 4
+        times = 6
     )
     answered(
         fp,
@@ -215,6 +228,18 @@ def published(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Path
                 )
             ]
         ]
+    )
+    answered(
+        fp,
+        "issues?milestone=12&state=closed",
+        *LISTING,
+        held  = [[]],
+        times = 4
+    )
+    fp.register(
+        ["gh", "issue", "create", fp.any()],
+        occurrences = 4,
+        stdout      = f"https://github.com/{REPOSITORY}/issues/731"
     )
     answered(
         fp,
@@ -281,6 +306,27 @@ def published(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Path
     return checkout
 
 
+def push_by_hand(branch: str, checkout: Path, *, bumped: bool):
+    """
+    Commits the bump to `2.1.0`, or a note where not `bumped`, to `branch`
+    in `checkout`, and pushes it to `origin`. The message names `branch`, so
+    one change made to two branches in the same second is two commits.
+    """
+    shell = DefaultShell()
+    shell.git("switch", "--quiet", branch, cwd=checkout)
+    if bumped:
+        shell.run(
+            ["uv", "version", "2.1.0", "--no-locked", "--no-sync"],
+            check = True,
+            cwd   = checkout
+        )
+    else:
+        (checkout / "NOTES.md").write_text("by hand\n", encoding="utf-8")
+    shell.git("add", "--all", cwd=checkout)
+    shell.git("commit", "--quiet", "--message", f"by hand on {branch}", cwd=checkout)
+    shell.git("push", "--quiet", "origin", branch, cwd=checkout)
+
+
 @mark.parametrize(
     "linked",
     [
@@ -339,7 +385,35 @@ def test_the_steps_after_publishing_reach_done(
     assert body.endswith("- Closes #731\n")
 
 
-def release(published: Path, tmp_path: Path) -> Callable[[], ReleaseResult]:
+@mark.parametrize("numbered", [False])
+def test_a_release_with_no_bump_issue_files_it_and_numbers_the_branch_after_it(
+    fp        : FakeProcess,
+    published : Path,
+    tmp_path  : Path
+):
+    """
+    Asserts a published release with no bump issue files one, assigned to
+    whoever runs it, and pushes the bump to the branch it numbers.
+    """
+    result = release(published, tmp_path)()
+
+    assert (result.exit_code, result.stage) == (ExitCode.OK, Stage.DONE), (
+        result.messages
+    )
+    [filed] = [call for call in fp.calls if list(call[:3]) == ["gh", "issue", "create"]]
+    assert [
+        filed[filed.index(flag) + 1]
+        for flag in ("--title", "--assignee", "--milestone")
+    ] == [TITLE, "@me", "2.1"]
+    assert_bumped(tmp_path / "origin.git", published)
+
+
+def release(
+    published : Path,
+    tmp_path  : Path,
+    *,
+    dry_run   : bool = False
+) -> Callable[[], ReleaseResult]:
     """
     Gives one run of the release over `published`, each call resuming from
     the state the last one saved.
@@ -352,52 +426,194 @@ def release(published: Path, tmp_path: Path) -> Callable[[], ReleaseResult]:
         hub          = GitHubHub(repository=REPOSITORY),
         journal_path = tmp_path / "journal.json",
         layout       = layout,
-        options      = ReleaseOptions(approve_notes=True),
+        options      = ReleaseOptions(approve_notes=True, dry_run=dry_run),
         packs_dir    = tmp_path / "packs",
         snapshot     = snapshot
     ).run
 
 
+@mark.parametrize(
+    ("linked", "by_hand", "listed", "commit", "moved"),
+    [
+        param(
+            False,
+            None,
+            "the releases.json entry for 2.0.0",
+            f"chore(build): record 2.0.0 in releases.json\n\n{RELEASES_JSON}",
+            False,
+            id = "no-branch-on-origin"
+        ),
+        param(
+            True,
+            None,
+            "the releases.json entry for 2.0.0",
+            f"chore(build): record 2.0.0 in releases.json\n\n{RELEASES_JSON}",
+            False,
+            id = "branch-level-with-the-old-main"
+        ),
+        param(
+            True,
+            False,
+            "pyproject.toml, uv.lock, and the releases.json entry for 2.0.0",
+            "chore(build): bump version to 2.1.0 after 2.0.0\n\n"
+            f"{RELEASES_JSON}\npyproject.toml\nuv.lock",
+            True,
+            id = "branch-one-commit-ahead"
+        ),
+        param(
+            True,
+            True,
+            "the releases.json entry for 2.0.0",
+            f"chore(build): record 2.0.0 in releases.json\n\n{RELEASES_JSON}",
+            True,
+            id = "branch-bumped-before-main"
+        )
+    ]
+)
 def test_a_bump_put_on_main_by_hand_still_records_the_release(
+    by_hand   : bool | None,
+    commit    : str,
     fp        : FakeProcess,
+    linked    : bool,
+    listed    : str,
+    moved     : bool,
     published : Path,
     tmp_path  : Path
 ):
     """
     Asserts a rerun finding `main` moved to `2.1.0` by hand, its
-    `releases.json` without `2.0.0`, records the release on the bump branch
-    in a commit and pull request that claim no second bump.
+    `releases.json` without `2.0.0`, records the release on the bump branch.
+    `--dry-run` lists the files that commit changes, and the pull request
+    names the move to `2.1.0` only where the branch makes it, never as a
+    second bump.
     """
     shell  = DefaultShell()
     origin = tmp_path / "origin.git"
-    hook   = origin / "hooks" / "pre-receive"
+    if linked:
+        shell.git("push", "--quiet", "origin", f"main:{BRANCH}", cwd=published)
+    if by_hand is not None:
+        push_by_hand(BRANCH, published, bumped=by_hand)
+    hook = origin / "hooks" / "pre-receive"
     hook.write_text("#!/bin/sh\nexit 1\n")
     hook.chmod(0o755)
     release(published, tmp_path)()
     hook.rename(hook.with_suffix(".junk"))
-    shell.git("switch", "--quiet", "main", cwd=published)
-    shell.run(
-        ["uv", "version", "2.1.0", "--no-locked", "--no-sync"],
-        check = True,
-        cwd   = published
-    )
-    shell.git("commit", "--quiet", "--all", "--message", "by hand", cwd=published)
-    shell.git("push", "--quiet", "origin", "main", cwd=published)
+    push_by_hand("main", published, bumped=True)
 
+    dry    = release(published, tmp_path, dry_run=True)()
     result = release(published, tmp_path)()
 
+    assert [line for line in dry.messages if line.startswith("would push `")] == [
+        f"would push `{BRANCH}` with {listed}"
+    ]
     assert (result.exit_code, result.stage) == (ExitCode.OK, Stage.DONE), (
         result.messages
     )
     assert_bumped(origin, published)
-    assert shell.git("diff", "--name-only", "main", BRANCH, cwd=origin) == str(
-        RELEASES_JSON
-    )
-    assert shell.git("log", "--format=%s", f"main..{BRANCH}", cwd=origin) == (
-        "chore(build): record 2.0.0 in releases.json"
+    assert commit == shell.git(
+        "show",
+        "--format=%s",
+        "--name-only",
+        BRANCH,
+        cwd = origin
     )
     [creation] = [call for call in fp.calls if list(call[:3]) == ["gh", "pr", "create"]]
-    assert "pyproject.toml" not in creation[creation.index("--body") + 1]
+    body       = creation[creation.index("--body") + 1]
+    assert "Bumps the package" not in body
+    assert ("pyproject.toml" in body) is moved
+
+
+@mark.parametrize(
+    ("numbered", "writes"),
+    [
+        param(True, ["move", "push", "open", "close"], id="bump-issue-open"),
+        param(False, ["move", "file", "push", "open", "close"], id="no-bump-issue")
+    ]
+)
+def test_a_dry_run_of_the_rehearsal_names_each_write_and_sends_none(
+    fp        : FakeProcess,
+    published : Path,
+    tmp_path  : Path,
+    writes    : list[str]
+):
+    """
+    Asserts `--dry-run` over a published release, its next milestone open,
+    names each write of the rollover, filing the bump issue only where none
+    is open, sends no `gh` write, and moves no ref on `origin`.
+    """
+    shell  = DefaultShell()
+    origin = tmp_path / "origin.git"
+    held   = shell.git("for-each-ref", cwd=origin)
+
+    result = release(published, tmp_path, dry_run=True)()
+
+    assert result.exit_code == ExitCode.WAITING, result.messages
+    assert [
+        message.split()[1]
+        for message in result.messages
+        if message.startswith("would ")
+    ] == writes
+    assert [
+        call
+        for call in fp.calls
+        if call[0] == "gh"
+        and (call[1] != "api" or {"--method", "graphql"}.intersection(call))
+    ] == []
+    assert shell.git("for-each-ref", cwd=origin) == held
+
+
+@mark.parametrize(
+    ("recorded", "pushes"),
+    [
+        param(True, [], id="branch-holds-both"),
+        param(
+            False,
+            [f"would push `{BRANCH}` with the releases.json entry for 2.0.0"],
+            id = "branch-lacks-the-release"
+        )
+    ]
+)
+def test_a_dry_run_lists_only_the_push_a_bumped_branch_on_origin_lacks(
+    published : Path,
+    pushes    : list[str],
+    recorded  : bool,
+    tmp_path  : Path
+):
+    """
+    Asserts `--dry-run` fetches a bump branch `origin` holds at `2.1.0`,
+    listing no push where the branch records the release and only the
+    `releases.json` entry where it does not.
+    """
+    shell, worktree = DefaultShell(), tmp_path / "held"
+    shell.git(
+        "worktree",
+        "add",
+        "--quiet",
+        "-b",
+        BRANCH,
+        str(worktree),
+        cwd = published
+    )
+    shell.run(
+        ["uv", "version", "2.1.0", "--no-locked", "--no-sync"],
+        check = True,
+        cwd   = worktree
+    )
+    if recorded:
+        update_releases_manifest(
+            checkout    = worktree,
+            published   = "2026-12-25T00:00:00Z",
+            tag         = "2.0.0",
+            total_bytes = 1
+        )
+    shell.git("commit", "--all", "--quiet", "--message", "by hand", cwd=worktree)
+    shell.git("push", "--quiet", "origin", BRANCH, cwd=worktree)
+
+    result = release(published, tmp_path, dry_run=True)()
+
+    assert [
+        line for line in result.messages if line.startswith("would push `")
+    ] == pushes
 
 
 def test_a_machine_with_no_git_is_told_to_install_it(
@@ -413,6 +629,15 @@ def test_a_machine_with_no_git_is_told_to_install_it(
     result = release(published, tmp_path)()
 
     assert result.messages[-2] == "`git` is not installed or not on `PATH`."
+
+
+def test_the_rehearsal_refuses_a_branch_named_outside_the_form(published: Path):
+    """
+    Asserts the clone refuses a `release/` branch name, so the rehearsal
+    fails on any branch the repository would not accept.
+    """
+    with raises(CalledProcessError):
+        DefaultShell().git("branch", "release/bump-2.1.0", cwd=published)
 
 
 @mark.parametrize(
@@ -474,15 +699,6 @@ def test_a_branch_made_by_hand_leaves_the_release_able_to_finish(
         shell.git("merge-base", "--is-ancestor", by_hand, BRANCH, cwd=origin)
 
 
-def test_the_rehearsal_refuses_a_branch_named_outside_the_form(published: Path):
-    """
-    Asserts the clone refuses a `release/` branch name, so the rehearsal
-    fails on any branch the repository would not accept.
-    """
-    with raises(CalledProcessError):
-        DefaultShell().git("branch", "release/bump-2.1.0", cwd=published)
-
-
 @mark.parametrize("refused", ["push", "pull-request"])
 def test_a_step_that_fails_after_publishing_finishes_on_a_rerun(
     published : Path,
@@ -506,8 +722,13 @@ def test_a_step_that_fails_after_publishing_finishes_on_a_rerun(
         hook.rename(hook.with_suffix(".junk"))
     second = release(published, tmp_path)()
 
-    assert (first.exit_code, first.messages[-1]) == (
-        ExitCode.ERROR, "Rerun to resume."
+    assert (first.exit_code, first.messages[-2:]) == (
+        ExitCode.ERROR,
+        (
+            "Rerun to resume.",
+            "2.0.0 is published, and its version bump is still owed. Run "
+            "`mise release` to finish it."
+        )
     )
     assert (second.exit_code, second.stage) == (ExitCode.OK, Stage.DONE), (
         second.messages

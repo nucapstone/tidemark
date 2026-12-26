@@ -427,6 +427,19 @@ class ReleaseHub(Protocol):
         Closes milestone `number` with `description`.
         """
 
+    def create_issue(
+        self,
+        *,
+        body      : str,
+        milestone : str,
+        title     : str,
+        labels    : Sequence[str] = ()
+    ) -> int:
+        """
+        Files an issue in `milestone`, assigned to whoever runs the release,
+        and returns its number.
+        """
+
     def create_milestone(self, title: str, *, description: str) -> Milestone:
         """
         Opens a new milestone titled `title` with `description`.
@@ -712,6 +725,35 @@ class GitHubHub(BaseModel, extra="forbid", frozen=True):
             body   = {"description": description, "state": "closed"},
             method = "PATCH"
         )
+
+    def create_issue(
+        self,
+        *,
+        body      : str,
+        milestone : str,
+        title     : str,
+        labels    : Sequence[str] = ()
+    ) -> int:
+        """
+        Files an issue in `milestone` through `gh`, assigned to whoever runs
+        the release, and returns its number.
+        """
+        filed = self._gh(
+            "issue",
+            "create",
+            "--repo",
+            self.repository,
+            "--title",
+            title,
+            "--body",
+            body,
+            "--assignee",
+            "@me",
+            "--milestone",
+            milestone,
+            *(flag for label in labels for flag in ("--label", label))
+        )
+        return int(filed.strip().rsplit("/", 1)[-1])
 
     def create_milestone(self, title: str, *, description: str) -> Milestone:
         """

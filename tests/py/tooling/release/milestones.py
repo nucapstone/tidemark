@@ -44,18 +44,18 @@ class BumpShell(StubShell):
         ahead           : str        = "",
         branch_releases : str        = "[]",
         branch_toml     : str        = "",
+        main_releases   : str        = "[]",
         remote_branch   : str        = "",
         remote_main     : str        = "0" * 40,
-        remote_releases : str        = "[]",
         remote_toml     : str | None = None
     ):
         self.checkout        = checkout
         self.ahead           = ahead
         self.branch_releases = branch_releases
         self.branch_toml     = branch_toml
+        self.main_releases   = main_releases
         self.remote_branch   = remote_branch
         self.remote_main     = remote_main
-        self.remote_releases = remote_releases
         self.remote_toml     = remote_toml
         self.git_calls : list[tuple[str, ...]] = []
         self.run_calls : list[tuple[str, ...]] = []
@@ -67,15 +67,17 @@ class BumpShell(StubShell):
             if self.remote_toml is None:
                 raise CalledProcessError(128, ["git", *arguments])
             return self.remote_toml
-        if arguments[:2] == ("show", f"origin/main:{RELEASES_JSON}"):
-            return self.remote_releases
+        if arguments[0] == "show" and arguments[1].startswith("origin/main:"):
+            return self.main_releases
         if arguments[:2] == ("show", "FETCH_HEAD:pyproject.toml"):
             return self.branch_toml
         if arguments[:2] == ("ls-remote", "--heads"):
             return self.remote_branch
         if arguments[0] == "show" and arguments[1].startswith("FETCH_HEAD:"):
             return self.branch_releases
-        if arguments[0] == "rev-list":
+        if arguments[0] == "merge-base":
+            return arguments[1]
+        if arguments[0] == "rev-list" or arguments == ("rev-parse", "FETCH_HEAD"):
             return self.ahead
         if arguments[:2] == ("status", "--porcelain"):
             return " M pyproject.toml\n" if self.dirty else ""
@@ -109,10 +111,14 @@ class RolloverHub(StubHub):
     def __init__(
         self,
         *,
-        milestones : list[Milestone] | None     = None,
-        open_items : list[MilestoneItem] | None = None,
-        open_prs   : dict[str, str] | None      = None
+        closed_items : list[MilestoneItem] | None = None,
+        milestones   : list[Milestone] | None     = None,
+        open_items   : list[MilestoneItem] | None = None,
+        open_prs     : dict[str, str] | None      = None
     ):
+        self._closed_items                 = list(closed_items or [])
+        self.asked : list[str]             = []
+        self.filed : list[tuple[str, str]] = []
         self._milestones         = list(milestones or [])
         self._open_items         = [bump] if open_items is None else list(open_items)
         self._open_prs           = dict(open_prs or {})
@@ -124,6 +130,19 @@ class RolloverHub(StubHub):
 
     def close_milestone(self, number: int, *, description: str):
         self.closed.append((number, description))
+
+    def create_issue(
+        self,
+        *,
+        body      : str,
+        milestone : str,
+        title     : str,
+        labels    : Sequence[str] = ()
+    ) -> int:
+        self.asked.append(body)
+        self.filed.append((milestone, title))
+        self._open_items.append(MilestoneItem(number=101, title=title))
+        return 101
 
     def create_milestone(self, title: str, *, description: str) -> Milestone:
         self.created.append((title, description))
@@ -150,6 +169,9 @@ class RolloverHub(StubHub):
     def find_open_pull_request(self, *, head: str) -> str | None:
         return self._open_prs.get(head)
 
+    def merged_milestone_items(self, milestone_number: int) -> list[MilestoneItem]:
+        return self._closed_items
+
     def move_items_to_milestone(
         self,
         items             : Sequence[MilestoneItem],
@@ -167,17 +189,87 @@ class RolloverHub(StubHub):
         return self._milestones
 
 
-def test_a_bump_issue_closed_by_a_hand_merge_is_said_to_owe_the_record(tmp_path: Path):
+@mark.parametrize(
+    ("closed", "listed", "asked"),
+    [
+        param([], [bump], [], id="open-bump-issue"),
+        param([bump], [], [], id="closed-by-a-hand-merge"),
+        param(
+            [],
+            [],
+            [
+                "`main` already declares `2.1.0`, so record `2.0.0` in "
+                f"`{RELEASES_JSON}` for the site."
+            ],
+            id = "no-bump-issue"
+        )
+    ]
+)
+def test_a_bumped_main_that_lacks_the_release_takes_its_entry(
+    asked    : list[str],
+    closed   : list[MilestoneItem],
+    listed   : list[MilestoneItem],
+    tmp_path : Path
+):
     """
-    Asserts a rollover finding the next version on `main` without the
-    release's record, and no bump issue open, says why one is still needed.
+    Asserts a `main` already declaring the next version is still proposed
+    the published release's `releases.json` entry, under a body naming no
+    bump, through the bump issue open or closed by a hand merge, or one
+    filed for the record alone.
     """
-    hub = RolloverHub(open_items=[])
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "2.1.0"\n')
+    hub = RolloverHub(closed_items=closed, open_items=listed)
 
-    with raises(
-        UnnamedBump,
-        match = "already declares `2.1.0`, but its `.*` lacks `2.0.0`"
-    ):
+    rollover_milestones(
+        checkout     = tmp_path,
+        closing_text = "Closing 2.0",
+        hub          = hub,
+        opening_text = "Opening 2.1",
+        pages_run_id = 321,
+        published_at = "2026-12-20T06:00:00Z",
+        released     = Milestone(description=None, number=10, title="2.0"),
+        rollover     = RolloverState(),
+        shell        = BumpShell(
+            tmp_path,
+            remote_toml = '[project]\nversion = "2.1.0"\n'
+        ),
+        successor   = "2.1",
+        total_bytes = 4096
+    )
+
+    assert f"Adds `2.0.0` to `{RELEASES_JSON}`" in hub.bodies[0]
+    assert "Bumps the package" not in hub.bodies[0]
+    assert "pyproject.toml" not in hub.bodies[0]
+    assert hub.asked == asked
+
+
+@mark.parametrize(
+    ("declared", "owed"),
+    [
+        param(
+            "2.1.0",
+            f". `main` already declares `2.1.0`, but its `{RELEASES_JSON}` lacks "
+            "`2.0.0`, which a pull request closing that issue records",
+            id = "bumped-main"
+        ),
+        param("2.0.0", "", id="unbumped-main")
+    ]
+)
+def test_several_bump_issues_refuse_and_say_what_is_owed(
+    declared : str,
+    owed     : str,
+    tmp_path : Path
+):
+    """
+    Asserts a rollover finding two issues titled for the next version writes
+    no pull request, closes no milestone, and says why one issue is still
+    needed where `main` already declares that version.
+    """
+    hub = RolloverHub(
+        open_items = [bump, MilestoneItem(number=62, title=bump.title)]
+    )
+
+    with raises(UnnamedBump) as refused:
         rollover_milestones(
             checkout     = tmp_path,
             closing_text = "c",
@@ -189,13 +281,90 @@ def test_a_bump_issue_closed_by_a_hand_merge_is_said_to_owe_the_record(tmp_path:
             rollover     = RolloverState(),
             shell        = BumpShell(
                 tmp_path,
-                remote_toml = '[project]\nversion = "2.1.0"\n'
+                remote_toml = f'[project]\nversion = "{declared}"\n'
             ),
             successor   = "2.1",
             total_bytes = 100
         )
 
-    assert hub.closed == []
+    assert str(refused.value) == (
+        'the version bump takes one issue titled "Bump the package to `2.1.0`", '
+        f"and #61, #62 are{owed}"
+    )
+    assert (hub.closed, hub.prs) == ([], [])
+
+
+def test_a_closed_bump_issue_is_not_filed_again(tmp_path: Path):
+    """
+    Asserts the bump issue closed in the next milestone numbers the branch,
+    with no second issue filed.
+    """
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
+    hub = RolloverHub(closed_items=[bump], open_items=[])
+
+    state = rollover_milestones(
+        checkout     = tmp_path,
+        closing_text = "Closing 2.0",
+        hub          = hub,
+        opening_text = "Opening 2.1",
+        pages_run_id = 321,
+        published_at = "2026-12-20T06:00:00Z",
+        released     = Milestone(description=None, number=10, title="2.0"),
+        rollover     = RolloverState(),
+        shell        = BumpShell(tmp_path),
+        successor    = "2.1",
+        total_bytes  = 4096
+    )
+
+    assert hub.filed == []
+    assert state.bumped_branch == "61/version-bump"
+
+
+@mark.parametrize(
+    ("ahead", "base"),
+    [
+        param("", "origin/main", id="holds-none"),
+        param("d" * 40, "FETCH_HEAD", id="holds-commits-main-lacks")
+    ]
+)
+def test_rollover_commits_the_bump_on_what_the_branch_holds(
+    ahead    : str,
+    base     : str,
+    tmp_path : Path
+):
+    """
+    Asserts a bump branch `origin` holds without the new version takes
+    the bump commit on a detached head, from `main` where it holds nothing
+    further, as `gh issue develop` leaves it, and from its own head
+    otherwise.
+    """
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
+    shell = BumpShell(
+        tmp_path,
+        ahead         = ahead,
+        branch_toml   = '[project]\nversion = "2.0.0"\n',
+        remote_branch = f"{'d' * 40}\trefs/heads/61/version-bump"
+    )
+
+    state = rollover_milestones(
+        checkout     = tmp_path,
+        closing_text = "c",
+        hub          = RolloverHub(),
+        opening_text = "o",
+        pages_run_id = 10,
+        published_at = "2026-12-20T06:00:00Z",
+        released     = Milestone(description=None, number=10, title="2.0"),
+        rollover     = RolloverState(),
+        shell        = shell,
+        successor    = "2.1",
+        total_bytes  = 100
+    )
+
+    assert state.bumped_commit == "c" * 40
+    assert ("checkout", "--detach", base) in shell.git_calls
+    assert [args[0] for args in shell.git_calls if args[0] in {"commit", "push"}] == [
+        "commit", "push"
+    ]
 
 
 def test_description_edge_cases_and_reusing_existing_successor_milestone(
@@ -256,53 +425,6 @@ def test_description_edge_cases_and_reusing_existing_successor_milestone(
     assert state.bumped_version == "2.1.0"
 
 
-@mark.parametrize(
-    ("ahead", "base"),
-    [
-        param("", "origin/main", id="holds-none"),
-        param("d" * 40, "d" * 40, id="holds-commits-main-lacks")
-    ]
-)
-def test_rollover_commits_the_bump_on_what_the_branch_holds(
-    ahead    : str,
-    base     : str,
-    tmp_path : Path
-):
-    """
-    Asserts a bump branch `origin` holds without the new version takes
-    the bump commit on a detached head, from `main` where it holds nothing
-    further, as `gh issue develop` leaves it, and from its own head
-    otherwise.
-    """
-    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
-    shell = BumpShell(
-        tmp_path,
-        ahead         = ahead,
-        branch_toml   = '[project]\nversion = "2.0.0"\n',
-        remote_branch = f"{'d' * 40}\trefs/heads/61/version-bump"
-    )
-
-    state = rollover_milestones(
-        checkout     = tmp_path,
-        closing_text = "c",
-        hub          = RolloverHub(),
-        opening_text = "o",
-        pages_run_id = 10,
-        published_at = "2026-12-20T06:00:00Z",
-        released     = Milestone(description=None, number=10, title="2.0"),
-        rollover     = RolloverState(),
-        shell        = shell,
-        successor    = "2.1",
-        total_bytes  = 100
-    )
-
-    assert state.bumped_commit == "c" * 40
-    assert ("checkout", "--detach", base) in shell.git_calls
-    assert [args[0] for args in shell.git_calls if args[0] in {"commit", "push"}] == [
-        "commit", "push"
-    ]
-
-
 def test_rollover_bump_pr_idempotency_across_remote_retry_states(tmp_path: Path):
     """
     Asserts branch-based bump rollover handles already-bumped `origin/main`,
@@ -321,12 +443,12 @@ def test_rollover_bump_pr_idempotency_across_remote_retry_states(tmp_path: Path)
         pages_run_id          = 10
     )
 
-    # origin/main already has the bump and the record -> skip branch & PR.
+    # origin/main already declares 2.1.0 and records 2.0.0 -> no branch or PR.
     main_shell = BumpShell(
         checkout,
-        remote_main     = "e" * 40,
-        remote_releases = '[{"tag": "2.0.0"}]',
-        remote_toml     = '[project]\nversion = "2.1.0"\n'
+        main_releases = '[{"tag": "2.0.0"}]',
+        remote_main   = "e" * 40,
+        remote_toml   = '[project]\nversion = "2.1.0"\n'
     )
     main_hub   = RolloverHub()
     main_state = rollover_milestones(
@@ -352,6 +474,7 @@ def test_rollover_bump_pr_idempotency_across_remote_retry_states(tmp_path: Path)
     )
     pr_shell = BumpShell(
         checkout,
+        ahead           = "f" * 40,
         branch_releases = '[{"tag": "2.0.0"}]',
         branch_toml     = '[project]\nversion = "2.1.0"\n',
         remote_branch   = f"{'f' * 40}\trefs/heads/61/version-bump",
@@ -378,6 +501,7 @@ def test_rollover_bump_pr_idempotency_across_remote_retry_states(tmp_path: Path)
     pushed_hub   = RolloverHub()
     pushed_shell = BumpShell(
         checkout,
+        ahead           = "d" * 40,
         branch_releases = '[{"tag": "2.0.0"}]',
         branch_toml     = '[project]\nversion = "2.1.0"\n',
         remote_branch   = f"{'d' * 40}\trefs/heads/61/version-bump",
@@ -399,6 +523,53 @@ def test_rollover_bump_pr_idempotency_across_remote_retry_states(tmp_path: Path)
     assert pushed_state.bumped_commit == "d" * 40
     assert [pr[3] for pr in pushed_hub.prs] == ["2.1"]
     assert not any(args[0] == "push" for args in pushed_shell.git_calls)
+
+
+@mark.parametrize("failing", ["create_pull_request", "close_milestone"])
+def test_a_rerun_without_saved_progress_files_one_issue_and_one_pull_request(
+    failing     : str,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts a rollover rerun with no record of its earlier writes finds the
+    issue and the pull request already made rather than making a second.
+    """
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n')
+
+    def _refused(*_args: object, **_fields: object) -> str:
+        """
+        Fails as `gh` does.
+        """
+        raise CalledProcessError(1, "gh")
+
+    hub    = RolloverHub(open_items=[])
+    rolled = partial(
+        rollover_milestones,
+        checkout     = tmp_path,
+        closing_text = "Closing 2.0",
+        hub          = hub,
+        opening_text = "Opening 2.1",
+        pages_run_id = 321,
+        published_at = "2026-12-20T06:00:00Z",
+        released     = Milestone(description=None, number=10, title="2.0"),
+        rollover     = RolloverState(),
+        shell        = BumpShell(tmp_path),
+        successor    = "2.1",
+        total_bytes  = 4096
+    )
+    with monkeypatch.context() as patched:
+        patched.setattr(hub, failing, _refused)
+        with raises(CalledProcessError):
+            rolled()
+    rolled()
+    rolled()
+
+    assert hub.filed == [
+        ("2.1", "Bump the package to `2.1.0` so each merge refreshes the release draft")
+    ]
+    assert [head for _, head, _, _ in hub.prs] == ["101/version-bump"]
+    assert ["move it to `2.1.0`" in body for body in hub.asked] == [True]
 
 
 def test_rollover_keeps_the_milestone_open_until_the_bump_lands(
@@ -505,6 +676,12 @@ def test_rollover_milestones_is_idempotent_across_retries(tmp_path: Path):
         "HEAD:refs/heads/61/version-bump" in args for args in shell.git_calls
     )
     assert len(hub.prs) == 1
+    assert (
+        "add", "--", "pyproject.toml", "uv.lock",
+        str(RELEASES_JSON)
+    ) in shell.git_calls
+    assert "Bumps the package to `2.1.0`" in hub.bodies[0]
+    assert f"Adds `2.0.0` to `{RELEASES_JSON}`" in hub.bodies[0]
 
     # Retrying with recorded RolloverState executes zero duplicate writes.
     second = rollover_milestones(

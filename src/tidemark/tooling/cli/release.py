@@ -16,6 +16,23 @@ from typing     import Annotated
 from tidemark.tooling.cli.screen import screen
 
 
+def _terminal_ask(question: str, offered: str, /) -> str:
+    """
+    Asks `question` on the terminal with Rich's `Prompt`, returning
+    `offered` where the answer is empty or input ends.
+    """
+    from rich.prompt import Prompt
+    from rich.text   import Text
+
+    with suppress(EOFError):
+        return Prompt.ask(
+            Text(question),
+            console = screen().console,
+            default = offered
+        ).strip()
+    return offered
+
+
 def _terminal_prompt(question: str, *, default: bool) -> bool:
     """
     Prompts interactively on a TTY using Rich's `Confirm`, returning `False`
@@ -101,8 +118,9 @@ def release(
         Parameter(
             help = (
                 "Rehearse preflight, staging, and proof without mutating "
-                "GitHub, GHCR, or git beyond a `git fetch` of `origin/main`, "
-                "exiting `75` when ready or `10` when blocked. It writes the "
+                "GitHub, GHCR, or git beyond a `git fetch` of `origin/main` "
+                "and of a pushed version bump branch, exiting `75` when ready "
+                "or `10` when blocked. It writes the "
                 "staged assets and the proof under "
                 "`.cache/release/` and the proof's replay under "
                 "`.cache/replay/staging/`, writes no `state.json` or "
@@ -153,7 +171,8 @@ def release(
         Parameter(
             help = (
                 "Explicit successor milestone title (`major.minor` or "
-                "`major.minor.patch`) instead of the next minor milestone."
+                "`major.minor.patch`), asked for at a terminal with the next patch "
+                "offered where omitted, and the next minor elsewhere."
             ),
             name = "--next"
         )
@@ -255,6 +274,7 @@ def release(
         sorted(path for path in checkout.glob(Release.media) if path.is_file())
     )
     workflow = ReleaseWorkflow(
+        ask_next    = _terminal_ask if stdin.isatty() else None,
         checkout    = checkout,
         media_files = media_files,
         options     = options,
