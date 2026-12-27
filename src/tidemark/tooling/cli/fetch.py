@@ -293,9 +293,12 @@ def gauges(
     from the NERACOOS ERDDAP, every gauge at once.
 
     Each fetch writes every answer it keeps into the gauge's
-    `series.parquet`, the readings of every range of its series in one file
-    in time order, whose footer records each range, and a fetch that keeps
-    none leaves that file as it stands.
+    `series.parquet`, the readings of every range of its series in one
+    file in time order, whose footer records each range. A fetch that
+    keeps none leaves that file as it stands, unless the gauge's directory
+    holds a range in a file of its own, which the fetch writes into
+    `series.parquet`, or the footer records short ranges due to be joined
+    into one, as set out below.
 
     For a gauge fetched from the ERDDAP already holding part of its series,
     it compares the ERDDAP's tally of each month, and then of each day from

@@ -477,7 +477,7 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         Writes the readings of each range kept in a file of its own into
         the series file, as `write` sets out, recording every range no range
         fetched after it covers, and leaves a directory keeping no such file
-        as it stands, so a fetch that adds nothing rewrites nothing.
+        as it stands, so a fetch that leaves none writes nothing here.
         """
         if self.loose:
             self.write(self.lasting, self.table)
@@ -636,12 +636,13 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         Reads whether the file at `path` reads as a series file, which it
         does where it is Parquet and its footer records one range or more
         under `ranges`, each by a span `Range.from_span` reads beside an
-        object, as `recorded` reads them.
+        object, as `recorded` reads them, and does not where there is no
+        such file or its footer is damaged.
         """
         try:
             ranges = cls.footer(path)["ranges"]
-        # `ArrowInvalid`, raised on a file that is not Parquet, is a `ValueError`.
-        except (KeyError, TypeError, ValueError):
+        # `ArrowInvalid` is a `ValueError`, and a damaged footer raises `OSError`.
+        except (KeyError, OSError, TypeError, ValueError):
             return False
 
         return isinstance(ranges, dict) and bool(ranges) and all(
@@ -702,9 +703,16 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         as `written` writes it, holding the readings `extract` reads of it
         beside what its footer recorded.
 
+        Where `other` holds a series file `readable` refuses, no range
+        of `other` is taken and every file of it stays in place, so the
+        directory never holds part of what `other` held.
+
         Returns:
             How many ranges it took.
         """
+        if other.series.is_file() and not self.readable(other.series):
+            return 0
+
         held, loose = self.held, set(other.loose)
         recorded    = other.recorded
         ranges      = list(recorded)
@@ -1077,7 +1085,10 @@ class UsgsRanges(Ranges):
 
     Two ranges can hold a reading at one instant, so the instant alone does
     not tell which range a reading of the series file came from, and the
-    series file names that range in the column `member` names.
+    series file names that range in the column `member` names. A series file
+    leaving a reading's range unnamed reads as the gauge's own series all
+    the same, and no other directory takes a range from it, as `readable`
+    and `take` set out.
     """
 
     member: ClassVar[str] = "range"
@@ -1144,6 +1155,29 @@ class UsgsRanges(Ranges):
             .filter(col(self.member) == covered.span)
             .drop(self.member)
         )
+
+    @classmethod
+    def readable(cls, path: Path) -> bool:
+        """
+        Reads whether the file at `path` reads as the series file of a USGS
+        gauge, which it does where `Ranges.readable` reads it as a series
+        file and the column `member` names holds, for every reading, the
+        span of a range its footer records, so `extract` reads every reading
+        of the file under one of those ranges. A file without that column,
+        or naming no range for a reading, does not.
+        """
+        if not super().readable(path):
+            return False
+
+        series = scan_parquet(path)
+
+        return cls.member in series.collect_schema() and set(
+            (
+                series.select(col(cls.member).unique())
+                      .collect()
+                      .to_series()
+            )
+        ) <= cls.footer(path)["ranges"].keys()
 
     def scanned(self, wanted: Range | None = None) -> LazyFrame:
         """

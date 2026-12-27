@@ -13,8 +13,8 @@ from common.series   import saved, utc, whole_month
 from common.services import erddap_readings
 from datetime        import datetime, timedelta
 from pathlib         import Path
-from polars          import Boolean, DataFrame, Float64, Int32, List, String, col, datetime_range, lit, read_parquet
-from polars          import scan_parquet
+from polars          import Boolean, DataFrame, Float64, Int32, List, Series, String, col, datetime_range, lit
+from polars          import read_parquet, scan_parquet
 from polars.testing  import assert_frame_equal
 from pyarrow.parquet import read_metadata
 from pydantic        import ValidationError
@@ -757,6 +757,116 @@ def test_a_usgs_gauge_takes_the_readings_of_a_range_and_of_no_other(
     assert (mine.loose, taken.height) == ([], len(expected))
     assert dict(taken.rows()) == noons(expected)
     assert_frame_equal(ordered(mine).select("time", "last_modified"), taken)
+
+
+@mark.parametrize(
+    "appended",
+    [
+        param(False, id="naming no range"),
+        param(True, id="naming the range written into it last alone")
+    ]
+)
+@mark.parametrize(
+    "held, expected",
+    [
+        param([], {}, id="none held"),
+        param(
+            [Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1))],
+            {1: 2},
+            id = "one held"
+        )
+    ]
+)
+def test_a_usgs_gauge_takes_no_range_of_a_series_file_leaving_a_reading_unnamed(
+    appended : bool,
+    expected : dict[int, int],
+    held     : list[Range],
+    tmp_path : Path
+):
+    """
+    Asserts that a USGS gauge takes no range from a directory whose series
+    file holds a reading whose range it does not name, whether the file has
+    no `range` column or names only the range written into it last, neither
+    a range that file records nor the one kept beside it in a file of its
+    own, and leaves both files in place, so the gauge holds the ranges and
+    the readings it held before, whether it held none or one covering a
+    range the file records.
+    """
+    mine, theirs = (
+        UsgsRanges(directory=tmp_path / side) for side in ("mine", "theirs")
+    )
+    mine.directory.mkdir()
+    theirs.directory.mkdir()
+    kept(Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1)), theirs, noons({1: 3, 2: 3}))
+    kept(Range(end=utc(2025, 6, 5), start=utc(2025, 6, 2)), theirs, noons({2: 5, 4: 5}))
+    theirs.consolidate()
+    written(
+        tmp_path / "unnamed.parquet",
+        read_parquet(theirs.series).drop("range"),
+        **Ranges.footer(theirs.series)
+    )
+    (tmp_path / "unnamed.parquet").replace(theirs.series)
+
+    if appended:
+        kept(Range(end=utc(2025, 6, 6), start=utc(2025, 6, 3)), theirs, noons({3: 6}))
+        theirs.consolidate()
+
+    alone = Range(end=utc(2025, 6, 7), start=utc(2025, 6, 6))
+    kept(alone, theirs, noons({6: 7}))
+    copy(theirs.series, tmp_path / "recorded.parquet")
+
+    for covered in held:
+        kept(covered, mine, noons({1: 2}))
+
+    assert mine.take(Ranges(directory=theirs.directory)) == 0
+    assert (mine.held, theirs.loose, theirs.series.read_bytes()) == (
+        held,
+        [alone],
+        (tmp_path / "recorded.parquet").read_bytes()
+    )
+    assert ordered(mine).select("time", "last_modified").rows() == [
+        *noons(expected).items()
+    ]
+
+
+@mark.parametrize(
+    "readings, usable",
+    [
+        param(
+            levels([0, 1]).with_columns(range=lit(JUNE_1.span)),
+            True,
+            id = "its range for every reading"
+        ),
+        param(levels([]).with_columns(range=lit(JUNE_1.span)), True, id="no reading"),
+        param(
+            levels([0, 1]).with_columns(range=Series([JUNE_1.span, None])),
+            False,
+            id = "no range for one reading"
+        ),
+        param(
+            levels([0, 1]).with_columns(range=Series([JUNE_1.span, JUNE_2_ON.span])),
+            False,
+            id = "a range its footer does not record"
+        ),
+        param(levels([0, 1]), False, id="no column naming a range")
+    ]
+)
+def test_a_usgs_series_file_reads_as_one_only_where_it_names_the_range_of_each_reading(
+    readings : DataFrame,
+    tmp_path : Path,
+    usable   : bool
+):
+    """
+    Asserts that a file whose footer records one range reads as a series
+    file whatever its columns, and as the series file of a USGS gauge only
+    where its `range` column names that range for every reading it holds.
+    """
+    written(tmp_path / Ranges.name, readings, ranges={JUNE_1.span: {}})
+
+    assert (
+        Ranges.readable(tmp_path / Ranges.name),
+        UsgsRanges.readable(tmp_path / Ranges.name)
+    ) == (True, usable)
 
 
 @mark.parametrize(

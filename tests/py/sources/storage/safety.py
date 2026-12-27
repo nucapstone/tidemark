@@ -435,6 +435,42 @@ def test_a_series_file_supplies_readings_only_where_its_footer_records_each_rang
     assert bool(Pack.payloads(reversed(names), tmp_path)) is usable
 
 
+@mark.parametrize(
+    "filler",
+    [
+        param(b"\xff", id="a field of no known type"),
+        param(b"\x00", id="no field at all")
+    ]
+)
+def test_a_series_file_whose_footer_does_not_deserialize_invalidates_the_pack(
+    filler   : bytes,
+    tmp_path : Path
+):
+    """
+    Asserts that a gauge's series file establishes its pack's coverage until
+    the metadata its footer holds is overwritten with `filler`, the length
+    of that metadata and the Parquet magic bytes after it left in place, and
+    that the pack is then refused as holding no data rather than stopped on
+    the `OSError` `pyarrow` raises reading such a footer.
+    """
+    series = Path("gauges", "USGS_tide_Gardiner_ME", Ranges.name)
+    (tmp_path / series.parent).mkdir(parents=True)
+    written(
+        tmp_path / series,
+        DataFrame({"time": [datetime(2025, 1, 2, tzinfo=UTC)]}),
+        ranges = {JANUARY: {}}
+    )
+    Pack.USGS.validate_inventory(tmp_path)
+    whole = (tmp_path / series).read_bytes()
+    size  = int.from_bytes(whole[-8:-4], "little")
+    (tmp_path / series).write_bytes(whole[:-8 - size] + filler * size + whole[-8:])
+
+    assert not Pack.payloads([series.as_posix()], tmp_path)
+
+    with raises(Unseeded, match="No data"):
+        Pack.USGS.validate_inventory(tmp_path)
+
+
 def test_failed_manifest_write_keeps_the_previous_bytes(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
