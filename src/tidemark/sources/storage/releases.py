@@ -498,7 +498,7 @@ class Pack(StrEnum):
         directory the target release or working tree reads. One empty pass
         or gauge file invalidates the entire pack.
         """
-        from tidemark.sources.gauges.ranges  import Range
+        from tidemark.sources.gauges.ranges  import Range, Ranges
         from tidemark.sources.services.tapes import Tape
         from tidemark.sources.swot.origins   import Origins
 
@@ -572,7 +572,10 @@ class Pack(StrEnum):
                     len(path.parts) == 3
                     and path.suffix == ".parquet"
                     and Store.owned(path, frozenset({path.parent.name}))
-                    and Range.from_path(path) is not None
+                    and (
+                        path.name                    == Ranges.name
+                        or Range.from_path(path) is not None
+                    )
                 )
             else:
                 usable = path.suffix != ".json" and Store.owned(

@@ -2,26 +2,108 @@
 Pins the ranges a gauge's directory keeps, covering the name a range writes
 from the instants it covers, the instants it refuses, which range covers
 another, the calendar months a NOAA fetch asks for up to now, how many
-readings a file recording no bounds holds, and which ranges a directory
-takes from another.
+readings a file recording no bounds holds, which ranges a directory takes
+from another, and the one series file a directory's ranges are written into,
+meaning what its footer records, how its columns are encoded, and that it
+reads, bit for bit, as the ranges it was written from.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from common.series   import saved, utc, whole_month
 from common.services import erddap_readings
 from datetime        import datetime, timedelta
-from io              import BytesIO
 from pathlib         import Path
-from polars          import DataFrame, col, read_parquet
+from polars          import Boolean, DataFrame, Float64, Int32, List, String, col, datetime_range, lit, read_parquet
+from polars          import scan_parquet
 from polars.testing  import assert_frame_equal
+from pyarrow.parquet import read_metadata
 from pydantic        import ValidationError
 from pytest          import mark, param, raises
-from typing          import Literal
+from shutil          import copy
+from struct          import pack, unpack
 
 from tidemark.sources.gauges.frames import Instant
-from tidemark.sources.gauges.ranges import Extent, Range, Ranges, UsgsRanges
+from tidemark.sources.gauges.ranges import AirRanges, ErddapRanges, Extent, Range, Ranges, UsgsRanges, written
 from tidemark.sources.gauges.series import ErddapRequest, ErddapSeries
 from tidemark.sources.storage.store import Evidence, Replacement
+
+JUNE_1 = Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1))
+"""
+The first day of June 2025, which the first two readings of `VARIED` fall
+on.
+"""
+
+JUNE_2_ON = Range(end=utc(2025, 6, 4), start=utc(2025, 6, 1, 12))
+"""
+A range fetched after `JUNE_1`, reaching back into its second half, which
+the last two readings of `VARIED` fall inside.
+"""
+
+VARIED = DataFrame(
+    {
+        "gage_feet"        : [
+            -0.0,
+            unpack("<d", pack("<Q", 0x7FF8000000000001))[0],
+            5e-324, None
+        ],
+        "navd88_meters"    : [0.1 + 0.2, float("nan"), 1.7976931348623157e308, -1.25],
+        "qartod_qc_rollup" : [1, None, 4, 9],
+        "time"             : [
+            utc(2025, 6, 1, 0, 0, 0, 1),
+            utc(2025, 6, 1, 18),
+            utc(2025, 6, 1, 18),
+            utc(2025, 6, 3, 23, 59, 59, 999_999)
+        ],
+        "usgs_qualifiers"  : [["ICE", "e"], None, [], ["ICE"]],
+        "verified"         : [True, None, False, True]
+    },
+    schema = {
+        "gage_feet"        : Float64,
+        "navd88_meters"    : Float64,
+        "qartod_qc_rollup" : Int32,
+        "time"             : Instant,
+        "usgs_qualifiers"  : List(String),
+        "verified"         : Boolean
+    }
+)
+"""
+Four readings of every kind of column a series holds, among them a negative
+zero, a NaN carrying a payload, the smallest and the largest numbers a
+64-bit float holds, a sum no decimal writes exactly, instants a microsecond
+from a second, two readings at one instant, and an empty value in every
+column but `time`.
+"""
+
+
+def bits(readings: DataFrame) -> DataFrame:
+    """
+    Reads every 64-bit float of `readings` as the 8 bytes holding it,
+    written in hexadecimal, which tell a negative zero from zero and one NaN
+    from another, beside every other column as it stands.
+    """
+    return readings.with_columns(
+        col(Float64).map_elements(
+            lambda value: pack("<d", value).hex(),
+            return_dtype = String
+        )
+    )
+
+
+def held_as(
+    ranges     : Ranges,
+    readings   : Mapping[Range, DataFrame],
+    **recorded : object
+):
+    """
+    Keeps each frame of `readings` as the answer to its range among
+    `ranges`, in the order given, each in a file of its own whose footer
+    records `recorded`.
+    """
+    ranges.directory.mkdir(exist_ok=True, parents=True)
+
+    for covered, answer in readings.items():
+        written(ranges.unfinished(covered), answer, **recorded)
+        ranges.keep(covered)
 
 
 def kept(covered: Range, ranges: UsgsRanges, readings: Mapping[datetime, datetime]):
@@ -36,18 +118,32 @@ def kept(covered: Range, ranges: UsgsRanges, readings: Mapping[datetime, datetim
     ranges.keep(covered)
 
 
-def test_a_month_opening_at_now_is_left_out_and_the_running_one_ends_at_now():
+def levels(minutes: Sequence[int], *, raised: float = 0.0) -> DataFrame:
     """
-    Asserts that the months a NOAA station asks for leave out one opening at
-    the instant they are built, which an inventory listing a reading at that
-    instant would name, and end the running month at that instant.
+    Builds one reading each of `minutes` after midnight UTC on the first of
+    June 2025, its elevation the minute in millimeters plus `raised`, so two
+    answers to one instant differ wherever `raised` does.
     """
-    now = utc(2025, 6, 1)
+    return DataFrame(
+        {
+            "navd88_meters": [each / 1000 + raised for each in minutes],
+            "time": [utc(2025, 6, 1) + timedelta(minutes=each) for each in minutes]
+        },
+        schema = {"navd88_meters": Float64, "time": Instant}
+    )
 
-    assert Range.monthly([utc(2025, 5, 1), now], now=now) == [whole_month(2025, 5)]
-    assert Range.monthly([utc(2025, 5, 1)], now=utc(2025, 5, 20)) == [
-        Range(end=utc(2025, 5, 20), start=utc(2025, 5, 1))
-    ]
+
+def minutes(since: int, until: int) -> Range:
+    """
+    Covers the minutes from `since` up to `until` after midnight UTC on the
+    first of June 2025.
+    """
+    midnight = utc(2025, 6, 1)
+
+    return Range(
+        end   = midnight + timedelta(minutes=until),
+        start = midnight + timedelta(minutes=since)
+    )
 
 
 @mark.parametrize(
@@ -86,40 +182,67 @@ def test_a_range_covers_another_only_where_it_covers_every_instant_of_it(
     ) is covered
 
 
-def test_a_range_is_named_for_the_instants_it_covers_in_basic_iso_8601():
+def ordered(ranges: Ranges, wanted: Range | None = None) -> DataFrame:
     """
-    Asserts that a range's file name joins its two instants in the basic
-    format of ISO 8601 with a double hyphen, and that the name reads back as
-    the same range.
+    Reads what `ranges` hold, inside `wanted` where it is given, in time
+    order, two readings at one instant in the order they came, each float as
+    `bits` writes it.
     """
-    covered = Range(end=utc(2026, 9, 27, 13, 45), start=utc(2026, 8, 26, 10, 30))
-
-    assert covered.name == "20260826T103000Z--20260927T134500Z.parquet"
-    assert Range.from_path(Path(covered.name)) == covered
-
-
-def test_a_range_refuses_an_instant_without_a_time_zone():
-    """
-    Asserts that a range refuses an instant carrying no time zone, since its
-    file name writes every instant as UTC.
-    """
-    with raises(ValidationError):
-        Range(end=datetime(2025, 6, 3), start=utc(2025, 6, 1))
-
-
-def test_a_range_replaced_once_revised_records_its_span_and_its_evidence():
-    """
-    Asserts that a range a fetch replaced records the two instants its file
-    name joins, without the suffix, beside the instant of the fetch and the
-    evidence of the revision, naming no file it removed.
-    """
-    covered = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 2))
-
-    assert covered.revised(Evidence.TALLY, utc(2025, 6, 10)) == Replacement(
-        evidence = Evidence.TALLY,
-        fetched  = utc(2025, 6, 10),
-        revised  = "20250602T000000Z--20250603T000000Z"
+    return bits(
+        readings = (
+            ranges.scanned(wanted)
+                  .sort("time", maintain_order=True)
+                  .collect()
+        )
     )
+
+
+def test_a_join_records_the_ranges_it_covers_as_one_range(tmp_path: Path):
+    """
+    Asserts that joining an ERDDAP gauge's ranges records every range the
+    join covers as one range in the series file's footer, beside each range
+    it does not cover, keeps each reading no later range answered again
+    under the columns the request asks for, and leaves no range in a file of
+    its own.
+    """
+    ranges  = ErddapRanges(directory=tmp_path)
+    request = ErddapRequest(
+        dataset   = "Hohonu_tide_Bath_ME",
+        variables = ["navd88_meters", "time"]
+    )
+    whole = Range(end=utc(2025, 6, 1), start=Range.epoch)
+    held_as(
+        ranges   = ranges,
+        readings = {
+            whole              : levels([-1440]),
+            minutes(0, 1440)   : levels([0, 600]),
+            minutes(600, 2880) : levels([600, 2000], raised=0.5)
+        }
+    )
+    ranges.join(minutes(0, 2880), request)
+
+    assert (ranges.held, ranges.loose) == ([whole, minutes(0, 2880)], [])
+    assert read_parquet(ranges.series).columns == ["navd88_meters", "time"]
+    assert_frame_equal(
+        ordered(ranges).select("navd88_meters", "time"),
+        bits(
+            levels([-1440, 0]).vstack(levels([600, 2000], raised=0.5))
+        )
+    )
+
+
+def test_a_month_opening_at_now_is_left_out_and_the_running_one_ends_at_now():
+    """
+    Asserts that the months a NOAA station asks for leave out one opening at
+    the instant they are built, which an inventory listing a reading at that
+    instant would name, and end the running month at that instant.
+    """
+    now = utc(2025, 6, 1)
+
+    assert Range.monthly([utc(2025, 5, 1), now], now=now) == [whole_month(2025, 5)]
+    assert Range.monthly([utc(2025, 5, 1)], now=utc(2025, 5, 20)) == [
+        Range(end=utc(2025, 5, 20), start=utc(2025, 5, 1))
+    ]
 
 
 @mark.parametrize(
@@ -158,6 +281,42 @@ def test_a_span_splits_into_ranges_none_longer_than_the_longest(
     assert Range.spanning(end=end, longest=timedelta(days=2), start=start) == expected
 
 
+def test_a_range_is_named_for_the_instants_it_covers_in_basic_iso_8601():
+    """
+    Asserts that a range's file name joins its two instants in the basic
+    format of ISO 8601 with a double hyphen, and that the name reads back as
+    the same range.
+    """
+    covered = Range(end=utc(2026, 9, 27, 13, 45), start=utc(2026, 8, 26, 10, 30))
+
+    assert covered.name == "20260826T103000Z--20260927T134500Z.parquet"
+    assert Range.from_path(Path(covered.name)) == covered
+
+
+def test_a_range_refuses_an_instant_without_a_time_zone():
+    """
+    Asserts that a range refuses an instant carrying no time zone, since its
+    file name writes every instant as UTC.
+    """
+    with raises(ValidationError):
+        Range(end=datetime(2025, 6, 3), start=utc(2025, 6, 1))
+
+
+def test_a_range_replaced_once_revised_records_its_span_and_its_evidence():
+    """
+    Asserts that a range a fetch replaced records the two instants its file
+    name joins, without the suffix, beside the instant of the fetch and the
+    evidence of the revision, naming no file it removed.
+    """
+    covered = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 2))
+
+    assert covered.revised(Evidence.TALLY, utc(2025, 6, 10)) == Replacement(
+        evidence = Evidence.TALLY,
+        fetched  = utc(2025, 6, 10),
+        revised  = "20250602T000000Z--20250603T000000Z"
+    )
+
+
 def test_a_range_writes_its_instants_as_the_interval_a_usgs_query_reads():
     """
     Asserts that a range writes its two instants in RFC 3339, to the second
@@ -167,75 +326,6 @@ def test_a_range_writes_its_instants_as_the_interval_a_usgs_query_reads():
     covered = Range(end=utc(2010, 10, 5, 5), start=utc(2007, 10, 1, 5))
 
     assert covered.interval == "2007-10-01T05:00:00+00:00/2010-10-05T05:00:00+00:00"
-
-
-@mark.parametrize(
-    "compression, rewritten",
-    [param("snappy", True, id="snappy"), param("zstd", False, id="zstd")]
-)
-def test_an_erddap_range_held_compressed_otherwise_is_written_again_with_zstd(
-    bath        : ErddapSeries,
-    compression : Literal["snappy", "zstd"],
-    rewritten   : bool
-):
-    """
-    Asserts that compressing an ERDDAP gauge's ranges writes a range held
-    compressed with any codec but zstd again with zstd alone, holding the
-    same readings, and leaves a range already compressed with zstd as it
-    stands.
-    """
-    readings = erddap_readings([0.2, -0.0], [0, 6])
-    held     = BytesIO()
-    saved(bath, readings=readings)
-    readings.write_parquet(held, compression=compression)
-    path = bath.directory / Range.whole(utc(2025, 6, 3)).name
-    path.write_bytes(held.getvalue())
-
-    bath.ranges.compress(ErddapRequest.recorded(bath.directory))
-
-    assert (bath.ranges.codecs(path), path.read_bytes() != held.getvalue()) == (
-        {"ZSTD"},
-        rewritten
-    )
-    assert_frame_equal(read_parquet(path), readings)
-
-
-def test_a_usgs_gauge_keeps_a_range_a_later_one_covers(tmp_path: Path):
-    """
-    Asserts that a USGS gauge's directory keeps a range that a range fetched
-    after it covers entirely, since the later one holds only the readings
-    USGS modified since, and reads the newest modification either holds, and
-    none before it holds a range.
-    """
-    ranges = UsgsRanges(directory=tmp_path)
-
-    assert ranges.newest(col("last_modified")) is None
-
-    for covered, modified in [
-        (Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1)), utc(2025, 6, 2)),
-        (Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1)), utc(2025, 6, 3))
-    ]:
-        kept(covered, ranges, {utc(2025, 6, 1, 12): modified})
-
-    assert len(ranges.held) == 2
-    assert ranges.newest(col("last_modified")) == utc(2025, 6, 3)
-
-
-def test_an_extent_counts_the_rows_of_a_file_recording_no_bounds(tmp_path: Path):
-    """
-    Asserts that a file whose footer records no smallest or largest time
-    adds its rows to the extent but no instant.
-    """
-    erddap_readings([0.2], [0]).write_parquet(
-        tmp_path / "unbounded.parquet",
-        statistics = False
-    )
-
-    assert Extent.read(tmp_path / "unbounded.parquet") == Extent(
-        first = None,
-        last  = None,
-        rows  = 1
-    )
 
 
 @mark.parametrize(
@@ -300,6 +390,496 @@ def test_a_usgs_gauge_finds_each_run_of_days_holding_a_reading_modified_since(
     )
 
     assert (ranges.changed([covered], since), ranges.changed([], since)) == (runs, [])
+
+
+def test_a_series_file_delta_encodes_time_and_dictionary_encodes_every_other_column(
+    tmp_path: Path
+):
+    """
+    Asserts that a series file is written in groups of 65,536 rows, every
+    column compressed with zstd beside a page index, its time column delta
+    encoded and not dictionary encoded, and every other column dictionary
+    encoded, a list's values among them, with no column byte stream split.
+    """
+    ranges = UsgsRanges(directory=tmp_path)
+    held_as(
+        ranges   = ranges,
+        readings = {
+            Range.whole(utc(2026, 1, 1)): levels(range(70_000)).with_columns(
+                last_modified   = col("time") + timedelta(minutes=8),
+                usgs_qualifiers = lit(["ICE", "e"])
+            )
+        }
+    )
+
+    ranges.consolidate()
+    footer = read_metadata(ranges.series)
+    groups = [footer.row_group(group) for group in range(footer.num_row_groups)]
+    chunks = [
+        group.column(column)
+        for group in groups
+        for column in range(footer.num_columns)
+    ]
+
+    assert [group.num_rows for group in groups] == [65_536, 4_464]
+    assert {
+        (chunk.compression, chunk.has_column_index, chunk.has_offset_index)
+        for chunk in chunks
+    } == {("ZSTD", True, True)}
+    assert {
+        (
+            chunk.path_in_schema,
+            "DELTA_BINARY_PACKED" in chunk.encodings,
+            "RLE_DICTIONARY" in chunk.encodings,
+            "BYTE_STREAM_SPLIT" in chunk.encodings
+        )
+        for chunk in chunks
+    } == {
+        ("last_modified", False, True, False),
+        ("navd88_meters", False, True, False),
+        ("time", True, False, False),
+        ("usgs_qualifiers.list.element", False, True, False)
+    }
+
+
+def test_a_series_file_records_what_the_footer_of_each_range_recorded(tmp_path: Path):
+    """
+    Asserts that the footer of a series file records each range by its
+    span beside what the footer of that range's answer recorded, its query,
+    the instant it was retrieved, and its provenance, nothing for a range
+    whose answer recorded none, and the same for each once a later range is
+    written in, under the `tidemark` key alone.
+    """
+    ranges   = Ranges(directory=tmp_path)
+    recorded = {
+        "retrieved" : "2025-06-10T13:45:00Z",
+        "query"     : {"begin_date": "20250601 00:00", "station": "8418150"},
+        "revision"  : {"commit": "0" * 40, "dirty": False}
+    }
+    held_as(ranges, {JUNE_1: levels([0])}, **recorded)
+    held_as(ranges, {JUNE_2_ON: levels([2000])})
+
+    ranges.consolidate()
+    held_as(ranges, {minutes(4320, 5760): levels([5000])}, **recorded | {"query": {}})
+    ranges.consolidate()
+
+    assert read_metadata(ranges.series).metadata.keys() == {b"tidemark"}
+    assert Ranges.footer(ranges.series) == {
+        "ranges": {
+            JUNE_1.span              : recorded,
+            minutes(4320, 5760).span : recorded | {"query": {}},
+            JUNE_2_ON.span           : {}
+        }
+    }
+    assert ranges.recorded == {
+        JUNE_1              : recorded,
+        minutes(4320, 5760) : recorded | {"query": {}},
+        JUNE_2_ON           : {}
+    }
+
+
+def test_a_series_file_scans_whole_and_over_30_days_as_its_months_read(tmp_path: Path):
+    """
+    Asserts that Polars scans a station's series file, whole and over a
+    30-day window, as the readings the station's months held a month to a
+    file, in time order, and that the directory reads the window the same
+    from the series file.
+    """
+    ranges = Ranges(directory=tmp_path)
+    held_as(
+        ranges   = ranges,
+        readings = {
+            covered: DataFrame(
+                {
+                    "time": datetime_range(
+                        covered.start,
+                        covered.end,
+                        "1h",
+                        closed    = "left",
+                        eager     = True,
+                        time_unit = "us"
+                    )
+                }
+            ).select(navd88_meters=col("time").dt.epoch("s") / 86_400, time="time")
+            for covered in map(whole_month, [2025] * 4, (3, 4, 5, 6))
+        }
+    )
+    window        = Range(end=utc(2025, 5, 16), start=utc(2025, 4, 16))
+    whole, inside = ranges.scanned().collect(), ranges.scanned(window).collect()
+
+    ranges.consolidate()
+    series = scan_parquet(ranges.series)
+
+    assert (whole.height, inside.height) == (122 * 24, 30 * 24)
+    assert_frame_equal(series.collect(), whole.select(series.collect_schema().names()))
+    assert_frame_equal(
+        series.filter(window.within).collect(),
+        inside.select(series.collect_schema().names())
+    )
+    assert_frame_equal(ranges.scanned().collect(), whole)
+    assert_frame_equal(ranges.scanned(window).collect(), inside)
+
+
+FETCHES: list[tuple[Range, DataFrame]] = [
+    (minutes(0, 2880), levels([0, 600, 1500, 2000])),
+    (minutes(1440, 4320), levels([1500, 3000], raised=0.5)),
+    (minutes(600, 1500), levels([700], raised=0.75)),
+    (minutes(0, 2880), levels([0, 700], raised=0.25)),
+    (minutes(0, 5760), levels([100, 5000], raised=1.0))
+]
+"""
+Five answers in the order a gauge fetched them, the first two days of June
+2025, a range reaching back into the second of them, a range the first
+covers, the first asked for again, and a range covering every other.
+"""
+
+
+@mark.parametrize(
+    "consolidated",
+    [
+        param({0, 1, 2, 3, 4}, id="after every fetch"),
+        param({1}, id="after the second"),
+        param({2}, id="after the third"),
+        param({4}, id="after the last")
+    ]
+)
+def test_a_directory_reads_the_same_however_often_its_ranges_are_consolidated(
+    consolidated : set[int],
+    tmp_path     : Path
+):
+    """
+    Asserts that after each of `FETCHES`, a directory consolidated after the
+    fetches a case names holds the ranges and reads, bit for bit, whole and
+    inside three windows, the readings a directory keeping a range to a file
+    holds and reads.
+    """
+    loose, joined = (Ranges(directory=tmp_path / name) for name in ("loose", "joined"))
+
+    for order, (covered, answer) in enumerate(FETCHES):
+        for ranges in (loose, joined):
+            held_as(ranges, {covered: answer})
+
+        if order in consolidated:
+            joined.consolidate()
+
+        assert joined.lasting == loose.held
+
+        for wanted in (
+            None,
+            minutes(0, 1440),
+            minutes(1440, 2880),
+            minutes(2000, 6000)
+        ):
+            assert_frame_equal(ordered(joined, wanted), ordered(loose, wanted))
+
+
+def test_a_usgs_gauge_keeps_a_range_a_later_one_covers(tmp_path: Path):
+    """
+    Asserts that a USGS gauge's directory keeps a range that a range fetched
+    after it covers entirely, since the later one holds only the readings
+    USGS modified since, and reads the newest modification either holds, and
+    none before it holds a range.
+    """
+    ranges = UsgsRanges(directory=tmp_path)
+
+    assert ranges.newest(col("last_modified")) is None
+
+    for covered, modified in [
+        (Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1)), utc(2025, 6, 2)),
+        (Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1)), utc(2025, 6, 3))
+    ]:
+        kept(covered, ranges, {utc(2025, 6, 1, 12): modified})
+
+    assert len(ranges.held) == 2
+    assert ranges.newest(col("last_modified")) == utc(2025, 6, 3)
+
+
+@mark.parametrize(
+    "answers, extent",
+    [
+        param(
+            {whole_month(2025, 5): levels([]), whole_month(2025, 6): levels([0])},
+            Extent(first=utc(2025, 6, 1), last=utc(2025, 6, 1), rows=1),
+            id = "beside a month holding one"
+        ),
+        param({whole_month(2025, 5): levels([])}, Extent(), id="alone")
+    ]
+)
+def test_a_range_holding_no_reading_stays_held_in_the_series_file(
+    answers  : dict[Range, DataFrame],
+    extent   : Extent,
+    tmp_path : Path
+):
+    """
+    Asserts that a month whose answer holds no reading is still held once
+    its directory is consolidated, so a rerun counts it as held, and adds no
+    reading to the extent.
+    """
+    ranges = AirRanges(directory=tmp_path)
+    held_as(ranges, answers)
+
+    ranges.consolidate()
+
+    assert (ranges.files, ranges.held, ranges.extent) == (
+        [ranges.series],
+        [*answers],
+        extent
+    )
+    assert ranges.scanned().collect().height == extent.rows
+
+
+@mark.parametrize(
+    "span, covered",
+    [
+        param(
+            "20260826T103000Z--20260927T134500.250000Z",
+            Range(
+                end   = utc(2026, 9, 27, 13, 45, 0, 250_000),
+                start = utc(2026, 8, 26, 10, 30)
+            ),
+            id = "to the microsecond"
+        ),
+        param("20260927T134500Z--20260826T103000Z", None, id="reversed"),
+        param("series", None, id="no instants")
+    ]
+)
+def test_a_range_reads_back_from_the_span_a_footer_records_it_by(
+    covered : Range | None,
+    span    : str
+):
+    """
+    Asserts that a range reads back from the span it writes, to the
+    microsecond, and that a span joining no two instants in order reads as
+    no range.
+    """
+    assert Range.from_span(span) == covered
+    assert covered is None or covered.span == span
+
+
+def test_a_usgs_series_file_keeps_every_reading_of_every_range(tmp_path: Path):
+    """
+    Asserts that a USGS gauge's series file keeps the reading a range held
+    beside the revision of it a later range covering that range holds,
+    records both ranges, and still finds the day USGS modified a reading
+    on since.
+    """
+    ranges         = UsgsRanges(directory=tmp_path)
+    first, revised = (
+        Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1)),
+        Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1))
+    )
+
+    for covered, modified in ((first, utc(2025, 6, 2)), (revised, utc(2025, 6, 3))):
+        kept(covered, ranges, {utc(2025, 6, 1, 12): modified})
+        ranges.consolidate()
+
+    assert (ranges.held, ranges.files) == ([first, revised], [ranges.series])
+    assert read_parquet(ranges.series)["last_modified"].to_list() == [
+        utc(2025, 6, 2),
+        utc(2025, 6, 3)
+    ]
+    assert ranges.changed([revised], utc(2025, 6, 2)) == [first]
+
+
+@mark.parametrize(
+    "kind, rows",
+    [param(Ranges, 4, id="replacing"), param(UsgsRanges, 6, id="keeping")]
+)
+def test_a_series_file_reads_bit_for_bit_as_the_ranges_written_into_it(
+    kind     : type[Ranges],
+    rows     : int,
+    tmp_path : Path
+):
+    """
+    Asserts that a directory reads the same readings, to the bit of every
+    float and the microsecond of every instant, in the same order and under
+    the same types, whole and inside each range, once its ranges are written
+    into the series file as while each sat in a file of its own, where a
+    later range replaces the readings an earlier one holds inside it and
+    where it replaces none.
+    """
+    ranges = kind(directory=tmp_path)
+    held_as(ranges, {JUNE_1: VARIED.head(3), JUNE_2_ON: VARIED.tail(3).reverse()})
+    loose = {wanted: ordered(ranges, wanted) for wanted in (None, JUNE_1, JUNE_2_ON)}
+
+    ranges.consolidate()
+
+    assert (ranges.loose, loose[None].height) == ([], rows)
+
+    for wanted, expected in loose.items():
+        assert_frame_equal(ordered(ranges, wanted), expected)
+
+
+def test_an_erddap_range_held_with_snappy_is_written_into_the_series_file_with_zstd(
+    bath: ErddapSeries
+):
+    """
+    Asserts that consolidating an ERDDAP gauge's ranges writes a range held
+    compressed with Snappy, as the NERACOOS ERDDAP answers, into the series
+    file with zstd alone, holding every value and column type the range
+    held.
+    """
+    readings = erddap_readings([0.2, -0.0], [0, 6], qartod_qc_rollup=[1, 4])
+    saved(bath, readings=readings)
+    readings.write_parquet(
+        bath.directory / Range.whole(utc(2025, 6, 3)).name,
+        compression = "snappy"
+    )
+
+    bath.ranges.consolidate()
+    footer = read_metadata(bath.ranges.series)
+
+    assert {
+        footer.row_group(0).column(column).compression
+        for column in range(footer.num_columns)
+    } == {"ZSTD"}
+    assert_frame_equal(bits(read_parquet(bath.ranges.series)), bits(readings))
+
+
+def test_an_extent_counts_the_rows_of_a_file_recording_no_bounds(tmp_path: Path):
+    """
+    Asserts that a file whose footer records no smallest or largest time
+    adds its rows to the extent but no instant.
+    """
+    erddap_readings([0.2], [0]).write_parquet(
+        tmp_path / "unbounded.parquet",
+        statistics = False
+    )
+
+    assert Extent.read(tmp_path / "unbounded.parquet") == Extent(
+        first = None,
+        last  = None,
+        rows  = 1
+    )
+
+
+def test_consolidating_a_directory_keeping_no_range_in_a_file_of_its_own_writes_nothing(
+    tmp_path: Path
+):
+    """
+    Asserts that consolidating a directory holding no range writes no series
+    file, and that consolidating one whose ranges the series file already
+    holds leaves that file as it stands, so a fetch adding nothing changes
+    no file a pin reads.
+    """
+    ranges = Ranges(directory=tmp_path)
+    ranges.consolidate()
+
+    assert ranges.files == []
+
+    held_as(ranges, {JUNE_1: levels([0])})
+    ranges.consolidate()
+    written_once = ranges.series.stat()
+    ranges.consolidate()
+
+    assert [path.name for path in tmp_path.iterdir()] == ["series.parquet"]
+    assert (ranges.series.stat().st_ino, ranges.series.stat().st_mtime_ns) == (
+        written_once.st_ino, written_once.st_mtime_ns
+    )
+
+
+def test_taking_every_range_of_a_series_file_moves_the_file_whole(tmp_path: Path):
+    """
+    Asserts that a directory holding no series file takes every range
+    another's series file records by moving that file as it stands, footer
+    and all.
+    """
+    mine, theirs = (Ranges(directory=tmp_path / side) for side in ("mine", "theirs"))
+    held_as(mine, {})
+    held_as(
+        query    = {"station": "8418150"},
+        readings = {MAY: levels([-1]), JUNE: levels([0])},
+        ranges   = theirs
+    )
+    theirs.consolidate()
+    copy(theirs.series, tmp_path / "packed.parquet")
+
+    assert mine.take(theirs) == 2
+    assert (mine.series.read_bytes(), theirs.files) == (
+        (tmp_path / "packed.parquet").read_bytes(),
+        []
+    )
+    assert mine.recorded == dict.fromkeys(
+        [MAY, JUNE],
+        {"query": {"station": "8418150"}}
+    )
+
+
+APRIL, MAY, JUNE = (whole_month(2025, month) for month in (4, 5, 6))
+"""
+Three calendar months of 2025, whose readings `levels` places by their
+minutes before or after midnight UTC on the first of June.
+"""
+
+
+@mark.parametrize(
+    "holding",
+    [param(False, id="none held"), param(True, id="some held")]
+)
+@mark.parametrize(
+    "mine_joined",
+    [param(False, id="to files"), param(True, id="to a file")]
+)
+@mark.parametrize(
+    "theirs_joined",
+    [param(False, id="from files"), param(True, id="from a file")]
+)
+def test_taking_ranges_reads_the_same_whichever_directory_keeps_a_series_file(
+    holding       : bool,
+    mine_joined   : bool,
+    theirs_joined : bool,
+    tmp_path      : Path
+):
+    """
+    Asserts that taking another directory's ranges takes as many, holds the
+    same ranges afterward, and reads the same readings, bit for bit, before
+    and after the taken ranges are consolidated, whether either directory
+    keeps its ranges in a series file or a range to a file, into a directory
+    holding none and into one holding a month the other also holds and part
+    of a month the other holds whole.
+    """
+    def posed(name: str, *joined: bool) -> tuple[Ranges, Ranges]:
+        """
+        Poses the two directories under `name`, each consolidated where
+        `joined` says so.
+        """
+        mine, theirs = (
+            Ranges(directory=tmp_path / name / side) for side in ("mine", "theirs")
+        )
+        held_as(
+            ranges   = mine,
+            readings = {
+                APRIL             : levels([-60 * 1440], raised=0.5),
+                minutes(0, 12960) : levels([0, 60], raised=0.5)
+            }
+            if holding else {}
+        )
+        held_as(
+            ranges   = theirs,
+            readings = {
+                APRIL : levels([-60 * 1440, -50 * 1440]),
+                MAY   : levels([-20 * 1440, -1]),
+                JUNE  : levels([0, 60, 20_000])
+            }
+        )
+
+        for ranges, consolidate in zip((mine, theirs), joined, strict=True):
+            if consolidate:
+                ranges.consolidate()
+
+        return mine, theirs
+
+    expected, released = posed("loose", False, False)
+    mine, theirs       = posed("joined", mine_joined, theirs_joined)
+
+    assert mine.take(theirs) == expected.take(released) == (2 if holding else 3)
+    assert mine.lasting == expected.held
+    assert_frame_equal(ordered(mine), ordered(expected))
+
+    mine.consolidate()
+
+    assert mine.held == expected.held
+    assert_frame_equal(ordered(mine), ordered(expected))
 
 
 def test_taking_ranges_moves_each_one_no_held_range_covers_and_drops_what_it_covers(

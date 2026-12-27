@@ -184,6 +184,20 @@ def test_a_fetch_asks_for_the_days_whose_tallies_differ_from_the_gauges(
     assert bath.ranges.held == [covered, Range(end=frozen, start=utc(2025, 6, 1))]
 
 
+def codecs(path: Path) -> set[str]:
+    """
+    Reads the codec of every column chunk the Parquet file at `path` holds,
+    as its footer names each, such as `ZSTD` or `SNAPPY`.
+    """
+    footer = read_metadata(path)
+
+    return {
+        footer.row_group(group).column(column).compression
+        for group in range(footer.num_row_groups)
+        for column in range(footer.num_columns)
+    }
+
+
 def fetched_once(
     answering : Answering,
     built     : Callable[..., UsgsSeries],
@@ -314,7 +328,7 @@ def test_a_fetch_keeps_the_readings_of_a_day_the_erddap_stopped_answering(
 
     assert bath.fetch(refresh=refresh).added == (3 if refresh else 1)
     assert (
-        bath.ranges.inside(Range.whole(frozen)).collect()["navd88_meters"]
+        bath.ranges.scanned(Range.whole(frozen)).collect()["navd88_meters"]
         .sort()
         .to_list()
     ) == [
@@ -342,7 +356,7 @@ def test_a_dataset_publishing_other_columns_and_no_reading_keeps_every_reading(
 
     assert bath.fetch(refresh=True).added == 0
     assert (
-        bath.ranges.inside(Range.whole(frozen)).collect()["navd88_meters"]
+        bath.ranges.scanned(Range.whole(frozen)).collect()["navd88_meters"]
         .sort()
         .to_list()
     ) == [0.2, 0.3, 0.5]
@@ -373,7 +387,7 @@ def test_a_dataset_publishing_other_columns_keeps_the_readings_of_a_day_it_omits
     assert bath.fetch(refresh=True).added == 2
 
     kept = (
-        bath.ranges.inside(Range.whole(frozen))
+        bath.ranges.scanned(Range.whole(frozen))
             .collect()
             .sort("time")
     )
@@ -449,9 +463,7 @@ def test_a_fetch_joins_30_shorter_ranges_on_disk_before_asking_for_the_rest(
 
     assert answering.calls(ErddapRecord)[5]["url"].endswith("&time>=1748822400.0")
     assert bath.ranges.held == [joined, Range(end=frozen, start=utc(2025, 6, 2))]
-    assert read_parquet(bath.directory / joined.name).columns == [
-        "navd88_meters", "time"
-    ]
+    assert read_parquet(bath.ranges.series).columns == ["navd88_meters", "time"]
     assert bath.frame(june)["navd88_meters"].to_list() == levels
 
 
@@ -526,11 +538,11 @@ def test_a_fetch_of_a_gauge_holding_nothing_asks_for_its_whole_series(
     """
     Asserts that a gauge holding no range asks the ERDDAP for the time, the
     water surface elevation, and the flag column the dataset publishes from
-    1970-01-01 to now, writes the readings the server answered with under
-    the name of that range compressed with zstd alone, holding every value
-    and column type it answered with, counted as one range new to the gauge,
-    and records the request in `manifest.json`, leaving no temporary file
-    behind.
+    1970-01-01 to now, writes the readings the server answered with into
+    the gauge's series file, recorded as that range and compressed with zstd
+    alone, holding every value and column type it answered with, counted as
+    one range new to the gauge, and records the request in `manifest.json`,
+    leaving no temporary file and no file of the range's own behind.
     """
     answer = erddap_series([0.259, 0.204], [0, 6], qartod_qc_rollup=[1, 1])
     answering(ErddapRecord, erddap_info(flagged=True), answer)
@@ -538,11 +550,8 @@ def test_a_fetch_of_a_gauge_holding_nothing_asks_for_its_whole_series(
     covered = Range.whole(frozen)
 
     assert (fetched.new, fetched.revised) == (1, 0)
-    assert bath.ranges.codecs(bath.directory / covered.name) == {"ZSTD"}
-    assert_frame_equal(
-        read_parquet(bath.directory / covered.name),
-        read_parquet(answer.content)
-    )
+    assert (bath.ranges.held, codecs(bath.ranges.series)) == ([covered], {"ZSTD"})
+    assert_frame_equal(read_parquet(bath.ranges.series), read_parquet(answer.content))
     assert from_json((bath.directory / "manifest.json").read_text()) == {
         "dataset"   : "Hohonu_tide_Bath_ME",
         "variables" : ["navd88_meters", "qartod_qc_rollup", "time"]
@@ -553,7 +562,7 @@ def test_a_fetch_of_a_gauge_holding_nothing_asks_for_its_whole_series(
     )
     assert answering.calls(ErddapRecord)[1]["url"].endswith("&time>=0.0")
     assert sorted(path.name for path in bath.directory.iterdir()) == [
-        covered.name, "manifest.json"
+        "manifest.json", "series.parquet"
     ]
 
 
@@ -969,25 +978,30 @@ def test_a_fetch_whose_columns_the_erddap_refuses_asks_for_the_whole_series_agai
     ]
 
 
-def test_a_fetch_writes_a_range_held_with_snappy_again_with_zstd_asking_for_no_reading(
+def test_a_fetch_writes_a_range_held_in_a_file_of_its_own_into_the_series_file(
     answering : Answering,
     bath      : ErddapSeries
 ):
     """
-    Asserts that a fetch of a gauge holding a range compressed with Snappy,
-    as the NERACOOS ERDDAP answers, with no day due, writes that range again
-    with zstd alone, holding the same readings, and asks the ERDDAP for its
-    tallies and for no reading.
+    Asserts that a fetch of a gauge holding a range in a file of its own,
+    compressed with Snappy as the NERACOOS ERDDAP answers, with no day due,
+    writes that range into the series file with zstd alone, holding the same
+    readings and still held as the same range, removes the range's own file,
+    and asks the ERDDAP for its tallies and for no reading.
     """
     readings = erddap_readings([0.2], [-60 * 24 * 40])
-    path     = bath.directory / Range.whole(utc(2025, 6, 3)).name
+    covered  = Range.whole(utc(2025, 6, 3))
     saved(bath, readings=readings)
-    readings.write_parquet(path, compression="snappy")
+    readings.write_parquet(bath.directory / covered.name, compression="snappy")
     answering(ErddapRecord, *erddap_tally(readings))
     bath.fetch()
 
-    assert bath.ranges.codecs(path) == {"ZSTD"}
-    assert_frame_equal(read_parquet(path), readings)
+    assert (bath.ranges.held, bath.ranges.files, codecs(bath.ranges.series)) == (
+        [covered],
+        [bath.ranges.series],
+        {"ZSTD"}
+    )
+    assert_frame_equal(read_parquet(bath.ranges.series), readings)
     assert [call["url"].rsplit("&", 1)[-1] for call in answering.calls(
         ErddapRecord
     )] == [
@@ -1181,6 +1195,40 @@ def test_a_noaa_fetch_saves_each_month_it_asks_for(
     ]
     assert len(answering.calls(CoopsLevels)) == 4
     assert read_parquet(portland.means_file).rows() == [(0.225, utc(2025, 3, 1))]
+
+
+@mark.usefixtures("in_turn")
+def test_a_noaa_fetch_writes_each_month_held_in_a_file_of_its_own_into_a_series_file(
+    answering : Answering,
+    portland  : CoopsSeries
+):
+    """
+    Asserts that a fetch of a station holding a month of water levels and
+    a month of air temperature, each in a file of its own, writes each into
+    a series file, one for the water levels and one in the `air` directory,
+    leaving no month in a file of its own, and that the station then holds
+    the same months, reads the same frames, and takes the same pin as while
+    each month sat in a file of its own.
+    """
+    saved_levels(answering, whole_month(2025, 3), portland, *VERIFIED_EDGES)
+    saved_air(answering, whole_month(2025, 3), portland, ("2025-03-01 00:00", 2.0))
+    answering(CoopsLevels, coops_means())
+    march = Span(date(2025, 3, 1), date(2025, 3, 31))
+    held  = (portland.frame(march), portland.air.frame(), portland.pinned)
+
+    portland.save([])
+
+    assert {str(path.relative_to(portland.directory)) for path in portland.files} == {
+        "air/manifest.json", "air/series.parquet", "manifest.json",
+        "means.parquet", "series.parquet"
+    }
+    assert (portland.ranges.held, portland.air.ranges.held) == (
+        [whole_month(2025, 3)],
+        [whole_month(2025, 3)]
+    )
+    assert_frame_equal(portland.frame(march), held[0])
+    assert_frame_equal(portland.air.frame(), held[1])
+    assert portland.pinned == held[2]
 
 
 def test_a_noaa_fetch_keeps_its_months_oldest_first_whatever_order_they_land_in(
@@ -1402,7 +1450,7 @@ def test_a_noaa_month_reads_each_flag_into_its_own_column(
     )
     portland.save(fresh(whole_month(2025, 6)))
 
-    assert read_parquet(portland.directory / whole_month(2025, 6).name).select(
+    assert read_parquet(portland.ranges.series).select(
         "coops_outliers_or_inferred",
         "coops_flat_tolerance",
         "coops_rate_of_change",
@@ -1433,9 +1481,11 @@ def test_a_noaa_month_records_how_it_was_fetched_in_its_footer(
 ):
     """
     Asserts that a month's footer records, under its `tidemark` key, the
-    instant it was retrieved, the query, the datum heights the catalog
-    keeps for the station, and the commit checked out, and that the file is
-    written with zstd and the time column delta encoded.
+    instant it was retrieved, the query, the datum heights the catalog keeps
+    for the station, and the commit checked out, that the file is written
+    with zstd and the time column delta encoded, and that the footer of the
+    station's series file records the same for the month once the month is
+    written into it.
     """
     saved_levels(
         answering,
@@ -1461,6 +1511,10 @@ def test_a_noaa_month_records_how_it_was_fetched_in_its_footer(
         text = True
     ).strip()
     assert (time.compression, "DELTA_BINARY_PACKED" in time.encodings) == ("ZSTD", True)
+
+    portland.ranges.consolidate()
+
+    assert portland.ranges.recorded == {whole_month(2025, 6): footer}
 
 
 @mark.parametrize(
@@ -1576,17 +1630,17 @@ def test_a_noaa_station_keeps_its_manifest_its_months_and_its_means(
 ):
     """
     Asserts that a NOAA station packs its `manifest.json`, its
-    `revisions.json`, each month it holds, and the monthly means a fetch
-    recorded, and nothing else its directory holds.
+    `revisions.json`, the series file holding its months, and the monthly
+    means a fetch recorded, and nothing else its directory holds.
     """
     saved_levels(answering, whole_month(2025, 3), portland, *VERIFIED_EDGES)
+    portland.ranges.consolidate()
     (portland.directory / "notes.txt").touch()
     portland.means_file.touch()
     Store.revisions(portland.directory).touch()
 
     assert sorted(path.name for path in portland.files) == [
-        whole_month(2025, 3).name,
-        "manifest.json", "means.parquet", "revisions.json"
+        "manifest.json", "means.parquet", "revisions.json", "series.parquet"
     ]
 
 
@@ -1597,7 +1651,7 @@ def test_a_noaa_station_packs_its_air_temperature_beside_its_water_levels(
     """
     Asserts that a NOAA station packs the `manifest.json` of its `air`
     directory and each month of air temperature it holds, beside its own
-    files.
+    files, a month kept in a file of its own among them.
     """
     saved_levels(answering, whole_month(2025, 3), portland, *VERIFIED_EDGES)
     saved_air(answering, whole_month(2025, 3), portland, ("2025-03-01 00:00", 2.0))
@@ -1810,8 +1864,9 @@ def test_an_answer_holding_no_reading_leaves_the_readings_a_gauge_holds_in_place
     fetched = bath.fetch()
 
     assert (fetched.added, fetched.extent.days) == (0, ("2025-06-01", "2025-06-01"))
+    assert bath.ranges.held == [stocked]
     assert sorted(path.name for path in bath.directory.iterdir()) == [
-        stocked.name, "manifest.json"
+        "manifest.json", "series.parquet"
     ]
 
 
@@ -2255,7 +2310,7 @@ def test_a_refresh_records_only_the_days_the_erddap_answers(
             frozen
         )
     ]
-    assert bath.ranges.inside(
+    assert bath.ranges.scanned(
         Range.whole(frozen)
     ).collect()["navd88_meters"].to_list() == [
         0.25, 0.3, 0.5, 0.7
@@ -2289,7 +2344,7 @@ def test_a_refresh_replaces_every_reading_of_a_day_the_erddap_still_answers(
     bath.fetch(refresh=True)
 
     assert (
-        bath.ranges.inside(Range.whole(frozen)).collect()["navd88_meters"]
+        bath.ranges.scanned(Range.whole(frozen)).collect()["navd88_meters"]
         .sort()
         .to_list()
     ) == [
@@ -3104,7 +3159,7 @@ def test_a_series_outside_the_erddap_pins_every_column_it_holds(bath: ErddapSeri
     series = Series(station=bath.station)
     saved(series, readings=erddap_readings([0.2, 0.3], [0, 6], **GRADED))
 
-    assert series.pinned == Pinned.read(series.ranges.scanned(series.ranges.held))
+    assert series.pinned == Pinned.read(series.ranges.scanned())
 
 
 def test_a_series_reads_each_instant_from_the_last_range_fetched_covering_it(
@@ -3386,15 +3441,15 @@ def test_a_usgs_range_records_how_it_was_fetched_in_its_footer(
     gardiner  : Callable[..., UsgsSeries]
 ):
     """
-    Asserts that a USGS range's footer records, under its `tidemark` key,
-    the query its window was asked with, through the one writer a NOAA
-    month's footer pins the rest of.
+    Asserts that the footer of a USGS gauge's series file records, for the
+    window a whole fetch kept, the query the window was asked with, through
+    the one writer a NOAA month's footer pins the rest of.
     """
-    path = fetched_once(answering, gardiner, *GARDINER_JUNE).ranges.files[0]
+    ranges = fetched_once(answering, gardiner, *GARDINER_JUNE).ranges
 
-    assert from_json(read_parquet_metadata(path)["tidemark"])["query"] == {
-        "time": "2025-06-01T00:00:00+00:00/2025-06-10T13:45:00+00:00"
-    }
+    assert [record["query"] for record in ranges.recorded.values()] == [
+        {"time": "2025-06-01T00:00:00+00:00/2025-06-10T13:45:00+00:00"}
+    ]
 
 
 @mark.usefixtures("clone", "frozen", "in_turn")
@@ -4075,7 +4130,7 @@ def test_a_noaa_air_month_reads_each_reading_and_flag_into_the_air_directory(
     )
     assert portland.save([Month(air=True, covered=whole_month(2025, 6))]).added == 2
     assert portland.ranges.held == []
-    assert read_parquet(portland.air.directory / whole_month(2025, 6).name).rows() == [
+    assert read_parquet(portland.air.ranges.series).rows() == [
         (utc(2025, 6, 1), 15.3, 1, 0, 1),
         (utc(2025, 6, 1, 0, 6), None, 1, 0, 1)
     ]
@@ -4202,15 +4257,21 @@ def test_an_erddap_gauge_keeps_its_records_and_its_ranges(
     stocked : Range
 ):
     """
-    Asserts that a gauge the ERDDAP serves packs its `manifest.json`,
-    its `revisions.json`, and each range it holds, and nothing else its
-    directory holds.
+    Asserts that a gauge the ERDDAP serves packs its `manifest.json`, its
+    `revisions.json`, and each range it holds, in a file of its own and then
+    in the series file, and nothing else its directory holds.
     """
     (bath.directory / "notes.txt").touch()
     Store.revisions(bath.directory).touch()
 
     assert sorted(path.name for path in bath.files) == [
         stocked.name, "manifest.json", "revisions.json"
+    ]
+
+    bath.ranges.consolidate()
+
+    assert sorted(path.name for path in bath.files) == [
+        "manifest.json", "revisions.json", "series.parquet"
     ]
 
 

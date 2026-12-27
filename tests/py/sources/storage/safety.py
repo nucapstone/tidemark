@@ -311,6 +311,10 @@ def test_expert_coverage_requires_a_numbered_pass(name: str, tmp_path: Path):
             Pack.COOPS, "gauges/NWLON_8418150",
             "20250101T000000Z--20250201T000000Z.parquet",
             "20250201T000000Z--20250301T000000Z.parquet"
+        ),
+        (
+            Pack.USGS, "gauges/USGS_tide_Gardiner_ME",
+            "series.parquet", "20250201T000000Z--20250301T000000Z.parquet"
         )
     ]
 )

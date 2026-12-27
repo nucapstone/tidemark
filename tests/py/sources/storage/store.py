@@ -1066,8 +1066,12 @@ def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
     `data/`, leaving `data/provided/` and `data/runs/` in place.
     """
     for name in [
-        "provided/survey.csv", "runs/json_cache",
-        "stray.txt", "swot/l2/expert/SWOT_L2_LR_SSH_Expert_pass.nc"
+        "gauges/NWLON_8418150/air/series.parquet",
+        "gauges/NWLON_8418150/series.parquet",
+        "provided/survey.csv",
+        "runs/json_cache",
+        "stray.txt",
+        "swot/l2/expert/SWOT_L2_LR_SSH_Expert_pass.nc"
     ]:
         (data.root / name).parent.mkdir(exist_ok=True, parents=True)
         (data.root / name).touch()

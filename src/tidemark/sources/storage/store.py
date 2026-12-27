@@ -1466,7 +1466,7 @@ class Store(BaseModel, extra="forbid"):
             if len(folders) != 1 and not (len(folders) == 2 and folders[1] == "air"):
                 return False
             instant = r"[0-9]{8}T[0-9]{6}(?:[.][0-9]{6})?Z"
-            return record or name == "means.parquet" or bool(
+            return record or name in {"means.parquet", "series.parquet"} or bool(
                 fullmatch(rf"{instant}--{instant}[.]parquet", name)
             )
         if folders:

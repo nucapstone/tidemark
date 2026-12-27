@@ -15,9 +15,7 @@ from io              import StringIO
 from pathlib         import Path
 from polars          import DataFrame, Expr, Float64, Int64, LazyFrame, String, any_horizontal, arg_where, col, concat
 from polars          import datetime as instant_from, exclude, int_range, lit, read_csv, read_parquet, struct, when
-from pyarrow.parquet import write_table
 from pydantic        import AwareDatetime, BaseModel, Field
-from pydantic_core   import to_json
 from requests        import HTTPError
 from typing          import ClassVar, Self
 
@@ -29,6 +27,7 @@ from tidemark.sources.gauges.exceptions import Unreferenced
 from tidemark.sources.gauges.frames     import AirFrame, AirSchema, Instant, KEY, MeansSchema, SeriesFrame, SeriesSchema
 from tidemark.sources.gauges.frames     import TableSchema
 from tidemark.sources.gauges.ranges     import AirRanges, ErddapRanges, Extent, Range, Ranges, Tally, UsgsRanges
+from tidemark.sources.gauges.ranges     import written
 from tidemark.sources.gauges.schemas    import CoopsInventory, CoopsLevels, CoopsStretch, ErddapRecord, ErddapVariables
 from tidemark.sources.gauges.schemas    import FOOT, UsgsLocation, UsgsPage, UsgsTimeSeries
 from tidemark.sources.services.schemas  import Fetched
@@ -634,9 +633,10 @@ class Series(BaseModel, extra="forbid", frozen=True):
     def files(self) -> list[Path]:
         """
         Locates every file the gauge's directory keeps for its series, the
-        files `Store.records` names where a fetch has written them, the file
-        of each range it holds, and each of `sidecars` a fetch has written,
-        which `tidemark pack` packs.
+        files `Store.records` names where a fetch has written them, the
+        series file holding its ranges beside each range kept in a file of
+        its own, and each of `sidecars` a fetch has written, which `tidemark
+        pack` packs.
         """
         return [
             *Store.records(self.directory),
@@ -675,9 +675,9 @@ class Series(BaseModel, extra="forbid", frozen=True):
 
         A copy or an earlier revision of a reading the ranges still hold
         drops out as `distinct` drops it. Until a pin is taken, the frame
-        reads only the schema each range's file declares.
+        reads only the schema each file declares.
         """
-        readings = self.ranges.scanned(self.ranges.held).filter(self.reached)
+        readings = self.ranges.scanned().filter(self.reached)
         if self.provided.path.is_file():
             readings = (
                 self.provided.replace(readings.with_columns(*self.elevations))
@@ -753,11 +753,14 @@ class Series(BaseModel, extra="forbid", frozen=True):
 
     def counted(self, added: int, *, new: int, revised: int) -> Fetch:
         """
-        Records a fetch of this gauge that added `added` readings, saved
-        `new` months or ranges the gauge held none of, and replaced
-        `revised` once the source revised them, beside the extent its ranges
-        hold now.
+        Writes each range the fetch kept into the gauge's series file, as
+        `Ranges.consolidate` sets out, and records a fetch of this gauge
+        that added `added` readings, saved `new` months or ranges the gauge
+        held none of, and replaced `revised` once the source revised them,
+        beside the extent its ranges hold now.
         """
+        self.ranges.consolidate()
+
         return Fetch(
             added     = added,
             directory = self.directory,
@@ -778,10 +781,10 @@ class Series(BaseModel, extra="forbid", frozen=True):
         Reads the series over `span` into one frame, one row per reading,
         ordered by time.
 
-        Only the ranges reaching into the span are read, and each reading is
-        kept only where no range fetched after its own covers its instant,
-        so a reading the server revised or removed between two fetches reads
-        as the later fetch answered, and only where `reached` keeps it. Each
+        Only the readings inside the span are read, and each reading is kept
+        only where no range fetched after its own covers its instant, so a
+        reading the server revised or removed between two fetches reads as
+        the later fetch answered, and only where `reached` keeps it. Each
         elevation the series reads off another is worked out on the source's
         readings, and the provided file's readings then replace them across
         each stretch of the file's, as `Provided.replace` sets out, before
@@ -807,7 +810,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
         readings = (
             self.provided.replace(
                 (
-                    self.ranges.inside(wanted)
+                    self.ranges.scanned(wanted)
                         .filter(self.reached)
                         .with_columns(*self.elevations)
                 )
@@ -924,7 +927,7 @@ class CoopsAir(BaseModel, extra="forbid", frozen=True):
 
         return AirSchema.validate(
             (
-                self.ranges.scanned(self.ranges.held)
+                self.ranges.scanned()
                     .with_columns(lit(self.station).alias(KEY))
                     .sort("time")
                     .collect()
@@ -986,8 +989,8 @@ class ErddapSeries(Series):
     credit: ClassVar[Credit] = Credit(
         cut = (
             "This tar holds the water levels Tidemark's fetch kept for each gauge "
-            "the NERACOOS ERDDAP serves, in the ranges `tidemark fetch gauges` "
-            "requested from it."
+            "the NERACOOS ERDDAP serves, a gauge to a file, from the ranges "
+            "`tidemark fetch gauges` requested from it."
         )
     )
     """
@@ -1120,7 +1123,9 @@ class ErddapSeries(Series):
     def fetch(self, *, refresh: bool = False) -> Fetch:
         """
         Fetches the readings the gauge lacks from the NERACOOS ERDDAP into
-        its directory, saving the answer as a file of its own.
+        its directory, writing each answer it keeps, and each range the
+        directory keeps in a file of its own, into the gauge's series file,
+        as `counted` sets out.
 
         A gauge holding no reading or no readable `manifest.json` is fetched
         whole, with the columns the dataset's information table names,
@@ -1131,10 +1136,8 @@ class ErddapSeries(Series):
         `manifest.json` records. The first run of days reaching past the
         newest reading held is asked for up to now, from no later than the
         newest range held ends, and saved as a range of its own, whereas
-        an earlier one is written into the files already holding it. Before
-        any of that, each range held compressed otherwise than with zstd
-        is written again, as `ErddapRanges.compress` sets out. A join or
-        a refused query asks the information table, once for each series
+        an earlier one is written among the readings already held. A join
+        or a refused query asks the information table, once for each series
         as `published` reads it, which columns the dataset publishes, and
         where it names other columns than `manifest.json` records, the fetch
         empties the directory and asks for the whole series with those in
@@ -1209,8 +1212,6 @@ class ErddapSeries(Series):
 
         if refresh:
             return self.refreshed(last, now, recorded)
-
-        self.ranges.compress(recorded)
 
         if (due := self.ranges.due) is not None:
             if recorded != self.published:
@@ -1342,9 +1343,9 @@ class CoopsSeries(RequestedSeries):
     credit: ClassVar[Credit] = Credit(
         cut = (
             "This tar holds the water levels Tidemark's fetch kept for each NOAA "
-            "station, a month to a file on the station datum, beside the verified "
+            "station, a station to a file on the station datum, beside the verified "
             "monthly means the station records, as `tidemark fetch gauges` requested "
-            "them from the CO-OPS Data API."
+            "them a month at a time from the CO-OPS Data API."
         )
     )
     """
@@ -1732,6 +1733,7 @@ class CoopsSeries(RequestedSeries):
         ]
         Replacements.record(self.directory, replaced)
         self.record()
+        self.air.ranges.consolidate()
 
         return self.counted(
             sum(extent.rows for _, extent in kept),
@@ -1779,8 +1781,9 @@ class UsgsSeries(RequestedSeries):
     credit: ClassVar[Credit] = Credit(
         cut = (
             "This tar holds the gage heights Tidemark's fetch kept for each USGS "
-            "gauge, beside each one's elevation above NAVD 88, in the ranges `tidemark "
-            "fetch gauges` requested from the USGS Water Data API."
+            "gauge, beside each one's elevation above NAVD 88, a gauge to a file, "
+            "from the ranges `tidemark fetch gauges` requested from the USGS Water "
+            "Data API."
         )
     )
     """
@@ -2054,22 +2057,10 @@ def stored(
     readings   : DataFrame
 ):
     """
-    Writes `readings`, one range of a gauge's series, to `path` as Parquet
-    with zstd at level 19, the time column delta encoded and no column
-    dictionary encoded, its footer recording, under a `tidemark` key, the
-    instant the answer was retrieved and `query` beside `provenance`.
+    Writes `readings`, the answer to one range of a gauge's series, to
+    `path` as `written` writes a file, its footer recording, under a
+    `tidemark` key, the instant the answer was retrieved and `query` beside
+    `provenance`, which `Ranges.consolidate` carries into the footer of the
+    gauge's series file.
     """
-    write_table(
-        readings.to_arrow().replace_schema_metadata(
-            {
-                "tidemark": to_json(
-                    {"query": query, "retrieved": Range.now(), **provenance}
-                )
-            }
-        ),
-        path,
-        column_encoding   = {"time": "DELTA_BINARY_PACKED"},
-        compression       = "zstd",
-        compression_level = 19,
-        use_dictionary    = False
-    )
+    written(path, readings, query=query, retrieved=Range.now(), **provenance)
