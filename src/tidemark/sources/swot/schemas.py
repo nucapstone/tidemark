@@ -1744,10 +1744,10 @@ class Parts(Request):
     def seeded(self, listing: Iterable[Named]) -> Seeded | None:
         """
         Seeds the passes of `listing` the fetch's directory lacks from the
-        tar of `pack` the newest release carrying it holds, handing `seed`
-        each that began before the release was published, as `Pack.seed`
-        sets out, wherever the directory holds nothing yet or records this
-        manifest, so the seed empties no directory.
+        layers of `pack` the pinned OCI snapshot holds, handing `seed` each
+        that began before the snapshot's cutoff, as `Pack.seed` sets out,
+        wherever the directory holds nothing yet or records this manifest,
+        so the seed empties no directory.
 
         Returns:
             What `Pack.seed` returns, or `None` where no tar carries the

@@ -694,14 +694,14 @@ def schedule() -> Schedule:
         ),
         param(
             "accounts for it. A neighbor accounts for a bias where, on each side of "
-            "the gauge's record, the gauge's level less the neighbor's, less the "
-            "neighbor's own median residual, lies within the largest anchor "
-            "standard deviation of the gauge's median residual with its sign "
-            "turned. ",
+            "the gauge's record, the gauge's level less the neighbor's lies within "
+            "the largest anchor standard deviation of that side's median residual "
+            "with its sign turned, reading the level after any step for both sides "
+            "of a stepped record. ",
             id = "traced"
         ),
         param(
-            "turned. [`mise run data:compare`](../reproduce/tasks.md#data) rebuilds "
+            "record. [`mise run data:compare`](../reproduce/tasks.md#data) rebuilds "
             "the table, and ",
             id = "rebuilt"
         )
@@ -711,9 +711,10 @@ def test_the_outlined_paragraph_states_each_threshold(stated: str):
     """
     Asserts that the paragraph the comparison method closes its statistics
     on states how far below zero a target's bias sits for the statistics
-    page to trace it, how close a neighbor's level sits for the neighbor to
-    account for it, in a sentence of its own naming whose level and whose
-    median residual it reads, and the task that rebuilds the table.
+    page to trace it, how close a neighbor's level sits for the neighbor
+    to account for it, in a sentence of its own naming the side's median
+    residual and the level after any step that `Comparison.sides` reads
+    under `matched`, and the task that rebuilds the table.
     """
     assert stated in Comparison.outlined()
 

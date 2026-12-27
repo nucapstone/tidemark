@@ -64,15 +64,14 @@ A rebuild or a check of the comparison or of the departures also runs as two sha
 
 The task then waits on `🌊 CI`, `🌊 Draft`, and the `build` job of `🌊 Pages` while it pushes the OCI snapshot to GHCR and proves the release. The proof runs the unified verification over the checkout's own `data/` in an empty Hamilton cache, beside an in-memory sample of `Samples.restaged` and the parity of a staged `tidemark replay --from <staging> --check`, and each passing proof is cached under `.cache/release/<version>/`, keyed by `head^{tree}`.
 
-The task stops at two explicit checkpoints, `REVIEW`, which `--approve-notes` passes, and `PUBLISH`, which an interactive confirmation or `--publish` passes and `--yes` alone never does. Past them, it runs these steps in order:
+The task stops first at the `REVIEW` checkpoint, which `--approve-notes` passes. It then attaches the verified anchor assets (*`site.tar`, `NOTICE.md`, and any licensed `talk-*.webm` media*) to the draft and verifies every pre-publish invariant again before stopping at the `PUBLISH` checkpoint, which an interactive confirmation or `--publish` passes and `--yes` alone never does. Past `PUBLISH`, it runs these steps in order:
 
-1. Attaches the verified anchor assets (*`site.tar`, `NOTICE.md`, and any licensed `talk-*.webm` media*) to the draft
-2. Verifies every pre-publish invariant again
-3. Publishes the immutable release and verifies its Sigstore attestation
-4. Rolls open milestone items over via batched GraphQL
-5. Files the issue that numbers the release where none exists
-6. Opens a draft pull request that closes that issue by updating `releases.json` and bumping `pyproject.toml` and `uv.lock` to the next version
-7. Closes the released milestone
+1. Verifies every pre-publish invariant once more
+2. Publishes the immutable release and verifies its Sigstore attestation
+3. Rolls open milestone items over via batched GraphQL
+4. Files the issue that numbers the release where none exists
+5. Opens a draft pull request that closes that issue by updating `releases.json` and bumping `pyproject.toml` and `uv.lock` to the next version
+6. Closes the released milestone
 
 A `--dry-run` rehearses preflight, staging, and proof, naming each write, without mutating GitHub, GHCR, or git beyond a `git fetch` of `origin/main` and of a pushed version bump branch, writing its proof and staging files under `.cache/release/` and the proof's replay under `.cache/replay/staging/`, and exits `75` when ready. [`tidemark update`](../reproduce/commands.md#tidemark-update) shows the same dry-run plan where it offers the release.
 

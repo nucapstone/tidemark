@@ -11,6 +11,7 @@ prints.
 from collections.abc   import Callable, Iterator
 from common.clock      import NOON
 from common.releases   import Releasing, tarred, uploaded, viewed
+from common.repo       import ROOT
 from compression.zstd  import CompressionParameter
 from hashlib           import sha256
 from io                import StringIO
@@ -1532,6 +1533,27 @@ def test_pack_segment_for_bundles_calval_cycles_400_and_above():
     assert Pack.segment_for("399") == "399"
     assert Pack.segment_for("400") == "calval"
     assert Pack.segment_for("578") == "calval"
+
+
+@mark.parametrize(
+    ("cycle", "settled"),
+    [
+        param("001", 10, id="settled-decade"),
+        param("474", 0, id="calval")
+    ]
+)
+def test_the_swot_page_names_each_archive_a_seed_reads(cycle: str, settled: int):
+    """
+    Asserts that the section of the SWOT page on seeding names the archive
+    `Pack.segment_for` packs a settled decade and a CalVal cycle under, and
+    seeds from the snapshot `data.toml` pins rather than the newest release.
+    """
+    page    = (ROOT / "docs/pages/data/swot.md").read_text(encoding="utf-8")
+    seeding = page.partition("### Seeding From a Release")[2].partition("\n### ")[0]
+
+    assert f"`{Pack.segment_for(cycle, settled_through=settled)}`" in seeding
+    assert "the OCI snapshot `data.toml` pins" in seeding
+    assert "newest release" not in seeding
 
 
 def test_unpacking_a_pack_the_release_spans_no_tar_of_is_refused(

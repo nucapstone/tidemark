@@ -65,10 +65,16 @@ The fetch logs in from any of the three places [Save the Earthdata Login](../rep
 
 ### Seeding From a Release
 
-Each release packs each file's directory, for the two Level 2 files and the Level 3 file, into several tars, one holding the directory's `manifest.json` and one for each cycle holding that cycle's passes. A release therefore carries only the cycles whose passes arrived or changed since an earlier one and names the release carrying each of the rest. No tar carries the samples table, which every fetch fills again from the passes, as [The Release](index.md#the-release) sets out. Nearly all of the tars' size is the Unsmoothed ones, any of which travels in pieces where it is large.
+Each release packs each file's directory, for the two Level 2 files and the Level 3 file, into archives that the OCI snapshot [The Release](index.md#the-release) sets out carries as its layers. One archive holds the directory's `manifest.json`, and the passes split by cycle:
 
-- The fetch seeds a file's directory from the newest release carrying that file's tar, among the releases no later than the package's version. It seeds where the directory holds nothing yet, or where the directory records the same fetch and lacks a pass that began before that release was published, and it first moves in the part the tar holds of each such pass, so a fresh clone requests only the passes the release lacks.
-- The seed downloads every tar at once from whichever release carries it, reading each tar's pieces in order as they stream through the unpack, checks each piece against the SHA-256 digest GitHub lists for it before anything moves into `data/`, and names how many passes it seeded from which release.
+- The cycles of SWOT's CalVal phase, numbered 400 and above, share one `calval` archive
+- Each run of ten science cycles shares one archive named for its first and last cycle, such as `001-010`, once a later cycle is packed
+- Each later science cycle keeps an archive of its own, named for its number
+
+A pack reuses each archive whose passes did not change, and no archive carries the samples table, which every fetch fills again from the passes. Nearly all of the archives' size is the Unsmoothed ones.
+
+- The fetch seeds a file's directory from the OCI snapshot `data.toml` pins. It seeds where the directory holds nothing yet, or where the directory records the same fetch and lacks a pass that began before the snapshot's cutoff, one second past the newest pass start the snapshot records, and it first moves in the part the snapshot holds of each such pass, so a fresh clone requests only the passes the snapshot lacks.
+- The seed pulls every layer of the file's pack at once from the local cache or GHCR, checks each against its digest before anything moves into `data/`, and names how many passes it seeded from which snapshot.
 - The seed reads the parts from whichever directory of the tar holds its `manifest.json`, so a tar whose directory carries the collection's name, such as `SWOT_L2_LR_SSH_D/Expert`, seeds `l2/expert` all the same.
 - Under `--release`, the fetch seeds from the one release a tag or a day names and lists and fetches nothing, as [`tidemark fetch swot`](../reproduce/commands.md#tidemark-fetch-swot) sets out, whereas [a replay](../reproduce/sandbox/index.md#replaying-a-release) keeps each file at the path its release packed it under. A release `gh` cannot read, or a name matching no published release, fails once, naming it, before any part is read.
 - The Level 3 seed reads the release alone and needs no AVISO+ login, so a clone holding none still takes every Level 3 pass the release carries, whereas a pass the release lacks takes the login [Fetching Level 3 Passes](#fetching-level-3-passes) names.

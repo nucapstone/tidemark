@@ -45,7 +45,7 @@ Every statistic reads only the passes a **robust screen** keeps at each gauge. T
 
 <!-- tidemark-comparison-outlined -->
 
-[Statistics and Biases](../findings/statistics.md) sets out each gauge's statistics as the `residuals` table holds them, the anchors apart from the targets, and traces each target whose bias sits further below zero than the RMSD at any anchor to the gauge's own published level where a neighboring gauge accounts for it. A neighbor accounts for a bias where, on each side of the gauge's record, the gauge's level less the neighbor's, less the neighbor's own median residual, lies within the largest anchor standard deviation of the gauge's median residual with its sign turned. [`mise run data:compare`](../reproduce/tasks.md#data) rebuilds the table, and that page's tables follow it through `mise run docs:render`.
+[Statistics and Biases](../findings/statistics.md) sets out each gauge's statistics as the `residuals` table holds them, the anchors apart from the targets, and traces each target whose bias sits further below zero than the RMSD at any anchor to the gauge's own published level where a neighboring gauge accounts for it. A neighbor accounts for a bias where, on each side of the gauge's record, the gauge's level less the neighbor's lies within the largest anchor standard deviation of that side's median residual with its sign turned, reading the level after any step for both sides of a stepped record. [`mise run data:compare`](../reproduce/tasks.md#data) rebuilds the table, and that page's tables follow it through `mise run docs:render`.
 
 <!-- /tidemark-comparison-outlined -->
 

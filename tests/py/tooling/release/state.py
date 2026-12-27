@@ -5,10 +5,12 @@ and resolution, immutable `0o444` `ReleaseManifest` sealing, and atomic
 `ReleaseState` persistence under `.cache/release/<version>/`.
 """
 
-from datetime import UTC, datetime
-from pathlib  import Path
-from pytest   import raises
-from stat     import S_IMODE
+from common.repo import ROOT
+from datetime    import UTC, datetime
+from operator    import attrgetter
+from pathlib     import Path
+from pytest      import raises
+from stat        import S_IMODE
 
 from tidemark.tooling.release.state import (
     AssetEntry, Disposition, ExitCode, Journal, ReleaseManifest, ReleaseState,
@@ -165,3 +167,25 @@ def test_release_state_isolated_directory_advance_waivers_and_atomic_io(tmp_path
 
     disp = Disposition(id="item:1", kind="open_item", summary="open #1")
     assert disp.status == "unresolved"
+
+
+def test_the_data_page_names_the_checkpoints_and_the_attach_in_stage_order():
+    """
+    Asserts that the data page's account of `mise release` first names
+    the `REVIEW` checkpoint, the attaching of the anchor assets, and the
+    `PUBLISH` checkpoint in the order `Stage` runs them, so the assets reach
+    the draft before publication is confirmed.
+    """
+    page  = (ROOT / "docs/pages/data/index.md").read_text(encoding="utf-8").lower()
+    named = {
+        Stage.ATTACH  : "attaches the verified anchor assets",
+        Stage.PUBLISH : "`publish`",
+        Stage.REVIEW  : "`review`"
+    }
+    places = {stage: page.find(phrase) for stage, phrase in named.items()}
+
+    assert -1 not in places.values()
+    assert sorted(places, key=places.__getitem__) == sorted(
+        places,
+        key = attrgetter("order")
+    )

@@ -11,7 +11,7 @@ from collections.abc import Callable
 from common.repo     import ROOT
 from itertools       import chain, repeat
 from pytest          import fixture, mark, param
-from re              import DOTALL, IGNORECASE, compile
+from re              import DOTALL, IGNORECASE, compile, split
 from subprocess      import check_output
 
 from tidemark.site.docs.outputs   import Region
@@ -26,7 +26,7 @@ def addressed(text: str) -> dict[int, str]:
     Maps the number of each handwritten line of `text` that addresses its
     reader in the second person to that line.
     """
-    reader = compile(r"\byou(r|rs)?\b", IGNORECASE)
+    reader = compile(r"\byou(r|rs|rself|rselves)?\b", IGNORECASE)
 
     return {
         number: line
@@ -73,11 +73,16 @@ def marked(text: str) -> dict[int, list[tuple[str, str]]]:
 
 def misnamed(text: str) -> list[str]:
     """
-    Lists each emphasized use of the project's name in the handwritten lines
-    of `text` that breaks the form a page gives it, which is bold italics at
-    the first use and plain italics at every later one.
+    Lists each use of the project's name in the handwritten lines of `text`
+    outside a heading that breaks the form a page gives it, which is bold
+    italics at the first use and plain italics at every later one, so a use
+    with no emphasis at all breaks it too.
     """
-    uses = compile(r"\*+Tidemark\*+").findall(" ".join(handwritten(text).values()))
+    uses = compile(r"\**\bTidemark\b\**").findall(
+        " ".join(
+            line for line in handwritten(text).values() if not line.startswith("#")
+        )
+    )
 
     return [
         use
@@ -89,11 +94,20 @@ def misnamed(text: str) -> list[str]:
 def unintroduced(text: str) -> bool:
     """
     Whether the handwritten lines of `text` name the stakeholder with no
-    line up to the first such one naming the Coastal Dynamics Lab.
+    text up to the end of the sentence first naming it, that sentence ending
+    at a period, a question mark, or an exclamation mark before a space or
+    at the end of its line, naming the Coastal Dynamics Lab.
     """
     head, role, rest = "\n".join(handwritten(text).values()).partition("stakeholder")
 
-    return bool(role) and "Coastal Dynamics Lab" not in head + rest.partition("\n")[0]
+    return (
+        bool(role)
+        and "Coastal Dynamics Lab" not in head + split(
+            r"(?<=[.!?])\s|\n",
+            rest,
+            maxsplit = 1
+        )[0]
+    )
 
 
 @fixture(scope="module")
@@ -172,6 +186,12 @@ def test_the_handwritten_lines_leave_out_what_a_page_does_not_write_itself(
         param(marked, "| a — b | c; d |", {}, id="marks-in-a-table-row"),
         param(addressed, "So you can pan", {1: "So you can pan"}, id="you"),
         param(addressed, "Your key stays", {1: "Your key stays"}, id="your"),
+        param(
+            addressed,
+            "Try panning it yourself",
+            {1: "Try panning it yourself"},
+            id = "yourself"
+        ),
         param(addressed, "Select a slide", {}, id="imperative"),
         param(addressed, "The young bayou", {}, id="longer-words"),
         param(addressed, "> You must give credit", {}, id="you-in-a-quoted-passage"),
@@ -201,6 +221,13 @@ def test_the_handwritten_lines_leave_out_what_a_page_does_not_write_itself(
             ["**Tidemark**"],
             id = "later-use-in-bold"
         ),
+        param(misnamed, "What Tidemark adds", ["Tidemark"], id="first-use-plain"),
+        param(
+            misnamed,
+            "***Tidemark*** reads, and Tidemark's fit holds.",
+            ["Tidemark"],
+            id = "later-use-plain"
+        ),
         param(
             unintroduced,
             "The project's stakeholder, the Coastal Dynamics Lab, holds each one.",
@@ -225,6 +252,12 @@ def test_the_handwritten_lines_leave_out_what_a_page_does_not_write_itself(
             "The stakeholder's values stay out.\n\nThe Coastal Dynamics Lab runs it.",
             True,
             id = "introduced-on-a-later-line"
+        ),
+        param(
+            unintroduced,
+            "The stakeholder's values stay out. The Coastal Dynamics Lab runs it.",
+            True,
+            id = "introduced-in-a-later-sentence-of-the-line"
         ),
         param(
             unintroduced,
