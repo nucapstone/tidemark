@@ -956,17 +956,19 @@ def swot(
     alone. Every request goes through the login `tidemark login earthdata`
     saved, or through that command's prompt where none is saved.
 
-    Where the directory of a Level 2 file holds nothing yet, or records the
-    same fetch and lacks a pass that began before the cutoff of that file's
-    pack in the OCI snapshot `data.toml` pins, one second past the newest
-    pass start the snapshot records for that pack, it first pulls every
-    layer of the pack from the local cache or GHCR, checks each against its
-    digest before anything moves into `data/`, and moves each part it holds
-    of a pass the directory lacks into place, printing a line naming how
-    many passes it seeded from which snapshot, or a notice naming why it
-    seeded none. It seeds no other directory, so the seed empties nothing
-    before the answer below, and under `--refresh` it seeds nothing and
-    requests every pass again.
+    Where the directory of the Expert or the Unsmoothed file does not exist
+    yet, or holds a `manifest.json` recording the same fetch, and lacks
+    a pass that began before the cutoff of that file's pack in the OCI
+    snapshot `data.toml` pins, one second past the newest pass start the
+    snapshot records for that pack, it first pulls every layer of the pack
+    from the local cache or GHCR, checks each against its digest before
+    anything moves into `data/`, and moves each part it holds of a pass the
+    directory lacks into place, printing a line naming how many passes it
+    seeded from which snapshot, or a notice naming why it seeded none. No
+    pack carries the Basic or the WindWave file, so neither seeds, and a
+    directory holding no `manifest.json` seeds nothing even when empty, so
+    the seed empties nothing before the answer below. Under `--refresh`, it
+    seeds nothing and requests every pass again.
 
     For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on
     a track whose swath covers a gauge from AVISO's THREDDS catalog, taking

@@ -1746,8 +1746,8 @@ class Parts(Request):
         Seeds the passes of `listing` the fetch's directory lacks from the
         layers of `pack` the pinned OCI snapshot holds, handing `seed` each
         that began before the snapshot's cutoff, as `Pack.seed` sets out,
-        wherever the directory holds nothing yet or records this manifest,
-        so the seed empties no directory.
+        wherever the directory does not exist yet or holds a `manifest.json`
+        recording this fetch, so the seed empties no directory.
 
         Returns:
             What `Pack.seed` returns, or `None` where no tar carries the

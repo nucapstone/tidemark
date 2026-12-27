@@ -7,11 +7,12 @@ addresses, the form the project's name takes, and the stakeholder a page
 introduces before naming that role alone.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from common.repo     import ROOT
 from itertools       import chain, repeat
+from markdown_it     import MarkdownIt
 from pytest          import fixture, mark, param
-from re              import DOTALL, IGNORECASE, compile, split
+from re              import DOTALL, IGNORECASE, compile
 from subprocess      import check_output
 
 from tidemark.site.docs.outputs   import Region
@@ -33,6 +34,32 @@ def addressed(text: str) -> dict[int, str]:
         for number, line in handwritten(text).items()
         if reader.search(line)
     }
+
+
+def emphasized(lines: Iterable[str]) -> list[str]:
+    """
+    Lists each use of the project's name in `lines`, written between the
+    markers of every emphasis enclosing it once its line parses as Markdown,
+    so emphasis around a longer phrase or a link's text reaches the name as
+    much as emphasis right beside it.
+    """
+    name   = compile(r"(?<!\w)Tidemark(?!\w)")
+    parser = MarkdownIt("commonmark")
+    found  = []
+    for line in lines:
+        markers = []
+        for token in parser.parseInline(line)[0].children or []:
+            match token.type:
+                case "em_open" | "strong_open"   : markers.append(token.markup)
+                case "em_close" | "strong_close" : markers.pop()
+                case "text":
+                    opened = "".join(markers)
+                    found += [
+                        f"{opened}{use[0]}{opened[::-1]}"
+                        for use in name.finditer(token.content)
+                    ]
+
+    return found
 
 
 def handwritten(text: str) -> dict[int, str]:
@@ -74,15 +101,15 @@ def marked(text: str) -> dict[int, list[tuple[str, str]]]:
 def misnamed(text: str) -> list[str]:
     """
     Lists each use of the project's name in the handwritten lines of `text`
-    that breaks the form a page gives it, with any emphasis around it
-    written in asterisks or underscores. A heading takes the name plain,
-    and the other lines take it in bold italics at the first use and plain
-    italics at every later one, so a use with no emphasis breaks it too.
+    that breaks the form a page gives it, written with the asterisks or
+    underscores of every emphasis enclosing it. A heading takes the name
+    plain, and the other lines take it in bold italics at the first use
+    and plain italics at every later one, so a use with no emphasis breaks
+    it too.
     """
-    use    = compile(r"[*_]*(?<![^\W_])Tidemark(?![^\W_])[*_]*")
     lines  = handwritten(text).values()
-    titles = use.findall(" ".join(line for line in lines if line.startswith("#")))
-    prose  = use.findall(" ".join(line for line in lines if not line.startswith("#")))
+    titles = emphasized(line for line in lines if line.startswith("#"))
+    prose  = emphasized(line for line in lines if not line.startswith("#"))
 
     return [
         found
@@ -100,19 +127,19 @@ def unintroduced(text: str) -> bool:
     text up to the end of the sentence first naming it naming the Coastal
     Dynamics Lab. That sentence ends at the end of its line, or at a period,
     a question mark, or an exclamation mark before a space, with any closing
-    emphasis, quote, or bracket between them, and a period after a single
-    letter that opens a word or follows another period, as in `U.S.`, ends
-    no sentence.
+    emphasis, quote, or bracket between them. A period after a single letter
+    that opens a word or follows another period, as in `U.S.`, ends the
+    sentence only where the next word opens on a capital letter.
     """
+    closing = r"[*_\"'”’)\]]*"
+    stop    = rf"[!?]|(?<![\s.(][A-Za-z])\.|\.(?={closing}\s+[*_\"'“‘(\[]*[A-Z])"
     head, role, rest = "\n".join(handwritten(text).values()).partition("stakeholder")
 
     return (
         bool(role)
-        and "Coastal Dynamics Lab" not in head + split(
-            r"(?<![\s.(][A-Za-z])[.!?][*_\"'”’)\]]*\s|\n",
-            role + rest,
-            maxsplit = 1
-        )[0]
+        and "Coastal Dynamics Lab" not in head + compile(
+            rf"(?:{stop}){closing}\s|\n"
+        ).split(role + rest, maxsplit=1)[0]
     )
 
 
@@ -260,6 +287,30 @@ def test_the_handwritten_lines_leave_out_what_a_page_does_not_write_itself(
         ),
         param(
             misnamed,
+            "## **What Tidemark Measures**\n\n***Tidemark*** reads.",
+            ["**Tidemark**"],
+            id = "emphasis-around-a-whole-heading"
+        ),
+        param(
+            misnamed,
+            "## **[Tidemark](../index.md)**\n\n***Tidemark*** reads.",
+            ["**Tidemark**"],
+            id = "emphasis-around-a-link-in-a-heading"
+        ),
+        param(
+            misnamed,
+            "***[Tidemark](../index.md)*** reads, then *the Tidemark fit* holds.",
+            [],
+            id = "uses-inside-a-link-and-a-phrase-in-their-form"
+        ),
+        param(
+            misnamed,
+            "***Tidemark*** reads, and **the Tidemark fit** holds.",
+            ["**Tidemark**"],
+            id = "later-use-inside-a-bold-phrase"
+        ),
+        param(
+            misnamed,
             "# Tidemark\n\n***Tidemark*** reads, then *Tidemark* fits.",
             [],
             id = "title-before-the-first-use"
@@ -307,6 +358,26 @@ def test_the_handwritten_lines_leave_out_what_a_page_does_not_write_itself(
             "which holds each one.",
             False,
             id = "introduced-after-an-initialism"
+        ),
+        param(
+            unintroduced,
+            "The stakeholder is based in the U.S. The Coastal Dynamics Lab holds "
+            "each one.",
+            True,
+            id = "introduced-after-a-sentence-ending-in-an-initialism"
+        ),
+        param(
+            unintroduced,
+            "Did the stakeholder choose site A? The Coastal Dynamics Lab holds each "
+            "one.",
+            True,
+            id = "introduced-after-a-question-ending-in-a-single-letter"
+        ),
+        param(
+            unintroduced,
+            "The stakeholder picked site A. The Coastal Dynamics Lab holds each one.",
+            True,
+            id = "introduced-after-a-sentence-ending-in-a-single-letter"
         ),
         param(
             unintroduced,
