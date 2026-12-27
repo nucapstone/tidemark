@@ -7,9 +7,9 @@ addresses, the form the project's name takes, and the stakeholder a page
 introduces before naming that role alone.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from common.repo     import ROOT
-from itertools       import chain, repeat
+from itertools       import chain, pairwise, repeat
 from markdown_it     import MarkdownIt
 from pytest          import fixture, mark, param
 from re              import DOTALL, IGNORECASE, compile
@@ -36,28 +36,31 @@ def addressed(text: str) -> dict[int, str]:
     }
 
 
-def emphasized(lines: Iterable[str]) -> list[str]:
+def emphasized(text: str) -> list[tuple[bool, list[str]]]:
     """
-    Lists each use of the project's name in `lines`, written between the
-    markers of every emphasis enclosing it once its line parses as Markdown,
-    so emphasis around a longer phrase or a link's text reaches the name as
-    much as emphasis right beside it.
+    Lists each use of the project's name in the lines `written` keeps
+    of `text`, beside whether a heading holds it and the marker of every
+    emphasis enclosing it, outermost first.
+
+    The lines parse whole as Markdown blocks with their code spans in place,
+    so emphasis spanning a code span or a line break reaches the name as
+    much as emphasis right beside it, and a name inside a code span or a web
+    address is no use of it.
     """
     name   = compile(r"(?<!\w)Tidemark(?!\w)")
-    parser = MarkdownIt("commonmark")
+    blocks = MarkdownIt("commonmark").parse("\n".join(written(text).values()))
     found  = []
-    for line in lines:
+    for opening, block in pairwise(blocks):
         markers = []
-        for token in parser.parseInline(line)[0].children or []:
+        for token in block.children or []:
             match token.type:
                 case "em_open" | "strong_open"   : markers.append(token.markup)
                 case "em_close" | "strong_close" : markers.pop()
                 case "text":
-                    opened = "".join(markers)
-                    found += [
-                        f"{opened}{use[0]}{opened[::-1]}"
-                        for use in name.finditer(token.content)
-                    ]
+                    found += repeat(
+                        (opening.type == "heading_open", list(markers)),
+                        len(name.findall(Line(text=token.content).outside_links.text))
+                    )
 
     return found
 
@@ -65,12 +68,27 @@ def emphasized(lines: Iterable[str]) -> list[str]:
 def handwritten(text: str) -> dict[int, str]:
     """
     Maps the number of each line of prose `text` writes by hand, counted
-    from one, to that line as `Line.outside_code` leaves it.
+    from one, to that line as `Line.outside_code` leaves it, keeping only
+    the lines `written` keeps that hold any prose once their code spans and
+    web addresses are gone.
+    """
+    return {
+        number: prose
+        for number, line in written(text).items()
+        if (prose := Line(text=line).outside_code.text)
+    }
+
+
+def written(text: str) -> dict[int, str]:
+    """
+    Maps the number of each line of `text`, counted from one, to that line
+    as the page writes it, or to an empty line where the page does not write
+    it itself.
 
     A line between a region's markers is rendered from a declaration, and
     a line of a fenced block, a table row, a footnote definition, a quoted
     passage, and a line of markup each carry text that is not the page's own
-    sentence, so none of them is kept.
+    sentence, so each of them is emptied.
     """
     region = compile(
         f"{Region.marker(r'([\w-]+)')}.*?{Region.marker(r'\1', closing=True)}",
@@ -78,11 +96,14 @@ def handwritten(text: str) -> dict[int, str]:
     )
 
     return {
-        number: line.text
+        number: (
+            ""
+            if Line(text=line).outside_code.text.startswith(("|", "[^", ">", "<"))
+            else line
+        )
         for number, line in Body(
             text = region.sub(lambda held: "\n" * held[0].count("\n"), text)
-        ).prose
-        if line.text and not line.text.startswith(("|", "[^", ">", "<"))
+        ).unfenced
     }
 
 
@@ -103,21 +124,18 @@ def misnamed(text: str) -> list[str]:
     Lists each use of the project's name in the handwritten lines of `text`
     that breaks the form a page gives it, written with the asterisks or
     underscores of every emphasis enclosing it. A heading takes the name
-    plain, and the other lines take it in bold italics at the first use
-    and plain italics at every later one, so a use with no emphasis breaks
-    it too.
+    plain, and the other lines take it in bold italics at the first use and
+    plain italics at every later one, so a use with no emphasis breaks it
+    too. Bold italics are one bold and one italic emphasis in asterisks,
+    so italics nested three deep break the form even though their markers
+    read alike.
     """
-    lines  = handwritten(text).values()
-    titles = emphasized(line for line in lines if line.startswith("#"))
-    prose  = emphasized(line for line in lines if not line.startswith("#"))
+    due = chain([["*", "**"]], repeat(["*"]))
 
     return [
-        found
-        for found, due in chain(
-            zip(titles, repeat("Tidemark")),
-            zip(prose, chain(["***Tidemark***"], repeat("*Tidemark*")))
-        )
-        if found != due
+        f"{''.join(markers)}Tidemark{''.join(reversed(markers))}"
+        for title, markers in emphasized(text)
+        if sorted(markers) != ([] if title else next(due))
     ]
 
 
@@ -129,10 +147,21 @@ def unintroduced(text: str) -> bool:
     a question mark, or an exclamation mark before a space, with any closing
     emphasis, quote, or bracket between them. A period after a single letter
     that opens a word or follows another period, as in `U.S.`, ends the
-    sentence only where the next word opens on a capital letter.
+    sentence only where the next word opens on a digit or is a word that
+    opens sentences rather than names, such as `The` or `It`, so the name
+    `U.S. Census Bureau` stays inside one sentence.
     """
+    opener = (
+        "A|After|All|An|And|As|At|Because|Before|Both|But|By|Each|Every|For|From|"
+        "He|Her|His|How|However|I|If|In|It|Its|Many|More|Most|No|On|Once|Our|She|"
+        "Since|So|Some|That|The|Their|Then|There|These|They|This|Those|Thus|To|We|"
+        "What|When|Where|Which|While|Who|Why|With|Yet"
+    )
     closing = r"[*_\"'”’)\]]*"
-    stop    = rf"[!?]|(?<![\s.(][A-Za-z])\.|\.(?={closing}\s+[*_\"'“‘(\[]*[A-Z])"
+    stop    = (
+        rf"[!?]|(?<![\s.(][A-Za-z])\."
+        rf"|\.(?={closing}\s+[*_\"'“‘(\[]*(?:\d|(?:{opener})\b))"
+    )
     head, role, rest = "\n".join(handwritten(text).values()).partition("stakeholder")
 
     return (
@@ -311,6 +340,30 @@ def test_the_handwritten_lines_leave_out_what_a_page_does_not_write_itself(
         ),
         param(
             misnamed,
+            "## **Tidemark and `fetch`**\n\n***Tidemark*** reads.",
+            ["**Tidemark**"],
+            id = "emphasis-around-a-heading-ending-in-code"
+        ),
+        param(
+            misnamed,
+            "***Tidemark*** reads.\n\nThe next section covers **running\n*Tidemark***.",
+            ["***Tidemark***"],
+            id = "emphasis-spanning-a-line-break"
+        ),
+        param(
+            misnamed,
+            "*See *How *Tidemark* Works* for details.*",
+            ["***Tidemark***"],
+            id = "first-use-in-italics-nested-three-deep"
+        ),
+        param(
+            misnamed,
+            "***Tidemark*** reads, then `Tidemark` and https://x.org/Tidemark run.",
+            [],
+            id = "uses-in-code-and-an-address"
+        ),
+        param(
+            misnamed,
             "# Tidemark\n\n***Tidemark*** reads, then *Tidemark* fits.",
             [],
             id = "title-before-the-first-use"
@@ -365,6 +418,20 @@ def test_the_handwritten_lines_leave_out_what_a_page_does_not_write_itself(
             "each one.",
             True,
             id = "introduced-after-a-sentence-ending-in-an-initialism"
+        ),
+        param(
+            unintroduced,
+            "The stakeholder using U.S. Census Bureau maps is the Coastal Dynamics "
+            "Lab.",
+            False,
+            id = "introduced-after-a-name-opening-on-an-initialism"
+        ),
+        param(
+            unintroduced,
+            "The stakeholder is based in the U.S. 2025 brought the Coastal Dynamics "
+            "Lab in.",
+            True,
+            id = "introduced-after-a-sentence-ending-in-an-initialism-before-a-year"
         ),
         param(
             unintroduced,

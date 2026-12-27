@@ -964,11 +964,15 @@ def swot(
     from the local cache or GHCR, checks each against its digest before
     anything moves into `data/`, and moves each part it holds of a pass the
     directory lacks into place, printing a line naming how many passes it
-    seeded from which snapshot, or a notice naming why it seeded none. No
-    pack carries the Basic or the WindWave file, so neither seeds, and a
-    directory holding no `manifest.json` seeds nothing even when empty, so
-    the seed empties nothing before the answer below. Under `--refresh`, it
-    seeds nothing and requests every pass again.
+    seeded from which snapshot, or a notice naming why it seeded none. The
+    parts move only where the pack's own `manifest.json` records the same
+    fetch as well, so a fetch under another reach than the pack's, such as
+    `--unsmoothed-reach-m 50000` beside a pack at the default reach, seeds
+    no pass and requests each one. No pack carries the Basic or the WindWave
+    file, so neither seeds, and a directory holding no `manifest.json`
+    seeds nothing even when empty, so the seed empties nothing before the
+    answer below. Under `--refresh`, it seeds nothing and requests every
+    pass again.
 
     For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on
     a track whose swath covers a gauge from AVISO's THREDDS catalog, taking
