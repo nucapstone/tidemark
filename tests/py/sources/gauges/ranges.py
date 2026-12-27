@@ -1009,6 +1009,41 @@ def test_a_usgs_series_file_naming_its_range_column_twice_reads_as_no_usgs_serie
     assert (Ranges.readable(path), UsgsRanges.readable(path)) == (True, False)
 
 
+def test_a_usgs_series_file_recording_a_span_with_a_fraction_of_zero_consolidates_whole(
+    tmp_path: Path
+):
+    """
+    Asserts that a USGS gauge's own series file naming its second range by
+    a span carrying a fraction of a second of zero, in its footer and its
+    `range` column alike, names that range by the span the range writes in
+    both once a later range is consolidated into it, so the file still reads
+    as a USGS gauge's series file.
+    """
+    ranges        = UsgsRanges(directory=tmp_path)
+    second, third = (
+        Range(end=utc(2025, 6, day + 1), start=utc(2025, 6, day)) for day in (2, 3)
+    )
+    spans = [JUNE_1.span, second.span.replace("Z--", ".000000Z--")]
+    held  = noons({1: 2, 2: 3})
+    written(
+        ranges.series,
+        DataFrame(
+            {"last_modified": [*held.values()], "range": spans, "time": [*held]},
+            schema = {"last_modified": Instant, "range": String, "time": Instant}
+        ),
+        ranges = dict.fromkeys(spans, {})
+    )
+    kept(third, ranges, noons({3: 4}))
+    ranges.consolidate()
+    canonical = [JUNE_1.span, second.span, third.span]
+
+    assert (
+        read_parquet(ranges.series)[UsgsRanges.member].to_list(),
+        [*Ranges.footer(ranges.series)["ranges"]],
+        UsgsRanges.readable(ranges.series)
+    ) == (canonical, canonical, True)
+
+
 def test_a_usgs_series_file_whose_range_column_does_not_decode_reads_as_no_usgs_series(
     tmp_path: Path
 ):

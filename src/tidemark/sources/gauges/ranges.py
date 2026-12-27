@@ -1246,6 +1246,23 @@ class UsgsRanges(Ranges):
             how = "diagonal_relaxed"
         )
 
+    def write(self, ranges: Iterable[Range], readings: LazyFrame):
+        """
+        Writes `readings` as the series file, as `Ranges.write` sets out,
+        each reading's range named in the column `member` names by the span
+        the footer then records, which is the span the range writes, where
+        the series file recorded that range another way, such as with a
+        fraction of a second of zero.
+        """
+        recorded = self.footer(self.series)["ranges"] if self.series.is_file() else {}
+        spans    = {
+            span: covered.span
+            for span in recorded
+            if (covered := Range.from_span(span, exact=False)).span != span
+        }
+
+        super().write(ranges, readings.with_columns(col(self.member).replace(spans)))
+
 
 class Tally(StrEnum):
     """
