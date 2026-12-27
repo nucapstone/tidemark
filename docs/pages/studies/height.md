@@ -22,7 +22,7 @@ The Severn team's chain of references shows where such constants enter. Each gau
 
 ### Offset Beside Scatter
 
-The East Coast study reported each station's root mean square beside an **unbiased root mean square**, the same figure computed after removing the mean difference, and the two split each station's error in two, since the square of the first is the square of the mean difference plus the square of the second. At Mayport, the 0.459 m total holds a constant offset of −0.371 m beside 0.270 m of scatter from pass to pass, and at Lake Worth Pier the 0.292 m total holds an offset of 0.252 m beside 0.148 m of scatter[^fan2026]. We read that split as the one *Tidemark*'s estimate rests on, because the scatter shrinks as passes accumulate while the offset stays, and the offset is the constant the sensor's height and every other fixed error share.
+The East Coast study reported each station's root mean square beside an **unbiased root mean square**, the same figure computed after removing the mean difference, and the two split each station's error in two, since the square of the first is the square of the mean difference plus the square of the second. At Mayport, the 0.459 m total holds a constant offset of −0.371 m beside 0.270 m of scatter from pass to pass, and at Lake Worth Pier the 0.292 m total holds an offset of 0.252 m beside 0.148 m of scatter[^fan2026]. We read that split as the one ***Tidemark***'s estimate rests on, because the scatter shrinks as passes accumulate while the offset stays, and the offset is the constant the sensor's height and every other fixed error share.
 
 ## Workarounds in the Studies
 

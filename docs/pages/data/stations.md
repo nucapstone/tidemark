@@ -4,9 +4,9 @@ Comparing a satellite pass against a tide gauge starts with knowing where the ga
 
 ## The Services
 
-The gauges this project serves are the network the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, built from gauges by two makers, Hohonu and Greenstream. NERACOOS publishes one dataset per gauge on its [ERDDAP server](https://data.neracoos.org/erddap/)[^gmri2026], and that server carries gauges from other operators beside them, including the four the USGS runs up the Kennebec at Augusta, Gardiner, and Hallowell and on the Saco at Camp Ellis[^usgs1994] and the two Brown University runs at Rockland, so the catalog reads each USGS gauge's position and datum from the ERDDAP and asks the USGS Water Data API only for the monitoring location its series is read from.
+The gauges this project serves are the network the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, built from gauges by two makers, Hohonu and Greenstream. NERACOOS publishes one dataset per gauge on its [ERDDAP server](https://data.neracoos.org/erddap/)[^gmri2026], and that server carries gauges from other operators beside them, including the four the USGS runs up the Kennebec at Augusta, Gardiner, and Hallowell and on the Saco at Camp Ellis[^usgs1994] and the two Brown University runs at Rockland. The catalog therefore reads each USGS gauge's position and datum from the ERDDAP and asks the USGS Water Data API only for the monitoring location its series is read from.
 
-The stations NOAA operates come from its Center for Operational Oceanographic Products and Services (CO-OPS), whose [metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/)[^coops2026] lists its water level stations and, for a station it has removed, the first and last dates of its series. The same answer carries each station's datum table, from which the catalog keeps the heights of NAVD 88 and of mean lower low water above the station datum, their epoch, and the date CO-OPS accepted them, so [`mise run data:catalog`](../reproduce/tasks.md#data) writes a revision of any of them into the table. A station's `datum` reads NAVD 88 wherever that table lists `NAVD88` and mean lower low water otherwise, which leaves Bar Harbor, whose table lists no NAVD 88 tie, on mean lower low water, measured onto NAVD 88 as [The NAVD 88 Offset](#the-navd-88-offset) sets out, and [A NOAA Station's Reading](series.md#a-noaa-station-s-reading) sets out how its series reads each height on that datum.
+The stations NOAA operates come from its Center for Operational Oceanographic Products and Services (CO-OPS), whose [metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/)[^coops2026] lists its water level stations and, for a station it has removed, the first and last dates of its series. The same answer carries each station's datum table, from which the catalog keeps the heights of NAVD 88 and of mean lower low water above the station datum, their epoch, and the date CO-OPS accepted them, so [`mise run data:catalog`](../reproduce/tasks.md#data) writes a revision of any of them into the table. A station's `datum` reads NAVD 88 wherever that table lists `NAVD88` and mean lower low water otherwise, which leaves Bar Harbor, whose table lists no NAVD 88 tie, on mean lower low water. [The NAVD 88 Offset](#the-navd-88-offset) sets out how Bar Harbor's heights are measured onto NAVD 88, and [A NOAA Station's Reading](series.md#a-noaa-station-s-reading) sets out how a station's series reads each height on its datum.
 
 ### The Vendors
 
@@ -42,7 +42,7 @@ The map below sets every gauge the catalog keeps, each NOAA station where CO-OPS
 
 ## The Machias Pair
 
-Two datasets sit at Machias, `Hohonu_tide_Machias_radar` and `Hohonu_tide_Machias_ultrasonic`, at the same position and under the same place name, differing only in the sensor each one reads, so a disagreement between them comes from the sensors rather than from the water, making the pair the side-by-side test [The Gauge’s Reading](../studies/gauge.md#workarounds-in-the-studies) names.
+Two datasets sit at Machias, `Hohonu_tide_Machias_radar` and `Hohonu_tide_Machias_ultrasonic`, at the same position and under the same place name, differing only in the sensor each one reads. A disagreement between them therefore comes from the sensors rather than from the water, which makes the pair the side-by-side test [The Gauge’s Reading](../studies/gauge.md#workarounds-in-the-studies) names.
 
 ## The NOAA Stations
 
@@ -78,7 +78,7 @@ A rebuild asks VDatum at every NOAA station without a NAVD 88 tie whatever route
 
 ## The Surveyed Elevation
 
-No service publishes the surveyed elevation of a sensor, which the stakeholder holds from the surveys [The Unsurveyed Gauge](../background/network.md#distance-and-survey) describes. The distance *d* at a surveyed gauge is that elevation less the published water surface elevation.
+No service publishes the surveyed elevation of a sensor. The project's stakeholder, the Coastal Dynamics Lab at the Gulf of Maine Research Institute, holds each one from the surveys [The Unsurveyed Gauge](../background/network.md#distance-and-survey) describes. The distance *d* at a surveyed gauge is that elevation less the published water surface elevation.
 
 ## Rebuilding the Table
 

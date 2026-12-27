@@ -137,16 +137,18 @@ def test_the_held_sentence_states_each_anchors_difference_and_how_many_hold(
     shaped: Summary
 ):
     """
-    Asserts the sentence counts the anchors, gives each held-out elevation
-    less the zero point in centimeters with a true minus sign, counts those
-    within the goal, and counts the zero points inside their intervals.
+    Asserts the first sentence counts the anchors, and the second gives each
+    held-out elevation less the zero point in centimeters, with a true minus
+    sign, ahead of the anchor it is read at, the anchors joined as a list,
+    counts those within the goal, and counts the zero points inside their
+    95% intervals.
     """
     assert shaped.held == (
         "The network fit holds 2 anchors and reads each from its own passes with "
-        "the sensors at its place held out, which sets the elevation less the "
-        "zero point at Alpha 2.0 cm, Bravo \N{MINUS SIGN}7.0 cm, 1 of 2 within "
-        "5 cm, and the zero point falls inside the interval at 1 of 2, as "
-        "[Held-Out Accuracy at the Anchors](accuracy.md) tabulates."
+        "the sensors at its place held out. The held-out elevation less the zero "
+        "point comes to 2.0 cm at Alpha and \N{MINUS SIGN}7.0 cm at Bravo, with "
+        "1 of 2 within 5 cm, and the zero point falls inside the 95% interval at "
+        "1 of 2, as [Held-Out Accuracy at the Anchors](accuracy.md) tabulates."
     )
 
 

@@ -1,6 +1,6 @@
 # Findings
 
-The pages in this section set out which passes cover each gauge and what ***Tidemark*** has found by comparing the Surface Water and Ocean Topography (SWOT) satellite with the gauges, meaning how far SWOT sits from each gauge once both read on NAVD 88, how widely SWOT's errors spread under the conditions a pass meets near the coast, where a gauge's own published level sets its residuals far from zero, how far SWOT less the gauge moves across each known change, how closely the tide fit matches the constants NOAA publishes at its own stations, and how far a low-cost gauge's reading follows the air temperature.
+The pages in this section set out which passes cover each gauge and what ***Tidemark*** has found by comparing the Surface Water and Ocean Topography (SWOT) satellite with the gauges. They measure how far SWOT sits from each gauge once both read on NAVD 88, how widely SWOT's errors spread under the conditions a pass meets near the coast, and where a gauge's own published level sets its residuals far from zero. They also measure how far SWOT less the gauge moves across each known change, how closely the tide fit matches the constants NOAA publishes at its own stations, and how far a low-cost gauge's reading follows the air temperature.
 
 [Summary](summary.md) answers the question [Background](../background/index.md#the-question) sets out, from the offsets and spreads the pages below hold, and closes on what the answer cannot show.
 

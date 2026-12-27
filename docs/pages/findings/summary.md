@@ -8,7 +8,7 @@ The anchors fix the zero point of the fit, so no median anchor offset is taken f
 
 <!-- tidemark-summary-anchors -->
 
-The network fit holds 6 anchors and reads each from its own passes with the sensors at its place held out, which sets the elevation less the zero point at Bar Harbor −0.3 cm, Cutler Farris Wharf −1.8 cm, Eastport −2.9 cm, Portland 2.4 cm, Saco River at Camp Ellis near Saco 0.7 cm, Seavey Island −0.2 cm, 6 of 6 within 5 cm, and the zero point falls inside the interval at 3 of 6, as [Held-Out Accuracy at the Anchors](accuracy.md) tabulates.
+The network fit holds 6 anchors and reads each from its own passes with the sensors at its place held out. The held-out elevation less the zero point comes to −0.3 cm at Bar Harbor, −1.8 cm at Cutler Farris Wharf, −2.9 cm at Eastport, 2.4 cm at Portland, 0.7 cm at Saco River at Camp Ellis near Saco, and −0.2 cm at Seavey Island, with 6 of 6 within 5 cm, and the zero point falls inside the 95% interval at 3 of 6, as [Held-Out Accuracy at the Anchors](accuracy.md) tabulates.
 
 <!-- /tidemark-summary-anchors -->
 

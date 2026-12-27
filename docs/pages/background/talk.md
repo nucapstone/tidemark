@@ -2,7 +2,7 @@
 
 as of `1.5.0`
 
-The team’s talk on its findings as of ***Tidemark*** 1.5.0, in 13 chapters that play the original audio beside live slides. The slides are the ones [`tidemark present`](../reproduce/commands.md) draws from a clone of the repository.
+This page plays the team’s talk on its findings as of ***Tidemark*** 1.5.0, in 13 chapters that set the original audio beside live slides. The slides are the ones [`tidemark present`](../reproduce/commands.md) draws from a clone of the repository.
 
 ## Watching the Talk
 
@@ -22,4 +22,4 @@ Select an underlined phrase to highlight its matching fact, or select a fact to 
 | `PGUP` / `PGDN` | Seek forward or backward by 10 seconds when the playhead is focused |
 | `HOME` / `END` | Jump to the start or end of the recording when the playhead is focused |
 
-On a phone, select `ZOOM` beneath the slide. The enlarged slide receives focus automatically, so you can pan with `←` and `→`. This site serves the WebM audio and both WebVTT tracks for captions and chapters.
+On a phone, select `ZOOM` beneath the slide. The enlarged slide receives focus automatically, so `←` and `→` pan it. This site serves the WebM audio and both WebVTT tracks for captions and chapters.

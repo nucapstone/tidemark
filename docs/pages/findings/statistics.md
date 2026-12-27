@@ -12,7 +12,7 @@ What the screens remove and how certain the NAVD 88 offsets the catalog measures
 
 The anchors are the NOAA stations and the USGS gauges whose vertical reference an agency established, so each residual there carries every part [the residual](../methods/comparison.md#the-residual-and-its-parts) sums, whereas each residual at a target also carries the error in the gauge's own sensor elevation and distance to water.
 
-The drawing piles each gauge's kept passes by residual into a ridge, the middle half of them deeper and the bias marked by a tick, every ridge as tall as its own peak so a wide ridge marks a wide spread. The anchors and the targets near zero share one scale, whereas the four targets far below zero take a scale of their own. A press or a tab on a gauge lifts its ridge, flattens the rest, and sets its figures and its place on the coast in the bar above.
+The drawing piles each gauge's kept passes by residual into a ridge, with the middle half of them drawn deeper and the bias marked by a tick. Every ridge stands as tall as its own peak, so a wide ridge marks a wide spread. The anchors and the targets near zero share one scale, whereas the targets far below zero take a scale of their own. A press or a tab on a gauge lifts its ridge, flattens the rest, and sets its figures and its place on the coast in the bar above.
 
 <!-- tidemark-statistics-tabled -->
 

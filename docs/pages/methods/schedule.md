@@ -81,7 +81,7 @@ The daily orbit SWOT flew in its first months numbers its passes and cycles on [
 
 ## Looks Held and Missing
 
-A look is due at a gauge in each cycle of each pass covering it, from the first crossing the fetch kept to the last, and a gauge's rate falls short of its count of pass numbers only where the fetched passes lack one of those looks. A look is lacking where the fetch kept no line of that cycle's pass across the gauge, whether the archive holds no part of the pass or the part it holds stops short of the gauge. The schedule dates each look it lacks from the looks it holds:
+A **look** is one crossing of a gauge by a pass covering it, and one is due in each cycle of each such pass, from the first crossing the fetch kept to the last. A gauge's passes per cycle fall short of its count of pass numbers only where the fetched passes lack one of those looks. A look is lacking where the fetch kept no line of that cycle's pass across the gauge, whether the archive holds no part of the pass or the part it holds stops short of the gauge. The schedule dates each look it lacks from the looks it holds:
 
 1. It dates the start of every cycle from the instant each pass the fetch kept began, which each file names, since a pass begins its share of the cycle after the pass numbered before it, each of the 584 lasting the same share. The median time between two cycles of one pass number sets the repeat period, and each cycle starts one period after the one before.
 2. It measures how far into its cycle each pass crossed each gauge, over every look the fetched passes hold, and takes the median, since a pass crosses a gauge the same time into every cycle.

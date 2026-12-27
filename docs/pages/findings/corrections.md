@@ -102,12 +102,12 @@ A correction that failed with no harm, and whose gain at the passes it had was t
 | Coherent cells, transfer test | 2,117 | 272 |
 | Unit admittance, with a fix for its harm | 899 | 542 |
 
-Five more could never be retried with more passes, because their expected gain is zero: the buoy's squared wave height, the orbit-maneuver screen, the fog screen, the solid earth tide, and the nadir gap fill. The Eastport rest term would need 1,238 passes by its power, against 675 cached, but it cannot clear its bar at any number of passes, since its ceiling on the test is under the bar for a one-gauge arm.
+Five more could never be retried with more passes, because their expected gain is zero: the buoy's squared wave height, the orbit-maneuver screen, the fog screen, the solid earth tide, and the nadir gap fill. The Eastport rest term would need 1,238 passes by its power, against 675 cached, but it cannot clear its bar at any number of passes, since the most it could gain on the test sits under the bar for a correction at one gauge.
 
-Other experiments never produced a verdict, because the data that would decide them lies beyond cycle 59. Cycles 1 to 59 decide every verdict on this page, so these stay without one: 120 anchor passes, counted over the anchors together, would take about ten cycles from 60 on.
+Other experiments never produced a verdict, because the data that would decide them lies beyond cycle 59. Cycles 1 to 59 decide every verdict on this page, so these stay without one, and 120 anchor passes, counted over the anchors together, would take about ten cycles from 60 on.
 
 - Waiting on cycle 60 and later: the held-out check on cycle 59 scored nothing for the Kriging split, the matched-common correction, or the beam, since the Level 3 product holds only passes 7, 35, and 78 of that cycle. The synthetic control's confirming test found no row at or after cycle 60, the uniform beam's sequential read has looked at two anchor passes and spent nothing, and the common stack's held-out window needs 120 anchor passes the fetched data lacks.
-- Undecidable under the track floor: a lab route needs at least three tracks to be scored, and Bath has two and Machias one. The tide analog, the twin-sensor composite at Machias, and the Bath tide-model arm all stopped there with no harm and no gain they could read.
+- Undecidable under the track floor: a correction scored at Machias or Bath, the two gauges scored apart from the anchors, needs at least three tracks at the gauge, and Bath has two and Machias one. The tide analog, the twin-sensor composite at Machias, and the tide-model correction at Bath all stopped there with no harm and no gain they could read.
 - Waiting on another input: the snow-shore screen waits on one more December to April season, and the swap to the low-frequency calibration cannot run, since the product's low-frequency calibration term is absent from the fetched files.
 
 [^szpilka2016]: Szpilka et al. 2016. "Improvements for the Western North Atlantic, Caribbean and Gulf of Mexico ADCIRC Tidal Database (EC2015)." *Journal of Marine Science and Engineering* 4(4): 72. <https://doi.org/10.3390/jmse4040072>

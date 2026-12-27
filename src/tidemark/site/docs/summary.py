@@ -11,6 +11,7 @@ from typing   import ClassVar, Self
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.neighbors  import Neighbors
 from tidemark.analysis.network.fitted     import Accuracy
+from tidemark.analysis.pipeline.promises  import Promises
 from tidemark.site.docs.outputs           import Table
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import KEY
@@ -121,25 +122,27 @@ class Summary(BaseModel, extra="forbid", frozen=True):
     @property
     def held(self) -> str:
         """
-        Writes the sentence stating how many anchors the fit holds, each
-        one's held-out elevation less its zero point in centimeters, how
-        many sit within the goal of it, and how many zero points fall inside
-        the interval.
+        Writes the sentences stating how many anchors the fit holds, each
+        one's held-out elevation less its zero point in centimeters ahead
+        of its label, how many sit within the goal of it, and how many zero
+        points fall inside the 95% interval.
         """
         anchors = self.anchors
         near    = anchors.filter(col("difference").abs() <= self.GOAL).height
         covered = anchors["covered"].drop_nulls()
-        each    = ", ".join(
-            f"{row['label']} {Comparison.said(row['difference'])} cm"
-            for row in anchors.to_dicts()
+        each    = Promises.listed(
+            [
+                f"{Comparison.said(row['difference'])} cm at {row['label']}"
+                for row in anchors.to_dicts()
+            ]
         )
 
         return (
             f"The network fit holds {anchors.height} anchors and reads each from "
-            f"its own passes with the sensors at its place held out, which sets "
-            f"the elevation less the zero point at {each}, {near} of "
+            f"its own passes with the sensors at its place held out. The held-out "
+            f"elevation less the zero point comes to {each}, with {near} of "
             f"{anchors.height} within {self.GOAL} cm, and the zero point falls "
-            f"inside the interval at {covered.sum()} of {len(covered)}, as "
+            f"inside the 95% interval at {covered.sum()} of {len(covered)}, as "
             f"[Held-Out Accuracy at the Anchors](accuracy.md) tabulates."
         )
 
