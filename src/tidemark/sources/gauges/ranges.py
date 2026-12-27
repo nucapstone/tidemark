@@ -435,6 +435,21 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         )
 
     @property
+    def measurable(self) -> bool:
+        """
+        Reads whether `Extent.read` reads the footer of every file `files`
+        locates, which it does not where one is cut short, so its footer is
+        not Parquet, or holds no `time` column.
+        """
+        try:
+            Extent.read(*self.files)
+        # `ArrowInvalid` is a `ValueError`, and so is a schema holding no `time`.
+        except (OSError, ValueError):
+            return False
+
+        return True
+
+    @property
     def recorded(self) -> dict[Range, dict[str, JsonValue]]:
         """
         Reads each range the footer of the series file records beside what
@@ -485,8 +500,8 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         """
         Locates each file named as a range's file is, as `Store.spanned`
         reads a name, that `loose` reads as no range, such as one whose
-        instant carries a fraction of a second of zero or whose end falls at
-        or before its start.
+        instant carries a fraction of a second of zero, in three digits or
+        in six, or whose end falls at or before its start.
         """
         return [
             path
@@ -780,12 +795,16 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
     def takes(self, other: Ranges) -> bool:
         """
         Reads whether `take` takes the ranges `other` holds, which it does
-        unless `other` holds a series file `readable` refuses or a file
-        `unread` locates, so a seed asks before it readies a directory for
-        them.
+        where `other` holds one range or more, every file of which reads
+        as `measurable` reads it, and neither a series file `readable`
+        refuses nor a file `unread` locates. A seed asks before it readies a
+        directory for them, so it never empties a directory for no range.
         """
-        return not other.unread and (
-            not other.series.is_file() or self.readable(other.series)
+        return (
+            not other.unread
+            and (not other.series.is_file() or self.readable(other.series))
+            and bool(other.held)
+            and other.measurable
         )
 
     def unfinished(self, asked: Range) -> Path:

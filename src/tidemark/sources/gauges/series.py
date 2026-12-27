@@ -1303,7 +1303,8 @@ class RequestedSeries(Series):
         A release whose `manifest.json` for the gauge records another
         request than the series asks with seeds nothing, and neither does
         one whose ranges `Ranges.takes` refuses, such as a USGS gauge's
-        series file leaving a reading's range unnamed. Either leaves the
+        series file leaving a reading's range unnamed, a range's file cut
+        short, or a directory holding no range at all. Either leaves the
         gauge's directory as it stands, the readings it holds under another
         request among them.
 

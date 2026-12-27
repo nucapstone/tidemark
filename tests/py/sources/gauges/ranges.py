@@ -12,6 +12,7 @@ from collections.abc import Mapping, Sequence
 from common.series   import saved, utc, whole_month
 from common.services import erddap_readings
 from datetime        import datetime, timedelta
+from io              import BytesIO
 from pathlib         import Path
 from polars          import Boolean, DataFrame, Float64, Int32, List, Series, String, col, datetime_range, lit
 from polars          import read_parquet, scan_parquet
@@ -90,6 +91,16 @@ def bits(readings: DataFrame) -> DataFrame:
             return_dtype = String
         )
     )
+
+
+def encoded(readings: DataFrame) -> bytes:
+    """
+    Writes `readings` as the bytes of a Parquet file.
+    """
+    buffer = BytesIO()
+    readings.write_parquet(buffer)
+
+    return buffer.getvalue()
 
 
 def held_as(
@@ -694,13 +705,18 @@ def test_a_range_reads_back_from_the_span_a_footer_records_it_by(
     [
         param(
             "20250602T000000Z--20250603T000000Z.parquet",
-            1,
+            2,
             id = "as a range names it"
         ),
         param(
             "20250602T000000.000000Z--20250603T000000Z.parquet",
             0,
             id = "a fraction of a second of zero"
+        ),
+        param(
+            "20250602T000000.000Z--20250603T000000Z.parquet",
+            0,
+            id = "a fraction of a second of zero in three digits"
         ),
         param("20250603T000000Z--20250602T000000Z.parquet", 0, id="reversed")
     ]
@@ -711,21 +727,71 @@ def test_a_gauge_takes_no_range_from_a_directory_holding_a_range_file_no_range_n
     tmp_path : Path
 ):
     """
-    Asserts that a gauge takes the range a directory keeps in a file of
-    its own only where a range names that file, and otherwise takes none,
-    leaves the file in place, and keeps what it held, so a seed refusing the
-    directory readies none of its own.
+    Asserts that a gauge takes the ranges a directory keeps in files of
+    their own only where a range names every such file, and otherwise takes
+    none, though a range names the other file, leaves each file in place,
+    and keeps what it held, so a seed refusing the directory readies none of
+    its own.
     """
     mine, theirs = (Ranges(directory=tmp_path / side) for side in ("mine", "theirs"))
     mine.directory.mkdir()
     theirs.directory.mkdir()
     written(mine.series, levels([0]), ranges={JUNE_1.span: {}})
     levels([60 * 24]).write_parquet(theirs.directory / name)
+    levels([60 * 48]).write_parquet(
+        theirs.directory / Range(end=utc(2025, 6, 4), start=utc(2025, 6, 3)).name
+    )
 
     assert (mine.takes(theirs), mine.take(theirs)) == (bool(taken), taken)
     assert ((theirs.directory / name).is_file(), len(mine.held)) == (
         not taken,
         1 + taken
+    )
+
+
+@mark.parametrize(
+    "files",
+    [
+        param({}, id="no file"),
+        param(
+            {
+                "20250602T000000Z--20250603T000000Z.parquet": encoded(
+                    readings = levels([60 * 24])
+                )[:-8]
+            },
+            id = "a range file cut short"
+        ),
+        param(
+            {
+                "20250602T000000Z--20250603T000000Z.parquet": encoded(
+                    readings = levels([60 * 24]).drop("time")
+                )
+            },
+            id = "a range file holding no time"
+        )
+    ]
+)
+def test_a_gauge_takes_no_range_from_a_directory_holding_no_range_it_reads(
+    files    : Mapping[str, bytes],
+    tmp_path : Path
+):
+    """
+    Asserts that a gauge takes no range from a directory holding none, or
+    holding a range file whose footer reads as no Parquet or names no `time`
+    column, leaves each file in place, and keeps what it held, so a seed
+    refusing the directory empties none of its own.
+    """
+    mine, theirs = (Ranges(directory=tmp_path / side) for side in ("mine", "theirs"))
+    mine.directory.mkdir()
+    theirs.directory.mkdir()
+    written(mine.series, levels([0]), ranges={JUNE_1.span: {}})
+    for name, data in files.items():
+        (theirs.directory / name).write_bytes(data)
+
+    assert (mine.takes(theirs), mine.take(theirs)) == (False, 0)
+    assert ({path.name for path in theirs.directory.iterdir()}, mine.held) == (
+        set(files),
+        [JUNE_1]
     )
 
 
@@ -1332,7 +1398,7 @@ def test_taking_ranges_moves_each_one_no_held_range_covers_and_drops_what_it_cov
     ):
         ranges.directory.mkdir()
         for covered in held:
-            (ranges.directory / covered.name).touch()
+            levels([]).write_parquet(ranges.directory / covered.name)
 
     assert mine.take(theirs) == 2
     assert (mine.held, theirs.held) == (

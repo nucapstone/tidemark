@@ -1159,12 +1159,13 @@ class Store(BaseModel, extra="forbid"):
     """
 
     spanned: ClassVar[str] = (
-        r"[0-9]{8}T[0-9]{6}(?:[.][0-9]{6})?Z--[0-9]{8}T[0-9]{6}(?:[.][0-9]{6})?Z"
+        r"[0-9]{8}T[0-9]{6}(?:[.][0-9]{1,6})?Z--[0-9]{8}T[0-9]{6}(?:[.][0-9]{1,6})?Z"
     )
     """
     The pattern a range's file name holds before `.parquet`, two instants
     in the basic format of ISO 8601 joined by a double hyphen, each with
-    or without six digits of a fraction of a second.
+    or without a fraction of a second of one to six digits, as many as the
+    `%f` directive of `datetime.strptime` reads.
     """
 
     root: Path = Field(default_factory=lambda: Store.repository() / "data")
