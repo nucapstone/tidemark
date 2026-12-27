@@ -9,7 +9,7 @@ reads, bit for bit, as the ranges it was written from.
 """
 
 from collections.abc import Mapping, Sequence
-from common.series   import damaged, saved, utc, whole_month
+from common.series   import damaged, saved, tampered, utc, whole_month
 from common.services import erddap_readings
 from datetime        import datetime, timedelta
 from io              import BytesIO
@@ -99,6 +99,24 @@ def encoded(readings: DataFrame) -> bytes:
     """
     buffer = BytesIO()
     readings.write_parquet(buffer)
+
+    return buffer.getvalue()
+
+
+def twice_timed(readings: DataFrame) -> bytes:
+    """
+    Writes `readings` as the bytes of a Parquet file whose schema names its
+    `time` column twice, each holding the same instants.
+    """
+    table  = readings.to_arrow()
+    buffer = BytesIO()
+    write_table(
+        Table.from_arrays(
+            [*table.columns, table.column("time")],
+            names = [*table.column_names, "time"]
+        ),
+        buffer
+    )
 
     return buffer.getvalue()
 
@@ -787,6 +805,14 @@ def test_a_gauge_takes_no_range_from_a_directory_holding_a_range_file_no_range_n
         ),
         param(
             {
+                "20250602T000000Z--20250603T000000Z.parquet": tampered(
+                    levels([60 * 24])
+                )
+            },
+            id = "a range file whose time page decodes but fails its checksum"
+        ),
+        param(
+            {
                 "20250602T000000Z--20250603T000000Z.parquet" : encoded(
                     readings = levels([60 * 24])
                 ),
@@ -797,6 +823,37 @@ def test_a_gauge_takes_no_range_from_a_directory_holding_a_range_file_no_range_n
                 )
             },
             id = "a range file holding time in no time zone beside one in UTC"
+        ),
+        param(
+            {
+                "20250602T000000Z--20250603T000000Z.parquet" : encoded(
+                    readings = levels([60 * 24])
+                ),
+                "20250603T000000Z--20250604T000000Z.parquet" : encoded(
+                    readings = levels([60 * 48]).with_columns(
+                        col("time").dt.convert_time_zone("America/New_York")
+                    )
+                )
+            },
+            id = "a range file holding time in America/New_York beside one in UTC"
+        ),
+        param(
+            {
+                "20250602T000000Z--20250603T000000Z.parquet": encoded(
+                    readings = levels([60 * 24]).with_columns(
+                        col("time").dt.convert_time_zone("Etc/UTC")
+                    )
+                )
+            },
+            id = "a range file holding time in Etc/UTC"
+        ),
+        param(
+            {
+                "20250602T000000Z--20250603T000000Z.parquet": twice_timed(
+                    readings = levels([60 * 24])
+                )
+            },
+            id = "a range file naming time twice"
         )
     ]
 )
@@ -807,10 +864,10 @@ def test_a_gauge_takes_no_range_from_a_directory_holding_no_range_it_reads(
     """
     Asserts that a gauge takes no range from a directory holding none, or
     holding a range file whose footer reads as no Parquet, whose schema
-    names no `time` column in a time zone whether or not it holds a group of
-    rows, or whose readings do not decode under a footer that reads, leaves
-    each file in place, and keeps what it held, so a seed refusing the
-    directory empties none of its own.
+    names no one `time` column in UTC whether or not it holds a group of
+    rows, or whose readings do not decode or fail their checksum under a
+    footer that reads, leaves each file in place, and keeps what it held, so
+    a seed refusing the directory empties none of its own.
     """
     mine, theirs = (Ranges(directory=tmp_path / side) for side in ("mine", "theirs"))
     mine.directory.mkdir()

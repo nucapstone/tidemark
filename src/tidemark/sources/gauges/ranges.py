@@ -91,7 +91,9 @@ class Extent(BaseModel, extra="forbid", frozen=True):
         footers = list(map(read_metadata, paths))
 
         if not all(map(cls.zoned, footers)):
-            raise ValueError("every file holds `time` as a timestamp in a time zone")
+            raise ValueError(
+                f"every file holds one `time` column in {Instant.time_zone}"
+            )
 
         times = [
             footer.row_group(group).column(footer.schema.names.index("time"))
@@ -113,13 +115,23 @@ class Extent(BaseModel, extra="forbid", frozen=True):
     @staticmethod
     def zoned(footer: FileMetaData) -> bool:
         """
-        Reads whether the schema `footer` records holds a `time` column of
-        timestamps in a time zone, which Parquet records as adjusted to UTC.
-        """
-        schema = footer.schema.to_arrow_schema()
+        Reads whether the schema `footer` records holds one column named
+        `time`, of timestamps in the time zone `Instant` declares, which is
+        the zone every file of a gauge's directory holds and the only one
+        `polars` reads beside it as one column.
 
-        return "time" in schema.names and (
-            is_timestamp(kind := schema.field("time").type) and kind.tz is not None
+        A column of timestamps Parquet records as adjusted to UTC reads in
+        that zone where the footer carries no Arrow schema naming another,
+        such as `America/New_York` or `Etc/UTC`.
+        """
+        times = [
+            field.type
+            for field in footer.schema.to_arrow_schema()
+            if field.name == "time"
+        ]
+
+        return len(times) == 1 and (
+            is_timestamp(kind := times[0]) and kind.tz == Instant.time_zone
         )
 
 
@@ -466,17 +478,18 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         """
         Reads whether every file `files` locates reads whole, which it does
         where `Extent.read` reads its footer and `pyarrow` decodes every
-        page of its readings, and does not where a file is cut short, its
-        schema holds no `time` column in a time zone, or a page of its
-        readings is damaged under a footer that reads.
+        page of its readings, each page matching the checksum its header
+        records where it records one, and does not where a file is cut
+        short, its schema holds no `time` column `Extent.zoned` accepts, or
+        a page of its readings is damaged under a footer that reads.
         """
         files = self.files
 
         try:
             Extent.read(*files)
             for path in files:
-                read_table(path).validate(full=True)
-        # `ArrowInvalid` is a `ValueError`, and so is a schema `Extent.read` refuses.
+                read_table(path, page_checksum_verification=True).validate(full=True)
+        # A failed checksum raises `OSError`, and `ArrowInvalid` is a `ValueError`.
         except (OSError, ValueError):
             return False
 
