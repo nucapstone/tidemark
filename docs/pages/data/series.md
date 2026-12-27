@@ -38,7 +38,7 @@ NOAA serves each elevation above the station datum, and the series reads it on t
 
 Each gauge fetched from the ERDDAP keeps a directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding `series.parquet`, the readings of every range of its series in one file in time order, compressed with `zstd` in place of the Snappy the ERDDAP answers with, keeping every value and column type of its answer, beside a `manifest.json` naming the columns every range carries and, once a rerun replaces a run of days whose tally changed, a `revisions.json` recording the days of each before the newest reading's day, as [The Release](index.md#the-release) sets out.
 
-The footer of `series.parquet` records each range by the instants it starts and ends, and the file is written in groups of 65,536 rows with a page index, its `time` column delta encoded and every other column dictionary encoded, so a read of one month skips each group of rows outside it. A directory that holds one Parquet file for each range instead, named for the instants the range starts and ends, as a release cut before `series.parquet` packs them, reads as the same series, and the next fetch writes its ranges into `series.parquet`.
+The footer of `series.parquet` records each range by the instants it starts and ends, and the file is written in groups of 65,536 rows with a page index, so a read of one month skips each group of rows outside it. Its `time` column is delta encoded, and every other column is dictionary encoded except a boolean one, such as `verified`, which Parquet keeps no dictionary for and writes as plain values beside run-length encoded levels (*`PLAIN` and `RLE` in the footer*). A directory that holds one Parquet file for each range instead, named for the instants the range starts and ends, as a release cut before `series.parquet` packs them, reads as the same series, and the next fetch writes its ranges into `series.parquet`.
 
 | **Fetch** | **Asks the ERDDAP For** |
 |---|---|
@@ -125,6 +125,7 @@ Each USGS gauge's series comes from the [USGS Water Data API](https://api.waterd
 | Every other | *Every reading USGS modified after the newest modification the gauge holds, across the whole record, kept as one range* |
 
 - A range keeps each reading's `last_modified`, and where two ranges hold one instant the series reads the reading USGS modified last, so `series.parquet` keeps a revised reading beside the reading it revises.
+- Since two ranges can hold a reading at one instant, a USGS gauge's `series.parquet` names the range each reading came from in a `range` column, as the footer writes that range, so a gauge that takes some of a release's ranges takes the readings of those ranges alone, and no read of the series carries the column.
 - A whole fetch that stops partway keeps no window and leaves every range the gauge held in place, so a gauge holding none asks for its whole record again on the next fetch.
 - Except under `--refresh`, a gauge holding no range or recording another request first takes each range and the `revisions.json` the newest release holds for it under the same request, as [The First Fetch](#the-first-fetch) sets out for the NOAA stations.
 - The footer records, for each range, the instant it was retrieved, the query, and the commit of the code that fetched it, as it does for a NOAA month.

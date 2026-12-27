@@ -18,7 +18,7 @@ from more_itertools  import consecutive_groups, minmax
 from operator        import attrgetter
 from pathlib         import Path
 from polars          import DataFrame, DataType, Expr, Int64, LazyFrame, List, all_horizontal, any_horizontal, col
-from polars          import concat, datetime_range, read_parquet, scan_parquet
+from polars          import concat, datetime_range, lit, read_parquet, scan_parquet
 from pyarrow.parquet import ParquetWriter, read_metadata
 from pydantic        import AwareDatetime, BaseModel, JsonValue, field_validator, model_validator
 from pydantic_core   import from_json, to_json
@@ -462,6 +462,16 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         """
         return concat(self.frames(), how="diagonal_relaxed")
 
+    def answer(self, covered: Range) -> LazyFrame:
+        """
+        Reads the file the range `covered` is kept in beside the series
+        file, as the series file holds its readings.
+
+        Returns:
+            The readings, not yet read from disk.
+        """
+        return scan_parquet(self.directory / covered.name)
+
     def consolidate(self):
         """
         Writes the readings of each range kept in a file of its own into
@@ -479,6 +489,25 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         """
         for covered in set(self.loose) - set(self.lasting):
             (self.directory / covered.name).unlink()
+
+    def extract(
+        self,
+        covered : Range,
+        ranges  : Sequence[Range],
+        series  : Path
+    ) -> LazyFrame:
+        """
+        Reads from the series file at `series`, whose footer records
+        `ranges` in order, the readings it keeps of the range `covered`,
+        each one inside `covered` that no range recorded after it covers.
+
+        Returns:
+            The readings, not yet read from disk.
+        """
+        return scan_parquet(series).filter(
+            covered.within,
+            ~self.superseded(ranges.index(covered), ranges)
+        )
 
     @staticmethod
     def footer(path: Path) -> dict[str, JsonValue]:
@@ -513,9 +542,7 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
             if covered in loose and (wanted is None or covered.overlaps(wanted))
         ]
         frames = [
-            scan_parquet(self.directory / covered.name).remove(
-                self.superseded(order, held)
-            )
+            self.answer(covered).remove(self.superseded(order, held))
             for order, covered in reached
         ]
 
@@ -603,6 +630,25 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         for stale in self.directory.glob(f"*{Store.incomplete}"):
             stale.unlink()
 
+    @classmethod
+    def readable(cls, path: Path) -> bool:
+        """
+        Reads whether the file at `path` reads as a series file, which it
+        does where it is Parquet and its footer records one range or more
+        under `ranges`, each by a span `Range.from_span` reads beside an
+        object, as `recorded` reads them.
+        """
+        try:
+            ranges = cls.footer(path)["ranges"]
+        # `ArrowInvalid`, raised on a file that is not Parquet, is a `ValueError`.
+        except (KeyError, TypeError, ValueError):
+            return False
+
+        return isinstance(ranges, dict) and bool(ranges) and all(
+            Range.from_span(span) is not None and isinstance(record, dict)
+            for span, record in ranges.items()
+        )
+
     def scanned(self, wanted: Range | None = None) -> LazyFrame:
         """
         Reads every reading the directory holds as one table, or every
@@ -644,14 +690,17 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         """
         Takes into the directory every range `other` holds that no range
         here covers, and then removes the file of each range a range fetched
-        after it covers, as `discard` does.
+        after it covers, as `discard` does. Where a range taken covers
+        one the series file here records, the series file is written again
+        without it, as `consolidate` writes it, so the directory holds the
+        ranges and the extent it would hold keeping a range to a file.
 
         A range `other` keeps in a file of its own moves with one rename,
         and so does the series file of `other`, where every range it records
         is taken and the directory holds no series file. Any other range the
         series file of `other` records is written to a file of its own here,
-        as `written` writes it, holding the readings the series file keeps
-        of it beside what its footer recorded.
+        as `written` writes it, holding the readings `extract` reads of it
+        beside what its footer recorded.
 
         Returns:
             How many ranges it took.
@@ -672,14 +721,9 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
             if covered in loose:
                 (other.directory / covered.name).rename(self.directory / covered.name)
             elif not whole:
-                order = ranges.index(covered)
                 written(
                     self.directory / covered.name,
-                    (
-                        scan_parquet(other.series)
-                        .filter(covered.within, ~Ranges.superseded(order, ranges))
-                        .collect()
-                    ),
+                    self.extract(covered, ranges, other.series).collect(),
                     **recorded[covered]
                 )
 
@@ -687,6 +731,9 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
             other.series.rename(self.series)
 
         self.discard()
+
+        if set(self.recorded) - set(self.lasting):
+            self.consolidate()
 
         return len(taken)
 
@@ -1027,9 +1074,28 @@ class UsgsRanges(Ranges):
     reading USGS modified since the newest the directory held, so no range
     replaces the readings another holds, every range held stays, and the
     series keeps, at each instant, the reading USGS modified last.
+
+    Two ranges can hold a reading at one instant, so the instant alone does
+    not tell which range a reading of the series file came from, and the
+    series file names that range in the column `member` names.
+    """
+
+    member: ClassVar[str] = "range"
+    """
+    The column of the series file naming, by its span, the range each
+    reading came from, which no read of the series carries.
     """
 
     replacing: ClassVar[bool] = False
+
+    def answer(self, covered: Range) -> LazyFrame:
+        """
+        Reads the file of the range `covered` as `Ranges.answer` does, each
+        reading beside the span of `covered` in the column `member` names.
+        """
+        return super().answer(covered).with_columns(
+            lit(covered.span).alias(self.member)
+        )
 
     def changed(self, kept: Sequence[Range], since: datetime) -> list[Range]:
         """
@@ -1059,17 +1125,37 @@ class UsgsRanges(Ranges):
             )
         )
 
+    def extract(
+        self,
+        covered : Range,
+        ranges  : Sequence[Range],
+        series  : Path
+    ) -> LazyFrame:
+        """
+        Reads from the series file at `series` the readings the column
+        `member` names as those of the range `covered`, without that column,
+        whichever other range of `ranges` covers their instants.
+
+        Returns:
+            The readings, not yet read from disk.
+        """
+        return (
+            scan_parquet(series)
+            .filter(col(self.member) == covered.span)
+            .drop(self.member)
+        )
+
     def scanned(self, wanted: Range | None = None) -> LazyFrame:
         """
-        Reads the directory's readings as `Ranges.scanned` does, led by an
-        empty `last_modified` column, so a directory holding no range still
-        reads as no reading at all with the column every range of a USGS
-        gauge holds.
+        Reads the directory's readings as `Ranges.scanned` does, without the
+        column `member` names and led by an empty `last_modified` column, so
+        a directory holding no range still reads as no reading at all with
+        the column every range of a USGS gauge holds.
         """
         return concat(
             [
                 DataFrame(schema={"last_modified": Instant}).lazy(),
-                super().scanned(wanted)
+                super().scanned(wanted).drop(self.member, strict=False)
             ],
             how = "diagonal_relaxed"
         )
@@ -1111,9 +1197,10 @@ def written(path: Path, readings: DataFrame, **recorded: object):
     """
     Writes `readings` to `path` as every Parquet file of a gauge's directory
     is written, in groups of 65,536 rows compressed with zstd at level 19,
-    the time column delta encoded, every other column dictionary encoded,
-    and a page index beside each column, its footer recording `recorded`
-    under a `tidemark` key.
+    the time column delta encoded, every other column dictionary encoded
+    but a boolean one, which Parquet keeps no dictionary for and writes as
+    plain values, and a page index beside each column, its footer recording
+    `recorded` under a `tidemark` key.
 
     No column is byte stream split, and the footer holds `recorded` once,
     without the Arrow schema `pyarrow` writes by default, which would carry

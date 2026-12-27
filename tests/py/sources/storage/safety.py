@@ -9,7 +9,8 @@ from fcntl              import LOCK_EX, LOCK_NB, flock
 from hashlib            import sha256
 from os                 import O_DIRECTORY, O_RDONLY, close, open as os_open
 from pathlib            import Path
-from pytest             import MonkeyPatch, mark, raises
+from polars             import DataFrame
+from pytest             import MonkeyPatch, mark, param, raises
 from subprocess         import PIPE, Popen, run
 from sys                import executable
 from threading          import Barrier
@@ -18,7 +19,7 @@ from zoneinfo           import ZoneInfo
 
 from tidemark.sources.credentials.entries    import NetrcFile
 from tidemark.sources.credentials.exceptions import Unsaved
-from tidemark.sources.gauges.ranges          import Range
+from tidemark.sources.gauges.ranges          import Range, Ranges, written
 from tidemark.sources.gauges.series          import ErddapSeries
 from tidemark.sources.services.exceptions    import Unrecorded
 from tidemark.sources.services.schemas       import Fetched
@@ -35,6 +36,10 @@ from tidemark.tooling.cli.clean              import clean
 from tidemark.tooling.repo import replays
 
 pytestmark = mark.reads()
+JANUARY    = "20250101T000000Z--20250201T000000Z"
+"""
+The span of January 2025, as the footer of a series file records a range.
+"""
 
 
 @mark.parametrize(
@@ -314,7 +319,7 @@ def test_expert_coverage_requires_a_numbered_pass(name: str, tmp_path: Path):
         ),
         (
             Pack.USGS, "gauges/USGS_tide_Gardiner_ME",
-            "series.parquet", "20250201T000000Z--20250301T000000Z.parquet"
+            "20250201T000000Z--20250301T000000Z.parquet", "series.parquet"
         )
     ]
 )
@@ -362,7 +367,7 @@ def test_records_do_not_establish_pack_coverage(name: str, tmp_path: Path):
 @mark.parametrize("station", ["NWLON_8418150", "Hohonu_tide_Bath_ME", "USGS_123"])
 @mark.parametrize(
     "name",
-    ["means.parquet", "20250201T000000Z--20250101T000000Z.parquet"]
+    ["means.parquet", "20250201T000000Z--20250101T000000Z.parquet", Ranges.name]
 )
 def test_gauge_coverage_requires_a_readable_interval(
     name     : str,
@@ -370,12 +375,64 @@ def test_gauge_coverage_requires_a_readable_interval(
     tmp_path : Path
 ):
     """
-    Neither a derived mean nor a reversed range can supply gauge readings.
+    Neither a derived mean, a reversed range, nor a series file that is not
+    Parquet can supply gauge readings.
     """
     path = Path("gauges", station, name)
     (tmp_path / path.parent).mkdir(parents=True)
     (tmp_path / path).write_bytes(b"data")
     assert not Pack.payloads([path.as_posix()], tmp_path)
+
+
+@mark.parametrize(
+    "recorded, usable",
+    [
+        param({"ranges": {JANUARY: {}}}, True, id="a range"),
+        param(
+            {"ranges": {"20250201T000000Z--20250101T000000Z": {}}},
+            False,
+            id = "a reversed range"
+        ),
+        param(
+            {"ranges": {"20250301T000000Z--20250201T000000Z": {}, JANUARY: {}}},
+            False,
+            id = "a reversed range beside a range"
+        ),
+        param({"ranges": {JANUARY: []}}, False, id="a range recording no object"),
+        param({"ranges": {}}, False, id="no range"),
+        param({"ranges": [JANUARY]}, False, id="a list of ranges"),
+        param({"retrieved": "2025-06-10T13:45:00Z"}, False, id="no ranges key")
+    ]
+)
+@mark.parametrize("station", ["NWLON_8418150", "Hohonu_tide_Bath_ME", "USGS_123"])
+def test_a_series_file_supplies_readings_only_where_its_footer_records_each_range(
+    recorded : dict[str, object],
+    station  : str,
+    tmp_path : Path,
+    usable   : bool
+):
+    """
+    Asserts that a gauge's series file establishes its pack's coverage only
+    where its footer records at least one range, each by a span whose end
+    falls after its start beside an object, and that a series file whose
+    footer records otherwise invalidates the pack whichever side of another
+    gauge's range it is listed on.
+    """
+    series  = Path("gauges", station, Ranges.name)
+    sibling = Path("gauges", f"{station}_2", f"{JANUARY}.parquet")
+    (tmp_path / series.parent).mkdir(parents=True)
+    (tmp_path / sibling.parent).mkdir(parents=True)
+    (tmp_path / sibling).write_bytes(b"data")
+    written(
+        tmp_path / series,
+        DataFrame({"time": [datetime(2025, 1, 2, tzinfo=UTC)]}),
+        **recorded
+    )
+    names = [series.as_posix(), sibling.as_posix()]
+
+    assert bool(Pack.payloads(names[:1], tmp_path)) is usable
+    assert bool(Pack.payloads(names, tmp_path)) is usable
+    assert bool(Pack.payloads(reversed(names), tmp_path)) is usable
 
 
 def test_failed_manifest_write_keeps_the_previous_bytes(

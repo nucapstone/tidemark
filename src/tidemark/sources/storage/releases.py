@@ -496,7 +496,9 @@ class Pack(StrEnum):
         Count data files across all layers of each pack. A SWOT base archive
         can carry just records. Its manifest and passes must sit in the
         directory the target release or working tree reads. One empty pass
-        or gauge file invalidates the entire pack.
+        or gauge file invalidates the entire pack, and so does a gauge's
+        series file that `Ranges.readable` refuses, whose ranges no read of
+        the gauge could list.
         """
         from tidemark.sources.gauges.ranges  import Range, Ranges
         from tidemark.sources.services.tapes import Tape
@@ -517,7 +519,13 @@ class Pack(StrEnum):
             if (
                 name.startswith("gauges/")
                 and name.endswith(".parquet")
-                and not (root / name).stat().st_size
+                and (
+                    not (root / name).stat().st_size
+                    or (
+                        Path(name).name == Ranges.name
+                        and not Ranges.readable(root / name)
+                    )
+                )
             ):
                 invalid.add(pack)
                 continue
