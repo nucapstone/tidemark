@@ -17,8 +17,8 @@ from itertools         import pairwise, takewhile
 from more_itertools    import consecutive_groups, minmax
 from operator          import attrgetter
 from pathlib           import Path
-from polars            import DataFrame, DataType, Expr, Int64, LazyFrame, List, String, all_horizontal, any_horizontal
-from polars            import col, concat, datetime_range, lit, read_parquet, scan_parquet
+from polars            import DataFrame, DataType, Datetime, Expr, Int64, LazyFrame, List, String, all_horizontal
+from polars            import any_horizontal, col, concat, datetime_range, lit, read_parquet, scan_parquet
 from polars.exceptions import PolarsError
 from pyarrow.parquet   import FileMetaData, ParquetWriter, read_metadata, read_table
 from pyarrow.types     import is_timestamp
@@ -477,17 +477,19 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
     def measurable(self) -> bool:
         """
         Reads whether every file `files` locates reads whole, which it does
-        where `Extent.read` reads its footer and `pyarrow` decodes every
-        page of its readings, each page matching the checksum its header
-        records where it records one, and does not where a file is cut
-        short, its schema holds no `time` column `Extent.zoned` accepts, or
-        a page of its readings is damaged under a footer that reads.
+        where `Extent.read` reads its bounds, `footer` reads its record,
+        and `pyarrow` decodes every page of its readings, each page matching
+        the checksum its header records where it records one, and does
+        not where a file is cut short, its schema holds no `time` column
+        `Extent.zoned` accepts, or a page of its readings is damaged under a
+        footer that reads.
         """
         files = self.files
 
         try:
             Extent.read(*files)
             for path in files:
+                self.footer(path)
                 read_table(path, page_checksum_verification=True).validate(full=True)
         # A failed checksum raises `OSError`, and `ArrowInvalid` is a `ValueError`.
         except (OSError, ValueError):
@@ -539,7 +541,7 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         Reads every reading `frames` keeps as one table carrying the columns
         the files hold, not yet read from disk.
         """
-        return concat(self.frames(), how="diagonal_relaxed")
+        return combined(self.frames())
 
     @property
     def unread(self) -> list[Path]:
@@ -610,8 +612,14 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
 
         Raises:
             ArrowInvalid: When the file is not Parquet.
+            ValueError: When the record is not a JSON object.
         """
-        return from_json((read_metadata(path).metadata or {}).get(b"tidemark", b"{}"))
+        record = from_json((read_metadata(path).metadata or {}).get(b"tidemark", b"{}"))
+
+        if not isinstance(record, dict):
+            raise ValueError("a gauge footer records a JSON object")
+
+        return record
 
     def frames(self, wanted: Range | None = None) -> list[LazyFrame]:
         """
@@ -757,10 +765,9 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         Returns:
             The readings, not yet read from disk.
         """
-        readings = concat(
-            [self.schema.empty().lazy(), *self.frames(wanted)],
-            how = "diagonal_relaxed"
-        ).drop(KEY)
+        readings = combined([self.schema.empty().lazy(), *self.frames(wanted)]).drop(
+            KEY
+        )
 
         return readings if wanted is None else readings.filter(wanted.within)
 
@@ -976,7 +983,7 @@ class ErddapRanges(Ranges):
 
         if not absent.is_empty():
             (
-                concat([answer, absent], how="diagonal_relaxed")
+                combined([answer, absent])
                 .sort("time")
                 .select(request.variables)
                 .write_parquet(partial)
@@ -1107,12 +1114,11 @@ class ErddapRanges(Ranges):
         )
         self.write(
             self.lasting,
-            concat(
-                [
+            combined(
+                frames = [
                     self.table.remove(span.within & covered & answered),
                     fresh.lazy().filter(covered)
-                ],
-                how = "diagonal_relaxed"
+                ]
             ).select(request.variables)
         )
 
@@ -1304,12 +1310,11 @@ class UsgsRanges(Ranges):
         a directory holding no range still reads as no reading at all with
         the column every range of a USGS gauge holds.
         """
-        return concat(
-            [
+        return combined(
+            frames = [
                 DataFrame(schema={"last_modified": Instant}).lazy(),
                 super().scanned(wanted).drop(self.member, strict=False)
-            ],
-            how = "diagonal_relaxed"
+            ]
         )
 
     def write(self, ranges: Iterable[Range], readings: LazyFrame):
@@ -1352,6 +1357,40 @@ class Tally(StrEnum):
         stretch, as the query string of an address carries it.
         """
         return quote(f'{kind}("time/{self}")', safe="()/")
+
+
+def combined[F: (DataFrame, LazyFrame)](frames: Sequence[F]) -> F:
+    """
+    Combines the columns of the readings, keeping each timestamp column
+    at its finest precision. A relaxed concatenation alone rounds instants
+    to the coarsest unit, so a millisecond range could move a reading from
+    another range across the start of a query.
+    """
+    schemas = [frame.collect_schema() for frame in frames]
+    units   = ("ms", "us", "ns")
+    finest  = {}
+
+    for schema in schemas:
+        for name, kind in schema.items():
+            if isinstance(kind, Datetime):
+                finest[name] = max(
+                    kind.time_unit,
+                    finest.get(name, kind.time_unit),
+                    key = units.index
+                )
+
+    return concat(
+        [
+            frame.with_columns(
+                col(name).dt.cast_time_unit(unit)
+                for name, unit in finest.items()
+                if isinstance(kind := schema.get(name), Datetime)
+                and kind.time_unit != unit
+            )
+            for frame, schema in zip(frames, schemas, strict=True)
+        ],
+        how = "diagonal_relaxed"
+    )
 
 
 def leaf(kind: DataType, name: str) -> str:

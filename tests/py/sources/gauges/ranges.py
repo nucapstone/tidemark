@@ -883,6 +883,46 @@ def test_a_gauge_takes_no_range_from_a_directory_holding_no_range_it_reads(
     )
 
 
+@mark.parametrize("metadata", [b"{", b"null", b"[]"])
+def test_a_gauge_refuses_a_range_with_unreadable_provenance(
+    metadata : bytes,
+    tmp_path : Path
+):
+    """
+    Asserts that a legacy range whose provenance cannot be recorded in the
+    series footer prevents a seed from moving any range.
+    """
+    mine, theirs = (Ranges(directory=tmp_path / side) for side in ("mine", "theirs"))
+    mine.directory.mkdir()
+    held_as(theirs, {JUNE_1: levels([0])})
+    write_table(
+        levels([1440]).to_arrow().replace_schema_metadata({b"tidemark": metadata}),
+        theirs.directory / JUNE_2_ON.name
+    )
+
+    assert (mine.takes(theirs), mine.take(theirs)) == (False, 0)
+    assert (mine.held, theirs.held) == ([], [JUNE_1, JUNE_2_ON])
+
+
+def test_a_series_keeps_microseconds_beside_a_millisecond_range(tmp_path: Path):
+    """
+    Asserts that a range timed to the millisecond leaves the instant of a
+    reading timed to the microsecond intact, both on disk and in a query
+    starting at that instant.
+    """
+    ranges = Ranges(directory=tmp_path)
+    first  = VARIED.head(1).select("time", "navd88_meters")
+    wanted = Range(end=JUNE_1.end, start=first["time"].item())
+    held_as(ranges, {JUNE_1: first, JUNE_2_ON: erddap_readings([1.0], [1440])})
+
+    assert ranges.scanned(wanted).collect()["time"].to_list() == [wanted.start]
+
+    ranges.consolidate()
+
+    assert read_parquet(ranges.series)["time"].to_list() == [wanted.start, JUNE_1.end]
+    assert ranges.scanned(wanted).collect()["time"].to_list() == [wanted.start]
+
+
 def test_a_usgs_gauge_keeps_a_range_a_later_one_covers(tmp_path: Path):
     """
     Asserts that a USGS gauge's directory keeps a range that a range fetched
