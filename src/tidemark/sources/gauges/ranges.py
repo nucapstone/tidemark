@@ -20,7 +20,8 @@ from pathlib           import Path
 from polars            import DataFrame, DataType, Expr, Int64, LazyFrame, List, String, all_horizontal, any_horizontal
 from polars            import col, concat, datetime_range, lit, read_parquet, scan_parquet
 from polars.exceptions import PolarsError
-from pyarrow.parquet   import ParquetWriter, read_metadata
+from pyarrow.parquet   import FileMetaData, ParquetWriter, read_metadata, read_table
+from pyarrow.types     import is_timestamp
 from pydantic          import AwareDatetime, BaseModel, JsonValue, field_validator, model_validator
 from pydantic_core     import from_json, to_json
 from re                import fullmatch
@@ -74,6 +75,9 @@ class Extent(BaseModel, extra="forbid", frozen=True):
         footer records no smallest or largest `time` adds its rows but no
         instant.
 
+        The schema of each file is read before any group of rows, so a file
+        holding no group of rows is refused as one holding some is.
+
         Returns:
             The extent of every reading the files hold together, with no
             first or newest instant where they hold none.
@@ -81,9 +85,15 @@ class Extent(BaseModel, extra="forbid", frozen=True):
         Raises:
             ArrowInvalid: When a file is not Parquet, such as an answer the
                           server cut short.
+            ValueError: When a file's schema holds no `time` column, or one
+                        that `zoned` refuses.
         """
         footers = list(map(read_metadata, paths))
-        times   = [
+
+        if not all(map(cls.zoned, footers)):
+            raise ValueError("every file holds `time` as a timestamp in a time zone")
+
+        times = [
             footer.row_group(group).column(footer.schema.names.index("time"))
             for footer in footers
             for group in range(footer.num_row_groups)
@@ -100,6 +110,18 @@ class Extent(BaseModel, extra="forbid", frozen=True):
             rows  = sum(footer.num_rows for footer in footers)
         )
 
+    @staticmethod
+    def zoned(footer: FileMetaData) -> bool:
+        """
+        Reads whether the schema `footer` records holds a `time` column of
+        timestamps in a time zone, which Parquet records as adjusted to UTC.
+        """
+        schema = footer.schema.to_arrow_schema()
+
+        return "time" in schema.names and (
+            is_timestamp(kind := schema.field("time").type) and kind.tz is not None
+        )
+
 
 class Range(BaseModel, extra="forbid", frozen=True):
     """
@@ -109,10 +131,15 @@ class Range(BaseModel, extra="forbid", frozen=True):
     """
 
     # `epoch` is 1970-01-01, the instant ERDDAP counts every time from, which
-    # falls before the first reading of any gauge, and `stamp` is the basic format
-    # of ISO 8601, with fractional seconds when present.
-    epoch : ClassVar[datetime] = datetime.fromtimestamp(0, UTC)
-    stamp : ClassVar[str]      = "%Y%m%dT%H%M%SZ"
+    # falls before the first reading of any gauge, `spelled` matches every span
+    # `from_span` reads, each instant with or without the one to six digits of a
+    # fraction of a second `%f` reads, whether or not `span` writes it so, and
+    # `stamp` is the basic format of ISO 8601, with fractional seconds when present.
+    epoch   : ClassVar[datetime] = datetime.fromtimestamp(0, UTC)
+    spelled : ClassVar[str]      = (
+        r"[0-9]{8}T[0-9]{6}(?:[.][0-9]{1,6})?Z--[0-9]{8}T[0-9]{6}(?:[.][0-9]{1,6})?Z"
+    )
+    stamp: ClassVar[str] = "%Y%m%dT%H%M%SZ"
 
     end   : AwareDatetime
     start : AwareDatetime
@@ -437,13 +464,19 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
     @property
     def measurable(self) -> bool:
         """
-        Reads whether `Extent.read` reads the footer of every file `files`
-        locates, which it does not where one is cut short, so its footer is
-        not Parquet, or holds no `time` column.
+        Reads whether every file `files` locates reads whole, which it does
+        where `Extent.read` reads its footer and `pyarrow` decodes every
+        page of its readings, and does not where a file is cut short, its
+        schema holds no `time` column in a time zone, or a page of its
+        readings is damaged under a footer that reads.
         """
+        files = self.files
+
         try:
-            Extent.read(*self.files)
-        # `ArrowInvalid` is a `ValueError`, and so is a schema holding no `time`.
+            Extent.read(*files)
+            for path in files:
+                read_table(path).validate(full=True)
+        # `ArrowInvalid` is a `ValueError`, and so is a schema `Extent.read` refuses.
         except (OSError, ValueError):
             return False
 
@@ -498,7 +531,7 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
     @property
     def unread(self) -> list[Path]:
         """
-        Locates each file named as a range's file is, as `Store.spanned`
+        Locates each file named as a range's file is, as `Range.spelled`
         reads a name, that `loose` reads as no range, such as one whose
         instant carries a fraction of a second of zero, in three digits or
         in six, or whose end falls at or before its start.
@@ -506,7 +539,7 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         return [
             path
             for path in self.directory.glob("*.parquet")
-            if fullmatch(Store.spanned, path.stem) and Range.from_path(path) is None
+            if fullmatch(Range.spelled, path.stem) and Range.from_path(path) is None
         ]
 
     def answer(self, covered: Range) -> LazyFrame:
@@ -798,7 +831,8 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         where `other` holds one range or more, every file of which reads
         as `measurable` reads it, and neither a series file `readable`
         refuses nor a file `unread` locates. A seed asks before it readies a
-        directory for them, so it never empties a directory for no range.
+        directory for them, so it never empties a directory for no range or
+        for readings it cannot read.
         """
         return (
             not other.unread

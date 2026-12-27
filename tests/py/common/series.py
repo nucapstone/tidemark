@@ -4,19 +4,40 @@ Holds the helpers a test posing part of a gauge's series calls, `utc` and
 months a NOAA fetch asks for that a station holds none of, `saved` for a
 range the NERACOOS ERDDAP answered with, `saved_levels` for a month NOAA's
 CO-OPS Data API answered with, `saved_air` for a month of a station's air
-temperature it answered with, and `pinned_through` for the pin a record
-keeps of a series.
+temperature it answered with, `pinned_through` for the pin a record keeps of
+a series, and `damaged` for a Parquet file whose `time` pages do not decode
+under a footer that reads.
 """
 
 from collections.abc import Sequence
 from common.services import Answering, CoopsReading, coops_air, coops_levels
 from datetime        import UTC, datetime, timedelta
+from io              import BytesIO
 from polars          import DataFrame
+from pyarrow.parquet import read_metadata
 
 from tidemark.sources.gauges.ranges  import Range
 from tidemark.sources.gauges.schemas import CoopsLevels
 from tidemark.sources.gauges.series  import CoopsSeries, ErddapRequest, Month, Series
 from tidemark.sources.storage.store  import Pinned, Store
+
+
+def damaged(whole: bytes) -> bytes:
+    """
+    Overwrites with `0xff` the last four bytes of the pages the `time`
+    column of the Parquet file `whole` holds in its first group of rows,
+    leaving its footer whole, so the footer reads while those pages decode
+    to no reading.
+    """
+    spoiled = bytearray(whole)
+    footer  = read_metadata(BytesIO(whole))
+    chunk   = footer.row_group(0).column(footer.schema.names.index("time"))
+    end     = (chunk.dictionary_page_offset or chunk.data_page_offset) + (
+        chunk.total_compressed_size
+    )
+    spoiled[end - 4:end] = b"\xff" * 4
+
+    return bytes(spoiled)
 
 
 def fresh(*covered: Range) -> list[Month]:

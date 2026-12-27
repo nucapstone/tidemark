@@ -14,7 +14,7 @@ and the frame the saved ranges and a provided file make together.
 
 
 from collections.abc    import Callable, Mapping, Sequence
-from common.series      import fresh, saved, saved_air, saved_levels, utc, whole_month
+from common.series      import damaged, fresh, saved, saved_air, saved_levels, utc, whole_month
 from common.services    import AIR, Answering, CAMP_ELLIS, CoopsReading, FLAGGED, HOURLY, PRELIMINARY, UsgsReading
 from common.services    import VERIFIED, coops_air, coops_inventory, coops_levels, coops_means, erddap_info
 from common.services    import erddap_nothing, erddap_readings, erddap_refusal, erddap_series, erddap_tally, reply
@@ -2941,6 +2941,12 @@ def test_a_seed_from_a_usgs_release_holding_a_range_file_no_range_names_keeps_th
         param(
             lambda readings: {readings.held[0].name: readings.series.read_bytes()[:-8]},
             id = "a range file cut short"
+        ),
+        param(
+            lambda readings: {
+                readings.held[0].name: damaged(readings.series.read_bytes())
+            },
+            id = "a range file whose time pages are damaged under a whole footer"
         )
     ]
 )
@@ -2953,8 +2959,9 @@ def test_a_seed_from_a_usgs_release_holding_no_range_it_reads_keeps_the_gauge(
     """
     Asserts that a USGS gauge recording another gage datum than its
     monitoring location now gives takes no range from a release recording
-    the request it is fetched with but holding no range for it, or its range
-    in a file cut short, and keeps every file of its directory as it was.
+    the request it is fetched with but holding no range for it, its range in
+    a file cut short, or its range in a file whose readings do not decode,
+    and keeps every file of its directory as it was.
     """
     released = fetched_once(answering, partial(gardiner, altitude=-0.8), *GARDINER_JUNE)
     for name, data in kept(released.ranges).items():

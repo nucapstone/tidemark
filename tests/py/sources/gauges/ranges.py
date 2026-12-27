@@ -9,7 +9,7 @@ reads, bit for bit, as the ranges it was written from.
 """
 
 from collections.abc import Mapping, Sequence
-from common.series   import saved, utc, whole_month
+from common.series   import damaged, saved, utc, whole_month
 from common.services import erddap_readings
 from datetime        import datetime, timedelta
 from io              import BytesIO
@@ -768,6 +768,35 @@ def test_a_gauge_takes_no_range_from_a_directory_holding_a_range_file_no_range_n
                 )
             },
             id = "a range file holding no time"
+        ),
+        param(
+            {
+                "20250602T000000Z--20250603T000000Z.parquet": encoded(
+                    readings = levels([]).drop("time")
+                )
+            },
+            id = "a range file holding no time and no group of rows"
+        ),
+        param(
+            {
+                "20250602T000000Z--20250603T000000Z.parquet": damaged(
+                    encoded(levels([60 * 24]))
+                )
+            },
+            id = "a range file whose time pages are damaged under a whole footer"
+        ),
+        param(
+            {
+                "20250602T000000Z--20250603T000000Z.parquet" : encoded(
+                    readings = levels([60 * 24])
+                ),
+                "20250603T000000Z--20250604T000000Z.parquet" : encoded(
+                    readings = levels([60 * 48]).with_columns(
+                        col("time").dt.replace_time_zone(None)
+                    )
+                )
+            },
+            id = "a range file holding time in no time zone beside one in UTC"
         )
     ]
 )
@@ -777,9 +806,11 @@ def test_a_gauge_takes_no_range_from_a_directory_holding_no_range_it_reads(
 ):
     """
     Asserts that a gauge takes no range from a directory holding none, or
-    holding a range file whose footer reads as no Parquet or names no `time`
-    column, leaves each file in place, and keeps what it held, so a seed
-    refusing the directory empties none of its own.
+    holding a range file whose footer reads as no Parquet, whose schema
+    names no `time` column in a time zone whether or not it holds a group of
+    rows, or whose readings do not decode under a footer that reads, leaves
+    each file in place, and keeps what it held, so a seed refusing the
+    directory empties none of its own.
     """
     mine, theirs = (Ranges(directory=tmp_path / side) for side in ("mine", "theirs"))
     mine.directory.mkdir()
