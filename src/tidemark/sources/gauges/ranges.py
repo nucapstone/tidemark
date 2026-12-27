@@ -10,20 +10,21 @@ file of a gauge's directory. `tidemark fetch gauges` writes them through
 `tidemark.sources.gauges.series`.
 """
 
-from collections.abc import Iterable, Sequence
-from datetime        import UTC, datetime, timedelta
-from enum            import StrEnum
-from itertools       import pairwise, takewhile
-from more_itertools  import consecutive_groups, minmax
-from operator        import attrgetter
-from pathlib         import Path
-from polars          import DataFrame, DataType, Expr, Int64, LazyFrame, List, all_horizontal, any_horizontal, col
-from polars          import concat, datetime_range, lit, read_parquet, scan_parquet
-from pyarrow.parquet import ParquetWriter, read_metadata
-from pydantic        import AwareDatetime, BaseModel, JsonValue, field_validator, model_validator
-from pydantic_core   import from_json, to_json
-from typing          import ClassVar, Self
-from urllib.parse    import quote
+from collections.abc   import Iterable, Sequence
+from datetime          import UTC, datetime, timedelta
+from enum              import StrEnum
+from itertools         import pairwise, takewhile
+from more_itertools    import consecutive_groups, minmax
+from operator          import attrgetter
+from pathlib           import Path
+from polars            import DataFrame, DataType, Expr, Int64, LazyFrame, List, String, all_horizontal, any_horizontal
+from polars            import col, concat, datetime_range, lit, read_parquet, scan_parquet
+from polars.exceptions import ComputeError
+from pyarrow.parquet   import ParquetWriter, read_metadata
+from pydantic          import AwareDatetime, BaseModel, JsonValue, field_validator, model_validator
+from pydantic_core     import from_json, to_json
+from typing            import ClassVar, Self
+from urllib.parse      import quote
 
 from tidemark.analysis.pipeline.config import Days
 from tidemark.sources.gauges.frames    import AirSchema, Instant, KEY, SeriesSchema, TableSchema
@@ -197,7 +198,9 @@ class Range(BaseModel, extra="forbid", frozen=True):
 
         Returns:
             That range, or `None` where `span` joins no two instants a range
-            writes or its end falls at or before its start.
+            writes, its end falls at or before its start, or it writes an
+            instant another way than `span` does, such as with a fraction of
+            a second of zero, so the range read always writes `span` back.
         """
         try:
             start, end = (
@@ -207,9 +210,11 @@ class Range(BaseModel, extra="forbid", frozen=True):
                 ).replace(tzinfo=UTC)
                 for instant in span.split("--")
             )
-            return cls(end=end, start=start)
+            covered = cls(end=end, start=start)
         except ValueError:
             return None
+
+        return covered if covered.span == span else None
 
     @classmethod
     def monthly(cls, starts: Iterable[datetime], *, now: datetime) -> list[Self]:
@@ -703,14 +708,14 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         as `written` writes it, holding the readings `extract` reads of it
         beside what its footer recorded.
 
-        Where `other` holds a series file `readable` refuses, no range
-        of `other` is taken and every file of it stays in place, so the
-        directory never holds part of what `other` held.
+        Where `takes` refuses `other`, no range of `other` is taken and
+        every file of it stays in place, so the directory never holds part
+        of what `other` held.
 
         Returns:
             How many ranges it took.
         """
-        if other.series.is_file() and not self.readable(other.series):
+        if not self.takes(other):
             return 0
 
         held, loose = self.held, set(other.loose)
@@ -744,6 +749,14 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
             self.consolidate()
 
         return len(taken)
+
+    def takes(self, other: Ranges) -> bool:
+        """
+        Reads whether `take` takes the ranges `other` holds, which it does
+        unless `other` holds a series file `readable` refuses, so a seed
+        asks before it readies a directory for them.
+        """
+        return not other.series.is_file() or self.readable(other.series)
 
     def unfinished(self, asked: Range) -> Path:
         """
@@ -1164,20 +1177,28 @@ class UsgsRanges(Ranges):
         file and the column `member` names holds, for every reading, the
         span of a range its footer records, so `extract` reads every reading
         of the file under one of those ranges. A file without that column,
-        or naming no range for a reading, does not.
+        holding it as anything but strings, holding bytes of it that do not
+        decode, or naming no range for a reading, does not.
         """
         if not super().readable(path):
             return False
 
         series = scan_parquet(path)
 
-        return cls.member in series.collect_schema() and set(
-            (
+        if series.collect_schema().get(cls.member) != String:
+            return False
+
+        try:
+            named = (
                 series.select(col(cls.member).unique())
                       .collect()
                       .to_series()
             )
-        ) <= cls.footer(path)["ranges"].keys()
+        # `polars` raises `ComputeError` on a column chunk it cannot decode.
+        except ComputeError:
+            return False
+
+        return set(named) <= cls.footer(path)["ranges"].keys()
 
     def scanned(self, wanted: Range | None = None) -> LazyFrame:
         """

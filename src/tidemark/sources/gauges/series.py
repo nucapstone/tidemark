@@ -965,14 +965,18 @@ class CoopsAir(BaseModel, extra="forbid", frozen=True):
         Takes into the `air` directory each month the release unpacked under
         `staged` holds that no month the directory holds covers, once the
         directory is readied for `request`, as `Ranges.take` sets out, and
-        none where the release records another request.
+        none where the release records another request or `Ranges.takes`
+        refuses its months, which leaves the directory as it stands.
 
         Returns:
             How many months it took.
         """
         unpacked = AirRanges(directory=store.staged(self.directory, staged))
 
-        if not Store.matches(unpacked.directory, self.request):
+        if not (
+            Store.matches(unpacked.directory, self.request)
+            and self.ranges.takes(unpacked)
+        ):
             return 0
 
         with Store.refresh(self.directory, self.request) as directory:
@@ -1289,7 +1293,11 @@ class RequestedSeries(Series):
         yet.
 
         A release whose `manifest.json` for the gauge records another
-        request than the series asks with seeds nothing.
+        request than the series asks with seeds nothing, and neither does
+        one whose ranges `Ranges.takes` refuses, such as a USGS gauge's
+        series file leaving a reading's range unnamed. Either leaves the
+        gauge's directory as it stands, the readings it holds under another
+        request among them.
 
         Args:
             staged: The directory a release's tar was unpacked in, holding
@@ -1300,7 +1308,10 @@ class RequestedSeries(Series):
         """
         unpacked = Ranges(directory=self.store.staged(self.directory, staged))
 
-        if not Store.matches(unpacked.directory, self.request):
+        if not (
+            Store.matches(unpacked.directory, self.request)
+            and self.ranges.takes(unpacked)
+        ):
             return 0
 
         with refreshing(self.directory) as directory:
@@ -1746,15 +1757,22 @@ class CoopsSeries(RequestedSeries):
         Takes into the station's directory what the release unpacked under
         `staged` holds for it, as `RequestedSeries.seed` sets out, and
         then into its `air` directory each month of air temperature, as
-        `CoopsAir.seed` sets out.
+        `CoopsAir.seed` sets out, either left as it stands where the release
+        records another request for it or `Ranges.takes` refuses its months.
 
         Returns:
             How many months it took, of either.
         """
-        unpacked     = Ranges(directory=self.store.staged(self.directory, staged))
-        air          = AirRanges(directory=unpacked.directory / self.air_name)
-        levels       = Store.matches(unpacked.directory, self.request)
-        temperatures = Store.matches(air.directory, self.air.request)
+        unpacked = Ranges(directory=self.store.staged(self.directory, staged))
+        air      = AirRanges(directory=unpacked.directory / self.air_name)
+        levels   = (
+            Store.matches(unpacked.directory, self.request)
+            and self.ranges.takes(unpacked)
+        )
+        temperatures = (
+            Store.matches(air.directory, self.air.request)
+            and self.air.ranges.takes(air)
+        )
         if not levels and not temperatures:
             return 0
         with refreshing(self.directory) as directory:

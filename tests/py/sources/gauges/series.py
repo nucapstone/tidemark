@@ -21,6 +21,7 @@ from common.services    import erddap_nothing, erddap_readings, erddap_refusal, 
 from common.services    import usgs_feature, usgs_page, usgs_series
 from concurrent.futures import ThreadPoolExecutor
 from datetime           import date, datetime, timedelta
+from functools          import partial
 from json               import dumps
 from math               import nan
 from operator           import attrgetter, methodcaller
@@ -46,7 +47,7 @@ from tidemark.site.identity.terminal    import Item, Status
 from tidemark.sources.gauges.catalog    import Catalog
 from tidemark.sources.gauges.exceptions import Unreferenced
 from tidemark.sources.gauges.frames     import KEY, SeriesSchema
-from tidemark.sources.gauges.ranges     import Extent, Range, Ranges, Tally
+from tidemark.sources.gauges.ranges     import Extent, Range, Ranges, Tally, UsgsRanges, written
 from tidemark.sources.gauges.schemas    import CoopsInventory, CoopsLevels, ErddapRecord, UsgsLocation, UsgsPage
 from tidemark.sources.gauges.schemas    import UsgsTimeSeries
 from tidemark.sources.gauges.series     import CoopsRequest, CoopsSeries, ErddapRequest, ErddapSeries, Fetch, Month
@@ -2866,6 +2867,39 @@ def test_an_erddap_gauge_whose_manifest_reads_as_its_request_keeps_its_ranges(
     assert bath.ranges.held == [stocked]
 
 
+def test_a_seed_from_a_usgs_release_leaving_a_reading_unnamed_keeps_what_the_gauge_held(
+    answering : Answering,
+    gardiner  : Callable[..., UsgsSeries],
+    tmp_path  : Path
+):
+    """
+    Asserts that a USGS gauge recording another gage datum than its
+    monitoring location now gives takes no range from a release whose series
+    file names no range for its readings, though the release records the
+    request the gauge is fetched with, and keeps every file of its directory
+    as it was, so the readings it held stay until a fetch replaces them.
+    """
+    released = fetched_once(answering, partial(gardiner, altitude=-0.8), *GARDINER_JUNE)
+    written(
+        tmp_path / Ranges.name,
+        read_parquet(released.ranges.series).drop(UsgsRanges.member),
+        **Ranges.footer(released.ranges.series)
+    )
+    (tmp_path / Ranges.name).replace(released.ranges.series)
+    staged = tmp_path / "staged" / "gauges"
+    staged.mkdir(parents=True)
+    released.directory.rename(staged / released.station)
+    held   = fetched_once(answering, gardiner, GARDINER_JUNE[0])
+    files  = {path.name: path.read_bytes() for path in held.directory.iterdir()}
+    series = gardiner(altitude=-0.8)
+
+    assert series.seed(tmp_path / "staged") == 0
+    assert files.keys() >= {Ranges.name, Store.manifest(held.directory).name}
+    assert {
+        path.name: path.read_bytes() for path in series.directory.iterdir()
+    } == files
+
+
 def test_a_seed_into_a_station_recording_another_request_takes_the_releases_months(
     answering : Answering,
     portland  : CoopsSeries,
@@ -2892,31 +2926,6 @@ def test_a_seed_into_a_station_recording_another_request_takes_the_releases_mont
         [whole_month(2025, 4)],
         True
     )
-
-
-def test_a_seed_records_each_replacement_the_release_records_beside_the_stations_own(
-    answering : Answering,
-    portland  : CoopsSeries,
-    tmp_path  : Path
-):
-    """
-    Asserts that a seed adds to the station's replacements each one the
-    release records that the station does not, in the order each was
-    fetched, keeping the station's own.
-    """
-    released = whole_month(2025, 4).revised(Evidence.VERIFIED, utc(2025, 6, 2))
-    own      = whole_month(2025, 3).revised(Evidence.MEAN, utc(2025, 6, 9))
-    saved_levels(answering, whole_month(2025, 4), portland, *VERIFIED_EDGES)
-    Replacements.record(portland.directory, [released])
-    staged = tmp_path / "staged" / "gauges"
-    staged.mkdir(parents=True)
-    portland.directory.rename(staged / portland.station)
-    saved_levels(answering, whole_month(2025, 3), portland, *VERIFIED_EDGES)
-    Replacements.record(portland.directory, [own])
-
-    portland.seed(tmp_path / "staged")
-
-    assert Replacements.read(portland.directory).root == [released, own]
 
 
 @mark.parametrize(
@@ -2985,32 +2994,29 @@ def test_a_noaa_query_asks_for_every_reading_of_its_range(covered: Range, end: s
     }
 
 
-def test_a_seed_takes_each_air_month_a_release_holds_and_the_station_lacks(
+def test_a_seed_records_each_replacement_the_release_records_beside_the_stations_own(
     answering : Answering,
     portland  : CoopsSeries,
     tmp_path  : Path
 ):
     """
-    Asserts that a seed takes each month of air temperature the release
-    holds that the station's `air` directory lacks, beside its water levels,
-    and none from a release recording another request for it.
+    Asserts that a seed adds to the station's replacements each one the
+    release records that the station does not, in the order each was
+    fetched, keeping the station's own.
     """
+    released = whole_month(2025, 4).revised(Evidence.VERIFIED, utc(2025, 6, 2))
+    own      = whole_month(2025, 3).revised(Evidence.MEAN, utc(2025, 6, 9))
     saved_levels(answering, whole_month(2025, 4), portland, *VERIFIED_EDGES)
-    saved_air(answering, whole_month(2025, 4), portland, ("2025-04-01 00:00", 5.0))
+    Replacements.record(portland.directory, [released])
     staged = tmp_path / "staged" / "gauges"
     staged.mkdir(parents=True)
     portland.directory.rename(staged / portland.station)
-    saved_levels(answering, whole_month(2025, 5), portland, *VERIFIED_EDGES)
-    saved_air(answering, whole_month(2025, 5), portland, ("2025-05-01 00:00", 9.0))
+    saved_levels(answering, whole_month(2025, 3), portland, *VERIFIED_EDGES)
+    Replacements.record(portland.directory, [own])
 
-    assert portland.seed(tmp_path / "staged") == 2
-    assert portland.air.ranges.held == [whole_month(2025, 4), whole_month(2025, 5)]
+    portland.seed(tmp_path / "staged")
 
-    manifest = Store.manifest(staged / portland.station / "air")
-    manifest.parent.mkdir(exist_ok=True, parents=True)
-    manifest.write_text('{"station": "other"}')
-
-    assert portland.air.seed(tmp_path / "staged", portland.store) == 0
+    assert Replacements.read(portland.directory).root == [released, own]
 
 
 @mark.parametrize(
@@ -3048,6 +3054,34 @@ def test_a_noaa_station_lags_an_instant_where_it_holds_nothing_new_enough(
     assert portland.lags(instant) is lags
 
 
+def test_a_seed_takes_each_air_month_a_release_holds_and_the_station_lacks(
+    answering : Answering,
+    portland  : CoopsSeries,
+    tmp_path  : Path
+):
+    """
+    Asserts that a seed takes each month of air temperature the release
+    holds that the station's `air` directory lacks, beside its water levels,
+    and none from a release recording another request for it.
+    """
+    saved_levels(answering, whole_month(2025, 4), portland, *VERIFIED_EDGES)
+    saved_air(answering, whole_month(2025, 4), portland, ("2025-04-01 00:00", 5.0))
+    staged = tmp_path / "staged" / "gauges"
+    staged.mkdir(parents=True)
+    portland.directory.rename(staged / portland.station)
+    saved_levels(answering, whole_month(2025, 5), portland, *VERIFIED_EDGES)
+    saved_air(answering, whole_month(2025, 5), portland, ("2025-05-01 00:00", 9.0))
+
+    assert portland.seed(tmp_path / "staged") == 2
+    assert portland.air.ranges.held == [whole_month(2025, 4), whole_month(2025, 5)]
+
+    manifest = Store.manifest(staged / portland.station / "air")
+    manifest.parent.mkdir(exist_ok=True, parents=True)
+    manifest.write_text('{"station": "other"}')
+
+    assert portland.air.seed(tmp_path / "staged", portland.store) == 0
+
+
 def test_a_seed_takes_each_range_a_usgs_release_holds_and_a_rerun_catches_up(
     answering : Answering,
     gardiner  : Callable[..., UsgsSeries],
@@ -3079,6 +3113,48 @@ def test_a_seed_takes_each_range_a_usgs_release_holds_and_a_rerun_catches_up(
     assert answering.calls(UsgsPage)[0]["params"]["last_modified"] == (
         "2025-06-03T00:08:00.000001+00:00/.."
     )
+
+
+@mark.parametrize(
+    "kept, seed",
+    [
+        param(attrgetter("ranges"), CoopsSeries.seed, id="water levels"),
+        param(attrgetter("air.ranges"), CoopsSeries.seed, id="air temperatures"),
+        param(
+            attrgetter("air.ranges"),
+            lambda station, staged: station.air.seed(staged, station.store),
+            id = "air temperatures alone"
+        )
+    ]
+)
+def test_a_seed_from_a_noaa_release_holding_an_unreadable_series_file_keeps_its_months(
+    answering : Answering,
+    kept      : Callable[[CoopsSeries], Ranges],
+    portland  : CoopsSeries,
+    seed      : Callable[[CoopsSeries, Path], int],
+    tmp_path  : Path
+):
+    """
+    Asserts that a NOAA station whose water levels, or whose air
+    temperatures, record another request than they are fetched with keep
+    the month they held where the release holds, beside a month of the same
+    kind, a series file whose footer records no range, since the station
+    takes none of that release's months of the kind.
+    """
+    saved_levels(answering, whole_month(2025, 4), portland, *VERIFIED_EDGES)
+    saved_air(answering, whole_month(2025, 4), portland, ("2025-04-01 00:00", 5.0))
+    staged = tmp_path / "staged" / "gauges"
+    staged.mkdir(parents=True)
+    portland.directory.rename(staged / portland.station)
+    DataFrame({"time": [utc(2025, 4, 1)]}).write_parquet(
+        kept(portland.staging(staged / portland.station)).series
+    )
+    saved_levels(answering, whole_month(2025, 5), portland, *VERIFIED_EDGES)
+    saved_air(answering, whole_month(2025, 5), portland, ("2025-05-01 00:00", 9.0))
+    Store.manifest(kept(portland).directory).write_text('{"station": "other"}')
+    seed(portland, tmp_path / "staged")
+
+    assert kept(portland).held == [whole_month(2025, 5)]
 
 
 def test_a_series_drops_a_reading_the_erddap_repeats_and_keeps_one_that_differs(

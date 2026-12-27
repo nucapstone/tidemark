@@ -661,7 +661,12 @@ def test_a_range_holding_no_reading_stays_held_in_the_series_file(
             id = "to the microsecond"
         ),
         param("20260927T134500Z--20260826T103000Z", None, id="reversed"),
-        param("series", None, id="no instants")
+        param("series", None, id="no instants"),
+        param(
+            "20260826T103000.000000Z--20260927T134500Z",
+            None,
+            id = "a fraction of a second of zero"
+        )
     ]
 )
 def test_a_range_reads_back_from_the_span_a_footer_records_it_by(
@@ -670,36 +675,44 @@ def test_a_range_reads_back_from_the_span_a_footer_records_it_by(
 ):
     """
     Asserts that a range reads back from the span it writes, to the
-    microsecond, and that a span joining no two instants in order reads as
-    no range.
+    microsecond, and that a span joining no two instants in order, or
+    writing an instant another way than a range writes it, reads as no
+    range.
     """
     assert Range.from_span(span) == covered
     assert covered is None or covered.span == span
 
 
-def test_a_usgs_series_file_keeps_every_reading_of_every_range(tmp_path: Path):
+def test_a_usgs_gauge_takes_no_range_a_series_file_records_by_a_span_no_range_writes(
+    tmp_path: Path
+):
     """
-    Asserts that a USGS gauge's series file keeps the reading a range held
-    beside the revision of it a later range covering that range holds,
-    records both ranges, and still finds the day USGS modified a reading
-    on since.
+    Asserts that a USGS gauge takes no range from a directory whose series
+    file records the second of its two ranges, and names it for a reading,
+    by a span carrying a fraction of a second of zero, which no range
+    writes, and leaves that file in place, since a gauge holding a series
+    file of its own would otherwise hold the range without its reading.
     """
-    ranges         = UsgsRanges(directory=tmp_path)
-    first, revised = (
-        Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1)),
-        Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1))
+    mine, theirs = (
+        UsgsRanges(directory=tmp_path / side) for side in ("mine", "theirs")
+    )
+    mine.directory.mkdir()
+    theirs.directory.mkdir()
+    own = Range(end=utc(2025, 6, 6), start=utc(2025, 6, 5))
+    kept(own, mine, noons({5: 6}))
+    mine.consolidate()
+    padded = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 2)).span.replace(
+        "Z--",
+        ".000000Z--"
+    )
+    written(
+        theirs.series,
+        levels([0, 60 * 24]).with_columns(range=Series([JUNE_1.span, padded])),
+        ranges = {JUNE_1.span: {}, padded: {}}
     )
 
-    for covered, modified in ((first, utc(2025, 6, 2)), (revised, utc(2025, 6, 3))):
-        kept(covered, ranges, {utc(2025, 6, 1, 12): modified})
-        ranges.consolidate()
-
-    assert (ranges.held, ranges.files) == ([first, revised], [ranges.series])
-    assert read_parquet(ranges.series)["last_modified"].to_list() == [
-        utc(2025, 6, 2),
-        utc(2025, 6, 3)
-    ]
-    assert ranges.changed([revised], utc(2025, 6, 2)) == [first]
+    assert mine.take(Ranges(directory=theirs.directory)) == 0
+    assert (mine.held, theirs.series.is_file()) == ([own], True)
 
 
 @mark.parametrize(
@@ -848,7 +861,17 @@ def test_a_usgs_gauge_takes_no_range_of_a_series_file_leaving_a_reading_unnamed(
             False,
             id = "a range its footer does not record"
         ),
-        param(levels([0, 1]), False, id="no column naming a range")
+        param(levels([0, 1]), False, id="no column naming a range"),
+        param(
+            levels([0, 1]).with_columns(range=Series([[JUNE_1.span]] * 2)),
+            False,
+            id = "a list holding its range for every reading"
+        ),
+        param(
+            levels([0, 1]).with_columns(range=Series([{"span": JUNE_1.span}] * 2)),
+            False,
+            id = "a record holding its range for every reading"
+        )
     ]
 )
 def test_a_usgs_series_file_reads_as_one_only_where_it_names_the_range_of_each_reading(
@@ -858,8 +881,9 @@ def test_a_usgs_series_file_reads_as_one_only_where_it_names_the_range_of_each_r
 ):
     """
     Asserts that a file whose footer records one range reads as a series
-    file whatever its columns, and as the series file of a USGS gauge only
-    where its `range` column names that range for every reading it holds.
+    file whatever its columns, and as the series file of a USGS gauge
+    only where its `range` column names that range, as a string, for every
+    reading it holds.
     """
     written(tmp_path / Ranges.name, readings, ranges={JUNE_1.span: {}})
 
@@ -867,6 +891,62 @@ def test_a_usgs_series_file_reads_as_one_only_where_it_names_the_range_of_each_r
         Ranges.readable(tmp_path / Ranges.name),
         UsgsRanges.readable(tmp_path / Ranges.name)
     ) == (True, usable)
+
+
+def test_a_usgs_series_file_keeps_every_reading_of_every_range(tmp_path: Path):
+    """
+    Asserts that a USGS gauge's series file keeps the reading a range held
+    beside the revision of it a later range covering that range holds,
+    records both ranges, and still finds the day USGS modified a reading
+    on since.
+    """
+    ranges         = UsgsRanges(directory=tmp_path)
+    first, revised = (
+        Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1)),
+        Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1))
+    )
+
+    for covered, modified in ((first, utc(2025, 6, 2)), (revised, utc(2025, 6, 3))):
+        kept(covered, ranges, {utc(2025, 6, 1, 12): modified})
+        ranges.consolidate()
+
+    assert (ranges.held, ranges.files) == ([first, revised], [ranges.series])
+    assert read_parquet(ranges.series)["last_modified"].to_list() == [
+        utc(2025, 6, 2),
+        utc(2025, 6, 3)
+    ]
+    assert ranges.changed([revised], utc(2025, 6, 2)) == [first]
+
+
+def test_a_usgs_series_file_whose_range_column_does_not_decode_reads_as_no_usgs_series(
+    tmp_path: Path
+):
+    """
+    Asserts that a file naming its range for every reading reads as the
+    series file of a USGS gauge until the bytes holding its `range` column
+    are overwritten, its footer left in place, and then as a series file but
+    not a USGS gauge's, rather than stopping on the `ComputeError` `polars`
+    raises decoding that column.
+    """
+    path = tmp_path / Ranges.name
+    written(
+        path,
+        levels([0, 1]).with_columns(range=lit(JUNE_1.span)),
+        ranges = {JUNE_1.span: {}}
+    )
+    footer = read_metadata(path)
+    chunk  = footer.row_group(0).column(footer.schema.names.index(UsgsRanges.member))
+    start  = chunk.dictionary_page_offset
+    whole  = bytearray(path.read_bytes())
+    usable = UsgsRanges.readable(path)
+    whole[start:start + chunk.total_compressed_size] = (
+        b"\xff" * chunk.total_compressed_size
+    )
+    path.write_bytes(whole)
+
+    assert (usable, Ranges.readable(path), UsgsRanges.readable(path)) == (
+        True, True, False
+    )
 
 
 @mark.parametrize(
