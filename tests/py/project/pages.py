@@ -74,37 +74,43 @@ def marked(text: str) -> dict[int, list[tuple[str, str]]]:
 def misnamed(text: str) -> list[str]:
     """
     Lists each use of the project's name in the handwritten lines of `text`
-    outside a heading that breaks the form a page gives it, which is bold
-    italics at the first use and plain italics at every later one, so a use
-    with no emphasis at all breaks it too.
+    that breaks the form a page gives it, with any emphasis around it
+    written in asterisks or underscores. A heading takes the name plain,
+    and the other lines take it in bold italics at the first use and plain
+    italics at every later one, so a use with no emphasis breaks it too.
     """
-    uses = compile(r"\**\bTidemark\b\**").findall(
-        " ".join(
-            line for line in handwritten(text).values() if not line.startswith("#")
-        )
-    )
+    use    = compile(r"[*_]*(?<![^\W_])Tidemark(?![^\W_])[*_]*")
+    lines  = handwritten(text).values()
+    titles = use.findall(" ".join(line for line in lines if line.startswith("#")))
+    prose  = use.findall(" ".join(line for line in lines if not line.startswith("#")))
 
     return [
-        use
-        for use, due in zip(uses, chain(["***Tidemark***"], repeat("*Tidemark*")))
-        if use != due
+        found
+        for found, due in chain(
+            zip(titles, repeat("Tidemark")),
+            zip(prose, chain(["***Tidemark***"], repeat("*Tidemark*")))
+        )
+        if found != due
     ]
 
 
 def unintroduced(text: str) -> bool:
     """
     Whether the handwritten lines of `text` name the stakeholder with no
-    text up to the end of the sentence first naming it, that sentence ending
-    at a period, a question mark, or an exclamation mark before a space or
-    at the end of its line, naming the Coastal Dynamics Lab.
+    text up to the end of the sentence first naming it naming the Coastal
+    Dynamics Lab. That sentence ends at the end of its line, or at a period,
+    a question mark, or an exclamation mark before a space, with any closing
+    emphasis, quote, or bracket between them, and a period after a single
+    letter that opens a word or follows another period, as in `U.S.`, ends
+    no sentence.
     """
     head, role, rest = "\n".join(handwritten(text).values()).partition("stakeholder")
 
     return (
         bool(role)
         and "Coastal Dynamics Lab" not in head + split(
-            r"(?<=[.!?])\s|\n",
-            rest,
+            r"(?<![\s.(][A-Za-z])[.!?][*_\"'”’)\]]*\s|\n",
+            role + rest,
             maxsplit = 1
         )[0]
     )
@@ -229,6 +235,36 @@ def test_the_handwritten_lines_leave_out_what_a_page_does_not_write_itself(
             id = "later-use-plain"
         ),
         param(
+            misnamed,
+            "What _Tidemark_ adds",
+            ["_Tidemark_"],
+            id = "first-use-in-underscore-italics"
+        ),
+        param(
+            misnamed,
+            "What __Tidemark__ adds",
+            ["__Tidemark__"],
+            id = "first-use-in-underscore-bold"
+        ),
+        param(
+            misnamed,
+            "***Tidemark*** reads, and _Tidemark_ fits.",
+            ["_Tidemark_"],
+            id = "later-use-in-underscore-italics"
+        ),
+        param(
+            misnamed,
+            "## **Tidemark**\n\n***Tidemark*** reads.",
+            ["**Tidemark**"],
+            id = "name-emphasized-in-a-heading"
+        ),
+        param(
+            misnamed,
+            "# Tidemark\n\n***Tidemark*** reads, then *Tidemark* fits.",
+            [],
+            id = "title-before-the-first-use"
+        ),
+        param(
             unintroduced,
             "The project's stakeholder, the Coastal Dynamics Lab, holds each one.",
             False,
@@ -258,6 +294,19 @@ def test_the_handwritten_lines_leave_out_what_a_page_does_not_write_itself(
             "The stakeholder's values stay out. The Coastal Dynamics Lab runs it.",
             True,
             id = "introduced-in-a-later-sentence-of-the-line"
+        ),
+        param(
+            unintroduced,
+            "The project has a *stakeholder.* The Coastal Dynamics Lab holds each one.",
+            True,
+            id = "introduced-after-a-sentence-ending-in-emphasis"
+        ),
+        param(
+            unintroduced,
+            "The stakeholder is a U.S. research group, the Coastal Dynamics Lab, "
+            "which holds each one.",
+            False,
+            id = "introduced-after-an-initialism"
         ),
         param(
             unintroduced,
@@ -303,11 +352,11 @@ def test_no_tracked_page_breaks_a_rule_in_its_own_prose(
     tracked : dict[str, str]
 ):
     """
-    Asserts that no page under `docs/pages/` carries, in the prose it writes
-    by hand, an em-dash, a semicolon, or a banned word, a sentence in the
-    second person, the project's name outside bold italics at its first use
-    and plain italics after, or the stakeholder named before the Coastal
-    Dynamics Lab is.
+    Asserts that no page under `docs/pages/` carries, in the prose it
+    writes by hand, an em-dash, a semicolon, or a banned word, a sentence
+    in the second person, the project's name with emphasis in a heading or
+    outside bold italics at its first use and plain italics after, or the
+    stakeholder named before the Coastal Dynamics Lab is.
     """
     assert {
         page: found
