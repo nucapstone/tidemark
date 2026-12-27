@@ -296,12 +296,13 @@ def gauges(
     `series.parquet`, the readings of every range of its series in one file
     in time order, whose footer records each range. A fetch that keeps none
     leaves that file as it stands, with three exceptions. Where the gauge's
-    `manifest.json` records another request than the gauge is fetched with,
-    such as a gage datum USGS has changed since, the fetch first removes
-    every reading held under that request. Where the gauge's directory holds
-    a range in a file of its own, the fetch writes it into `series.parquet`.
-    Where the footer records short ranges due to be joined into one, the
-    fetch joins them, as set out below.
+    `manifest.json` is missing, does not read as JSON, or records another
+    request than the gauge is fetched with, such as a gage datum USGS
+    has changed since, the fetch first removes every reading the gauge's
+    directory held. Where the gauge's directory holds a range in a file of
+    its own, the fetch writes it into `series.parquet`. Where the footer
+    records short ranges due to be joined into one, the fetch joins them, as
+    set out below.
 
     For a gauge fetched from the ERDDAP already holding part of its series,
     it compares the ERDDAP's tally of each month, and then of each day from

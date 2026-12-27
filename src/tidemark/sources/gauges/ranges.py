@@ -19,10 +19,11 @@ from operator          import attrgetter
 from pathlib           import Path
 from polars            import DataFrame, DataType, Expr, Int64, LazyFrame, List, String, all_horizontal, any_horizontal
 from polars            import col, concat, datetime_range, lit, read_parquet, scan_parquet
-from polars.exceptions import ComputeError
+from polars.exceptions import PolarsError
 from pyarrow.parquet   import ParquetWriter, read_metadata
 from pydantic          import AwareDatetime, BaseModel, JsonValue, field_validator, model_validator
 from pydantic_core     import from_json, to_json
+from re                import fullmatch
 from typing            import ClassVar, Self
 from urllib.parse      import quote
 
@@ -191,16 +192,23 @@ class Range(BaseModel, extra="forbid", frozen=True):
         return cls.from_span(path.stem)
 
     @classmethod
-    def from_span(cls, span: str) -> Self | None:
+    def from_span(cls, span: str, *, exact: bool = True) -> Self | None:
         """
         Reads the range `span` joins the two instants of, as `span` writes
         them.
 
+        Args:
+            span: Two instants in the basic format of ISO 8601, joined by a
+                  double hyphen.
+            exact: Whether to read no range where the range read writes an
+                   instant another way than `span` does, such as without the
+                   fraction of a second of zero `span` carries, so the range
+                   read always writes `span` back.
+
         Returns:
             That range, or `None` where `span` joins no two instants a range
-            writes, its end falls at or before its start, or it writes an
-            instant another way than `span` does, such as with a fraction of
-            a second of zero, so the range read always writes `span` back.
+            writes, its end falls at or before its start, or `exact` refuses
+            how it writes them.
         """
         try:
             start, end = (
@@ -214,7 +222,7 @@ class Range(BaseModel, extra="forbid", frozen=True):
         except ValueError:
             return None
 
-        return covered if covered.span == span else None
+        return covered if covered.span == span or not exact else None
 
     @classmethod
     def monthly(cls, starts: Iterable[datetime], *, now: datetime) -> list[Self]:
@@ -434,12 +442,17 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         the instant it was retrieved, and the provenance of its fetch, in
         the order `held` gives, and none where no fetch has written the
         series file.
+
+        Each span reads as its range however it writes the instants, a
+        fraction of a second of zero included, so a directory's own series
+        file holding such a span reads, whereas `takes` refuses one in a
+        release, since `readable` reads each span exactly.
         """
         if not self.series.is_file():
             return {}
 
         return {
-            Range.from_span(span): record
+            Range.from_span(span, exact=False): record
             for span, record in self.footer(self.series)["ranges"].items()
         }
 
@@ -466,6 +479,20 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         the files hold, not yet read from disk.
         """
         return concat(self.frames(), how="diagonal_relaxed")
+
+    @property
+    def unread(self) -> list[Path]:
+        """
+        Locates each file named as a range's file is, as `Store.spanned`
+        reads a name, that `loose` reads as no range, such as one whose
+        instant carries a fraction of a second of zero or whose end falls at
+        or before its start.
+        """
+        return [
+            path
+            for path in self.directory.glob("*.parquet")
+            if fullmatch(Store.spanned, path.stem) and Range.from_path(path) is None
+        ]
 
     def answer(self, covered: Range) -> LazyFrame:
         """
@@ -753,10 +780,13 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
     def takes(self, other: Ranges) -> bool:
         """
         Reads whether `take` takes the ranges `other` holds, which it does
-        unless `other` holds a series file `readable` refuses, so a seed
-        asks before it readies a directory for them.
+        unless `other` holds a series file `readable` refuses or a file
+        `unread` locates, so a seed asks before it readies a directory for
+        them.
         """
-        return not other.series.is_file() or self.readable(other.series)
+        return not other.unread and (
+            not other.series.is_file() or self.readable(other.series)
+        )
 
     def unfinished(self, asked: Range) -> Path:
         """
@@ -1178,24 +1208,25 @@ class UsgsRanges(Ranges):
         span of a range its footer records, so `extract` reads every reading
         of the file under one of those ranges. A file without that column,
         holding it as anything but strings, holding bytes of it that do not
-        decode, or naming no range for a reading, does not.
+        decode, naming no range for a reading, or holding a schema `polars`
+        cannot read, such as one naming that column twice, does not.
         """
         if not super().readable(path):
             return False
 
         series = scan_parquet(path)
 
-        if series.collect_schema().get(cls.member) != String:
-            return False
-
         try:
+            if series.collect_schema().get(cls.member) != String:
+                return False
+
             named = (
                 series.select(col(cls.member).unique())
                       .collect()
                       .to_series()
             )
-        # `polars` raises `ComputeError` on a column chunk it cannot decode.
-        except ComputeError:
+        # `polars` raises `DuplicateError` or `ComputeError` on a file it cannot read.
+        except PolarsError:
             return False
 
         return set(named) <= cls.footer(path)["ranges"].keys()

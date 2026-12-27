@@ -17,6 +17,7 @@ from polars          import DataFrame, Expr, Float64, Int64, LazyFrame, String, 
 from polars          import datetime as instant_from, exclude, int_range, lit, read_csv, read_parquet, struct, when
 from pydantic        import AwareDatetime, BaseModel, Field
 from requests        import HTTPError
+from tempfile        import TemporaryDirectory
 from typing          import ClassVar, Self
 
 from tidemark.analysis.geodesy.datums   import Datum
@@ -1283,6 +1284,13 @@ class RequestedSeries(Series):
             or self.behind(instant, last)
         )
 
+    def prepare(self):
+        """
+        Readies the gauge's directory for the series' request, as
+        `Ranges.prepare` sets out.
+        """
+        self.ranges.prepare(self.request)
+
     def seed(self, staged: Path) -> int:
         """
         Takes into the gauge's directory each range the release unpacked
@@ -1321,7 +1329,7 @@ class RequestedSeries(Series):
         """
         Stage release ranges and sidecars together.
         """
-        self.ranges.prepare(self.request)
+        self.prepare()
         for kept in self.sidecars:
             if (
                 (released := unpacked.directory / kept.name).is_file()
@@ -1668,6 +1676,25 @@ class CoopsSeries(RequestedSeries):
             )
         ]
 
+    def prepare(self):
+        """
+        Readies the station's directory for its request, as
+        `RequestedSeries.prepare` sets out, keeping its `air` directory as
+        it stands, whose own `manifest.json` records the request its air
+        temperatures answer, which `CoopsAir` readies it for apart.
+        """
+        with TemporaryDirectory(dir=self.directory.parent) as aside:
+            kept = Path(aside, self.air_name)
+
+            if self.air.directory.is_dir():
+                self.air.directory.rename(kept)
+
+            try:
+                super().prepare()
+            finally:
+                if kept.is_dir():
+                    kept.rename(self.air.directory)
+
     def record(self):
         """
         Records the monthly means the Data API gives now as `means_file`, as
@@ -1724,7 +1751,7 @@ class CoopsSeries(RequestedSeries):
         """
         Build and validate the complete station revision before publication.
         """
-        self.ranges.prepare(self.request)
+        self.prepare()
         self.air.ranges.prepare(self.air.request)
         kept: list[tuple[Month, Extent]] = []
 
@@ -1960,7 +1987,7 @@ class UsgsSeries(RequestedSeries):
         matched = self.matched
         last    = self.ranges.extent.last if matched else None
         newest  = self.ranges.newest(col("last_modified")) if matched else None
-        self.ranges.prepare(self.request)
+        self.prepare()
 
         if refresh or newest is None:
             return self.whole(last, newest, now)

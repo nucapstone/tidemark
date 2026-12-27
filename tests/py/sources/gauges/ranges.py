@@ -16,8 +16,10 @@ from pathlib         import Path
 from polars          import Boolean, DataFrame, Float64, Int32, List, Series, String, col, datetime_range, lit
 from polars          import read_parquet, scan_parquet
 from polars.testing  import assert_frame_equal
-from pyarrow.parquet import read_metadata
+from pyarrow         import Table, array
+from pyarrow.parquet import read_metadata, write_table
 from pydantic        import ValidationError
+from pydantic_core   import to_json
 from pytest          import mark, param, raises
 from shutil          import copy
 from struct          import pack, unpack
@@ -463,6 +465,31 @@ def test_a_series_file_delta_encodes_time_and_dictionary_encodes_all_but_a_boole
     } == {"PLAIN", "RLE"}
 
 
+def test_a_series_file_recording_a_span_with_a_fraction_of_zero_reads_every_reading(
+    tmp_path: Path
+):
+    """
+    Asserts that a gauge's own series file recording its second range by a
+    span carrying a fraction of a second of zero reads both ranges and every
+    reading, up to the newest, whereas `readable` refuses that file as one a
+    release holds.
+    """
+    ranges = Ranges(directory=tmp_path)
+    second = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 2))
+    written(
+        ranges.series,
+        levels([0, 60 * 24]),
+        ranges = {JUNE_1.span: {}, second.span.replace("Z--", ".000000Z--"): {}}
+    )
+
+    assert (
+        ranges.held,
+        ranges.scanned().collect().height,
+        ranges.newest(col("time")),
+        Ranges.readable(ranges.series)
+    ) == ([JUNE_1, second], 2, utc(2025, 6, 2), False)
+
+
 def test_a_series_file_records_what_the_footer_of_each_range_recorded(tmp_path: Path):
     """
     Asserts that the footer of a series file records each range by its
@@ -497,48 +524,6 @@ def test_a_series_file_records_what_the_footer_of_each_range_recorded(tmp_path: 
         minutes(4320, 5760) : recorded | {"query": {}},
         JUNE_2_ON           : {}
     }
-
-
-def test_a_series_file_scans_whole_and_over_30_days_as_its_months_read(tmp_path: Path):
-    """
-    Asserts that Polars scans a station's series file, whole and over a
-    30-day window, as the readings the station's months held a month to a
-    file, in time order, and that the directory reads the window the same
-    from the series file.
-    """
-    ranges = Ranges(directory=tmp_path)
-    held_as(
-        ranges   = ranges,
-        readings = {
-            covered: DataFrame(
-                {
-                    "time": datetime_range(
-                        covered.start,
-                        covered.end,
-                        "1h",
-                        closed    = "left",
-                        eager     = True,
-                        time_unit = "us"
-                    )
-                }
-            ).select(navd88_meters=col("time").dt.epoch("s") / 86_400, time="time")
-            for covered in map(whole_month, [2025] * 4, (3, 4, 5, 6))
-        }
-    )
-    window        = Range(end=utc(2025, 5, 16), start=utc(2025, 4, 16))
-    whole, inside = ranges.scanned().collect(), ranges.scanned(window).collect()
-
-    ranges.consolidate()
-    series = scan_parquet(ranges.series)
-
-    assert (whole.height, inside.height) == (122 * 24, 30 * 24)
-    assert_frame_equal(series.collect(), whole.select(series.collect_schema().names()))
-    assert_frame_equal(
-        series.filter(window.within).collect(),
-        inside.select(series.collect_schema().names())
-    )
-    assert_frame_equal(ranges.scanned().collect(), whole)
-    assert_frame_equal(ranges.scanned(window).collect(), inside)
 
 
 FETCHES: list[tuple[Range, DataFrame]] = [
@@ -594,25 +579,46 @@ def test_a_directory_reads_the_same_however_often_its_ranges_are_consolidated(
             assert_frame_equal(ordered(joined, wanted), ordered(loose, wanted))
 
 
-def test_a_usgs_gauge_keeps_a_range_a_later_one_covers(tmp_path: Path):
+def test_a_series_file_scans_whole_and_over_30_days_as_its_months_read(tmp_path: Path):
     """
-    Asserts that a USGS gauge's directory keeps a range that a range fetched
-    after it covers entirely, since the later one holds only the readings
-    USGS modified since, and reads the newest modification either holds, and
-    none before it holds a range.
+    Asserts that Polars scans a station's series file, whole and over a
+    30-day window, as the readings the station's months held a month to a
+    file, in time order, and that the directory reads the window the same
+    from the series file.
     """
-    ranges = UsgsRanges(directory=tmp_path)
+    ranges = Ranges(directory=tmp_path)
+    held_as(
+        ranges   = ranges,
+        readings = {
+            covered: DataFrame(
+                {
+                    "time": datetime_range(
+                        covered.start,
+                        covered.end,
+                        "1h",
+                        closed    = "left",
+                        eager     = True,
+                        time_unit = "us"
+                    )
+                }
+            ).select(navd88_meters=col("time").dt.epoch("s") / 86_400, time="time")
+            for covered in map(whole_month, [2025] * 4, (3, 4, 5, 6))
+        }
+    )
+    window        = Range(end=utc(2025, 5, 16), start=utc(2025, 4, 16))
+    whole, inside = ranges.scanned().collect(), ranges.scanned(window).collect()
 
-    assert ranges.newest(col("last_modified")) is None
+    ranges.consolidate()
+    series = scan_parquet(ranges.series)
 
-    for covered, modified in [
-        (Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1)), utc(2025, 6, 2)),
-        (Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1)), utc(2025, 6, 3))
-    ]:
-        kept(covered, ranges, {utc(2025, 6, 1, 12): modified})
-
-    assert len(ranges.held) == 2
-    assert ranges.newest(col("last_modified")) == utc(2025, 6, 3)
+    assert (whole.height, inside.height) == (122 * 24, 30 * 24)
+    assert_frame_equal(series.collect(), whole.select(series.collect_schema().names()))
+    assert_frame_equal(
+        series.filter(window.within).collect(),
+        inside.select(series.collect_schema().names())
+    )
+    assert_frame_equal(ranges.scanned().collect(), whole)
+    assert_frame_equal(ranges.scanned(window).collect(), inside)
 
 
 @mark.parametrize(
@@ -681,6 +687,67 @@ def test_a_range_reads_back_from_the_span_a_footer_records_it_by(
     """
     assert Range.from_span(span) == covered
     assert covered is None or covered.span == span
+
+
+@mark.parametrize(
+    "name, taken",
+    [
+        param(
+            "20250602T000000Z--20250603T000000Z.parquet",
+            1,
+            id = "as a range names it"
+        ),
+        param(
+            "20250602T000000.000000Z--20250603T000000Z.parquet",
+            0,
+            id = "a fraction of a second of zero"
+        ),
+        param("20250603T000000Z--20250602T000000Z.parquet", 0, id="reversed")
+    ]
+)
+def test_a_gauge_takes_no_range_from_a_directory_holding_a_range_file_no_range_names(
+    name     : str,
+    taken    : int,
+    tmp_path : Path
+):
+    """
+    Asserts that a gauge takes the range a directory keeps in a file of
+    its own only where a range names that file, and otherwise takes none,
+    leaves the file in place, and keeps what it held, so a seed refusing the
+    directory readies none of its own.
+    """
+    mine, theirs = (Ranges(directory=tmp_path / side) for side in ("mine", "theirs"))
+    mine.directory.mkdir()
+    theirs.directory.mkdir()
+    written(mine.series, levels([0]), ranges={JUNE_1.span: {}})
+    levels([60 * 24]).write_parquet(theirs.directory / name)
+
+    assert (mine.takes(theirs), mine.take(theirs)) == (bool(taken), taken)
+    assert ((theirs.directory / name).is_file(), len(mine.held)) == (
+        not taken,
+        1 + taken
+    )
+
+
+def test_a_usgs_gauge_keeps_a_range_a_later_one_covers(tmp_path: Path):
+    """
+    Asserts that a USGS gauge's directory keeps a range that a range fetched
+    after it covers entirely, since the later one holds only the readings
+    USGS modified since, and reads the newest modification either holds, and
+    none before it holds a range.
+    """
+    ranges = UsgsRanges(directory=tmp_path)
+
+    assert ranges.newest(col("last_modified")) is None
+
+    for covered, modified in [
+        (Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1)), utc(2025, 6, 2)),
+        (Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1)), utc(2025, 6, 3))
+    ]:
+        kept(covered, ranges, {utc(2025, 6, 1, 12): modified})
+
+    assert len(ranges.held) == 2
+    assert ranges.newest(col("last_modified")) == utc(2025, 6, 3)
 
 
 def test_a_usgs_gauge_takes_no_range_a_series_file_records_by_a_span_no_range_writes(
@@ -916,6 +983,30 @@ def test_a_usgs_series_file_keeps_every_reading_of_every_range(tmp_path: Path):
         utc(2025, 6, 3)
     ]
     assert ranges.changed([revised], utc(2025, 6, 2)) == [first]
+
+
+def test_a_usgs_series_file_naming_its_range_column_twice_reads_as_no_usgs_series(
+    tmp_path: Path
+):
+    """
+    Asserts that a file naming its range for every reading in two columns
+    both called `range` reads as a series file but not a USGS gauge's,
+    rather than stopping on the `DuplicateError` `polars` raises reading
+    its schema.
+    """
+    path  = tmp_path / Ranges.name
+    spans = array([JUNE_1.span])
+    write_table(
+        Table.from_arrays(
+            [levels([0]).to_arrow()["time"], spans, spans],
+            names = ["time", UsgsRanges.member, UsgsRanges.member]
+        ).replace_schema_metadata(
+            {"tidemark": to_json({"ranges": {JUNE_1.span: {}}}).decode()}
+        ),
+        path
+    )
+
+    assert (Ranges.readable(path), UsgsRanges.readable(path)) == (True, False)
 
 
 def test_a_usgs_series_file_whose_range_column_does_not_decode_reads_as_no_usgs_series(
