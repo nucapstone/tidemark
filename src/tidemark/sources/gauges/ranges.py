@@ -10,7 +10,7 @@ file of a gauge's directory. `tidemark fetch gauges` writes them through
 `tidemark.sources.gauges.series`.
 """
 
-from collections.abc   import Iterable, Sequence
+from collections.abc   import Iterable, Mapping, Sequence
 from datetime          import UTC, datetime, timedelta
 from enum              import StrEnum
 from itertools         import pairwise, takewhile
@@ -31,6 +31,7 @@ from urllib.parse      import quote
 from tidemark.analysis.pipeline.config import Days
 from tidemark.sources.gauges.frames    import AirSchema, Instant, KEY, SeriesSchema, TableSchema
 from tidemark.sources.gauges.series    import ErddapRequest
+from tidemark.sources.storage.atomic   import refreshing
 from tidemark.sources.storage.store    import Evidence, Replacement, Request, Store
 
 
@@ -332,6 +333,16 @@ class Range(BaseModel, extra="forbid", frozen=True):
         """
         return self.start < other.end and other.start < self.end
 
+    def shared(self, other: Range) -> Range | None:
+        """
+        Covers every instant this range and `other` share, or `None` where
+        they share none.
+        """
+        return Range(
+            end   = min(self.end, other.end),
+            start = max(self.start, other.start)
+        ) if self.overlaps(other) else None
+
     def revised(self, evidence: Evidence, fetched: datetime) -> Replacement:
         """
         Records the range as one a fetch replaced at `fetched` once
@@ -367,6 +378,20 @@ class Range(BaseModel, extra="forbid", frozen=True):
         ]
 
         return [cls(end=last, start=first) for first, last in pairwise(bounds)]
+
+    def tiled(self, others: Iterable[Range]) -> bool:
+        """
+        Reads whether `others` together cover every instant this range
+        covers.
+        """
+        reached = self.start
+
+        for other in sorted(others, key=attrgetter("start")):
+            if other.start > reached:
+                break
+            reached = max(reached, other.end)
+
+        return reached >= self.end
 
     @model_validator(mode="after")
     def the_range_ends_after_it_starts(self) -> Self:
@@ -539,6 +564,21 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         }
 
     @property
+    def records(self) -> dict[Range, dict[str, JsonValue]]:
+        """
+        Reads each range `lasting` lists beside what the footer of its own
+        answer recorded, from the series file as `recorded` reads it or
+        from the file it is kept in, and nothing for a range whose answer
+        recorded nothing, such as one held from before a fetch recorded any.
+        """
+        recorded = self.recorded | {
+            covered: self.footer(self.directory / covered.name)
+            for covered in self.loose
+        }
+
+        return {covered: recorded[covered] for covered in self.lasting}
+
+    @property
     def series(self) -> Path:
         """
         Locates the file holding the readings of every range, whether or not
@@ -586,6 +626,18 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         """
         return scan_parquet(self.directory / covered.name)
 
+    @staticmethod
+    def chronological(path: Path) -> bool:
+        """
+        Reads whether the readings of the file at `path` sit in time order.
+        """
+        return (
+            scan_parquet(path)
+            .select(col("time").is_sorted())
+            .collect()
+            .item()
+        )
+
     def consolidate(self):
         """
         Writes the readings of each range kept in a file of its own into
@@ -594,7 +646,7 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         as it stands, so a fetch that leaves none writes nothing here.
         """
         if self.loose:
-            self.write(self.lasting, self.table)
+            self.write(self.table, self.records)
 
     @classmethod
     def dated(cls, path: Path) -> bool:
@@ -849,18 +901,18 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
     def take(self, other: Ranges) -> int:
         """
         Takes into the directory every range `other` holds that no range
-        here covers, and then removes the file of each range a range fetched
-        after it covers, as `discard` does. Where a range taken covers
-        one the series file here records, the series file is written again
-        without it, as `consolidate` writes it, so the directory holds the
-        ranges and the extent it would hold keeping a range to a file.
+        here covers, leaving the readings of every range held in the series
+        file alone, in time order, as `consolidate` writes it, whether
+        either directory kept its ranges in a series file, a range to a
+        file, or both.
 
-        A range `other` keeps in a file of its own moves with one rename,
-        and so does the series file of `other`, where every range it records
-        is taken and the directory holds no series file. Any other range the
-        series file of `other` records is written to a file of its own here,
-        as `written` writes it, holding the readings `extract` reads of it
-        beside what its footer recorded.
+        The series file of `other` moves with one rename where the directory
+        holds no range and that file, its readings in time order, holds
+        every range of `other`. Otherwise `refreshing` stages a copy of
+        this directory. Each loose file taken goes into that copy through
+        a hard link, and `written` stores each range taken from the series
+        file beside its footer record. The copy replaces this directory only
+        after consolidation has removed the loose files.
 
         Where `takes` refuses `other`, no range of `other` is taken and
         every file of it stays in place, so the directory never holds part
@@ -880,27 +932,30 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
             for covered in other.held
             if not any(mine.covers(covered) for mine in held)
         ]
-        whole = not self.series.is_file() and ranges == [
-            covered for covered in taken if covered not in loose
-        ]
 
-        for covered in taken:
-            if covered in loose:
-                (other.directory / covered.name).rename(self.directory / covered.name)
-            elif not whole:
-                written(
-                    self.directory / covered.name,
-                    self.extract(covered, ranges, other.series).collect(),
-                    **recorded[covered]
-                )
-
-        if whole and ranges:
+        if not held and not loose and self.chronological(other.series):
             other.series.rename(self.series)
+            return len(taken)
 
-        self.discard()
+        with refreshing(self.directory) as directory:
+            for covered in taken:
+                path = directory / covered.name
+                if covered in loose:
+                    path.hardlink_to(other.directory / covered.name)
+                else:
+                    written(
+                        path,
+                        self.extract(covered, ranges, other.series).collect(),
+                        **recorded[covered]
+                    )
 
-        if set(self.recorded) - set(self.lasting):
-            self.consolidate()
+            type(self)(directory=directory).consolidate()
+
+        for covered in loose.intersection(taken):
+            (other.directory / covered.name).unlink()
+
+        if ranges and set(ranges) <= set(taken):
+            other.series.unlink()
 
         return len(taken)
 
@@ -962,31 +1017,29 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         """
         return self.directory / f"{asked.name}{Store.incomplete}"
 
-    def write(self, ranges: Iterable[Range], readings: LazyFrame):
+    def write(self, readings: LazyFrame, records: Mapping[Range, dict[str, JsonValue]]):
         """
         Writes `readings` as the series file, in time order, two readings at
         one instant in the order they came, as `written` writes a file, and
         then removes the file of each range kept beside it.
 
-        The footer records each of `ranges` by its span, beside what the
-        footer of its own answer recorded, as `recorded` and `footer` read
-        it. The file is written under a temporary name until it is whole,
-        as `Store.replacing` sets out, so an interrupted write leaves every
+        The footer records each range of `records` by its span, beside
+        the record `records` holds for it, in the order `held` gives.
+        The file is written under a temporary name until it is whole, as
+        `Store.replacing` sets out, so an interrupted write leaves every
         file it read in place.
         """
-        loose    = self.loose
-        recorded = self.recorded | {
-            covered: self.footer(self.directory / covered.name) for covered in loose
-        }
-
         with Store.replacing(self.series) as partial:
             written(
                 path     = partial,
                 readings = readings.sort("time", maintain_order=True).collect(),
-                ranges = {covered.span: recorded.get(covered, {}) for covered in ranges}
+                ranges   = {
+                    covered.span: records[covered]
+                    for covered in sorted(records, key=attrgetter("end", "start"))
+                }
             )
 
-        for covered in loose:
+        for covered in self.loose:
             (self.directory / covered.name).unlink()
 
 
@@ -1040,10 +1093,41 @@ class ErddapRanges(Ranges):
 
         return joined if joined.long or len(recent) >= 30 else None
 
+    @staticmethod
+    def answers(
+        covered : Range,
+        record  : Mapping[str, JsonValue]
+    ) -> list[tuple[Range, dict[str, JsonValue]]]:
+        """
+        Lists the answers the readings of the range `covered` came from as
+        its `record` names them, its own first, across the whole range, and
+        then each of those `credited` wrote under `answers`, across its part
+        of the range. Each reading came from the last one listed that covers
+        its instant.
+
+        Returns:
+            Each answer's part of the range beside what its footer recorded,
+            nothing for an answer that recorded nothing.
+        """
+        return [
+            (
+                covered,
+                {name: held for name, held in record.items() if name != "answers"}
+            ),
+            *(
+                (
+                    Range.from_span(answer["range"], exact=False),
+                    {name: held for name, held in answer.items() if name != "range"}
+                )
+                for answer in record.get("answers", [])
+            )
+        ]
+
     def carry(
         self,
         asked   : Range,
         partial : Path,
+        records : Mapping[Range, dict[str, JsonValue]],
         request : ErddapRequest,
         stored  : LazyFrame | None = None
     ) -> tuple[int, list[datetime]]:
@@ -1056,6 +1140,11 @@ class ErddapRanges(Ranges):
         column they hold that `request` does not name. An answer holding
         no reading is left as it is where the directory holds a range, for
         `keep` to set aside.
+
+        The footer of the answer keeps its own record and adds, for each
+        run of days added, the answers `records` holds for it, as `credited`
+        writes them, `records` being each range those readings were held in
+        beside its record.
 
         Returns:
             How many readings it added, and the first instant of each day the
@@ -1076,11 +1165,22 @@ class ErddapRanges(Ranges):
         )
 
         if not absent.is_empty():
-            (
-                combined([answer, absent])
-                .sort("time")
-                .select(request.variables)
-                .write_parquet(partial)
+            runs = Range.runs(absent.select(self.day.unique().sort()).to_series())
+            held = [
+                (part, source)
+                for covered, record in records.items()
+                for reach, source in self.answers(covered, record)
+                for run in runs
+                if (inside := reach.shared(asked)) and (part := inside.shared(run))
+            ]
+            written(
+                partial,
+                (
+                    combined([answer, absent])
+                    .sort("time", maintain_order=True)
+                    .select(request.variables)
+                ),
+                **self.credited(held, self.footer(partial))
             )
 
         return absent.height, answered.to_list()
@@ -1109,6 +1209,28 @@ class ErddapRanges(Ranges):
         days = self.differ(Tally.DAY, request, Range(end=now, start=months[0]))
 
         return Range.runs(days)
+
+    @staticmethod
+    def credited(
+        answers : Sequence[tuple[Range, dict[str, JsonValue]]],
+        record  : Mapping[str, JsonValue]
+    ) -> dict[str, JsonValue]:
+        """
+        Adds to `record`, a range's own, each of `answers` its readings came
+        from, in the order `ErddapRanges.answers` gives, under `answers`,
+        naming the part of the range each covers by its span under `range`,
+        beside what the answer recorded. An answer the ones after it cover
+        together is left out, since no reading came from it, so an answer
+        asked for again takes the place of the one before it.
+        """
+        parts    = [covered for covered, _ in answers]
+        credited = [
+            {**source, "range": covered.span}
+            for order, (covered, source) in enumerate(answers)
+            if not covered.tiled(parts[order + 1:])
+        ]
+
+        return {**record, **({"answers": credited} if credited else {})}
 
     def differ(
         self,
@@ -1155,20 +1277,35 @@ class ErddapRanges(Ranges):
         """
         Records every range `due` covers as the one range `due` in the
         footer of the series file, keeping each reading `scanned` keeps and
-        the columns `request` asks for, asking the ERDDAP for nothing.
+        the columns `request` asks for, asking the ERDDAP for nothing. The
+        record of `due` holds each answer the ranges it covers came from, as
+        `credited` writes them, and no query of its own.
 
         The file is written through `write`, so an interrupted join leaves
         every range it read in place.
         """
+        records = self.records
+        joined  = [
+            answer
+            for covered, record in records.items()
+            if due.covers(covered)
+            for answer in self.answers(covered, record)
+        ]
         self.write(
-            sorted(
-                {due, *(each for each in self.lasting if not due.covers(each))},
-                key = attrgetter("end", "start")
-            ),
-            self.table.select(request.variables)
+            self.table.select(request.variables),
+            {
+                covered: record
+                for covered, record in records.items()
+                if not due.covers(covered)
+            } | {due: self.credited(joined, {})}
         )
 
-    def patch(self, request: ErddapRequest, span: Range) -> tuple[int, list[Range]]:
+    def patch(
+        self,
+        provenance : Mapping[str, object],
+        request    : ErddapRequest,
+        span       : Range
+    ) -> tuple[int, list[Range]]:
         """
         Asks the NERACOOS ERDDAP for every reading inside `span` again and
         writes the answer into the series file, each reading at an instant a
@@ -1177,7 +1314,10 @@ class ErddapRanges(Ranges):
 
         The file is rewritten through `write`. A day missing from the
         answer keeps every reading held for it, even where the answer covers
-        another day of the same run.
+        another day of the same run. The record of each range holding a day
+        the answer covers keeps what it held and adds, for the part of the
+        range on that run of days, the query, the instant the answer was
+        retrieved, and `provenance`, as `credited` writes them.
 
         Returns:
             How many readings the answer holds inside `span` and the runs
@@ -1189,11 +1329,12 @@ class ErddapRanges(Ranges):
                        `ErddapRequest.save` sets out.
         """
         partial = self.unfinished(span)
-        request.save(span, partial)
+        request.save(span, partial, provenance)
 
         try:
             # pyarrow raises `ArrowInvalid` on an answer that is not Parquet.
-            fresh = read_parquet(partial, use_pyarrow=True).filter(span.within)
+            fresh  = read_parquet(partial, use_pyarrow=True).filter(span.within)
+            record = self.footer(partial)
         finally:
             partial.unlink()
 
@@ -1206,30 +1347,43 @@ class ErddapRanges(Ranges):
             False,
             *(each.within for each in self.held if each.overlaps(span))
         )
+        runs    = Range.runs(days)
+        records = {}
+
+        for each, kept in self.records.items():
+            (_, own), *later = self.answers(each, kept)
+            patched          = [
+                (part, record)
+                for run in runs
+                if (held := each.shared(span)) and (part := held.shared(run))
+            ]
+            records[each] = self.credited([*later, *patched], own)
+
         self.write(
-            self.lasting,
             combined(
                 frames = [
                     self.table.remove(span.within & covered & answered),
                     fresh.lazy().filter(covered)
                 ]
-            ).select(request.variables)
+            ).select(request.variables),
+            records
         )
 
-        return fresh.height, Range.runs(days)
+        return fresh.height, runs
 
     def save(
         self,
-        asked   : Range,
-        request : ErddapRequest
+        asked      : Range,
+        provenance : Mapping[str, object],
+        request    : ErddapRequest
     ) -> tuple[Extent, list[datetime]] | None:
         """
         Saves the NERACOOS ERDDAP's answer to `asked`, which `request` asks
-        for, as a range the directory holds, once `prepare` has readied
-        the directory for it, as `keep` sets out, with the readings `carry`
-        adds, which come from the directory as it stood before `prepare`
-        where `manifest.json` records other columns and `prepare` empties
-        it.
+        for, as a range the directory holds, once `prepare` has readied the
+        directory for it, as `keep` sets out, its footer recording the query
+        and `provenance`, with the readings `carry` adds, which come from
+        the directory as it stood before `prepare` where `manifest.json`
+        records other columns and `prepare` empties it.
 
         Returns:
             How many readings the answer holds, those `carry` added aside, and
@@ -1242,7 +1396,7 @@ class ErddapRanges(Ranges):
             HTTPError: When the server refuses the query, as
                        `ErddapRequest.save` sets out.
         """
-        stored = (
+        records, stored = self.records, (
             None if Store.matches(self.directory, request)
             else (
                 self.scanned(asked)
@@ -1252,8 +1406,8 @@ class ErddapRanges(Ranges):
         )
 
         self.prepare(request)
-        request.save(asked, partial := self.unfinished(asked))
-        carried, days = self.carry(asked, partial, request, stored)
+        request.save(asked, partial := self.unfinished(asked), provenance)
+        carried, days = self.carry(asked, partial, records, request, stored)
 
         answer = self.keep(asked)
 
@@ -1412,7 +1566,7 @@ class UsgsRanges(Ranges):
         """
         return super().scanned(wanted).drop(self.member, strict=False)
 
-    def write(self, ranges: Iterable[Range], readings: LazyFrame):
+    def write(self, readings: LazyFrame, records: Mapping[Range, dict[str, JsonValue]]):
         """
         Writes `readings` as the series file, as `Ranges.write` sets out,
         each reading's range named in the column `member` names by the span
@@ -1427,7 +1581,7 @@ class UsgsRanges(Ranges):
             if (covered := Range.from_span(span, exact=False)).span != span
         }
 
-        super().write(ranges, readings.with_columns(col(self.member).replace(spans)))
+        super().write(readings.with_columns(col(self.member).replace(spans)), records)
 
 
 class Tally(StrEnum):
@@ -1473,22 +1627,31 @@ def alike(declared: DataType, held: DataType) -> bool:
 def combined[F: (DataFrame, LazyFrame)](frames: Sequence[F]) -> F:
     """
     Combines the columns of the readings, keeping each timestamp column
-    at its finest precision. A relaxed concatenation alone rounds instants
-    to the coarsest unit, so a millisecond range could move a reading from
-    another range across the start of a query.
+    at its finest precision, as `shared_unit` picks its unit. A relaxed
+    concatenation alone rounds instants to the coarsest unit, so a
+    millisecond range could move a reading from another range across the
+    start of a query.
+
+    Raises:
+        ValueError: When no unit holds every instant of a column.
     """
     schemas = [frame.collect_schema() for frame in frames]
-    units   = ("ms", "us", "ns")
-    finest  = {}
-
-    for schema in schemas:
-        for name, kind in schema.items():
-            if isinstance(kind, Datetime):
-                finest[name] = max(
-                    kind.time_unit,
-                    finest.get(name, kind.time_unit),
-                    key = units.index
-                )
+    timed   = {
+        name
+        for schema in schemas
+        for name, kind in schema.items()
+        if isinstance(kind, Datetime)
+    }
+    finest = {
+        name: shared_unit(
+            columns = [
+                (frame.lazy().select(name), kind.time_unit)
+                for frame, schema in zip(frames, schemas, strict=True)
+                if isinstance(kind := schema.get(name), Datetime)
+            ]
+        )
+        for name in timed
+    }
 
     return concat(
         [
@@ -1510,6 +1673,52 @@ def leaf(kind: DataType, name: str) -> str:
     `kind`, which a list column holds under `list.element`, level by level.
     """
     return leaf(kind.inner, f"{name}.list.element") if isinstance(kind, List) else name
+
+
+def shared_unit(columns: Sequence[tuple[LazyFrame, str]]) -> str:
+    """
+    Picks the finest unit among `columns`, each a frame of one column of
+    instants beside its unit, that holds every instant of them.
+
+    A 64-bit count of nanoseconds since 1970 reaches only from 1677 to 2262,
+    so where a column in a coarser unit holds an instant outside those years
+    beside one in nanoseconds, the unit is the microsecond, which every
+    instant a `datetime` holds fits.
+
+    Raises:
+        ValueError: When the unit is then the microsecond and an instant
+                    counted in nanoseconds carries a fraction of one.
+    """
+    finest = max((unit for _, unit in columns), key=("ms", "us", "ns").index)
+    ticks  = selectors.datetime().to_physical()
+    limits = {"ms": (2**63 - 1) // 1_000_000, "us": (2**63 - 1) // 1_000}
+
+    if finest != "ns" or all(
+        (
+            frame.select(ticks.is_between(-limits[unit], limits[unit]).all())
+                 .collect()
+                 .item()
+        )
+        for frame, unit in columns
+        if unit != "ns"
+    ):
+        return finest
+
+    if all(
+        (
+            frame.select((ticks % 1000 == 0).all())
+                 .collect()
+                 .item()
+        )
+        for frame, unit in columns
+        if unit == "ns"
+    ):
+        return "us"
+
+    raise ValueError(
+        "no unit holds both an instant outside 1677 to 2262 and one timed to the "
+        "nanosecond"
+    )
 
 
 def written(path: Path, readings: DataFrame, **recorded: object):

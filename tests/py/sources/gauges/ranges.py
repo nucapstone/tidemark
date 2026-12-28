@@ -9,10 +9,11 @@ reads, bit for bit, as the ranges it was written from.
 """
 
 from collections.abc import Mapping, Sequence
-from common.series   import damaged, saved, tampered, utc, whole_month
+from common.series   import damaged, tampered, utc, whole_month
 from common.services import erddap_readings
 from datetime        import datetime, timedelta
 from io              import BytesIO
+from itertools       import count
 from pathlib         import Path
 from polars          import Boolean, DataFrame, Datetime, Expr, Float32, Float64, Int32, List, Series, String, col
 from polars          import datetime_range, lit, read_parquet, scan_parquet
@@ -21,14 +22,14 @@ from pyarrow         import Table, array
 from pyarrow.parquet import read_metadata, write_table
 from pydantic        import ValidationError
 from pydantic_core   import to_json
-from pytest          import mark, param, raises
+from pytest          import MonkeyPatch, mark, param, raises
 from shutil          import copy
 from struct          import pack, unpack
 from typing          import Literal
 
 from tidemark.sources.gauges.frames import Instant
 from tidemark.sources.gauges.ranges import AirRanges, ErddapRanges, Extent, Range, Ranges, UsgsRanges, written
-from tidemark.sources.gauges.series import ErddapRequest, ErddapSeries
+from tidemark.sources.gauges.series import ErddapRequest
 from tidemark.sources.storage.store import Evidence, Replacement
 
 JUNE_1 = Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1))
@@ -240,6 +241,52 @@ def ordered(ranges: Ranges, wanted: Range | None = None) -> DataFrame:
     )
 
 
+def test_a_join_keeps_what_each_answer_recorded_and_names_none_for_one_that_did_not(
+    tmp_path: Path
+):
+    """
+    Asserts that joining an ERDDAP gauge's ranges records, under the range
+    they become, what each one's own footer recorded beside its span, and
+    its span alone for one held from before any footer recorded a query,
+    that joining that range again keeps each of them in one list, and that a
+    range no join covers keeps its own record.
+    """
+    ranges  = ErddapRanges(directory=tmp_path)
+    request = ErddapRequest(
+        dataset   = "Hohonu_tide_Bath_ME",
+        variables = ["navd88_meters", "time"]
+    )
+    whole                 = Range(end=utc(2025, 6, 1), start=Range.epoch)
+    legacy, second, third = (minutes(0, 1440), minutes(600, 2880), minutes(2880, 4320))
+    held_as(ranges, {whole: levels([-1440])}, retrieved="2025-06-01T00:00:00Z")
+    held_as(ranges, {legacy: levels([0, 600])})
+    held_as(ranges, {second: levels([600, 2000])}, retrieved="2025-06-03T00:00:00Z")
+    ranges.join(minutes(0, 2880), request)
+
+    answers = [
+        {"range": legacy.span},
+        {"range": second.span, "retrieved": "2025-06-03T00:00:00Z"}
+    ]
+
+    assert ranges.recorded == {
+        minutes(0, 2880) : {"answers": answers},
+        whole            : {"retrieved": "2025-06-01T00:00:00Z"}
+    }
+
+    held_as(ranges, {third: levels([3000])}, retrieved="2025-06-04T00:00:00Z")
+    ranges.join(minutes(0, 4320), request)
+
+    assert ranges.recorded == {
+        minutes(0, 4320) : {
+            "answers": [
+                *answers,
+                {"range": third.span, "retrieved": "2025-06-04T00:00:00Z"}
+            ]
+        },
+        whole            : {"retrieved": "2025-06-01T00:00:00Z"}
+    }
+
+
 def test_a_join_records_the_ranges_it_covers_as_one_range(tmp_path: Path):
     """
     Asserts that joining an ERDDAP gauge's ranges records every range the
@@ -271,6 +318,190 @@ def test_a_join_records_the_ranges_it_covers_as_one_range(tmp_path: Path):
         bits(
             levels([-1440, 0]).vstack(levels([600, 2000], raised=0.5))
         )
+    )
+
+
+@mark.parametrize(
+    "later, kept",
+    [
+        param([minutes(0, 60)], [1], id="one across it"),
+        param([minutes(0, 30), minutes(30, 60)], [1, 2], id="two across it"),
+        param([minutes(30, 60), minutes(0, 40)], [1, 2], id="two out of order"),
+        param([minutes(0, 29), minutes(30, 60)], [0, 1, 2], id="two apart"),
+        param([minutes(0, 59)], [0, 1], id="one ending inside it"),
+        param([minutes(1, 60)], [0, 1], id="one starting inside it"),
+        param([], [0], id="none after it")
+    ]
+)
+def test_a_record_leaves_out_an_answer_only_where_later_ones_cover_it_whole(
+    kept  : list[int],
+    later : list[Range]
+):
+    """
+    Asserts that a range's record leaves out an answer to its first hour
+    only where the answers after it cover every instant of that hour, keeps
+    what the range itself recorded, and reads back as the answers it kept.
+    """
+    answers = [
+        (covered, {"retrieved": f"{order}"})
+        for order, covered in enumerate([minutes(0, 60), *later])
+    ]
+    record = ErddapRanges.credited(answers, {"query": {"dataset": "bath"}})
+
+    assert ErddapRanges.answers(minutes(0, 90), record) == [
+        (minutes(0, 90), {"query": {"dataset": "bath"}}),
+        *(answers[order] for order in kept)
+    ]
+
+
+@mark.parametrize(
+    "unit, count",
+    [
+        param("ms", 1_748_736_000_001, id="to the millisecond"),
+        param("us", 1_748_736_000_000_001, id="to the microsecond"),
+        param("ns", 1_748_736_000_000_000_001, id="to the nanosecond"),
+        param("ms", -11_663_308_799_999, id="to the millisecond in 1600"),
+        param("us", -11_663_308_799_999_999, id="to the microsecond in 1600")
+    ]
+)
+def test_a_series_file_keeps_each_instant_in_the_unit_it_was_timed_in(
+    count    : int,
+    tmp_path : Path,
+    unit     : Literal["ms", "us", "ns"]
+):
+    """
+    Asserts that a range timed in one unit reads back from the series file
+    as the same count of that unit since 1970, one past a whole second.
+    """
+    ranges = Ranges(directory=tmp_path)
+    timed  = DataFrame({"time": [count]}).cast(Datetime(unit, "UTC"))
+    held_as(ranges, {Range(end=utc(2025, 7, 1), start=utc(1600, 1, 1)): timed})
+    ranges.consolidate()
+
+    assert_frame_equal(read_parquet(ranges.series), timed)
+
+
+@mark.parametrize("unit", ["ms", "us"])
+def test_a_reading_before_1677_combines_with_one_counted_in_nanoseconds(
+    tmp_path : Path,
+    unit     : Literal["ms", "us"]
+):
+    """
+    Asserts that a directory holding a reading of 1600, which no 64-bit
+    count of nanoseconds reaches, beside one of June 2025 counted in
+    nanoseconds, a whole number of microseconds, reads and consolidates both
+    at the instants they hold.
+    """
+    ranges   = Ranges(directory=tmp_path)
+    instants = [utc(1600, 6, 1), utc(2025, 6, 1, 0, 0, 0, 7)]
+
+    for covered, instant, kept_in in (
+        (Range(end=utc(1601, 1, 1), start=utc(1600, 1, 1)), instants[0], unit),
+        (JUNE_1, instants[1], "ns")
+    ):
+        held_as(
+            ranges   = ranges,
+            readings = {
+                covered: DataFrame({"time": [instant]}).with_columns(
+                    col("time").dt.cast_time_unit(kept_in)
+                )
+            }
+        )
+
+    assert ranges.scanned().collect()["time"].to_list() == instants
+
+    ranges.consolidate()
+
+    assert_frame_equal(
+        read_parquet(ranges.series),
+        DataFrame({"time": instants}, schema={"time": Instant})
+    )
+
+
+@mark.parametrize(
+    "early, combines",
+    [
+        param(utc(2025, 5, 1), True, id="beside one a nanosecond count reaches"),
+        param(utc(1600, 6, 1), False, id="beside one no nanosecond count reaches")
+    ]
+)
+def test_a_reading_timed_to_the_nanosecond_is_never_rounded(
+    combines : bool,
+    early    : datetime,
+    tmp_path : Path
+):
+    """
+    Asserts that a reading a nanosecond past midnight keeps that nanosecond
+    beside one timed to the microsecond, and that a directory holding it
+    beside a reading of 1600, which no one unit holds with it, refuses to
+    consolidate and keeps both ranges in their own files.
+    """
+    ranges  = Ranges(directory=tmp_path)
+    covered = Range(end=utc(2025, 6, 1), start=utc(1600, 1, 1))
+    exact   = 1_748_736_000_000_000_001
+    held_as(
+        ranges   = ranges,
+        readings = {
+            covered : DataFrame({"time": [early]}, schema={"time": Instant}),
+            JUNE_1  : DataFrame({"time": [exact]}).cast(Datetime("ns", "UTC"))
+        }
+    )
+
+    if combines:
+        ranges.consolidate()
+
+        assert read_parquet(ranges.series)["time"].to_physical()[-1] == exact
+        return
+
+    with raises(ValueError, match="no unit holds both"):
+        ranges.consolidate()
+
+    assert (ranges.loose, ranges.series.is_file()) == ([covered, JUNE_1], False)
+    assert len([*tmp_path.iterdir()]) == 2
+
+
+@mark.parametrize(
+    "unit, scale",
+    [param("ms", 1_000_000, id="milliseconds"), param("us", 1_000, id="microseconds")]
+)
+@mark.parametrize("sign", [param(-1, id="earliest"), param(1, id="latest")])
+@mark.parametrize("outside", [param(0, id="at the limit"), param(1, id="past it")])
+def test_a_series_keeps_nanoseconds_up_to_the_last_instant_they_can_hold(
+    outside  : int,
+    scale    : int,
+    sign     : int,
+    tmp_path : Path,
+    unit     : Literal["ms", "us"]
+):
+    """
+    Pins the last whole millisecond and microsecond that fit in a signed
+    64-bit count of nanoseconds on either side of the epoch, beside a
+    reading that would lose a nanosecond in either coarser unit.
+    """
+    ranges = Ranges(directory=tmp_path)
+    tick   = sign * ((2**63 - 1) // scale + outside)
+    edge   = Range(
+        end   = utc(1678 if sign < 0 else 2263, 1, 1),
+        start = utc(1677 if sign < 0 else 2262, 1, 1)
+    )
+    exact = 1_748_736_000_000_000_001
+    held_as(
+        ranges   = ranges,
+        readings = {
+            edge   : DataFrame({"time": [tick]}).cast(Datetime(unit, "UTC")),
+            JUNE_1 : DataFrame({"time": [exact]}).cast(Datetime("ns", "UTC"))
+        }
+    )
+
+    if outside:
+        with raises(ValueError, match="no unit holds both"):
+            ranges.consolidate()
+        return
+
+    ranges.consolidate()
+
+    assert read_parquet(ranges.series)["time"].to_physical().to_list() == sorted(
+        [tick * scale, exact]
     )
 
 
@@ -491,6 +722,37 @@ def test_a_range_bounded_inside_a_millisecond_holds_its_start_and_not_its_end(
                 .to_physical()
                 .to_list()
     ) == inside
+
+
+def test_a_seed_that_cannot_retire_a_loose_file_keeps_the_original_directory(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that a failure removing a station's loose month leaves its
+    series file and the release intact, even after writing the new series.
+    """
+    mine, theirs = (Ranges(directory=tmp_path / side) for side in ("mine", "theirs"))
+    held_as(mine, {APRIL: levels([-60 * 1440])})
+    mine.consolidate()
+    held_as(mine, {MAY: levels([-1])})
+    held_as(theirs, {JUNE: levels([0])})
+    original = {path: path.read_bytes() for path in [*mine.files, *theirs.files]}
+    remove   = Path.unlink
+
+    def locked(path: Path, *, missing_ok: bool = False):
+        """
+        Refuses to remove the station's loose month from its directory.
+        """
+        if path.name == MAY.name and path.parent.name == mine.directory.name:
+            raise PermissionError("month in use")
+        remove(path, missing_ok=missing_ok)
+
+    with monkeypatch.context() as patch, raises(PermissionError, match="month in use"):
+        patch.setattr(Path, "unlink", locked)
+        mine.take(theirs)
+
+    assert {path: path.read_bytes() for path in tmp_path.rglob("*.parquet")} == original
 
 
 def test_a_series_file_delta_encodes_time_and_dictionary_encodes_all_but_a_boolean(
@@ -1282,7 +1544,7 @@ def test_a_usgs_gauge_takes_the_readings_of_a_range_and_of_no_other(
     holds, the later reaching back into the earlier and revising a reading
     of it, takes every reading of that range and none of the other, whether
     the other directory keeps a range to a file or both in its series file,
-    and reads the same once its own ranges are consolidated.
+    into one series file naming the range of each reading.
     """
     mine, theirs = (
         UsgsRanges(directory=tmp_path / side) for side in ("mine", "theirs")
@@ -1299,11 +1561,10 @@ def test_a_usgs_gauge_takes_the_readings_of_a_range_and_of_no_other(
     assert mine.take(Ranges(directory=theirs.directory)) == 1
 
     taken = ordered(mine).select("time", "last_modified")
-    mine.consolidate()
 
-    assert (mine.loose, taken.height) == ([], len(expected))
+    assert (mine.files, taken.height) == ([mine.series], len(expected))
     assert dict(taken.rows()) == noons(expected)
-    assert_frame_equal(ordered(mine).select("time", "last_modified"), taken)
+    assert UsgsRanges.readable(mine.series)
 
 
 @mark.parametrize(
@@ -1576,8 +1837,8 @@ def test_a_series_file_reads_bit_for_bit_as_the_ranges_written_into_it(
     [param("snappy", id="snappy"), param("zstd", id="zstd")]
 )
 def test_an_erddap_range_held_with_either_codec_is_written_into_the_series_file_as_zstd(
-    bath        : ErddapSeries,
-    compression : Literal["snappy", "zstd"]
+    compression : Literal["snappy", "zstd"],
+    tmp_path    : Path
 ):
     """
     Asserts that consolidating an ERDDAP gauge's ranges writes a range held
@@ -1588,18 +1849,18 @@ def test_an_erddap_range_held_with_either_codec_is_written_into_the_series_file_
     """
     readings = erddap_readings([0.2, -0.0], [0, 6], qartod_qc_rollup=[1, 4])
     covered  = Range.whole(utc(2025, 6, 3))
-    saved(bath, readings=readings)
-    readings.write_parquet(bath.directory / covered.name, compression=compression)
+    ranges   = ErddapRanges(directory=tmp_path)
+    readings.write_parquet(tmp_path / covered.name, compression=compression)
 
-    bath.ranges.consolidate()
-    footer = read_metadata(bath.ranges.series)
+    ranges.consolidate()
+    footer = read_metadata(ranges.series)
 
     assert {
         footer.row_group(0).column(column).compression
         for column in range(footer.num_columns)
     } == {"ZSTD"}
-    assert (bath.ranges.files, bath.ranges.held) == ([bath.ranges.series], [covered])
-    assert_frame_equal(bits(read_parquet(bath.ranges.series)), bits(readings))
+    assert (ranges.files, ranges.held) == ([ranges.series], [covered])
+    assert_frame_equal(bits(read_parquet(ranges.series)), bits(readings))
 
 
 def test_an_extent_counts_the_rows_of_a_file_recording_no_bounds(tmp_path: Path):
@@ -1644,6 +1905,175 @@ def test_consolidating_a_directory_keeping_no_range_in_a_file_of_its_own_writes_
     )
 
 
+def test_taking_a_series_file_out_of_time_order_writes_its_readings_in_order(
+    tmp_path: Path
+):
+    """
+    Asserts that a directory holding no range takes a series file whose
+    readings sit out of time order by writing them in time order, under the
+    record its footer held.
+    """
+    mine, theirs = (Ranges(directory=tmp_path / side) for side in ("mine", "theirs"))
+    held_as(mine, {})
+    theirs.directory.mkdir()
+    written(
+        theirs.series,
+        levels([60, 0]),
+        ranges = {JUNE.span: {"retrieved": "2025-07-02T00:00:00Z"}}
+    )
+
+    assert mine.take(theirs) == 1
+    assert mine.recorded == {JUNE: {"retrieved": "2025-07-02T00:00:00Z"}}
+    assert_frame_equal(read_parquet(mine.series), levels([0, 60]))
+
+
+APRIL, MAY, JUNE = (whole_month(2025, month) for month in (4, 5, 6))
+"""
+Three calendar months of 2025, whose readings `levels` places by their
+minutes before or after midnight UTC on the first of June.
+"""
+
+
+@mark.parametrize(
+    "holding",
+    [param(False, id="none held"), param(True, id="some held")]
+)
+@mark.parametrize(
+    "mine_joined",
+    [
+        param(0, id="to files"),
+        param(1, id="to a file beside a series file"),
+        param(3, id="to a series file")
+    ]
+)
+@mark.parametrize(
+    "theirs_joined",
+    [
+        param(0, id="from files"),
+        param(1, id="from files beside a series file"),
+        param(3, id="from a series file")
+    ]
+)
+def test_taking_ranges_leaves_one_series_file_in_time_order_whatever_either_kept(
+    holding       : bool,
+    mine_joined   : int,
+    theirs_joined : int,
+    tmp_path      : Path
+):
+    """
+    Asserts that taking another directory's ranges leaves one file alone in
+    the directory, its readings in time order, holding each month and each
+    reading no later range replaces, bit for bit, beside what each month's
+    own footer recorded, nothing where it recorded nothing, whether either
+    directory keeps its ranges a range to a file, in a series file, or both,
+    into a directory holding none and into one holding a month the other
+    also holds and part of a month the other holds whole.
+    """
+    mine, theirs = (Ranges(directory=tmp_path / side) for side in ("mine", "theirs"))
+    released     = {
+        "retrieved" : "2025-07-02T00:00:00Z",
+        "query"     : {"station": "8418150"}
+    }
+
+    for ranges, joined, answers, recorded in (
+        (
+            mine, mine_joined,
+            {
+                APRIL             : levels([-60 * 1440], raised=0.5),
+                minutes(0, 12960) : levels([0, 60], raised=0.5)
+            }
+            if holding else {},
+            {}
+        ),
+        (
+            theirs, theirs_joined,
+            {
+                APRIL : levels([-60 * 1440, -50 * 1440]),
+                MAY   : levels([-20 * 1440, -1]),
+                JUNE  : levels([0, 60, 20_000])
+            },
+            released
+        )
+    ):
+        held_as(ranges, dict([*answers.items()][:joined]), **recorded)
+        ranges.consolidate()
+        held_as(ranges, dict([*answers.items()][joined:]), **recorded)
+
+    taken = [-20 * 1440, -1, 0, 60, 20_000]
+
+    assert mine.take(theirs) == (2 if holding else 3)
+    assert [*mine.directory.iterdir()] == [mine.series]
+    assert {path.name for path in tmp_path.iterdir()} == {"mine", "theirs"}
+    assert mine.recorded == {
+        APRIL : {} if holding else released,
+        JUNE  : released,
+        MAY   : released
+    }
+    assert_frame_equal(
+        bits(read_parquet(mine.series)),
+        bits(
+            readings = levels([-60 * 1440], raised=0.5).vstack(levels(taken)) if holding
+            else levels([-60 * 1440, -50 * 1440, *taken])
+        )
+    )
+
+
+@mark.parametrize(
+    "failing",
+    [
+        param(1, id="on the first range taken"),
+        param(2, id="on the second range taken"),
+        param(3, id="on the series file")
+    ]
+)
+def test_taking_ranges_leaves_both_directories_as_they_stood_where_a_write_fails(
+    failing     : int,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that taking two months another directory's series file records
+    beside one it keeps in a file of its own leaves every file of either
+    directory in place, and no other file, where writing either month or the
+    series file fails, so taking them again takes all three.
+    """
+    mine, theirs = (Ranges(directory=tmp_path / side) for side in ("mine", "theirs"))
+    held_as(mine, {APRIL: levels([-60 * 1440])})
+    held_as(theirs, {MAY: levels([-1]), JUNE: levels([0])})
+    theirs.consolidate()
+    held_as(theirs, {whole_month(2025, 7): levels([30 * 1440])})
+    writes = count(1)
+
+    def fail(path: Path, readings: DataFrame, **recorded: object):
+        """
+        Raises on the write `failing` counts to, and writes every other.
+        """
+        if next(writes) == failing:
+            raise OSError("No space left on device")
+
+        written(path, readings, **recorded)
+
+    def stood() -> dict[Path, bytes]:
+        """
+        Reads every file under either directory, and any left beside them.
+        """
+        return {
+            path: path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()
+        }
+
+    trees = [stood()]
+
+    with monkeypatch.context() as patch, raises(OSError, match="No space left"):
+        patch.setattr("tidemark.sources.gauges.ranges.written", fail)
+        mine.take(theirs)
+
+    trees.append(stood())
+
+    assert trees[0] == trees[1]
+    assert mine.take(theirs) == 3
+    assert (mine.files, mine.extent.rows) == ([mine.series], 4)
+
+
 def test_taking_every_range_of_a_series_file_moves_the_file_whole(tmp_path: Path):
     """
     Asserts that a directory holding no series file takes every range
@@ -1671,81 +2101,21 @@ def test_taking_every_range_of_a_series_file_moves_the_file_whole(tmp_path: Path
     )
 
 
-APRIL, MAY, JUNE = (whole_month(2025, month) for month in (4, 5, 6))
-"""
-Three calendar months of 2025, whose readings `levels` places by their
-minutes before or after midnight UTC on the first of June.
-"""
-
-
-@mark.parametrize(
-    "holding",
-    [param(False, id="none held"), param(True, id="some held")]
-)
-@mark.parametrize(
-    "mine_joined",
-    [param(False, id="to files"), param(True, id="to a file")]
-)
-@mark.parametrize(
-    "theirs_joined",
-    [param(False, id="from files"), param(True, id="from a file")]
-)
-def test_taking_ranges_reads_the_same_whichever_directory_keeps_a_series_file(
-    holding       : bool,
-    mine_joined   : bool,
-    theirs_joined : bool,
-    tmp_path      : Path
+def test_taking_no_range_still_leaves_the_ranges_held_in_one_series_file(
+    tmp_path: Path
 ):
     """
-    Asserts that taking another directory's ranges takes as many, holds the
-    same ranges afterward, and reads the same readings, bit for bit, before
-    and after the taken ranges are consolidated, whether either directory
-    keeps its ranges in a series file or a range to a file, into a directory
-    holding none and into one holding a month the other also holds and part
-    of a month the other holds whole.
+    Asserts that a directory holding every month another does, a month to
+    a file, takes none and writes its own into its series file, leaving the
+    other's file in place.
     """
-    def posed(name: str, *joined: bool) -> tuple[Ranges, Ranges]:
-        """
-        Poses the two directories under `name`, each consolidated where
-        `joined` says so.
-        """
-        mine, theirs = (
-            Ranges(directory=tmp_path / name / side) for side in ("mine", "theirs")
-        )
-        held_as(
-            ranges   = mine,
-            readings = {
-                APRIL             : levels([-60 * 1440], raised=0.5),
-                minutes(0, 12960) : levels([0, 60], raised=0.5)
-            }
-            if holding else {}
-        )
-        held_as(
-            ranges   = theirs,
-            readings = {
-                APRIL : levels([-60 * 1440, -50 * 1440]),
-                MAY   : levels([-20 * 1440, -1]),
-                JUNE  : levels([0, 60, 20_000])
-            }
-        )
+    mine, theirs = (Ranges(directory=tmp_path / side) for side in ("mine", "theirs"))
+    held_as(mine, {MAY: levels([-1]), JUNE: levels([0])})
+    held_as(theirs, {MAY: levels([-1], raised=0.5)})
 
-        for ranges, consolidate in zip((mine, theirs), joined, strict=True):
-            if consolidate:
-                ranges.consolidate()
-
-        return mine, theirs
-
-    expected, released = posed("loose", False, False)
-    mine, theirs       = posed("joined", mine_joined, theirs_joined)
-
-    assert mine.take(theirs) == expected.take(released) == (2 if holding else 3)
-    assert mine.lasting == expected.held
-    assert_frame_equal(ordered(mine), ordered(expected))
-
-    mine.consolidate()
-
-    assert mine.held == expected.held
-    assert_frame_equal(ordered(mine), ordered(expected))
+    assert mine.take(theirs) == 0
+    assert (mine.files, mine.held, theirs.held) == ([mine.series], [MAY, JUNE], [MAY])
+    assert_frame_equal(read_parquet(mine.series), levels([-1, 0]))
 
 
 @mark.parametrize(

@@ -223,14 +223,30 @@ class ErddapRequest(Request):
             variables = ErddapVariables.from_dataset(identifier).series
         )
 
-    def save(self, covered: Range, path: Path):
+    def query(self, covered: Range) -> dict[str, str]:
+        """
+        Names what a query for every reading taken inside `covered` asks the
+        NERACOOS ERDDAP for, the dataset, the columns, and the two instants
+        the readings fall between, each under the constraint `url` writes
+        it as.
+        """
+        return {
+            "dataset"   : self.dataset,
+            "time<"     : covered.end.isoformat(),
+            "time>="    : covered.start.isoformat(),
+            "variables" : ",".join(self.variables)
+        }
+
+    def save(self, covered: Range, path: Path, provenance: Mapping[str, object]):
         """
         Asks the NERACOOS ERDDAP for every reading taken inside `covered`
         and writes the readings of the Parquet file it answers with to
-        `path` as Parquet compressed with zstd, as Polars writes it, in
-        place of the Snappy the ERDDAP compresses its answer with, writing
-        an empty series carrying the requested columns where no reading
-        matches.
+        `path`, writing an empty series carrying the requested columns where
+        no reading matches.
+
+        The file is written as `stored` writes a range, in place of the
+        Snappy the ERDDAP compresses its answer with, its footer recording
+        the query beside `provenance`.
 
         Raises:
             ArrowInvalid: When the answer is not Parquet.
@@ -250,7 +266,12 @@ class ErddapRequest(Request):
                 raise
             readings = SeriesSchema.empty().select(self.variables)
 
-        readings.write_parquet(path)
+        stored(
+            path       = path,
+            provenance = provenance,
+            query      = self.query(covered),
+            readings   = readings
+        )
 
     def tally(self, covered: Range, every: Tally) -> DataFrame:
         """
@@ -708,6 +729,14 @@ class Series(BaseModel, extra="forbid", frozen=True):
         return [col("*")]
 
     @cached_property
+    def provenance(self) -> dict[str, object]:
+        """
+        Gathers what the footer of each range a fetch writes records beside
+        its query, the `Revision` of the code fetching it.
+        """
+        return {"revision": Revision.checked_out().model_dump()}
+
+    @cached_property
     def provided(self) -> Provided:
         """
         Locates the file the stakeholder may provide for this gauge.
@@ -1044,7 +1073,11 @@ class ErddapSeries(Series):
         where those changed, and counts it new where it holds a reading past
         `last`, as `Extent.past` reads it.
         """
-        answer, _ = self.ranges.save(Range.whole(now), self.published) or (Extent(), [])
+        answer, _ = self.ranges.save(
+            Range.whole(now),
+            self.provenance,
+            self.published
+        ) or (Extent(), [])
 
         return self.counted(answer.rows, new=answer.past(last), revised=0)
 
@@ -1080,6 +1113,7 @@ class ErddapSeries(Series):
             if run.end > last:
                 if saved := self.ranges.save(
                     Range(end=now, start=min(run.start, self.ranges.held[-1].end)),
+                    self.provenance,
                     request
                 ):
                     answer, days = saved
@@ -1091,7 +1125,7 @@ class ErddapSeries(Series):
 
                 break
 
-            patched, revised = self.ranges.patch(request, run)
+            patched, revised = self.ranges.patch(self.provenance, request, run)
             fetched         += patched
             kept.extend(revised)
 
@@ -1191,9 +1225,11 @@ class ErddapSeries(Series):
                        `ErddapRequest.tally` sets out.
         """
         runs = self.ranges.changed(now, recorded) if recorded == self.published else []
-        answer, days = (
-            self.ranges.save(Range.whole(now), self.published) or (Extent(), [])
-        )
+        answer, days = self.ranges.save(
+            Range.whole(now),
+            self.provenance,
+            self.published
+        ) or (Extent(), [])
         kept = Range.runs(
             day for day in days if any(run.start <= day < run.end for run in runs)
         )
@@ -1239,8 +1275,7 @@ class RequestedSeries(Series):
     One gauge's series whose request every range answers is known before any
     reading is fetched, as the `request` of a NOAA station's series and of
     a USGS gauge's builds it, so a release's tar seeds the gauge wherever it
-    lags, and each range a fetch writes records `provenance` in its footer.
-    Either series reads NAVD 88 through `navd88_offset_m`, the NAVD 88
+    lags. Either series reads NAVD 88 through `navd88_offset_m`, the NAVD 88
     offset the station catalog measures for a gauge without a surveyed NAVD
     88 tie, wherever the catalog measures one.
     """
@@ -1254,14 +1289,6 @@ class RequestedSeries(Series):
         the series is fetched with.
         """
         return Store.matches(self.directory, self.request)
-
-    @cached_property
-    def provenance(self) -> dict[str, object]:
-        """
-        Gathers what the footer of each range a fetch writes records beside
-        its query, the `Revision` of the code fetching it.
-        """
-        return {"revision": Revision.checked_out().model_dump()}
 
     def behind(self, instant: datetime, last: datetime) -> bool:
         """
@@ -1486,8 +1513,8 @@ class CoopsSeries(RequestedSeries):
         """
         Gathers what the footer of each month a fetch saves records
         beside its query, the `Revision` of the code fetching it as
-        `RequestedSeries.provenance` reads it beside the datum heights the
-        catalog keeps for the station.
+        `Series.provenance` reads it beside the datum heights the catalog
+        keeps for the station.
         """
         return super().provenance | {
             "datums": self.model_dump(
@@ -1699,10 +1726,10 @@ class CoopsSeries(RequestedSeries):
     def record(self):
         """
         Records the monthly means the Data API gives now as `means_file`, as
-        `Store.replacing` writes a file.
+        `written` writes a file and `Store.replacing` puts it in place.
         """
         with Store.replacing(self.means_file) as partial:
-            self.means.write_parquet(partial)
+            written(partial, self.means)
 
     def save(
         self,

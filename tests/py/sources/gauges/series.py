@@ -46,7 +46,7 @@ from tidemark.site.citations.licenses   import Licensing
 from tidemark.site.identity.terminal    import Item, Status
 from tidemark.sources.gauges.catalog    import Catalog
 from tidemark.sources.gauges.exceptions import Unreferenced
-from tidemark.sources.gauges.frames     import KEY, SeriesSchema
+from tidemark.sources.gauges.frames     import KEY, MeansSchema, SeriesSchema
 from tidemark.sources.gauges.ranges     import Extent, Range, Ranges, Tally, UsgsRanges, written
 from tidemark.sources.gauges.schemas    import CoopsInventory, CoopsLevels, ErddapRecord, UsgsLocation, UsgsPage
 from tidemark.sources.gauges.schemas    import UsgsTimeSeries
@@ -196,6 +196,27 @@ def codecs(path: Path) -> set[str]:
         footer.row_group(group).column(column).compression
         for group in range(footer.num_row_groups)
         for column in range(footer.num_columns)
+    }
+
+
+def erddap_record(
+    covered : Range,
+    now     : datetime,
+    series  : ErddapSeries
+) -> dict[str, object]:
+    """
+    Builds what the footer of an answer to `covered`, fetched for `series`
+    at `now`, records of the query, the instant, and the code fetching it.
+    """
+    return {
+        "retrieved" : f"{now:%Y-%m-%dT%H:%M:%S}Z",
+        "revision"  : series.provenance["revision"],
+        "query"     : {
+            "dataset"   : series.station,
+            "time<"     : f"{covered.end:%Y-%m-%dT%H:%M:%S}+00:00",
+            "time>="    : f"{covered.start:%Y-%m-%dT%H:%M:%S}+00:00",
+            "variables" : "navd88_meters,time"
+        }
     }
 
 
@@ -395,6 +416,37 @@ def test_a_dataset_publishing_other_columns_keeps_the_readings_of_a_day_it_omits
 
     assert kept["navd88_meters"].to_list() == [0.2, 0.3, 0.5]
     assert kept["qartod_qc_rollup"].to_list() == [3, None, 1]
+
+
+def test_a_dataset_publishing_other_columns_keeps_the_record_of_a_day_it_omits(
+    answering : Answering,
+    bath      : ErddapSeries,
+    frozen    : datetime
+):
+    """
+    Asserts that a refresh under another request, which empties the
+    directory before its answer lands, still records the query a day its
+    answer omits was first fetched with.
+    """
+    answering(
+        ErddapRecord,
+        erddap_info(),
+        erddap_series([0.2, 0.3], [0, 60 * 24])
+    )
+    bath.fetch()
+    whole = Range.whole(frozen)
+    first = erddap_record(whole, frozen, bath)
+    answering(
+        ErddapRecord,
+        erddap_info(flagged=True),
+        erddap_series([0.2], [0], qartod_qc_rollup=[3])
+    )
+    bath.fetch(refresh=True)
+    day    = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 2))
+    record = bath.ranges.recorded[whole]
+
+    assert record["query"]["variables"] == "navd88_meters,qartod_qc_rollup,time"
+    assert record["answers"] == [{"range": day.span} | first]
 
 
 def test_a_fetch_counts_the_days_before_the_newest_ones_reaching_past_it_as_revised(
@@ -1232,6 +1284,42 @@ def test_a_noaa_fetch_writes_each_month_held_in_a_file_of_its_own_into_a_series_
     assert portland.pinned == held[2]
 
 
+@mark.usefixtures("in_turn")
+def test_a_noaa_fetch_writes_its_monthly_means_encoded_as_its_series_file(
+    answering : Answering,
+    portland  : CoopsSeries
+):
+    """
+    Asserts that the monthly means a fetch records hold the two columns
+    `MeansSchema` declares under its types, compressed with zstd beside a
+    page index, the months delta encoded, the levels dictionary encoded, and
+    neither byte stream split, and read back as the Data API gave them.
+    """
+    levels = [(2025, month, 0.225 + month / 7) for month in range(1, 13)]
+    saved_levels(answering, whole_month(2025, 3), portland, *VERIFIED_EDGES)
+    answering(CoopsLevels, coops_means(*levels))
+    portland.save([])
+    group = read_metadata(portland.means_file).row_group(0)
+
+    assert {
+        (
+            chunk.path_in_schema, chunk.compression,
+            chunk.has_column_index and chunk.has_offset_index,
+            "DELTA_BINARY_PACKED" in chunk.encodings,
+            "RLE_DICTIONARY" in chunk.encodings,
+            "BYTE_STREAM_SPLIT" in chunk.encodings
+        )
+        for chunk in map(group.column, range(group.num_columns))
+    } == {
+        ("msl", "ZSTD", True, False, True, False),
+        ("time", "ZSTD", True, True, False, False)
+    }
+    assert read_parquet(portland.means_file).schema == MeansSchema.empty().schema
+    assert portland.recorded.select("time", "msl").rows() == [
+        (utc(year, month, 1), msl) for year, month, msl in levels
+    ]
+
+
 def test_a_noaa_fetch_keeps_its_months_oldest_first_whatever_order_they_land_in(
     answering   : Answering,
     monkeypatch : MonkeyPatch,
@@ -1721,6 +1809,46 @@ def test_a_noaa_stations_air_temperature_reads_as_one_frame_keyed_by_station(
         ("NWLON_8418150", utc(2025, 3, 1), 2.5),
         ("NWLON_8418150", utc(2025, 4, 1), 5.0)
     ]
+
+
+def test_a_patch_records_its_query_beside_what_the_range_it_revises_recorded(
+    answering : Answering,
+    bath      : ErddapSeries,
+    frozen    : datetime
+):
+    """
+    Asserts that revising the first of two days a range holds keeps what
+    that range recorded, nothing here, and adds the query, the instant, and
+    the commit the day was fetched with, beside that day alone, that a range
+    holding none of it keeps its record as it stood, and that revising the
+    same day again leaves one record of it.
+    """
+    day         = Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1))
+    first, last = (
+        Range.whole(utc(2025, 6, 3)),
+        Range(end=utc(2025, 6, 4), start=utc(2025, 6, 3))
+    )
+    saved(bath, readings=erddap_readings([0.2, 0.3], [0, 60 * 24]))
+    saved(
+        covered  = last,
+        series   = bath,
+        readings = erddap_readings([0.5], [60 * 48])
+    )
+
+    for level in (0.25, 0.35):
+        answering(
+            ErddapRecord,
+            *tallied(erddap_readings([level, 0.3, 0.5], [0, 60 * 24, 60 * 48])),
+            erddap_series([level], [0])
+        )
+        bath.fetch()
+
+        assert bath.ranges.recorded == {
+            first : {
+                "answers": [{"range": day.span} | erddap_record(day, frozen, bath)]
+            },
+            last  : {}
+        }
 
 
 def test_a_patch_the_erddap_answers_with_no_parquet_raises_and_leaves_the_day(
@@ -2338,6 +2466,47 @@ def test_a_refresh_records_only_the_days_the_erddap_answers(
     ).collect()["navd88_meters"].to_list() == [
         0.25, 0.3, 0.5, 0.7
     ]
+
+
+def test_a_refresh_records_where_each_day_the_erddap_omits_came_from(
+    answering    : Answering,
+    bath         : ErddapSeries,
+    frozen       : datetime,
+    time_machine : TimeMachineFixture
+):
+    """
+    Asserts that a refresh whose answer omits a day the gauge holds records
+    its own query beside that day, naming no query for it, since the range
+    it was held in recorded none, and that a second refresh omitting it
+    too names the day alone, and not the first refresh, which answered no
+    reading of it.
+    """
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 5)),
+        readings = erddap_readings([0.2, 0.3, 0.5], [0, 60 * 24, 60 * 48])
+    )
+    omitted = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 2))
+
+    for now in (frozen, frozen + timedelta(days=1)):
+        time_machine.move_to(now, tick=False)
+        answering(
+            ErddapRecord,
+            erddap_info(),
+            *tallied(erddap_readings([0.2, 0.5], [0, 60 * 48])),
+            erddap_series([0.2, 0.5], [0, 60 * 48])
+        )
+        bath.fetch(refresh=True)
+        whole = Range.whole(now)
+
+        assert bath.ranges.recorded == {
+            whole: erddap_record(whole, now, bath) | {
+                "answers": [{"range": omitted.span}]
+            }
+        }
+        assert read_parquet(bath.ranges.series)["navd88_meters"].to_list() == [
+            0.2, 0.3, 0.5
+        ]
 
 
 def test_a_refresh_replaces_every_reading_of_a_day_the_erddap_still_answers(
@@ -3153,6 +3322,7 @@ def test_a_seed_takes_each_air_month_a_release_holds_and_the_station_lacks(
 
     assert portland.seed(tmp_path / "staged") == 2
     assert portland.air.ranges.held == [whole_month(2025, 4), whole_month(2025, 5)]
+    assert portland.air.ranges.files == [portland.air.ranges.series]
 
     manifest = Store.manifest(staged / portland.station / "air")
     manifest.parent.mkdir(exist_ok=True, parents=True)
@@ -3347,6 +3517,7 @@ def test_a_seed_takes_each_month_a_noaa_station_lacks_and_means_it_holds_none_of
         portland.means_file.write_bytes(b"held")
 
     assert portland.seed(tmp_path / "staged") == 2
+    assert portland.ranges.files == [portland.ranges.series]
     assert (portland.ranges.held, portland.means_file.read_bytes()) == (
         [whole_month(2025, 4), whole_month(2025, 5)],
         b"held" if means else b"release"
@@ -4469,6 +4640,45 @@ def test_a_noaa_station_asks_for_every_air_month_under_refresh_or_another_reques
         for month in portland.months(refresh=refresh)
         if month.air
     ] == [(whole_month(2025, 3), False)]
+
+
+@mark.parametrize(
+    "answer, expected",
+    [
+        param(
+            erddap_series([0.1 + 0.2, -0.0], [0, 6]),
+            erddap_readings([0.1 + 0.2, -0.0], [0, 6]),
+            id = "two readings"
+        ),
+        param(erddap_nothing(), erddap_readings([0.2], [0]).clear(), id="no reading")
+    ]
+)
+def test_an_erddap_fetch_records_its_query_and_keeps_each_reading_as_answered(
+    answer    : Response,
+    answering : Answering,
+    bath      : ErddapSeries,
+    expected  : DataFrame,
+    frozen    : datetime
+):
+    """
+    Asserts that the footer of an ERDDAP gauge's series file records, for
+    the range a first fetch asked for, the dataset, the columns, and the
+    instants asked for, the instant of the fetch, and the commit of the code
+    that fetched it, beside every reading the ERDDAP answered, each value to
+    the bit and each instant to the millisecond, or none where it answered
+    none.
+    """
+    answering(ErddapRecord, erddap_info(), answer)
+    bath.fetch()
+    whole    = Range.whole(frozen)
+    readings = read_parquet(bath.ranges.series)
+
+    assert bath.ranges.files == [bath.ranges.series]
+    assert bath.ranges.recorded == {whole: erddap_record(whole, frozen, bath)}
+    assert readings["time"].to_list() == expected["time"].to_list()
+    assert [value.hex() for value in readings["navd88_meters"]] == [
+        value.hex() for value in expected["navd88_meters"]
+    ]
 
 
 def test_an_erddap_gauge_keeps_its_records_and_its_ranges(

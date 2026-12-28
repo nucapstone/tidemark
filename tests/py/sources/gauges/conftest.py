@@ -21,10 +21,10 @@ from tidemark.sources.storage.store    import Store
 
 
 @fixture
-def bath(data: Store) -> ErddapSeries:
+def bath(clone: Store) -> ErddapSeries:
     """
     Poses the series of the Hohonu gauge at Bath, with its files under the
-    data root `data` owns.
+    data root `clone` makes a git clone, whose revision a fetch records.
     """
     return ErddapSeries(station="Hohonu_tide_Bath_ME")
 
