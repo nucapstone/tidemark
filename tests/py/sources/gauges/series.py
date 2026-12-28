@@ -1788,6 +1788,22 @@ def test_a_noaa_station_readied_for_its_request_and_holding_no_month_lags(
     assert portland.lags(utc(2025, 5, 1)) is True
 
 
+def test_a_noaa_station_readies_its_directory_before_any_gauge_has_one(
+    portland: CoopsSeries
+):
+    """
+    Asserts that readying a station where the directory holding every
+    gauge is not there yet records the station's request and makes no `air`
+    directory.
+    """
+    assert not portland.directory.parent.exists()
+
+    portland.prepare()
+
+    assert Store.matches(portland.directory, portland.request)
+    assert not portland.air.directory.exists()
+
+
 def test_a_noaa_stations_air_temperature_reads_as_one_frame_keyed_by_station(
     answering : Answering,
     portland  : CoopsSeries

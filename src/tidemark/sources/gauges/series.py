@@ -1704,21 +1704,24 @@ class CoopsSeries(RequestedSeries):
     def prepare(self):
         """
         Readies the station's directory for its request, as
-        `RequestedSeries.prepare` sets out, keeping its `air` directory as
-        it stands, whose own `manifest.json` records the request its air
-        temperatures answer, which `CoopsAir` readies it for apart.
+        `RequestedSeries.prepare` sets out, keeping its `air` directory
+        as it stands, whose own `manifest.json` records the request its
+        air temperatures answer, which `CoopsAir` readies it for apart.
+        A station holding no `air` directory is readied with nothing set
+        aside.
         """
+        if not self.air.directory.is_dir():
+            super().prepare()
+            return
+
         with TemporaryDirectory(dir=self.directory.parent) as aside:
             kept = Path(aside, self.air_name)
-
-            if self.air.directory.is_dir():
-                self.air.directory.rename(kept)
+            self.air.directory.rename(kept)
 
             try:
                 super().prepare()
             finally:
-                if kept.is_dir():
-                    kept.rename(self.air.directory)
+                kept.rename(self.air.directory)
 
     def record(self):
         """

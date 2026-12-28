@@ -10,7 +10,7 @@ reads, bit for bit, as the ranges it was written from.
 
 from collections.abc import Mapping, Sequence
 from common.series   import damaged, tampered, utc, whole_month
-from common.services import erddap_readings
+from common.services import Answering, erddap_readings, erddap_series
 from datetime        import datetime, timedelta
 from io              import BytesIO
 from itertools       import count
@@ -27,10 +27,11 @@ from shutil          import copy
 from struct          import pack, unpack
 from typing          import Literal
 
-from tidemark.sources.gauges.frames import Instant
-from tidemark.sources.gauges.ranges import AirRanges, ErddapRanges, Extent, Range, Ranges, UsgsRanges, written
-from tidemark.sources.gauges.series import ErddapRequest
-from tidemark.sources.storage.store import Evidence, Replacement
+from tidemark.sources.gauges.frames  import Instant
+from tidemark.sources.gauges.ranges  import AirRanges, ErddapRanges, Extent, Range, Ranges, UsgsRanges, written
+from tidemark.sources.gauges.schemas import ErddapRecord
+from tidemark.sources.gauges.series  import ErddapRequest
+from tidemark.sources.storage.store  import Evidence, Replacement
 
 JUNE_1 = Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1))
 """
@@ -552,6 +553,32 @@ def test_a_span_splits_into_ranges_none_longer_than_the_longest(
     start.
     """
     assert Range.spanning(end=end, longest=timedelta(days=2), start=start) == expected
+
+
+def test_a_patch_leaves_out_each_reading_no_held_range_covers(
+    answering : Answering,
+    tmp_path  : Path
+):
+    """
+    Asserts that patching a span reaching a day past the one range an ERDDAP
+    gauge holds writes the reading inside that range alone, though the
+    answer holds one on each day, and holds no further range for the other.
+    """
+    ranges = ErddapRanges(directory=tmp_path)
+    span   = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1))
+    held_as(ranges, {JUNE_1: erddap_readings([0.2], [0])})
+    answering(ErddapRecord, erddap_series([0.25, 0.3], [0, 1440]))
+
+    assert ranges.patch(
+        provenance = {},
+        request    = ErddapRequest(
+            dataset   = "Hohonu_tide_Bath_ME",
+            variables = ["navd88_meters", "time"]
+        ),
+        span = span
+    ) == (2, [span])
+    assert ranges.held == [JUNE_1]
+    assert_frame_equal(read_parquet(ranges.series), erddap_readings([0.25], [0]))
 
 
 def test_a_range_is_named_for_the_instants_it_covers_in_basic_iso_8601():
@@ -2115,6 +2142,35 @@ def test_taking_no_range_still_leaves_the_ranges_held_in_one_series_file(
     assert mine.take(theirs) == 0
     assert (mine.files, mine.held, theirs.held) == ([mine.series], [MAY, JUNE], [MAY])
     assert_frame_equal(read_parquet(mine.series), levels([-1, 0]))
+
+
+def test_taking_ranges_a_footer_records_in_another_order_keeps_every_reading(
+    tmp_path: Path
+):
+    """
+    Asserts that a series file whose footer records two overlapping ranges
+    in the alphabetical order of their spans, which puts the later one
+    first, reads them in the order they end, and that a directory taking
+    both keeps the reading inside their overlap.
+    """
+    mine, theirs   = (Ranges(directory=tmp_path / side) for side in ("mine", "theirs"))
+    earlier, later = (
+        Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1, 12)),
+        Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1, 12, 0, 0, 500_000))
+    )
+    held_as(mine, {MAY: levels([-1])})
+    theirs.directory.mkdir()
+    written(
+        theirs.series,
+        levels([720, 1000, 2000]),
+        ranges = dict.fromkeys(sorted([earlier.span, later.span]), {})
+    )
+
+    assert [*Ranges.footer(theirs.series)["ranges"]] == [later.span, earlier.span]
+    assert [*theirs.recorded] == [earlier, later]
+    assert mine.take(theirs) == 2
+    assert mine.held == [MAY, earlier, later]
+    assert_frame_equal(read_parquet(mine.series), levels([-1, 720, 1000, 2000]))
 
 
 @mark.parametrize(

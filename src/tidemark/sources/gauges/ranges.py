@@ -559,9 +559,14 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         if not self.series.is_file():
             return {}
 
-        return {
+        recorded = {
             Range.from_span(span, exact=False): record
             for span, record in self.footer(self.series)["ranges"].items()
+        }
+
+        return {
+            covered: recorded[covered]
+            for covered in sorted(recorded, key=attrgetter("end", "start"))
         }
 
     @property
