@@ -696,8 +696,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
         selects.
 
         A copy or an earlier revision of a reading the ranges still hold
-        drops out as `distinct` drops it. Until a pin is taken, the frame
-        reads only the schema each file declares.
+        drops out as `distinct` drops it.
         """
         readings = self.ranges.scanned().filter(self.reached)
         if self.provided.path.is_file():
@@ -811,14 +810,12 @@ class Series(BaseModel, extra="forbid", frozen=True):
         Reads the series over `span` into one frame, one row per reading,
         ordered by time.
 
-        Only the readings inside the span are read, and each reading is kept
-        only where no range fetched after its own covers its instant, so a
-        reading the server revised or removed between two fetches reads as
-        the later fetch answered, and only where `reached` keeps it. Each
-        elevation the series reads off another is worked out on the source's
-        readings, and the provided file's readings then replace them across
-        each stretch of the file's, as `Provided.replace` sets out, before
-        `distinct` reads them.
+        Within the span and the bound `reached` sets, each instant reads
+        from the last range fetched that covers it, except at a USGS gauge,
+        where `distinct` keeps the reading USGS modified last. The series
+        computes elevations from the source's readings, then applies each
+        stretch of the provided file as `Provided.replace` sets out, before
+        `distinct` reads the result.
 
         Returns:
             The series, checked against `SeriesSchema` and carrying its
@@ -912,8 +909,8 @@ class CoopsAir(BaseModel, extra="forbid", frozen=True):
     @property
     def files(self) -> list[Path]:
         """
-        Locates the `manifest.json` of the `air` directory and the file of
-        each month it holds, each where a fetch has written it.
+        Locates the records in the station's `air` directory, its series
+        file, and any months still in files of their own.
         """
         return [*Store.records(self.directory), *self.ranges.files]
 
@@ -1089,12 +1086,12 @@ class ErddapSeries(Series):
         runs    : list[Range]
     ) -> Fetch:
         """
-        Fetches each run of days that differs into the files already holding
-        it, as `ErddapRanges.patch` sets out, up to the first run reaching
-        past `last`, the newest reading held. That run is fetched up to
-        `now` as a range of its own, starting no later than the newest range
-        held ends, which covers every run after it and leaves no instant
-        before `now` outside every range.
+        Writes each revised run of days into the series file, as
+        `ErddapRanges.patch` sets out, up to the first run reaching past
+        `last`, the newest reading held. That run is fetched up to `now`
+        as a range of its own, starting no later than the newest range held
+        ends, which covers every run after it and leaves no instant before
+        `now` outside every range.
 
         A patch, and the run reaching past `last` where its answer is kept,
         each record only the runs of days the ERDDAP returned readings for,
@@ -1179,8 +1176,9 @@ class ErddapSeries(Series):
         or a refused query asks the information table, once for each series
         as `published` reads it, which columns the dataset publishes, and
         where it names other columns than `manifest.json` records, the fetch
-        empties the directory and asks for the whole series with those in
-        their place.
+        requests the whole series with those columns. For any day the ERDDAP
+        omits, `ErddapRanges.save` carries over the readings held, leaving
+        each new column empty.
 
         Args:
             refresh: Whether to fetch the whole series again, replacing
@@ -1619,8 +1617,8 @@ class CoopsSeries(RequestedSeries):
         A month the station holds that NOAA has verified since takes
         `Evidence.VERIFIED`, and one whose verified monthly mean NOAA
         has revised since takes `Evidence.MEAN`, under `refresh` as well,
-        whereas a station recording another request holds no month, since
-        `save` empties its directory.
+        whereas a change of request leaves no month of water levels marked
+        as held, since `prepare` clears the old water levels.
 
         Args:
             refresh: Whether to ask for every month the inventory lists,
@@ -1687,11 +1685,10 @@ class CoopsSeries(RequestedSeries):
 
     def months(self, *, refresh: bool = False) -> list[Month]:
         """
-        Decides which calendar months to ask the Data API for, the months
-        of water levels `levels` decides followed by the months of air
-        temperature `CoopsAir.months` decides, every month of which is
-        asked for again where the station's `manifest.json` records another
-        request, since `save` then empties the station's directory.
+        Lists the water level months from `levels` and the air temperature
+        months from `CoopsAir.months`. A change to the water level request
+        prompts a fresh request for every air temperature month, while
+        `prepare` keeps the `air` directory for its own request check.
 
         Returns:
             Those months, the water levels' first, each in order.

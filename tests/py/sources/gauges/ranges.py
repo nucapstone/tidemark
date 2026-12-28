@@ -34,14 +34,14 @@ from tidemark.sources.storage.store import Evidence, Replacement
 
 JUNE_1 = Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1))
 """
-The first day of June 2025, which the first two readings of `VARIED` fall
-on.
+The first day of June 2025, which the first three readings of `VARIED`
+fall on.
 """
 
 JUNE_2_ON = Range(end=utc(2025, 6, 4), start=utc(2025, 6, 1, 12))
 """
 A range fetched after `JUNE_1`, reaching back into its second half, which
-the last two readings of `VARIED` fall inside.
+the last three readings of `VARIED` fall inside.
 """
 
 VARIED = DataFrame(
@@ -72,11 +72,10 @@ VARIED = DataFrame(
     }
 )
 """
-Four readings of every kind of column a series holds, among them a negative
-zero, a NaN carrying a payload, the smallest and the largest numbers a
-64-bit float holds, a sum no decimal writes exactly, instants a microsecond
-from a second, two readings at one instant, and an empty value in every
-column but `time`.
+Four readings, two at the same instant and two a microsecond from a whole
+second. The values include negative zero, a NaN carrying a payload, the
+smallest positive and largest finite 64-bit floats, the rounded sum
+`0.1 + 0.2`, and nulls in the height, flag, and qualifier columns.
 """
 
 

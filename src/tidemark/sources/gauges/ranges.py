@@ -139,8 +139,9 @@ class Extent(BaseModel, extra="forbid", frozen=True):
 class Range(BaseModel, extra="forbid", frozen=True):
     """
     The instants one query of a gauge's series covers, or one join of
-    several, from its first instant up to the instant after its last, which
-    name the file its readings are saved in.
+    several, from its first instant up to the instant after its last. Those
+    bounds name the range in the series file's footer and any separate file
+    holding its readings.
     """
 
     # `epoch` is 1970-01-01, the instant ERDDAP counts every time from, which
@@ -863,9 +864,9 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
     def scanned(self, wanted: Range | None = None) -> LazyFrame:
         """
         Reads every reading the directory holds as one table, or every
-        reading taken inside `wanted` where it is given, keeping each
-        reading only where no range fetched after its own covers its
-        instant, as `frames` reads each file.
+        reading taken inside `wanted` where it is given. Where `replacing`
+        is true, `frames` keeps each instant from the last range fetched
+        that covers it. A USGS gauge keeps every revision.
 
         The frame `leading` builds leads the table, so every column it
         declares is present and a directory holding no range reads as no
@@ -873,7 +874,8 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         converts its instants, so the filter reaches the scan of the file.
 
         Returns:
-            The readings, not yet read from disk.
+            A lazy frame of the readings. Where files use different time
+            units, `shared_unit` may read the instants to check their bounds.
         """
         frames = self.frames(wanted)
 
@@ -1045,8 +1047,8 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
 
 class AirRanges(Ranges):
     """
-    The ranges of one NOAA station's air temperature its `air` directory
-    holds, one calendar month to a file, which read as `AirSchema` declares.
+    The monthly ranges of one NOAA station's air temperature, which a fetch
+    writes to `air/series.parquet` and reads as `AirSchema` declares.
     """
 
     schema: ClassVar[type[TableSchema]] = AirSchema

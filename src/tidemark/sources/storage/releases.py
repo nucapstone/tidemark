@@ -322,8 +322,8 @@ class Pack(StrEnum):
     @property
     def unit(self) -> tuple[str, Unit]:
         """
-        Names what one file of the tar holds, as its source beside the unit
-        it counts in, such as `NOAA` beside `Unit.MONTH`.
+        Names the source and the unit a seed counts, such as `NOAA` beside
+        `Unit.MONTH`, however many months a series file holds.
         """
         return {
             Pack.CATALOG            : ("catalog", Unit.RESPONSE),
@@ -386,8 +386,8 @@ class Pack(StrEnum):
 
     def counted(self, files: int) -> str:
         """
-        Counts `files` of the tar in the unit each one holds, such as `1,561
-        NOAA months` or `1 Level 2 Expert pass`.
+        Formats the count in the pack's unit, such as `1,561 NOAA months` or
+        `1 Level 2 Expert pass`.
         """
         return f"{files:,} {self.named(files)}"
 
@@ -468,8 +468,8 @@ class Pack(StrEnum):
 
     def named(self, files: int) -> str:
         """
-        Names what `files` of the tar hold without the count, in the
-        singular for one and the plural otherwise, such as `NOAA month`.
+        Names the source and unit without the count, in the singular for one
+        and the plural otherwise, such as `NOAA month`.
         """
         return f"{self.unit[0]} {self.unit[1].counted(files)}"
 
@@ -608,15 +608,15 @@ class Pack(StrEnum):
         Args:
             lagging: Names the records lacking what a release published at
                      the instant given could hold.
-            take: Moves what each of those records lacks out of the unpacked
-                  tar, returning how many files it moved.
+            take: Takes what each record lacks from the unpacked tar and
+                  counts it in the pack's unit.
             release: A release or tagged snapshot, defaulting to the pin
                      shipped with this checkout.
 
         Returns:
-            How many files it seeded beside the release, or, where `Unseeded`
-            stopped the seed, why it seeded none, and `None` where `lagging`
-            names no record.
+            The count beside the release, or, where `Unseeded` stopped the
+            seed, why it seeded nothing, and `None` where `lagging` names no
+            record.
         """
         try:
             if isinstance(release, tuple):
@@ -2280,9 +2280,8 @@ class TarPiece(RawIOBase):
 class Seeded(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     What one seed from the tar of `pack` did, which `tidemark fetch` prints
-    as one line, the files it moved beside the release they came from after
-    `Seeded` in the gutter, or why it moved none beside a stripe after
-    `Notice`, as a notice prints.
+    as one line, the count beside the release after `Seeded` in the gutter,
+    or the reason it seeded nothing after `Notice`.
     """
 
     pack: Pack
@@ -2292,12 +2291,12 @@ class Seeded(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     release: str | None = None
     """
-    The release the files came from, as `Release.named` names it.
+    The release or snapshot the seed read.
     """
 
     taken: int = 0
     """
-    How many files the seed moved into place.
+    The count in the pack's unit, such as NOAA months or USGS ranges.
     """
 
     why: str | None = None
@@ -2307,10 +2306,9 @@ class Seeded(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     def __rich__(self) -> Table:
         """
-        Sets the files moved beside the release, in the color of a finished
-        step where the seed moved any and of one that found nothing new
-        otherwise, or the tar beside why the seed moved nothing, in the
-        color of a notice.
+        Sets the count beside the release, in the color of a finished step
+        for a positive count and of one that found nothing new otherwise, or
+        the tar beside why the seed took nothing, in the color of a notice.
         """
         if self.why is not None:
             return indented(

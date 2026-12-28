@@ -672,11 +672,11 @@ def test_a_fetch_patches_the_days_it_revised_and_saves_the_days_after_as_a_range
 ):
     """
     Asserts that a fetch whose tallies find two days apart that the ERDDAP
-    revised before the newest one held, and a day after it, writes each of
-    the first two into the file already holding it and saves the readings
-    from the third to now as a range of its own, counting the readings of
-    all three, the range as new, and the two days as revised, which the
-    gauge's replacements record on the evidence of their tallies.
+    revised before the newest one held, and a day after it, writes each
+    of the first two into the series file and saves the readings from
+    the third to now as a range of its own, counting the readings of all
+    three, the range as new, and the two days as revised, which the gauge's
+    replacements record on the evidence of their tallies.
     """
     saved(
         series   = bath,
@@ -847,8 +847,8 @@ def test_a_fetch_saving_a_range_under_the_name_one_already_takes_keeps_it(
     """
     Asserts that a fetch asking for the range the gauge's newest one already
     covers, as a second fetch in the same second does once the ERDDAP has
-    revised that day's reading, saves its answer under that range's name
-    rather than removing the file as a range it replaced.
+    revised that day's reading, keeps the revised reading under the same
+    range in the series file.
     """
     covered = Range(end=frozen, start=utc(2025, 6, 1))
     saved(bath, covered=covered, readings=erddap_readings([0.2], [0]))
@@ -951,8 +951,8 @@ def test_a_join_under_the_name_a_range_already_takes_keeps_that_file(
 ):
     """
     Asserts that a join whose range the newest of the ranges it joins
-    already takes writes the joined readings under that range's name, rather
-    than removing the file as one of the ranges it replaced.
+    already covers keeps the joined readings under that range in the series
+    file.
     """
     hourly(bath, levels=[9.0] * 29)
     joined = Range(end=utc(2025, 6, 2, 6), start=utc(2025, 6, 1))
@@ -1898,9 +1898,9 @@ def test_a_day_whose_tally_changed_before_the_newest_is_patched_into_its_file(
     """
     Asserts that a day before the newest one held whose tally the ERDDAP
     now answers differently, by a revised reading or by one that reached it
-    late, is asked for alone and written into the file already holding it,
-    with no range of its own, and that the gauge then reads that day as the
-    ERDDAP answers it.
+    late, is requested alone and written into the series file, with no range
+    of its own, and that the gauge then reads that day as the ERDDAP answers
+    it.
     """
     saved(bath, readings=erddap_readings([0.2, 0.3], [0, 60 * 24]))
     answering(
@@ -1932,7 +1932,7 @@ def test_a_day_whose_flag_the_erddap_revised_is_patched_into_its_file(
     now answers with the same elevations under another QARTOD flag, where
     the gauge holds no flag for them or another one, is asked for alone, as
     the mean of the flag column each tally takes differs, and written into
-    the file already holding it.
+    the series file.
     """
     saved(
         series   = bath,
@@ -2311,8 +2311,7 @@ def test_a_noaa_station_asks_for_every_month_under_refresh_or_another_request(
     inventory lists under `refresh`, and where its `manifest.json` records
     a request on another datum, such as an earlier fetch on NAVD 88, rather
     than for the newest month alone, naming no evidence of a revision and
-    reading no month as held where the request differs, since the fetch
-    empties the directory.
+    reading no month of water levels as held where the request differs.
     """
     saved_levels(
         answering,
@@ -4615,10 +4614,9 @@ def test_a_noaa_station_asks_for_every_air_month_under_refresh_or_another_reques
     refresh   : bool
 ):
     """
-    Asserts that a station asks for every month of air temperature its
-    inventory lists, none of them held, under `refresh` or where the
-    station's own `manifest.json` records another request, since its fetch
-    then empties the station's directory.
+    Asserts that under `refresh` or after a change to the water level
+    request, the fetch requests every month of air temperature in the
+    inventory, with none marked as held.
     """
     saved_levels(answering, whole_month(2025, 3), portland, *VERIFIED_EDGES)
     saved_air(answering, whole_month(2025, 3), portland, ("2025-03-31 23:54", 4.0))
