@@ -18,7 +18,7 @@ from more_itertools    import consecutive_groups, minmax
 from operator          import attrgetter
 from pathlib           import Path
 from polars            import DataFrame, DataType, Datetime, Expr, Int64, LazyFrame, List, String, all_horizontal
-from polars            import any_horizontal, col, concat, datetime_range, lit, read_parquet, scan_parquet
+from polars            import any_horizontal, col, concat, datetime_range, lit, read_parquet, scan_parquet, selectors
 from polars.exceptions import PolarsError
 from pyarrow.parquet   import FileMetaData, ParquetWriter, read_metadata, read_table
 from pyarrow.types     import is_timestamp
@@ -208,8 +208,20 @@ class Range(BaseModel, extra="forbid", frozen=True):
     def within(self) -> Expr:
         """
         Tests whether the time of each reading falls inside the range.
+
+        Polars converts each bound to the unit of the column it is compared
+        with, which drops a fraction of a millisecond from a bound beside
+        a column timed to the millisecond. A range carrying such a fraction
+        compares the column in microseconds, and any other compares it as
+        the file holds it, which lets a scan skip each group of rows whose
+        footer places it outside the range.
         """
-        return col("time").is_between(self.start, self.end, closed="left")
+        instant = col("time")
+
+        if any(bound.microsecond % 1000 for bound in (self.start, self.end)):
+            instant = instant.dt.cast_time_unit("us")
+
+        return instant.is_between(self.start, self.end, closed="left")
 
     def covers(self, other: Range) -> bool:
         """
@@ -481,8 +493,9 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         and `pyarrow` decodes every page of its readings, each page matching
         the checksum its header records where it records one, and does
         not where a file is cut short, its schema holds no `time` column
-        `Extent.zoned` accepts, or a page of its readings is damaged under a
-        footer that reads.
+        `Extent.zoned` accepts, its footer records an instant no `datetime`
+        holds, or a page of its readings is damaged under a footer that
+        reads.
         """
         files = self.files
 
@@ -492,7 +505,7 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
                 self.footer(path)
                 read_table(path, page_checksum_verification=True).validate(full=True)
         # A failed checksum raises `OSError`, and `ArrowInvalid` is a `ValueError`.
-        except (OSError, ValueError):
+        except (OSError, OverflowError, ValueError):
             return False
 
         return True
@@ -708,6 +721,14 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
 
         return answer
 
+    @classmethod
+    def leading(cls) -> DataFrame:
+        """
+        Builds the empty frame leading every read of the ranges, which
+        declares the type each of their columns reads as.
+        """
+        return cls.schema.empty()
+
     def newest(self, instant: Expr) -> datetime | None:
         """
         Finds the newest of the instants `instant` reads off the readings
@@ -758,18 +779,20 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         reading only where no range fetched after its own covers its
         instant, as `frames` reads each file.
 
-        An empty frame of `schema` leads the table, so every column it
+        The frame `leading` builds leads the table, so every column it
         declares is present and a directory holding no range reads as no
-        reading at all.
+        reading at all. Each file is filtered to `wanted` before `combined`
+        converts its instants, so the filter reaches the scan of the file.
 
         Returns:
             The readings, not yet read from disk.
         """
-        readings = combined([self.schema.empty().lazy(), *self.frames(wanted)]).drop(
-            KEY
-        )
+        frames = self.frames(wanted)
 
-        return readings if wanted is None else readings.filter(wanted.within)
+        if wanted is not None:
+            frames = [frame.filter(wanted.within) for frame in frames]
+
+        return combined([self.leading().lazy(), *frames]).drop(KEY)
 
     @classmethod
     def superseded(cls, order: int, ranges: Sequence[Range]) -> Expr:
@@ -848,18 +871,45 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
     def takes(self, other: Ranges) -> bool:
         """
         Reads whether `take` takes the ranges `other` holds, which it does
-        where `other` holds one range or more, every file of which reads
-        as `measurable` reads it, and neither a series file `readable`
-        refuses nor a file `unread` locates. A seed asks before it readies a
-        directory for them, so it never empties a directory for no range or
-        for readings it cannot read.
+        where `other` holds one range or more, every file of which reads as
+        `measurable` reads it and holds its columns as `typed` reads them,
+        and neither a series file `readable` refuses nor a file `unread`
+        locates. A seed asks before it readies a directory for them, so it
+        never empties a directory for no range or for readings it cannot
+        read.
         """
         return (
             not other.unread
             and (not other.series.is_file() or self.readable(other.series))
             and bool(other.held)
             and other.measurable
+            and all(map(self.typed, other.files))
         )
+
+    @classmethod
+    def typed(cls, path: Path) -> bool:
+        """
+        Reads whether every column of the file at `path` that `leading`
+        declares reads as the type declared there once the two are combined,
+        as a 32-bit integer beside a 64-bit one and an instant in any unit
+        do, and as a string beside a boolean and an instant in no time zone
+        do not.
+        """
+        declared = cls.leading()
+        answer   = scan_parquet(path).with_columns(
+            selectors.datetime().dt.cast_time_unit(Instant.time_unit)
+        )
+
+        try:
+            schema = concat(
+                [declared.lazy(), answer],
+                how = "diagonal_relaxed"
+            ).collect_schema()
+        # `polars` raises `SchemaError` on two types no one type holds.
+        except PolarsError:
+            return False
+
+        return all(schema[name] == kind for name, kind in declared.schema.items())
 
     def unfinished(self, asked: Range) -> Path:
         """
@@ -1272,6 +1322,14 @@ class UsgsRanges(Ranges):
         )
 
     @classmethod
+    def leading(cls) -> DataFrame:
+        """
+        Builds the frame `Ranges.leading` does behind an empty
+        `last_modified` column, which every range of a USGS gauge holds.
+        """
+        return DataFrame(schema={"last_modified": Instant, **super().leading().schema})
+
+    @classmethod
     def readable(cls, path: Path) -> bool:
         """
         Reads whether the file at `path` reads as the series file of a USGS
@@ -1306,16 +1364,9 @@ class UsgsRanges(Ranges):
     def scanned(self, wanted: Range | None = None) -> LazyFrame:
         """
         Reads the directory's readings as `Ranges.scanned` does, without the
-        column `member` names and led by an empty `last_modified` column, so
-        a directory holding no range still reads as no reading at all with
-        the column every range of a USGS gauge holds.
+        column `member` names.
         """
-        return combined(
-            frames = [
-                DataFrame(schema={"last_modified": Instant}).lazy(),
-                super().scanned(wanted).drop(self.member, strict=False)
-            ]
-        )
+        return super().scanned(wanted).drop(self.member, strict=False)
 
     def write(self, ranges: Iterable[Range], readings: LazyFrame):
         """
