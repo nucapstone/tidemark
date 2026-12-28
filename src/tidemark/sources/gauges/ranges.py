@@ -212,16 +212,22 @@ class Range(BaseModel, extra="forbid", frozen=True):
         Polars converts each bound to the unit of the column it is compared
         with, which drops a fraction of a millisecond from a bound beside
         a column timed to the millisecond. A range carrying such a fraction
-        compares the column in microseconds, and any other compares it as
-        the file holds it, which lets a scan skip each group of rows whose
-        footer places it outside the range.
+        compares the column in microseconds, beside a comparison of the
+        column as the file holds it that keeps both bounds and so leaves out
+        no reading of the range. Only a comparison of the column as the file
+        holds it lets a scan skip each group of rows whose footer places
+        it outside the range, and a range carrying no such fraction needs
+        no other.
         """
         instant = col("time")
 
-        if any(bound.microsecond % 1000 for bound in (self.start, self.end)):
-            instant = instant.dt.cast_time_unit("us")
+        if not any(bound.microsecond % 1000 for bound in (self.start, self.end)):
+            return instant.is_between(self.start, self.end, closed="left")
 
-        return instant.is_between(self.start, self.end, closed="left")
+        return instant.is_between(self.start, self.end) & (
+            instant.dt.cast_time_unit("us")
+                   .is_between(self.start, self.end, closed="left")
+        )
 
     def covers(self, other: Range) -> bool:
         """
@@ -590,6 +596,36 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         if self.loose:
             self.write(self.lasting, self.table)
 
+    @classmethod
+    def dated(cls, path: Path) -> bool:
+        """
+        Reads whether every instant of the file at `path` in a column
+        `leading` declares as one falls a day or more inside the first and
+        the last a `datetime` holds, so `Range.runs` covers the day of each.
+        The instants are read from the readings, whether or not the footer
+        records their bounds, and compared in milliseconds, which hold every
+        instant either other unit does.
+        """
+        day      = timedelta(days=1)
+        instants = selectors.datetime() & selectors.by_name(
+            cls.leading().columns,
+            require_all = False
+        )
+
+        return (
+            scan_parquet(path)
+            .select(
+                all_horizontal(
+                    instants.dt.cast_time_unit("ms").is_between(
+                        datetime.min.replace(tzinfo=UTC) + day,
+                        datetime.max.replace(tzinfo=UTC) - day
+                    ).all()
+                )
+            )
+            .collect()
+            .item()
+        )
+
     def discard(self):
         """
         Removes the file of each range that a range fetched after it covers
@@ -871,45 +907,53 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
     def takes(self, other: Ranges) -> bool:
         """
         Reads whether `take` takes the ranges `other` holds, which it does
-        where `other` holds one range or more, every file of which reads as
-        `measurable` reads it and holds its columns as `typed` reads them,
-        and neither a series file `readable` refuses nor a file `unread`
-        locates. A seed asks before it readies a directory for them, so it
-        never empties a directory for no range or for readings it cannot
-        read.
+        where `other` holds one range or more, every file of which reads
+        as `measurable` reads it, holds its columns as `typed` reads them,
+        and holds its instants as `dated` does, and neither a series file
+        `readable` refuses nor a file `unread` locates. A seed asks before
+        it readies a directory for them, so it never empties a directory for
+        no range or for readings it cannot read.
         """
         return (
             not other.unread
             and (not other.series.is_file() or self.readable(other.series))
             and bool(other.held)
             and other.measurable
-            and all(map(self.typed, other.files))
+            and all(self.typed(path) and self.dated(path) for path in other.files)
         )
 
     @classmethod
     def typed(cls, path: Path) -> bool:
         """
         Reads whether every column of the file at `path` that `leading`
-        declares reads as the type declared there once the two are combined,
-        as a 32-bit integer beside a 64-bit one and an instant in any unit
-        do, and as a string beside a boolean and an instant in no time zone
-        do not.
+        declares holds a type `alike` reads as the one declared there, and
+        reads as that type once the two are combined, as a 32-bit integer
+        beside a 64-bit one and an instant in any unit do, and as a boolean
+        beside a float, a date beside an instant, and an instant in no time
+        zone do not.
         """
         declared = cls.leading()
-        answer   = scan_parquet(path).with_columns(
-            selectors.datetime().dt.cast_time_unit(Instant.time_unit)
-        )
+        answer   = scan_parquet(path)
 
         try:
+            held   = answer.collect_schema()
             schema = concat(
-                [declared.lazy(), answer],
+                [
+                    declared.lazy(),
+                    answer.with_columns(
+                        selectors.datetime().dt.cast_time_unit(Instant.time_unit)
+                    )
+                ],
                 how = "diagonal_relaxed"
             ).collect_schema()
         # `polars` raises `SchemaError` on two types no one type holds.
         except PolarsError:
             return False
 
-        return all(schema[name] == kind for name, kind in declared.schema.items())
+        return all(
+            schema[name] == kind and alike(kind, held.get(name, kind))
+            for name, kind in declared.schema.items()
+        )
 
     def unfinished(self, asked: Range) -> Path:
         """
@@ -1408,6 +1452,22 @@ class Tally(StrEnum):
         stretch, as the query string of an address carries it.
         """
         return quote(f'{kind}("time/{self}")', safe="()/")
+
+
+def alike(declared: DataType, held: DataType) -> bool:
+    """
+    Reads whether a column of type `held` holds the kind of value a column
+    of type `declared` does, as two integers or two floats of any width, two
+    instants in any unit, and two lists whose values do.
+    """
+    if isinstance(declared, List) and isinstance(held, List):
+        return alike(declared.inner, held.inner)
+
+    return (
+        declared.is_integer() and held.is_integer()
+        or declared.is_float() and held.is_float()
+        or held.base_type() == declared.base_type()
+    )
 
 
 def combined[F: (DataFrame, LazyFrame)](frames: Sequence[F]) -> F:

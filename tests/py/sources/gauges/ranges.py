@@ -14,7 +14,7 @@ from common.services import erddap_readings
 from datetime        import datetime, timedelta
 from io              import BytesIO
 from pathlib         import Path
-from polars          import Boolean, DataFrame, Datetime, Expr, Float64, Int32, List, Series, String, col
+from polars          import Boolean, DataFrame, Datetime, Expr, Float32, Float64, Int32, List, Series, String, col
 from polars          import datetime_range, lit, read_parquet, scan_parquet
 from polars.testing  import assert_frame_equal
 from pyarrow         import Table, array
@@ -93,12 +93,14 @@ def bits(readings: DataFrame) -> DataFrame:
     )
 
 
-def encoded(readings: DataFrame) -> bytes:
+def encoded(readings: DataFrame, *, statistics: bool = True) -> bytes:
     """
-    Writes `readings` as the bytes of a Parquet file.
+    Writes `readings` as the bytes of a Parquet file, its footer recording
+    the smallest and the largest value of each column where `statistics`
+    says so.
     """
     buffer = BytesIO()
-    readings.write_parquet(buffer)
+    readings.write_parquet(buffer, statistics=statistics)
 
     return buffer.getvalue()
 
@@ -459,6 +461,36 @@ def test_a_reading_before_a_boundary_inside_its_millisecond_stays_in_its_own_ran
         ranges.scanned(wanted).collect()["navd88_meters"].to_list()
         for wanted in (None, earlier, later)
     ] == [[1.0, 2.0], [1.0], [2.0]]
+
+
+@mark.parametrize(
+    "unit, instants, inside",
+    [
+        param("ms", [0, 1, 2, 3], [1, 2], id="to the millisecond"),
+        param("us", [499, 500, 2499, 2500], [500, 2499], id="to the microsecond")
+    ]
+)
+def test_a_range_bounded_inside_a_millisecond_holds_its_start_and_not_its_end(
+    inside   : list[int],
+    instants : list[int],
+    unit     : Literal["ms", "us"]
+):
+    """
+    Asserts that a range from 500 microseconds up to 2,500 past the epoch
+    holds each reading at or after its start and before its end, and no
+    other, whichever unit the readings are timed in.
+    """
+    covered = Range(
+        end   = Range.epoch + timedelta(microseconds=2500),
+        start = Range.epoch + timedelta(microseconds=500)
+    )
+    readings = DataFrame({"time": instants}).cast(Datetime(unit, "UTC"))
+
+    assert (
+        readings.filter(covered.within)["time"]
+                .to_physical()
+                .to_list()
+    ) == inside
 
 
 def test_a_series_file_delta_encodes_time_and_dictionary_encodes_all_but_a_boolean(
@@ -850,6 +882,17 @@ def test_a_gauge_takes_no_range_from_a_directory_holding_a_range_file_no_range_n
                 )
             },
             id = "a range file timed past the last year a datetime holds"
+        ),
+        param(
+            {
+                "20250602T000000Z--20250603T000000Z.parquet": encoded(
+                    readings = levels([60 * 24]).with_columns(
+                        time = lit(2**62).cast(Instant)
+                    ),
+                    statistics = False
+                )
+            },
+            id = "a range file timed past that year under a footer recording no bounds"
         )
     ]
 )
@@ -921,10 +964,46 @@ def test_a_gauge_refuses_a_range_with_unreadable_provenance(
             id = "a USGS modification to the millisecond"
         ),
         param(
+            lit(utc(2025, 6, 2).date()).alias("last_modified"),
+            UsgsRanges,
+            False,
+            id = "a USGS modification as a date"
+        ),
+        param(
             lit("v").alias("verified"),
             Ranges,
             False,
             id = "a NOAA verification as a string"
+        ),
+        param(
+            lit(True).alias("stnd_meters"),
+            Ranges,
+            False,
+            id = "an elevation as a boolean"
+        ),
+        param(
+            lit(1).cast(Int32).alias("stnd_meters"),
+            Ranges,
+            False,
+            id = "an elevation as an integer"
+        ),
+        param(
+            lit(1.0).cast(Float32).alias("stnd_meters"),
+            Ranges,
+            True,
+            id = "an elevation as a 32-bit float"
+        ),
+        param(
+            lit(True).alias("qartod_qc_rollup"),
+            Ranges,
+            False,
+            id = "a flag as a boolean"
+        ),
+        param(
+            lit([True]).alias("usgs_qualifiers"),
+            UsgsRanges,
+            False,
+            id = "USGS qualifiers as booleans"
         ),
         param(
             lit(1).cast(Int32).alias("qartod_qc_rollup"),
@@ -964,20 +1043,77 @@ def test_a_gauge_takes_a_range_only_where_each_column_reads_as_the_series_declar
     )
 
 
+@mark.parametrize(
+    "joined",
+    [param(False, id="to files"), param(True, id="in a series file")]
+)
+@mark.parametrize(
+    "instant",
+    [
+        param(lit(2**62).cast(Instant), id="past the last year"),
+        param(lit(-2**62).cast(Instant), id="before the first year"),
+        param(
+            lit(2**60).cast(Datetime("ms", "UTC")),
+            id = "past the last year to the millisecond"
+        ),
+        param(
+            lit(datetime.max).dt.replace_time_zone("UTC"),
+            id = "in the last day of the last year"
+        )
+    ]
+)
+def test_a_usgs_gauge_takes_no_range_modified_at_an_instant_no_datetime_holds(
+    instant  : Expr,
+    joined   : bool,
+    tmp_path : Path
+):
+    """
+    Asserts that a USGS gauge takes no range from a directory holding a
+    reading modified at an instant no `datetime` holds, or at one in the
+    last day `datetime` holds, which no later day follows, whether the
+    directory keeps a range to a file or a series file, leaves the directory
+    as it stood, and still reads the newest modification it held.
+    """
+    mine, theirs = (
+        UsgsRanges(directory=tmp_path / side) for side in ("mine", "theirs")
+    )
+    mine.directory.mkdir()
+    kept(JUNE_2_ON, mine, noons({2: 3}))
+    held_as(theirs, {JUNE_1: levels([0]).with_columns(last_modified=instant)})
+
+    if joined:
+        theirs.consolidate()
+
+    released = Ranges(directory=theirs.directory)
+
+    assert (mine.takes(released), mine.take(released)) == (False, 0)
+    assert (theirs.held, mine.held, mine.newest(col("last_modified"))) == (
+        [JUNE_1],
+        [JUNE_2_ON],
+        utc(2025, 6, 3)
+    )
+
+
+@mark.parametrize("fraction", [param(0, id="whole"), param(500, id="fractional")])
 @mark.parametrize("unit", ["ms", "us"])
 def test_a_read_of_a_window_skips_each_group_of_rows_outside_it(
+    fraction : int,
     tmp_path : Path,
     unit     : Literal["ms", "us"]
 ):
     """
     Asserts that reading a window decodes no group of rows outside it,
     whether the series file holds its instants to the millisecond, as the
-    ERDDAP answers, or to the microsecond, since the window reads whole
-    beside an earlier group whose pages do not decode.
+    ERDDAP answers, or to the microsecond, and whether the window opens and
+    closes on a whole millisecond or half a millisecond past one, since the
+    window reads whole beside an earlier group whose pages do not decode.
     """
-    ranges   = Ranges(directory=tmp_path)
-    covered  = Range(end=utc(2025, 9, 1), start=utc(2025, 6, 1))
-    window   = Range(end=utc(2025, 8, 2), start=utc(2025, 8, 1))
+    ranges  = Ranges(directory=tmp_path)
+    covered = Range(end=utc(2025, 9, 1), start=utc(2025, 6, 1))
+    window  = Range(
+        end   = utc(2025, 8, 31, 0, 0, 0, fraction),
+        start = utc(2025, 8, 1, 0, 0, 0, fraction)
+    )
     readings = DataFrame(
         {
             "time": datetime_range(
