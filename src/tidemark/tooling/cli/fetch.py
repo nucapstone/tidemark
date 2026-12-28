@@ -293,26 +293,28 @@ def gauges(
     from the NERACOOS ERDDAP, every gauge at once.
 
     Each fetch writes every answer it keeps into the gauge's
-    `series.parquet`, the readings of every range of its series in one file
-    in time order, whose footer records each range. A fetch that keeps none
-    leaves that file as it stands, with three exceptions. Where the gauge's
-    `manifest.json` is missing, does not read as JSON, or records another
-    request than the gauge is fetched with, such as a gage datum USGS has
-    changed since, the fetch first removes every water level the gauge's
-    directory held. Where the gauge's directory holds a range in a file of
-    its own, the fetch writes it into `series.parquet`. Where the footer
-    records short ranges due to be joined into one, the fetch joins them, as
-    set out below.
+    `series.parquet`, the readings of every range of its series in one
+    file in time order, whose footer records each range. Even a fetch
+    that adds no readings moves any ranges held in files of their own into
+    `series.parquet` and joins short ranges due to be joined, as set out
+    below. For a NOAA station or a USGS gauge, the fetch first removes the
+    stored water levels if `manifest.json` is missing, does not read as
+    JSON, or records a different request, as when USGS changes a gage datum.
 
-    For a gauge fetched from the ERDDAP already holding part of its series,
-    it compares the ERDDAP's tally of each month, and then of each day from
+    For an ERDDAP gauge with readings and a recorded request, the fetch
+    compares the ERDDAP's tally of each month, and then of each day from
     the first month that differs on, with the readings it holds, and fetches
-    only the days that differ. The footer of the gauge's `series.parquet`
-    records the short ranges those fetches leave as one range once they span
-    30 days together or number 30. Under `--refresh`, it compares the same
-    tallies and then fetches the whole series again. A day the ERDDAP no
-    longer holds any reading for keeps the readings the gauge held, under
-    `--refresh` as well, while a day it still answers replaces them.
+    the days that differ. The footer of the gauge's `series.parquet` records
+    the short ranges those fetches leave as one range once they span 30 days
+    together or number 30. Under `--refresh`, or if the fetch finds that the
+    columns have changed or cannot read the request from `manifest.json`, it
+    fetches the whole series again.
+
+    Within each requested range, the fetch replaces the stored readings
+    for each UTC day the ERDDAP returns a reading for and carries over the
+    readings for each day it omits, even if the answer is empty. A range
+    fetched under `--refresh` or with a different request keeps those
+    readings too, with only the requested columns and any new columns empty.
 
     Except under `--refresh`, it first reads through `gh`, with whichever
     login `gh` holds, the newest release the repository has published that
