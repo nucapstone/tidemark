@@ -9,7 +9,7 @@ import { projectFacts } from '../../../docs/.vitepress/lib/shared/site/manifest.
 import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
 import { TALK_SHEET, TRACKS } from '../../../docs/.vitepress/lib/shared/talk/recording/tracks.ts'
 import { NAMES } from '../../../docs/.vitepress/theme/components/talk/stops.ts'
-import { test } from '../common/harness/checkout.ts'
+import { incomingRequest, test } from '../common/harness/checkout.ts'
 
 type Written = (this: { environment: { name: string } }, options: { dir: string }) => Promise<void>
 
@@ -40,7 +40,7 @@ function requested(url: string): Promise<{ body: unknown[]; header: unknown[] }>
         return response
       })
     }
-    handle!({ url } as never, response as never, () => {
+    handle!(incomingRequest(url), response as never, () => {
       settle({ body: [], header })
     })
   })

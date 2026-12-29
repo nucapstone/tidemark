@@ -7,7 +7,7 @@ import { describe, expect, vi } from 'vitest'
 import type { Previews } from '../../../docs/.vitepress/lib/config/head.ts'
 import { lastReplay, serving } from '../../../docs/.vitepress/lib/config/serving.ts'
 import { REPLAY } from '../../../docs/.vitepress/lib/shared/sandbox/replay.ts'
-import { type Checkout, test } from '../common/harness/checkout.ts'
+import { type Checkout, incomingRequest, test } from '../common/harness/checkout.ts'
 
 /**
  * Where a replay of `tag` writes `replay.json` under `.cache/replay/`.
@@ -50,7 +50,7 @@ async function served(checkout: Checkout, url: string, previews: Partial<Preview
       statusCode: 200,
       writeHead: (statusCode: number) => Object.assign(response, { statusCode })
     }
-    answer({ headers: {}, url } as never, response as never, (error?: unknown) => {
+    answer(incomingRequest(url, {}), response as never, (error?: unknown) => {
       resolve(error ?? 'next')
     })
   })

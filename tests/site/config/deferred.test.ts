@@ -5,7 +5,7 @@ import type { Connect } from 'vite'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Deferred } from '../../../docs/.vitepress/lib/config/deferred.ts'
-import { test } from '../common/harness/checkout.ts'
+import { incomingRequest, test } from '../common/harness/checkout.ts'
 
 const MARKUP = '<p><code>docs/kit/chrome/card.tsx</code> holds <strong>Card</strong>.</p>'
 
@@ -41,7 +41,7 @@ async function requested(deferred: Deferred, url: string): Promise<[unknown[], u
       end: (...body) => settle(body),
       setHeader: vi.fn<() => unknown>(() => response)
     }
-    handle!({ url } as never, response as never, (error?: unknown) => {
+    handle!(incomingRequest(url), response as never, (error?: unknown) => {
       passed = error ?? true
       settle([])
     })
