@@ -2094,6 +2094,97 @@ def test_consolidating_a_directory_keeping_no_range_in_a_file_of_its_own_writes_
     )
 
 
+@mark.parametrize(
+    "joined",
+    [param(False, id="loose file alone"), param(True, id="beside a valid series file")]
+)
+@mark.parametrize(
+    "instants",
+    [
+        param([utc(2025, 3, 1), utc(2025, 3, 31, 23, 54)], id="before range"),
+        param([utc(2025, 4, 1), utc(2025, 5, 1)], id="at range end"),
+        param([utc(2025, 4, 1), None], id="null time")
+    ]
+)
+def test_taking_a_loose_replacing_file_with_an_out_of_range_reading_is_refused(
+    instants : list[datetime | None],
+    joined   : bool,
+    tmp_path : Path
+):
+    """
+    Asserts that a loose replacing range file holding a reading outside its
+    filename range, such as an April file holding March readings, a reading
+    at its exclusive end, or a null timestamp, is refused whether it sits
+    alone or beside a valid series file, leaving both directories untouched.
+    """
+    mine, theirs = (
+        CoopsRanges(directory=tmp_path / side) for side in ("mine", "theirs")
+    )
+    own = DataFrame(
+        {
+            "stnd_meters" : [1.0],
+            "time"        : [utc(2025, 3, 1)],
+            "verified"    : [True]
+        },
+        schema = {"stnd_meters": Float64, "time": Instant, "verified": Boolean}
+    )
+    held_as(mine, {whole_month(2025, 3): own})
+    theirs.directory.mkdir()
+
+    if joined:
+        written(
+            theirs.series,
+            DataFrame(
+                {
+                    "stnd_meters" : [1.0],
+                    "time"        : [utc(2025, 5, 1)],
+                    "verified"    : [True]
+                },
+                schema = {"stnd_meters": Float64, "time": Instant, "verified": Boolean}
+            ),
+            ranges = {MAY.span: {}}
+        )
+
+    written(
+        theirs.directory / APRIL.name,
+        DataFrame(
+            {
+                "stnd_meters" : [1.0] * len(instants),
+                "time"        : instants,
+                "verified"    : [True] * len(instants)
+            },
+            schema = {"stnd_meters": Float64, "time": Instant, "verified": Boolean}
+        )
+    )
+
+    assert (mine.takes(theirs), mine.take(theirs)) == (False, 0)
+    assert (mine.held, theirs.loose, theirs.series.is_file()) == (
+        [whole_month(2025, 3)],
+        [APRIL],
+        joined
+    )
+
+
+def test_taking_a_loose_usgs_file_with_an_earlier_reading_is_accepted(tmp_path: Path):
+    """
+    Asserts that a non-replacing USGS gauge still accepts a loose range file
+    holding a reading taken before the range its file name records, as a
+    modified-since query returns.
+    """
+    mine, theirs = (
+        UsgsRanges(directory=tmp_path / side) for side in ("mine", "theirs")
+    )
+    mine.directory.mkdir()
+    theirs.directory.mkdir()
+    kept(JUNE_2_ON, theirs, {utc(2025, 5, 15, 12): utc(2025, 6, 2)})
+
+    assert (mine.takes(theirs), mine.take(theirs)) == (True, 1)
+    assert (mine.held, mine.scanned().collect()["time"].to_list()) == (
+        [JUNE_2_ON],
+        [utc(2025, 5, 15, 12)]
+    )
+
+
 def test_taking_a_series_file_out_of_time_order_writes_its_readings_in_order(
     tmp_path: Path
 ):

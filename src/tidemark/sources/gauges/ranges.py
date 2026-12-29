@@ -994,15 +994,16 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
 
     def takes(self, other: Ranges) -> bool:
         """
-        Reads whether `take` takes the ranges `other` holds, which it does
-        where `other` holds one range or more, every file of which reads as
-        `measurable` reads it, holds its columns as `typed` reads them, and
-        holds its instants as `dated` does, every reading of a replacing
-        series file falls inside one of its recorded ranges as `covered`
-        checks, and neither a series file `readable` refuses nor a file
-        `unread` locates. A seed asks before it readies a directory for
-        them, so it never empties a directory for no range or for readings
-        it cannot read.
+        Reads whether `take` takes the ranges `other` holds, which it
+        does where `other` holds one range or more, every file of which
+        reads as `measurable` reads it, holds its columns as `typed` reads
+        them, and holds its instants as `dated` does, every reading of a
+        replacing series file falls inside one of its recorded ranges and
+        every reading of a loose replacing range file falls inside the range
+        its name records as `covered` checks, and neither a series file
+        `readable` refuses nor a file `unread` locates. A seed asks before
+        it readies a directory for them, so it never empties a directory for
+        no range or for readings it cannot read.
         """
         return (
             not other.unread
@@ -1011,9 +1012,17 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
             and other.measurable
             and all(self.typed(path) and self.dated(path) for path in other.files)
             and (
-                not other.series.is_file()
-                or not self.replacing
-                or self.covered(other.series, other.recorded)
+                not self.replacing
+                or (
+                    (
+                        not other.series.is_file()
+                        or self.covered(other.series, other.recorded)
+                    )
+                    and all(
+                        self.covered(other.directory / span.name, [span])
+                        for span in other.loose
+                    )
+                )
             )
         )
 

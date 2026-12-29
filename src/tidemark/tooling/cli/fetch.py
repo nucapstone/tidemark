@@ -983,11 +983,12 @@ def swot(
     parts move only where the pack's own `manifest.json` records the same
     fetch as well, so a fetch under another reach than the pack's, such as
     `--unsmoothed-reach-m 50000` beside a pack at the default reach, seeds
-    no pass and requests each one. No pack carries the Basic or the WindWave
-    file, so neither seeds, and a directory holding no `manifest.json`
-    seeds nothing even when empty, so the seed empties nothing before the
-    answer below. Under `--refresh`, it seeds nothing and requests every
-    pass again.
+    no pass, requesting every pass for a fresh or mismatched local directory
+    and only the missing or revised passes where its `manifest.json` already
+    records that fetch. No pack carries the Basic or the WindWave file, so
+    neither seeds, and a directory holding no `manifest.json` seeds nothing
+    even when empty, so the seed empties nothing before the answer below.
+    Under `--refresh`, it seeds nothing and requests every pass again.
 
     For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on
     a track whose swath covers a gauge from AVISO's THREDDS catalog, taking

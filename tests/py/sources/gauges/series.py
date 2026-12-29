@@ -1389,7 +1389,12 @@ def test_a_noaa_fetch_under_another_water_level_request_keeps_the_air_temperatur
     the month of air temperature its `air` directory held under the request
     its air temperatures are fetched with.
     """
-    saved_levels(answering, whole_month(2025, 4), portland, *VERIFIED_EDGES)
+    saved_levels(
+        answering,
+        whole_month(2025, 4),
+        portland,
+        ("2025-04-01 00:00", 1.0, "v")
+    )
     saved_air(answering, whole_month(2025, 4), portland, ("2025-04-01 00:00", 5.0))
     Store.manifest(portland.directory).write_text('{"station": "other"}')
     answering(CoopsLevels, coops_levels(("2025-06-01 00:00", 0.3, "v")), coops_means())
@@ -3028,7 +3033,12 @@ def test_a_noaa_station_whose_manifest_reads_as_its_request_keeps_its_months(
 
     assert portland.months() == []
 
-    saved_levels(answering, whole_month(2025, 4), portland, *VERIFIED_EDGES)
+    saved_levels(
+        answering,
+        whole_month(2025, 4),
+        portland,
+        ("2025-04-01 00:00", 1.0, "v")
+    )
 
     assert portland.ranges.held == [whole_month(2025, 3), whole_month(2025, 4)]
 
@@ -3062,7 +3072,12 @@ def test_a_seed_from_a_release_recording_another_request_takes_nothing(
     another request than the station is fetched with seeds no month and
     leaves the station's directory as it was.
     """
-    saved_levels(answering, whole_month(2025, 4), portland, *VERIFIED_EDGES)
+    saved_levels(
+        answering,
+        whole_month(2025, 4),
+        portland,
+        ("2025-04-01 00:00", 1.0, "v")
+    )
     manifest = Store.manifest(portland.directory)
     manifest.write_text(manifest.read_text().replace('"stnd"', '"mllw"'))
     staged = tmp_path / "staged" / "gauges"
@@ -3208,11 +3223,21 @@ def test_a_seed_into_a_station_recording_another_request_takes_the_releases_mont
     than it is fetched with is emptied and takes every month of a release
     recording the request it is fetched with, beside that request.
     """
-    saved_levels(answering, whole_month(2025, 4), portland, *VERIFIED_EDGES)
+    saved_levels(
+        answering,
+        whole_month(2025, 4),
+        portland,
+        ("2025-04-01 00:00", 1.0, "v")
+    )
     staged = tmp_path / "staged" / "gauges"
     staged.mkdir(parents=True)
     portland.directory.rename(staged / portland.station)
-    saved_levels(answering, whole_month(2025, 5), portland, *VERIFIED_EDGES)
+    saved_levels(
+        answering,
+        whole_month(2025, 5),
+        portland,
+        ("2025-05-01 00:00", 1.0, "v")
+    )
     manifest = Store.manifest(portland.directory)
     manifest.write_text(manifest.read_text().replace('"stnd"', '"mllw"'))
 
@@ -3238,7 +3263,12 @@ def test_a_seed_records_each_replacement_the_release_records_beside_the_stations
     """
     released = whole_month(2025, 4).revised(Evidence.VERIFIED, utc(2025, 6, 2))
     own      = whole_month(2025, 3).revised(Evidence.MEAN, utc(2025, 6, 9))
-    saved_levels(answering, whole_month(2025, 4), portland, *VERIFIED_EDGES)
+    saved_levels(
+        answering,
+        whole_month(2025, 4),
+        portland,
+        ("2025-04-01 00:00", 1.0, "v")
+    )
     Replacements.record(portland.directory, [released])
     staged = tmp_path / "staged" / "gauges"
     staged.mkdir(parents=True)
@@ -3327,12 +3357,22 @@ def test_a_seed_takes_each_air_month_a_release_holds_and_the_station_lacks(
     holds that the station's `air` directory lacks, beside its water levels,
     and none from a release recording another request for it.
     """
-    saved_levels(answering, whole_month(2025, 4), portland, *VERIFIED_EDGES)
+    saved_levels(
+        answering,
+        whole_month(2025, 4),
+        portland,
+        ("2025-04-01 00:00", 1.0, "v")
+    )
     saved_air(answering, whole_month(2025, 4), portland, ("2025-04-01 00:00", 5.0))
     staged = tmp_path / "staged" / "gauges"
     staged.mkdir(parents=True)
     portland.directory.rename(staged / portland.station)
-    saved_levels(answering, whole_month(2025, 5), portland, *VERIFIED_EDGES)
+    saved_levels(
+        answering,
+        whole_month(2025, 5),
+        portland,
+        ("2025-05-01 00:00", 1.0, "v")
+    )
     saved_air(answering, whole_month(2025, 5), portland, ("2025-05-01 00:00", 9.0))
 
     assert portland.seed(tmp_path / "staged") == 2
@@ -3425,14 +3465,24 @@ def test_a_seed_taking_a_noaa_stations_water_levels_keeps_the_air_temperatures_h
     keeps the month of air temperature its `air` directory held, where the
     release records another request for its air temperatures.
     """
-    saved_levels(answering, whole_month(2025, 4), portland, *VERIFIED_EDGES)
+    saved_levels(
+        answering,
+        whole_month(2025, 4),
+        portland,
+        ("2025-04-01 00:00", 1.0, "v")
+    )
     staged = tmp_path / "staged" / "gauges"
     staged.mkdir(parents=True)
     portland.directory.rename(staged / portland.station)
     released = Store.manifest(staged / portland.station / portland.air_name)
     released.parent.mkdir()
     released.write_text('{"station": "other"}')
-    saved_levels(answering, whole_month(2025, 5), portland, *VERIFIED_EDGES)
+    saved_levels(
+        answering,
+        whole_month(2025, 5),
+        portland,
+        ("2025-05-01 00:00", 1.0, "v")
+    )
     saved_air(answering, whole_month(2025, 5), portland, ("2025-05-01 00:00", 9.0))
     Store.manifest(portland.directory).write_text('{"station": "other"}')
 
@@ -3469,7 +3519,12 @@ def test_a_seed_from_a_noaa_release_holding_an_unreadable_series_file_keeps_its_
     kind, a series file whose footer records no range, since the station
     takes none of that release's months of the kind.
     """
-    saved_levels(answering, whole_month(2025, 4), portland, *VERIFIED_EDGES)
+    saved_levels(
+        answering,
+        whole_month(2025, 4),
+        portland,
+        ("2025-04-01 00:00", 1.0, "v")
+    )
     saved_air(answering, whole_month(2025, 4), portland, ("2025-04-01 00:00", 5.0))
     staged = tmp_path / "staged" / "gauges"
     staged.mkdir(parents=True)
@@ -3477,7 +3532,12 @@ def test_a_seed_from_a_noaa_release_holding_an_unreadable_series_file_keeps_its_
     DataFrame({"time": [utc(2025, 4, 1)]}).write_parquet(
         kept(portland.staging(staged / portland.station)).series
     )
-    saved_levels(answering, whole_month(2025, 5), portland, *VERIFIED_EDGES)
+    saved_levels(
+        answering,
+        whole_month(2025, 5),
+        portland,
+        ("2025-05-01 00:00", 1.0, "v")
+    )
     saved_air(answering, whole_month(2025, 5), portland, ("2025-05-01 00:00", 9.0))
     Store.manifest(kept(portland).directory).write_text('{"station": "other"}')
     seed(portland, tmp_path / "staged")
@@ -3517,7 +3577,12 @@ def test_a_seed_takes_each_month_a_noaa_station_lacks_and_means_it_holds_none_of
     release only where the station holds none.
     """
     for month in (4, 5):
-        saved_levels(answering, whole_month(2025, month), portland, *VERIFIED_EDGES)
+        saved_levels(
+            answering,
+            whole_month(2025, month),
+            portland,
+            (f"2025-0{month}-01 00:00", 1.0, "v")
+        )
     portland.means_file.write_bytes(b"release")
     staged = tmp_path / "staged" / "gauges"
     staged.mkdir(parents=True)
