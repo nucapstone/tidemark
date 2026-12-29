@@ -152,7 +152,7 @@ The Creative Commons Attribution 4.0 International, <https://creativecommons.org
 
 The ISC License covers the code and the icons the site's bundle carries from each package `src/tidemark/site/citations/tables/licenses.toml` lists under it. Each copy keeps the copyright notice and the permission notice in this text, which also sets the MIT terms `d3-geo` keeps for GeographicLib.
 
-Copyright 2010-2024 Mike Bostock
+Copyright 2010-2026 Mike Bostock
 
 Permission to use, copy, modify, and/or distribute this software for any purpose
 with or without fee is hereby granted, provided that the above copyright notice
@@ -188,6 +188,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 - `d3-array`: Copyright 2010-2026 Mike Bostock
+- `d3-array`: Copyright 2021 Mike Bostock
 - `d3-geo`: Copyright 2010-2026 Mike Bostock Copyright 2008-2012 Charles Karney
 - `d3-random`: Copyright 2010-2026 Mike Bostock
 - `vitepress`: Copyright (c) 2026 Lucide Icons and Contributors
@@ -196,7 +197,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 The BSD 3-Clause License covers the code the site's bundle carries from each package `src/tidemark/site/citations/tables/licenses.toml` lists under it. A copy in binary form reproduces the copyright notice, the conditions, and the disclaimer in its documentation, and no name of an author endorses a product without written permission.
 
-Copyright 2010-2021 Mike Bostock
+Copyright 2010-2026 Mike Bostock
 Copyright 2001 Robert Penner
 All rights reserved.
 
