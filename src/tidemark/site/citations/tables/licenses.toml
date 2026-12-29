@@ -214,6 +214,11 @@ embedded   = true
 packages   = ["d3-array"]
 
 [[licenses.ISC.holders]]
+copyrights = ["Copyright 2018 Vladimir Agafonkin"]
+embedded   = true
+packages   = ["d3-array"]
+
+[[licenses.ISC.holders]]
 copyrights = ["Copyright 2010-2026 Mike Bostock", "Copyright 2008-2012 Charles Karney"]
 packages   = ["d3-geo"]
 
