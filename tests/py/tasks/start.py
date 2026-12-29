@@ -431,8 +431,8 @@ def test_the_installer_and_the_script_pin_the_minimum_mise():
     Asserts that the version `docs/public/mise` installs where no
     `MISE_VERSION` is set and the one the script holds an existing `mise` to
     are both the `min_version` `.mise/config.toml` sets, while `lock:check`
-    holds the rest of the installer to what `mise generate install-script`
-    writes for that version.
+    compares the installer with the generated script after removing the
+    delays between retries.
     """
     installer = (PUBLIC / "mise").read_text(encoding="utf-8")
     script    = (PUBLIC / "start").read_text(encoding="utf-8")

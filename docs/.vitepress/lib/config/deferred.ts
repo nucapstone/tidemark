@@ -1,13 +1,30 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 
-import type { Plugin, ViteDevServer } from 'vite'
+import type { Connect, Plugin, ViteDevServer } from 'vite'
+
+/** A handler for generated assets that needs only Node's HTTP request and response. */
+export type Middleware = (request: IncomingMessage, response: ServerResponse, next: Connect.NextFunction) => void
+
+/** The parts of Vite's server needed to register a handler under the site's base. */
+export interface MiddlewareServer {
+  config: Pick<ViteDevServer['config'], 'base'>
+  middlewares: { use(handler: Middleware): void }
+}
 
 /**
  * The folder the built site serves each region a page defers from, beside the
  * build's own assets.
  */
 const FOLDER = 'assets/deferred'
+
+/** Writes a generated asset under its public path in the client bundle. */
+export async function writeAsset(dir: string, file: string, text: string): Promise<void> {
+  const target = path.join(dir, file)
+  await fs.promises.mkdir(path.dirname(target), { recursive: true })
+  await fs.promises.writeFile(target, text)
+}
 
 /**
  * The markup of each region a page leaves out of its own module, rendered once
@@ -34,7 +51,7 @@ export class Deferred {
   plugin() {
     const held = this.#held
     return {
-      configureServer: (server: ViteDevServer) => {
+      configureServer: (server: MiddlewareServer) => {
         server.middlewares.use((request, response, next) => {
           const rendered = held.get(request.url?.slice(server.config.base.length) ?? '')
           if (rendered === undefined) return next()
@@ -42,11 +59,9 @@ export class Deferred {
         })
       },
       name: 'tidemark-deferred',
-      async writeBundle(options) {
+      async writeBundle(this: { environment: { name: string } }, options: { dir?: string }) {
         if (this.environment.name !== 'client') return
-        fs.mkdirSync(path.join(options.dir!, FOLDER), { recursive: true })
-        await Promise.all([...held].map(async ([href, rendered]) =>
-          fs.promises.writeFile(path.join(options.dir!, href), await rendered())))
+        await Promise.all([...held].map(async ([href, rendered]) => writeAsset(options.dir!, href, await rendered())))
       }
     } satisfies Plugin
   }

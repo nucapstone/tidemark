@@ -1,11 +1,13 @@
 import fs from 'node:fs'
-import { IncomingMessage } from 'node:http'
+import { IncomingMessage, ServerResponse } from 'node:http'
 import { Socket } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { test as base } from 'vitest'
+import { test as base, vi } from 'vitest'
+
+import type { MiddlewareServer } from '../../../../docs/.vitepress/lib/config/deferred.ts'
 
 export interface Checkout {
   metaUrl: string
@@ -13,13 +15,30 @@ export interface Checkout {
 }
 
 /**
- * Builds a typed incoming request targeting `url` for Vite middleware checks.
+ * Runs the middleware registered by `configure` without opening a connection.
+ * Capture the arguments to `end` or the error passed to `next`, leaving Node
+ * to handle the response headers and status.
  */
-export function incomingRequest(url: string, headers?: Record<string, string>): IncomingMessage {
-  const request = new IncomingMessage(new Socket())
-  request.url = url
-  if (headers) request.headers = headers
-  return request
+export async function request(url: string, configure: (server: MiddlewareServer) => void, basePath = '/tidemark/') {
+  const use = vi.fn<MiddlewareServer['middlewares']['use']>()
+  configure({ config: { base: basePath }, middlewares: { use } })
+  const handle = use.mock.calls[0]?.[0]
+  if (!handle) throw new Error('The plugin registered no middleware.')
+  const incoming = new IncomingMessage(new Socket())
+  incoming.url = url
+  const response = new ServerResponse(incoming)
+  let passed: unknown = false
+  const body = await new Promise<unknown[]>(resolve => {
+    response.end = (...chunks: unknown[]) => {
+      resolve(chunks)
+      return response
+    }
+    handle(incoming, response, (error?: unknown) => {
+      passed = error ?? true
+      resolve([])
+    })
+  })
+  return { body, passed, response }
 }
 
 type Files = Record<string, string>

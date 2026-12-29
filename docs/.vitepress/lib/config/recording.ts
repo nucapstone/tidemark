@@ -1,7 +1,6 @@
-import fs from 'node:fs'
 import path from 'node:path'
 
-import { type Plugin, type ViteDevServer, runnerImport } from 'vite'
+import { type Plugin, runnerImport } from 'vite'
 
 import type { Talk } from '../../../classroom/presentations/deck/talk.ts'
 import { projectFacts } from '../shared/site/manifest.ts'
@@ -9,6 +8,7 @@ import { docsDir } from '../shared/site/paths.ts'
 import { RECORDING } from '../shared/talk/recording/recorded.ts'
 import { captions, chapters, problems, track } from '../shared/talk/recording/recording.ts'
 import { TALK_SHEET, TRACKS } from '../shared/talk/recording/tracks.ts'
+import { type MiddlewareServer, writeAsset } from './deferred.ts'
 import { compileTalkSheet } from './talk-sheet.ts'
 
 /** The chunk a client build writes for the talk's player. */
@@ -68,7 +68,7 @@ async function slidesOf(metaUrl: string): Promise<{ beats: number[]; names: stri
  * Args:
  *   metaUrl: Where the configuration sits.
  */
-export function recorded(metaUrl: string): Plugin {
+export function recorded(metaUrl: string) {
   const types: Readonly<Record<string, string>> = {
     [TALK_SHEET]: 'text/css; charset=utf-8',
     [TRACKS.captions]: 'text/vtt; charset=utf-8',
@@ -89,7 +89,7 @@ export function recorded(metaUrl: string): Plugin {
   const written = (): Promise<Record<string, string>> => (writing ??= made())
   return {
     config: () => ({ build: { modulePreload: { resolveDependencies: preloaded } } }),
-    configureServer(server: ViteDevServer) {
+    configureServer(server: MiddlewareServer) {
       server.middlewares.use((request, response, next) => {
         const file = request.url?.slice(server.config.base.length) ?? ''
         const type = types[file]
@@ -98,15 +98,9 @@ export function recorded(metaUrl: string): Plugin {
       })
     },
     name: 'tidemark-recording',
-    async writeBundle(options) {
+    async writeBundle(this: { environment: { name: string } }, options: { dir?: string }) {
       if (this.environment.name !== 'client') return
-      await Promise.all(
-        Object.entries(await written()).map(async ([file, text]) => {
-          const target = path.join(options.dir!, file)
-          await fs.promises.mkdir(path.dirname(target), { recursive: true })
-          await fs.promises.writeFile(target, text)
-        })
-      )
+      await Promise.all(Object.entries(await written()).map(([file, text]) => writeAsset(options.dir!, file, text)))
     }
-  }
+  } satisfies Plugin
 }

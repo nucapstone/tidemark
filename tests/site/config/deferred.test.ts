@@ -1,11 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import type { Connect } from 'vite'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { Deferred } from '../../../docs/.vitepress/lib/config/deferred.ts'
-import { incomingRequest, test } from '../common/harness/checkout.ts'
+import { request, test } from '../common/harness/checkout.ts'
 
 const MARKUP = '<p><code>docs/kit/chrome/card.tsx</code> holds <strong>Card</strong>.</p>'
 
@@ -25,28 +24,8 @@ function holding(): { deferred: Deferred; href: string } {
  * request on alone, and `false` where it passed nothing on.
  */
 async function requested(deferred: Deferred, url: string): Promise<[unknown[], unknown]> {
-  let handle: Connect.NextHandleFunction | undefined
-  let passed: unknown = false
-  const server = {
-    config: { base: '/tidemark/' },
-    middlewares: {
-      use: (used: typeof handle) => {
-        handle = used
-      }
-    }
-  }
-  deferred.plugin().configureServer(server as never)
-  const ended = new Promise<unknown[]>(settle => {
-    const response: { end: (...body: unknown[]) => void; setHeader: () => unknown } = {
-      end: (...body) => settle(body),
-      setHeader: vi.fn<() => unknown>(() => response)
-    }
-    handle!(incomingRequest(url), response as never, (error?: unknown) => {
-      passed = error ?? true
-      settle([])
-    })
-  })
-  return [await ended, passed]
+  const { body, passed } = await request(url, deferred.plugin().configureServer)
+  return [body, passed]
 }
 
 describe('the regions a page defers', () => {
@@ -74,21 +53,11 @@ describe('the regions a page defers', () => {
     const { root } = checkout()
     const { deferred, href } = holding()
     const [client, server] = [path.join(root, 'client'), path.join(root, 'server')]
-    await Promise.all(
-      (
-        [
-          [client, 'client'],
-          [server, 'ssr']
-        ] as const
-      ).map(([dir, name]) =>
-        (
-          deferred.plugin().writeBundle as (
-            this: { environment: { name: string } },
-            options: { dir: string }
-          ) => Promise<void>
-        ).call({ environment: { name } }, { dir })
-      )
-    )
+    const { writeBundle } = deferred.plugin()
+    await Promise.all([
+      writeBundle.call({ environment: { name: 'client' } }, { dir: client }),
+      writeBundle.call({ environment: { name: 'ssr' } }, { dir: server })
+    ])
     expect([fs.readFileSync(path.join(client, href), 'utf8'), fs.existsSync(server)]).toStrictEqual([MARKUP, false])
   })
 })

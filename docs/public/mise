@@ -171,7 +171,7 @@ __mise_bootstrap() {
           echo "https://mise.jdx.dev/v$1"
         }
 
-        # Runs "$@" to fetch URL $1, retrying with backoff when $1 is on GitHub.
+        # Runs "$@" to fetch URL $1, retrying when $1 is on GitHub.
         # GitHub's release CDN sometimes answers a download with the nonstandard status
         # 618 ("jwt:expired"). curl -f and wget fail on it, and a new request gets a
         # fresh redirect that normally succeeds. Other hosts get one attempt, so a
@@ -184,15 +184,12 @@ __mise_bootstrap() {
           *) retry_attempts=1 ;;
           esac
           retry_attempt=1
-          retry_delay=1
           until "$@"; do
             if [ "$retry_attempt" -ge "$retry_attempts" ]; then
               return 1
             fi
-            info "mise: could not download $retry_url, retrying in ${retry_delay}s"
-            sleep "$retry_delay"
+            info "mise: could not download $retry_url, retrying"
             retry_attempt=$((retry_attempt + 1))
-            retry_delay=$((retry_delay * 2))
           done
         }
 

@@ -1,55 +1,30 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import type { BuildOptions, Connect, ResolveModulePreloadDependenciesFn } from 'vite'
-import { describe, expect, it, vi } from 'vitest'
+import type { ResolveModulePreloadDependenciesFn } from 'vite'
+import { describe, expect, it } from 'vitest'
 
 import { recorded, talkDefines } from '../../../docs/.vitepress/lib/config/recording.ts'
 import { projectFacts } from '../../../docs/.vitepress/lib/shared/site/manifest.ts'
 import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recording/recorded.ts'
 import { TALK_SHEET, TRACKS } from '../../../docs/.vitepress/lib/shared/talk/recording/tracks.ts'
 import { NAMES } from '../../../docs/.vitepress/theme/components/talk/stops.ts'
-import { incomingRequest, test } from '../common/harness/checkout.ts'
-
-type Written = (this: { environment: { name: string } }, options: { dir: string }) => Promise<void>
+import { request, test } from '../common/harness/checkout.ts'
 
 /**
  * What the server Vite runs while a page is edited answers `url` with under
  * the base `/tidemark/`, as the headers it set and the text it ended the
  * response on, empty where it passed the request on.
  */
-function requested(url: string): Promise<{ body: unknown[]; header: unknown[] }> {
-  let handle: Connect.NextHandleFunction | undefined
-  const server = {
-    config: { base: '/tidemark/' },
-    middlewares: {
-      use: (used: typeof handle) => {
-        handle = used
-      }
-    }
-  }
-  ;(recorded(import.meta.url).configureServer as (server: never) => void)(server as never)
-  return new Promise(settle => {
-    const header: unknown[] = []
-    const response: { end: (...body: unknown[]) => void; setHeader: (...set: unknown[]) => unknown } = {
-      end: (...body) => {
-        settle({ body, header })
-      },
-      setHeader: vi.fn<(...set: unknown[]) => unknown>((...set) => {
-        header.push(...set)
-        return response
-      })
-    }
-    handle!(incomingRequest(url), response as never, () => {
-      settle({ body: [], header })
-    })
-  })
+async function requested(url: string) {
+  const { body, response } = await request(url, recorded(import.meta.url).configureServer)
+  return { body, headers: { ...response.getHeaders() } }
 }
 
 describe("the recording's tracks", () => {
   it("serves the chapters titled by the talk's slides as WebVTT from the site's own origin", async () => {
-    const { body, header } = await requested(`/tidemark/${TRACKS.chapters}`)
-    expect(header).toStrictEqual(['Content-Type', 'text/vtt; charset=utf-8'])
+    const { body, headers } = await requested(`/tidemark/${TRACKS.chapters}`)
+    expect(headers).toStrictEqual({ 'content-type': 'text/vtt; charset=utf-8' })
     expect(String(body[0]).startsWith('WEBVTT\n\n1\n00:00:00.000 --> ')).toBe(true)
     expect(String(body[0])).toContain('\nOpening\n')
     expect(String(body[0]).match(/-->/gu)).toHaveLength(RECORDING.slides.length)
@@ -66,9 +41,9 @@ describe("the recording's tracks", () => {
   })
 
   it('serves the compiled 2.0 talk sheet on its own with no undefined palette tokens', async () => {
-    const { body, header } = await requested(`/tidemark/${TALK_SHEET}`)
+    const { body, headers } = await requested(`/tidemark/${TALK_SHEET}`)
     const css = String(body[0])
-    expect(header).toStrictEqual(['Content-Type', 'text/css; charset=utf-8'])
+    expect(headers).toStrictEqual({ 'content-type': 'text/css; charset=utf-8' })
     expect(css).toContain('.tk-frame')
     expect(css).toContain('.tk-is-toronto')
     expect(css).toContain('var(--tm-deep)')
@@ -89,7 +64,7 @@ describe("the recording's tracks", () => {
   })
 
   it('passes on every request for anything but a track', async () => {
-    expect(await requested('/tidemark/background/talk')).toStrictEqual({ body: [], header: [] })
+    expect(await requested('/tidemark/background/talk')).toStrictEqual({ body: [], headers: {} })
   })
 })
 
@@ -97,16 +72,11 @@ describe('the built recording tracks', () => {
   test("writes each track into the client's build alone", async ({ checkout }) => {
     const { root } = checkout()
     const [client, server] = [path.join(root, 'client'), path.join(root, 'server')]
-    await Promise.all(
-      (
-        [
-          [client, 'client'],
-          [server, 'ssr']
-        ] as const
-      ).map(([dir, name]) =>
-        (recorded(import.meta.url).writeBundle as Written).call({ environment: { name } }, { dir })
-      )
-    )
+    const { writeBundle } = recorded(import.meta.url)
+    await Promise.all([
+      writeBundle.call({ environment: { name: 'client' } }, { dir: client }),
+      writeBundle.call({ environment: { name: 'ssr' } }, { dir: server })
+    ])
     expect(
       Object.values(TRACKS).map(file => fs.readFileSync(path.join(client, file), 'utf8').startsWith('WEBVTT'))
     ).toStrictEqual([true, true])
@@ -116,17 +86,15 @@ describe('the built recording tracks', () => {
 
 describe('the facts the talk is built with', () => {
   it("defines the manifest's host and its repository as an owner and a name, no leading slash", () => {
-    const defined = Object.fromEntries(
-      Object.entries(talkDefines(import.meta.url)).map(([name, value]) => [name, JSON.parse(value) as string])
-    )
-    expect(defined['import.meta.env.TIDEMARK_HOST']).toBe(projectFacts(import.meta.url).host)
-    expect(defined['import.meta.env.TIDEMARK_REPOSITORY']).toMatch(/^[^/]+\/[^/]+$/u)
+    const defined = talkDefines(import.meta.url)
+    expect(defined['import.meta.env.TIDEMARK_HOST']).toBe(JSON.stringify(projectFacts(import.meta.url).host))
+    expect(defined['import.meta.env.TIDEMARK_REPOSITORY']).toMatch(/^"[^/"]+\/[^/"]+"$/u)
   })
 })
 
 describe('what the talk’s player preloads', () => {
-  const { build } = (recorded(import.meta.url).config as () => { build: BuildOptions })()
-  const { resolveDependencies } = build.modulePreload as { resolveDependencies: ResolveModulePreloadDependenciesFn }
+  const { build } = recorded(import.meta.url).config()
+  const resolveDependencies: ResolveModulePreloadDependenciesFn = build.modulePreload.resolveDependencies
 
   it.each([
     ['assets/chunks/talk.BNbIBnPf.js', ['assets/talk.css']],

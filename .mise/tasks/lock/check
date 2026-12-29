@@ -1,6 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "lockfile"
 #MISE description = "Verify every lockfile matches its manifest, `pyproject.toml` and `.mise/config.toml` hold releases back for the same number of days, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, `mise audit` leaves no pinned tool unchecked, and `docs/public/mise` is the installer for the pinned mise"
+#USAGE flag "--write-installer" help="Refresh docs/public/mise with the pinned installer during the check"
 
 window=$(
   python -c '
@@ -173,9 +174,25 @@ while read -r advisory tool version; do
 done <<< "$entries"
 bun audit --cwd docs "$@"
 minimum=$(mise config get --file .mise/config.toml min_version)
-installer=$(mise generate install-script --version "$minimum")
+installer=$(
+  mise generate install-script --version "$minimum" | sed '
+    s/retrying with backoff when/retrying when/
+    /^[[:space:]]*retry_delay=1$/d
+    s/retrying in ${retry_delay}s"/retrying"/
+    /^[[:space:]]*sleep "\$retry_delay"$/d
+    /^[[:space:]]*retry_delay=\$((retry_delay \* 2))$/d
+  '
+)
+if [[ -z "$installer" || "$installer" =~ (^|[[:space:]])sleep[[:space:]] || "$installer" == *retry_delay* ]]; then
+  echo "Check the generated mise installer and its retry behavior before updating docs/public/mise" >&2
+  exit 1
+fi
+if [[ "${usage_write_installer:-}" == true ]]; then
+  printf '%s\n' "$installer" > docs/public/mise
+  chmod +x docs/public/mise
+fi
 diff docs/public/mise <(printf '%s\n' "$installer") >&2 || {
-  echo "docs/public/mise is not the installer for mise $minimum, so rewrite it with: mise generate install-script --version $minimum --write docs/public/mise" >&2
+  echo "To refresh docs/public/mise for mise $minimum, run mise run lock:check -- --write-installer" >&2
   exit 1
 }
 mise lock --check > /dev/null
