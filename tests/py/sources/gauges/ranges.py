@@ -28,7 +28,8 @@ from struct          import pack, unpack
 from typing          import Literal
 
 from tidemark.sources.gauges.frames  import Instant
-from tidemark.sources.gauges.ranges  import AirRanges, ErddapRanges, Extent, Range, Ranges, UsgsRanges, written
+from tidemark.sources.gauges.ranges  import AirRanges, CoopsRanges, ErddapRanges, Extent, Range, Ranges, UsgsRanges
+from tidemark.sources.gauges.ranges  import written
 from tidemark.sources.gauges.schemas import ErddapRecord
 from tidemark.sources.gauges.series  import ErddapRequest
 from tidemark.sources.storage.store  import Evidence, Replacement
@@ -147,8 +148,18 @@ def kept(covered: Range, ranges: UsgsRanges, readings: Mapping[datetime, datetim
     instant `readings` names, each beside the instant USGS last modified it.
     """
     DataFrame(
-        {"last_modified": [*readings.values()], "time": [*readings]},
-        schema = {"last_modified": Instant, "time": Instant}
+        {
+            "gage_feet"     : [0.0] * len(readings),
+            "last_modified" : [*readings.values()],
+            "navd88_meters" : [0.0] * len(readings),
+            "time"          : [*readings]
+        },
+        schema = {
+            "gage_feet"     : Float64,
+            "last_modified" : Instant,
+            "navd88_meters" : Float64,
+            "time"          : Instant
+        }
     ).write_parquet(ranges.unfinished(covered))
     ranges.keep(covered)
 
@@ -1316,8 +1327,15 @@ def test_a_gauge_takes_a_range_only_where_each_column_reads_as_the_series_declar
     type at another width or in another unit.
     """
     mine, theirs = (gauge(directory=tmp_path / side) for side in ("mine", "theirs"))
+    base         = (
+        levels([0]).with_columns(
+            gage_feet     = lit(1.0, Float64),
+            last_modified = lit(utc(2025, 6, 2), Instant)
+        )
+        if gauge is UsgsRanges else levels([0])
+    )
     held_as(mine, {JUNE_2_ON: levels([1440])})
-    held_as(theirs, {JUNE_1: levels([0]).with_columns(column)})
+    held_as(theirs, {JUNE_1: base.with_columns(column)})
 
     if joined:
         theirs.consolidate()
@@ -1328,6 +1346,143 @@ def test_a_gauge_takes_a_range_only_where_each_column_reads_as_the_series_declar
     assert (theirs.extent.rows, mine.scanned().collect().height) == (
         1 - taken,
         1 + taken
+    )
+
+
+@mark.parametrize(
+    "joined",
+    [param(False, id="to files"), param(True, id="in a series file")]
+)
+@mark.parametrize(
+    "gauge, readings",
+    [
+        param(
+            UsgsRanges,
+            DataFrame(
+                {"last_modified": [utc(2025, 6, 2)], "time": [utc(2025, 6, 1)]},
+                schema = {"last_modified": Instant, "time": Instant}
+            ),
+            id = "USGS missing both elevations"
+        ),
+        param(
+            UsgsRanges,
+            DataFrame(
+                {
+                    "last_modified" : [utc(2025, 6, 2)],
+                    "navd88_meters" : [0.5],
+                    "time"          : [utc(2025, 6, 1)]
+                },
+                schema = {
+                    "last_modified" : Instant,
+                    "navd88_meters" : Float64,
+                    "time"          : Instant
+                }
+            ),
+            id = "USGS missing gage height"
+        ),
+        param(
+            UsgsRanges,
+            DataFrame(
+                {
+                    "gage_feet"     : [1.5],
+                    "last_modified" : [utc(2025, 6, 2)],
+                    "time"          : [utc(2025, 6, 1)]
+                },
+                schema = {
+                    "gage_feet"     : Float64,
+                    "last_modified" : Instant,
+                    "time"          : Instant
+                }
+            ),
+            id = "USGS missing NAVD 88 elevation"
+        ),
+        param(
+            UsgsRanges,
+            DataFrame(
+                {
+                    "gage_feet"     : [1.5],
+                    "navd88_meters" : [0.5],
+                    "time"          : [utc(2025, 6, 1)]
+                },
+                schema = {
+                    "gage_feet"     : Float64,
+                    "navd88_meters" : Float64,
+                    "time"          : Instant
+                }
+            ),
+            id = "USGS missing modification time"
+        ),
+        param(
+            CoopsRanges,
+            DataFrame(
+                {"time": [utc(2025, 6, 1)], "verified": [True]},
+                schema = {"time": Instant, "verified": Boolean}
+            ),
+            id = "NOAA missing station datum elevation"
+        ),
+        param(
+            AirRanges,
+            DataFrame({"time": [utc(2025, 6, 1)]}, schema={"time": Instant}),
+            id = "air missing air temperature"
+        ),
+        param(
+            ErddapRanges,
+            DataFrame({"time": [utc(2025, 6, 1)]}, schema={"time": Instant}),
+            id = "ERDDAP missing elevation"
+        ),
+        param(
+            Ranges,
+            DataFrame({"time": [utc(2025, 6, 1)]}, schema={"time": Instant}),
+            id = "base ranges missing any elevation"
+        )
+    ]
+)
+def test_a_gauge_takes_no_range_missing_an_expected_measurement_column(
+    gauge    : type[Ranges],
+    joined   : bool,
+    readings : DataFrame,
+    tmp_path : Path
+):
+    """
+    Asserts that a gauge takes no range from a directory whose range file
+    or series file omits an expected measurement column, such as a USGS
+    seed carrying timestamps, modification dates, and range spans without
+    elevations, leaving both directories as they stood.
+    """
+    mine, theirs = (gauge(directory=tmp_path / side) for side in ("mine", "theirs"))
+    own          = DataFrame(
+        {
+            "air_celsius"   : [12.0],
+            "gage_feet"     : [2.0],
+            "last_modified" : [utc(2025, 6, 3)],
+            "navd88_meters" : [0.75],
+            "stnd_meters"   : [1.25],
+            "time"          : [utc(2025, 6, 2)],
+            "verified"      : [True]
+        },
+        schema = {
+            "air_celsius"   : Float64,
+            "gage_feet"     : Float64,
+            "last_modified" : Instant,
+            "navd88_meters" : Float64,
+            "stnd_meters"   : Float64,
+            "time"          : Instant,
+            "verified"      : Boolean
+        }
+    )
+    held_as(mine, {JUNE_2_ON: own})
+    held_as(theirs, {JUNE_1: readings})
+
+    if joined:
+        theirs.consolidate()
+
+    released = Ranges(directory=theirs.directory)
+
+    assert (mine.takes(released), mine.take(released)) == (False, 0)
+    assert (theirs.held, mine.held, mine.scanned().collect().height) == (
+        [JUNE_1],
+        [JUNE_2_ON],
+        1
     )
 
 
@@ -1367,7 +1522,15 @@ def test_a_usgs_gauge_takes_no_range_modified_at_an_instant_no_datetime_holds(
     )
     mine.directory.mkdir()
     kept(JUNE_2_ON, mine, noons({2: 3}))
-    held_as(theirs, {JUNE_1: levels([0]).with_columns(last_modified=instant)})
+    held_as(
+        ranges   = theirs,
+        readings = {
+            JUNE_1: levels([0]).with_columns(
+                gage_feet     = lit(1.0, Float64),
+                last_modified = instant
+            )
+        }
+    )
 
     if joined:
         theirs.consolidate()
@@ -1962,6 +2125,69 @@ minutes before or after midnight UTC on the first of June.
 
 @mark.parametrize(
     "holding",
+    [param(False, id="rename path"), param(True, id="extraction path")]
+)
+@mark.parametrize(
+    "recorded, instants",
+    [
+        param([JUNE], [utc(2025, 5, 31, 23, 54), utc(2025, 6, 1)], id="before range"),
+        param([JUNE], [utc(2025, 6, 1), utc(2025, 7, 1)], id="at range end"),
+        param(
+            [APRIL, JUNE],
+            [utc(2025, 4, 1), utc(2025, 5, 15), utc(2025, 6, 1)],
+            id = "in a gap between recorded ranges"
+        ),
+        param([JUNE], [utc(2025, 6, 1), None], id="null time")
+    ]
+)
+def test_taking_a_series_file_with_an_out_of_range_reading_is_refused_on_either_path(
+    holding  : bool,
+    instants : list[datetime | None],
+    recorded : list[Range],
+    tmp_path : Path
+):
+    """
+    Asserts that a chronological NOAA series file holding a reading outside
+    its recorded ranges, or with a null timestamp, is refused identically
+    whether taking into an empty directory that would otherwise rename it or
+    into a directory holding a range that would otherwise extract from it,
+    leaving both directories untouched.
+    """
+    mine, theirs = (
+        CoopsRanges(directory=tmp_path / side) for side in ("mine", "theirs")
+    )
+    own = DataFrame(
+        {
+            "stnd_meters" : [1.0],
+            "time"        : [utc(2025, 3, 1)],
+            "verified"    : [True]
+        },
+        schema = {"stnd_meters": Float64, "time": Instant, "verified": Boolean}
+    )
+    held_as(mine, {whole_month(2025, 3): own} if holding else {})
+    theirs.directory.mkdir()
+    written(
+        theirs.series,
+        DataFrame(
+            {
+                "stnd_meters" : [1.0] * len(instants),
+                "time"        : instants,
+                "verified"    : [True] * len(instants)
+            },
+            schema = {"stnd_meters": Float64, "time": Instant, "verified": Boolean}
+        ),
+        ranges = {covered.span: {} for covered in recorded}
+    )
+
+    assert (mine.takes(theirs), mine.take(theirs)) == (False, 0)
+    assert (mine.held, theirs.series.is_file()) == (
+        [whole_month(2025, 3)] if holding else [],
+        True
+    )
+
+
+@mark.parametrize(
+    "holding",
     [param(False, id="none held"), param(True, id="some held")]
 )
 @mark.parametrize(
@@ -2186,8 +2412,12 @@ def test_taking_a_whole_month_drops_the_part_of_it_held(joined: bool, tmp_path: 
     later one the part held.
     """
     mine, theirs = (AirRanges(directory=tmp_path / side) for side in ("mine", "theirs"))
-    held_as(mine, {minutes(0, 12960): levels([0, 12000])})
-    held_as(theirs, {JUNE: levels([0, 10000])})
+    partial, whole = (
+        levels(span).rename({"navd88_meters": "air_celsius"})
+        for span in ([0, 12000], [0, 10000])
+    )
+    held_as(mine, {minutes(0, 12960): partial})
+    held_as(theirs, {JUNE: whole})
 
     if joined:
         mine.consolidate()
@@ -2198,10 +2428,7 @@ def test_taking_a_whole_month_drops_the_part_of_it_held(joined: bool, tmp_path: 
         [JUNE.start],
         Extent(first=utc(2025, 6, 1), last=utc(2025, 6, 7, 22, 40), rows=2)
     )
-    assert_frame_equal(
-        ordered(mine).select("navd88_meters", "time"),
-        bits(levels([0, 10000]))
-    )
+    assert_frame_equal(ordered(mine).select("air_celsius", "time"), bits(whole))
 
 
 def test_taking_ranges_moves_each_one_no_held_range_covers_and_drops_what_it_covers(

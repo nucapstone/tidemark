@@ -27,8 +27,8 @@ from tidemark.site.identity.terminal    import Item, Notice, Status
 from tidemark.sources.gauges.exceptions import Unreferenced
 from tidemark.sources.gauges.frames     import AirFrame, AirSchema, Instant, KEY, MeansSchema, SeriesFrame, SeriesSchema
 from tidemark.sources.gauges.frames     import TableSchema
-from tidemark.sources.gauges.ranges     import AirRanges, ErddapRanges, Extent, Range, Ranges, Tally, UsgsRanges
-from tidemark.sources.gauges.ranges     import written
+from tidemark.sources.gauges.ranges     import AirRanges, CoopsRanges, ErddapRanges, Extent, Range, Ranges, Tally
+from tidemark.sources.gauges.ranges     import UsgsRanges, written
 from tidemark.sources.gauges.schemas    import CoopsInventory, CoopsLevels, CoopsStretch, ErddapRecord, ErddapVariables
 from tidemark.sources.gauges.schemas    import FOOT, UsgsLocation, UsgsPage, UsgsTimeSeries
 from tidemark.sources.services.schemas  import Fetched
@@ -1521,6 +1521,14 @@ class CoopsSeries(RequestedSeries):
                 }
             )
         }
+
+    @cached_property
+    def ranges(self) -> CoopsRanges:
+        """
+        Reads the station's directory as the monthly ranges of its water
+        levels.
+        """
+        return CoopsRanges(directory=self.directory)
 
     @property
     def recorded(self) -> DataFrame:

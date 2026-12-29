@@ -8,10 +8,11 @@ ERDDAP, every gauge at once.
 Each fetch writes every answer it keeps into the gauge's series.parquet, the    
 readings of every range of its series in one file in time order, whose footer   
 records each range. Even a fetch that adds no readings moves any ranges held in 
-files of their own into series.parquet and joins short ranges due to be joined, 
-as set out below. For a NOAA station or a USGS gauge, the fetch first removes   
-the stored water levels if manifest.json is missing, does not read as JSON, or  
-records a different request, as when USGS changes a gage datum.                 
+files of their own into series.parquet, and outside --refresh joins short ranges
+due to be joined under a matching recorded request, as set out below. For a NOAA
+station or a USGS gauge, the fetch first removes the stored water levels if     
+manifest.json is missing, does not read as JSON, or records a different request,
+as when USGS changes a gage datum.                                              
 
 For an ERDDAP gauge with readings and a recorded request, the fetch compares the
 ERDDAP's tally of each month, and then of each day from the first month that    
