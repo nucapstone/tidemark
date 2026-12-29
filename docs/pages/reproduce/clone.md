@@ -30,19 +30,19 @@ Each version in the table below is written from `[tools]` in `.mise/config.toml`
 | **Pin** | **Value** | **Note** |
 |---|---|---|
 | `agent-browser` | `0.45.1` | The browser driver for the site's accessibility and layout checks |
-| `aqua:jdx/hk` | `1.58.1` | The Git hook runner on Linux and Apple silicon Macs |
 | `aqua:jqlang/jq` | `1.8.2` | The JSON reader `lock:check` and its tests start |
 | `aqua:lycheeverse/lychee` | `0.24.2` | The link checker `site:linkcheck` runs over the built site |
 | `aqua:oras-project/oras` | `1.5.0` | The OCI registry client that pushes pre-assembled data snapshots to GHCR |
 | `aqua:suzuki-shunsuke/pinact` | `5.0.2` | The Action pinner `lock:lift` moves each pinned commit and its version comment |
-| `bun` | `1.4.4` | The site's package manager and script runner, whose installs run no package's install script |
-| `gh` | `2.107.0` | The GitHub CLI the `gha` tasks and `lock:lift` call, from a laptop and in the jobs running `gha:cut` and `gha:prune` |
-| `node` | `26.13.1` | The runtime VitePress, Vitest, and the site's other tools start on, pinned because each launcher under `node_modules/.bin` names `node` and Vitest needs 22.12 or newer |
+| `bun` | `1.5.0` | The site's package manager and script runner, whose installs run no package's install script |
+| `gh` | `2.108.0` | The GitHub CLI the `gha` tasks and `lock:lift` call, from a laptop and in the jobs running `gha:cut` and `gha:prune` |
+| `hk` | `2.19.0` | The Git hook runner on Linux and Apple silicon Macs |
+| `node` | `26.15.1` | The runtime VitePress, Vitest, and the site's other tools start on, pinned because each launcher under `node_modules/.bin` names `node` and Vitest needs 22.12 or newer |
 | `python` | `3.15.3` | The one interpreter, which uv uses because `[tool.uv]` in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never` |
 | `ripgrep` | `16.0.0` | The search tool that finds task scripts with dependencies and Vue components in the site |
 | `taplo` | `0.10.0` | The TOML validator `repo:style` runs |
-| `uv` | `0.13.13` | Environment, lockfile, and script runner, which `required-version` in `[tool.uv]` holds every machine to |
-| `zizmor` | `1.32.0` | The workflow auditor `gha:lint` runs over `.github/` |
+| `uv` | `0.14.0` | Environment, lockfile, and script runner, which `required-version` in `[tool.uv]` holds every machine to |
+| `zizmor` | `1.33.1` | The workflow auditor `gha:lint` runs over `.github/` |
 
 <!-- /tidemark-pins -->
 

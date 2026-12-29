@@ -289,7 +289,8 @@ def test_site_build_tracks_pages_inputs_and_commit(
     install = site / "install"
     install.write_text("#!/bin/sh\nexit 0\n")
     install.chmod(0o755)
-    assert run_task(checkout, "site:build").returncode == 0
+    built = run_task(checkout, "site:build")
+    assert built.returncode == 0, built.stderr
     assert run_task(checkout, "site:build").returncode == 0
     assert calls(checkout) == ["built"]
     (checkout / "docs/.vitepress/dist/nested/page.html").unlink()

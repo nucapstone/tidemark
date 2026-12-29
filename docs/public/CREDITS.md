@@ -27,7 +27,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - `mark.js`: Copyright (c) 2014–2018 Julian Kühnel
 - `minisearch`: Copyright 2022 Luca Ongaro
 - `tabbable`: Copyright (c) 2015 David Clark
-- `tailwind-variants`: Copyright (c) 2020 Tailwid Variants
+- `tailwind-variants`: Copyright (c) 2020 Tailwind Variants
 - `tailwindcss`: Copyright (c) Tailwind Labs, Inc.
 - `vitepress`: Copyright (c) 2019-present, Yuxi (Evan) You
 - `vitepress`: Copyright (c) 2013-present Cole Bemis
@@ -138,7 +138,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
 - `katex`: Copyright (c) 2009-2010, Design Science, Inc. (<www.mathjax.org>) Copyright (c) 2014-2018 Khan Academy (<www.khanacademy.org>), with Reserved Font Names KaTeX_AMS, KaTeX_Caligraphic, KaTeX_Fraktur, KaTeX_Main, KaTeX_Math, KaTeX_SansSerif, KaTeX_Script, KaTeX_Size1, KaTeX_Size2, KaTeX_Size3, KaTeX_Size4, KaTeX_Typewriter.
-- `@fontsource/kalam`: Copyright (c) 2014 Indian Type Foundry (info@indiantypefoundry.com)
+- `@fontsource/kalam`: Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com).
 
 ## Open Database License 1.0
 
@@ -187,10 +187,9 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-- `d3-array`: Copyright 2010-2023 Mike Bostock
-- `d3-geo`: Copyright 2010-2024 Mike Bostock Copyright 2008-2012 Charles Karney
-- `d3-random`: Copyright 2010-2021 Mike Bostock
-- `internmap`: Copyright 2021 Mike Bostock
+- `d3-array`: Copyright 2010-2026 Mike Bostock
+- `d3-geo`: Copyright 2010-2026 Mike Bostock Copyright 2008-2012 Charles Karney
+- `d3-random`: Copyright 2010-2026 Mike Bostock
 - `vitepress`: Copyright (c) 2026 Lucide Icons and Contributors
 
 ## BSD 3-Clause License
@@ -226,7 +225,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-- `d3-ease`: Copyright 2010-2021 Mike Bostock Copyright 2001 Robert Penner
+- `d3-ease`: Copyright 2010-2026 Mike Bostock Copyright 2001 Robert Penner
 
 ## Creative Commons Zero 1.0 Universal
 

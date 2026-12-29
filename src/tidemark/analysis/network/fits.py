@@ -899,13 +899,6 @@ def chunked[T](items: list[T], parts: int) -> list[list[T]]:
     return chunks
 
 
-def resample(*, count: int, rng: Generator) -> ndarray:
-    """
-    Draws `count` passes with replacement, as how many times each is drawn.
-    """
-    return bincount(rng.integers(count, size=count), minlength=count)
-
-
 def fit_draws(
     batches  : list[tuple[ndarray, ndarray | None]],
     prepared : Prepared
@@ -922,6 +915,65 @@ def fit_draws(
             for counts, prior_shift in batches
         ]
     )
+
+
+def held_draws(task: tuple[Held, list[tuple[ndarray, ndarray | None]]]) -> ndarray:
+    """
+    Reads one held-out gauge's elevation across each draw in `task`.
+    """
+    held, batches = task
+    prepared      = held.prepared
+    out           = empty(len(batches))
+
+    for index, (counts, prior_shift) in enumerate(batches):
+        if not (held.inv_var * counts[held.passes]).any():
+            out[index] = nan
+            continue
+
+        theta = solved(prepared, counts, prior_shift=prior_shift).checked(draw=True)
+        out[index] = held_elevation(held, theta, counts)
+
+    return out
+
+
+def held_elevation(
+    held   : Held,
+    theta  : ndarray,
+    counts : ndarray | None = None
+) -> float:
+    """
+    Reads one held-out gauge's elevation from `theta` over the passes
+    `counts` draws, empty where no drawn pass is left.
+    """
+    weight = (
+        held.inv_var
+        if counts is None
+        else held.inv_var * counts[held.passes]
+    )
+
+    if not weight.any():
+        return nan
+
+    prepared = held.prepared
+    size     = prepared.size
+    count    = prepared.count
+    degree   = held.pass_basis.shape[1]
+    terms    = sum(
+        theta[size + d * count + held.passes] * held.pass_basis[:, d]
+        for d in range(degree)
+    )
+
+    if held.globals.shape[1] > 0:
+        terms = terms + held.globals @ theta[size + degree * count :]
+
+    return float(weighted_median(held.response - terms, weight))
+
+
+def resample(*, count: int, rng: Generator) -> ndarray:
+    """
+    Draws `count` passes with replacement, as how many times each is drawn.
+    """
+    return bincount(rng.integers(count, size=count), minlength=count)
 
 
 def solved(
@@ -1180,55 +1232,3 @@ def solved(
         max_delta  = max_delta,
         parameters = out
     )
-
-
-def held_draws(task: tuple[Held, list[tuple[ndarray, ndarray | None]]]) -> ndarray:
-    """
-    Reads one held-out gauge's elevation across each draw in `task`.
-    """
-    held, batches = task
-    prepared      = held.prepared
-    out           = empty(len(batches))
-
-    for index, (counts, prior_shift) in enumerate(batches):
-        if not (held.inv_var * counts[held.passes]).any():
-            out[index] = nan
-            continue
-
-        theta = solved(prepared, counts, prior_shift=prior_shift).checked(draw=True)
-        out[index] = held_elevation(held, theta, counts)
-
-    return out
-
-
-def held_elevation(
-    held   : Held,
-    theta  : ndarray,
-    counts : ndarray | None = None
-) -> float:
-    """
-    Reads one held-out gauge's elevation from `theta` over the passes
-    `counts` draws, empty where no drawn pass is left.
-    """
-    weight = (
-        held.inv_var
-        if counts is None
-        else held.inv_var * counts[held.passes]
-    )
-
-    if not weight.any():
-        return nan
-
-    prepared = held.prepared
-    size     = prepared.size
-    count    = prepared.count
-    degree   = held.pass_basis.shape[1]
-    terms    = sum(
-        theta[size + d * count + held.passes] * held.pass_basis[:, d]
-        for d in range(degree)
-    )
-
-    if held.globals.shape[1] > 0:
-        terms = terms + held.globals @ theta[size + degree * count :]
-
-    return float(weighted_median(held.response - terms, weight))

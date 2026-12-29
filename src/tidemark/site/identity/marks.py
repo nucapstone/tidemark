@@ -410,6 +410,47 @@ def lcg(seed: int) -> Iterator[float]:
         yield state / 2**32
 
 
+class Masthead(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The title's layout, the name set with the monogram as its m, its horizon
+    running along the foot of the letters above the water.
+    """
+
+    cut: Cut
+    """
+    How much of the water the title keeps.
+    """
+
+    margin: PositiveFloat
+    """
+    How far the name's ink stands inside the file's top, left, and right
+    edges, and the water's foot inside its bottom edge, in the title's
+    units.
+    """
+
+    def drawing(self, water: Water | None) -> Drawing:
+        """
+        Lays the title out round the name `Wordmark` sets, its monogram's
+        two halves drawn where they stand above `water`, or alone where no
+        water is given, and each letter moved into place by one translation.
+        """
+        word = Wordmark.set()
+        left, top, right, bottom = word.inked.bounds
+        x   = self.margin - left
+        y   = self.margin - top
+        lit = water.lit(cut=self.cut, mark=word.mark.moved(1, x, y)) if water else None
+        return Drawing(
+            across = right - left + 2 * self.margin,
+            down   = (lit.bounds[3] if lit else bottom + y) + self.margin,
+            inked  = [
+                ("m", word.before.moved(1, x, y), None),
+                *(("w", letter, (moved + x, y)) for letter, moved in word.letters),
+                ("m", word.after.moved(1, x, y), None)
+            ],
+            lit = lit
+        )
+
+
 class Shimmer(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     The light's reflection broken into short dashes on the water beneath
@@ -563,64 +604,6 @@ class Shimmer(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         return {kind: dict(sorted(held[kind].items(), reverse=True)) for kind in held}
 
 
-class Tile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    A mark set on its own, the logo, the touch icon, or the favicon, the
-    standalone t+m symbol alone with its ink centered in it across and down.
-    """
-
-    across: PositiveFloat
-    """
-    How wide the mark stands, in the file's units.
-    """
-
-    down: PositiveFloat
-    """
-    How tall the mark stands, in the file's units.
-    """
-
-    mark: PositiveFloat
-    """
-    How wide the monogram is set, in the file's units.
-    """
-
-    back: bool = False
-    """
-    Whether the mark is filled in the class `k`, as a square a phone rounds.
-    """
-
-    gradient: Gradient | None = None
-    """
-    The linear gradient written into `<defs>` where the mark paints its
-    symbol with a gradient instead of a flat fill.
-    """
-
-    @property
-    def drawing(self) -> Drawing:
-        """
-        Lays the mark out, the standalone t+m symbol `mark` wide with its
-        ink centered in the mark.
-        """
-        symbol = Monogram.symbol()
-        return Drawing(
-            across   = self.across,
-            back     = self.back,
-            down     = self.down,
-            gradient = self.gradient,
-            inked    = [
-                (
-                    "m",
-                    symbol.placed(
-                        foot = (self.down + self.mark / symbol.ratio) / 2,
-                        left = (self.across - self.mark) / 2,
-                        wide = self.mark
-                    ),
-                    None
-                )
-            ]
-        )
-
-
 class Water(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     The water the monogram stands on, declared once for the title and for
@@ -675,47 +658,6 @@ class Water(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                 horizon = y,
                 mark    = mark
             )
-        )
-
-
-class Masthead(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    The title's layout, the name set with the monogram as its m, its horizon
-    running along the foot of the letters above the water.
-    """
-
-    cut: Cut
-    """
-    How much of the water the title keeps.
-    """
-
-    margin: PositiveFloat
-    """
-    How far the name's ink stands inside the file's top, left, and right
-    edges, and the water's foot inside its bottom edge, in the title's
-    units.
-    """
-
-    def drawing(self, water: Water | None) -> Drawing:
-        """
-        Lays the title out round the name `Wordmark` sets, its monogram's
-        two halves drawn where they stand above `water`, or alone where no
-        water is given, and each letter moved into place by one translation.
-        """
-        word = Wordmark.set()
-        left, top, right, bottom = word.inked.bounds
-        x   = self.margin - left
-        y   = self.margin - top
-        lit = water.lit(cut=self.cut, mark=word.mark.moved(1, x, y)) if water else None
-        return Drawing(
-            across = right - left + 2 * self.margin,
-            down   = (lit.bounds[3] if lit else bottom + y) + self.margin,
-            inked  = [
-                ("m", word.before.moved(1, x, y), None),
-                *(("w", letter, (moved + x, y)) for letter, moved in word.letters),
-                ("m", word.after.moved(1, x, y), None)
-            ],
-            lit = lit
         )
 
 
@@ -816,6 +758,64 @@ class Start(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                 ),
                 mark = spread
             )
+        )
+
+
+class Tile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    A mark set on its own, the logo, the touch icon, or the favicon, the
+    standalone t+m symbol alone with its ink centered in it across and down.
+    """
+
+    across: PositiveFloat
+    """
+    How wide the mark stands, in the file's units.
+    """
+
+    down: PositiveFloat
+    """
+    How tall the mark stands, in the file's units.
+    """
+
+    mark: PositiveFloat
+    """
+    How wide the monogram is set, in the file's units.
+    """
+
+    back: bool = False
+    """
+    Whether the mark is filled in the class `k`, as a square a phone rounds.
+    """
+
+    gradient: Gradient | None = None
+    """
+    The linear gradient written into `<defs>` where the mark paints its
+    symbol with a gradient instead of a flat fill.
+    """
+
+    @property
+    def drawing(self) -> Drawing:
+        """
+        Lays the mark out, the standalone t+m symbol `mark` wide with its
+        ink centered in the mark.
+        """
+        symbol = Monogram.symbol()
+        return Drawing(
+            across   = self.across,
+            back     = self.back,
+            down     = self.down,
+            gradient = self.gradient,
+            inked    = [
+                (
+                    "m",
+                    symbol.placed(
+                        foot = (self.down + self.mark / symbol.ratio) / 2,
+                        left = (self.across - self.mark) / 2,
+                        wide = self.mark
+                    ),
+                    None
+                )
+            ]
         )
 
 

@@ -288,37 +288,6 @@ class LayerDescriptor(
         }
 
 
-class Provenance(StrEnum):
-    """
-    Names where the layers of an archived release's snapshot come from, for
-    a release whose tag predates `data.toml`:
-
-    - `ASSETS`: the tars its GitHub release carries, its tag shipping
-      neither `parts.json` nor a notice, so the parts layer holds the empty
-      JSON object `{}` and the notice layer holds no bytes
-    - `METADATA`: empty parts and notice layers for the first site, whose
-      checks need no external data
-    - `PACKS`: the files its tag's `packs.json` pins, each matching the
-      digest and size GitHub lists, beside its tag's `parts.json`
-    - `PARTS`: the tars and notice its GitHub release carries, beside its
-      tag's `parts.json`
-    - `SCHEDULE`: the Expert layer from 1.0.0, trimmed in the clone to
-      the last pass in the tag's schedule
-    """
-
-    ASSETS   = auto()
-    METADATA = auto()
-    PACKS    = auto()
-    PARTS    = auto()
-    SCHEDULE = auto()
-
-
-class _Denied(Unseeded):
-    """
-    The registry refused a token exchange with HTTP 401 or 403.
-    """
-
-
 class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     An OCI Image Layout directory (`oci-layout`, `index.json`, and read-only
@@ -658,6 +627,37 @@ class OciLayout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
             self.has_blob(layer.digest)
             and self.blob(layer.digest).stat().st_size == layer.size
         )
+
+
+class Provenance(StrEnum):
+    """
+    Names where the layers of an archived release's snapshot come from, for
+    a release whose tag predates `data.toml`:
+
+    - `ASSETS`: the tars its GitHub release carries, its tag shipping
+      neither `parts.json` nor a notice, so the parts layer holds the empty
+      JSON object `{}` and the notice layer holds no bytes
+    - `METADATA`: empty parts and notice layers for the first site, whose
+      checks need no external data
+    - `PACKS`: the files its tag's `packs.json` pins, each matching the
+      digest and size GitHub lists, beside its tag's `parts.json`
+    - `PARTS`: the tars and notice its GitHub release carries, beside its
+      tag's `parts.json`
+    - `SCHEDULE`: the Expert layer from 1.0.0, trimmed in the clone to
+      the last pass in the tag's schedule
+    """
+
+    ASSETS   = auto()
+    METADATA = auto()
+    PACKS    = auto()
+    PARTS    = auto()
+    SCHEDULE = auto()
+
+
+class _Denied(Unseeded):
+    """
+    The registry refused a token exchange with HTTP 401 or 403.
+    """
 
 
 class OciPuller:

@@ -112,7 +112,7 @@ copyrights = ["Copyright (c) 2015 David Clark"]
 packages   = ["tabbable"]
 
 [[licenses.MIT.holders]]
-copyrights = ["Copyright (c) 2020 Tailwid Variants"]
+copyrights = ["Copyright (c) 2020 Tailwind Variants"]
 packages   = ["tailwind-variants"]
 
 [[licenses.MIT.holders]]
@@ -150,7 +150,7 @@ embedded   = true
 packages   = ["katex"]
 
 [[licenses."OFL-1.1".holders]]
-copyrights = ["Copyright (c) 2014 Indian Type Foundry (info@indiantypefoundry.com)"]
+copyrights = ["Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com)."]
 packages   = ["@fontsource/kalam"]
 
 [[licenses."OFL-1.1".families]]
@@ -205,20 +205,16 @@ scope          = "the code and the icons the site's bundle carries from each pac
 text           = ["docs/public/licenses/isc.txt"]
 
 [[licenses.ISC.holders]]
-copyrights = ["Copyright 2010-2023 Mike Bostock"]
+copyrights = ["Copyright 2010-2026 Mike Bostock"]
 packages   = ["d3-array"]
 
 [[licenses.ISC.holders]]
-copyrights = ["Copyright 2010-2024 Mike Bostock", "Copyright 2008-2012 Charles Karney"]
+copyrights = ["Copyright 2010-2026 Mike Bostock", "Copyright 2008-2012 Charles Karney"]
 packages   = ["d3-geo"]
 
 [[licenses.ISC.holders]]
-copyrights = ["Copyright 2010-2021 Mike Bostock"]
+copyrights = ["Copyright 2010-2026 Mike Bostock"]
 packages   = ["d3-random"]
-
-[[licenses.ISC.holders]]
-copyrights = ["Copyright 2021 Mike Bostock"]
-packages   = ["internmap"]
 
 [[licenses.ISC.holders]]
 copyrights = ["Copyright (c) 2026 Lucide Icons and Contributors"]
@@ -235,7 +231,7 @@ scope          = "the code the site's bundle carries from each package `src/tide
 text           = ["docs/public/licenses/bsd-3-clause.txt"]
 
 [[licenses."BSD-3-Clause".holders]]
-copyrights = ["Copyright 2010-2021 Mike Bostock", "Copyright 2001 Robert Penner"]
+copyrights = ["Copyright 2010-2026 Mike Bostock", "Copyright 2001 Robert Penner"]
 packages   = ["d3-ease"]
 
 [licenses."CC0-1.0"]

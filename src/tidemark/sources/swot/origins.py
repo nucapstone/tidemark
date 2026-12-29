@@ -289,17 +289,6 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
             partial.write_text(self.model_dump_json(indent=2), encoding="utf-8")
 
 
-class Share(StrEnum):
-    """
-    Names a share of the rebuild or of the check `tidemark compare` and
-    `tidemark measure` run, `PARTS` hashing the SWOT parts and `TABLES`
-    computing the tables on the digests `PARTS` kept.
-    """
-
-    PARTS  = auto()
-    TABLES = auto()
-
-
 class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     What each command writing a table the package ships read, under the
@@ -1028,3 +1017,14 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 Document.laid(f"{dumps(self.model_dump(mode='json'))}\n"),
                 encoding = "utf-8"
             )
+
+
+class Share(StrEnum):
+    """
+    Names a share of the rebuild or of the check `tidemark compare` and
+    `tidemark measure` run, `PARTS` hashing the SWOT parts and `TABLES`
+    computing the tables on the digests `PARTS` kept.
+    """
+
+    PARTS  = auto()
+    TABLES = auto()

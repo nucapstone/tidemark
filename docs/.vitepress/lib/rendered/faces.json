@@ -1,6 +1,7 @@
 {
-    "numerals": {
+    "numerals" : {
         "css"       : "JetBrains Mono Variable",
+        "entries"   : ["wght.css"],
         "fallback"  : "mono",
         "family"    : "JetBrains Mono",
         "font"      : "jetbrainsmono/JetBrainsMono-Regular.ttf",
@@ -9,14 +10,12 @@
         "preloaded" : false,
         "property"  : "--vp-font-family-mono",
         "sets"      : "Code",
-        "specimen"  : "https://www.jetbrains.com/lp/mono/",
-        "entries"   : ["wght.css"]
+        "specimen"  : "https://www.jetbrains.com/lp/mono/"
     },
-
-    "order": ["title", "text", "numerals"],
-
-    "text": {
+    "order"    : ["title", "text", "numerals"],
+    "text"     : {
         "css"       : "Literata Variable",
+        "entries"   : ["opsz.css", "opsz-italic.css"],
         "fallback"  : "serif",
         "family"    : "Literata",
         "font"      : "literata/Literata-Regular.ttf",
@@ -25,12 +24,11 @@
         "preloaded" : true,
         "property"  : "--vp-font-family-base",
         "sets"      : "Body text",
-        "specimen"  : "https://fonts.google.com/specimen/Literata",
-        "entries"   : ["opsz.css", "opsz-italic.css"]
+        "specimen"  : "https://fonts.google.com/specimen/Literata"
     },
-
-    "title": {
+    "title"    : {
         "css"       : "Young Serif",
+        "entries"   : ["400.css"],
         "fallback"  : "serif",
         "family"    : "Young Serif",
         "font"      : "youngserif/YoungSerif-Regular.ttf",
@@ -39,7 +37,6 @@
         "preloaded" : true,
         "property"  : "--tm-font-display",
         "sets"      : "Display text, titles, and the wordmark",
-        "specimen"  : "https://fonts.google.com/specimen/Young+Serif",
-        "entries"   : ["400.css"]
+        "specimen"  : "https://fonts.google.com/specimen/Young+Serif"
     }
 }

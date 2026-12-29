@@ -214,139 +214,6 @@ def info(task: str) -> dict[str, object]:
     )
 
 
-def test_the_bootstrap_config_clones_the_repository_at_no_ref():
-    """
-    Asserts that the bootstrap config clones the repository the package's
-    metadata names into `~/tidemark` at no `ref`, so an existing clone stays
-    on the branch it holds.
-    """
-    repos = loads((PUBLIC / "bootstrap.toml").read_text(encoding="utf-8"))["bootstrap"][
-        "repos"
-    ]
-
-    assert repos == {"~/tidemark": {"url": f"{Fetched.addresses()['Repository']}.git"}}
-
-
-def test_the_bootstrap_config_runs_the_pinned_gh():
-    """
-    Asserts that every `gh` the bootstrap config runs is the version
-    `.mise/config.toml` pins.
-    """
-    config = (PUBLIC / "bootstrap.toml").read_text(encoding="utf-8")
-
-    assert set(findall(r"gh@(\S+)", config)) == {MISE["tools"]["gh"]}
-
-
-def test_the_installer_and_the_script_pin_the_minimum_mise():
-    """
-    Asserts that the version `docs/public/mise` installs where no
-    `MISE_VERSION` is set and the one the script holds an existing `mise` to
-    are both the `min_version` `.mise/config.toml` sets, while `lock:check`
-    holds the rest of the installer to what `mise generate install-script`
-    writes for that version.
-    """
-    installer = (PUBLIC / "mise").read_text(encoding="utf-8")
-    script    = (PUBLIC / "start").read_text(encoding="utf-8")
-
-    assert [
-        *findall(r"MISE_VERSION:-([^}]+)}", installer),
-        *findall(r"^ *pinned=(\S+)$", script, MULTILINE)
-    ] == [MISE["min_version"]] * 2
-
-
-@mark.parametrize(
-    "failing, step",
-    [
-        param("tidemark.fyi/mise", "download", id="installer"),
-        param("tidemark.fyi/bootstrap.toml", "download", id="config"),
-        param("mise --version", "mise", id="mise"),
-        param("bootstrap --only", "setup", id="setup")
-    ]
-)
-def test_a_failing_step_exits_nonzero_naming_the_step(
-    failing : str,
-    started : Starting,
-    step    : str
-):
-    """
-    Asserts that a command failing under each shell stops the script, which
-    exits nonzero on one line naming the step that failed, runs nothing
-    after it, and removes its temporary folder.
-    """
-    ran = started(FAILS=failing)
-
-    assert ran.returncode != 0
-    assert not Path(ran.calls[0].rpartition(" -o ")[2]).parent.exists()
-    assert ran.stderr.splitlines()[-1:] == [f"tidemark: {step} failed"]
-    assert failing in ran.calls[-1]
-    assert "Next" not in ran.stdout
-
-
-def test_the_script_holds_only_ascii_inside_one_group():
-    """
-    Asserts that the script holds only ASCII bytes and that everything after
-    its shebang sits inside one `{ ... }` group, so a shell reading it from
-    a pipe runs nothing until the group closes.
-    """
-    script = (PUBLIC / "start").read_bytes()
-    lines  = script.decode("ascii").splitlines()
-
-    assert script.isascii()
-    assert (lines[0], lines[1], lines[-1]) == ("#!/bin/sh", "{", "}")
-    assert [line for line in lines[2:-1] if line[:1] not in {" ", ""}] == []
-
-
-def test_the_setup_installs_before_it_replays_on_the_terminal():
-    """
-    Asserts that `setup` runs `setup:install` first and its own replay with
-    the terminal connected, so the replay starts only once the tools and
-    the site's dependencies are in place, and its prompt and its exit status
-    reach the reader.
-    """
-    setup = info("setup")
-
-    assert (setup["depends"], setup["raw"]) == (["setup:install"], True)
-
-
-@mark.parametrize(
-    "found, replaced",
-    [
-        param(f"{YEAR - 1}.{MONTH}.{PATCH}", True, id="older"),
-        param(f"{YEAR}.{MONTH}.{PATCH - 1}", True, id="older-patch"),
-        param(f"{YEAR}.{MONTH - 1}.{PATCH + 20}", True, id="older-minor"),
-        param(None, True, id="broken"),
-        param(MISE["min_version"], False, id="same"),
-        param(f"{YEAR}.{MONTH}.{PATCH + 1}", False, id="newer")
-    ]
-)
-def test_a_run_replaces_only_an_older_mise(
-    found    : str | None,
-    replaced : bool,
-    started  : Starting,
-    tmp_path : Path
-):
-    """
-    Asserts that a run replaces a `mise` at `~/.local/bin/mise` older than
-    the pinned version, comparing each part as a number, or printing no
-    version, with the pinned one, and keeps one at that version or newer,
-    since `min_version` is a floor, printing the version of the `mise` it
-    leaves there either way.
-    """
-    text = held(found, tmp_path / "home dir")
-
-    ran = started()
-
-    assert ran.returncode == 0, ran.stderr
-    assert (
-        (tmp_path / "home dir/.local/bin/mise").read_text(encoding="utf-8") != text
-    ) == replaced
-    assert ran.stdout.splitlines()[0] == (
-        INSTALLED if replaced
-        else f"{found} macos-arm64 (2026-11-01)"
-    )
-    assert ran.stderr == ""
-
-
 def test_a_download_cut_short_runs_nothing(started: Starting, tmp_path: Path):
     """
     Asserts that the first half of the script, as a download cut short
@@ -387,6 +254,34 @@ def test_a_run_downloads_from_the_site_tidemark_site_names(started: Starting):
         "curl -fsSL file:///checkout/docs/public/mise",
         "curl -fsSL file:///checkout/docs/public/bootstrap.toml"
     ]
+
+
+@mark.parametrize(
+    "failing, step",
+    [
+        param("tidemark.fyi/mise", "download", id="installer"),
+        param("tidemark.fyi/bootstrap.toml", "download", id="config"),
+        param("mise --version", "mise", id="mise"),
+        param("bootstrap --only", "setup", id="setup")
+    ]
+)
+def test_a_failing_step_exits_nonzero_naming_the_step(
+    failing : str,
+    started : Starting,
+    step    : str
+):
+    """
+    Asserts that a command failing under each shell stops the script, which
+    exits nonzero on one line naming the step that failed, runs nothing
+    after it, and removes its temporary folder.
+    """
+    ran = started(FAILS=failing)
+
+    assert ran.returncode != 0
+    assert not Path(ran.calls[0].rpartition(" -o ")[2]).parent.exists()
+    assert ran.stderr.splitlines()[-1:] == [f"tidemark: {step} failed"]
+    assert failing in ran.calls[-1]
+    assert "Next" not in ran.stdout
 
 
 def test_a_run_hands_its_arguments_to_the_setup(started: Starting):
@@ -434,6 +329,118 @@ def test_a_run_installs_mise_and_hands_the_rest_to_bootstrap(
         f"mise: installed successfully to {tmp_path}/home dir/.local/bin/mise"
     ]
     assert not Path(folder).exists()
+
+
+@mark.parametrize(
+    "found, replaced",
+    [
+        param(f"{YEAR - 1}.{MONTH}.{PATCH}", True, id="older"),
+        param(f"{YEAR}.{MONTH}.{PATCH - 1}", True, id="older-patch"),
+        param(f"{YEAR}.{MONTH - 1}.{PATCH + 20}", True, id="older-minor"),
+        param(None, True, id="broken"),
+        param(MISE["min_version"], False, id="same"),
+        param(f"{YEAR}.{MONTH}.{PATCH + 1}", False, id="newer")
+    ]
+)
+def test_a_run_replaces_only_an_older_mise(
+    found    : str | None,
+    replaced : bool,
+    started  : Starting,
+    tmp_path : Path
+):
+    """
+    Asserts that a run replaces a `mise` at `~/.local/bin/mise` older than
+    the pinned version, comparing each part as a number, or printing no
+    version, with the pinned one, and keeps one at that version or newer,
+    since `min_version` is a floor, printing the version of the `mise` it
+    leaves there either way.
+    """
+    text = held(found, tmp_path / "home dir")
+
+    ran = started()
+
+    assert ran.returncode == 0, ran.stderr
+    assert (
+        (tmp_path / "home dir/.local/bin/mise").read_text(encoding="utf-8") != text
+    ) == replaced
+    assert ran.stdout.splitlines()[0] == (
+        INSTALLED if replaced
+        else f"{found} macos-arm64 (2026-11-01)"
+    )
+    assert ran.stderr == ""
+
+
+def test_an_interrupted_setup_exits_without_naming_a_step(started: Starting):
+    """
+    Asserts that a setup exiting 130, as `mise` does once the reader presses
+    Ctrl-C during a replay, stops the script under each shell with that
+    status and prints neither a failed step nor the closing line, on a
+    second run, which finds `mise` installed and prints no install line.
+    """
+    started()
+
+    ran = started(FAILS="bootstrap --only", STATUS="130")
+
+    assert (ran.returncode, ran.stderr) == (130, "")
+    assert not Path(ran.calls[0].rpartition(" -o ")[2]).parent.exists()
+    assert "Next" not in ran.stdout
+
+
+def test_ctrl_c_during_the_setup_exits_130_removing_the_folder(started: Starting):
+    """
+    Asserts that SIGINT sent to the script's process group while the setup
+    runs, as Ctrl-C sends it, stops the script under each shell with status
+    130, printing nothing on stderr and removing its temporary folder, since
+    dash ends on SIGINT without running an `EXIT` trap of its own, on a
+    second run, which finds `mise` installed and prints no install line.
+    """
+    started()
+
+    ran = started(interrupt=True)
+
+    assert (ran.returncode, ran.stderr) == (130, "")
+    assert not Path(ran.calls[0].rpartition(" -o ")[2]).parent.exists()
+    assert "Next" not in ran.stdout
+
+
+def test_the_bootstrap_config_clones_the_repository_at_no_ref():
+    """
+    Asserts that the bootstrap config clones the repository the package's
+    metadata names into `~/tidemark` at no `ref`, so an existing clone stays
+    on the branch it holds.
+    """
+    repos = loads((PUBLIC / "bootstrap.toml").read_text(encoding="utf-8"))["bootstrap"][
+        "repos"
+    ]
+
+    assert repos == {"~/tidemark": {"url": f"{Fetched.addresses()['Repository']}.git"}}
+
+
+def test_the_bootstrap_config_runs_the_pinned_gh():
+    """
+    Asserts that every `gh` the bootstrap config runs is the version
+    `.mise/config.toml` pins.
+    """
+    config = (PUBLIC / "bootstrap.toml").read_text(encoding="utf-8")
+
+    assert set(findall(r"gh@(\S+)", config)) == {MISE["tools"]["gh"]}
+
+
+def test_the_installer_and_the_script_pin_the_minimum_mise():
+    """
+    Asserts that the version `docs/public/mise` installs where no
+    `MISE_VERSION` is set and the one the script holds an existing `mise` to
+    are both the `min_version` `.mise/config.toml` sets, while `lock:check`
+    holds the rest of the installer to what `mise generate install-script`
+    writes for that version.
+    """
+    installer = (PUBLIC / "mise").read_text(encoding="utf-8")
+    script    = (PUBLIC / "start").read_text(encoding="utf-8")
+
+    assert [
+        *findall(r"MISE_VERSION:-([^}]+)}", installer),
+        *findall(r"^ *pinned=(\S+)$", script, MULTILINE)
+    ] == [MISE["min_version"]] * 2
 
 
 @mark.parametrize("shell", [installed("bash"), installed("zsh")])
@@ -494,34 +501,27 @@ def test_each_task_the_page_lists_next_prints_no_command_line(task: str):
     assert info(task)["quiet"]
 
 
-def test_an_interrupted_setup_exits_without_naming_a_step(started: Starting):
+def test_the_script_holds_only_ascii_inside_one_group():
     """
-    Asserts that a setup exiting 130, as `mise` does once the reader presses
-    Ctrl-C during a replay, stops the script under each shell with that
-    status and prints neither a failed step nor the closing line, on a
-    second run, which finds `mise` installed and prints no install line.
+    Asserts that the script holds only ASCII bytes and that everything after
+    its shebang sits inside one `{ ... }` group, so a shell reading it from
+    a pipe runs nothing until the group closes.
     """
-    started()
+    script = (PUBLIC / "start").read_bytes()
+    lines  = script.decode("ascii").splitlines()
 
-    ran = started(FAILS="bootstrap --only", STATUS="130")
-
-    assert (ran.returncode, ran.stderr) == (130, "")
-    assert not Path(ran.calls[0].rpartition(" -o ")[2]).parent.exists()
-    assert "Next" not in ran.stdout
+    assert script.isascii()
+    assert (lines[0], lines[1], lines[-1]) == ("#!/bin/sh", "{", "}")
+    assert [line for line in lines[2:-1] if line[:1] not in {" ", ""}] == []
 
 
-def test_ctrl_c_during_the_setup_exits_130_removing_the_folder(started: Starting):
+def test_the_setup_installs_before_it_replays_on_the_terminal():
     """
-    Asserts that SIGINT sent to the script's process group while the setup
-    runs, as Ctrl-C sends it, stops the script under each shell with status
-    130, printing nothing on stderr and removing its temporary folder, since
-    dash ends on SIGINT without running an `EXIT` trap of its own, on a
-    second run, which finds `mise` installed and prints no install line.
+    Asserts that `setup` runs `setup:install` first and its own replay with
+    the terminal connected, so the replay starts only once the tools and
+    the site's dependencies are in place, and its prompt and its exit status
+    reach the reader.
     """
-    started()
+    setup = info("setup")
 
-    ran = started(interrupt=True)
-
-    assert (ran.returncode, ran.stderr) == (130, "")
-    assert not Path(ran.calls[0].rpartition(" -o ")[2]).parent.exists()
-    assert "Next" not in ran.stdout
+    assert (setup["depends"], setup["raw"]) == (["setup:install"], True)

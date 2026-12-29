@@ -16,15 +16,15 @@ import type { Tape } from './tty.ts'
  * - `trail`: the clone's first line, after the login's last
  */
 export interface Tempo {
-  bar        : readonly (readonly [number, number])[]
-  closed     : number
-  installed  : number
-  installing : number
-  login      : number
-  setup      : number
-  spun       : number
-  trail      : number
-  version    : number
+  bar: readonly (readonly [number, number])[]
+  closed: number
+  installed: number
+  installing: number
+  login: number
+  setup: number
+  spun: number
+  trail: number
+  version: number
 }
 
 /**
@@ -33,7 +33,7 @@ export interface Tempo {
  * measured it.
  */
 export const CLONING: Tape = [
-  [0, 'Cloning into \'/Users/you/tidemark\'...\r\n'],
+  [0, "Cloning into '/Users/you/tidemark'...\r\n"],
   [990, 'remote: Enumerating objects: 17192, done.\r\n'],
   [990, 'remote: Counting objects: 100% (6698/6698), done.\r\n'],
   [3640, 'remote: Compressing objects: 100% (4129/4129), done.\r\n'],
@@ -54,13 +54,22 @@ export const COLS = 80
  * login began, its one-time code a stand-in.
  */
 export const LOGIN: Tape = [
-  [0, '\u001B[0;33m!\u001B[0m Did you know that expiring tokens can be requested with '
-    + '\u001B[0;1;39m--expiring\u001B[0m? Read more at https://gh.io/gh-expiring-tokens\r\n'],
-  [600, '\u001B[0G\u001B[2K\u001B[0;1;92m? \u001B[0m\u001B[0;1mAuthenticate Git with your GitHub '
-    + 'credentials? '
-    + '\u001B[0m\u001B[0;39m(Y/n) \u001B[0m'],
-  [2000, '\r\u001B[2K\u001B[0;1;92m? \u001B[0m\u001B[0;1mAuthenticate Git with your GitHub credentials? '
-    + '\u001B[0m\u001B[0;36mYes\u001B[0m\r\n'],
+  [
+    0,
+    '\u001B[0;33m!\u001B[0m Did you know that expiring tokens can be requested with ' +
+      '\u001B[0;1;39m--expiring\u001B[0m? Read more at https://gh.io/gh-expiring-tokens\r\n'
+  ],
+  [
+    600,
+    '\u001B[0G\u001B[2K\u001B[0;1;92m? \u001B[0m\u001B[0;1mAuthenticate Git with your GitHub ' +
+      'credentials? ' +
+      '\u001B[0m\u001B[0;39m(Y/n) \u001B[0m'
+  ],
+  [
+    2000,
+    '\r\u001B[2K\u001B[0;1;92m? \u001B[0m\u001B[0;1mAuthenticate Git with your GitHub credentials? ' +
+      '\u001B[0m\u001B[0;36mYes\u001B[0m\r\n'
+  ],
   [2500, '\r\n\u001B[0;33m!\u001B[0m First copy your one-time code: \u001B[0;1;39m7C2E-94DA\u001B[0m\r\n'],
   [2600, 'Press Enter to open https://github.com/login/device in your browser... '],
   [5200, '\r\n\u001B[0;32m✓\u001B[0m Authentication complete.\r\n'],
@@ -71,24 +80,32 @@ export const LOGIN: Tape = [
 /**
  * The summary `mise run --output summary setup` prints once the setup passes.
  */
-export const SUMMARY = '\u001B[36m[setup:install]\u001B[0m \u001B[32mpassed\u001B[0m\r\n'
-                     + '\u001B[2mFinished in 5.94s\u001B[0m\r\n'
+export const SUMMARY =
+  '\u001B[36m[setup:install]\u001B[0m \u001B[32mpassed\u001B[0m\r\n\u001B[2mFinished in 5.94s\u001B[0m\r\n'
 /**
  * The pace a run plays at, as `Tempo` sets out.
  */
 export const TEMPO: Tempo = {
-  bar        : [
-    [360, 1.8], [460, 7.8], [560, 17.1], [750, 22.4], [840, 35.8], [950, 49.6], [1050, 65.1], [1180, 84.5],
-    [1280, 91.3], [1330, 100]
+  bar: [
+    [360, 1.8],
+    [460, 7.8],
+    [560, 17.1],
+    [750, 22.4],
+    [840, 35.8],
+    [950, 49.6],
+    [1050, 65.1],
+    [1180, 84.5],
+    [1280, 91.3],
+    [1330, 100]
   ],
-  closed     : 50,
-  installed  : 1670,
-  installing : 110,
-  login      : 5520,
-  setup      : 6330,
-  spun       : 250,
-  trail      : 60,
-  version    : 2620
+  closed: 50,
+  installed: 1670,
+  installing: 110,
+  login: 5520,
+  setup: 6330,
+  spun: 250,
+  trail: 60,
+  version: 2620
 }
 /**
  * What `mise --version` prints on a terminal: its banner, its version, and a
@@ -101,8 +118,8 @@ export const VERSION = [
   ' / / / / / / (__  )  __/_____/  __/ / / /_____/ /_/ / / /_/ / /__/  __/',
   '/_/ /_/ /_/_/____/\\___/      \\___/_/ /_/     / .___/_/\\__,_/\\___/\\___/',
   '                                            /_/\u001B[0m                 by @jdx',
-  '2026.11.12 macos-arm64 (2026-11-21)',
-  '\u001B[2mmise\u001B[0m \u001B[33m\u001B[2mhint\u001B[0m keep mise updated automatically with '
-    + '\u001B[1mmise settings self_update.auto=true\u001B[0m',
+  '2026.12.14 macos-arm64 (2026-12-19)',
+  '\u001B[2mmise\u001B[0m \u001B[33m\u001B[2mhint\u001B[0m keep mise updated automatically with ' +
+    '\u001B[1mmise settings self_update.auto=true\u001B[0m',
   ''
 ].join('\r\n')

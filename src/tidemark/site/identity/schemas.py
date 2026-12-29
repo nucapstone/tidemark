@@ -95,6 +95,182 @@ class Color(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         return self.name or token.replace("-", " ")
 
 
+class Group(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One row of colors the identity page sets out together, under the caption
+    the row takes.
+    """
+
+    colors: list[str]
+    """
+    The colors in the row, each by name, in the order the row takes them.
+    """
+
+    label: str
+    """
+    The caption the row takes.
+    """
+
+
+class Ink(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The style one part of what a command prints takes in the terminal, in
+    the terminal's own ink unless it names a palette color.
+    """
+
+    bold: bool = False
+    """
+    Whether the part is set in bold.
+    """
+
+    color: str | None = None
+    """
+    The palette color the part is drawn in, named as `Palette.colors` names
+    it, or none for the terminal's own ink.
+    """
+
+    dim: bool = False
+    """
+    Whether the terminal dims the part, which a terminal draws by blending
+    its color toward the background.
+    """
+
+    def style(self, palette: Palette) -> Style:
+        """
+        Writes the part as a Rich style, its color read from `palette`,
+        leaving unset whatever the part does not turn on.
+        """
+        return Style(
+            bold  = self.bold or None,
+            color = palette.colors[self.color] if self.color else None,
+            dim   = self.dim or None
+        )
+
+
+class Meaning(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    What one role colors, as one sentence under the role's name.
+    """
+
+    role: str
+    """
+    The role, under the name its custom property takes, as in `celadon-text`.
+    """
+
+    says: str
+    """
+    What the role colors, as one sentence on one line.
+    """
+
+    color: str | None = None
+    """
+    The color a shown or a text ramp step is filed under, which a named
+    role leaves unset.
+    """
+
+
+class RampStep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One ramp step, a darker or lighter form of the color its ramp is filed
+    under, held as the color itself beside the mix that produces it.
+    """
+
+    hex: Hex
+    """
+    The color of the ramp step, which the site reads as written rather
+    than computing a mix of its own.
+    """
+
+    share: Percent
+    """
+    The percentage of the mix that the end color takes in the oklch color
+    space, so a larger share moves the color further toward black or white.
+    """
+
+    toward: Literal["black", "white"]
+    """
+    The end of the mix, where black darkens the color and white lightens it.
+    """
+
+    chroma: float = Field(default=1, gt=0, le=1)
+    """
+    The factor the mix's own chroma is scaled by in the oklch color space,
+    where 1 keeps it whole and 0.5 grays it halfway.
+    """
+
+    @property
+    def along(self) -> float:
+        """
+        Places the ramp step on a rule running from black through its color
+        to white, as the percentage of the way from black, half its share of
+        the way from the rule's middle toward the end it mixes toward.
+        """
+        return 50 + self.share / 2 * (1 if self.toward == "white" else -1)
+
+    @property
+    def recipe(self) -> str:
+        """
+        Writes the mix in words, the share of black or white it takes beside
+        the part of the mix's chroma the ramp step keeps where it keeps less
+        than all of it, as in `27% toward white · 50% chroma`.
+        """
+        mix = f"{self.share}% toward {self.toward}"
+        return mix if self.chroma == 1 else f"{mix} · {self.chroma:.0%} chroma"
+
+    def expression(self, base: str) -> str:
+        """
+        Writes the CSS that derives the ramp step from `base`, a mix toward
+        black or white in the oklch color space, taken through a relative
+        color that scales its chroma where the ramp step keeps less than all
+        of it.
+
+        Returns:
+            That expression, as a stylesheet or a design tool reads it.
+        """
+        mix = f"color-mix(in oklch, {base}, {self.toward} {self.share}%)"
+        if self.chroma == 1:
+            return mix
+        return f"oklch(from {mix} l calc(c * {self.chroma:g}) h)"
+
+
+class Role(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The value one CSS custom property, such as `--tm-rule`, holds under each
+    color scheme.
+    """
+
+    def cell(self, palette: Palette, scheme: Scheme) -> str:
+        """
+        Writes the color the role takes under `scheme` as the identity page
+        sets it, each color written the way `Palette.written` writes it.
+        """
+        return self.under(palette.written, scheme)
+
+    def switched(self, color: Callable[[str, Scheme], str]) -> str:
+        """
+        Writes the role as its custom property holds it, each color it
+        names written by `color`, one value where both schemes agree and
+        a `light-dark()` naming the light scheme's value first where they
+        differ.
+        """
+        light, dark = (self.under(color, scheme) for scheme in SCHEMES)
+        return light if light == dark else f"light-dark({light}, {dark})"
+
+    @abstractmethod
+    def under(self, color: Callable[[str, Scheme], str], scheme: Scheme) -> str:
+        """
+        Writes the value the role takes under `scheme`, each color it names
+        written by `color` from the color's name and the scheme.
+        """
+
+    def written(self, palette: Palette) -> tuple[str, ...]:
+        """
+        Writes the cell the identity page sets for the role under each
+        scheme, the light scheme's first.
+        """
+        return tuple(self.cell(palette, scheme) for scheme in SCHEMES)
+
+
 class Sizing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     The sizes the identity page shows one mark at, in CSS pixels along the
@@ -207,204 +383,6 @@ class Emblem(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         )
 
 
-class Ink(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    The style one part of what a command prints takes in the terminal, in
-    the terminal's own ink unless it names a palette color.
-    """
-
-    bold: bool = False
-    """
-    Whether the part is set in bold.
-    """
-
-    color: str | None = None
-    """
-    The palette color the part is drawn in, named as `Palette.colors` names
-    it, or none for the terminal's own ink.
-    """
-
-    dim: bool = False
-    """
-    Whether the terminal dims the part, which a terminal draws by blending
-    its color toward the background.
-    """
-
-    def style(self, palette: Palette) -> Style:
-        """
-        Writes the part as a Rich style, its color read from `palette`,
-        leaving unset whatever the part does not turn on.
-        """
-        return Style(
-            bold  = self.bold or None,
-            color = palette.colors[self.color] if self.color else None,
-            dim   = self.dim or None
-        )
-
-
-class Role(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    The value one CSS custom property, such as `--tm-rule`, holds under each
-    color scheme.
-    """
-
-    def cell(self, palette: Palette, scheme: Scheme) -> str:
-        """
-        Writes the color the role takes under `scheme` as the identity page
-        sets it, each color written the way `Palette.written` writes it.
-        """
-        return self.under(palette.written, scheme)
-
-    def switched(self, color: Callable[[str, Scheme], str]) -> str:
-        """
-        Writes the role as its custom property holds it, each color it
-        names written by `color`, one value where both schemes agree and
-        a `light-dark()` naming the light scheme's value first where they
-        differ.
-        """
-        light, dark = (self.under(color, scheme) for scheme in SCHEMES)
-        return light if light == dark else f"light-dark({light}, {dark})"
-
-    @abstractmethod
-    def under(self, color: Callable[[str, Scheme], str], scheme: Scheme) -> str:
-        """
-        Writes the value the role takes under `scheme`, each color it names
-        written by `color` from the color's name and the scheme.
-        """
-
-    def written(self, palette: Palette) -> tuple[str, ...]:
-        """
-        Writes the cell the identity page sets for the role under each
-        scheme, the light scheme's first.
-        """
-        return tuple(self.cell(palette, scheme) for scheme in SCHEMES)
-
-
-class RampStep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    One ramp step, a darker or lighter form of the color its ramp is filed
-    under, held as the color itself beside the mix that produces it.
-    """
-
-    hex: Hex
-    """
-    The color of the ramp step, which the site reads as written rather
-    than computing a mix of its own.
-    """
-
-    share: Percent
-    """
-    The percentage of the mix that the end color takes in the oklch color
-    space, so a larger share moves the color further toward black or white.
-    """
-
-    toward: Literal["black", "white"]
-    """
-    The end of the mix, where black darkens the color and white lightens it.
-    """
-
-    chroma: float = Field(default=1, gt=0, le=1)
-    """
-    The factor the mix's own chroma is scaled by in the oklch color space,
-    where 1 keeps it whole and 0.5 grays it halfway.
-    """
-
-    @property
-    def along(self) -> float:
-        """
-        Places the ramp step on a rule running from black through its color
-        to white, as the percentage of the way from black, half its share of
-        the way from the rule's middle toward the end it mixes toward.
-        """
-        return 50 + self.share / 2 * (1 if self.toward == "white" else -1)
-
-    @property
-    def recipe(self) -> str:
-        """
-        Writes the mix in words, the share of black or white it takes beside
-        the part of the mix's chroma the ramp step keeps where it keeps less
-        than all of it, as in `27% toward white · 50% chroma`.
-        """
-        mix = f"{self.share}% toward {self.toward}"
-        return mix if self.chroma == 1 else f"{mix} · {self.chroma:.0%} chroma"
-
-    def expression(self, base: str) -> str:
-        """
-        Writes the CSS that derives the ramp step from `base`, a mix toward
-        black or white in the oklch color space, taken through a relative
-        color that scales its chroma where the ramp step keeps less than all
-        of it.
-
-        Returns:
-            That expression, as a stylesheet or a design tool reads it.
-        """
-        mix = f"color-mix(in oklch, {base}, {self.toward} {self.share}%)"
-        if self.chroma == 1:
-            return mix
-        return f"oklch(from {mix} l calc(c * {self.chroma:g}) h)"
-
-
-class Rung(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    One ramp step beside the color it mixes from and its own name, which
-    `Palette.ramp_steps` files under the ramp step's token.
-    """
-
-    color: str
-    """
-    The hue or neutral the ramp is filed under.
-    """
-
-    name: str
-    """
-    The ramp step's own name, as in `deep`.
-    """
-
-    step: RampStep
-    """
-    The ramp step itself.
-    """
-
-
-class Group(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    One row of colors the identity page sets out together, under the caption
-    the row takes.
-    """
-
-    colors: list[str]
-    """
-    The colors in the row, each by name, in the order the row takes them.
-    """
-
-    label: str
-    """
-    The caption the row takes.
-    """
-
-
-class Meaning(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    What one role colors, as one sentence under the role's name.
-    """
-
-    role: str
-    """
-    The role, under the name its custom property takes, as in `celadon-text`.
-    """
-
-    says: str
-    """
-    What the role colors, as one sentence on one line.
-    """
-
-    color: str | None = None
-    """
-    The color a shown or a text ramp step is filed under, which a named
-    role leaves unset.
-    """
-
-
 class Mix(Role):
     """
     One color laid over whatever sits beneath it at a share of its strength
@@ -469,6 +447,28 @@ class Pair(Role):
         Writes the color the scheme names.
         """
         return color(getattr(self, scheme), scheme)
+
+
+class Rung(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One ramp step beside the color it mixes from and its own name, which
+    `Palette.ramp_steps` files under the ramp step's token.
+    """
+
+    color: str
+    """
+    The hue or neutral the ramp is filed under.
+    """
+
+    name: str
+    """
+    The ramp step's own name, as in `deep`.
+    """
+
+    step: RampStep
+    """
+    The ramp step itself.
+    """
 
 
 class Ground(Pair):

@@ -4,7 +4,6 @@ import { describe, expect } from 'vitest'
 import { OPENING_CUE } from '../../../../../../docs/classroom/presentations/2.0/cues/opening.ts'
 import { OPENING } from '../../../../../../docs/classroom/presentations/2.0/slides/opening.ts'
 import { SOUNDS } from '../../../../../../docs/classroom/presentations/2.0/talk/sounds.ts'
-import type { Corner } from '../../../../../../docs/classroom/presentations/corner/corner.ts'
 import { after, holding } from '../../../../common/harness/mounting.ts'
 import { hearing, tonesOf } from '../../../../common/presentations/audio.ts'
 import { broken, staged, staging, test } from '../../../../common/presentations/stage.ts'
@@ -15,7 +14,7 @@ describe('the 2.0 opening cue', () => {
     const audio = hearing({ sounds: SOUNDS })
     const scene = staged(OPENING)
     scene.go(0, true)
-    const stop = OPENING_CUE.play(scene.svg, {} as Corner)
+    const stop = OPENING_CUE.play(scene.svg, {} as never)
     const odd = await [700, 700, 1200, 800, 900, 500].reduce(async (done: Promise<string[]>, step) => {
       const seen = await done
       await after(step)
@@ -31,7 +30,7 @@ describe('the 2.0 opening cue', () => {
     await holding()
     const scene = staged(OPENING)
     const before = scene.svg.childElementCount
-    const stop = OPENING_CUE.play(scene.svg, {} as Corner)
+    const stop = OPENING_CUE.play(scene.svg, {} as never)
     await after(50)
     expect(scene.svg.childElementCount).toBe(before + 1)
     stop()

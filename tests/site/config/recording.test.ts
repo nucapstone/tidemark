@@ -40,7 +40,7 @@ function requested(url: string): Promise<{ body: unknown[]; header: unknown[] }>
         return response
       })
     }
-    handle!({ url } as Connect.IncomingMessage, response as never, () => {
+    handle!({ url } as never, response as never, () => {
       settle({ body: [], header })
     })
   })

@@ -45,7 +45,7 @@ def test_hk_installs_only_where_available_and_keeps_both_caches_in_the_checkout(
     """
     Keeps Intel Mac installs independent of hk and both of its caches local.
     """
-    assert MISE["tools"]["aqua:jdx/hk"]["os"] == ["linux", "macos/arm64"]
+    assert MISE["tools"]["hk"]["os"] == ["linux", "macos/arm64"]
     assert MISE["env"]["HK_CACHE_DIR"] == "{{config_root}}/.cache/hk"
     assert MISE["env"]["HK_PKL_CACHE_DIR"] == "{{config_root}}/.cache/pkl"
 
