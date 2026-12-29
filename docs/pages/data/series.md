@@ -36,7 +36,11 @@ NOAA serves each elevation above the station datum, and the series reads it on t
 
 ### The Ranges on Disk
 
-Each gauge fetched from the ERDDAP keeps a directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding one Parquet file for each range of its series, named for the instants the range starts and ends and compressed with `zstd` in place of the Snappy the ERDDAP answers with, keeping every value and column type of its answer, beside a `manifest.json` naming the columns every range carries and, once a rerun replaces a run of days whose tally changed, a `revisions.json` recording the days of each before the newest reading's day, as [The Release](index.md#the-release) sets out.
+Each gauge fetched from the ERDDAP keeps a directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding `series.parquet`, the readings of every range of its series in one file in time order, compressed with `zstd` in place of the Snappy the ERDDAP answers with, keeping every value and column type of its answer, beside a `manifest.json` naming the columns every range carries and, once a rerun replaces a run of days whose tally changed, a `revisions.json` recording the days of each before the newest reading's day, as [The Release](index.md#the-release) sets out.
+
+The footer of `series.parquet` records each range by the instants it starts and ends, and the file is written in groups of 65,536 rows with a page index, so a read of one month skips each group of rows outside it. Its `time` column is delta encoded, and every other column is dictionary encoded except a boolean one, such as `verified`, which Parquet keeps no dictionary for and writes as plain values beside run-length encoded levels (*`PLAIN` and `RLE` in the footer*). A directory that holds one Parquet file for each range instead, named for the instants the range starts and ends, as a release cut before `series.parquet` packs them, reads as the same series, and the next fetch writes its ranges into `series.parquet`.
+
+Beside each range, the footer records the query that asked for it, the instant its answer was retrieved, and the commit of the code that fetched it. Where the readings of a range came from more than one answer, its record lists the others under `answers`, in the order they apply, each naming the part of the range it covers under `range` beside the query, the instant, and the commit of its own, so a reading came from the last answer listed that covers its instant, or else from the query the range itself records. An answer that later ones cover whole is left out. A range held from before a fetch recorded its query carries none of the three, and an answer listed from such a range names its part of the range alone.
 
 | **Fetch** | **Asks the ERDDAP For** |
 |---|---|
@@ -44,7 +48,7 @@ Each gauge fetched from the ERDDAP keeps a directory under `data/gauges/` (*`dat
 | Every other | *A tally of each month, then of each day from the first month whose tally differs from the gauge's, and the readings of the days that differ* |
 | Each under `--refresh` | *The tallies every other fetch asks for, then the whole series* |
 
-The short ranges reruns leave are joined on disk into one range once they span 30 days together or number 30. A gauge therefore holds one file for its series up to its first fetch, about one for each month after, and at most 30 for the month since, however often it is fetched.
+The short ranges reruns leave are joined into one range once they span 30 days together or number 30. A gauge's footer therefore records one range for its series up to its first fetch, about one for each month after, and at most 30 for the month since, however often it is fetched. A joined range records no query of its own, and lists the answer of each range it joins under `answers`.
 
 ### Catching Up
 
@@ -52,7 +56,7 @@ A rerun asks the ERDDAP how many readings each month or day holds and what each 
 
 - A reading that reaches the ERDDAP late, after a rerun has already asked past its time, changes the tally of its day, and so does a reading the ERDDAP revises, so the next rerun finds either wherever it falls, with no `--refresh` needed.
 - The newest reading's spike flag reads 2 until the next reading arrives, since the [QARTOD spike test](https://ioos.github.io/ioos_qc/api/ioos_qc.html#ioos_qc.qartod.spike_test) judges a reading against the ones on either side of it, so its day's tally changes, and the next rerun reads that day again.
-- The first run of days reaching past the newest reading held is asked for up to now and saved as a range of its own, so a day the gauge was silent stays inside a range for a reading the ERDDAP receives late. An earlier day that differs is written into the file already holding it, so each instant is still read from the file fetched last. A day the ERDDAP answers with no reading keeps the readings the gauge holds, and `revisions.json` records only the runs of days the answer holds readings for.
+- The first run of days reaching past the newest reading held is asked for up to now and saved as a range of its own, so a day the gauge was silent stays inside a range for a reading the ERDDAP receives late. An earlier day that differs is written among the readings already held, so each instant is still read as the last fetch covering it answered, and the range holding it lists that day's answer under `answers`. A day the ERDDAP answers with no reading keeps the readings the gauge holds and the record of the answer they came from, and `revisions.json` records only the runs of days the answer holds readings for.
 - The fetch asks for no reading at a gauge whose tallies all agree.
 
 ### Revised Readings
@@ -63,18 +67,18 @@ The USGS publishes its gauges' readings as [provisional](https://waterdata.usgs.
 
 - A whole fetch and each join read the columns from the [information table](records.md#erddapvariables) the ERDDAP keeps for the dataset, and every other fetch reads them from `manifest.json`, turning to that table where the server refuses a tally or a query naming them.
 - A gauge that publishes other columns than its `manifest.json` names, such as one that starts publishing a flag, is fetched whole again, so every range carries the same columns.
-- A fetch or a join that stops partway, or an answer that is not Parquet, leaves no file under a range's name, so the next fetch asks again.
+- A fetch or a join that stops partway, or an answer that is not Parquet, leaves the gauge's directory as it stood, so the next fetch asks again.
 - A gauge whose dataset holds no reading keeps its series as an empty table, whereas an answer holding no reading leaves the readings a gauge already holds in place, and where no other answer adds one, the gauge's row in the ledger the fetch prints reads `Found`.
 
 ### A NOAA Station's Months
 
 Each NOAA station's series comes from the [CO-OPS Data API](https://api.tidesandcurrents.noaa.gov/api/prod/) as its six-minute `water_level` product, in meters and GMT, a calendar month at a time, since the API serves at most a month of six-minute data a request. Every month is asked for on the station datum, which the API documents as the original reference all of a station's data is collected to, so a revision of another datum, such as a [new tidal epoch](https://tidesandcurrents.noaa.gov/datum-updates/ntde/) or [NAPGD2022](https://geodesy.noaa.gov/datums/newdatums/FAQNewDatums.shtml) in place of NAVD 88, changes that datum's height in the station catalog rather than any [reading held](#a-noaa-station-s-reading). The station keeps a directory under `data/gauges/` named for its catalog key (*`data/gauges/NWLON_8418150/`*), holding:
 
-- One Parquet file for each month, named for the instants the month spans, whose footer records the instant it was retrieved, the query, the datum heights the catalog kept then, and the commit of the code that fetched it
-- [`means.parquet`](#means-parquet), the verified monthly mean of every month as the Data API gave it at the last fetch
+- `series.parquet`, the readings of every month in one file in time order, written as [The Ranges on Disk](#the-ranges-on-disk) sets out, whose footer records each month by the instants it spans, beside the instant it was retrieved, the query, the datum heights the catalog kept then, and the commit of the code that fetched it
+- [`means.parquet`](#means-parquet), the verified monthly mean of every month as the Data API gave it at the last fetch, encoded as `series.parquet` is
 - `manifest.json`, naming the station, the datum, and the columns each month holds
 - `revisions.json`, each month a fetch replaced once NOAA verified it or revised its verified monthly mean, where a fetch has replaced any
-- An `air` directory, holding one Parquet file for each month of the Data API's six-minute `air_temperature` product in degrees Celsius beside a `manifest.json` of its own
+- An `air` directory, holding a `series.parquet` of its own for the months of the Data API's six-minute `air_temperature` product in degrees Celsius beside a `manifest.json` of its own
 
 | **Fetch** | **Asks the Data API For** |
 |---|---|
@@ -88,13 +92,13 @@ Each NOAA station's series comes from the [CO-OPS Data API](https://api.tidesand
 - Wells, which NOAA has [removed](stations.md#the-noaa-stations), keeps its readings from 2021 on preliminary, and its inventory lists nothing past its last reading, so a rerun asks for no month there.
 - At a station with nothing new, the fetch asks the Data API for the station's monthly means alone.
 - The fetch asks for the station's air temperature after its water levels, every month a stretch of air temperatures in the inventory reaches into on the first fetch and under `--refresh`, and otherwise each such month the `air` directory lacks or that holds a reading past its newest one, so a month of air temperature held before the newest reading is never read again short of `--refresh`, whatever NOAA revises in it.
-- A month the Data API holds no reading for is kept as an empty file wherever the station holds no reading in that month, so a rerun counts it as held, whereas an empty answer for a month holding readings is set aside, since it would otherwise read as their removal.
+- A month the Data API holds no reading for is recorded in the footer as a month holding none wherever the station holds no reading in that month, so a rerun counts it as held, whereas an empty answer for a month holding readings is set aside, since it would otherwise read as their removal.
 
 ### The First Fetch
 
 Fetching every NOAA station's whole record takes about 12 minutes, including the waits after each refusal of [the CO-OPS throttle](#the-co-ops-throttle), so each release carries every station's months as they stood when the release was cut, and a fetch seeds from the newest one carrying them first, whereas a rerun asks NOAA only for the months a station lacks or NOAA has changed.
 
-- Except under `--refresh`, the fetch seeds each month a station lacks from the newest release carrying the stations' tar, wherever the release records the request the station is fetched with, as [`tidemark fetch gauges`](../reproduce/commands.md#tidemark-fetch-gauges) sets out.
+- Except under `--refresh`, the fetch seeds each month a station lacks from the newest release carrying the stations' tar, wherever the release records the request the station is fetched with, as [`tidemark fetch gauges`](../reproduce/commands.md#tidemark-fetch-gauges) sets out. The seed leaves the station's months in `series.parquet` alone, whether the release or the station kept a file for each month, and an error partway leaves the station's directory as it stood.
 - [`tidemark fetch gauges`](../reproduce/commands.md#tidemark-fetch-gauges) names how many months it seeded from which release, or why it seeded none, such as a `gh` holding no login that reads the private repository, then asks NOAA for what is left.
 - The fetch first prints about how long the months it asks NOAA for take, once the seed leaves any station short or under `--refresh`.
 
@@ -115,17 +119,18 @@ A fetch runs every gauge fetched from the ERDDAP at once, beside every NOAA stat
 
 ### A USGS Gauge's Windows
 
-Each USGS gauge's series comes from the [USGS Water Data API](https://api.waterdata.usgs.gov/docs/ogcapi/) as the gage height its monitoring location publishes under parameter `00065`, in feet, from the `continuous` collection, which answers a query in pages of GeoJSON, each naming the address of the next. Its directory under `data/gauges/` (*`data/gauges/USGS_tide_Hallowell_ME/`*) holds one Parquet file for each range of its series beside a `manifest.json` naming the monitoring location, the altitude of its gage datum above NAVD 88, and the columns each range holds, so a gage datum USGS changes fetches the series whole again. Each elevation is the gage height plus that altitude, converted at 0.3048 meters to the international foot, the one foot the [Federal Register notice](https://www.govinfo.gov/content/pkg/FR-2020-10-05/html/2020-21902.htm) at 85 FR 62698 left in use once the U.S. survey foot was deprecated on 2022-12-31. At Camp Ellis, whose gage datum no survey set, the series reads each elevation instead as the gage height in meters plus the [NAVD 88 offset](stations.md#the-navd-88-offset) the station catalog takes from that altitude, worked out as the series is read, so a catalog rebuilt on a changed altitude reaches every reading the gauge holds at once.
+Each USGS gauge's series comes from the [USGS Water Data API](https://api.waterdata.usgs.gov/docs/ogcapi/) as the gage height its monitoring location publishes under parameter `00065`, in feet, from the `continuous` collection, which answers a query in pages of GeoJSON, each naming the address of the next. Its directory under `data/gauges/` (*`data/gauges/USGS_tide_Hallowell_ME/`*) holds `series.parquet`, the readings of every range of its series in one file in time order, written as [The Ranges on Disk](#the-ranges-on-disk) sets out, beside a `manifest.json` naming the monitoring location, the altitude of its gage datum above NAVD 88, and the columns each range holds, so a gage datum USGS changes fetches the series whole again. Each elevation is the gage height plus that altitude, converted at 0.3048 meters to the international foot, the one foot the [Federal Register notice](https://www.govinfo.gov/content/pkg/FR-2020-10-05/html/2020-21902.htm) at 85 FR 62698 left in use once the U.S. survey foot was deprecated on 2022-12-31. At Camp Ellis, whose gage datum no survey set, the series reads each elevation instead as the gage height in meters plus the [NAVD 88 offset](stations.md#the-navd-88-offset) the station catalog takes from that altitude, worked out as the series is read, so a catalog rebuilt on a changed altitude reaches every reading the gauge holds at once.
 
 | **Fetch** | **Asks the Water Data API For** |
 |---|---|
 | The first, each under `--refresh`, and any whose `manifest.json` records another request | *The whole record from the first reading the series' metadata names, in windows of at most 1,100 days, the longest `time` the collection accepts, every window sent at once and each kept as a range of its own once every window lands* |
 | Every other | *Every reading USGS modified after the newest modification the gauge holds, across the whole record, kept as one range* |
 
-- A range keeps each reading's `last_modified`, and where two ranges hold one instant the series reads the reading USGS modified last, so a revision reaches the series without rewriting the range that held it.
+- A range keeps each reading's `last_modified`, and where two ranges hold one instant the series reads the reading USGS modified last, so `series.parquet` keeps a revised reading beside the reading it revises.
+- Since two ranges can hold a reading at one instant, a USGS gauge's `series.parquet` names the range each reading came from in a `range` column, as the footer writes that range, so a gauge that takes some of a release's ranges takes the readings of those ranges alone, and no read of the series carries the column. A `series.parquet` that names no range the footer records for one of its readings still reads as its own gauge's series, whereas a gauge seeded from a release holding such a file takes no range from that release, and fetches its whole record from USGS instead.
 - A whole fetch that stops partway keeps no window and leaves every range the gauge held in place, so a gauge holding none asks for its whole record again on the next fetch.
 - Except under `--refresh`, a gauge holding no range or recording another request first takes each range and the `revisions.json` the newest release holds for it under the same request, as [The First Fetch](#the-first-fetch) sets out for the NOAA stations.
-- Each range's footer records the instant it was retrieved, the query, and the commit of the code that fetched it, as a NOAA month's does.
+- The footer records, for each range, the instant it was retrieved, the query, and the commit of the code that fetched it, as it does for a NOAA month.
 - A reading USGS removes returns no modification, so it stays as held until a fetch under `--refresh` reads the whole record again.
 - Once a fetch of a gauge holding readings saves a reading USGS modified after the newest modification the gauge held, a `revisions.json` beside the `manifest.json` records each run of days holding one before the newest reading's day, as [The Release](index.md#the-release) sets out.
 

@@ -1066,8 +1066,12 @@ def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
     `data/`, leaving `data/provided/` and `data/runs/` in place.
     """
     for name in [
-        "provided/survey.csv", "runs/json_cache",
-        "stray.txt", "swot/l2/expert/SWOT_L2_LR_SSH_Expert_pass.nc"
+        "gauges/NWLON_8418150/air/series.parquet",
+        "gauges/NWLON_8418150/series.parquet",
+        "provided/survey.csv",
+        "runs/json_cache",
+        "stray.txt",
+        "swot/l2/expert/SWOT_L2_LR_SSH_Expert_pass.nc"
     ]:
         (data.root / name).parent.mkdir(exist_ok=True, parents=True)
         (data.root / name).touch()
@@ -1078,6 +1082,43 @@ def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
     assert left == {
         "provided", "provided/survey.csv", "runs", "runs/json_cache", "stray.txt"
     }
+
+
+@mark.parametrize(
+    "folder",
+    [
+        "gauges/NWLON_8418150", "gauges/NWLON_8418150/air",
+        "gauges/USGS_tide_Gardiner_ME"
+    ]
+)
+@mark.parametrize(
+    "fraction, removed",
+    [
+        param("", True, id="no fraction"),
+        param(".5", False, id="one digit"),
+        param(".500", False, id="three digits"),
+        param(".50000", False, id="five digits"),
+        param(".500000", True, id="six digits")
+    ]
+)
+def test_clean_removes_a_range_file_only_under_a_name_a_fetch_writes(
+    data     : Store,
+    folder   : str,
+    fraction : str,
+    removed  : bool
+):
+    """
+    Asserts that `clean` removes a gauge's range file only where its first
+    instant carries no fraction of a second or six digits of one, as a fetch
+    writes it, and keeps a file whose instant carries one to five digits,
+    which no fetch writes.
+    """
+    path = data.root / folder / f"20250101T000000{fraction}Z--20250201T000000Z.parquet"
+    path.parent.mkdir(parents=True)
+    path.touch()
+    data.clean(yes=True)
+
+    assert path.exists() is not removed
 
 
 VARIED = DataFrame(

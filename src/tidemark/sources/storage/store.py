@@ -1158,6 +1158,16 @@ class Store(BaseModel, extra="forbid"):
     The suffix a file is written under until it is whole.
     """
 
+    spanned: ClassVar[str] = (
+        r"[0-9]{8}T[0-9]{6}(?:[.][0-9]{6})?Z--[0-9]{8}T[0-9]{6}(?:[.][0-9]{6})?Z"
+    )
+    """
+    The pattern a range's file name holds before `.parquet` where a fetch
+    writes it, two instants in the basic format of ISO 8601 joined by a
+    double hyphen, each with or without six digits of a fraction of a
+    second, which `clean` removes as data the store owns.
+    """
+
     root: Path = Field(default_factory=lambda: Store.repository() / "data")
 
     @property
@@ -1465,9 +1475,8 @@ class Store(BaseModel, extra="forbid"):
                 )
             if len(folders) != 1 and not (len(folders) == 2 and folders[1] == "air"):
                 return False
-            instant = r"[0-9]{8}T[0-9]{6}(?:[.][0-9]{6})?Z"
-            return record or name == "means.parquet" or bool(
-                fullmatch(rf"{instant}--{instant}[.]parquet", name)
+            return record or name in {"means.parquet", "series.parquet"} or bool(
+                fullmatch(rf"{Store.spanned}[.]parquet", name)
             )
         if folders:
             return False
