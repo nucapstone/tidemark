@@ -29,8 +29,8 @@ from tidemark.tooling.repo.schemas     import Citation, Finding, Parity
 class LockCheck(Check):
     """
     Every tool `.mise/config.toml` pins has an entry in `.mise/mise.lock`
-    at that version, holding an address and a checksum for each platform
-    the lockfile covers unless the tool's own `os` list excludes it.
+    at that version, holding an address and a checksum for each platform the
+    lockfile covers unless the tool's own `os` list excludes it.
 
     `lock:check` runs `mise lock --check`, which passes a platform entry
     with no address wherever mise can look the address up and verify the
@@ -74,7 +74,7 @@ class LockCheck(Check):
                 if (
                     not block
                     and systems
-                    and system not in systems
+                    and system             not in systems
                     and f"{system}/{arch}" not in systems
                 ):
                     continue
