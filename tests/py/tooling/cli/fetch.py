@@ -627,9 +627,15 @@ def test_fetch_seeds_the_ranges_each_usgs_gauge_lacks_from_the_newest_release(
         *[reply(body=usgs_feature(saco.usgs_id))] * 2
     )
     saco.ranges.prepare(saco.request)
-    DataFrame({"time": [utc(2025, 6, 1)]}, schema={"time": Instant}).write_parquet(
-        saco.directory / covered.name
-    )
+    DataFrame(
+        {
+            "gage_feet"     : [1.5],
+            "last_modified" : [covered.end],
+            "navd88_meters" : [0.5],
+            "time"          : [covered.start]
+        },
+        schema_overrides = {"last_modified": Instant, "time": Instant}
+    ).write_parquet(saco.directory / covered.name)
     tar = tarred(Pack.USGS, saco.directory, directory=tmp_path, root=clone.root)
     rmtree(saco.directory)
     released.snapshot(carried={Pack.USGS: tar})
