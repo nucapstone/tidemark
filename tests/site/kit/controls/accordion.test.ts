@@ -87,6 +87,17 @@ describe('the accordion keyboard and non-collapsible modes', () => {
     expect(document.activeElement).toBe(triggers[0]!.element)
   })
 
+  test('moves focus with modified navigation keys without opening another item', async () => {
+    const { shown, value } = placed()
+    const triggers = shown.findAll<HTMLButtonElement>('button')
+    triggers[0]!.element.focus()
+    await triggers[0]!.trigger('keydown', { key: 'ArrowDown', shiftKey: true })
+    expect(document.activeElement).toBe(triggers[1]!.element)
+    await triggers[1]!.trigger('keydown', { ctrlKey: true, key: 'Home' })
+    expect(document.activeElement).toBe(triggers[0]!.element)
+    expect(value.value).toStrictEqual(['first'])
+  })
+
   test('wraps horizontal focus, skipping disabled triggers and leaving the open item alone', async () => {
     const { shown, value } = placed(['first'], { orientation: 'horizontal' })
     const triggers = shown.findAll<HTMLButtonElement>('button')

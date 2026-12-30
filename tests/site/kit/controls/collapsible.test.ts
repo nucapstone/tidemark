@@ -32,7 +32,9 @@ describe('the collapsible control', () => {
     expect([open.value, button.attributes('aria-expanded'), panel.attributes('hidden')])
       .toStrictEqual([true, 'true', undefined])
     control.setOpen(false)
+    // Zag queues replaceable requests in a microtask before Vue flushes the controlled prop.
+    await Promise.resolve()
     await nextTick()
-    expect([open.value, control.open]).toStrictEqual([false, false])
+    expect([open.value, control.open, button.attributes('aria-expanded')]).toStrictEqual([false, false, 'false'])
   })
 })

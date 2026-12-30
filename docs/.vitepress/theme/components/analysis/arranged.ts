@@ -198,15 +198,16 @@ export class Arranged {
   }
 
   /**
-   * Connects the expanded overlay to Zag.js's `dialog` machine for focus
-   * trapping, scroll locking, and focus restoration.
+   * Traps focus in the expanded graph. The trigger stays inside the overlay,
+   * where the dialog skips it when returning focus, so focus it after the
+   * graph has returned to the page.
    */
   useDialog(): Dialog {
     return new Dialog(this.expanded, {
       ariaLabel: 'Analysis graph',
       closeOnInteractOutside: false,
-      finalFocusEl: () => this.overlay.value?.querySelector<HTMLElement>('[data-expand]') ?? null,
-      initialFocusEl: () => this.overlay.value?.querySelector<HTMLElement>('[data-expand]') ?? null
+      initialFocusEl: this.#trigger,
+      restoreFocus: false
     })
   }
 
@@ -230,11 +231,12 @@ export class Arranged {
       { flush: 'pre' }
     )
     watch(
-      this.plan,
-      (now, before) => {
+      [this.plan, this.expanded],
+      ([now, expanded], [before, wasExpanded]) => {
         const svg = this.#drawn()
         if (!svg) return
-        if (again) svg.querySelector<SVGElement>(again)?.focus({ preventScroll: true })
+        if (wasExpanded && !expanded) this.#trigger()?.focus({ preventScroll: true })
+        else if (again) svg.querySelector<SVGElement>(again)?.focus({ preventScroll: true })
         redrawn(svg)
         if (!motion.paused.value && !this.#drag?.moved && now.told.size === before.told.size) glided(svg, before, now)
       },
@@ -266,6 +268,8 @@ export class Arranged {
     const took = this.#moved(name)
     if (took !== by) this.pins.value = new Map(this.pins.value).set(name, took)
   }
+
+  readonly #trigger = (): HTMLElement | null => this.overlay.value?.querySelector<HTMLElement>('[data-expand]') ?? null
 
   /**
    * Expands the graph or minimizes it, closing every open step on the way

@@ -138,7 +138,7 @@ export class Accordion {
   }
 
   #move(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.defaultPrevented) return
     const arrows = this.#orientation === 'vertical' ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight']
     if (!arrows.includes(event.key) && event.key !== 'Home' && event.key !== 'End') return
     const button = event.currentTarget as HTMLElement
