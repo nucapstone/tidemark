@@ -274,6 +274,17 @@ describe('holding the page still behind the expanded graph', () => {
 describe('keeping the focus inside the expanded graph', () => {
   test.override({ frame: 'clocked' })
 
+  test('returns focus to Expand when a reader presses Escape on the Heights toggle', async () => {
+    const drawn = await opening()
+    await after(2 * FRAME)
+    const toggle = drawn.find<SVGElement>('[data-toggle="heights"]')
+    toggle.element.focus()
+    expect(document.activeElement).toBe(toggle.element)
+    await toggle.trigger('keydown', { key: 'Escape' })
+    await after(2 * FRAME)
+    expect(document.activeElement).toBe(controls(drawn, 'Expand')[0]!.element)
+  })
+
   test('hides the page beside the expanded graph from assistive technology, handing the focus back to Expand on minimize', async () => {
     const link = Object.assign(document.createElement('a'), { href: '#anchors', textContent: 'Anchors and Targets' })
     document.body.append(link)
