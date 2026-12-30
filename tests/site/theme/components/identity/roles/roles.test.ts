@@ -33,7 +33,7 @@ const rolled = (): VueWrapper =>
  */
 const shown = (widget: VueWrapper): string => widget.get('[data-placing="now"]').text()
 
-describe('the roles’ deck', () => {
+describe('the order and initial state of the roles', () => {
   it('pages through each named role in the order the identity page lists them', () => {
     expect(PAGED.map(meaning => meaning.role)).toStrictEqual([
       'cite',
@@ -57,7 +57,9 @@ describe('the roles’ deck', () => {
     expect(shown(widget)).toContain(PAGED[0]!.says)
     expect(widget.findAll('[data-placing][inert]')).toHaveLength(PAGED.length - 1)
   })
+})
 
+describe('the roles’ deck', () => {
   test.each([
     { from: 1, going: -1, to: 0, turn: 'previous' },
     { from: 0, going: 1, to: 1, turn: 'next' }

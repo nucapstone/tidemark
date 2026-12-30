@@ -121,17 +121,14 @@ describe('a search', () => {
     expect(rows.find('[role="listbox"]').attributes('aria-multiselectable')).toBe('true')
   })
 
-  test(
-    'narrows the rows to the ones every word typed appears in, pointing at the first and ' + 'marking the words',
-    async () => {
-      const rows = await searched()
-      await typed(rows, 'harbor')
-      expect(rows.findAll('[role="option"]').map(row => row.text())).toStrictEqual(['Portland'])
-      expect(rows.find('label > :last-child').text()).toBe('1 found')
-      expect(pointed(rows).at(-1)).toBe('portland')
-      expect(rows.find('[role="combobox"]').attributes('aria-activedescendant')).toMatch(/-portland$/u)
-    }
-  )
+  test('narrows the rows to the ones every word typed appears in, pointing at the first and marking the words', async () => {
+    const rows = await searched()
+    await typed(rows, 'harbor')
+    expect(rows.findAll('[role="option"]').map(row => row.text())).toStrictEqual(['Portland'])
+    expect(rows.find('label > :last-child').text()).toBe('1 found')
+    expect(pointed(rows).at(-1)).toBe('portland')
+    expect(rows.find('[role="combobox"]').attributes('aria-activedescendant')).toMatch(/-portland$/u)
+  })
 
   test('says so where nothing matches, and points at nothing', async () => {
     const rows = await searched()
@@ -158,20 +155,17 @@ describe('a search', () => {
 })
 
 describe('the keys in a search', () => {
-  test(
-    'moves the pointer on the arrows while the caret stays, and names the row pointed at ' + 'on Enter',
-    async () => {
-      const rows = await searched()
-      const query = rows.find('[role="combobox"]')
-      await query.trigger('keydown', { key: 'Enter' })
-      await query.trigger('keydown', { key: 'ArrowDown' })
-      await query.trigger('keydown', { key: 'Home' })
-      await query.trigger('keydown', { key: 'ArrowDown' })
-      await query.trigger('keydown', { key: 'Enter' })
-      expect(document.activeElement).toBe(query.element)
-      expect(rows.emitted('pick')).toStrictEqual([['bath']])
-    }
-  )
+  test('moves the pointer on the arrows while the caret stays, and names the row pointed at on Enter', async () => {
+    const rows = await searched()
+    const query = rows.find('[role="combobox"]')
+    await query.trigger('keydown', { key: 'Enter' })
+    await query.trigger('keydown', { key: 'ArrowDown' })
+    await query.trigger('keydown', { key: 'Home' })
+    await query.trigger('keydown', { key: 'ArrowDown' })
+    await query.trigger('keydown', { key: 'Enter' })
+    expect(document.activeElement).toBe(query.element)
+    expect(rows.emitted('pick')).toStrictEqual([['bath']])
+  })
 
   test('drops the last word named on Backspace in an empty search, once per press', async () => {
     const rows = await searched()
@@ -183,15 +177,12 @@ describe('the keys in a search', () => {
     expect(rows.emitted('pick')).toStrictEqual([['machias']])
   })
 
-  test(
-    'keeps the caret in the search row as a row is pressed, and points at nothing as the ' + 'pointer leaves',
-    async () => {
-      const rows = await searched()
-      const pressed = new MouseEvent('mousedown', { cancelable: true })
-      rows.find('[data-value="portland"]').element.dispatchEvent(pressed)
-      expect(pressed.defaultPrevented).toBe(true)
-      await rows.find('[role="listbox"]').trigger('pointerleave')
-      expect(pointed(rows).at(-1)).toBeNull()
-    }
-  )
+  test('keeps the caret in the search row as a row is pressed, and points at nothing as the pointer leaves', async () => {
+    const rows = await searched()
+    const pressed = new MouseEvent('mousedown', { cancelable: true })
+    rows.find('[data-value="portland"]').element.dispatchEvent(pressed)
+    expect(pressed.defaultPrevented).toBe(true)
+    await rows.find('[role="listbox"]').trigger('pointerleave')
+    expect(pointed(rows).at(-1)).toBeNull()
+  })
 })

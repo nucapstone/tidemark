@@ -87,6 +87,7 @@ interface PickerProps {
   noun: string | null
   picked: readonly string[]
   readings: readonly Reading[]
+  register?: (focus: (() => void) | null) => void
 }
 
 /**
@@ -138,15 +139,24 @@ function optionRow(box: Combobox<Reading>, props: PickerProps, reading: Reading,
   )
 }
 
+function usePickerFocus(props: PickerProps, box: Combobox<Reading>): void {
+  onMounted(() => {
+    props.register?.(() => {
+      box.focusOption()
+    })
+    if (props.focus && props.noun) box.focusInput()
+    else if (props.focus) box.focusOption()
+  })
+  onUnmounted(() => {
+    props.register?.(null)
+  })
+}
+
 /**
  * Wires the combobox, query state, keyboard shortcuts, and pointer-leave
  * fallback for `CommandPicker`.
  */
-function usePicker(
-  props: PickerProps & { register?: (focus: (() => void) | null) => void },
-  pick: (value: string) => void,
-  point: (value: string | null) => void
-) {
+function usePicker(props: PickerProps, pick: (value: string) => void, point: (value: string | null) => void) {
   const id = useId()
   const query = ref('')
   const found = computed(() => props.readings.filter(reading => matches(reading, query.value)))
@@ -188,16 +198,7 @@ function usePicker(
     const fallback = props.noun ? null : ((document.activeElement as HTMLElement | null)?.dataset.value ?? null)
     preview(fallback)
   }
-  onMounted(() => {
-    props.register?.(() => {
-      box.focusOption()
-    })
-    if (props.focus && props.noun) box.focusInput()
-    else if (props.focus) box.focusOption()
-  })
-  onUnmounted(() => {
-    props.register?.(null)
-  })
+  usePickerFocus(props, box)
   return { box, found, keyed, left, marks, query }
 }
 

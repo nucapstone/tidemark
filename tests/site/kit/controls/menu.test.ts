@@ -60,7 +60,9 @@ describe('the chip a menu shows', () => {
     expect(menu().chip.find('.tm-menu-detail').exists()).toBe(false)
     expect(menu('gone').chip.find('.tm-menu-title').text()).toBe('Port Clyde')
   })
+})
 
+describe('a menu with no option picked', () => {
   test('shows what it is given while nothing it lists is picked, its prompt in place of a title', () => {
     const { chip } = menu('none', UNPICKED)
     expect([chip.get('.tm-menu-title.tm-menu-prompt').text(), chip.find('.tm-menu-detail').exists()]).toStrictEqual([
@@ -213,7 +215,7 @@ describe('picking from the list and closing it', () => {
   })
 })
 
-describe('where the list scrolls', () => {
+describe('where the list scrolls on opening', () => {
   test('opens at the top when no option is picked, even after scrolling', async () => {
     const { chip, list } = menu('none', UNPICKED)
     laid(list.element, 50)
@@ -230,7 +232,9 @@ describe('where the list scrolls', () => {
     await settled()
     expect(list.element.scrollTop).toBe(70)
   })
+})
 
+describe('where the list scrolls after opening', () => {
   test('brings an option below the list into view, and one above it back under the heading', async () => {
     const { chip, list, press } = menu('clyde')
     laid(list.element, 50)

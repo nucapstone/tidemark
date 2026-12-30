@@ -1,14 +1,17 @@
 import { Card, markKey, onPressKey, reaching } from '@tidemark/kit/chrome'
 import { PAUSES } from '@tidemark/kit/drawing'
 import { tv } from 'tailwind-variants/lite'
-import { type Ref, type VNode, defineComponent, mergeProps, onMounted, watch } from 'vue'
+import { type VNode, defineComponent, mergeProps, onMounted } from 'vue'
 
 import * as plate from '../../../lib/shared/analysis/plate.ts'
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
 import { Arranged } from './arranged.ts'
 import { stepCard } from './card.tsx'
 import { Command } from './command.tsx'
+import { useReach } from './reach.ts'
 import { Run } from './run.tsx'
+
+export { light } from './reach.ts'
 
 /**
  * The graph's parts, a frame on the sunken ground holding the drawing, its
@@ -69,8 +72,6 @@ const addressed = (command: Command): void => {
     if (named && analysis.by(analysis.STEPS, named)) command.write(named, false)
   })
 }
-
-const flag = (on: boolean): string => (on ? '1' : '0')
 
 /**
  * A dot per mark the drawing uses, holding its name back until a reader reaches
@@ -135,103 +136,40 @@ const controls = (arranged: Arranged, dialog: GraphDialog, windowed: boolean): V
 const ringed = (mark: analysis.Mark): boolean => analysis.TIDES.some(tide => tide === mark)
 
 /**
- * How the plate answers a reader reaching for a step, beside the element the
- * drawing is set into. Reaching holds the step and every step it touches,
- * raises the tide behind it, and opens its card while `cards` holds, once per
- * step rather than once per pointer move, while a playing run sets the
- * lighting aside and stages the drawing in its place until it rests.
- *
- * Args:
- *   frame : The element the drawing is set into.
- *   plan  : The laid-out graph, read again each time it moves.
- *   card  : The card each step opens in.
- *   run   : The run the command line plays on the drawing.
- *   cards : Whether reaching for a step opens its card, read each time.
+ * Let the graph handle toggles and movement before a press writes a command.
  */
-function useReach(
-  frame: Ref<HTMLElement | undefined>,
-  plan: Ref<analysis.Laid>,
-  card: Card<analysis.Step>,
-  run: Run,
-  cards: () => boolean
-): {
-  leave: () => void
-  reach: (event: Event) => void
-  redrawn: (drawn: SVGSVGElement) => void
-} {
-  let held: string | null = null
-
-  const drawn = (): SVGSVGElement | null => frame.value?.querySelector('svg') ?? null
-  const hold = (name: string | null): void => {
-    const svg = drawn()
-    if (name === held || !svg || run.open.value) return
-    held = name
-    light(svg, name, plan.value)
+function stepEvents(
+  arranged: Arranged,
+  { leave, reach }: ReturnType<typeof useReach>,
+  pressed: (name: string, keyboard: boolean) => void
+) {
+  const press = (event: Event): void => {
+    const at = reaching(event.target, 'step')
+    if (!at) return
+    reach(event)
+    pressed(at.dataset.step!, event instanceof KeyboardEvent)
   }
-
-  card.marking()
-  watch(
-    [run.at, run.order],
-    () => {
-      const svg = drawn()
-      if (!svg) return
-      if (run.open.value) {
-        held = null
-        light(svg, null, plan.value)
-      }
-      run.staged(svg)
-    },
-    { flush: 'post' }
-  )
-
+  const activate = onPressKey(press)
   return {
-    leave: () => {
-      hold(null)
-      card.release()
+    onClick: (event: MouseEvent) => {
+      if (!arranged.clicked(event)) press(event)
     },
-    reach: event => {
-      const at = reaching(event.target, 'step')
-      const step = at ? analysis.by(plan.value.steps, at.dataset.step!) : undefined
-      hold(step?.name ?? null)
-      if (!at || !step || !cards()) return
-      card.hold()
-      if (at !== card.mark.value) card.open(step, at)
+    onFocusin: reach,
+    onFocusout: leave,
+    onKeydown: (event: KeyboardEvent) => {
+      if (arranged.keyed(event) || !reaching(event.target, 'step')) return
+      activate(event)
     },
-    redrawn: svg => {
-      card.release()
-      if (!run.open.value) light(svg, held, plan.value)
-      run.staged(svg)
+    onPointerdown: (event: PointerEvent) => {
+      reach(event)
+      arranged.held(event)
+    },
+    onPointerleave: leave,
+    onPointermove: (event: PointerEvent) => {
+      reach(event)
+      arranged.moved(event)
     }
   }
-}
-
-/**
- * Marks every step, fetch, and edge with whether the held step touches it,
- * and raises the tide behind it, a fetch touching it where it feeds a step
- * that does. Passing no name sets the whole drawing back.
- *
- * Args:
- *   drawn : The element holding the drawing.
- *   name  : The step a reader is holding, or nothing once they have left.
- *   plan  : The laid-out graph, which both the lit set and the tide read.
- */
-export function light(drawn: SVGSVGElement, name: string | null, plan: analysis.Laid): void {
-  const lit = name ? analysis.kin(name, plan.steps) : null
-  const near = (one: string): boolean =>
-    !lit || lit.has(one) || plan.fetches.some(fetch => fetch.name === one && fetch.feeds.some(step => lit.has(step)))
-
-  drawn.dataset.lit = flag(lit !== null)
-  plate.boxesIn(drawn).forEach(([box, own]) => {
-    box.dataset.near = flag(near(own))
-    box.dataset.on = flag(own === name)
-  })
-  drawn.querySelectorAll<SVGElement>('[data-from]').forEach(edge => {
-    edge.dataset.near = flag(near(edge.dataset.from!) && (!lit || lit.has(edge.dataset.to!)))
-  })
-
-  const raised = name ? plate.tide(name, plan) : { over: '', under: '' }
-  drawn.querySelector(`[data-tide="${plate.WASH}"]`)!.innerHTML = raised.under
-  drawn.querySelector(`[data-tide="${plate.OVER}"]`)!.innerHTML = raised.over
 }
 
 /**
@@ -272,21 +210,11 @@ export const AnalysisGraph = defineComponent({
       run.start
     )
     const cards = (): boolean => props.cards && !arranged.expanded.value
-    const { leave, reach, redrawn } = useReach(frame, plan, card, run, cards)
-    const press = (event: Event): void => {
-      const at = reaching(event.target, 'step')
-      if (!at) return
-      reach(event)
+    const events = stepEvents(arranged, useReach(arranged, card, run, cards), (name, keyboard) => {
       run.rest()
-      command.write(at.dataset.step!, event instanceof KeyboardEvent)
-      emit('pressed', at.dataset.step!)
-    }
-    const activate = onPressKey(press)
-    const keyed = (event: KeyboardEvent): void => {
-      if (arranged.keyed(event) || !reaching(event.target, 'step')) return
-      activate(event)
-    }
-    arranged.redrawing(redrawn)
+      command.write(name, keyboard)
+      emit('pressed', name)
+    })
     addressed(command)
     return () => {
       const overlay = arranged.expanded.value ? dialog.content(true) : undefined
@@ -303,21 +231,7 @@ export const AnalysisGraph = defineComponent({
             <div
               class={parts.plate()}
               innerHTML={plate.analysisGraph(plan.value)}
-              onClick={(event: MouseEvent) => {
-                if (!arranged.clicked(event)) press(event)
-              }}
-              onFocusin={reach}
-              onFocusout={leave}
-              onKeydown={keyed}
-              onPointerdown={(event: PointerEvent) => {
-                reach(event)
-                arranged.held(event)
-              }}
-              onPointerleave={leave}
-              onPointermove={(event: PointerEvent) => {
-                reach(event)
-                arranged.moved(event)
-              }}
+              {...events}
               ref={frame}
               style={props.windowed ? undefined : { width: `${plan.value.width}px` }}
             />
