@@ -77,8 +77,8 @@ export class Combobox<T> {
           if (options.inputValue) options.inputValue.value = inputValue
           options.onInput?.(inputValue)
         },
-        onOpenChange: ({ open }: combobox.OpenChangeDetails) => {
-          options.onOpenChange?.(open)
+        onOpenChange: (change: combobox.OpenChangeDetails) => {
+          options.onOpenChange?.(change.open)
         },
         onSelect: ({ itemValue, value }: combobox.SelectionDetails) => {
           options.onSelect?.(itemValue, value)

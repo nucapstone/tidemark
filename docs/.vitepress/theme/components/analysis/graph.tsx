@@ -1,5 +1,4 @@
-import { Card, markKey, onPressKey, reaching } from '@tidemark/kit/chrome'
-import { PAUSES } from '@tidemark/kit/drawing'
+import { markKey, onPressKey, reaching } from '@tidemark/kit/chrome'
 import { tv } from 'tailwind-variants/lite'
 import { type VNode, defineComponent, mergeProps, onMounted } from 'vue'
 
@@ -8,7 +7,7 @@ import * as analysis from '../../../lib/shared/analysis/graph.ts'
 import { Arranged } from './arranged.ts'
 import { stepCard } from './card.tsx'
 import { Command } from './command.tsx'
-import { useReach } from './reach.ts'
+import { heldCard, useReach } from './reach.ts'
 import { Run } from './run.tsx'
 
 export { light } from './reach.ts'
@@ -203,7 +202,7 @@ export const AnalysisGraph = defineComponent({
     const arranged = new Arranged()
     const dialog = arranged.useDialog()
     const { frame, plan } = arranged
-    const card = new Card<analysis.Step>(PAUSES.step)
+    const card = heldCard()
     const run = new Run(() => plan.value)
     const command = new Command(
       plan.value.steps.map(step => step.name),

@@ -1,4 +1,5 @@
-import { type Card, reaching } from '@tidemark/kit/chrome'
+import { Card, reaching } from '@tidemark/kit/chrome'
+import { PAUSES } from '@tidemark/kit/drawing'
 import { watch } from 'vue'
 
 import * as plate from '../../../lib/shared/analysis/plate.ts'
@@ -7,6 +8,11 @@ import type { Arranged } from './arranged.ts'
 import type { Run } from './run.tsx'
 
 const flag = (on: boolean): string => (on ? '1' : '0')
+
+/**
+ * Builds the card a step opens in, which waits `PAUSES.step` before it opens.
+ */
+export const heldCard = (): Card<analysis.Step> => new Card<analysis.Step>(PAUSES.step)
 
 /**
  * Marks every step, fetch, and edge with whether the held step touches it,

@@ -124,6 +124,17 @@ const worded = (offered: Offered, dressed: Dressing, row = false): VNode[] => [
 ]
 
 /**
+ * Centers the highlighted option as the list takes focus, or scrolls the list
+ * to its top where no option is highlighted.
+ */
+function center(event: FocusEvent): void {
+  const target = event.currentTarget as HTMLElement
+  const row = target.querySelector<HTMLElement>('[data-select-item][data-highlighted]')
+  if (row) reveal(row, true)
+  else target.scrollTop = 0
+}
+
+/**
  * The chip naming the option `picked`, read out before the list's `label`,
  * which opens the list.
  */
@@ -174,12 +185,6 @@ const optionOf = (api: Api, offered: Offered, dressed: Dressing): VNode => (
 function panelOf(api: Api, groups: readonly Offering[], label: string, dressed: Dressing): VNode {
   const list = unlabelled(api.getListProps())
   const { hidden: _, ...panel } = api.getContentProps()
-  const center = (event: FocusEvent): void => {
-    const target = event.currentTarget as HTMLElement
-    const row = target.querySelector<HTMLElement>('[data-select-item][data-highlighted]')
-    if (row) reveal(row, true)
-    else target.scrollTop = 0
-  }
   return (
     <div
       {...panel}
