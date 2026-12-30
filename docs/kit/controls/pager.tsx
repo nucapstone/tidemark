@@ -1,5 +1,5 @@
-import * as pagination                                from '@zag-js/pagination'
-import { tv }                                         from 'tailwind-variants/lite'
+import * as pagination from '@zag-js/pagination'
+import { tv } from 'tailwind-variants/lite'
 import { type PropType, type VNode, defineComponent } from 'vue'
 
 import { useConnected } from './machine.ts'
@@ -12,11 +12,11 @@ import { useConnected } from './machine.ts'
  */
 const PARTS = tv({
   slots: {
-    base  : 'grid gap-8',
-    dots  : 'flex gap-6',
-    head  : 'flex flex-wrap items-center justify-between gap-x-10 gap-y-6',
-    turn  : 'tm-button disabled:pointer-events-none disabled:opacity-40',
-    turns : 'flex gap-6',
+    base: 'grid gap-8',
+    dots: 'flex gap-6',
+    head: 'flex flex-wrap items-center justify-between gap-x-10 gap-y-6',
+    turn: 'tm-button aria-disabled:pointer-events-none aria-disabled:opacity-40',
+    turns: 'flex gap-6',
 
     dot: [
       'size-10 cursor-pointer rounded-5 border-1.5 border-quiet p-0',
@@ -43,38 +43,38 @@ const PARTS = tv({
  *   shown : The item shown.
  */
 export const Pager = defineComponent({
-  emits : ['update:shown'],
-  name  : 'Pager',
+  emits: ['update:shown'],
+  name: 'Pager',
 
   props: {
-    items : { required: true, type: Array as PropType<readonly string[]> },
-    label : { required: true, type: String },
-    named : { default: (item: string) => item, type: Function as PropType<(item: string) => string> },
-    shown : { required: true, type: String }
+    items: { required: true, type: Array as PropType<readonly string[]> },
+    label: { required: true, type: String },
+    named: { default: (item: string) => item, type: Function as PropType<(item: string) => string> },
+    shown: { required: true, type: String }
   },
 
   setup(props, { emit }) {
     const itemAt = (page: number): string => props.items[page - 1]!
-    const api    = useConnected(pagination.machine, pagination.connect, () => ({
-      count        : props.items.length,
-      onPageChange : ({ page }: pagination.PageChangeDetails) => { emit('update:shown', itemAt(page)) },
-      page         : props.items.indexOf(props.shown) + 1,
-      pageSize     : 1,
-      translations : {
-        itemLabel        : ({ page }: { page: number }) => props.named(itemAt(page)),
-        nextTriggerLabel : 'Next',
-        prevTriggerLabel : 'Back',
-        rootLabel        : props.label
+    const api = useConnected(pagination.machine, pagination.connect, () => ({
+      count: props.items.length,
+      onPageChange: ({ page }: pagination.PageChangeDetails) => {
+        emit('update:shown', itemAt(page))
+      },
+      page: props.items.indexOf(props.shown) + 1,
+      pageSize: 1,
+      translations: {
+        itemLabel: ({ page }: { page: number }) => props.named(itemAt(page)),
+        nextTriggerLabel: 'Next',
+        previousTriggerLabel: 'Back',
+        rootLabel: props.label
       }
     }))
     return (): VNode => (
       <div {...api.value.getRootProps()} class={PARTS.base()} role='group'>
         <div class={PARTS.head()}>
-          <span class='caps'>
-            {`${api.value.page} of ${api.value.totalPages} · ${props.named(props.shown)}`}
-          </span>
+          <span class='caps'>{`${api.value.page} of ${api.value.totalPages} · ${props.named(props.shown)}`}</span>
           <span class={PARTS.turns()}>
-            <button {...api.value.getPrevTriggerProps()} class={PARTS.turn()}>
+            <button {...api.value.getPreviousTriggerProps()} class={PARTS.turn()}>
               <span aria-hidden='true'>← </span>Back
             </button>
             <button {...api.value.getNextTriggerProps()} class={PARTS.turn()}>

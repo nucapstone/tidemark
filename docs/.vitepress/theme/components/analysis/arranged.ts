@@ -1,11 +1,11 @@
-import { reaching }         from '@tidemark/kit/chrome'
-import { Dialog }           from '@tidemark/kit/controls'
+import { reaching } from '@tidemark/kit/chrome'
+import { Dialog } from '@tidemark/kit/controls'
 import { DURATIONS, EASED } from '@tidemark/kit/drawing'
-import { useMotion }        from '@tidemark/kit/motion'
+import { useMotion } from '@tidemark/kit/motion'
 import { useEventListener, useScrollLock } from '@vueuse/core'
 import { computed, ref, shallowRef, watch } from 'vue'
 
-import * as plate    from '../../../lib/shared/analysis/plate.ts'
+import * as plate from '../../../lib/shared/analysis/plate.ts'
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
 
 /**
@@ -14,11 +14,11 @@ import * as analysis from '../../../lib/shared/analysis/graph.ts'
  * was pressed and at the scale the drawing stands at on the page.
  */
 interface Drag {
-  by    : number
-  from  : number
-  moved : boolean
-  name  : string
-  scale : number
+  by: number
+  from: number
+  moved: boolean
+  name: string
+  scale: number
 }
 
 const OPENING = new Set(['Enter', ' '])
@@ -34,16 +34,18 @@ const OPENING = new Set(['Enter', ' '])
  *   now    : The plan it draws now.
  */
 function glided(drawn: SVGSVGElement, before: analysis.Laid, now: analysis.Laid): void {
-  const toggles = [...drawn.querySelectorAll<SVGElement>('[data-toggle]')].map(toggle => [toggle, toggle.dataset.toggle!, 'right'] as const)
-  const moving  = [...plate.boxesIn(drawn).map(([box, name]) => [box, name, 'left'] as const), ...toggles]
+  const toggles = [...drawn.querySelectorAll<SVGElement>('[data-toggle]')].map(
+    toggle => [toggle, toggle.dataset.toggle!, 'right'] as const
+  )
+  const moving = [...plate.boxesIn(drawn).map(([box, name]) => [box, name, 'left'] as const), ...toggles]
   moving.forEach(([box, name, side]) => {
     const was = before.at.get(name)
-    const is  = now.at.get(name)!
+    const is = now.at.get(name)!
     if (!was || (was[side] === is[side] && was.y === is.y)) return
-    box.animate(
-      [{ transform: `translate(${was[side] - is[side]}px, ${was.y - is.y}px)` }, { transform: 'none' }],
-      { duration: DURATIONS.move, easing: EASED }
-    )
+    box.animate([{ transform: `translate(${was[side] - is[side]}px, ${was.y - is.y}px)` }, { transform: 'none' }], {
+      duration: DURATIONS.move,
+      easing: EASED
+    })
   })
   drawn.querySelectorAll<SVGElement>('[data-from]').forEach(edge => {
     edge.animate([{ opacity: 0 }, {}], { duration: DURATIONS.move, easing: EASED })
@@ -70,39 +72,52 @@ function glided(drawn: SVGSVGElement, before: analysis.Laid, now: analysis.Laid)
  */
 export class Arranged {
   readonly expanded = ref(false)
-  readonly frame    = ref<HTMLElement>()
-  readonly overlay  = ref<HTMLElement>()
-  readonly opened   = shallowRef<ReadonlySet<string>>(new Set())
-  readonly pins     = shallowRef<ReadonlyMap<string, number>>(new Map())
-  readonly plan     = computed(() => analysis.laid(
-    analysis.STEPS,
-    undefined,
-    { opened: this.opened.value, pins: this.pins.value, told: this.expanded.value }
-  ))
+  readonly frame = ref<HTMLElement>()
+  readonly overlay = ref<HTMLElement>()
+  readonly opened = shallowRef<ReadonlySet<string>>(new Set())
+  readonly pins = shallowRef<ReadonlyMap<string, number>>(new Map())
+  readonly plan = computed(() =>
+    analysis.laid(analysis.STEPS, undefined, {
+      opened: this.opened.value,
+      pins: this.pins.value,
+      told: this.expanded.value
+    })
+  )
 
   #drag: Drag | null = null
-  #dragged           = false
+  #dragged = false
 
   constructor() {
     useEventListener('pointerup', () => {
       this.#dragged = this.#drag?.moved ?? false
-      this.#drag    = null
+      this.#drag = null
     })
     useEventListener('pointercancel', () => {
       this.#dragged = false
-      this.#drag    = null
+      this.#drag = null
     })
     useEventListener('keydown', (event: KeyboardEvent) => {
       if (event.key === 'Escape' && this.expanded.value) this.#show(false)
     })
     // VitePress search locks `body.style.overflow`; locking `documentElement` avoids colliding with it.
-    const locked = useScrollLock(() => typeof document === 'undefined' ? null : document.documentElement)
-    watch(this.expanded, held => {
-      locked.value = held
-      if (!held && this.opened.value.size > 0) this.opened.value = new Set()
-      const scroll = this.frame.value?.parentElement
-      if (held && scroll) scroll.scrollTo({ left: 0, top: this.#first(scroll.clientWidth) })
-    }, { flush: 'post' })
+    const locked = useScrollLock(() => (typeof document === 'undefined' ? null : document.documentElement))
+    // Lock the root first so the dialog detects the lock and skips its own overflow styles.
+    watch(
+      this.expanded,
+      held => {
+        locked.value = held
+      },
+      { flush: 'sync' }
+    )
+    watch(
+      this.expanded,
+      held => {
+        if (!held && this.opened.value.size > 0) this.opened.value = new Set()
+        const scroll = this.frame.value?.parentElement
+        if (held && scroll) scroll.scrollTo({ left: 0, top: this.#first(scroll.clientWidth) })
+      },
+      { flush: 'post' }
+    )
   }
 
   /**
@@ -114,7 +129,7 @@ export class Arranged {
    */
   readonly clicked = (event: MouseEvent): boolean => {
     const switched = reaching(event.target, 'toggle')
-    const taken    = switched !== null || this.#dragged
+    const taken = switched !== null || this.#dragged
     if (switched) this.toggle(switched.dataset.toggle!)
     this.#dragged = false
     return taken
@@ -126,12 +141,18 @@ export class Arranged {
    * rather than inside it.
    */
   readonly held = (event: PointerEvent): void => {
-    const at  = reaching(event.target, 'step')
+    const at = reaching(event.target, 'step')
     const svg = this.#drawn()
     if (!at || !svg || event.button !== 0) return
-    const name  = at.dataset.step!
+    const name = at.dataset.step!
     const width = this.plan.value.width
-    this.#drag  = { by: this.#moved(name), from: event.clientY, moved: false, name, scale: width / (svg.getBoundingClientRect().width || width) }
+    this.#drag = {
+      by: this.#moved(name),
+      from: event.clientY,
+      moved: false,
+      name,
+      scale: width / (svg.getBoundingClientRect().width || width)
+    }
   }
 
   /**
@@ -143,7 +164,7 @@ export class Arranged {
    */
   readonly keyed = (event: KeyboardEvent): boolean => {
     const switched = reaching(event.target, 'toggle')
-    const at       = reaching(event.target, 'step')
+    const at = reaching(event.target, 'step')
     if (switched && OPENING.has(event.key)) this.toggle(switched.dataset.toggle!)
     else if (at && event.altKey && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
       const name = at.dataset.step!
@@ -182,11 +203,10 @@ export class Arranged {
    */
   useDialog(): Dialog {
     return new Dialog(this.expanded, {
-      ariaLabel              : 'Analysis graph',
-      closeOnInteractOutside : false,
-      finalFocusEl           : () => this.overlay.value?.querySelector<HTMLElement>('[data-expand]') ?? null,
-      initialFocusEl         : () => this.overlay.value?.querySelector<HTMLElement>('[data-expand]') ?? null,
-      preventScroll          : false
+      ariaLabel: 'Analysis graph',
+      closeOnInteractOutside: false,
+      finalFocusEl: () => this.overlay.value?.querySelector<HTMLElement>('[data-expand]') ?? null,
+      initialFocusEl: () => this.overlay.value?.querySelector<HTMLElement>('[data-expand]') ?? null
     })
   }
 
@@ -195,21 +215,31 @@ export class Arranged {
    * again, then calls `redrawn` on the drawing.
    */
   redrawing(redrawn: (drawn: SVGSVGElement) => void): void {
-    const motion             = useMotion()
+    const motion = useMotion()
     let again: string | null = null
-    watch(this.plan, () => {
-      const focused = document.activeElement instanceof SVGElement ? document.activeElement : null
-      again         = focused?.dataset.toggle
-        ? `[data-toggle="${focused.dataset.toggle}"]`
-        : focused?.dataset.step ? `[data-step="${focused.dataset.step}"]` : null
-    }, { flush: 'pre' })
-    watch(this.plan, (now, before) => {
-      const svg = this.#drawn()
-      if (!svg) return
-      if (again) svg.querySelector<SVGElement>(again)?.focus({ preventScroll: true })
-      redrawn(svg)
-      if (!motion.paused.value && !this.#drag?.moved && now.told.size === before.told.size) glided(svg, before, now)
-    }, { flush: 'post' })
+    watch(
+      this.plan,
+      () => {
+        const focused = document.activeElement instanceof SVGElement ? document.activeElement : null
+        again = focused?.dataset.toggle
+          ? `[data-toggle="${focused.dataset.toggle}"]`
+          : focused?.dataset.step
+            ? `[data-step="${focused.dataset.step}"]`
+            : null
+      },
+      { flush: 'pre' }
+    )
+    watch(
+      this.plan,
+      (now, before) => {
+        const svg = this.#drawn()
+        if (!svg) return
+        if (again) svg.querySelector<SVGElement>(again)?.focus({ preventScroll: true })
+        redrawn(svg)
+        if (!motion.paused.value && !this.#drag?.moved && now.told.size === before.told.size) glided(svg, before, now)
+      },
+      { flush: 'post' }
+    )
   }
 
   /**
@@ -233,7 +263,7 @@ export class Arranged {
    */
   readonly #pin = (name: string, by: number): void => {
     this.pins.value = new Map(this.pins.value).set(name, by)
-    const took      = this.#moved(name)
+    const took = this.#moved(name)
     if (took !== by) this.pins.value = new Map(this.pins.value).set(name, took)
   }
 

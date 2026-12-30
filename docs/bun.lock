@@ -101,20 +101,20 @@
       "name": "@tidemark/kit",
       "dependencies": {
         "@floating-ui/dom": "1.8.1",
-        "@zag-js/accordion": "2.0.0-next.3",
-        "@zag-js/collapsible": "2.0.0-next.3",
-        "@zag-js/combobox": "2.0.0-next.3",
-        "@zag-js/core": "2.0.0-next.3",
-        "@zag-js/dialog": "2.0.0-next.3",
-        "@zag-js/meter": "2.0.0-next.3",
-        "@zag-js/pagination": "2.0.0-next.3",
-        "@zag-js/radio-group": "2.0.0-next.3",
-        "@zag-js/select": "2.0.0-next.3",
-        "@zag-js/slider": "2.0.0-next.3",
-        "@zag-js/switch": "2.0.0-next.3",
-        "@zag-js/tabs": "2.0.0-next.3",
-        "@zag-js/toggle-group": "2.0.0-next.3",
-        "@zag-js/vue": "2.0.0-next.3",
+        "@zag-js/accordion": "2.0.0-next.7",
+        "@zag-js/collapsible": "2.0.0-next.7",
+        "@zag-js/combobox": "2.0.0-next.7",
+        "@zag-js/core": "2.0.0-next.7",
+        "@zag-js/dialog": "2.0.0-next.7",
+        "@zag-js/meter": "2.0.0-next.7",
+        "@zag-js/pagination": "2.0.0-next.7",
+        "@zag-js/radio-group": "2.0.0-next.7",
+        "@zag-js/select": "2.0.0-next.7",
+        "@zag-js/slider": "2.0.0-next.7",
+        "@zag-js/switch": "2.0.0-next.7",
+        "@zag-js/tabs": "2.0.0-next.7",
+        "@zag-js/toggle-group": "2.0.0-next.7",
+        "@zag-js/vue": "2.0.0-next.7",
         "d3-ease": "3.0.2",
         "tailwind-variants": "4.2.1",
       },
@@ -788,61 +788,45 @@
 
     "@vueuse/shared": ["@vueuse/shared@15.1.0", "", { "peerDependencies": { "vue": "^3.5.0" } }, "sha512-JAbQLO+vOULt8MPR4oRbvstBuztTTMIX4LOfCGeBvp9JSgj5OppZDing3gKDrmlyUQvYYFSPIX4dxkfJgdsxWQ=="],
 
-    "@zag-js/accordion": ["@zag-js/accordion@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-Os5aSVUiJVk+7MEADjnQCGcFGjHkC7E9aUSZn3KuqccCseLXl/cmuleFQsYqZCNF66AAmnCKnRQ3eswgOPp+XQ=="],
+    "@zag-js/accordion": ["@zag-js/accordion@2.0.0-next.7", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.7", "@zag-js/core": "2.0.0-next.7", "@zag-js/dom-query": "2.0.0-next.7", "@zag-js/types": "2.0.0-next.7", "@zag-js/utils": "2.0.0-next.7" } }, "sha512-2A7qFdIg8K8YJZfN4FFN9IABJ9yuHzCLjHYCyjbfsNX+2K+r20uOdbTqT6SmsRIuHU0TYf6mQDDnpTjJd1M/Wg=="],
 
-    "@zag-js/anatomy": ["@zag-js/anatomy@2.0.0-next.3", "", {}, "sha512-Gv3/V+SAbcfsgjUQDRfDVz1X7VQonyU+IQnYJTE0RsxLnRqQnf/epsG+K3bZw2xwuED4/etxsNZcET3r/v/4Dg=="],
+    "@zag-js/anatomy": ["@zag-js/anatomy@2.0.0-next.7", "", {}, "sha512-pj/FRMMXawAZS7doWpxA5t2Yv3NJ1zDG1devjJgP93inwUVBdYJJAvpq/t9H5P0xMePKXtGJjRXwvCes3MODiQ=="],
 
-    "@zag-js/aria-hidden": ["@zag-js/aria-hidden@2.0.0-next.3", "", { "dependencies": { "@zag-js/dom-query": "2.0.0-next.3" } }, "sha512-h0eYN4l1+iEZ/5GjwEYLg4NwHo8igSiHn8HHp3JLu3bgBMf+oU+PQG39BUXaKk26+qt36Pp2CO9MwCqbCstuFA=="],
+    "@zag-js/collapsible": ["@zag-js/collapsible@2.0.0-next.7", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.7", "@zag-js/core": "2.0.0-next.7", "@zag-js/dom-query": "2.0.0-next.7", "@zag-js/types": "2.0.0-next.7", "@zag-js/utils": "2.0.0-next.7" } }, "sha512-oxfJUltU+h4FWKxJe26P8f4By2xC7/2FZ8exeEOk802EsGeXCC19zcfyr0NJACbmU5xBmAKA7u0OeFLgND6hOg=="],
 
-    "@zag-js/collapsible": ["@zag-js/collapsible@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-/CfdYb6b5/0KdiR4Tak7NRqe3E/Kk1dI+b0ayQNDTYBTstN1pdhJXxGVvHMs7zf2aOmFkFdL+GFhTxC+2Ey91A=="],
+    "@zag-js/collection": ["@zag-js/collection@2.0.0-next.7", "", { "dependencies": { "@zag-js/utils": "2.0.0-next.7" } }, "sha512-fbS0OhESnl17ro1AAoGispxcDmaAxK2sTMDzxiLWcbRQd1P0+Ykqh0N5vK2HDojWKbBJCjGcw1Y+S9A1maERdg=="],
 
-    "@zag-js/collection": ["@zag-js/collection@2.0.0-next.3", "", { "dependencies": { "@zag-js/utils": "2.0.0-next.3" } }, "sha512-DqkcRRw31CGKI85CkWC+T78VU50ouvvEBDL1ZqcgCqUYsnVJATmu0ZQ1kP6JDupZHaXRIw4614FBHZy5KxRORw=="],
+    "@zag-js/combobox": ["@zag-js/combobox@2.0.0-next.7", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.7", "@zag-js/collection": "2.0.0-next.7", "@zag-js/core": "2.0.0-next.7", "@zag-js/dom-query": "2.0.0-next.7", "@zag-js/popper": "2.0.0-next.7", "@zag-js/types": "2.0.0-next.7", "@zag-js/utils": "2.0.0-next.7" } }, "sha512-XlRKpPPlKV7JtEPJeZNu+wrs/PAGRMNwZttQkPKqQXeq94xY1mMB4laInGaCjkRNTjLOZ4P4qaiJDDxyGmW6Kg=="],
 
-    "@zag-js/combobox": ["@zag-js/combobox@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/collection": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dismissable": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/focus-visible": "2.0.0-next.3", "@zag-js/live-region": "2.0.0-next.3", "@zag-js/popper": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-njbiGvMQ74fL1Bofgbb6F1RgkoGmfwGyneZD1q/Abi47BkeWRaW3WHGKQv5qrAXlo8JiD0O15uqrQQ/bELWktQ=="],
+    "@zag-js/core": ["@zag-js/core@2.0.0-next.7", "", { "dependencies": { "@zag-js/dom-query": "2.0.0-next.7", "@zag-js/types": "2.0.0-next.7", "@zag-js/utils": "2.0.0-next.7" } }, "sha512-Giw0fFifeyH1jj3ydRBSy0VXVSHn2RE4rp9Ljo5WusvHqn8kGXvQ/VN6FRywA+BlyuUfMa2wZAT2T9gnwBBxBQ=="],
 
-    "@zag-js/core": ["@zag-js/core@2.0.0-next.3", "", { "dependencies": { "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-7Ps0Zc5HVNMBeUNBadYbqHWgOCZf4WfLCnRCAiqyIx/Cqe3C6GjpTxhqCCFM35B3k89G+czJ1zdVUkuOtVcQRg=="],
+    "@zag-js/dialog": ["@zag-js/dialog@2.0.0-next.7", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.7", "@zag-js/core": "2.0.0-next.7", "@zag-js/dom-query": "2.0.0-next.7", "@zag-js/types": "2.0.0-next.7", "@zag-js/utils": "2.0.0-next.7" } }, "sha512-r3s0u6g5a0gR4npkAvOgbBpuIX15lgvNs0xjArVeL6RP6qvTKTD7hDXVR9F/wUp2K65VvBYzowMMgNquuw12qg=="],
 
-    "@zag-js/dialog": ["@zag-js/dialog@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/aria-hidden": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dismissable": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/focus-trap": "2.0.0-next.3", "@zag-js/remove-scroll": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-jQ2jV+Kg2aXwruNmv56wjwlYIpnbbnWbBb0cqEQsqHw/cMWxnzhBH2oJ/hWtiqsvDNpQokMiIf+gKSWZRyk1Og=="],
+    "@zag-js/dom-query": ["@zag-js/dom-query@2.0.0-next.7", "", { "dependencies": { "@zag-js/types": "2.0.0-next.7", "@zag-js/utils": "2.0.0-next.7" } }, "sha512-66TKj4Wem34skR338d1Th7Izg+lr93hNUNn+XMKNuOqxDgqkxJA+mAHFeAdSBY78lvKSZFzCB5oljfL0mtFujA=="],
 
-    "@zag-js/dismissable": ["@zag-js/dismissable@2.0.0-next.3", "", { "dependencies": { "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/interact-outside": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-tXJOx39qkEoRGQzHgcbJ9mD+I8NoorsK6WNfFFp0BHuub+yhHR61QJ8/AlUIXCvqN86W6nkQ67YXWSGtleJSoQ=="],
+    "@zag-js/meter": ["@zag-js/meter@2.0.0-next.7", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.7", "@zag-js/core": "2.0.0-next.7", "@zag-js/dom-query": "2.0.0-next.7", "@zag-js/types": "2.0.0-next.7", "@zag-js/utils": "2.0.0-next.7" } }, "sha512-to+C6xb0YF3QzRSjVU5l9GVjkMPahLfNiEtVjWp7rRxvkhjzKEygSFt49FXNt5KczrGl3QnK97ZlDOvJ2DZdLw=="],
 
-    "@zag-js/dom-query": ["@zag-js/dom-query@2.0.0-next.3", "", { "dependencies": { "@zag-js/types": "2.0.0-next.3" } }, "sha512-bwtBahCat7JivtvxXhqwzwhb0RfcCQ8MHXbOKp5JDi7BP+Dvlib87EQdG22etk0qyvcCm8Nh9Vi0E/r4GtKBvw=="],
+    "@zag-js/pagination": ["@zag-js/pagination@2.0.0-next.7", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.7", "@zag-js/core": "2.0.0-next.7", "@zag-js/dom-query": "2.0.0-next.7", "@zag-js/types": "2.0.0-next.7", "@zag-js/utils": "2.0.0-next.7" } }, "sha512-7f5lA2cDSuppD5EFTAMBy4ol3zcPEoa/cTaoRRJOu6KCLxd3ZKv0LOALABKQnzqNXJSW1rF1SdfvVPJn9cyqXw=="],
 
-    "@zag-js/focus-trap": ["@zag-js/focus-trap@2.0.0-next.3", "", { "dependencies": { "@zag-js/dom-query": "2.0.0-next.3" } }, "sha512-aD/hjV5p97su/B51cqSskn1Rmx8Bsn/RciTZL2YwRpHadSiQ8h8lvlLAU6/CLTsD9BCk10KdQPcVyIpigjaUgg=="],
+    "@zag-js/popper": ["@zag-js/popper@2.0.0-next.7", "", { "dependencies": { "@floating-ui/dom": "^1.7.6", "@zag-js/dom-query": "2.0.0-next.7", "@zag-js/utils": "2.0.0-next.7" } }, "sha512-jIyXdGJBqr1HQzkfu5dFgQQyP8jkEcxxrzjq8bbVVmpuQCzlg7fDRI0NMRXLuQC4uAhX7m5Fi2tXh3tWeM4Wbg=="],
 
-    "@zag-js/focus-visible": ["@zag-js/focus-visible@2.0.0-next.3", "", { "dependencies": { "@zag-js/dom-query": "2.0.0-next.3" } }, "sha512-4n7Hfqq2BL9XNQVMtEa7VHzkGrONnXL93d2CP7XjCleSKgAiGoexUZrOuFNGqivDZdn8YZUSxrQpMdevIe8vhA=="],
+    "@zag-js/radio-group": ["@zag-js/radio-group@2.0.0-next.7", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.7", "@zag-js/core": "2.0.0-next.7", "@zag-js/dom-query": "2.0.0-next.7", "@zag-js/types": "2.0.0-next.7", "@zag-js/utils": "2.0.0-next.7" } }, "sha512-86NOcjw7pjsgMKEOZoXpqUCkY/ka7/83XeqD1UgA4oyLLPieXsFWXUAnEKnlgCPsxgo+ind6JmykgOx2i4VTVQ=="],
 
-    "@zag-js/interact-outside": ["@zag-js/interact-outside@2.0.0-next.3", "", { "dependencies": { "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-XAuHvGjECnmHBjGDQjlyu0pf+wtYYLY4Qr9XcFGIQFDoo+WIGRUuTDK4vXe31QPjOyRNrG7AJv0thqyJTlhvog=="],
+    "@zag-js/select": ["@zag-js/select@2.0.0-next.7", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.7", "@zag-js/collection": "2.0.0-next.7", "@zag-js/core": "2.0.0-next.7", "@zag-js/dom-query": "2.0.0-next.7", "@zag-js/popper": "2.0.0-next.7", "@zag-js/types": "2.0.0-next.7", "@zag-js/utils": "2.0.0-next.7" } }, "sha512-XEZjmTHd00/3/AU1teNknshhcx9GW3FH25IhKSERAbBrTcZXTcVWneYA5DDk9bXftuf1DEILDxqXxVkjT6zwyg=="],
 
-    "@zag-js/live-region": ["@zag-js/live-region@2.0.0-next.3", "", {}, "sha512-Or6GGECstHhJUWG4fS1iGh1u9Z9yWyED73HqTZVW6lyeMUxpO/f/BiCUIhMAXBuxMOe+n2CSM9o2R1r4M/YoRQ=="],
+    "@zag-js/slider": ["@zag-js/slider@2.0.0-next.7", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.7", "@zag-js/core": "2.0.0-next.7", "@zag-js/dom-query": "2.0.0-next.7", "@zag-js/types": "2.0.0-next.7", "@zag-js/utils": "2.0.0-next.7" } }, "sha512-Vd/rhNkUBk5TL+dy//xW8whCAqfRy+sIt4wckCVFDp8zQEFU77CEOOT7gkM/INpyP9TzaxCd8HT29Qu1CSG8hQ=="],
 
-    "@zag-js/meter": ["@zag-js/meter@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-Q/bF/s1/2keHuzood2gd/3iWFL9ylN1OABoLlGgB3L8IRpeXC/1P/vL5tEPo35kwTb/BjptGQzamjl0c8hwXNQ=="],
+    "@zag-js/switch": ["@zag-js/switch@2.0.0-next.7", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.7", "@zag-js/core": "2.0.0-next.7", "@zag-js/dom-query": "2.0.0-next.7", "@zag-js/types": "2.0.0-next.7", "@zag-js/utils": "2.0.0-next.7" } }, "sha512-8EwI2vpdiWprgzZHlhS/teRAHyLLLlv7N+mgYyFmh+9VRqO5KT2qBlzJheDbjrgqPwltU+/q//ZVcjylP0Vtug=="],
 
-    "@zag-js/pagination": ["@zag-js/pagination@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-O8tsZvlWaLClFAsWyWP9RxYblXAntZGihATV16KnDzhYwGzKIjgga6pD4YMX6cIS4DnDW48U909r4SXHojh0uw=="],
+    "@zag-js/tabs": ["@zag-js/tabs@2.0.0-next.7", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.7", "@zag-js/core": "2.0.0-next.7", "@zag-js/dom-query": "2.0.0-next.7", "@zag-js/types": "2.0.0-next.7", "@zag-js/utils": "2.0.0-next.7" } }, "sha512-AG/UugBQUD0qoJ1qPDJ1dTygCoZaQvryz0ot8B5bcSYX+ray8QG3RbSVs3FCa37yzo2IU6nJDz/gSVQ4oNNnXQ=="],
 
-    "@zag-js/popper": ["@zag-js/popper@2.0.0-next.3", "", { "dependencies": { "@floating-ui/dom": "^1.7.6", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-kmGQBAUhXU3Ym03B2ksdajJXGQdTn/MaEFIxUDXKkRdHrXH3hWUeEZDsFgTYqchsLLT4HX/K6YpnaEFeVUClFw=="],
+    "@zag-js/toggle-group": ["@zag-js/toggle-group@2.0.0-next.7", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.7", "@zag-js/core": "2.0.0-next.7", "@zag-js/dom-query": "2.0.0-next.7", "@zag-js/types": "2.0.0-next.7", "@zag-js/utils": "2.0.0-next.7" } }, "sha512-d7JQ4tE762oOxoznpdkWK3VLzWuvgo27Wdlcz/7zz/w1gQS217+EvjS5HtGiCmVzJTNhfOfwOazjychEuJd5fQ=="],
 
-    "@zag-js/radio-group": ["@zag-js/radio-group@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/focus-visible": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-p8JSGlvKOhkgg3FbbdHh29MfCh712duWmpnMaqlRMBmFzkztUZBCVmu1zmYpDuq2ZQMnJt48TO30opjxw1zKwg=="],
+    "@zag-js/types": ["@zag-js/types@2.0.0-next.7", "", { "dependencies": { "csstype": "3.2.4" } }, "sha512-+WyXbZOCc9IbB0Oevj2f/Y2ZJDPIQSBUpA9DR6CgyB/FrhoFyg9kUcOCamWNmisaX4/ZiF5CWHFGnj/vcxYC4Q=="],
 
-    "@zag-js/remove-scroll": ["@zag-js/remove-scroll@2.0.0-next.3", "", { "dependencies": { "@zag-js/dom-query": "2.0.0-next.3" } }, "sha512-PaUBLF7tRkc7TRsvbSDPrPeiiUPJg6mveuklXZu88KOHv3xAf40CtE9kFU8Nwk5jLm4A2kPqkB1JLM4Z0vsyqw=="],
+    "@zag-js/utils": ["@zag-js/utils@2.0.0-next.7", "", { "peerDependencies": { "@internationalized/date": ">=3.0.0" }, "optionalPeers": ["@internationalized/date"] }, "sha512-mrnXLAlWBBGtbzpFR7GxSxi7cShgIAAv19DTM0DwmMDSnRuHctmyo/pyLfglwufZhuVP6k2E5yt5niBMuPAdNg=="],
 
-    "@zag-js/select": ["@zag-js/select@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/collection": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dismissable": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/focus-visible": "2.0.0-next.3", "@zag-js/live-region": "2.0.0-next.3", "@zag-js/popper": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-kTLIkKnZrNIvsUJjtm+zW2wBEPVoNRtMabbGRIQ+XjfnsucWvka1t1IG5KPVk+tAv+mcU7oJvF+tkTl7x2A3KQ=="],
-
-    "@zag-js/slider": ["@zag-js/slider@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-4Rx4H208YmiKF04FQpx1+6JohoDrWs+wStEk4n9pL+Sv4kepCMDlVEDZ8XgOQShzDpbPBQNrJ/1LzHLFzkIiUQ=="],
-
-    "@zag-js/store": ["@zag-js/store@2.0.0-next.3", "", { "dependencies": { "proxy-compare": "3.0.1" } }, "sha512-C1bDJZOUrIgw+/cKA3kY9Jw8NdlnlGZxbIndud3ZvCNmnV+tct4hLLFWrCBJMkGDfRKyWqTQyhTQE1iO9a15hQ=="],
-
-    "@zag-js/switch": ["@zag-js/switch@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/focus-visible": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-09JRopLQGB0gTjcOOXjXGPLpMQ3Byc4x/HAOhfx8dN0c4PdvLMeYfx2tjUSjq1ItImOk/BvN2swuyK42/qfsnA=="],
-
-    "@zag-js/tabs": ["@zag-js/tabs@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-ioNuv7bI0KoOlFWtmCO/x9RjiBRVx7y4NbgaMm0ioQ967/Dy1jkpjXqqCZetSg6rr0G4hWozL6n8cT8LYwYfjA=="],
-
-    "@zag-js/toggle-group": ["@zag-js/toggle-group@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-TmfMZrxVZ9uDMR/ZkT03YingZgJib/XdaLFEy6h+9iMENKg/BB0NV/84Q1SSpWvvgFvoev8INwboz8h5WcVdGw=="],
-
-    "@zag-js/types": ["@zag-js/types@2.0.0-next.3", "", { "dependencies": { "csstype": "3.2.3" } }, "sha512-EsfhD5EnKC7r9qcUU4LP2J7OEB58kxQR7MxKIUb8VgENfA5hYvOilvw1sY6fQDc3umnjatm1Z1kolh9+wqS/zA=="],
-
-    "@zag-js/utils": ["@zag-js/utils@2.0.0-next.3", "", {}, "sha512-4EtwkQ3xiREYTBAc9P7qmWARHdScG2OXg383ZNDEvIftA1hBnPCP8kADa2P5jll2oAFjnoczS2PUe/jbutlCsw=="],
-
-    "@zag-js/vue": ["@zag-js/vue@2.0.0-next.3", "", { "dependencies": { "@zag-js/core": "2.0.0-next.3", "@zag-js/store": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" }, "peerDependencies": { "vue": ">=3.0.0" } }, "sha512-i08k/D4CZrLO8HZWa9M1kamU6Q873XiwSdq2zH8YkGfswDIHU9c2ebEJ51DLjGmFdPRHpD7EXhbEP/tnUFirbw=="],
+    "@zag-js/vue": ["@zag-js/vue@2.0.0-next.7", "", { "dependencies": { "@zag-js/core": "2.0.0-next.7", "@zag-js/types": "2.0.0-next.7", "@zag-js/utils": "2.0.0-next.7" }, "peerDependencies": { "vue": ">=3.0.0" } }, "sha512-WCv9a6cU2XIgJAZ/HedWYUnuGTX4Gyc/hoP9xFJjdz6J08DgRETRXo0gv3KVtopjw3RrUm9fDndwTg5a0obWWg=="],
 
     "abbrev": ["abbrev@5.0.0", "", {}, "sha512-/XrFJgzQQQHpti1raDJC6m4ws6aNktmjBlhk8Fdlk7LwCEuDoieEJJY9OFHjfiFJFFRM2tK+Ky/IsfbbmlMu1w=="],
 
@@ -1278,8 +1262,6 @@
 
     "proto-list": ["proto-list@1.2.4", "", {}, "sha512-vtK/94akxsTMhe0/cbfpR+syPuszcuwhqVjJq26CuNDgFGj682oRBXOP5MJpv2r7JtE8MsiepGIqvvOTBwn2vA=="],
 
-    "proxy-compare": ["proxy-compare@3.0.1", "", {}, "sha512-V9plBAt3qjMlS1+nC8771KNf6oJ12gExvaxnNzN/9yVRLdTv/lc+oJlnSzrdYDAvBfTStPCoiaCOTmTs0adv7Q=="],
-
     "reflect.getprototypeof": ["reflect.getprototypeof@1.0.10", "", { "dependencies": { "call-bind": "^1.0.8", "define-properties": "^1.2.1", "es-abstract": "^1.23.9", "es-errors": "^1.3.0", "es-object-atoms": "^1.0.0", "get-intrinsic": "^1.2.7", "get-proto": "^1.0.1", "which-builtin-type": "^1.2.1" } }, "sha512-00o4I+DVrefhv+nX0ulyi3biSHCPDe+yLv5o/p6d/UVlirijB8E16FtfwSAi4g3tcqrQ4lRAqQSoFEZJehYEcw=="],
 
     "regex": ["regex@6.1.0", "", { "dependencies": { "regex-utilities": "^2.3.0" } }, "sha512-6VwtthbV4o/7+OaAF9I5L5V3llLEsoPyq9P1JVXkedTP33c7MfCG0/5NOPcSJn0TzXcG9YUrR0gQSWioew3LDg=="],
@@ -1497,8 +1479,6 @@
     "@vue/compiler-sfc/magic-string": ["magic-string@0.30.21", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.5" } }, "sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ=="],
 
     "@vue/compiler-vapor/estree-walker": ["estree-walker@2.0.2", "", {}, "sha512-Rfkk/Mp/DL7JVje3u18FxFujQlTNR2q6QfMSMB7AvCBx91NGj/ba3kCfza0f6dVDbw7YlRf/nDrn7pQrCCyQ/w=="],
-
-    "@zag-js/types/csstype": ["csstype@3.2.3", "", {}, "sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ=="],
 
     "css-tree/mdn-data": ["mdn-data@2.27.1", "", {}, "sha512-9Yubnt3e8A0OKwxYSXyhLymGW4sCufcLG6VdiDdUGVkPhpqLxlvP5vl1983gQjJl3tqbrM731mjaZaP68AgosQ=="],
 

@@ -1,24 +1,25 @@
-import * as accordion               from '@zag-js/accordion'
+import * as accordion from '@zag-js/accordion'
 import { type ComputedRef, type Ref, nextTick } from 'vue'
 
+import { landing } from './choice.tsx'
 import { useConnected } from './machine.ts'
 
 /**
  * How an accordion opens its items and moves focus between their triggers.
  */
 export interface AccordionOptions {
-  collapsible? : boolean
-  ids?         : accordion.ElementIds
-  loopFocus?   : boolean
-  multiple?    : boolean
-  orientation? : 'horizontal' | 'vertical'
+  collapsible?: boolean
+  ids?: accordion.ElementIds
+  loopFocus?: boolean
+  multiple?: boolean
+  orientation?: 'horizontal' | 'vertical'
 }
 
 /**
  * A list of sections whose headers open and fold their panels on Zag.js's
  * `accordion` machine, which writes `aria-expanded`, `aria-controls`,
- * `aria-labelledby`, and `role='region'` and moves the keyboard's focus across
- * triggers with the arrow keys, Home, and End.
+ * `aria-labelledby`, and `role='region'`. The arrow keys, Home, and End
+ * move focus across triggers.
  *
  * Args:
  *   value   : The keys of the items currently open, which the accordion writes
@@ -28,23 +29,28 @@ export interface AccordionOptions {
  *     widget sets itself.
  */
 export class Accordion {
-  readonly #api         : ComputedRef<accordion.Api>
-  readonly #collapsible : boolean
-  readonly #multiple    : boolean
-  readonly #value       : Ref<readonly string[]>
+  readonly #api: ComputedRef<accordion.Api>
+  readonly #collapsible: boolean
+  readonly #loopFocus: boolean
+  readonly #multiple: boolean
+  readonly #orientation: 'horizontal' | 'vertical'
+  readonly #value: Ref<readonly string[]>
 
   constructor(value: Ref<readonly string[]>, options: AccordionOptions = {}) {
     this.#collapsible = options.collapsible ?? true
-    this.#multiple    = options.multiple ?? false
-    this.#value       = value
-    this.#api         = useConnected(accordion.machine, accordion.connect, () => ({
-      collapsible   : this.#collapsible,
-      ids           : options.ids,
-      loopFocus     : options.loopFocus ?? true,
-      multiple      : this.#multiple,
-      onValueChange : ({ value: next }: accordion.ValueChangeDetails) => { this.#value.value = next },
-      orientation   : options.orientation ?? 'vertical',
-      value         : [...this.#value.value]
+    this.#loopFocus = options.loopFocus ?? true
+    this.#multiple = options.multiple ?? false
+    this.#orientation = options.orientation ?? 'vertical'
+    this.#value = value
+    this.#api = useConnected(accordion.machine, accordion.connect, () => ({
+      collapsible: this.#collapsible,
+      ids: options.ids,
+      multiple: this.#multiple,
+      onValueChange: ({ value: next }: accordion.ValueChangeDetails) => {
+        this.#value.value = next
+      },
+      orientation: this.#orientation,
+      value: [...this.#value.value]
     }))
   }
 
@@ -80,7 +86,9 @@ export class Accordion {
   focus(key: string): void {
     const id = this.#api.value.getItemTriggerProps({ value: key }).id
     if (!id || typeof document === 'undefined') return
-    void nextTick(() => { document.querySelector<HTMLElement>(`#${CSS.escape(id)}`)?.focus() })
+    void nextTick(() => {
+      document.querySelector<HTMLElement>(`#${CSS.escape(id)}`)?.focus()
+    })
   }
 
   /**
@@ -115,14 +123,36 @@ export class Accordion {
    */
   trigger(key: string) {
     const props = this.#api.value.getItemTriggerProps({ value: key }) as Record<string, unknown>
-    const onClick   = props.onClick as ((event: MouseEvent) => void) | undefined
+    const onClick = props.onClick as ((event: MouseEvent) => void) | undefined
     const onFocusin = props.onFocusin as ((event: FocusEvent) => void) | undefined
     return {
       ...props,
       onClick: (event: MouseEvent) => {
         if (this.#api.value.focusedValue !== key) onFocusin?.(event as unknown as FocusEvent)
         onClick?.(event)
+      },
+      onKeydown: (event: KeyboardEvent) => {
+        this.#move(event)
       }
     }
+  }
+
+  #move(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const arrows = this.#orientation === 'vertical' ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight']
+    if (!arrows.includes(event.key) && event.key !== 'Home' && event.key !== 'End') return
+    const button = event.currentTarget as HTMLElement
+    const owner = button.dataset.accordionItemTrigger
+    const root = button.closest(`[data-accordion-root="${CSS.escape(owner!)}"]`)
+    if (!root) return
+    const all = [...root.querySelectorAll<HTMLElement>('[data-accordion-item-trigger]:not(:disabled)')].filter(
+      each => each.dataset.accordionItemTrigger === owner && !each.closest('[hidden], [inert]')
+    )
+    const at = all.indexOf(button)
+    if (at < 0) return
+    const next = landing(event.key, at, all.length, this.#loopFocus)
+    if (next === undefined) return
+    event.preventDefault()
+    all[next]?.focus()
   }
 }

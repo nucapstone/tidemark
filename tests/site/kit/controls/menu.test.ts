@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-import { Menu }             from '@tidemark/kit/controls'
-import { mount }            from '@vue/test-utils'
+import { Menu } from '@tidemark/kit/controls'
+import { mount } from '@vue/test-utils'
 import { describe, expect } from 'vitest'
-import { nextTick }         from 'vue'
+import { nextTick } from 'vue'
 
-import { FRAME, after, focusing }                from '../../common/harness/mounting.ts'
+import { FRAME, after, focusing } from '../../common/harness/mounting.ts'
 import { GROUPS, UNPICKED, menu, settled, test } from '../../common/kit/menu.ts'
 
 /**
@@ -32,20 +32,26 @@ describe('the chip a menu shows', () => {
   })
 
   test('sets the classes a widget dresses it in on the chip, its name, the panel, and every part dressed', () => {
-    const parts   = ['detail', 'group', 'mark', 'option', 'title'] as const
+    const parts = ['detail', 'group', 'mark', 'option', 'title'] as const
     const dressed = {
-      chip  : 'tm-dress-chip',
-      name  : 'tm-dress-name',
-      panel : 'tm-dress-panel',
+      chip: 'tm-dress-chip',
+      name: 'tm-dress-name',
+      panel: 'tm-dress-panel',
       ...Object.fromEntries(parts.map(part => [part, `tm-dress-${part}`]))
     }
-    const shown   = mount(Menu, { props: { dressed, groups: GROUPS, label: 'pick another gauge', picked: 'clyde' } })
+    const shown = mount(Menu, { props: { dressed, groups: GROUPS, label: 'pick another gauge', picked: 'clyde' } })
     expect([
       ...['chip', 'name', 'panel'].map(part => shown.get(`.tm-menu-${part}`).classes()),
       ...parts.map(part => shown.findAll(`.tm-menu-${part}`).filter(found => !found.classes(`tm-dress-${part}`)))
     ]).toStrictEqual([
-      expect.arrayContaining(['tm-dress-chip']), expect.arrayContaining(['tm-dress-name']),
-      expect.arrayContaining(['tm-dress-panel']), [], [], [], [], []
+      expect.arrayContaining(['tm-dress-chip']),
+      expect.arrayContaining(['tm-dress-name']),
+      expect.arrayContaining(['tm-dress-panel']),
+      [],
+      [],
+      [],
+      [],
+      []
     ])
   })
 
@@ -57,8 +63,10 @@ describe('the chip a menu shows', () => {
 
   test('shows what it is given while nothing it lists is picked, its prompt in place of a title', () => {
     const { chip } = menu('none', UNPICKED)
-    expect([chip.get('.tm-menu-title.tm-menu-prompt').text(), chip.find('.tm-menu-detail').exists()])
-      .toStrictEqual(['Pick a gauge', false])
+    expect([chip.get('.tm-menu-title.tm-menu-prompt').text(), chip.find('.tm-menu-detail').exists()]).toStrictEqual([
+      'Pick a gauge',
+      false
+    ])
     expect(chip.attributes('style')).toBe('--tm-hue: var(--tm-toronto-shown);')
   })
 
@@ -83,8 +91,10 @@ describe('the list a menu opens', () => {
     const { chip, list, open, previews, reached } = menu()
     await chip.trigger('click')
     expect([open(), reached(), previews]).toStrictEqual([true, 'Portland', ['portland']])
-    expect(list.findAll('[role=group]').map(group => group.find('.tm-menu-group').text()))
-      .toStrictEqual(['Covered by 2 passes', 'Covered by no pass'])
+    expect(list.findAll('[role=group]').map(group => group.find('.tm-menu-group').text())).toStrictEqual([
+      'Covered by 2 passes',
+      'Covered by no pass'
+    ])
     expect(list.attributes('aria-activedescendant')).toBe(list.find('[data-highlighted]').attributes('id'))
     await after(FRAME)
     expect(document.activeElement).toBe(list.element)
@@ -94,11 +104,11 @@ describe('the list a menu opens', () => {
 describe('moving through the list', () => {
   test.each([
     { key: 'ArrowDown', reached: 'Bath' },
-    { key: 'ArrowUp',   reached: 'Port Clyde, St. George' },
-    { key: 'Home',      reached: 'Port Clyde, St. George' },
-    { key: 'End',       reached: 'Bath' },
-    { key: 'b',         reached: 'Bath' },
-    { key: 'P',         reached: 'Port Clyde, St. George' }
+    { key: 'ArrowUp', reached: 'Port Clyde, St. George' },
+    { key: 'Home', reached: 'Port Clyde, St. George' },
+    { key: 'End', reached: 'Bath' },
+    { key: 'b', reached: 'Bath' },
+    { key: 'P', reached: 'Port Clyde, St. George' }
   ])('moves to $reached on $key', async ({ key, reached: to }) => {
     const { chip, press, reached } = menu()
     await chip.trigger('click')
@@ -127,10 +137,10 @@ describe('moving through the list', () => {
 
 describe('the chip while the list is shut', () => {
   test.each([
-    { key: 'Enter',     reached: 'Portland' },
-    { key: ' ',         reached: 'Portland' },
+    { key: 'Enter', reached: 'Portland' },
+    { key: ' ', reached: 'Portland' },
     { key: 'ArrowDown', reached: 'Portland' },
-    { key: 'ArrowUp',   reached: 'Portland' }
+    { key: 'ArrowUp', reached: 'Portland' }
   ])('opens on $key, reaching the option picked', async ({ key, reached: to }) => {
     const { chip, open, reached } = menu()
     await focusing('.tm-menu-chip')
@@ -141,11 +151,11 @@ describe('the chip while the list is shut', () => {
   })
 
   test.each([
-    { key: 'Home',       picked: 'clyde' },
-    { key: 'End',        picked: 'bath' },
-    { key: 'ArrowLeft',  picked: 'clyde' },
+    { key: 'Home', picked: 'clyde' },
+    { key: 'End', picked: 'bath' },
+    { key: 'ArrowLeft', picked: 'clyde' },
     { key: 'ArrowRight', picked: 'bath' },
-    { key: 'b',          picked: 'bath' }
+    { key: 'b', picked: 'bath' }
   ])('picks $picked on $key without opening, as a native select does', async ({ key, picked: to }) => {
     const { chip, open, picked } = menu()
     await focusing('.tm-menu-chip')
@@ -158,8 +168,11 @@ describe('the rows a menu lists', () => {
   test('splits a row’s words as the chip does, while a reader hears them whole, and checks the row picked', () => {
     const rows = menu('bath').shown.findAll('.tm-menu-option')
     expect(rows.map(row => row.attributes('aria-label'))).toStrictEqual(['Port Clyde, St. George', 'Portland', 'Bath'])
-    expect(rows.map(row => row.findAll('span:not(.tm-menu-mark)').map(one => one.text())))
-      .toStrictEqual([['Port Clyde', 'St. George'], ['Portland'], ['Bath']])
+    expect(rows.map(row => row.findAll('span:not(.tm-menu-mark)').map(one => one.text()))).toStrictEqual([
+      ['Port Clyde', 'St. George'],
+      ['Portland'],
+      ['Bath']
+    ])
     expect(rows.map(row => row.attributes('data-state'))).toStrictEqual(['unchecked', 'unchecked', 'checked'])
   })
 })
@@ -201,6 +214,15 @@ describe('picking from the list and closing it', () => {
 })
 
 describe('where the list scrolls', () => {
+  test('opens at the top when no option is picked, even after scrolling', async () => {
+    const { chip, list } = menu('none', UNPICKED)
+    laid(list.element, 50)
+    list.element.scrollTop = 40
+    await chip.trigger('click')
+    await settled()
+    expect(list.element.scrollTop).toBe(0)
+  })
+
   test('centers the option picked once the list opens', async () => {
     const { chip, list } = menu('bath')
     laid(list.element, 50)

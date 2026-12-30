@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { Combobox }             from '@tidemark/kit/controls'
-import { mount }                from '@vue/test-utils'
+import { Combobox } from '@tidemark/kit/controls'
+import { mount } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
-import { computed, h, ref }     from 'vue'
+import { computed, h, ref } from 'vue'
 
 import { test } from '../../common/harness/mounting.ts'
 
@@ -15,40 +15,52 @@ const ITEMS = [
 const toggled = (list: readonly string[], value: string): readonly string[] =>
   list.includes(value) ? list.filter(each => each !== value) : [...list, value]
 
-function placed(options: { escape?: boolean, homeEnd?: boolean, items?: readonly (typeof ITEMS)[number][] } = {}) {
-  const query       = ref('')
-  const picked      = ref<readonly string[]>([])
+function placed(options: { escape?: boolean; homeEnd?: boolean; items?: readonly (typeof ITEMS)[number][] } = {}) {
+  const query = ref('')
+  const picked = ref<readonly string[]>([])
   const highlighted = ref<string | null>(null)
-  const onInput     = vi.fn<(value: string) => void>()
-  const onOpen      = vi.fn<(open: boolean) => void>()
-  const source      = ref<readonly (typeof ITEMS)[number][]>(options.items ?? ITEMS)
-  let control!      : Combobox<(typeof ITEMS)[number]>
-  const shown       = mount({
-    setup() {
-      const filtered = computed(() => source.value.filter(item =>
-        item.label.toLowerCase().includes(query.value.toLowerCase())))
-      control = new Combobox(filtered, {
-        escape       : options.escape,
-        homeEnd      : options.homeEnd,
-        inputValue   : query,
-        itemLabel    : item => item.label,
-        itemValue    : item => item.value,
-        multiple     : true,
-        onHighlight  : value => { highlighted.value = value },
-        onInput,
-        onOpenChange : onOpen,
-        onSelect     : value => { picked.value = toggled(picked.value, value) },
-        open         : true,
-        value        : picked
-      })
-      return () => h('div', control.root, [
-        h('label', control.label, 'Places'),
-        h('input', control.input),
-        h('div', { ...control.list, 'aria-label': 'Places' }, filtered.value.map(item =>
-          h('button', { ...control.item(item), type: 'button' }, item.label)))
-      ])
-    }
-  }, { attachTo: document.body })
+  const onInput = vi.fn<(value: string) => void>()
+  const onOpen = vi.fn<(open: boolean) => void>()
+  const source = ref<readonly (typeof ITEMS)[number][]>(options.items ?? ITEMS)
+  let control!: Combobox<(typeof ITEMS)[number]>
+  const shown = mount(
+    {
+      setup() {
+        const filtered = computed(() =>
+          source.value.filter(item => item.label.toLowerCase().includes(query.value.toLowerCase()))
+        )
+        control = new Combobox(filtered, {
+          escape: options.escape,
+          homeEnd: options.homeEnd,
+          inputValue: query,
+          itemLabel: item => item.label,
+          itemValue: item => item.value,
+          multiple: true,
+          onHighlight: value => {
+            highlighted.value = value
+          },
+          onInput,
+          onOpenChange: onOpen,
+          onSelect: value => {
+            picked.value = toggled(picked.value, value)
+          },
+          open: true,
+          value: picked
+        })
+        return () =>
+          h('div', control.root, [
+            h('label', control.label, 'Places'),
+            h('input', control.input),
+            h(
+              'div',
+              { ...control.list, 'aria-label': 'Places' },
+              filtered.value.map(item => h('button', { ...control.item(item), type: 'button' }, item.label))
+            )
+          ])
+      }
+    },
+    { attachTo: document.body }
+  )
   return { control, highlighted, onInput, onOpen, picked, query, shown, source }
 }
 
@@ -56,7 +68,7 @@ describe('the combobox control', () => {
   test('filters items, updates aria-activedescendant on arrow keys, and selects on Enter or click', async () => {
     const { control, highlighted, onInput, picked, shown } = placed()
     const input = shown.get('[role="combobox"]')
-    const list  = shown.get('[role="listbox"]')
+    const list = shown.get('[role="listbox"]')
     expect(input.attributes('aria-controls')).toBe(list.attributes('id'))
     await input.setValue('ba')
     expect(onInput).toHaveBeenCalledWith('ba')
@@ -74,7 +86,7 @@ describe('the combobox control', () => {
 
   test('ignores Home, End, and Escape when disabled and highlights or clears programmatically', async () => {
     const { control, highlighted, shown } = placed({ escape: false, homeEnd: false })
-    const input                           = shown.get('[role="combobox"]')
+    const input = shown.get('[role="combobox"]')
     await input.trigger('keydown', { key: 'Home' })
     await input.trigger('keydown', { key: 'End' })
     await input.trigger('keydown', { key: 'Escape' })
@@ -83,6 +95,7 @@ describe('the combobox control', () => {
     expect(control.highlighted).toBe('bath')
     control.highlight(null)
     expect(control.highlighted).toBeNull()
+    expect(highlighted.value).toBeNull()
     control.focusInput()
     expect(document.activeElement).toBe(input.element)
   })
@@ -123,19 +136,22 @@ describe('the combobox listbox focus and movement', () => {
 
 describe('the combobox defaults and unmounted options', () => {
   test('works without optional callbacks or inputValue and handles unrendered option focus', async () => {
-    const open   = ref(true)
-    let control! : Combobox<(typeof ITEMS)[number]>
-    const shown  = mount({
-      setup() {
-        control = new Combobox(ITEMS, {
-          itemLabel : item => item.label,
-          itemValue : item => item.value,
-          open,
-          value     : []
-        })
-        return () => h('div', control.root, [h('input', control.input)])
-      }
-    }, { attachTo: document.body })
+    const open = ref(true)
+    let control!: Combobox<(typeof ITEMS)[number]>
+    const shown = mount(
+      {
+        setup() {
+          control = new Combobox(ITEMS, {
+            itemLabel: item => item.label,
+            itemValue: item => item.value,
+            open,
+            value: []
+          })
+          return () => h('div', control.root, [h('input', control.input)])
+        }
+      },
+      { attachTo: document.body }
+    )
 
     const input = shown.get('[role="combobox"]')
     await input.setValue('po')

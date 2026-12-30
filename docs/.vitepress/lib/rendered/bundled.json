@@ -81,10 +81,6 @@
         "copyrights" : ["Copyright (c) 2021 Chakra UI"],
         "license"    : "MIT"
     },
-    "@zag-js/aria-hidden"        : {
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
-        "license"    : "MIT"
-    },
     "@zag-js/collapsible"        : {
         "copyrights" : ["Copyright (c) 2021 Chakra UI"],
         "license"    : "MIT"
@@ -105,27 +101,7 @@
         "copyrights" : ["Copyright (c) 2021 Chakra UI"],
         "license"    : "MIT"
     },
-    "@zag-js/dismissable"        : {
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
-        "license"    : "MIT"
-    },
     "@zag-js/dom-query"          : {
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
-        "license"    : "MIT"
-    },
-    "@zag-js/focus-trap"         : {
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
-        "license"    : "MIT"
-    },
-    "@zag-js/focus-visible"      : {
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
-        "license"    : "MIT"
-    },
-    "@zag-js/interact-outside"   : {
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
-        "license"    : "MIT"
-    },
-    "@zag-js/live-region"        : {
         "copyrights" : ["Copyright (c) 2021 Chakra UI"],
         "license"    : "MIT"
     },
@@ -142,10 +118,6 @@
         "license"    : "MIT"
     },
     "@zag-js/radio-group"        : {
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
-        "license"    : "MIT"
-    },
-    "@zag-js/remove-scroll"      : {
         "copyrights" : ["Copyright (c) 2021 Chakra UI"],
         "license"    : "MIT"
     },

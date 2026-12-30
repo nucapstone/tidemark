@@ -1,14 +1,14 @@
 import { Card, markKey, onPressKey, reaching } from '@tidemark/kit/chrome'
-import { PAUSES }                  from '@tidemark/kit/drawing'
-import { tv }                      from 'tailwind-variants/lite'
+import { PAUSES } from '@tidemark/kit/drawing'
+import { tv } from 'tailwind-variants/lite'
 import { type Ref, type VNode, defineComponent, mergeProps, onMounted, watch } from 'vue'
 
-import * as plate    from '../../../lib/shared/analysis/plate.ts'
+import * as plate from '../../../lib/shared/analysis/plate.ts'
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
-import { Arranged }  from './arranged.ts'
-import { stepCard }  from './card.tsx'
-import { Command }   from './command.tsx'
-import { Run }       from './run.tsx'
+import { Arranged } from './arranged.ts'
+import { stepCard } from './card.tsx'
+import { Command } from './command.tsx'
+import { Run } from './run.tsx'
 
 /**
  * The graph's parts, a frame on the sunken ground holding the drawing, its
@@ -22,22 +22,24 @@ import { Run }       from './run.tsx'
  * drawing to stand centered at a narrower width.
  */
 const PARTS = tv({
-  compoundVariants: [{ class: { frame: 'rounded-8 border border-rule', scroll: 'overflow-x-auto' }, expanded: false, windowed: false }],
+  compoundVariants: [
+    { class: { frame: 'rounded-8 border border-rule', scroll: 'overflow-x-auto' }, expanded: false, windowed: false }
+  ],
   slots: {
-    button   : 'tm-button tm-button-compact',
-    controls : 'absolute bottom-12.8 left-12.8 flex gap-6',
-    dot      : 'shrink-0 rounded-pill',
-    frame    : 'tr @container box-border w-full bg-sunken py-14.4 pr-35.2 pl-12.8',
-    plate    : 'wide-children',
-    scroll   : ''
+    button: 'tm-button tm-button-compact',
+    controls: 'absolute bottom-12.8 left-12.8 flex gap-6',
+    dot: 'shrink-0 rounded-pill',
+    frame: 'tr @container box-border w-full bg-sunken py-14.4 pr-35.2 pl-12.8',
+    plate: 'wide-children',
+    scroll: ''
   },
   variants: {
-    expanded : {
-      false : { frame: 'relative' },
-      true  : { frame: 'fixed inset-0 flex flex-col', scroll: 'min-h-0 flex-1 overflow-auto' }
+    expanded: {
+      false: { frame: 'relative' },
+      true: { frame: 'fixed inset-0 flex flex-col', scroll: 'min-h-0 flex-1 overflow-auto' }
     },
-    ringed   : { false: { dot: 'size-11 bg-hue' }, true: { dot: 'size-13 border-3 border-hue bg-page' } },
-    windowed : { false: {}, true: { frame: 'mx-auto max-w-368' } }
+    ringed: { false: { dot: 'size-11 bg-hue' }, true: { dot: 'size-13 border-3 border-hue bg-page' } },
+    windowed: { false: {}, true: { frame: 'mx-auto max-w-368' } }
   }
 })
 
@@ -49,12 +51,12 @@ const PARTS = tv({
 const RAISED = { zIndex: 'calc(var(--vp-z-index-backdrop) + var(--tm-stack-1))' }
 
 const SAID: Readonly<Record<analysis.Mark, string>> = {
-  entry  : 'an entry',
-  fetch  : 'a fetch',
-  from   : 'came from',
-  into   : 'ends up in',
-  object : 'an object',
-  table  : 'a table'
+  entry: 'an entry',
+  fetch: 'a fetch',
+  from: 'came from',
+  into: 'ends up in',
+  object: 'an object',
+  table: 'a table'
 }
 
 /**
@@ -68,7 +70,7 @@ const addressed = (command: Command): void => {
   })
 }
 
-const flag = (on: boolean): string => on ? '1' : '0'
+const flag = (on: boolean): string => (on ? '1' : '0')
 
 /**
  * A dot per mark the drawing uses, holding its name back until a reader reaches
@@ -80,19 +82,26 @@ const flag = (on: boolean): string => on ? '1' : '0'
  * Args:
  *   marks: The marks the graph actually uses, which the key names.
  */
-const key = (marks: readonly analysis.Mark[]): VNode => markKey('right-12.8 bottom-12.8', marks.map(mark => ({
-  ink  : analysis.ink(mark),
-  mark : <i class={PARTS({ ringed: ringed(mark) }).dot()} style={{ '--tm-hue': analysis.ink(mark) }} />,
-  name : SAID[mark],
-  word : analysis.word(mark)
-})))
+const key = (marks: readonly analysis.Mark[]): VNode =>
+  markKey(
+    'right-12.8 bottom-12.8',
+    marks.map(mark => ({
+      ink: analysis.ink(mark),
+      mark: <i class={PARTS({ ringed: ringed(mark) }).dot()} style={{ '--tm-hue': analysis.ink(mark) }} />,
+      name: SAID[mark],
+      word: analysis.word(mark)
+    }))
+  )
 
 /**
  * The marks the key names, every kind the graph's steps take, the fetch where
  * the graph draws one, and the two tides.
  */
-const used = (plan: analysis.Laid): analysis.Mark[] =>
-  [...analysis.kinds(plan.steps), ...plan.fetches.length > 0 ? ['fetch' as const] : [], ...analysis.TIDES]
+const used = (plan: analysis.Laid): analysis.Mark[] => [
+  ...analysis.kinds(plan.steps),
+  ...(plan.fetches.length > 0 ? ['fetch' as const] : []),
+  ...analysis.TIDES
+]
 
 /**
  * The controls in the frame's lower left, the one expanding the graph over
@@ -114,9 +123,11 @@ const controls = (arranged: Arranged, dialog: GraphDialog, windowed: boolean): V
           {expanded ? 'Minimize the graph' : 'Expand the graph'}
         </button>
       )}
-      {arranged.pins.value.size > 0
-        ? <button class={PARTS().button()} onClick={arranged.reset} type='button'>Reset positions</button>
-        : null}
+      {arranged.pins.value.size > 0 ? (
+        <button class={PARTS().button()} onClick={arranged.reset} type='button'>
+          Reset positions
+        </button>
+      ) : null}
     </div>
   )
 }
@@ -137,15 +148,21 @@ const ringed = (mark: analysis.Mark): boolean => analysis.TIDES.some(tide => tid
  *   run   : The run the command line plays on the drawing.
  *   cards : Whether reaching for a step opens its card, read each time.
  */
-function useReach(frame: Ref<HTMLElement | undefined>, plan: Ref<analysis.Laid>, card: Card<analysis.Step>, run: Run, cards: () => boolean): {
-  leave   : () => void
-  reach   : (event: Event) => void
-  redrawn : (drawn: SVGSVGElement) => void
+function useReach(
+  frame: Ref<HTMLElement | undefined>,
+  plan: Ref<analysis.Laid>,
+  card: Card<analysis.Step>,
+  run: Run,
+  cards: () => boolean
+): {
+  leave: () => void
+  reach: (event: Event) => void
+  redrawn: (drawn: SVGSVGElement) => void
 } {
   let held: string | null = null
 
   const drawn = (): SVGSVGElement | null => frame.value?.querySelector('svg') ?? null
-  const hold  = (name: string | null): void => {
+  const hold = (name: string | null): void => {
     const svg = drawn()
     if (name === held || !svg || run.open.value) return
     held = name
@@ -153,30 +170,34 @@ function useReach(frame: Ref<HTMLElement | undefined>, plan: Ref<analysis.Laid>,
   }
 
   card.marking()
-  watch([run.at, run.order], () => {
-    const svg = drawn()
-    if (!svg) return
-    if (run.open.value) {
-      held = null
-      light(svg, null, plan.value)
-    }
-    run.staged(svg)
-  }, { flush: 'post' })
+  watch(
+    [run.at, run.order],
+    () => {
+      const svg = drawn()
+      if (!svg) return
+      if (run.open.value) {
+        held = null
+        light(svg, null, plan.value)
+      }
+      run.staged(svg)
+    },
+    { flush: 'post' }
+  )
 
   return {
-    leave : () => {
+    leave: () => {
       hold(null)
       card.release()
     },
-    reach : event => {
-      const at   = reaching(event.target, 'step')
+    reach: event => {
+      const at = reaching(event.target, 'step')
       const step = at ? analysis.by(plan.value.steps, at.dataset.step!) : undefined
       hold(step?.name ?? null)
       if (!at || !step || !cards()) return
       card.hold()
       if (at !== card.mark.value) card.open(step, at)
     },
-    redrawn : svg => {
+    redrawn: svg => {
       card.release()
       if (!run.open.value) light(svg, held, plan.value)
       run.staged(svg)
@@ -195,14 +216,14 @@ function useReach(frame: Ref<HTMLElement | undefined>, plan: Ref<analysis.Laid>,
  *   plan  : The laid-out graph, which both the lit set and the tide read.
  */
 export function light(drawn: SVGSVGElement, name: string | null, plan: analysis.Laid): void {
-  const lit  = name ? analysis.kin(name, plan.steps) : null
-  const near = (one: string): boolean => !lit || lit.has(one)
-    || plan.fetches.some(fetch => fetch.name === one && fetch.feeds.some(step => lit.has(step)))
+  const lit = name ? analysis.kin(name, plan.steps) : null
+  const near = (one: string): boolean =>
+    !lit || lit.has(one) || plan.fetches.some(fetch => fetch.name === one && fetch.feeds.some(step => lit.has(step)))
 
   drawn.dataset.lit = flag(lit !== null)
   plate.boxesIn(drawn).forEach(([box, own]) => {
     box.dataset.near = flag(near(own))
-    box.dataset.on   = flag(own === name)
+    box.dataset.on = flag(own === name)
   })
   drawn.querySelectorAll<SVGElement>('[data-from]').forEach(edge => {
     edge.dataset.near = flag(near(edge.dataset.from!) && (!lit || lit.has(edge.dataset.to!)))
@@ -236,43 +257,70 @@ export function light(drawn: SVGSVGElement, name: string | null, plan: analysis.
  * `docs:render` task wrote it out of the package.
  */
 export const AnalysisGraph = defineComponent({
-  name  : 'AnalysisGraph',
-  props : { cards: { default: true, type: Boolean }, windowed: { default: false, type: Boolean } },
-  emits : { pressed: (step: string) => step.length > 0 },
+  name: 'AnalysisGraph',
+  props: { cards: { default: true, type: Boolean }, windowed: { default: false, type: Boolean } },
+  emits: { pressed: (step: string) => step.length > 0 },
 
   setup(props, { emit }) {
     const arranged = new Arranged()
-    const dialog   = arranged.useDialog()
+    const dialog = arranged.useDialog()
     const { frame, plan } = arranged
-    const card     = new Card<analysis.Step>(PAUSES.step)
-    const run      = new Run(() => plan.value)
-    const command  = new Command(plan.value.steps.map(step => step.name), run.start)
-    const cards    = (): boolean => props.cards && !arranged.expanded.value
+    const card = new Card<analysis.Step>(PAUSES.step)
+    const run = new Run(() => plan.value)
+    const command = new Command(
+      plan.value.steps.map(step => step.name),
+      run.start
+    )
+    const cards = (): boolean => props.cards && !arranged.expanded.value
     const { leave, reach, redrawn } = useReach(frame, plan, card, run, cards)
     const press = (event: Event): void => {
       const at = reaching(event.target, 'step')
       if (!at) return
-      reach(event); run.rest(); command.write(at.dataset.step!, event instanceof KeyboardEvent); emit('pressed', at.dataset.step!)
+      reach(event)
+      run.rest()
+      command.write(at.dataset.step!, event instanceof KeyboardEvent)
+      emit('pressed', at.dataset.step!)
     }
     const activate = onPressKey(press)
-    const keyed    = (event: KeyboardEvent): void => {
+    const keyed = (event: KeyboardEvent): void => {
       if (arranged.keyed(event) || !reaching(event.target, 'step')) return
       activate(event)
     }
-    arranged.redrawing(redrawn); addressed(command)
+    arranged.redrawing(redrawn)
+    addressed(command)
     return () => {
       const overlay = arranged.expanded.value ? dialog.content(true) : undefined
-      const parts   = PARTS({ expanded: arranged.expanded.value, windowed: props.windowed })
+      const parts = PARTS({ expanded: arranged.expanded.value, windowed: props.windowed })
       return (
-        <div {...(overlay ? { ...overlay, style: undefined } : {})} class={parts.frame()} ref={arranged.overlay} style={arranged.expanded.value ? RAISED : undefined}>
+        <div
+          {...overlay}
+          class={parts.frame()}
+          ref={arranged.overlay}
+          style={overlay ? [overlay.style, RAISED] : undefined}
+        >
           {command.drawn(run.bands(), run.open.value)}
           <div class={parts.scroll()}>
-            <div class={parts.plate()} innerHTML={plate.analysisGraph(plan.value)}
-              onClick={(event: MouseEvent) => { if (!arranged.clicked(event)) press(event) }}
-              onFocusin={reach} onFocusout={leave} onKeydown={keyed}
-              onPointerdown={(event: PointerEvent) => { reach(event); arranged.held(event) }}
-              onPointerleave={leave} onPointermove={(event: PointerEvent) => { reach(event); arranged.moved(event) }}
-              ref={frame} style={props.windowed ? undefined : { width: `${plan.value.width}px` }} />
+            <div
+              class={parts.plate()}
+              innerHTML={plate.analysisGraph(plan.value)}
+              onClick={(event: MouseEvent) => {
+                if (!arranged.clicked(event)) press(event)
+              }}
+              onFocusin={reach}
+              onFocusout={leave}
+              onKeydown={keyed}
+              onPointerdown={(event: PointerEvent) => {
+                reach(event)
+                arranged.held(event)
+              }}
+              onPointerleave={leave}
+              onPointermove={(event: PointerEvent) => {
+                reach(event)
+                arranged.moved(event)
+              }}
+              ref={frame}
+              style={props.windowed ? undefined : { width: `${plan.value.width}px` }}
+            />
           </div>
           {key(used(plan.value))}
           {controls(arranged, dialog, props.windowed)}

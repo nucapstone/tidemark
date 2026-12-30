@@ -1,4 +1,4 @@
-import * as combobox                                                            from '@zag-js/combobox'
+import * as combobox from '@zag-js/combobox'
 import { type ComputedRef, type MaybeRefOrGetter, type Ref, computed, toValue } from 'vue'
 
 import { unlabelled, useConnected } from './machine.ts'
@@ -8,24 +8,23 @@ import { unlabelled, useConnected } from './machine.ts'
  * answers highlights and picks.
  */
 export interface ComboboxOptions<T> {
-  closeOnSelect?     : boolean
-  escape?            : boolean
-  homeEnd?           : boolean
-  ids?               : combobox.ElementIds
-  inputBehavior?     : 'autohighlight' | 'autocomplete' | 'none'
-  inputValue?        : Ref<string>
-  itemLabel          : (item: T) => string
-  itemValue          : (item: T) => string
-  loopFocus?         : boolean
-  multiple?          : boolean
-  onHighlight?       : (value: string | null) => void
-  onInput?           : (value: string) => void
-  onOpenChange?      : (open: boolean) => void
-  onSelect?          : (value: string, values: readonly string[]) => void
-  open?              : MaybeRefOrGetter<boolean>
-  placeholder?       : string
-  selectionBehavior? : 'clear' | 'preserve' | 'replace'
-  value              : MaybeRefOrGetter<readonly string[]>
+  closeOnSelect?: boolean
+  escape?: boolean
+  homeEnd?: boolean
+  ids?: combobox.ElementIds
+  inputValue?: Ref<string>
+  itemLabel: (item: T) => string
+  itemValue: (item: T) => string
+  loopFocus?: boolean
+  multiple?: boolean
+  onHighlight?: (value: string | null) => void
+  onInput?: (value: string) => void
+  onOpenChange?: (open: boolean) => void
+  onSelect?: (value: string, values: readonly string[]) => void
+  open?: MaybeRefOrGetter<boolean>
+  placeholder?: string
+  selectionBehavior?: 'clear' | 'preserve' | 'replace'
+  value: MaybeRefOrGetter<readonly string[]>
 }
 
 /**
@@ -40,51 +39,56 @@ export interface ComboboxOptions<T> {
  *     query input, and callbacks for highlights and picks.
  */
 export class Combobox<T> {
-  readonly #api        : ComputedRef<combobox.Api>
-  readonly #collection : ComputedRef<ReturnType<typeof combobox.collection<T>>>
-  readonly #escape     : boolean
-  readonly #homeEnd    : boolean
-  readonly #items      : MaybeRefOrGetter<readonly T[]>
-  readonly #itemValue  : (item: T) => string
-  readonly #value      : MaybeRefOrGetter<readonly string[]>
+  readonly #api: ComputedRef<combobox.Api>
+  readonly #collection: ComputedRef<ReturnType<typeof combobox.collection<T>>>
+  readonly #escape: boolean
+  readonly #homeEnd: boolean
+  readonly #items: MaybeRefOrGetter<readonly T[]>
+  readonly #itemValue: (item: T) => string
+  readonly #value: MaybeRefOrGetter<readonly string[]>
 
   constructor(items: MaybeRefOrGetter<readonly T[]>, options: ComboboxOptions<T>) {
-    this.#escape     = options.escape ?? true
-    this.#homeEnd    = options.homeEnd ?? true
-    this.#items      = items
-    this.#itemValue  = options.itemValue
-    this.#value      = options.value
-    this.#collection = computed(() => combobox.collection({
-      itemToString : options.itemLabel,
-      itemToValue  : options.itemValue,
-      items        : [...toValue(this.#items)]
-    }))
-    this.#api = useConnected(combobox.machine, combobox.connect, () => ({
-      closeOnSelect      : options.closeOnSelect ?? false,
-      collection         : this.#collection.value,
-      ids                : options.ids,
-      inputBehavior      : options.inputBehavior ?? 'none',
-      inputValue         : options.inputValue?.value,
-      loopFocus          : options.loopFocus ?? false,
-      multiple           : options.multiple ?? false,
-      onHighlightChange  : ({ highlightedValue }: combobox.HighlightChangeDetails) => {
-        options.onHighlight?.(highlightedValue)
-      },
-      onInputValueChange : ({ inputValue }: combobox.InputValueChangeDetails) => {
-        if (options.inputValue) options.inputValue.value = inputValue
-        options.onInput?.(inputValue)
-      },
-      onOpenChange       : ({ open }: combobox.OpenChangeDetails) => {
-        options.onOpenChange?.(open)
-      },
-      onSelect           : ({ itemValue, value }: combobox.SelectionDetails) => {
-        options.onSelect?.(itemValue, value)
-      },
-      open               : toValue(options.open) ?? true,
-      placeholder        : options.placeholder,
-      selectionBehavior  : options.selectionBehavior ?? 'preserve',
-      value              : [...toValue(this.#value)]
-    }))
+    this.#escape = options.escape ?? true
+    this.#homeEnd = options.homeEnd ?? true
+    this.#items = items
+    this.#itemValue = options.itemValue
+    this.#value = options.value
+    this.#collection = computed(() =>
+      combobox.collection({
+        itemToString: options.itemLabel,
+        itemToValue: options.itemValue,
+        items: [...toValue(this.#items)]
+      })
+    )
+    this.#api = useConnected(combobox.machine, combobox.connect, () => {
+      const open = toValue(options.open) ?? true
+      return {
+        closeOnSelect: options.closeOnSelect ?? false,
+        collection: this.#collection.value,
+        ids: options.ids,
+        inline: open && !options.onOpenChange,
+        inputValue: options.inputValue?.value,
+        loopFocus: options.loopFocus ?? false,
+        multiple: options.multiple ?? false,
+        onHighlightChange: ({ highlightedValue }: combobox.HighlightChangeDetails) => {
+          options.onHighlight?.(highlightedValue)
+        },
+        onInputValueChange: ({ inputValue }: combobox.InputValueChangeDetails) => {
+          if (options.inputValue) options.inputValue.value = inputValue
+          options.onInput?.(inputValue)
+        },
+        onOpenChange: ({ open }: combobox.OpenChangeDetails) => {
+          options.onOpenChange?.(open)
+        },
+        onSelect: ({ itemValue, value }: combobox.SelectionDetails) => {
+          options.onSelect?.(itemValue, value)
+        },
+        open,
+        placeholder: options.placeholder,
+        selectionBehavior: options.selectionBehavior ?? 'preserve',
+        value: [...toValue(this.#value)]
+      }
+    })
   }
 
   /**
@@ -99,12 +103,12 @@ export class Combobox<T> {
    * rendered listbox alone rather than Zag's unrendered content wrapper.
    */
   get input() {
-    const props     = this.#api.value.getInputProps() as Record<string, unknown>
+    const props = this.#api.value.getInputProps() as Record<string, unknown>
     const onKeydown = props.onKeydown as ((event: KeyboardEvent) => void) | undefined
     return {
       ...props,
       'aria-controls': this.#api.value.getListProps().id,
-      onKeydown      : (event: KeyboardEvent) => {
+      onKeydown: (event: KeyboardEvent) => {
         if (!this.#homeEnd && (event.key === 'Home' || event.key === 'End')) return
         if (!this.#escape && event.key === 'Escape') return
         onKeydown?.(event)
@@ -162,8 +166,7 @@ export class Combobox<T> {
    * Highlights the option holding `value`, or clears the highlight for null.
    */
   highlight(value: string | null): void {
-    if (value === null) this.#api.value.clearHighlightValue()
-    else this.#api.value.setHighlightValue(value)
+    this.#api.value.setHighlightedValue(value)
   }
 
   /**
@@ -175,7 +178,9 @@ export class Combobox<T> {
     const props = this.#api.value.getItemProps({ item }) as Record<string, unknown>
     return {
       ...props,
-      onPointerenter: () => { this.highlight(value) }
+      onPointerenter: () => {
+        this.highlight(value)
+      }
     }
   }
 
@@ -185,18 +190,20 @@ export class Combobox<T> {
    */
   move(key: string): string | null {
     const collection = this.#collection.value
-    const from       = this.highlighted ?? toValue(this.#value)[0] ?? null
+    const from = this.highlighted ?? toValue(this.#value)[0] ?? null
     let next: string | null = null
     if (key === 'Home') next = collection.firstValue
     else if (key === 'End') next = collection.lastValue
-    else if (key === 'ArrowDown') next = from ? (collection.getNextValue(from) ?? collection.lastValue) : collection.firstValue
-    else if (key === 'ArrowUp') next = from ? (collection.getPreviousValue(from) ?? collection.firstValue) : collection.lastValue
+    else if (key === 'ArrowDown')
+      next = from ? (collection.getNextValue(from) ?? collection.lastValue) : collection.firstValue
+    else if (key === 'ArrowUp')
+      next = from ? (collection.getPreviousValue(from) ?? collection.firstValue) : collection.lastValue
     else return null
     if (!next) return null
     this.highlight(next)
     const item = toValue(this.#items).find(each => this.#itemValue(each) === next)
-    const id   = item ? this.#api.value.getItemProps({ item }).id : undefined
-    const el   = id && typeof document !== 'undefined' ? document.querySelector<HTMLElement>(`#${CSS.escape(id)}`) : null
+    const id = item ? this.#api.value.getItemProps({ item }).id : undefined
+    const el = id && typeof document !== 'undefined' ? document.querySelector<HTMLElement>(`#${CSS.escape(id)}`) : null
     el?.scrollIntoView?.({ block: 'nearest' })
     el?.focus()
     return next
