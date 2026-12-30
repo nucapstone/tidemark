@@ -54,7 +54,7 @@ The setup script the site serves at `https://tidemark.fyi/start` takes an empty 
 curl -fsSL https://tidemark.fyi/start | sh
 ```
 
-1. It downloads two files the site serves beside it into a temporary folder, meaning `https://tidemark.fyi/mise`, the installer generated with [`mise generate install-script`](https://mise.jdx.dev/cli/generate/install-script.html) for `min_version` in `.mise/config.toml`, with each build’s checksum intact and the delays between GitHub retries removed, and `https://tidemark.fyi/bootstrap.toml`, the configuration the rest of the run reads
+1. It downloads two files the site serves beside it into a temporary folder, meaning `https://tidemark.fyi/mise`, the installer generated with [`mise generate install-script`](https://mise.jdx.dev/cli/generate/install-script.html) for `min_version` in `.mise/config.toml`, with each build's checksum intact and the delays between GitHub retries removed, and `https://tidemark.fyi/bootstrap.toml`, the configuration the rest of the run reads
 2. It runs the installer under `bash`, which installs that `mise` at `~/.local/bin/mise` where none is there or the one there is older, keeps one of that version or newer, since `min_version` is the oldest the configuration accepts, and prints the version it leaves there
 3. It hands every later step to [`mise bootstrap`](https://mise.jdx.dev/bootstrap.html) on that configuration, which reads and writes none of the reader's own `mise` configuration, as [The Bootstrap Steps](#the-bootstrap-steps) below sets out
 4. It ends on a line naming `cd ~/tidemark && mise test`, run in a new terminal, a run that takes about 6m 23s on 10 workers on a fresh Mac

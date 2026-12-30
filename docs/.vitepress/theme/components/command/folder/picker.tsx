@@ -106,6 +106,7 @@ const finder = (box: Combobox<Reading>, props: PickerProps, query: string, found
  */
 function optionRow(box: Combobox<Reading>, props: PickerProps, reading: Reading, marks: readonly string[]): VNode {
   const state = box.state(reading)
+  const item = { ...box.item(reading), onPointerleave: undefined }
   const parts = PARTS({
     bars: props.bars,
     mark: state.selected ? 'check' : state.highlighted ? 'aim' : undefined,
@@ -113,7 +114,7 @@ function optionRow(box: Combobox<Reading>, props: PickerProps, reading: Reading,
   })
   return (
     <button
-      {...mergeProps(box.item(reading), {
+      {...mergeProps(item, {
         class: SLOTS.row(),
         'data-pointed': flag(state.highlighted),
         onFocus: () => {

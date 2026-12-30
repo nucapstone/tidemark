@@ -84,6 +84,12 @@ describe('the combobox control', () => {
     expect(picked.value).toStrictEqual(['portland', 'bath'])
   })
 
+  test('requests closing a controlled list on Alt+Up', async () => {
+    const { shown, onOpen } = placed()
+    await shown.get('[role="combobox"]').trigger('keydown', { altKey: true, key: 'ArrowUp' })
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith(false)
+  })
+
   test('ignores Home, End, and Escape when disabled and highlights or clears programmatically', async () => {
     const { control, highlighted, shown } = placed({ escape: false, homeEnd: false })
     const input = shown.get('[role="combobox"]')

@@ -144,7 +144,11 @@ describe('a search', () => {
 
   test('clears the preview once when the pointer leaves or the search loses its last match', async () => {
     const rows = await searched()
-    await rows.get('[data-value="bath"]').trigger('pointerenter')
+    const bath = rows.get('[data-value="bath"]')
+    await bath.trigger('pointerenter')
+    await bath.trigger('pointermove')
+    await bath.trigger('pointerleave')
+    expect(pointed(rows)).toStrictEqual(['bath'])
     await rows.get('[role="listbox"]').trigger('pointerleave')
     expect(pointed(rows)).toStrictEqual(['bath', null])
     await typed(rows, 'harbor')
