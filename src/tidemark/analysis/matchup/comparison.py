@@ -882,8 +882,8 @@ class Comparison(ComparedTables):
             f"passes since {traces['time'].min():%B %Y}, with the station's "
             "hourly level between them as a band. A thread runs from each pass "
             "in its window down to that pass's residual, and each pill spans "
-            "the height's uncertainty. A band covers half the kept passes, and "
-            "a tick down the right edge marks every kept pass. "
+            "the height's uncertainty. A second band covers half the kept "
+            "passes, and a tick down the right edge marks every kept pass. "
             "[`mise run data:compare`](../reproduce/tasks.md#data) regenerates "
             "the table the figure draws."
         )

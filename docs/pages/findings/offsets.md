@@ -16,7 +16,7 @@ The figure below follows one gauge through every pass, in three charts. The firs
 
 <!-- tidemark-offsets-portland -->
 
-Portland is an agency anchor, so its offset measures SWOT itself. The passes the screen keeps read the water 7.7 cm above NOAA's gauge at their median, half of them within 2.1 cm of it, and 289 of the 323 sit above the gauge. The figure below draws NOAA's level at each of the 329 passes since July 2023, with the station's hourly level between them as a band. A thread runs from each pass in its window down to that pass's residual, and each pill spans the height's uncertainty. A band covers half the kept passes, and a tick down the right edge marks every kept pass. [`mise run data:compare`](../reproduce/tasks.md#data) regenerates the table the figure draws.
+Portland is an agency anchor, so its offset measures SWOT itself. The passes the screen keeps read the water 7.7 cm above NOAA's gauge at their median, half of them within 2.1 cm of it, and 289 of the 323 sit above the gauge. The figure below draws NOAA's level at each of the 329 passes since July 2023, with the station's hourly level between them as a band. A thread runs from each pass in its window down to that pass's residual, and each pill spans the height's uncertainty. A second band covers half the kept passes, and a tick down the right edge marks every kept pass. [`mise run data:compare`](../reproduce/tasks.md#data) regenerates the table the figure draws.
 
 <!-- /tidemark-offsets-portland -->
 
