@@ -400,52 +400,6 @@ class Listing(RootModel[list[Granule]]):
         return cls(sorted(newest.values(), key=attrgetter("start")))
 
 
-class Window(NamedTuple):
-    """
-    The lines of a pass and the pixels of each of its groups holding every
-    sample within reach of a gauge, as `Reach.windowed` finds them.
-    """
-
-    lines: range
-    """
-    The run of lines, which every group shares.
-    """
-
-    pixels: Mapping[str, range]
-    """
-    The run of pixels of each group, under the group's path, which is empty
-    for the root.
-    """
-
-    @property
-    def asked(self) -> Self:
-        """
-        Gives the window a request names, holding the first line or pixel
-        in place of each run holding none, since a DAP slice names one at
-        least.
-        """
-        return Window(
-            self.lines or range(1),
-            {group: run or range(1) for group, run in self.pixels.items()}
-        )
-
-    def sliced(self, group: str) -> dict[str, slice]:
-        """
-        Gives the lines and the pixels of the group at `group` as the slices
-        `Dataset.isel` reads, every pixel where the window names none of
-        that group, as at the root of a file holding its pixels in groups.
-        """
-        pixels = self.pixels.get(group)
-
-        return {
-            "num_lines"  : slice(self.lines.start, self.lines.stop),
-            "num_pixels" : slice(None) if pixels is None else slice(
-                pixels.start,
-                pixels.stop
-            )
-        }
-
-
 class OpendapPass(Fetched):
     """
     One pass as PO.DAAC's OPeNDAP service describes it in its DAP4 metadata
@@ -1021,6 +975,52 @@ class Reach(Request):
                 )
             }
         )
+
+
+class Window(NamedTuple):
+    """
+    The lines of a pass and the pixels of each of its groups holding every
+    sample within reach of a gauge, as `Reach.windowed` finds them.
+    """
+
+    lines: range
+    """
+    The run of lines, which every group shares.
+    """
+
+    pixels: Mapping[str, range]
+    """
+    The run of pixels of each group, under the group's path, which is empty
+    for the root.
+    """
+
+    @property
+    def asked(self) -> Self:
+        """
+        Gives the window a request names, holding the first line or pixel
+        in place of each run holding none, since a DAP slice names one at
+        least.
+        """
+        return Window(
+            self.lines or range(1),
+            {group: run or range(1) for group, run in self.pixels.items()}
+        )
+
+    def sliced(self, group: str) -> dict[str, slice]:
+        """
+        Gives the lines and the pixels of the group at `group` as the slices
+        `Dataset.isel` reads, every pixel where the window names none of
+        that group, as at the root of a file holding its pixels in groups.
+        """
+        pixels = self.pixels.get(group)
+
+        return {
+            "num_lines"  : slice(self.lines.start, self.lines.stop),
+            "num_pixels" : slice(None) if pixels is None else slice(
+                pixels.start,
+                pixels.stop
+            )
+        }
 
 
 class Parts(Request):

@@ -102,14 +102,16 @@ class Repository:
                 path.write_text(text, encoding="utf-8")
 
 
-def passed(cwd: Path, *args: str) -> set[str]:
+def initialized(root: Path) -> Repository:
     """
-    Runs the task from `cwd` with `args`.
+    Lays out a scratch git repository in `root` on one commit holding its
+    `.gitignore`.
+    """
+    made = Repository(root)
+    made.git("init", "--quiet")
+    made.committed({".gitignore": "/.cache/\n"})
 
-    Returns:
-        The test modules whose tests passed.
-    """
-    return passed_modules(ran(cwd, PYTHON, *args).stdout.splitlines())
+    return made
 
 
 @fixture
@@ -120,17 +122,25 @@ def repository(tmp_path: Path) -> Repository:
     return initialized(tmp_path)
 
 
-def ran(cwd: Path, task: str, *args: str) -> CompletedProcess:
+def mise(
+    monkeypatch : MonkeyPatch,
+    repository  : Repository,
+    status      : str
+) -> CompletedProcess:
     """
-    Runs the task file at `task` under `ROOT` from `cwd` with `args`, and
-    with `MISE_PROJECT_ROOT` naming `ROOT` so the task reaches the library
-    it sources.
+    Runs `mise run py:affected` over `repository`, keeping mise's state
+    under its `.cache/` and its record there, whose `pytest` exits with
+    `status`.
     """
+    monkeypatch.setenv("MISE_STATE_DIR", str(repository.root / ".cache/state"))
+    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(repository.root))
+    monkeypatch.setenv("STATUS", status)
+    monkeypatch.setenv("TESTMON_DATAFILE", str(repository.root / ".cache/testmon/data"))
+
     return run(
-        [ROOT / task, *args],
+        ["mise", "run", "py:affected"],
         capture_output = True,
-        cwd            = cwd,
-        env            = environ | {"MISE_PROJECT_ROOT": str(ROOT)},
+        cwd            = repository.root,
         text           = True
     )
 
@@ -164,35 +174,29 @@ def tested(
     return repository
 
 
-def test_the_check_runs_the_lints_and_the_selected_tests():
+def passed(cwd: Path, *args: str) -> set[str]:
     """
-    Pins that `repo:check` runs the lints and the type check `repo:verify`
-    runs, beside the two selected test runs in place of the full suites.
-    """
-    tasks = Tree().tasks
-    lints = {
-        "gha:lint", "lock:check", "py:lint", "repo:style", "site:lint", "site:typecheck"
-    }
+    Runs the task from `cwd` with `args`.
 
-    assert (
-        set(tasks["repo:check"].depends),
-        lints <= set(tasks["repo:verify"].depends)
-    ) == (
-        lints | {"py:affected", "site:affected"},
-        True
+    Returns:
+        The test modules whose tests passed.
+    """
+    return passed_modules(ran(cwd, PYTHON, *args).stdout.splitlines())
+
+
+def ran(cwd: Path, task: str, *args: str) -> CompletedProcess:
+    """
+    Runs the task file at `task` under `ROOT` from `cwd` with `args`, and
+    with `MISE_PROJECT_ROOT` naming `ROOT` so the task reaches the library
+    it sources.
+    """
+    return run(
+        [ROOT / task, *args],
+        capture_output = True,
+        cwd            = cwd,
+        env            = environ | {"MISE_PROJECT_ROOT": str(ROOT)},
+        text           = True
     )
-
-
-def initialized(root: Path) -> Repository:
-    """
-    Lays out a scratch git repository in `root` on one commit holding its
-    `.gitignore`.
-    """
-    made = Repository(root)
-    made.git("init", "--quiet")
-    made.committed({".gitignore": "/.cache/\n"})
-
-    return made
 
 
 @fixture(scope="module")
@@ -246,27 +250,26 @@ def suite(
     return Repository(tmp_path)
 
 
-def mise(
-    monkeypatch : MonkeyPatch,
-    repository  : Repository,
-    status      : str
-) -> CompletedProcess:
+def test_a_failing_run_of_every_test_leaves_the_failed_tests_to_py_affected(
+    mised       : Repository,
+    monkeypatch : MonkeyPatch
+):
     """
-    Runs `mise run py:affected` over `repository`, keeping mise's state
-    under its `.cache/` and its record there, whose `pytest` exits with
-    `status`.
+    Pins that `py:whole` ends on pytest's status for failed tests, leaving
+    `py:affected` to rerun them and report the failure, while any other
+    status, over a later change, stops the run before `py:affected`.
     """
-    monkeypatch.setenv("MISE_STATE_DIR", str(repository.root / ".cache/state"))
-    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(repository.root))
-    monkeypatch.setenv("STATUS", status)
-    monkeypatch.setenv("TESTMON_DATAFILE", str(repository.root / ".cache/testmon/data"))
+    failed = mise(monkeypatch, mised, "1")
+    mised.written({"uv.lock": "changed\n"})
+    stopped = mise(monkeypatch, mised, "2")
 
-    return run(
-        ["mise", "run", "py:affected"],
-        capture_output = True,
-        cwd            = repository.root,
-        text           = True
-    )
+    assert (
+        failed.stdout.count("--testmon-noselect"),
+        failed.stdout.count("--testmon-forceselect"),
+        failed.returncode,
+        stopped.returncode != 0,
+        "--testmon-forceselect" in stopped.stdout
+    ) == (1, 1, 1, True, False)
 
 
 @mark.parametrize(
@@ -425,26 +428,17 @@ def mised(placed: Placer, repository: Repository) -> Repository:
     return repository
 
 
-def test_a_failing_run_of_every_test_leaves_the_failed_tests_to_py_affected(
-    mised       : Repository,
-    monkeypatch : MonkeyPatch
-):
+def test_an_edit_in_the_second_of_the_index_reaches_the_staged_tree(tested: Repository):
     """
-    Pins that `py:whole` ends on pytest's status for failed tests, leaving
-    `py:affected` to rerun them and report the failure, while any other
-    status, over a later change, stops the run before `py:affected`.
+    Pins that a same-size edit made in the second git last wrote the index
+    reaches the tree the run reads.
     """
-    failed = mise(monkeypatch, mised, "1")
-    mised.written({"uv.lock": "changed\n"})
-    stopped = mise(monkeypatch, mised, "2")
+    tested.rewritten({"tests/fixtures/held.txt": "hold\n"})
 
-    assert (
-        failed.stdout.count("--testmon-noselect"),
-        failed.stdout.count("--testmon-forceselect"),
-        failed.returncode,
-        stopped.returncode != 0,
-        "--testmon-forceselect" in stopped.stdout
-    ) == (1, 1, 1, True, False)
+    assert ran(tested.root, PYTHON).stdout.splitlines()[1].split()[1] == tested.git(
+        "hash-object",
+        "tests/fixtures/held.txt"
+    )
 
 
 @mark.parametrize(
@@ -485,16 +479,22 @@ def test_a_change_to_a_file_every_test_reads_runs_every_test_once(
     ) == (int(whole), 1, int(whole) + 1, 0, True)
 
 
-def test_an_edit_in_the_second_of_the_index_reaches_the_staged_tree(tested: Repository):
+def test_the_check_runs_the_lints_and_the_selected_tests():
     """
-    Pins that a same-size edit made in the second git last wrote the index
-    reaches the tree the run reads.
+    Pins that `repo:check` runs the lints and the type check `repo:verify`
+    runs, beside the two selected test runs in place of the full suites.
     """
-    tested.rewritten({"tests/fixtures/held.txt": "hold\n"})
+    tasks = Tree().tasks
+    lints = {
+        "gha:lint", "lock:check", "py:lint", "repo:style", "site:lint", "site:typecheck"
+    }
 
-    assert ran(tested.root, PYTHON).stdout.splitlines()[1].split()[1] == tested.git(
-        "hash-object",
-        "tests/fixtures/held.txt"
+    assert (
+        set(tasks["repo:check"].depends),
+        lints <= set(tasks["repo:verify"].depends)
+    ) == (
+        lints | {"py:affected", "site:affected"},
+        True
     )
 
 

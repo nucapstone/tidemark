@@ -1,52 +1,54 @@
-import * as dialog                  from '@zag-js/dialog'
+import * as dialog from '@zag-js/dialog'
 import { type ComputedRef, type Ref } from 'vue'
 
 import { useConnected } from './machine.ts'
 
 /**
- * How a dialog labels itself, traps focus, locks scroll, and handles dismissal.
+ * A dialog's label, modality, focus targets, and dismissal rules.
  */
 export interface DialogOptions {
-  ariaLabel?              : string
-  closeOnEscape?          : boolean
-  closeOnInteractOutside? : boolean
-  finalFocusEl?           : () => HTMLElement | null
-  initialFocusEl?         : () => HTMLElement | null
-  modal?                  : boolean
-  preventScroll?          : boolean
-  restoreFocus?           : boolean
-  role?                   : 'alertdialog' | 'dialog'
-  trapFocus?              : boolean
+  ariaLabel?: string
+  closeOnEscape?: boolean
+  closeOnInteractOutside?: boolean
+  finalFocusEl?: () => HTMLElement | null
+  initialFocusEl?: () => HTMLElement | null
+  /**
+   * The default (`true`) traps focus, locks scrolling, and makes the rest of the page inert.
+   * `'trap-focus'` traps focus but leaves the page usable. `false` also lets focus leave the dialog.
+   */
+  modal?: boolean | 'trap-focus'
+  restoreFocus?: boolean
+  role?: 'alertdialog' | 'dialog'
 }
 
 /**
- * A modal or non-modal dialog on Zag.js's `dialog` machine, providing
- * `role='dialog'`, `aria-modal`, focus trapping, scroll lock, Escape and
- * outside-press dismissal, and focus restoration to its trigger.
+ * A dialog on Zag.js's `dialog` machine. By default, Escape or an outside
+ * press closes it and returns focus to its trigger.
  *
  * Args:
  *   open    : Whether the dialog stands open, which the machine writes back.
- *   options : Accessibility label, dismissal rules, and focus-trap behavior.
+ *   options : Accessibility label, modality, focus targets, and dismissal rules.
  */
 export class Dialog {
-  readonly #api  : ComputedRef<dialog.Api>
-  readonly #open : Ref<boolean>
+  readonly #api: ComputedRef<dialog.Api>
+  readonly #open: Ref<boolean>
 
   constructor(open: Ref<boolean>, options: DialogOptions = {}) {
     this.#open = open
-    this.#api  = useConnected(dialog.machine, dialog.connect, () => ({
-      'aria-label'           : options.ariaLabel,
-      closeOnEscape          : options.closeOnEscape ?? true,
-      closeOnInteractOutside : options.closeOnInteractOutside ?? true,
-      finalFocusEl           : options.finalFocusEl,
-      initialFocusEl         : options.initialFocusEl,
-      modal                  : options.modal ?? true,
-      onOpenChange           : (details: dialog.OpenChangeDetails) => { this.#open.value = details.open },
-      open                   : this.#open.value,
-      preventScroll          : options.preventScroll ?? true,
-      restoreFocus           : options.restoreFocus ?? true,
-      role                   : options.role ?? 'dialog',
-      trapFocus              : options.trapFocus ?? true
+    this.#api = useConnected(dialog.machine, dialog.connect, (): Omit<dialog.Props, 'id'> => ({
+      'aria-label': options.ariaLabel,
+      dismissable: details => {
+        if (details.reason === 'escape-key') return options.closeOnEscape ?? true
+        return dialog.isDismissedFromInside(details) || (options.closeOnInteractOutside ?? true)
+      },
+      finalFocusEl: options.restoreFocus === false ? false : options.finalFocusEl,
+      initialFocusEl: options.initialFocusEl,
+      modal: options.modal ?? true,
+      onOpenChange: ({ open: next }) => {
+        this.#open.value = next
+      },
+      open: this.#open.value,
+      role: options.role ?? 'dialog'
     }))
   }
 

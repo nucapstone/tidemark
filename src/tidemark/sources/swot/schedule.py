@@ -129,9 +129,15 @@ class Schedule(Tables):
         passes = self.ground_tracks["pass_number"].n_unique()
         starts = self.cycles["start"]
         notes  = {
-            "counts"    : ("gauge", f"{(self.counts['passes'] > 0).sum()} with a pass"),
-            "cycles"    : ("cycle", f"{starts.min():%Y-%m} to {starts.max():%Y-%m}"),
-            "distances" : ("pair", f"within {Half.OUTER / 1000:g} km"),
+            "counts"        : (
+                "gauge",
+                f"{(self.counts['passes'] > 0).sum()} with a pass"
+            ),
+            "cycles"        : (
+                "cycle",
+                f"{starts.min():%Y-%m} to {starts.max():%Y-%m}"
+            ),
+            "distances"     : ("pair", f"within {Half.OUTER / 1000:g} km"),
             "ground_tracks" : ("point", f"along {Unit.PASS.amount(passes)}"),
             "looks"         : ("look due", f"{self.looks['seen'].sum():,} held")
         }

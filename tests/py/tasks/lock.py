@@ -4,7 +4,7 @@ task script declaring its own dependencies, and `bun.lock` to the published
 advisories as well as to their manifests, holds `.mise/mise.lock` to `mise
 lock --check` and to a dry run of `mise lock` that prunes no locked version
 and fails to resolve no tool, and holds `docs/public/mise` to the installer
-`mise generate install-script` writes for the pinned `min_version`, so a
+for the pinned `min_version` with delays between retries removed, so a
 finding from any of them fails the task and no run changes the lockfile. A
 dependency of the site's manifest or the kit's that pins no exact version
 fails the task too, named beside its line, as does an advisory `mise audit`
@@ -373,11 +373,62 @@ def test_a_drifted_installer_fails_the_task_naming_the_command(
     ran = checked(audited)
 
     assert ran.returncode == 1
-    assert (
-        f"mise generate install-script --version {MISE['min_version']} "
-        "--write docs/public/mise"
-    ) in ran.stderr
+    assert "mise run lock:check -- --write-installer" in ran.stderr
     assert CHECK not in calls()
+
+
+def test_a_generated_installer_keeps_retries_without_waiting(
+    audited     : Copy,
+    calls       : Calls,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Checks that writing and comparing the installer preserve the attempt
+    limit and the checksum while removing the delay and its announcement.
+    """
+    generated = tmp_path / "generated"
+    generated.write_text(
+        "retry_attempts=4\n"
+        "retry_delay=1\n"
+        'info "mise: could not download $retry_url, retrying in ${retry_delay}s"\n'
+        'sleep "$retry_delay"\n'
+        "retry_attempt=$((retry_attempt + 1))\n"
+        "retry_delay=$((retry_delay * 2))\n"
+        "checksum=abc\n",
+        encoding = "utf-8"
+    )
+    monkeypatch.setenv("GENERATED", str(generated))
+    monkeypatch.setenv("usage_write_installer", "true")
+    assert checked(audited).returncode == 0
+    assert (audited.root / "docs/public/mise").read_text(encoding="utf-8") == (
+        "retry_attempts=4\n"
+        'info "mise: could not download $retry_url, retrying"\n'
+        "retry_attempt=$((retry_attempt + 1))\n"
+        "checksum=abc\n"
+    )
+    monkeypatch.delenv("usage_write_installer")
+    assert checked(audited).returncode == 0
+
+
+def test_a_generated_installer_with_an_unexpected_delay_stops_the_write(
+    audited     : Copy,
+    calls       : Calls,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Checks that a new delay in the generated script leaves the file intact.
+    """
+    installer = audited.root / "docs/public/mise"
+    before    = installer.read_bytes()
+    generated = tmp_path / "generated"
+    generated.write_text("sleep 1\n", encoding="utf-8")
+    monkeypatch.setenv("GENERATED", str(generated))
+    monkeypatch.setenv("usage_write_installer", "true")
+
+    assert checked(audited).returncode == 1
+    assert installer.read_bytes() == before
 
 
 def test_a_loose_dependency_an_override_repeats_is_named_once(

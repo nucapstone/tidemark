@@ -190,14 +190,14 @@ testpaths                = ["tests/py"]
 
 [tool.uv]
 build-constraint-dependencies = [
-    "packaging==26.3",
+    "packaging==26.4",
     "pathspec==1.1.1",
     "pluggy==1.7.0",
-    "tomlkit==0.15.2",
+    "tomlkit==0.15.3",
     "trove-classifiers==2026.9.21.13"
 ]
 exclude-newer                 = "P3D"
 preview-features              = ["audit-command"]
 python-downloads              = "never"
 python-preference             = "only-system"
-required-version              = "==0.13.13"
+required-version              = "==0.14.0"

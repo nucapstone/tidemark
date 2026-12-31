@@ -33,6 +33,32 @@ class Shade(StrEnum):
     LIGHT = auto()
 
 
+def plan(
+    *rooms : str,
+    start  : Annotated[date, Parameter(group=Group("Span", help="The days to cover."))],
+    coats  : int   = 2,
+    dry    : bool  = False,
+    label  : str   = "wall",
+    shade  : Shade = Shade.LIGHT,
+    width  : float = 1.5
+):
+    """
+    Plans a coat of paint for each room named, starting on the day the span
+    opens and going room by room.
+
+    Prints each room as it is planned, beside the coats it takes and the
+    shade they go on in.
+
+    Examples:
+        Plan the hall, waiting for
+        each coat to dry:
+
+        ```bash
+        mise run house:plan -- hall
+        ```
+    """
+
+
 def sweep(*, broom: str = "wide"):
     """
     Sweeps every room.
@@ -41,18 +67,6 @@ def sweep(*, broom: str = "wide"):
         broom: The broom to sweep every room with, from the wide one kept by
                the door to the narrow one kept under the stairs.
     """
-
-
-def test_a_reference_lists_every_subcommand_a_reader_can_run(commands: Commands):
-    """
-    Asserts the reference descends into a group, names each subcommand
-    from the command on, and leaves out the help and version flags cyclopts
-    answers itself and the command it hides from the help, since a reader
-    never meets one there.
-    """
-    assert [one.name for one in commands.subcommands] == [
-        "paint rooms plan", "paint sweep"
-    ]
 
 
 @fixture(scope="module")
@@ -99,26 +113,16 @@ def options(planned: Subcommand) -> Mapping[str, CommandOption]:
     return MappingProxyType({option.name: option for option in planned.options})
 
 
-def test_a_subcommand_reads_its_help_as_the_help_screen_does(planned: Subcommand):
+def test_a_reference_lists_every_subcommand_a_reader_can_run(commands: Commands):
     """
-    Asserts a summary written across two lines reads as one sentence, the
-    paragraphs beneath it and the worked examples each join onto one line
-    per paragraph with the code block kept whole, and the usage names the
-    required option before marking where the rest go.
+    Asserts the reference descends into a group, names each subcommand
+    from the command on, and leaves out the help and version flags cyclopts
+    answers itself and the command it hides from the help, since a reader
+    never meets one there.
     """
-    assert planned.summary == (
-        "Plans a coat of paint for each room named, starting on the day the span "
-        "opens and going room by room."
-    )
-    assert planned.description == (
-        "Prints each room as it is planned, beside the coats it takes and the "
-        "shade they go on in."
-    )
-    assert planned.examples == (
-        "Plan the hall, waiting for each coat to dry:\n\n"
-        "```bash\nmise run house:plan -- hall\n```"
-    )
-    assert planned.usage == "paint rooms plan --start DATE [OPTIONS] [ARGS...]"
+    assert [one.name for one in commands.subcommands] == [
+        "paint rooms plan", "paint sweep"
+    ]
 
 
 @mark.parametrize(
@@ -154,18 +158,26 @@ def test_an_option_names_what_it_accepts_and_its_default(
     assert (options[name].default is None) == (name in {"--dry", "--start", "ROOMS"})
 
 
-def test_a_task_forwards_only_where_its_line_closes_on_the_shells_arguments(
-    commands: Commands
-):
+def test_a_subcommand_reads_its_help_as_the_help_screen_does(planned: Subcommand):
     """
-    Asserts a line closing on the shell's own arguments forwards what a
-    reader types after the task's name, and a line without them forwards
-    nothing.
+    Asserts a summary written across two lines reads as one sentence, the
+    paragraphs beneath it and the worked examples each join onto one line
+    per paragraph with the code block kept whole, and the usage names the
+    required option before marking where the rest go.
     """
-    assert [one.task for one in commands.subcommands] == [
-        TaskWrapper(forwards=True, name="house:plan"),
-        TaskWrapper(forwards=False, name="house:sweep")
-    ]
+    assert planned.summary == (
+        "Plans a coat of paint for each room named, starting on the day the span "
+        "opens and going room by room."
+    )
+    assert planned.description == (
+        "Prints each room as it is planned, beside the coats it takes and the "
+        "shade they go on in."
+    )
+    assert planned.examples == (
+        "Plan the hall, waiting for each coat to dry:\n\n"
+        "```bash\nmise run house:plan -- hall\n```"
+    )
+    assert planned.usage == "paint rooms plan --start DATE [OPTIONS] [ARGS...]"
 
 
 @mark.parametrize(
@@ -185,6 +197,20 @@ def test_a_task_handing_its_subcommand_a_word_of_its_own_is_refused(
         TaskWrapper.read(
             Invocation(path=("rooms", "plan"), task="house:plan", words=words)
         )
+
+
+def test_a_task_forwards_only_where_its_line_closes_on_the_shells_arguments(
+    commands: Commands
+):
+    """
+    Asserts a line closing on the shell's own arguments forwards what a
+    reader types after the task's name, and a line without them forwards
+    nothing.
+    """
+    assert [one.task for one in commands.subcommands] == [
+        TaskWrapper(forwards=True, name="house:plan"),
+        TaskWrapper(forwards=False, name="house:sweep")
+    ]
 
 
 def test_an_option_carries_the_meaning_each_of_its_values_states(reference: Commands):
@@ -217,17 +243,6 @@ def test_an_option_reads_its_help_on_one_line(commands: Commands):
         "The broom to sweep every room with, from the wide one kept by the door "
         "to the narrow one kept under the stairs."
     )
-
-
-def test_an_option_with_no_help_of_its_own_takes_its_groups(
-    options: Mapping[str, CommandOption]
-):
-    """
-    Asserts an option documented only through the group it sits in carries
-    that group's description, since an empty cell reads as an omission.
-    """
-    assert options["--start"].help == "The days to cover."
-    assert options["--start"].cells[3] == "*The days to cover*"
 
 
 @mark.parametrize(
@@ -282,6 +297,17 @@ def test_each_section_sets_out_what_the_page_promises(name: str, reference: Comm
     assert section.rstrip().endswith(subcommand.examples)
 
 
+def test_an_option_with_no_help_of_its_own_takes_its_groups(
+    options: Mapping[str, CommandOption]
+):
+    """
+    Asserts an option documented only through the group it sits in carries
+    that group's description, since an empty cell reads as an omission.
+    """
+    assert options["--start"].help == "The days to cover."
+    assert options["--start"].cells[3] == "*The days to cover*"
+
+
 def test_every_subcommand_the_app_carries_works_an_example():
     """
     Asserts every subcommand of the `tidemark` command closes its docstring
@@ -318,6 +344,18 @@ def test_no_default_the_page_shows_prints_as_a_python_repr():
     assert read.heads == PipelineConfig.model_fields["heads"].default
 
 
+@fixture(scope="module")
+def reference(pytestconfig: Config) -> Commands:
+    """
+    Reads the `tidemark` command beside the command line of each task the
+    checkout declares, from the repository root, as `docs:render` reads it,
+    once for every case below.
+    """
+    with MonkeyPatch.context() as patch:
+        patch.chdir(pytestconfig.rootpath)
+        return Commands.read(app, Tasks().invocations(app))
+
+
 def test_the_commands_page_heads_every_subcommand_and_states_it_once(
     outputs   : tuple[Output, ...],
     reference : Commands
@@ -335,18 +373,6 @@ def test_the_commands_page_heads_every_subcommand_and_states_it_once(
     assert [one.name for one in reference.subcommands if page.count(
         one.summary
     ) != 1] == []
-
-
-@fixture(scope="module")
-def reference(pytestconfig: Config) -> Commands:
-    """
-    Reads the `tidemark` command beside the command line of each task the
-    checkout declares, from the repository root, as `docs:render` reads it,
-    once for every case below.
-    """
-    with MonkeyPatch.context() as patch:
-        patch.chdir(pytestconfig.rootpath)
-        return Commands.read(app, Tasks().invocations(app))
 
 
 def test_the_commands_read_the_same_while_a_subcommand_runs():
@@ -387,29 +413,3 @@ def test_the_site_reads_neither_the_description_nor_the_examples(commands: Comma
         "name", "options", "summary", "task", "usage"
     }
     assert "left" in dumped["subcommands"][0]["options"][0]
-
-
-def plan(
-    *rooms : str,
-    start  : Annotated[date, Parameter(group=Group("Span", help="The days to cover."))],
-    coats  : int   = 2,
-    dry    : bool  = False,
-    label  : str   = "wall",
-    shade  : Shade = Shade.LIGHT,
-    width  : float = 1.5
-):
-    """
-    Plans a coat of paint for each room named, starting on the day the span
-    opens and going room by room.
-
-    Prints each room as it is planned, beside the coats it takes and the
-    shade they go on in.
-
-    Examples:
-        Plan the hall, waiting for
-        each coat to dry:
-
-        ```bash
-        mise run house:plan -- hall
-        ```
-    """

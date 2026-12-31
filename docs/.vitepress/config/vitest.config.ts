@@ -1,4 +1,5 @@
-import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { defineConfig } from 'vitest/config'
 
@@ -11,6 +12,7 @@ import { cacheDir } from '../lib/shared/site/paths.ts'
 
 const reporters = ['default', fileURLToPath(new URL('../lib/config/workers.ts', import.meta.url))]
 const { gate, sheet } = projectFacts(import.meta.url)
+const shikiWasm = createRequire(import.meta.resolve('vitepress')).resolve('shiki/wasm')
 
 export default defineConfig({
   cacheDir: cacheDir(import.meta.url, 'vitest'),
@@ -19,6 +21,8 @@ export default defineConfig({
   // The suite serves the sandbox's module holding no page's frontmatter, which only the site's own build fills.
   plugins: [stylesheets(), components(), placedModule({}), unrecorded()],
   test: {
+    // Shiki needs Node's Response.bytes() before happy-dom replaces Response in each worker.
+    execArgv: ['--import', pathToFileURL(shikiWasm).href],
     expect: { requireAssertions: true },
     forceRerunTriggers: [
       '**/.github/*.md',

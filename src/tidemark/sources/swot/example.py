@@ -127,7 +127,9 @@ class Example(BaseModel, extra="forbid"):
             "number"  : kept["pass_number"][0],
             "radius"  : self.RADIUS,
             "station" : station,
-            "grid": dict(zip(("origin", "line", "cross"), fitted.round(6).tolist())),
+            "grid"    : dict(
+                zip(("origin", "line", "cross"), fitted.round(6).tolist())
+            ),
 
             "defaults": {
                 "coast"     : config.min_coast_distance_m,

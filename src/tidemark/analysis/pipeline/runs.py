@@ -116,68 +116,6 @@ class Legible(PolarsParquetWriter):
         return written.fill_null("")
 
 
-class Revision(BaseModel, extra="forbid", frozen=True):
-    """
-    The code that computed a run, read from the clone the package was
-    installed from:
-
-    - `commit`, the commit checked out, as `git rev-parse HEAD` prints it
-    - `dirty`, whether the working tree differed from that commit, a file
-      git does not track included unless `.gitignore` covers it, as it
-      covers `data/` and `.cache/`, which `git status --porcelain` reports
-    - `lockfile`, the SHA-256 digest of `uv.lock`, which pins the version of
-      every library the run imported
-    """
-
-    commit   : Hexadecimal
-    dirty    : bool
-    lockfile : Hexadecimal
-
-    @classmethod
-    def checked_out(cls) -> Self:
-        """
-        Reads the revision of the clone `Store.repository` resolves.
-
-        `git status --porcelain` prints one line for each changed or
-        untracked file and nothing for a clean tree, in a format git's
-        documentation states will remain stable across Git versions and
-        regardless of user configuration.
-
-        Returns:
-            The commit checked out, whether the working tree differs from
-            it, and the digest of `uv.lock`.
-        """
-        repository = Store.repository()
-        git        = partial(check_output, cwd=repository, text=True)
-
-        return cls(
-            commit   = git(["git", "rev-parse", "HEAD"]),
-            dirty    = bool(git(["git", "status", "--porcelain"])),
-            lockfile = sha256((repository / "uv.lock").read_bytes()).hexdigest()
-        )
-
-
-class Run(BaseModel, extra="forbid", frozen=True):
-    """
-    What `tidemark run` records about one run, meaning the settings every
-    step read and the revision of the code that computed them.
-    """
-
-    revision : Revision
-    settings : PipelineConfig
-
-    @classmethod
-    def from_settings(cls, settings: PipelineConfig) -> Self:
-        """
-        Pairs `settings` with the revision of the clone checked out when it
-        is called.
-
-        Returns:
-            The record of a run reading `settings`.
-        """
-        return cls(revision=Revision.checked_out(), settings=settings)
-
-
 class Recorder(h_experiments.ExperimentTracker):
     """
     The experiment tracker Hamilton ships, recording one `Run` as that run's
@@ -248,3 +186,65 @@ class Recorder(h_experiments.ExperimentTracker):
         Savers use absolute paths, so the process stays in its working
         directory.
         """
+
+
+class Revision(BaseModel, extra="forbid", frozen=True):
+    """
+    The code that computed a run, read from the clone the package was
+    installed from:
+
+    - `commit`, the commit checked out, as `git rev-parse HEAD` prints it
+    - `dirty`, whether the working tree differed from that commit, a file
+      git does not track included unless `.gitignore` covers it, as it
+      covers `data/` and `.cache/`, which `git status --porcelain` reports
+    - `lockfile`, the SHA-256 digest of `uv.lock`, which pins the version of
+      every library the run imported
+    """
+
+    commit   : Hexadecimal
+    dirty    : bool
+    lockfile : Hexadecimal
+
+    @classmethod
+    def checked_out(cls) -> Self:
+        """
+        Reads the revision of the clone `Store.repository` resolves.
+
+        `git status --porcelain` prints one line for each changed or
+        untracked file and nothing for a clean tree, in a format git's
+        documentation states will remain stable across Git versions and
+        regardless of user configuration.
+
+        Returns:
+            The commit checked out, whether the working tree differs from
+            it, and the digest of `uv.lock`.
+        """
+        repository = Store.repository()
+        git        = partial(check_output, cwd=repository, text=True)
+
+        return cls(
+            commit   = git(["git", "rev-parse", "HEAD"]),
+            dirty    = bool(git(["git", "status", "--porcelain"])),
+            lockfile = sha256((repository / "uv.lock").read_bytes()).hexdigest()
+        )
+
+
+class Run(BaseModel, extra="forbid", frozen=True):
+    """
+    What `tidemark run` records about one run, meaning the settings every
+    step read and the revision of the code that computed them.
+    """
+
+    revision : Revision
+    settings : PipelineConfig
+
+    @classmethod
+    def from_settings(cls, settings: PipelineConfig) -> Self:
+        """
+        Pairs `settings` with the revision of the clone checked out when it
+        is called.
+
+        Returns:
+            The record of a run reading `settings`.
+        """
+        return cls(revision=Revision.checked_out(), settings=settings)

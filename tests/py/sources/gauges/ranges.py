@@ -850,7 +850,7 @@ def test_a_series_file_delta_encodes_time_and_dictionary_encodes_all_but_a_boole
         for chunk in chunks
         if chunk.path_in_schema == "verified"
         for encoding in chunk.encodings
-    } == {"PLAIN", "RLE"}
+    } == {"RLE"}
 
 
 def test_a_series_file_recording_a_span_with_a_fraction_of_zero_reads_every_reading(

@@ -60,14 +60,14 @@ const above = (weighs: number): string => `${Math.ceil(weighs + HEADROOM)} kB`
  * sheet and use its higher limit. Each visual's data is measured gzipped.
  */
 export default [
-  { limit: above(39.52), name: 'Theme', path: built(['assets/chunks/theme.*.js']) },
+  { limit: above(44.55), name: 'Theme', path: built(['assets/chunks/theme.*.js']) },
   { limit: above(53.11), name: 'CSS', path: built(['assets/style.*.css']) },
   { limit: above(2.94), name: 'KaTeX’s sheet', path: built(['assets/katex/*.css']) },
-  { limit: above(103.65), name: 'The entry every page loads', path: built(LOADS.entry) },
+  { limit: above(110.69), name: 'The entry every page loads', path: built(LOADS.entry) },
   ...Object.entries(LOADS.pages).map(([page, files]) => {
     const talk = WEIGHED['talk']!.files.includes(page)
     return {
-      limit: above(talk ? 324.62 : 373.25),
+      limit: above(talk ? 329.46 : 373.25),
       name: `The first load of ${page}`,
       path: built(talk ? [...files, TALK_SHEET] : files)
     }

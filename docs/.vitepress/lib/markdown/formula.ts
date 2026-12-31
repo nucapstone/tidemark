@@ -59,6 +59,6 @@ export function formulaMark(md: MarkdownRenderer): void {
   })
   for (const rule of RULES) {
     const render = md.renderer.rules[rule]!
-    md.renderer.rules[rule] = (...args) => render(...args).replace(LETTER, tint)
+    md.renderer.rules[rule] = (...args) => render(...args).replaceAll(LETTER, tint)
   }
 }

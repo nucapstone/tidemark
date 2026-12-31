@@ -185,6 +185,28 @@ DRIFTS = [
     param(
         Altered(
             check   = LockCheck,
+            message = ".mise/mise.lock locks no checksum and url for hk on "
+            "macos-x64",
+            path        = ".mise/config.toml",
+            pattern     = r'"macos/arm64"',
+            replacement = '"macos/arm64", "macos/x64"'
+        ),
+        id = "locked-platform-added-to-os"
+    ),
+    param(
+        Altered(
+            check   = LockCheck,
+            message = ".mise/mise.lock locks no checksum and url for hk on "
+            "linux-x64-musl",
+            path        = ".mise/mise.lock",
+            pattern     = r'\[tools\.hk\."platforms\.linux-x64-musl"\]\n(?:.+\n)+',
+            replacement = ""
+        ),
+        id = "locked-linux-variant-dropped"
+    ),
+    param(
+        Altered(
+            check   = LockCheck,
             message = ".mise/mise.lock locks no checksum and url for uv on "
             "macos-x64",
             path    = ".mise/mise.lock",

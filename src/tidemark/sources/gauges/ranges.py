@@ -417,6 +417,30 @@ class Range(BaseModel, extra="forbid", frozen=True):
         return cls(end=end, start=cls.epoch)
 
 
+class Tally(StrEnum):
+    """
+    The stretch of time a tally counts readings over, each named as the
+    ERDDAP's `orderBy` filters round an instant to it.
+    """
+
+    DAY   = "1day"
+    MONTH = "1month"
+
+    @property
+    def polars(self) -> str:
+        """
+        Names the same stretch as `Expr.dt.truncate` reads it.
+        """
+        return {Tally.DAY: "1d", Tally.MONTH: "1mo"}[self]
+
+    def filter(self, kind: str) -> str:
+        """
+        Writes the ERDDAP filter `kind`, such as `orderByCount`, over this
+        stretch, as the query string of an address carries it.
+        """
+        return quote(f'{kind}("time/{self}")', safe="()/")
+
+
 class Ranges(BaseModel, extra="forbid", frozen=True):
     """
     The ranges of one gauge's series its directory under `data/gauges/`
@@ -1660,30 +1684,6 @@ class UsgsRanges(Ranges):
         super().write(readings.with_columns(col(self.member).replace(spans)), records)
 
 
-class Tally(StrEnum):
-    """
-    The stretch of time a tally counts readings over, each named as the
-    ERDDAP's `orderBy` filters round an instant to it.
-    """
-
-    DAY   = "1day"
-    MONTH = "1month"
-
-    @property
-    def polars(self) -> str:
-        """
-        Names the same stretch as `Expr.dt.truncate` reads it.
-        """
-        return {Tally.DAY: "1d", Tally.MONTH: "1mo"}[self]
-
-    def filter(self, kind: str) -> str:
-        """
-        Writes the ERDDAP filter `kind`, such as `orderByCount`, over this
-        stretch, as the query string of an address carries it.
-        """
-        return quote(f'{kind}("time/{self}")', safe="()/")
-
-
 def alike(declared: DataType, held: DataType) -> bool:
     """
     Reads whether a column of type `held` holds the kind of value a column
@@ -1802,8 +1802,8 @@ def written(path: Path, readings: DataFrame, **recorded: object):
     Writes `readings` to `path` as every Parquet file of a gauge's directory
     is written, in groups of 65,536 rows compressed with zstd at level 19,
     the time column delta encoded, every other column dictionary encoded
-    but a boolean one, which Parquet keeps no dictionary for and writes as
-    plain values, and a page index beside each column, its footer recording
+    but a boolean one, which Parquet keeps no dictionary for and writes
+    with RLE, and a page index beside each column, its footer recording
     `recorded` under a `tidemark` key.
 
     No column is byte stream split, and the footer holds `recorded` once,

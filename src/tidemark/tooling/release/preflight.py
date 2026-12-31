@@ -405,162 +405,6 @@ def read_pyproject_version(checkout: Path) -> str:
     return str(table["project"]["version"])
 
 
-def select_run(runs: Collection[WorkflowRunInfo]) -> WorkflowRunInfo | None:
-    """
-    Prefers the newest passing workflow run in `runs`, falling back to the
-    newest non-passing or in-progress run when none has passed.
-    """
-    passing = [run for run in runs if run.passed]
-    if passing:
-        return max(passing, key=lambda run: run.id)
-    return max(runs, default=None, key=lambda run: run.id)
-
-
-def tagged_commit(checkout: Path, shell: ReleaseShell, tag: str) -> str | None:
-    """
-    Reads the commit that `tag` names on `origin`, peeling an annotated tag.
-
-    Returns:
-        The commit, or `None` where `origin` has no such tag.
-    """
-    ref = f"refs/tags/{tag}"
-    # The peeled `^{}` line of an annotated tag follows the tag's own.
-    listed = shell.git("ls-remote", "origin", ref, f"{ref}^{{}}", cwd=checkout).split()
-    return listed[-2] if listed else None
-
-
-def taken_successor(
-    checkout  : Path,
-    hub       : ReleaseHub,
-    shell     : ReleaseShell,
-    successor : str
-) -> str:
-    """
-    Names what already holds the version of the `successor` milestone, a
-    release or a tag on `origin`.
-
-    Returns:
-        The refusal, or an empty string where nothing holds the version.
-    """
-    version = Milestone(description=None, number=0, title=successor).version
-    held    = [
-        name
-        for name, found in (
-            ("a release", hub.releases_for(version)),
-            ("a tag", tagged_commit(checkout, shell, version))
-        )
-        if found
-    ]
-    return f"--next {successor} already has {' and '.join(held)}" if held else ""
-
-
-def verify_pre_publish(
-    *,
-    checkout        : Path,
-    draft           : DraftRelease,
-    head            : str,
-    hub             : ReleaseHub,
-    manifest_assets : Mapping[str, str],
-    milestone       : Milestone,
-    shell           : ReleaseShell,
-    successor       : str,
-    tree            : str
-) -> list[str]:
-    """
-    Re-verifies `pyproject.toml`, earliest open milestone, at most one bump
-    issue for `successor`, no release or tag on the version of `successor`,
-    a single draft carrying every manifest asset under its SHA-256 digest
-    beside the title, body, and prerelease flag `draft` held, passing `🌊
-    CI` for `tree`, passing `🌊 Draft` for `head`, the version's tag absent
-    or on `head`, and `origin/main` equal to pinned `head` immediately
-    before publishing.
-
-    Returns:
-        List of blocking error messages (empty when safe to publish).
-    """
-    errors: list[str] = []
-    version           = milestone.version
-
-    declared = read_pyproject_version(checkout)
-    if declared != version:
-        errors.append(
-            f"pyproject.toml declares {declared}, expected {version}"
-        )
-
-    opened = Milestone.earliest(hub.open_milestones())
-    if opened is None or opened.version != version:
-        errors.append(
-            f"earliest open milestone is {opened.version if opened else 'none'}, "
-            f"expected {version}"
-        )
-
-    try:
-        bump_issue(hub.open_items(), successor)
-    except UnnamedBump as error:
-        errors.append(str(error))
-
-    if taken := taken_successor(
-        checkout  = checkout,
-        hub       = hub,
-        shell     = shell,
-        successor = successor
-    ):
-        errors.append(taken)
-
-    if (tagged := tagged_commit(checkout, shell, version)) not in (None, head):
-        errors.append(f"tag {version} is on {tagged}, not {head}")
-
-    releases = hub.releases_for(version)
-    drafts   = [release for release in releases if release.draft]
-    if any(release.published for release in releases):
-        errors.append(f"{version} was already published")
-    elif len(drafts) != 1:
-        errors.append(f"expected 1 draft for {version}, found {len(drafts)}")
-    else:
-        if edited := drafts[0].edited_since(draft.announced):
-            errors.append(
-                f"draft {version} changed during this run: {', '.join(edited)}. "
-                "Review it, then rerun."
-            )
-        carried = drafts[0].by_name
-        if extra := sorted(carried.keys() - manifest_assets.keys()):
-            errors.append(
-                f"draft {version} holds unexpected assets: {', '.join(extra)}"
-            )
-        missing = [
-            name
-            for name, hexdigest in manifest_assets.items()
-            if name not in carried or not carried[name].holds(hexdigest)
-        ]
-        if missing:
-            errors.append(
-                f"draft {version} lacks verified assets: {', '.join(sorted(missing))}"
-            )
-
-    ci_run = select_run(hub.workflow_runs_for_tree(CI_WORKFLOW, tree=tree))
-    if ci_run is None or not ci_run.passed:
-        status = ci_run.shown if ci_run is not None else "missing"
-        errors.append(f"🌊 CI has not passed for tree {tree[:12]} ({status})")
-
-    draft_run = select_run(
-        runs = [
-            run
-            for run in hub.workflow_runs_for_commit(head)
-            if Path(run.path).name == DRAFT_WORKFLOW
-        ]
-    )
-    if draft_run is None or not draft_run.passed:
-        status = draft_run.shown if draft_run is not None else "missing"
-        errors.append(f"🌊 Draft has not passed on {head} ({status})")
-
-    shell.git("fetch", "--quiet", "origin", "main", cwd=checkout)
-    current_main = shell.git("rev-parse", "origin/main", cwd=checkout)
-    if current_main != head:
-        errors.append(f"origin/main drifted from {head} to {current_main}")
-
-    return errors
-
-
 def run_preflight(
     *,
     checkout       : Path,
@@ -974,3 +818,159 @@ def run_preflight(
         unrecognized_assets = unrecognized_assets,
         version             = version
     )
+
+
+def select_run(runs: Collection[WorkflowRunInfo]) -> WorkflowRunInfo | None:
+    """
+    Prefers the newest passing workflow run in `runs`, falling back to the
+    newest non-passing or in-progress run when none has passed.
+    """
+    passing = [run for run in runs if run.passed]
+    if passing:
+        return max(passing, key=lambda run: run.id)
+    return max(runs, default=None, key=lambda run: run.id)
+
+
+def tagged_commit(checkout: Path, shell: ReleaseShell, tag: str) -> str | None:
+    """
+    Reads the commit that `tag` names on `origin`, peeling an annotated tag.
+
+    Returns:
+        The commit, or `None` where `origin` has no such tag.
+    """
+    ref = f"refs/tags/{tag}"
+    # The peeled `^{}` line of an annotated tag follows the tag's own.
+    listed = shell.git("ls-remote", "origin", ref, f"{ref}^{{}}", cwd=checkout).split()
+    return listed[-2] if listed else None
+
+
+def taken_successor(
+    checkout  : Path,
+    hub       : ReleaseHub,
+    shell     : ReleaseShell,
+    successor : str
+) -> str:
+    """
+    Names what already holds the version of the `successor` milestone, a
+    release or a tag on `origin`.
+
+    Returns:
+        The refusal, or an empty string where nothing holds the version.
+    """
+    version = Milestone(description=None, number=0, title=successor).version
+    held    = [
+        name
+        for name, found in (
+            ("a release", hub.releases_for(version)),
+            ("a tag", tagged_commit(checkout, shell, version))
+        )
+        if found
+    ]
+    return f"--next {successor} already has {' and '.join(held)}" if held else ""
+
+
+def verify_pre_publish(
+    *,
+    checkout        : Path,
+    draft           : DraftRelease,
+    head            : str,
+    hub             : ReleaseHub,
+    manifest_assets : Mapping[str, str],
+    milestone       : Milestone,
+    shell           : ReleaseShell,
+    successor       : str,
+    tree            : str
+) -> list[str]:
+    """
+    Re-verifies `pyproject.toml`, earliest open milestone, at most one bump
+    issue for `successor`, no release or tag on the version of `successor`,
+    a single draft carrying every manifest asset under its SHA-256 digest
+    beside the title, body, and prerelease flag `draft` held, passing `🌊
+    CI` for `tree`, passing `🌊 Draft` for `head`, the version's tag absent
+    or on `head`, and `origin/main` equal to pinned `head` immediately
+    before publishing.
+
+    Returns:
+        List of blocking error messages (empty when safe to publish).
+    """
+    errors: list[str] = []
+    version           = milestone.version
+
+    declared = read_pyproject_version(checkout)
+    if declared != version:
+        errors.append(
+            f"pyproject.toml declares {declared}, expected {version}"
+        )
+
+    opened = Milestone.earliest(hub.open_milestones())
+    if opened is None or opened.version != version:
+        errors.append(
+            f"earliest open milestone is {opened.version if opened else 'none'}, "
+            f"expected {version}"
+        )
+
+    try:
+        bump_issue(hub.open_items(), successor)
+    except UnnamedBump as error:
+        errors.append(str(error))
+
+    if taken := taken_successor(
+        checkout  = checkout,
+        hub       = hub,
+        shell     = shell,
+        successor = successor
+    ):
+        errors.append(taken)
+
+    if (tagged := tagged_commit(checkout, shell, version)) not in (None, head):
+        errors.append(f"tag {version} is on {tagged}, not {head}")
+
+    releases = hub.releases_for(version)
+    drafts   = [release for release in releases if release.draft]
+    if any(release.published for release in releases):
+        errors.append(f"{version} was already published")
+    elif len(drafts) != 1:
+        errors.append(f"expected 1 draft for {version}, found {len(drafts)}")
+    else:
+        if edited := drafts[0].edited_since(draft.announced):
+            errors.append(
+                f"draft {version} changed during this run: {', '.join(edited)}. "
+                "Review it, then rerun."
+            )
+        carried = drafts[0].by_name
+        if extra := sorted(carried.keys() - manifest_assets.keys()):
+            errors.append(
+                f"draft {version} holds unexpected assets: {', '.join(extra)}"
+            )
+        missing = [
+            name
+            for name, hexdigest in manifest_assets.items()
+            if name not in carried or not carried[name].holds(hexdigest)
+        ]
+        if missing:
+            errors.append(
+                f"draft {version} lacks verified assets: {', '.join(sorted(missing))}"
+            )
+
+    ci_run = select_run(hub.workflow_runs_for_tree(CI_WORKFLOW, tree=tree))
+    if ci_run is None or not ci_run.passed:
+        status = ci_run.shown if ci_run is not None else "missing"
+        errors.append(f"🌊 CI has not passed for tree {tree[:12]} ({status})")
+
+    draft_run = select_run(
+        runs = [
+            run
+            for run in hub.workflow_runs_for_commit(head)
+            if Path(run.path).name == DRAFT_WORKFLOW
+        ]
+    )
+    if draft_run is None or not draft_run.passed:
+        status = draft_run.shown if draft_run is not None else "missing"
+        errors.append(f"🌊 Draft has not passed on {head} ({status})")
+
+    shell.git("fetch", "--quiet", "origin", "main", cwd=checkout)
+    current_main = shell.git("rev-parse", "origin/main", cwd=checkout)
+    if current_main != head:
+        errors.append(f"origin/main drifted from {head} to {current_main}")
+
+    return errors

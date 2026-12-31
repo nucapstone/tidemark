@@ -429,7 +429,7 @@ def test_json_is_laid_out_as_prose_lays_out_a_dictionary():
 
     assert laid == (
         '{\n    "flag" : true,\n    "none" : null,\n    "note" : "say \\"hi\\" ⚓",\n'
-        '    "zone" : 1,\n    "id"   : {"aa": [], "b": [3, 1, 2]}\n}\n'
+        '    "zone" : 1,\n    "id"   : {"b": [3, 1, 2], "aa": []}\n}\n'
     )
     assert from_json(laid) == from_json(text)
 

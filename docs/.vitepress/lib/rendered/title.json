@@ -30,94 +30,94 @@
 
     "readings": [
         {
+            "ends"     : [77.8, 184.001],
             "key"      : "height",
             "label"    : "Monogram height",
             "length"   : 106.201,
+            "outlines" : [0, 8],
             "says"     :
                 "The monogram is drawn in Toronto and scaled to the height of the face's own m, while the other letters take Toronto Haze.",
-            "value"    : "106.2",
-            "ends"     : [77.8, 184.001],
-            "outlines" : [0, 8]
+            "value"    : "106.2"
         },
         {
+            "ends"     : [487.361, 633.736],
             "key"      : "span",
             "label"    : "Stem span",
             "length"   : 146.375,
+            "outlines" : [0, 8],
             "says"     :
                 "The monogram's stems stand across every column whose ink covers at least half its height.",
-            "value"    : "146.4",
-            "ends"     : [487.361, 633.736],
-            "outlines" : [0, 8]
+            "value"    : "146.4"
         },
         {
+            "ends"     : [465.6, 487.361],
             "key"      : "e",
             "label"    : "Past the e",
             "length"   : 21.761,
+            "outlines" : [0, 4, 8],
             "says"     :
                 "The monogram's stems start where the face sets its own m's, this far past the e.",
-            "value"    : "21.8",
-            "ends"     : [465.6, 487.361],
-            "outlines" : [0, 4, 8]
+            "value"    : "21.8"
         },
         {
+            "ends"     : [633.736, 654.2],
             "key"      : "a",
             "label"    : "Before the a",
             "length"   : 20.464,
+            "outlines" : [0, 5, 8],
             "says"     :
                 "The letters after the monogram sit this far past its last stem, as the a sits past the face's own m.",
-            "value"    : "20.5",
-            "ends"     : [633.736, 654.2],
-            "outlines" : [0, 5, 8]
+            "value"    : "20.5"
         },
         {
+            "ends"     : [445.4, 487.361],
             "key"      : "wedge",
             "label"    : "Entry wedge",
             "length"   : 41.961,
+            "outlines" : [0, 8],
             "says"     :
                 "The monogram's entry wedge and its left tail reach this far left of its stems, beneath the e.",
-            "value"    : "42.0",
-            "ends"     : [445.4, 487.361],
-            "outlines" : [0, 8]
+            "value"    : "42.0"
         },
         {
+            "ends"     : [654.2, 673.0],
             "key"      : "shift",
             "label"    : "Letters move left",
             "length"   : 18.8,
+            "outlines" : [5, 6, 7],
             "says"     :
                 "The letters after the monogram move this far left, the width the face's m spans beyond the monogram's stems.",
-            "value"    : "18.8",
-            "ends"     : [654.2, 673.0],
-            "outlines" : [5, 6, 7]
+            "value"    : "18.8"
         },
         {
+            "ends"     : [487.361, 652.536],
             "key"      : "face",
             "label"    : "Face's m span",
             "length"   : 165.175,
+            "outlines" : [0, 8],
             "says"     :
                 "The face's own m spans its stems and the distance the letters after it move left together.",
-            "value"    : "165.2",
-            "ends"     : [487.361, 652.536],
-            "outlines" : [0, 8]
+            "value"    : "165.2"
         },
         {
+            "ends"     : [0.0, 24.0],
             "key"      : "margin",
             "label"    : "Margin",
             "length"   : 24.0,
+            "outlines" : [0, 1, 2, 3, 4, 5, 6, 7, 8],
             "says"     :
                 "The word sits this far inside the file's top, left, and right edges, and the water beneath it as far inside the bottom edge.",
-            "value"    : "24.0",
-            "ends"     : [0.0, 24.0],
-            "outlines" : [0, 1, 2, 3, 4, 5, 6, 7, 8]
+            "value"    : "24.0"
         },
         {
+            "ends"     : [0.0, 1023.2],
             "key"      : "file",
             "label"    : "The file",
             "length"   : 1023.2,
+            "outlines" : [0, 1, 2, 3, 4, 5, 6, 7, 8],
             "says"     :
                 "The file's box holds the word, the water beneath its monogram, and the margin round them.",
-            "value"    : "1023 × 244",
-            "ends"     : [0.0, 1023.2],
-            "outlines" : [0, 1, 2, 3, 4, 5, 6, 7, 8]
+            "value"    : "1023 × 244"
         }
     ],
 

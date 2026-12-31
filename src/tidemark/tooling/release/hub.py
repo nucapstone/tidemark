@@ -35,6 +35,80 @@ def _announce_wait(attempt: RetryCallState):
         )
 
 
+class DefaultShell(BaseModel, extra="forbid", frozen=True):
+    """
+    Production `ReleaseShell` executing local `git`, `oras`, and subprocess
+    commands.
+    """
+
+    def git(self, *arguments: str, cwd: Path | None = None) -> str:
+        """
+        Runs `git` with `arguments` and returns stripped stdout.
+        """
+        return check_output(
+            ["git", *arguments],
+            cwd      = cwd,
+            encoding = "utf-8",
+            stderr   = PIPE
+        ).strip()
+
+    def oras_copy(self, *, destination: str, digest: str, layout: Path) -> str:
+        """
+        Pushes the OCI image manifest `digest` from local `layout` to
+        `destination` using `oras cp --from-oci-layout`.
+        """
+        token = environ.get("GITHUB_TOKEN") or check_output(
+            ["gh", "auth", "token"],
+            encoding = "utf-8",
+            stderr   = PIPE
+        ).strip()
+        auth = b64encode(f"x-access-token:{token}".encode()).decode("ascii")
+        with TemporaryDirectory() as directory:
+            config = Path(directory, "config.json")
+            try:
+                config.touch(exist_ok=False, mode=0o600)
+                config.write_text(
+                    dumps({"auths": {"ghcr.io": {"auth": auth}}}),
+                    encoding = "utf-8"
+                )
+                return check_output(
+                    [
+                        "oras", "cp", "--from-oci-layout", "--to-registry-config",
+                        str(config),
+                        f"{layout}@{digest}",
+                        destination
+                    ],
+                    encoding = "utf-8",
+                    env      = {
+                        key: value for key, value in environ.items()
+                        if key not in {"GH_TOKEN", "GITHUB_TOKEN"}
+                    },
+                    stderr = PIPE
+                ).strip()
+            finally:
+                config.unlink(missing_ok=True)
+
+    def run(
+        self,
+        argv  : Sequence[str],
+        *,
+        check : bool        = False,
+        cwd   : Path | None = None,
+        env   : Mapping[str, str] | None = None
+    ) -> CompletedProcess[str]:
+        """
+        Runs `argv`, capturing combined stdout and stderr as UTF-8 text.
+        """
+        return run(
+            list(argv),
+            capture_output = True,
+            check          = check,
+            cwd            = cwd,
+            encoding       = "utf-8",
+            env            = dict(env) if env is not None else None
+        )
+
+
 class DraftAsset(
     BaseModel,
     extra                    = "ignore",
@@ -84,102 +158,6 @@ class DraftAsset(
         Whether this asset is complete and matches `hexdigest`.
         """
         return self.whole and self.hexdigest == hexdigest
-
-
-class DraftRelease(
-    BaseModel,
-    extra                    = "ignore",
-    frozen                   = True,
-    use_attribute_docstrings = True
-):
-    """
-    One GitHub release returned by the repository releases endpoint.
-    """
-
-    draft: bool
-    """
-    Whether the release is still an unpublished draft.
-    """
-
-    html_url: str
-    """
-    Web URL of the release or draft.
-    """
-
-    tag_name: str
-    """
-    Git tag name carried by this release.
-    """
-
-    assets: tuple[DraftAsset, ...] = ()
-    """
-    Assets currently attached to this release.
-    """
-
-    body: str | None = None
-    """
-    Release notes shown on the release page.
-    """
-
-    id: int = 0
-    """
-    Numeric GitHub release identifier.
-    """
-
-    name: str | None = None
-    """
-    Title of the release.
-    """
-
-    prerelease: bool = False
-    """
-    Whether GitHub marks the release as a prerelease.
-    """
-
-    published_at: str | None = None
-    """
-    ISO 8601 publication timestamp in UTC, or `None` for drafts.
-    """
-
-    target_commitish: str = "main"
-    """
-    Branch or commit SHA targeted by the release tag.
-    """
-
-    @property
-    def announced(self) -> dict[str, object]:
-        """
-        Maps each part publishing shows, other than the assets, to its
-        value.
-        """
-        return {
-            "body"            : self.body,
-            "prerelease flag" : self.prerelease,
-            "title"           : self.name
-        }
-
-    @property
-    def by_name(self) -> dict[str, DraftAsset]:
-        """
-        Maps each attached asset's filename to its `DraftAsset` record.
-        """
-        return {asset.name: asset for asset in self.assets}
-
-    @property
-    def published(self) -> bool:
-        """
-        Whether this release has been published.
-        """
-        return not self.draft
-
-    def edited_since(self, seen: Mapping[str, object]) -> list[str]:
-        """
-        Names each part of `announced` that differs from the one `seen`
-        holds.
-        """
-        return [
-            part for part, value in self.announced.items() if seen.get(part) != value
-        ]
 
 
 class JobInfo(
@@ -234,6 +212,68 @@ class JobInfo(
         Whether the job completed successfully.
         """
         return self.finished and self.conclusion == "success"
+
+
+class MilestoneItem(
+    BaseModel,
+    extra                    = "ignore",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
+    """
+    One open or merged issue or pull request inspected for release tidings
+    and batched GraphQL milestone rollover.
+    """
+
+    number: int
+    """
+    Issue or pull request number.
+    """
+
+    is_pr: bool = False
+    """
+    Whether this item is a pull request rather than an issue.
+    """
+
+    labels: tuple[str, ...] = ()
+    """
+    Label names carried by this item.
+    """
+
+    merged: bool = False
+    """
+    Whether this pull request has been merged.
+    """
+
+    milestone_number: int | None = None
+    """
+    Number of the milestone currently assigned, or `None`.
+    """
+
+    node_id: str = ""
+    """
+    GitHub GraphQL global node ID used for batched milestone updates.
+    """
+
+    title: str = ""
+    """
+    Title of the issue or pull request.
+    """
+
+    @property
+    def issue(self) -> bool:
+        """
+        Whether this item is an issue rather than a pull request.
+        """
+        return not self.is_pr
+
+    def within(self, milestone_number: int | None) -> bool:
+        """
+        Whether this item already sits in `milestone_number`.
+        """
+        return (
+            milestone_number is not None and self.milestone_number == milestone_number
+        )
 
 
 class WorkflowRunInfo(
@@ -320,68 +360,6 @@ class WorkflowRunInfo(
             else "in progress" if not self.finished
             else "passed" if self.passed
             else self.conclusion or self.status
-        )
-
-
-class MilestoneItem(
-    BaseModel,
-    extra                    = "ignore",
-    frozen                   = True,
-    use_attribute_docstrings = True
-):
-    """
-    One open or merged issue or pull request inspected for release tidings
-    and batched GraphQL milestone rollover.
-    """
-
-    number: int
-    """
-    Issue or pull request number.
-    """
-
-    is_pr: bool = False
-    """
-    Whether this item is a pull request rather than an issue.
-    """
-
-    labels: tuple[str, ...] = ()
-    """
-    Label names carried by this item.
-    """
-
-    merged: bool = False
-    """
-    Whether this pull request has been merged.
-    """
-
-    milestone_number: int | None = None
-    """
-    Number of the milestone currently assigned, or `None`.
-    """
-
-    node_id: str = ""
-    """
-    GitHub GraphQL global node ID used for batched milestone updates.
-    """
-
-    title: str = ""
-    """
-    Title of the issue or pull request.
-    """
-
-    @property
-    def issue(self) -> bool:
-        """
-        Whether this item is an issue rather than a pull request.
-        """
-        return not self.is_pr
-
-    def within(self, milestone_number: int | None) -> bool:
-        """
-        Whether this item already sits in `milestone_number`.
-        """
-        return (
-            milestone_number is not None and self.milestone_number == milestone_number
         )
 
 
@@ -563,78 +541,100 @@ class ReleaseHub(Protocol):
         """
 
 
-class DefaultShell(BaseModel, extra="forbid", frozen=True):
+class DraftRelease(
+    BaseModel,
+    extra                    = "ignore",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
     """
-    Production `ReleaseShell` executing local `git`, `oras`, and subprocess
-    commands.
+    One GitHub release returned by the repository releases endpoint.
     """
 
-    def git(self, *arguments: str, cwd: Path | None = None) -> str:
-        """
-        Runs `git` with `arguments` and returns stripped stdout.
-        """
-        return check_output(
-            ["git", *arguments],
-            cwd      = cwd,
-            encoding = "utf-8",
-            stderr   = PIPE
-        ).strip()
+    draft: bool
+    """
+    Whether the release is still an unpublished draft.
+    """
 
-    def oras_copy(self, *, destination: str, digest: str, layout: Path) -> str:
-        """
-        Pushes the OCI image manifest `digest` from local `layout` to
-        `destination` using `oras cp --from-oci-layout`.
-        """
-        token = environ.get("GITHUB_TOKEN") or check_output(
-            ["gh", "auth", "token"],
-            encoding = "utf-8",
-            stderr   = PIPE
-        ).strip()
-        auth = b64encode(f"x-access-token:{token}".encode()).decode("ascii")
-        with TemporaryDirectory() as directory:
-            config = Path(directory, "config.json")
-            try:
-                config.touch(exist_ok=False, mode=0o600)
-                config.write_text(
-                    dumps({"auths": {"ghcr.io": {"auth": auth}}}),
-                    encoding = "utf-8"
-                )
-                return check_output(
-                    [
-                        "oras", "cp", "--from-oci-layout", "--to-registry-config",
-                        str(config),
-                        f"{layout}@{digest}",
-                        destination
-                    ],
-                    encoding = "utf-8",
-                    env      = {
-                        key: value for key, value in environ.items()
-                        if key not in {"GH_TOKEN", "GITHUB_TOKEN"}
-                    },
-                    stderr = PIPE
-                ).strip()
-            finally:
-                config.unlink(missing_ok=True)
+    html_url: str
+    """
+    Web URL of the release or draft.
+    """
 
-    def run(
-        self,
-        argv  : Sequence[str],
-        *,
-        check : bool        = False,
-        cwd   : Path | None = None,
-        env   : Mapping[str, str] | None = None
-    ) -> CompletedProcess[str]:
+    tag_name: str
+    """
+    Git tag name carried by this release.
+    """
+
+    assets: tuple[DraftAsset, ...] = ()
+    """
+    Assets currently attached to this release.
+    """
+
+    body: str | None = None
+    """
+    Release notes shown on the release page.
+    """
+
+    id: int = 0
+    """
+    Numeric GitHub release identifier.
+    """
+
+    name: str | None = None
+    """
+    Title of the release.
+    """
+
+    prerelease: bool = False
+    """
+    Whether GitHub marks the release as a prerelease.
+    """
+
+    published_at: str | None = None
+    """
+    ISO 8601 publication timestamp in UTC, or `None` for drafts.
+    """
+
+    target_commitish: str = "main"
+    """
+    Branch or commit SHA targeted by the release tag.
+    """
+
+    @property
+    def announced(self) -> dict[str, object]:
         """
-        Runs `argv`, capturing combined stdout and stderr as UTF-8 text.
+        Maps each part publishing shows, other than the assets, to its
+        value.
         """
-        return run(
-            list(argv),
-            capture_output = True,
-            check          = check,
-            cwd            = cwd,
-            encoding       = "utf-8",
-            env            = dict(env) if env is not None else None
-        )
+        return {
+            "body"            : self.body,
+            "prerelease flag" : self.prerelease,
+            "title"           : self.name
+        }
+
+    @property
+    def by_name(self) -> dict[str, DraftAsset]:
+        """
+        Maps each attached asset's filename to its `DraftAsset` record.
+        """
+        return {asset.name: asset for asset in self.assets}
+
+    @property
+    def published(self) -> bool:
+        """
+        Whether this release has been published.
+        """
+        return not self.draft
+
+    def edited_since(self, seen: Mapping[str, object]) -> list[str]:
+        """
+        Names each part of `announced` that differs from the one `seen`
+        holds.
+        """
+        return [
+            part for part, value in self.announced.items() if seen.get(part) != value
+        ]
 
 
 class GitHubHub(BaseModel, extra="forbid", frozen=True):
@@ -1012,25 +1012,6 @@ class GitHubHub(BaseModel, extra="forbid", frozen=True):
         ]
 
 
-def described(error: Exception) -> str:
-    """
-    Writes `error` for a reader to act on. A failed command takes the line
-    naming its exit status or signal, followed by what it printed on each
-    stream, and any other error its own message.
-
-    Returns:
-        The message.
-    """
-    if not isinstance(error, CalledProcessError):
-        return str(error)
-    return "\n".join(
-        [
-            str(error),
-            *(text.strip() for text in (error.stdout, error.stderr) if text)
-        ]
-    )
-
-
 def _graphql_move_mutation(
     items             : Sequence[MilestoneItem],
     milestone_node_id : str
@@ -1083,4 +1064,23 @@ def _parse_run(raw: Mapping[str, Any]) -> WorkflowRunInfo:
         tree_id    = str((raw.get("head_commit") or {}).get("tree_id", "")),
         url        = str(raw.get("html_url", "")),
         workflow   = str(raw.get("name", ""))
+    )
+
+
+def described(error: Exception) -> str:
+    """
+    Writes `error` for a reader to act on. A failed command takes the line
+    naming its exit status or signal, followed by what it printed on each
+    stream, and any other error its own message.
+
+    Returns:
+        The message.
+    """
+    if not isinstance(error, CalledProcessError):
+        return str(error)
+    return "\n".join(
+        [
+            str(error),
+            *(text.strip() for text in (error.stdout, error.stderr) if text)
+        ]
     )

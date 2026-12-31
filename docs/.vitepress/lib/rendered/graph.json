@@ -1,28 +1,20 @@
 [
     {
-        "kind" : "table",
-        "name" : "anchors",
-
-        "says":
-            "Narrows the catalog to the gauges whose vertical reference an agency has already established, meaning the NOAA stations and the USGS gauges. `Catalog.anchors` defines them",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Holds the NOAA and USGS gauges, whose vertical reference an agency has already established. Comparing SWOT with these gauges shows how close SWOT comes to a surveyed answer.",
-
-            "fetched": [],
-
-            "operations": [{
+        "kind"     : "table",
+        "name"     : "anchors",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [],
                 "runs"     : ["Catalog.anchors"],
                 "settings" : []
-            }]
+            }],
+            "summary"    :
+                "Holds the NOAA and USGS gauges, whose vertical reference an agency has already established. Comparing SWOT with these gauges shows how close SWOT comes to a surveyed answer."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "StationSchema",
             "sentences" : [
                 "No two rows share a `station`",
@@ -39,25 +31,17 @@
                 "It carries no column beyond its 29, each of its declared type or one that casts to it"
             ]
         },
-
-        "reads": ["catalog"]
+        "reads"    : ["catalog"],
+        "says"     :
+            "Narrows the catalog to the gauges whose vertical reference an agency has already established, meaning the NOAA stations and the USGS gauges. `Catalog.anchors` defines them"
     },
     {
-        "kind" : "table",
-        "name" : "baseline",
-
-        "says":
-            "Takes each gauge's median residual, the single-gauge baseline the network fit is measured against",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Stores each gauge's median residual over its kept passes, each weighted by the inverse of its variance, with an interval from resampling whole passes, as a table with one row per gauge.",
-
-            "fetched": [],
-
-            "operations": [{
+        "kind"     : "table",
+        "name"     : "baseline",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     :
                     "Take the weighted median of each gauge's residuals, resampling its passes whole for the interval",
                 "items"    : [],
@@ -66,10 +50,11 @@
                     {"default": 1000, "name": "resamples"},
                     {"default": 0, "name": "seed"}
                 ]
-            }]
+            }],
+            "summary"    :
+                "Stores each gauge's median residual over its kept passes, each weighted by the inverse of its variance, with an interval from resampling whole passes, as a table with one row per gauge."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "BaselineSchema",
             "sentences" : [
                 "No two rows share a `station`", "`passes` is 1 or more",
@@ -77,52 +62,37 @@
                 "It carries exactly its 5 columns, each of its declared type"
             ]
         },
-
-        "reads": ["fitting"]
+        "reads"    : ["fitting"],
+        "says"     :
+            "Takes each gauge's median residual, the single-gauge baseline the network fit is measured against"
     },
     {
         "kind"     : "object",
         "name"     : "catalog",
-        "promises" : null,
-
-        "says":
-            "Reads the station catalog the package ships from `stations.parquet`, on every run",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Reads stations.parquet into memory on every run, skipping the cache, so a rebuilt gauge list is always picked up.",
-
-            "fetched": [],
-
-            "operations": [{
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [],
                 "runs"     : ["Catalog.shipped"],
                 "settings" : []
-            }]
+            }],
+            "summary"    :
+                "Reads stations.parquet into memory on every run, skipping the cache, so a rebuilt gauge list is always picked up."
         },
-
-        "reads": []
+        "promises" : null,
+        "reads"    : [],
+        "says"     :
+            "Reads the station catalog the package ships from `stations.parquet`, on every run"
     },
     {
         "kind"     : "object",
         "name"     : "checks",
-        "promises" : null,
-
-        "says":
-            "Checks the tide fit at each NOAA station whose series `tidemark fetch gauges` kept against the constants NOAA publishes for it, over the calendar years NOAA's analysis spans, and over stretches of those years as long as each record `lengths` names, several stations at a time",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Checks the tide fit at each NOAA station against the constants NOAA publishes for it, over the years NOAA's analysis spans and again over stretches as short as each low-cost gauge's record.",
-
-            "fetched": [],
-
-            "operations": [
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [
                 {
                     "does"     :
                         "Fit the tide at each NOAA station once for each calendar year NOAA's analysis spans, average the yearly fits as vectors, and compare each constituent with NOAA's",
@@ -137,27 +107,26 @@
                     "runs"     : ["ReferenceCheck.shortened"],
                     "settings" : []
                 }
-            ]
+            ],
+            "summary"    :
+                "Checks the tide fit at each NOAA station against the constants NOAA publishes for it, over the years NOAA's analysis spans and again over stretches as short as each low-cost gauge's record."
         },
-
-        "reads": ["harmonics", "lengths", "series", "stations"]
+        "promises" : null,
+        "reads"    : ["harmonics", "lengths", "series", "stations"],
+        "says"     :
+            "Checks the tide fit at each NOAA station whose series `tidemark fetch gauges` kept against the constants NOAA publishes for it, over the calendar years NOAA's analysis spans, and over stretches of those years as long as each record `lengths` names, several stations at a time"
     },
     {
-        "kind" : "table",
-        "name" : "chosen",
-
-        "says":
-            "Chooses a setting for each anchor on the others, as `HeldOut.chosen` sets out",
-
-        "process": {
-            "named"      : false,
-            "summary"    :
-                "Stores the setting chosen for each anchor on the other anchors alone, and the score it takes at the anchor held out.",
+        "kind"     : "table",
+        "name"     : "chosen",
+        "process"  : {
             "fetched"    : [],
-            "operations" : []
+            "named"      : false,
+            "operations" : [],
+            "summary"    :
+                "Stores the setting chosen for each anchor on the other anchors alone, and the score it takes at the anchor held out."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "ChosenSchema",
             "sentences" : [
                 "No two rows share a `station`",
@@ -171,25 +140,17 @@
                 "It carries exactly its 9 columns, each of its declared type"
             ]
         },
-
-        "reads": ["sweep"]
+        "reads"    : ["sweep"],
+        "says"     :
+            "Chooses a setting for each anchor on the others, as `HeldOut.chosen` sets out"
     },
     {
-        "kind" : "table",
-        "name" : "coasts",
-
-        "says":
-            "Compares, at every gauge, each Level 2 Unsmoothed sample's distance to the OpenStreetMap coastline with the `distance_to_coast` the Level 2 file gives the same sample, which the Expert file measures for the 2 km pixel holding it, over the samples within the search radius of the gauge, as `Samples.near` reads them",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Checks the coastline that a later step, heights, uses to drop land pixels. For each Level 2 Unsmoothed pixel within the search radius of a gauge, it compares the distance to the coast that the SWOT file reports with the distance Tidemark calculates from the OpenStreetMap coastline, then summarizes the comparison at each gauge as:",
-
-            "fetched": [],
-
-            "operations": [
+        "kind"     : "table",
+        "name"     : "coasts",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [
                 {
                     "does"     : "",
                     "items"    : [],
@@ -217,10 +178,11 @@
                     "runs"     : ["SampleSchema.landward"],
                     "settings" : []
                 }
-            ]
+            ],
+            "summary"    :
+                "Checks the coastline that a later step, heights, uses to drop land pixels. For each Level 2 Unsmoothed pixel within the search radius of a gauge, it compares the distance to the coast that the SWOT file reports with the distance Tidemark calculates from the OpenStreetMap coastline, then summarizes the comparison at each gauge as:"
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "CoastSchema",
             "sentences" : [
                 "No two rows share a `station`", "`samples` is 1 or more",
@@ -228,23 +190,21 @@
                 "It carries exactly its 5 columns, each of its declared type"
             ]
         },
-
-        "reads": ["samples", "stations"]
+        "reads"    : ["samples", "stations"],
+        "says"     :
+            "Compares, at every gauge, each Level 2 Unsmoothed sample's distance to the OpenStreetMap coastline with the `distance_to_coast` the Level 2 file gives the same sample, which the Expert file measures for the 2 km pixel holding it, over the samples within the search radius of the gauge, as `Samples.near` reads them"
     },
     {
-        "kind" : "table",
-        "name" : "constituents",
-        "says" : "Sets out the constituents the fit keeps at every gauge the lab keeps",
-
-        "process": {
-            "named"      : false,
-            "summary"    :
-                "Stores the tidal constituents the pairings step's fit keeps at each gauge, as a table with one row per gauge and constituent.",
+        "kind"     : "table",
+        "name"     : "constituents",
+        "process"  : {
             "fetched"    : [],
-            "operations" : []
+            "named"      : false,
+            "operations" : [],
+            "summary"    :
+                "Stores the tidal constituents the pairings step's fit keeps at each gauge, as a table with one row per gauge and constituent."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "ConstituentSchema",
             "sentences" : [
                 "No two rows share the same `station` and `constituent`",
@@ -256,25 +216,20 @@
                 "It carries exactly its 6 columns, each of its declared type"
             ]
         },
-
-        "reads": ["pairings"]
+        "reads"    : ["pairings"],
+        "says": "Sets out the constituents the fit keeps at every gauge the lab keeps"
     },
     {
-        "kind" : "table",
-        "name" : "correction",
-
-        "says":
-            "Measures the share of a correction recomputing the speed of sound from the air temperature that each low-cost gauge's error carries",
-
-        "process": {
-            "named"      : false,
-            "summary"    :
-                "Stores the share of the full speed of sound correction each low-cost gauge's error carries, as a table with one row per gauge and reference.",
+        "kind"     : "table",
+        "name"     : "correction",
+        "process"  : {
             "fetched"    : [],
-            "operations" : []
+            "named"      : false,
+            "operations" : [],
+            "summary"    :
+                "Stores the share of the full speed of sound correction each low-cost gauge's error carries, as a table with one row per gauge and reference."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "CorrectionSchema",
             "sentences" : [
                 "No two rows share the same `station` and `reference`",
@@ -285,30 +240,26 @@
                 "It carries exactly its 13 columns, each of its declared type"
             ]
         },
-
-        "reads": ["warming"]
+        "reads"    : ["warming"],
+        "says"     :
+            "Measures the share of a correction recomputing the speed of sound from the air temperature that each low-cost gauge's error carries"
     },
     {
-        "kind" : "table",
-        "name" : "counts",
-
-        "says":
-            "Counts, for every gauge, the passes of the 21-day orbit whose swath covers it, the pass numbers among them, and the passes in an average cycle, flagging a gauge that one pass number alone covers",
-
-        "process": {
-            "named"      : false,
-            "summary"    : "Counts how often SWOT covers each gauge.",
+        "kind"     : "table",
+        "name"     : "counts",
+        "process"  : {
             "fetched"    : [],
+            "named"      : false,
             "operations" : [{
                 "does"     :
                     "Flag a gauge that only one pass number covers. That pass always sees the gauge from the same distance to the side, so the gauge's own passes can't separate a SWOT error that varies with that distance from the gauge's height",
                 "items"    : [],
                 "runs"     : ["CrossingSchema.covering"],
                 "settings" : []
-            }]
+            }],
+            "summary"    : "Counts how often SWOT covers each gauge."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "CountSchema",
             "sentences" : [
                 "No two rows share a `station`", "`passes` is 0 or more",
@@ -317,25 +268,17 @@
                 "It carries exactly its 5 columns, each of its declared type"
             ]
         },
-
-        "reads": ["crossings", "stations"]
+        "reads"    : ["crossings", "stations"],
+        "says"     :
+            "Counts, for every gauge, the passes of the 21-day orbit whose swath covers it, the pass numbers among them, and the passes in an average cycle, flagging a gauge that one pass number alone covers"
     },
     {
-        "kind" : "table",
-        "name" : "crossings",
-
-        "says":
-            "Finds, for every pass and every gauge, how far the gauge sits from the pass's nadir track, which half swath holds it, and when the swath crossed it, keeping each pass whose nadir track runs within 60 km of the gauge, the outer edge of either half swath",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Uses tracks and the gauge list to find how far each gauge sits to the side of each pass's nadir track and when the satellite flew by. It is a table with one row per pass at each gauge.",
-
-            "fetched": [],
-
-            "operations": [
+        "kind"     : "table",
+        "name"     : "crossings",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [
                 {
                     "does"     :
                         "Keep each pass whose lines reach past the gauge on both sides and whose nadir track runs no farther from it than the outer edge of a half swath",
@@ -350,10 +293,11 @@
                     "runs"     : ["Half.of"],
                     "settings" : []
                 }
-            ]
+            ],
+            "summary"    :
+                "Uses tracks and the gauge list to find how far each gauge sits to the side of each pass's nadir track and when the satellite flew by. It is a table with one row per pass at each gauge."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "CrossingSchema",
             "sentences" : [
                 "No two rows share the same `station`, `cycle_number`, and `pass_number`",
@@ -363,25 +307,17 @@
                 "It carries exactly its 6 columns, each of its declared type"
             ]
         },
-
-        "reads": ["stations", "tracks"]
+        "reads"    : ["stations", "tracks"],
+        "says"     :
+            "Finds, for every pass and every gauge, how far the gauge sits from the pass's nadir track, which half swath holds it, and when the swath crossed it, keeping each pass whose nadir track runs within 60 km of the gauge, the outer edge of either half swath"
     },
     {
-        "kind" : "table",
-        "name" : "curves",
-
-        "says":
-            "Takes each gauge's convergence curve, how many passes its median needs",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Stores each gauge's median residual after its first passes, taken in time order and in random orders, as a table with one row per gauge, order, and count of passes.",
-
-            "fetched": [],
-
-            "operations": [{
+        "kind"     : "table",
+        "name"     : "curves",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     :
                     "Take the median over the first passes for each count of them, with an interval from resampling those passes, and over random orders of the passes the middle of the medians they give",
                 "items"    : [],
@@ -390,10 +326,11 @@
                     {"default": 1000, "name": "resamples"},
                     {"default": 0, "name": "seed"}
                 ]
-            }]
+            }],
+            "summary"    :
+                "Stores each gauge's median residual after its first passes, taken in time order and in random orders, as a table with one row per gauge, order, and count of passes."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "CurveSchema",
             "sentences" : [
                 "No two rows share the same `station`, `order`, and `n`",
@@ -403,25 +340,16 @@
                 "It carries exactly its 6 columns, each of its declared type"
             ]
         },
-
-        "reads": ["fitting"]
+        "reads"    : ["fitting"],
+        "says": "Takes each gauge's convergence curve, how many passes its median needs"
     },
     {
-        "kind" : "table",
-        "name" : "cycles",
-
-        "says":
-            "Dates the start of every cycle of the 21-day orbit, from the first the fetch kept a pass from to the last, from the instant each pass it kept began",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Dates the start of each 21-day orbit cycle from the start times of the downloaded passes in tracks. It is a table with one row per cycle, holding the cycle number and its start time.",
-
-            "fetched": [],
-
-            "operations": [
+        "kind"     : "table",
+        "name"     : "cycles",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [
                 {
                     "does"     :
                         "Take the start time of each downloaded pass on the 21-day orbit",
@@ -443,35 +371,32 @@
                     "runs"     : ["PassSchema.opening"],
                     "settings" : []
                 }
-            ]
+            ],
+            "summary"    :
+                "Dates the start of each 21-day orbit cycle from the start times of the downloaded passes in tracks. It is a table with one row per cycle, holding the cycle number and its start time."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "CycleSchema",
             "sentences" : [
                 "No two rows share a `cycle_number`", "No column is ever empty",
                 "It carries exactly its 2 columns, each of its declared type"
             ]
         },
-
-        "reads": ["tracks"]
+        "reads"    : ["tracks"],
+        "says"     :
+            "Dates the start of every cycle of the 21-day orbit, from the first the fetch kept a pass from to the last, from the instant each pass it kept began"
     },
     {
-        "kind" : "table",
-        "name" : "departures",
-
-        "says":
-            "Measures how far each product's samples depart from each gauge the lab keeps, for each correction and quality band",
-
-        "process": {
-            "named"      : false,
-            "summary"    :
-                "Measures how far single SWOT pixels scatter around each gauge's level, pooling the pixels from every kept pass at that gauge. It is a table with one row per gauge, product, correction, and quality flag.",
+        "kind"     : "table",
+        "name"     : "departures",
+        "process"  : {
             "fetched"    : [],
-            "operations" : []
+            "named"      : false,
+            "operations" : [],
+            "summary"    :
+                "Measures how far single SWOT pixels scatter around each gauge's level, pooling the pixels from every kept pass at that gauge. It is a table with one row per gauge, product, correction, and quality flag."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "DepartureSchema",
             "sentences" : [
                 "No two rows share the same `station`, `level`, `file`, `corrected`, and `band`",
@@ -486,33 +411,26 @@
                 "It carries exactly its 14 columns, each of its declared type"
             ]
         },
-
-        "reads": ["measurements"]
+        "reads"    : ["measurements"],
+        "says"     :
+            "Measures how far each product's samples depart from each gauge the lab keeps, for each correction and quality band"
     },
     {
-        "kind" : "table",
-        "name" : "distances",
-
-        "says":
-            "Measures how far each gauge sits from the nadir track of every pass of the 21-day orbit that runs within 60 km of it, and which half swath holds it, as the median over the cycles the fetch kept, since a pass flies the same ground track in every cycle to within about a kilometer",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Takes the median over cycles of how far each gauge sits to the side of each pass, since a pass repeats its path to within about a kilometer each cycle. It is a table with one row per gauge and pass number, which the ground_tracks step and the site's pass schedule read.",
-
-            "fetched": [],
-
-            "operations": [{
+        "kind"     : "table",
+        "name"     : "distances",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [],
                 "runs"     : ["PassSchema.nominal", "Half.of"],
                 "settings" : []
-            }]
+            }],
+            "summary"    :
+                "Takes the median over cycles of how far each gauge sits to the side of each pass, since a pass repeats its path to within about a kilometer each cycle. It is a table with one row per gauge and pass number, which the ground_tracks step and the site's pass schedule read."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "DistanceSchema",
             "sentences" : [
                 "No two rows share the same `station` and `pass_number`",
@@ -522,26 +440,17 @@
                 "It carries exactly its 4 columns, each of its declared type"
             ]
         },
-
-        "reads": ["crossings"]
+        "reads"    : ["crossings"],
+        "says"     :
+            "Measures how far each gauge sits from the nadir track of every pass of the 21-day orbit that runs within 60 km of it, and which half swath holds it, as the median over the cycles the fetch kept, since a pass flies the same ground track in every cycle to within about a kilometer"
     },
     {
         "kind"     : "object",
         "name"     : "ec2015",
-        "promises" : null,
-
-        "says":
-            "Takes a snapshot of the EC2015 tidal database `tidemark fetch tides` cuts into `data/gauges/ec2015/` around every gauge's reach, on every run",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Records a checksum of the EC2015 tidal database, so the heads step reruns when it changes.",
-
-            "fetched": ["tidemark fetch tides"],
-
-            "operations": [{
+        "process"  : {
+            "fetched"    : ["tidemark fetch tides"],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [],
                 "runs"     : ["TidalDatabase.over", "Snapshot.of"],
@@ -549,25 +458,22 @@
                     {"default": 50000, "name": "reach_m"},
                     {"default": 10000, "name": "unsmoothed_reach_m"}
                 ]
-            }]
+            }],
+            "summary"    :
+                "Records a checksum of the EC2015 tidal database, so the heads step reruns when it changes."
         },
-
-        "reads": ["catalog"]
+        "promises" : null,
+        "reads"    : ["catalog"],
+        "says"     :
+            "Takes a snapshot of the EC2015 tidal database `tidemark fetch tides` cuts into `data/gauges/ec2015/` around every gauge's reach, on every run"
     },
     {
-        "kind" : "table",
-        "name" : "fits",
-        "says" : "Fits the network to every kept pass at every gauge",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Stores one row per gauge. If the series reports a water level at which the sensor measures zero distance, the fitted elevation estimates the sensor elevation. Otherwise it gives the offset to add to the gauge's published level. The field stays empty where no anchor reaches the gauge.",
-
-            "fetched": [],
-
-            "operations": [{
+        "kind"     : "table",
+        "name"     : "fits",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     :
                     "Solve for each gauge's fitted elevation and each pass's offset and tilt together by Student's t reweighted least squares, with the anchors holding the zero point",
                 "items"    : [],
@@ -576,10 +482,11 @@
                     {"default": 1000, "name": "resamples"},
                     {"default": 0, "name": "seed"}
                 ]
-            }]
+            }],
+            "summary"    :
+                "Stores one row per gauge. If the series reports a water level at which the sensor measures zero distance, the fitted elevation estimates the sensor elevation. Otherwise it gives the offset to add to the gauge's published level. The field stays empty where no anchor reaches the gauge."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "FitSchema",
             "sentences" : [
                 "No two rows share a `station`", "`passes` is 1 or more",
@@ -587,52 +494,37 @@
                 "It carries exactly its 7 columns, each of its declared type"
             ]
         },
-
-        "reads": ["fitting"]
+        "reads"    : ["fitting"],
+        "says"     : "Fits the network to every kept pass at every gauge"
     },
     {
         "kind"     : "object",
         "name"     : "fitting",
-        "promises" : null,
-
-        "says":
-            "Keeps each pass at every gauge the rows leave in, the one level each pass reads from where it holds two, as `Fitting.read` sets out",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Lays the passes the network fit keeps out once, each beside the level its gauge's distance to water gives and the error the level carries, with the anchors holding the zero point and the elevation each gauge held out is measured against.",
-
-            "fetched": [],
-
-            "operations": [{
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     :
                     "Keep one row for each pass at each gauge, from the first level the settings name that holds a height there",
                 "items"    : [],
                 "runs"     : ["PassHeightSchema.preferred"],
-                "settings" : [{"name": "levels", "default": ["l3", "l2"]}]
-            }]
+                "settings" : [{"default": ["l3", "l2"], "name": "levels"}]
+            }],
+            "summary"    :
+                "Lays the passes the network fit keeps out once, each beside the level its gauge's distance to water gives and the error the level carries, with the anchors holding the zero point and the elevation each gauge held out is measured against."
         },
-
-        "reads": ["heights", "network_rows", "pairs", "residuals", "stations"]
+        "promises" : null,
+        "reads"    : ["heights", "network_rows", "pairs", "residuals", "stations"],
+        "says"     :
+            "Keeps each pass at every gauge the rows leave in, the one level each pass reads from where it holds two, as `Fitting.read` sets out"
     },
     {
-        "kind" : "table",
-        "name" : "folds",
-
-        "says":
-            "Holds each gauge out of the fit in turn, with the sensors at its place",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Stores the elevation each gauge reads with the gauges at its place held out of the fit, beside the elevation it is measured against and the single-gauge baseline's over the same passes, as a table with one row per gauge held out.",
-
-            "fetched": [],
-
-            "operations": [{
+        "kind"     : "table",
+        "name"     : "folds",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     :
                     "Fit the network without each gauge and the gauges at its place, read the gauge's elevation from its own passes beside the offsets and tilts the rest give them, and measure it against the zero point at an anchor",
                 "items"    : [],
@@ -641,10 +533,11 @@
                     {"default": 1000, "name": "resamples"},
                     {"default": 0, "name": "seed"}
                 ]
-            }]
+            }],
+            "summary"    :
+                "Stores the elevation each gauge reads with the gauges at its place held out of the fit, beside the elevation it is measured against and the single-gauge baseline's over the same passes, as a table with one row per gauge held out."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "FoldSchema",
             "sentences" : [
                 "No two rows share a `station`", "`passes` is 1 or more",
@@ -653,25 +546,20 @@
                 "It carries exactly its 11 columns, each of its declared type"
             ]
         },
-
-        "reads": ["fitting"]
+        "reads"    : ["fitting"],
+        "says": "Holds each gauge out of the fit in turn, with the sensors at its place"
     },
     {
-        "kind" : "table",
-        "name" : "gaps",
-
-        "says":
-            "Measures how far the tide's reading misses across gaps of each length at the anchors",
-
-        "process": {
-            "named"      : false,
-            "summary"    :
-                "Stores how far the tide's reading misses across gaps of each length at the anchors, from the stretches of readings the pairings step hides there.",
+        "kind"     : "table",
+        "name"     : "gaps",
+        "process"  : {
             "fetched"    : [],
-            "operations" : []
+            "named"      : false,
+            "operations" : [],
+            "summary"    :
+                "Stores how far the tide's reading misses across gaps of each length at the anchors, from the stretches of readings the pairings step hides there."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "GapSchema",
             "sentences" : [
                 "No two rows share a `gap_hours`", "`anchors` is 1 or more",
@@ -681,163 +569,130 @@
                 "It carries exactly its 6 columns, each of its declared type"
             ]
         },
-
-        "reads": ["pairings"]
+        "reads"    : ["pairings"],
+        "says"     :
+            "Measures how far the tide's reading misses across gaps of each length at the anchors"
     },
     {
         "kind"     : "object",
         "name"     : "geoid",
-        "promises" : null,
-
-        "says":
-            "Takes a snapshot of the GEOID18 grid `tidemark fetch geoid` keeps in `data/geoid/`, on every run, one listing no file where the fetch has kept none",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Records a checksum of the GEOID18 file, so the steps that read it rerun when it changes.",
-
-            "fetched": ["tidemark fetch geoid"],
-
-            "operations": [{
+        "process"  : {
+            "fetched"    : ["tidemark fetch geoid"],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [],
                 "runs"     : ["Snapshot.of"],
                 "settings" : []
-            }]
+            }],
+            "summary"    :
+                "Records a checksum of the GEOID18 file, so the steps that read it rerun when it changes."
         },
-
-        "reads": []
+        "promises" : null,
+        "reads"    : [],
+        "says"     :
+            "Takes a snapshot of the GEOID18 grid `tidemark fetch geoid` keeps in `data/geoid/`, on every run, one listing no file where the fetch has kept none"
     },
     {
         "kind"     : "object",
         "name"     : "gnss",
-        "promises" : null,
-
-        "says":
-            "Takes a snapshot of the Nevada Geodetic Laboratory's table of MIDAS velocities `tidemark fetch gnss` keeps in `data/gnss/`, on every run, one listing no file where the fetch has kept none",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Records a checksum of the land motion table, so the steps that read it rerun when it changes.",
-
-            "fetched": ["tidemark fetch gnss"],
-
-            "operations": [{
+        "process"  : {
+            "fetched"    : ["tidemark fetch gnss"],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [],
                 "runs"     : ["Snapshot.of"],
                 "settings" : []
-            }]
+            }],
+            "summary"    :
+                "Records a checksum of the land motion table, so the steps that read it rerun when it changes."
         },
-
-        "reads": []
+        "promises" : null,
+        "reads"    : [],
+        "says"     :
+            "Takes a snapshot of the Nevada Geodetic Laboratory's table of MIDAS velocities `tidemark fetch gnss` keeps in `data/gnss/`, on every run, one listing no file where the fetch has kept none"
     },
     {
         "kind"     : "object",
         "name"     : "gomofs",
-        "promises" : null,
-
-        "says":
-            "Takes a snapshot of GoMOFS's water level `tidemark fetch tides` keeps under `data/gauges/gomofs/` around each gauge `PipelineConfig.nowcasted` names, on every run",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Records a checksum of GoMOFS's water level around each gauge a head reads it at and each gauge the sweep scores, so the heads and sweep steps rerun when new hours arrive.",
-
-            "fetched": ["tidemark fetch tides"],
-
-            "operations": [{
+        "process"  : {
+            "fetched"    : ["tidemark fetch tides"],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [],
                 "runs"     : ["GomofsNowcasts.over", "Snapshot.of"],
                 "settings" : [
                     {
-                        "name"    : "heads",
                         "default" : {
                             "NWLON_8419870": {
                                 "fitted"  : null,
                                 "source"  : "noaa",
                                 "station" : "8423898"
                             }
-                        }
+                        },
+                        "name"    : "heads"
                     },
                     {"default": 50000, "name": "reach_m"},
                     {
-                        "name"    : "scored_anchors",
                         "default" : [
                             "NWLON_8410140", "NWLON_8411060", "NWLON_8413320",
                             "NWLON_8418150", "NWLON_8419870"
-                        ]
+                        ],
+                        "name"    : "scored_anchors"
                     },
                     {
-                        "name"    : "spread_gauges",
                         "default" : [
                             "Hohonu_tide_Bath_ME", "Hohonu_tide_Machias_radar",
                             "Hohonu_tide_Machias_ultrasonic"
-                        ]
+                        ],
+                        "name"    : "spread_gauges"
                     },
                     {"default": 10000, "name": "unsmoothed_reach_m"}
                 ]
-            }]
+            }],
+            "summary"    :
+                "Records a checksum of GoMOFS's water level around each gauge a head reads it at and each gauge the sweep scores, so the heads and sweep steps rerun when new hours arrive."
         },
-
-        "reads": ["stations"]
+        "promises" : null,
+        "reads"    : ["stations"],
+        "says"     :
+            "Takes a snapshot of GoMOFS's water level `tidemark fetch tides` keeps under `data/gauges/gomofs/` around each gauge `PipelineConfig.nowcasted` names, on every run"
     },
     {
-        "kind" : "table",
-        "name" : "ground_tracks",
-
-        "says":
-            "Traces the ground track of every pass of the 21-day orbit whose nadir track runs within 60 km of a gauge, reading every line of the cycle the fetch kept the most lines of that pass from, the earliest such cycle where two keep as many, in the order the satellite flew them",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Holds the ground path of each pass near a gauge, for the site's maps.",
-
-            "fetched": [],
-
-            "operations": [{
+        "kind"     : "table",
+        "name"     : "ground_tracks",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [],
                 "runs"     : ["PassSchema.nominal"],
                 "settings" : []
-            }]
+            }],
+            "summary"    :
+                "Holds the ground path of each pass near a gauge, for the site's maps."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "GroundTrackSchema",
             "sentences" : [
                 "`longitude` lies between −180 and 180", "No column is ever empty",
                 "It carries exactly its 4 columns, each of its declared type"
             ]
         },
-
-        "reads": ["distances", "tracks"]
+        "reads"    : ["distances", "tracks"],
+        "says"     :
+            "Traces the ground track of every pass of the 21-day orbit whose nadir track runs within 60 km of a gauge, reading every line of the cycle the fetch kept the most lines of that pass from, the earliest such cycle where two keep as many, in the order the satellite flew them"
     },
     {
-        "kind" : "table",
-        "name" : "grouped",
-
-        "says":
-            "Chooses a setting for each gauge within its group beside the network's, as `HeldOut.grouped` sets out",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Stores the setting chosen for each gauge within its group, the open-coast anchors or the tidal-river gauges, beside the network's, each scored at the site held out.",
-
-            "fetched": [],
-
-            "operations": [
+        "kind"     : "table",
+        "name"     : "grouped",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [
                 {
                     "does"     :
                         "Choose a setting for each open-coast anchor on the others by their departures, and on every other anchor, and score each at the anchor held out",
@@ -845,17 +700,17 @@
                     "runs"     : ["HeldOut.chose"],
                     "settings" : [
                         {
-                            "name"    : "open_anchors",
                             "default" : [
                                 "NWLON_8410140", "NWLON_8411060", "NWLON_8413320"
-                            ]
+                            ],
+                            "name"    : "open_anchors"
                         },
                         {
-                            "name"    : "scored_anchors",
                             "default" : [
                                 "NWLON_8410140", "NWLON_8411060", "NWLON_8413320",
                                 "NWLON_8418150", "NWLON_8419870"
-                            ]
+                            ],
+                            "name"    : "scored_anchors"
                         }
                     ]
                 },
@@ -865,17 +720,18 @@
                     "items"    : [],
                     "runs"     : ["HeldOut.grouped"],
                     "settings" : [{
-                        "name"    : "spread_gauges",
                         "default" : [
                             "Hohonu_tide_Bath_ME", "Hohonu_tide_Machias_radar",
                             "Hohonu_tide_Machias_ultrasonic"
-                        ]
+                        ],
+                        "name"    : "spread_gauges"
                     }]
                 }
-            ]
+            ],
+            "summary"    :
+                "Stores the setting chosen for each gauge within its group, the open-coast anchors or the tidal-river gauges, beside the network's, each scored at the site held out."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "GroupSchema",
             "sentences" : [
                 "No two rows share a `station`", "`group` is `open` or `river`",
@@ -885,53 +741,38 @@
                 "It carries exactly its 8 columns, each of its declared type"
             ]
         },
-
-        "reads": ["sweep"]
+        "reads"    : ["sweep"],
+        "says"     :
+            "Chooses a setting for each gauge within its group beside the network's, as `HeldOut.grouped` sets out"
     },
     {
         "kind"     : "object",
         "name"     : "harmonics",
-        "promises" : null,
-
-        "says":
-            "Reads the harmonic constants NOAA publishes for each NOAA station from the `constants.parquet` the package ships, on every run",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Reads the harmonic constants NOAA publishes for each NOAA station from constants.parquet on every run, skipping the cache, so a rebuilt table is always picked up.",
-
-            "fetched": [],
-
-            "operations": [{
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [],
                 "runs"     : ["Tables.shipped"],
                 "settings" : []
-            }]
+            }],
+            "summary"    :
+                "Reads the harmonic constants NOAA publishes for each NOAA station from constants.parquet on every run, skipping the cache, so a rebuilt table is always picked up."
         },
-
-        "reads": []
+        "promises" : null,
+        "reads"    : [],
+        "says"     :
+            "Reads the harmonic constants NOAA publishes for each NOAA station from the `constants.parquet` the package ships, on every run"
     },
     {
-        "kind" : "table",
-        "name" : "heads",
-
-        "says":
-            "Reads the head of each pass at each gauge `PipelineConfig.heads` names, how far the water the pass's pixels see stands above the water at the gauge at the pass's instant, from the source each names, as `Heads` sets out. The pixels of a pass are the samples `Samples.referenced` reads for it, as the `heights` step reads the samples its height reduces, so a head read from `FES` or `GOMOFS` clips the pixels its height clips. No sample is read where no head reads from EC2015, FES, or GoMOFS",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Reads how far the water each pass's pixels see stands above the water at the gauge at the pass's instant, at each gauge whose head is set, for the pairings and measurements steps to add to the gauge's level.",
-
-            "fetched": [],
-
-            "operations": [
+        "kind"     : "table",
+        "name"     : "heads",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [
                 {
-                    "over"     : "by source",
                     "branches" : [
                         {
                             "name"       : "NOAA",
@@ -941,14 +782,14 @@
                                 "items"    : [],
                                 "runs"     : ["Heads.noaa", "CoopsPredictions.at"],
                                 "settings" : [{
-                                    "name"    : "heads",
                                     "default" : {
                                         "NWLON_8419870": {
                                             "fitted"  : null,
                                             "source"  : "noaa",
                                             "station" : "8423898"
                                         }
-                                    }
+                                    },
+                                    "name"    : "heads"
                                 }]
                             }]
                         },
@@ -966,19 +807,21 @@
                                     ]
                                 },
                                 {
-                                    "does"  :
+                                    "does"     :
                                         "Fit the tide to the gauge's own readings over the days the head names, carry each constituent to every pixel by the ratio of EC2015's constants at the pixel and at the gauge, and take the median tide over the pass's pixels less the fitted tide at the gauge",
-                                    "items" : [],
-                                    "runs"  : ["Heads.ec2015", "fitted", "synthesized"],
-                                    "settings": [{
-                                        "name"    : "heads",
+                                    "items"    : [],
+                                    "runs"     : [
+                                        "Heads.ec2015", "fitted", "synthesized"
+                                    ],
+                                    "settings" : [{
                                         "default" : {
                                             "NWLON_8419870": {
                                                 "fitted"  : null,
                                                 "source"  : "noaa",
                                                 "station" : "8423898"
                                             }
-                                        }
+                                        },
+                                        "name"    : "heads"
                                     }]
                                 }
                             ]
@@ -1013,14 +856,14 @@
                                     ],
                                     "settings" : [
                                         {
-                                            "name"    : "heads",
                                             "default" : {
                                                 "NWLON_8419870": {
                                                     "fitted"  : null,
                                                     "source"  : "noaa",
                                                     "station" : "8423898"
                                                 }
-                                            }
+                                            },
+                                            "name"    : "heads"
                                         },
                                         {"default": null, "name": "clip_deviations"},
                                         {"default": "median", "name": "reduction"}
@@ -1058,14 +901,14 @@
                                     ],
                                     "settings" : [
                                         {
-                                            "name"    : "heads",
                                             "default" : {
                                                 "NWLON_8419870": {
                                                     "fitted"  : null,
                                                     "source"  : "noaa",
                                                     "station" : "8423898"
                                                 }
-                                            }
+                                            },
+                                            "name"    : "heads"
                                         },
                                         {"default": 700, "name": "max_cell_distance_m"},
                                         {"default": null, "name": "clip_deviations"},
@@ -1074,7 +917,8 @@
                                 }
                             ]
                         }
-                    ]
+                    ],
+                    "over"     : "by source"
                 },
                 {
                     "does"     :
@@ -1083,10 +927,11 @@
                     "runs"     : ["Heads.frame"],
                     "settings" : []
                 }
-            ]
+            ],
+            "summary"    :
+                "Reads how far the water each pass's pixels see stands above the water at the gauge at the pass's instant, at each gauge whose head is set, for the pairings and measurements steps to add to the gauge's level."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "HeadSchema",
             "sentences" : [
                 "No two rows share the same `station`, `cycle_number`, and `pass_number`",
@@ -1094,28 +939,20 @@
                 "It carries exactly its 5 columns, each of its declared type"
             ]
         },
-
-        "reads": [
+        "reads"    : [
             "ec2015", "geoid", "gomofs", "heights",
             "predictions", "samples", "series", "stations"
-        ]
+        ],
+        "says"     :
+            "Reads the head of each pass at each gauge `PipelineConfig.heads` names, how far the water the pass's pixels see stands above the water at the gauge at the pass's instant, from the source each names, as `Heads` sets out. The pixels of a pass are the samples `Samples.referenced` reads for it, as the `heights` step reads the samples its height reduces, so a head read from `FES` or `GOMOFS` clips the pixels its height clips. No sample is read where no head reads from EC2015, FES, or GoMOFS"
     },
     {
-        "kind" : "table",
-        "name" : "heights",
-
-        "says":
-            "Reduces each pass at each gauge to one height on the reference the settings name, once for each level `levels` names that keeps `min_samples` usable samples of it, and not at all where no level does, beside the stream the level's product was processed in and where the gauge sits across the pass, so no row mixes two levels or two streams",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Works out one SWOT water height per pass at each gauge, on the reference the settings name and corrected for land motion to 2010.0, with its uncertainty. 2010.0 means the start of 2010, the reference date of the NAD83(2011) coordinate frame.",
-
-            "fetched": [],
-
-            "operations": [
+        "kind"     : "table",
+        "name"     : "heights",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [
                 {
                     "does"  : "Gather the pixels within the search radius of the gauge",
                     "items" : [],
@@ -1123,7 +960,6 @@
                     "settings": [{"default": 5000, "name": "radius_m"}]
                 },
                 {
-                    "over"     : "by level",
                     "branches" : [
                         {
                             "name"       : "Level 2",
@@ -1143,8 +979,8 @@
                                     {"default": "tide_free_height", "name": "height"},
                                     {"default": "good", "name": "quality_flag"},
                                     {
-                                        "name"    : "surfaces",
-                                        "default" : ["continental_water", "open_ocean"]
+                                        "default" : ["continental_water", "open_ocean"],
+                                        "name"    : "surfaces"
                                     },
                                     {"default": 1, "name": "min_coast_distance_m"},
                                     {"default": 0, "name": "min_cross_track_m"},
@@ -1182,7 +1018,8 @@
                                 }
                             ]
                         }
-                    ]
+                    ],
+                    "over"     : "by level"
                 },
                 {
                     "does"     :
@@ -1190,7 +1027,7 @@
                     "items"    : [],
                     "runs"     : ["Samples.taken"],
                     "settings" : [
-                        {"name": "levels", "default": ["l3", "l2"]},
+                        {"default": ["l3", "l2"], "name": "levels"},
                         {"default": 5, "name": "min_samples"}
                     ]
                 },
@@ -1236,10 +1073,11 @@
                         {"default": 3.0, "name": "gnss_span_years"}
                     ]
                 }
-            ]
+            ],
+            "summary"    :
+                "Works out one SWOT water height per pass at each gauge, on the reference the settings name and corrected for land motion to 2010.0, with its uncertainty. 2010.0 means the start of 2010, the reference date of the NAD83(2011) coordinate frame."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "PassHeightSchema",
             "sentences" : [
                 "No two rows share the same `station`, `cycle_number`, `pass_number`, and `product`",
@@ -1260,33 +1098,26 @@
                 "It carries exactly its 29 columns, each of its declared type"
             ]
         },
-
-        "reads": ["crossings", "geoid", "gnss", "samples", "stations"]
+        "reads"    : ["crossings", "geoid", "gnss", "samples", "stations"],
+        "says"     :
+            "Reduces each pass at each gauge to one height on the reference the settings name, once for each level `levels` names that keeps `min_samples` usable samples of it, and not at all where no level does, beside the stream the level's product was processed in and where the gauge sits across the pass, so no row mixes two levels or two streams"
     },
     {
-        "kind" : "table",
-        "name" : "hourly",
-
-        "says":
-            "Sets the hourly level of each gauge `neighbors` names beside its neighbor's, over the days the gauge's passes span and the hours both series hold, each level the mean of the hour's readings the screens keep, leaving out a gauge with no pass or either series unfetched",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Lines up the hourly level of each gauge the neighbors step lists with its neighbor's hourly level, over the days from the gauge's first pass to its last. This check compares no SWOT height. When a gauge disagrees with SWOT, this comparison shows whether the gauge's own level is off. It is a table with one row per hour at each gauge.",
-
-            "fetched": [],
-
-            "operations": [{
+        "kind"     : "table",
+        "name"     : "hourly",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [],
                 "runs"     : ["Neighbor.leveled", "Pairing.screened"],
                 "settings" : [{"default": 30, "name": "window_minutes"}]
-            }]
+            }],
+            "summary"    :
+                "Lines up the hourly level of each gauge the neighbors step lists with its neighbor's hourly level, over the days from the gauge's first pass to its last. This check compares no SWOT height. When a gauge disagrees with SWOT, this comparison shows whether the gauge's own level is off. It is a table with one row per hour at each gauge."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "HourlySchema",
             "sentences" : [
                 "No two rows share the same `station` and `time`",
@@ -1294,27 +1125,18 @@
                 "It carries exactly its 5 columns, each of its declared type"
             ]
         },
-
-        "reads": ["neighbors", "pairs", "series"]
+        "reads"    : ["neighbors", "pairs", "series"],
+        "says"     :
+            "Sets the hourly level of each gauge `neighbors` names beside its neighbor's, over the days the gauge's passes span and the hours both series hold, each level the mean of the hour's readings the screens keep, leaving out a gauge with no pass or either series unfetched"
     },
     {
-        "kind" : "table",
-        "name" : "jumps",
-
-        "says":
-            "Measures how far each product's samples move across each known change, each switch in how SWOT's passes were processed and each change to a gauge's sensor, for each correction",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Tests whether the SWOT-minus-gauge difference jumps at a known change, such as a SWOT reprocessing or a gauge sensor swap.",
-
-            "fetched": [],
-
-            "operations": [
+        "kind"     : "table",
+        "name"     : "jumps",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [
                 {
-                    "over"     : "by kind of change",
                     "branches" : [
                         {
                             "name"       : "Processing",
@@ -1336,7 +1158,8 @@
                                 "settings" : []
                             }]
                         }
-                    ]
+                    ],
+                    "over"     : "by kind of change"
                 },
                 {
                     "does"     :
@@ -1358,10 +1181,11 @@
                         {"default": 0, "name": "seed"}
                     ]
                 }
-            ]
+            ],
+            "summary"    :
+                "Tests whether the SWOT-minus-gauge difference jumps at a known change, such as a SWOT reprocessing or a gauge sensor swap."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "JumpSchema",
             "sentences" : [
                 "No two rows share the same `change`, `level`, `station`, `file`, and `corrected`",
@@ -1377,25 +1201,17 @@
                 "It carries exactly its 16 columns, each of its declared type"
             ]
         },
-
-        "reads": ["measurements"]
+        "reads"    : ["measurements"],
+        "says"     :
+            "Measures how far each product's samples move across each known change, each switch in how SWOT's passes were processed and each change to a gauge's sensor, for each correction"
     },
     {
-        "kind" : "table",
-        "name" : "learning",
-
-        "says":
-            "Draws both learning curves of the setting `pick` names, as `Curves` sets out",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Draws the network's datum error under the picked setting against the passes and against the days of record each anchor holds, and where each curve stays within one standard error of its value on the full record.",
-
-            "fetched": [],
-
-            "operations": [{
+        "kind"     : "table",
+        "name"     : "learning",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     :
                     "Take each anchor's passes in the order of their instants, score the network's datum over each count of passes and of days, and bootstrap its standard error on the full record",
                 "items"    : [],
@@ -1404,10 +1220,11 @@
                     {"default": 1000, "name": "resamples"},
                     {"default": 0, "name": "seed"}
                 ]
-            }]
+            }],
+            "summary"    :
+                "Draws the network's datum error under the picked setting against the passes and against the days of record each anchor holds, and where each curve stays within one standard error of its value on the full record."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "LearningSchema",
             "sentences" : [
                 "No two rows share the same `axis` and `count`",
@@ -1420,60 +1237,47 @@
                 "It carries exactly its 6 columns, each of its declared type"
             ]
         },
-
-        "reads": ["heights", "pick", "sweep"]
+        "reads"    : ["heights", "pick", "sweep"],
+        "says"     :
+            "Draws both learning curves of the setting `pick` names, as `Curves` sets out"
     },
     {
         "kind"     : "object",
         "name"     : "lengths",
-        "promises" : null,
-
-        "says":
-            "Takes the record each low-cost gauge's own fit reads, the days its series holds between its first pass and its last, both ends included, for each gauge the lab keeps",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Takes each kept low-cost gauge's record length, the days its series holds between its first pass and its last, for the checks step to fit NOAA's stations over.",
-
-            "fetched": [],
-
-            "operations": [{
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     :
                     "Take each kept low-cost gauge's record length as the days its readings span between its first pass and its last",
                 "items"    : [],
                 "runs"     : ["lengths"],
                 "settings" : []
-            }]
+            }],
+            "summary"    :
+                "Takes each kept low-cost gauge's record length, the days its series holds between its first pass and its last, for the checks step to fit NOAA's stations over."
         },
-
-        "reads": ["heights", "ratings", "series", "stations"]
+        "promises" : null,
+        "reads"    : ["heights", "ratings", "series", "stations"],
+        "says"     :
+            "Takes the record each low-cost gauge's own fit reads, the days its series holds between its first pass and its last, both ends included, for each gauge the lab keeps"
     },
     {
-        "kind" : "table",
-        "name" : "looks",
-
-        "says":
-            "Lists every look due at each gauge, meaning each cycle of each pass whose swath covers it, from the first crossing the fetch kept to the last, beside whether the fetched passes hold that look",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Lists every time SWOT is due over each gauge and marks the ones a downloaded pass covers.",
-
-            "fetched": [],
-
-            "operations": [{
+        "kind"     : "table",
+        "name"     : "looks",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [],
                 "runs"     : ["CrossingSchema.covering"],
                 "settings" : []
-            }]
+            }],
+            "summary"    :
+                "Lists every time SWOT is due over each gauge and marks the ones a downloaded pass covers."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "LookSchema",
             "sentences" : [
                 "No two rows share the same `station`, `cycle_number`, and `pass_number`",
@@ -1481,26 +1285,17 @@
                 "It carries exactly its 5 columns, each of its declared type"
             ]
         },
-
-        "reads": ["crossings", "cycles"]
+        "reads"    : ["crossings", "cycles"],
+        "says"     :
+            "Lists every look due at each gauge, meaning each cycle of each pass whose swath covers it, from the first crossing the fetch kept to the last, beside whether the fetched passes hold that look"
     },
     {
         "kind"     : "object",
         "name"     : "measurements",
-        "promises" : null,
-
-        "says":
-            "Pairs every sample within `radius_m` of each gauge the lab keeps with the gauge's level at the sample's instant, plus the head of the sample's pass where `heads` names one for the gauge, several gauges at a time, leaving out each pass the screen sets aside at that gauge, and measures how far each product's height above the mean sea surface departs from that level once the gauge's median comes out, at each gauge and across the gauges under each condition",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Compares each SWOT pixel to the gauge level, per product. Each product ships one last correction in its files (the crossover correction in Level 2, the calibration in Level 3), and the step works out every pixel's height both with and without it, to show how much that correction changes the match.",
-
-            "fetched": [],
-
-            "operations": [
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [
                 {
                     "does"     : "Skip the passes the residuals step set aside",
                     "items"    : [],
@@ -1508,7 +1303,6 @@
                     "settings" : [{"default": 3.0, "name": "max_deviations"}]
                 },
                 {
-                    "over"     : "by level",
                     "branches" : [
                         {
                             "name"       : "Level 2",
@@ -1533,7 +1327,8 @@
                                 "settings" : [{"default": 5000, "name": "radius_m"}]
                             }]
                         }
-                    ]
+                    ],
+                    "over"     : "by level"
                 },
                 {
                     "does"     :
@@ -1543,14 +1338,14 @@
                     "settings" : [
                         {"default": 30, "name": "window_minutes"},
                         {
-                            "name"    : "heads",
                             "default" : {
                                 "NWLON_8419870": {
                                     "fitted"  : null,
                                     "source"  : "noaa",
                                     "station" : "8423898"
                                 }
-                            }
+                            },
+                            "name"    : "heads"
                         },
                         {"default": 1, "name": "min_coast_distance_m"}
                     ]
@@ -1565,27 +1360,26 @@
                         {"default": 4, "name": "min_passes"}
                     ]
                 }
-            ]
+            ],
+            "summary"    :
+                "Compares each SWOT pixel to the gauge level, per product. Each product ships one last correction in its files (the crossover correction in Level 2, the calibration in Level 3), and the step works out every pixel's height both with and without it, to show how much that correction changes the match."
         },
-
-        "reads": ["heads", "pairs", "ratings", "samples", "series", "stations"]
+        "promises" : null,
+        "reads"    : ["heads", "pairs", "ratings", "samples", "series", "stations"],
+        "says"     :
+            "Pairs every sample within `radius_m` of each gauge the lab keeps with the gauge's level at the sample's instant, plus the head of the sample's pass where `heads` names one for the gauge, several gauges at a time, leaving out each pass the screen sets aside at that gauge, and measures how far each product's height above the mean sea surface departs from that level once the gauge's median comes out, at each gauge and across the gauges under each condition"
     },
     {
-        "kind" : "table",
-        "name" : "modeled",
-
-        "says":
-            "Sets each gauge's fitted tide at the instant of each pass it pairs with against the FES2022 tide the pass's kept samples carry, once for each pass as `PassHeightSchema.preferred` keeps it, giving the mean and the standard deviation of the difference at each gauge whose fit reads at least two passes, leaving out each pass whose kept samples carry no FES2022 tide",
-
-        "process": {
-            "named"      : false,
-            "summary"    :
-                "Sets each gauge's fitted tide at its passes against the FES2022 ocean tide the pass's kept samples carry, as a table with one row per gauge.",
+        "kind"     : "table",
+        "name"     : "modeled",
+        "process"  : {
             "fetched"    : [],
-            "operations" : []
+            "named"      : false,
+            "operations" : [],
+            "summary"    :
+                "Sets each gauge's fitted tide at its passes against the FES2022 ocean tide the pass's kept samples carry, as a table with one row per gauge."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "ModeledSchema",
             "sentences" : [
                 "No two rows share a `station`", "`deviation` is 0 or more",
@@ -1593,57 +1387,43 @@
                 "It carries exactly its 4 columns, each of its declared type"
             ]
         },
-
-        "reads": ["traces"]
+        "reads"    : ["traces"],
+        "says"     :
+            "Sets each gauge's fitted tide at the instant of each pass it pairs with against the FES2022 tide the pass's kept samples carry, once for each pass as `PassHeightSchema.preferred` keeps it, giving the mean and the standard deviation of the difference at each gauge whose fit reads at least two passes, leaving out each pass whose kept samples carry no FES2022 tide"
     },
     {
         "kind"     : "object",
         "name"     : "neighbors",
-        "promises" : null,
-
-        "says":
-            "Reads each gauge the comparison sets beside a neighbor from the `neighbors.toml` the package ships, on every run",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Loads each low-cost gauge the comparison sets beside a nearby gauge, with the reason for the pairing and, where the gauge's published level stepped, the time of that step. Comparing a gauge's level with its neighbor's shows whether a gauge's disagreement with SWOT sits in the gauge rather than in SWOT.",
-
-            "fetched": [],
-
-            "operations": [{
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [],
                 "runs"     : ["Neighbors.shipped"],
                 "settings" : []
-            }]
+            }],
+            "summary"    :
+                "Loads each low-cost gauge the comparison sets beside a nearby gauge, with the reason for the pairing and, where the gauge's published level stepped, the time of that step. Comparing a gauge's level with its neighbor's shows whether a gauge's disagreement with SWOT sits in the gauge rather than in SWOT."
         },
-
-        "reads": []
+        "promises" : null,
+        "reads"    : [],
+        "says"     :
+            "Reads each gauge the comparison sets beside a neighbor from the `neighbors.toml` the package ships, on every run"
     },
     {
-        "kind" : "table",
-        "name" : "network_rows",
-
-        "says":
-            "Sets beside each pass the pairs hold, one at a time for each gauge whose series the fetch kept, how far across the swath the gauge sits, the sensor elevation its network applied and the distance to water its level implies, whether its published levels reach the water SWOT measures, and whether the lab records it damaged. A pass over a gauge sitting within 10 km of the nadir track or past 60 km from it holds no cross-track distance and is left out",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Stores what the network fit reads at each pass over each gauge beyond the pairs: how far across the swath the gauge sits, whether the gauge's levels reach the water SWOT measures, whether the lab records the gauge damaged, and the distance to water its readings imply.",
-
-            "fetched": [],
-
-            "operations": [
+        "kind"     : "table",
+        "name"     : "network_rows",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [
                 {
                     "does"     :
                         "Keep one row for each pass at each gauge, from the first level the settings name that holds a height there",
                     "items"    : [],
                     "runs"     : ["PassHeightSchema.preferred"],
-                    "settings" : [{"name": "levels", "default": ["l3", "l2"]}]
+                    "settings" : [{"default": ["l3", "l2"], "name": "levels"}]
                 },
                 {
                     "does"     :
@@ -1659,10 +1439,11 @@
                     "runs"     : ["Sensing.reaches", "Sensing.within"],
                     "settings" : []
                 }
-            ]
+            ],
+            "summary"    :
+                "Stores what the network fit reads at each pass over each gauge beyond the pairs: how far across the swath the gauge sits, whether the gauge's levels reach the water SWOT measures, whether the lab records the gauge damaged, and the distance to water its readings imply."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "RowSchema",
             "sentences" : [
                 "No two rows share the same `station`, `cycle_number`, `pass_number`, and `product`",
@@ -1673,25 +1454,21 @@
                 "It carries exactly its 10 columns, each of its declared type"
             ]
         },
-
-        "reads": ["heights", "pairs", "ratings", "series"]
+        "reads"    : ["heights", "pairs", "ratings", "series"],
+        "says"     :
+            "Sets beside each pass the pairs hold, one at a time for each gauge whose series the fetch kept, how far across the swath the gauge sits, the sensor elevation its network applied and the distance to water its level implies, whether its published levels reach the water SWOT measures, and whether the lab records it damaged. A pass over a gauge sitting within 10 km of the nadir track or past 60 km from it holds no cross-track distance and is left out"
     },
     {
-        "kind" : "table",
-        "name" : "outages",
-
-        "says":
-            "Reads the gauge from its tide at each pass whose readings on either side sit further apart than the window",
-
-        "process": {
-            "named"      : false,
-            "summary"    :
-                "Stores each pass whose two gauge readings sit further apart than the window, beside the SWOT height minus the tide's reading of the gauge, as a table with one row per pass at each gauge.",
+        "kind"     : "table",
+        "name"     : "outages",
+        "process"  : {
             "fetched"    : [],
-            "operations" : []
+            "named"      : false,
+            "operations" : [],
+            "summary"    :
+                "Stores each pass whose two gauge readings sit further apart than the window, beside the SWOT height minus the tide's reading of the gauge, as a table with one row per pass at each gauge."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "OutageSchema",
             "sentences" : [
                 "No two rows share the same `station`, `cycle_number`, and `pass_number`",
@@ -1703,26 +1480,17 @@
                 "It carries exactly its 11 columns, each of its declared type"
             ]
         },
-
-        "reads": ["pairings"]
+        "reads"    : ["pairings"],
+        "says"     :
+            "Reads the gauge from its tide at each pass whose readings on either side sit further apart than the window"
     },
     {
         "kind"     : "object",
         "name"     : "pairings",
-        "promises" : null,
-
-        "says":
-            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, plus the pass's head where `heads` names one for the gauge, reads the gauge there from its own fitted tide as well, and counts the readings each screen removes from each gauge's series over the days its passes span, reading each series once for all three and several gauges at a time, except that the series of a gauge whose level stepped and its neighbor's are read once more to measure the step",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Matches each SWOT height to the gauge's water level at the moment of the pass, plus the pass's head where the gauge's head is set, and reads the gauge from its fitted tide at that moment as well.",
-
-            "fetched": [],
-
-            "operations": [
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [
                 {
                     "does"     :
                         "Drop the gauge readings that fail any of these checks, and count the dropped readings for each check:",
@@ -1749,14 +1517,14 @@
                     "settings" : [
                         {"default": 30, "name": "window_minutes"},
                         {
-                            "name"    : "heads",
                             "default" : {
                                 "NWLON_8419870": {
                                     "fitted"  : null,
                                     "source"  : "noaa",
                                     "station" : "8423898"
                                 }
-                            }
+                            },
+                            "name"    : "heads"
                         }
                     ]
                 },
@@ -1772,8 +1540,8 @@
                     "items"    : [],
                     "runs"     : ["TidePairs.fitted"],
                     "settings" : [{
-                        "name"    : "dry_beds",
-                        "default" : ["Hohonu_tide_Fore_River_Portland_ME"]
+                        "default" : ["Hohonu_tide_Fore_River_Portland_ME"],
+                        "name"    : "dry_beds"
                     }]
                 },
                 {
@@ -1783,11 +1551,11 @@
                     "runs"     : ["TidePairs.fitted", "TidePairs.joined"],
                     "settings" : [
                         {
-                            "name"    : "gap_hours",
                             "default" : [
                                 0.5, 1.0, 2.0, 3.0, 6.0, 12.0,
                                 24.0, 48.0, 96.0, 168.0, 336.0
-                            ]
+                            ],
+                            "name"    : "gap_hours"
                         },
                         {"default": 500, "name": "gap_trials"},
                         {"default": 0, "name": "seed"}
@@ -1800,27 +1568,26 @@
                     "runs"     : ["TidePairs.outages"],
                     "settings" : [{"default": 30, "name": "window_minutes"}]
                 }
-            ]
+            ],
+            "summary"    :
+                "Matches each SWOT height to the gauge's water level at the moment of the pass, plus the pass's head where the gauge's head is set, and reads the gauge from its fitted tide at that moment as well."
         },
-
-        "reads": ["heads", "heights", "neighbors", "ratings", "series", "stations"]
+        "promises" : null,
+        "reads"    : ["heads", "heights", "neighbors", "ratings", "series", "stations"],
+        "says"     :
+            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, plus the pass's head where `heads` names one for the gauge, reads the gauge there from its own fitted tide as well, and counts the readings each screen removes from each gauge's series over the days its passes span, reading each series once for all three and several gauges at a time, except that the series of a gauge whose level stepped and its neighbor's are read once more to measure the step"
     },
     {
-        "kind" : "table",
-        "name" : "pairs",
-
-        "says":
-            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, leaving out each gauge the lab does not trust",
-
-        "process": {
-            "named"      : false,
-            "summary"    :
-                "Stores the pairings step's matches as a table, one row per pass at each gauge, with the SWOT height, the gauge level at that moment, and the residual.",
+        "kind"     : "table",
+        "name"     : "pairs",
+        "process"  : {
             "fetched"    : [],
-            "operations" : []
+            "named"      : false,
+            "operations" : [],
+            "summary"    :
+                "Stores the pairings step's matches as a table, one row per pass at each gauge, with the SWOT height, the gauge level at that moment, and the residual."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "PairSchema",
             "sentences" : [
                 "No two rows share the same `station`, `cycle_number`, `pass_number`, and `product`",
@@ -1832,26 +1599,17 @@
                 "It carries exactly its 15 columns, each of its declared type"
             ]
         },
-
-        "reads": ["pairings"]
+        "reads"    : ["pairings"],
+        "says"     :
+            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, leaving out each gauge the lab does not trust"
     },
     {
         "kind"     : "object",
         "name"     : "parts",
-        "promises" : null,
-
-        "says":
-            "Takes a snapshot of the parts `tidemark fetch swot` kept of the file the settings name, on every run",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Records a checksum of each Level 2 Expert file, so the tracks step and every step after it rerun when a pass arrives.",
-
-            "fetched": ["tidemark fetch swot"],
-
-            "operations": [{
+        "process"  : {
+            "fetched"    : ["tidemark fetch swot"],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [],
                 "runs"     : ["Subset.over", "Snapshot.of"],
@@ -1861,27 +1619,22 @@
                     {"default": "Expert", "name": "collection_variant"},
                     {"default": 50000, "name": "reach_m"}
                 ]
-            }]
+            }],
+            "summary"    :
+                "Records a checksum of each Level 2 Expert file, so the tracks step and every step after it rerun when a pass arrives."
         },
-
-        "reads": ["catalog"]
+        "promises" : null,
+        "reads"    : ["catalog"],
+        "says"     :
+            "Takes a snapshot of the parts `tidemark fetch swot` kept of the file the settings name, on every run"
     },
     {
-        "kind" : "table",
-        "name" : "pick",
-
-        "says":
-            "Picks the setting the shipped grid yields that a sweep keeps as the default, one row per choice, as `Pick` sets out",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Picks the setting the sweep keeps as the default, the cheapest whose network score sits within one standard error of the best and that leaves no scored gauge's score or datum worse than the current default's beyond its own standard error.",
-
-            "fetched": [],
-
-            "operations": [{
+        "kind"     : "table",
+        "name"     : "pick",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     :
                     "Take the least network score plus its standard error as the margin, and keep the cheapest setting within it that leaves every scored gauge no worse",
                 "items"    : [],
@@ -1890,10 +1643,11 @@
                     {"default": 1000, "name": "resamples"},
                     {"default": 0, "name": "seed"}
                 ]
-            }]
+            }],
+            "summary"    :
+                "Picks the setting the sweep keeps as the default, the cheapest whose network score sits within one standard error of the best and that leaves no scored gauge's score or datum worse than the current default's beyond its own standard error."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "PickSchema",
             "sentences" : [
                 "No two rows share a `choice`", "`best_rms` is 0 or more",
@@ -1903,60 +1657,50 @@
                 "It carries exactly its 8 columns, each of its declared type"
             ]
         },
-
-        "reads": ["sweep"]
+        "reads"    : ["sweep"],
+        "says"     :
+            "Picks the setting the shipped grid yields that a sweep keeps as the default, one row per choice, as `Pick` sets out"
     },
     {
         "kind"     : "object",
         "name"     : "predictions",
-        "promises" : null,
-
-        "says":
-            "Takes a snapshot of the predicted tide `tidemark fetch tides` keeps under `data/gauges/predictions/` for each harmonic station a head read from NOAA reads, the one it names and the gauge's own, on every run",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Records a checksum of NOAA's predicted tide at each harmonic station a head reads, so the heads step reruns when new predictions arrive.",
-
-            "fetched": ["tidemark fetch tides"],
-
-            "operations": [{
+        "process"  : {
+            "fetched"    : ["tidemark fetch tides"],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [],
                 "runs"     : ["predicted", "Snapshot.of"],
                 "settings" : [{
-                    "name"    : "heads",
                     "default" : {
                         "NWLON_8419870": {
                             "fitted"  : null,
                             "source"  : "noaa",
                             "station" : "8423898"
                         }
-                    }
+                    },
+                    "name"    : "heads"
                 }]
-            }]
+            }],
+            "summary"    :
+                "Records a checksum of NOAA's predicted tide at each harmonic station a head reads, so the heads step reruns when new predictions arrive."
         },
-
-        "reads": ["stations"]
+        "promises" : null,
+        "reads"    : ["stations"],
+        "says"     :
+            "Takes a snapshot of the predicted tide `tidemark fetch tides` keeps under `data/gauges/predictions/` for each harmonic station a head read from NOAA reads, the one it names and the gauge's own, on every run"
     },
     {
-        "kind" : "table",
-        "name" : "radii",
-
-        "says":
-            "Finds the smallest radius at each gauge `spread_gauges` names on its own, as `Pick.radii` sets out",
-
-        "process": {
-            "named"      : false,
-            "summary"    :
-                "Finds the smallest radius at each gauge scored apart whose spread sits within one standard error of the least spread there.",
+        "kind"     : "table",
+        "name"     : "radii",
+        "process"  : {
             "fetched"    : [],
-            "operations" : []
+            "named"      : false,
+            "operations" : [],
+            "summary"    :
+                "Finds the smallest radius at each gauge scored apart whose spread sits within one standard error of the least spread there."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "RadiusSchema",
             "sentences" : [
                 "No two rows share a `station`", "`best_spread` is 0 or more",
@@ -1966,26 +1710,17 @@
                 "It carries exactly its 6 columns, each of its declared type"
             ]
         },
-
-        "reads": ["sweep"]
+        "reads"    : ["sweep"],
+        "says"     :
+            "Finds the smallest radius at each gauge `spread_gauges` names on its own, as `Pick.radii` sets out"
     },
     {
         "kind"     : "object",
         "name"     : "ratings",
-        "promises" : null,
-
-        "says":
-            "Reads the lab's rating of each gauge the package ships in `ratings.toml`, on every run, since the key a step's result is kept under covers no table the package ships",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Loads GMRI's trust tier for each gauge (high, lower, pending, or dropped).",
-
-            "fetched": [],
-
-            "operations": [
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [
                 {
                     "does"     : "",
                     "items"    : [],
@@ -1999,27 +1734,26 @@
                     "runs"     : ["Ratings.dropped"],
                     "settings" : []
                 }
-            ]
+            ],
+            "summary"    :
+                "Loads GMRI's trust tier for each gauge (high, lower, pending, or dropped)."
         },
-
-        "reads": []
+        "promises" : null,
+        "reads"    : [],
+        "says"     :
+            "Reads the lab's rating of each gauge the package ships in `ratings.toml`, on every run, since the key a step's result is kept under covers no table the package ships"
     },
     {
-        "kind" : "table",
-        "name" : "references",
-
-        "says":
-            "Sets the fit at each NOAA station against the constants NOAA publishes",
-
-        "process": {
-            "named"      : false,
-            "summary"    :
-                "Stores how far the fit at each NOAA station departs from the constants NOAA publishes, as a table with one row per station and constituent.",
+        "kind"     : "table",
+        "name"     : "references",
+        "process"  : {
             "fetched"    : [],
-            "operations" : []
+            "named"      : false,
+            "operations" : [],
+            "summary"    :
+                "Stores how far the fit at each NOAA station departs from the constants NOAA publishes, as a table with one row per station and constituent."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "ReferenceSchema",
             "sentences" : [
                 "No two rows share the same `station` and `constituent`",
@@ -2034,20 +1768,15 @@
                 "It carries exactly its 9 columns, each of its declared type"
             ]
         },
-
-        "reads": ["checks"]
+        "reads"    : ["checks"],
+        "says": "Sets the fit at each NOAA station against the constants NOAA publishes"
     },
     {
-        "kind" : "table",
-        "name" : "residuals",
-
-        "says":
-            "Summarizes each gauge's residuals on each product and stream apart by the statistics the comparisons of SWOT with gauges report, each difference rounded to a tenth of a millimeter and the correlation to four places, over the passes the screen keeps, beside how many passes it keeps and how many it screens out, whether the gauge is an anchor, the tier the lab rates it in, and whether the uncertainty of an anchor's NAVD 88 offset exceeds the spread of its residuals, as the ±1.31 m USGS gives the gage datum at Camp Ellis does",
-
-        "process": {
-            "named"      : false,
-            "summary"    : "Measures how well SWOT agrees with each gauge.",
+        "kind"     : "table",
+        "name"     : "residuals",
+        "process"  : {
             "fetched"    : [],
+            "named"      : false,
             "operations" : [
                 {
                     "does"     :
@@ -2070,10 +1799,10 @@
                     "runs"     : ["residuals"],
                     "settings" : []
                 }
-            ]
+            ],
+            "summary"    : "Measures how well SWOT agrees with each gauge."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "ResidualSchema",
             "sentences" : [
                 "No two rows share the same `station`, `product`, and `stream`",
@@ -2092,26 +1821,17 @@
                 "It carries exactly its 16 columns, each of its declared type"
             ]
         },
-
-        "reads": ["heights", "pairs", "ratings", "stations"]
+        "reads"    : ["heights", "pairs", "ratings", "stations"],
+        "says"     :
+            "Summarizes each gauge's residuals on each product and stream apart by the statistics the comparisons of SWOT with gauges report, each difference rounded to a tenth of a millimeter and the correlation to four places, over the passes the screen keeps, beside how many passes it keeps and how many it screens out, whether the gauge is an anchor, the tier the lab rates it in, and whether the uncertainty of an anchor's NAVD 88 offset exceeds the spread of its residuals, as the ±1.31 m USGS gives the gage datum at Camp Ellis does"
     },
     {
         "kind"     : "object",
         "name"     : "samples",
-        "promises" : null,
-
-        "says":
-            "Brings the samples table up to date with the parts each fetch kept, as `Samples.update` sets out, reading on every processor core at once each part of the Level 2 Expert, the Level 2 Unsmoothed, and the Level 3 file whose samples file is missing or out of date, and starting no process where none is, then takes a snapshot of its folder, on every run",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Builds one table of every SWOT pixel near a gauge, from both SWOT levels (Level 2 and Level 3), and keeps it current as passes arrive.",
-
-            "fetched": ["tidemark fetch coast", "tidemark fetch swot"],
-
-            "operations": [
+        "process"  : {
+            "fetched"    : ["tidemark fetch coast", "tidemark fetch swot"],
+            "named"      : false,
+            "operations" : [
                 {
                     "does"  : "Rebuild from scratch when an input or the code changes",
                     "items" : [],
@@ -2133,7 +1853,6 @@
                     "settings" : []
                 },
                 {
-                    "over"     : "by file, on every processor core at once",
                     "branches" : [
                         {
                             "name"       : "Level 2 Expert",
@@ -2163,7 +1882,8 @@
                                 "settings" : []
                             }]
                         }
-                    ]
+                    ],
+                    "over"     : "by file, on every processor core at once"
                 },
                 {
                     "does"     :
@@ -2172,27 +1892,22 @@
                     "runs"     : ["Coastline.measured"],
                     "settings" : []
                 }
-            ]
+            ],
+            "summary"    :
+                "Builds one table of every SWOT pixel near a gauge, from both SWOT levels (Level 2 and Level 3), and keeps it current as passes arrive."
         },
-
-        "reads": ["catalog"]
+        "promises" : null,
+        "reads"    : ["catalog"],
+        "says"     :
+            "Brings the samples table up to date with the parts each fetch kept, as `Samples.update` sets out, reading on every processor core at once each part of the Level 2 Expert, the Level 2 Unsmoothed, and the Level 3 file whose samples file is missing or out of date, and starting no process where none is, then takes a snapshot of its folder, on every run"
     },
     {
-        "kind" : "table",
-        "name" : "scores",
-
-        "says":
-            "Scores each setting at each anchor held out, and across every anchor at once, as `HeldOut.scores` sets out",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Stores how far SWOT departs from the network offset at each anchor held out under each setting, and across every anchor at once.",
-
-            "fetched": [],
-
-            "operations": [{
+        "kind"     : "table",
+        "name"     : "scores",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     :
                     "Resample each anchor's tracks whole, and every anchor's at once, for the standard error of each root-mean-square departure",
                 "items"    : [],
@@ -2201,10 +1916,11 @@
                     {"default": 1000, "name": "resamples"},
                     {"default": 0, "name": "seed"}
                 ]
-            }]
+            }],
+            "summary"    :
+                "Stores how far SWOT departs from the network offset at each anchor held out under each setting, and across every anchor at once."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "ScoreSchema",
             "sentences" : [
                 "No two rows share the same `setting` and `station`",
@@ -2217,25 +1933,21 @@
                 "It carries exactly its 8 columns, each of its declared type"
             ]
         },
-
-        "reads": ["sweep"]
+        "reads"    : ["sweep"],
+        "says"     :
+            "Scores each setting at each anchor held out, and across every anchor at once, as `HeldOut.scores` sets out"
     },
     {
-        "kind" : "table",
-        "name" : "screens",
-
-        "says":
-            "Counts the readings each screen removes from each gauge's series over the days its passes span, every reading of a gauge the lab does not trust and, at every other gauge, each reading a QARTOD test failed and each other reading at the level the gauge reports when its sensor measures no distance",
-
-        "process": {
-            "named"      : false,
-            "summary"    :
-                "Stores how many gauge readings the pairings step dropped under each of its checks (qartod, no_distance, dropped), as a table with one row per gauge and check.",
+        "kind"     : "table",
+        "name"     : "screens",
+        "process"  : {
             "fetched"    : [],
-            "operations" : []
+            "named"      : false,
+            "operations" : [],
+            "summary"    :
+                "Stores how many gauge readings the pairings step dropped under each of its checks (qartod, no_distance, dropped), as a table with one row per gauge and check."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "ScreenSchema",
             "sentences" : [
                 "No two rows share the same `station` and `screen`",
@@ -2245,25 +1957,17 @@
                 "It carries exactly its 3 columns, each of its declared type"
             ]
         },
-
-        "reads": ["pairings"]
+        "reads"    : ["pairings"],
+        "says"     :
+            "Counts the readings each screen removes from each gauge's series over the days its passes span, every reading of a gauge the lab does not trust and, at every other gauge, each reading a QARTOD test failed and each other reading at the level the gauge reports when its sensor measures no distance"
     },
     {
-        "kind" : "table",
-        "name" : "selection",
-
-        "says":
-            "Reports, for every gauge and each level holding a sample within the search radius of it, the passes and the samples there, the share of those samples each condition removes, and the passes and the samples the selection leaves, beside the passes whose height the heights table reads from that level",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Reports the share of pixels each filter in the heights step removes, beside the passes and pixels it keeps, per gauge and SWOT level (Level 2 or Level 3).",
-
-            "fetched": [],
-
-            "operations": [{
+        "kind"     : "table",
+        "name"     : "selection",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [],
                 "runs"     : ["Samples.nearby"],
@@ -2272,16 +1976,17 @@
                     {"default": "tide_free_height", "name": "height"},
                     {"default": "good", "name": "quality_flag"},
                     {
-                        "name"    : "surfaces",
-                        "default" : ["continental_water", "open_ocean"]
+                        "default" : ["continental_water", "open_ocean"],
+                        "name"    : "surfaces"
                     },
                     {"default": 1, "name": "min_coast_distance_m"},
                     {"default": 5, "name": "min_samples"}
                 ]
-            }]
+            }],
+            "summary"    :
+                "Reports the share of pixels each filter in the heights step removes, beside the passes and pixels it keeps, per gauge and SWOT level (Level 2 or Level 3)."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "SelectionSchema",
             "sentences" : [
                 "No two rows share the same `station` and `product`",
@@ -2299,25 +2004,21 @@
                 "It carries exactly its 11 columns, each of its declared type"
             ]
         },
-
-        "reads": ["heights", "samples", "stations"]
+        "reads"    : ["heights", "samples", "stations"],
+        "says"     :
+            "Reports, for every gauge and each level holding a sample within the search radius of it, the passes and the samples there, the share of those samples each condition removes, and the passes and the samples the selection leaves, beside the passes whose height the heights table reads from that level"
     },
     {
-        "kind" : "table",
-        "name" : "sensitivity",
-
-        "says":
-            "Sets out each term of the fit of each low-cost gauge's error against the air temperature, the hour of day, and the season",
-
-        "process": {
-            "named"      : false,
-            "summary"    :
-                "Stores each term of the fit of each low-cost gauge's error against the air temperature, the hour, and the season, as a table with one row per term, gauge, and reference.",
+        "kind"     : "table",
+        "name"     : "sensitivity",
+        "process"  : {
             "fetched"    : [],
-            "operations" : []
+            "named"      : false,
+            "operations" : [],
+            "summary"    :
+                "Stores each term of the fit of each low-cost gauge's error against the air temperature, the hour, and the season, as a table with one row per term, gauge, and reference."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "SensitivitySchema",
             "sentences" : [
                 "No two rows share the same `station`, `reference`, and `term`",
@@ -2329,51 +2030,41 @@
                 "It carries exactly its 11 columns, each of its declared type"
             ]
         },
-
-        "reads": ["warming"]
+        "reads"    : ["warming"],
+        "says"     :
+            "Sets out each term of the fit of each low-cost gauge's error against the air temperature, the hour of day, and the season"
     },
     {
         "kind"     : "object",
         "name"     : "series",
-        "promises" : null,
-
-        "says":
-            "Takes a snapshot of each gauge's series `tidemark fetch gauges` keeps under `data/gauges/`, on every run, one per gauge the catalog holds",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Records a checksum of each gauge's readings, so the pairings step and every step after it rerun when new readings arrive. A gauge with no readings can't be matched to any SWOT pass.",
-
-            "fetched": ["tidemark fetch gauges"],
-
-            "operations": [{
+        "process"  : {
+            "fetched"    : ["tidemark fetch gauges"],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [],
                 "runs"     : ["Catalog.series", "Snapshot.of"],
                 "settings" : []
-            }]
+            }],
+            "summary"    :
+                "Records a checksum of each gauge's readings, so the pairings step and every step after it rerun when new readings arrive. A gauge with no readings can't be matched to any SWOT pass."
         },
-
-        "reads": ["catalog"]
+        "promises" : null,
+        "reads"    : ["catalog"],
+        "says"     :
+            "Takes a snapshot of each gauge's series `tidemark fetch gauges` keeps under `data/gauges/`, on every run, one per gauge the catalog holds"
     },
     {
-        "kind" : "table",
-        "name" : "shortened",
-
-        "says":
-            "Measures how far fits over records as short as the low-cost gauges' depart from the constants NOAA publishes",
-
-        "process": {
-            "named"      : false,
-            "summary"    :
-                "Stores how far fits over records as short as the low-cost gauges' depart from NOAA's constants, as a table with one row per station, record length, gauge, and constituent.",
+        "kind"     : "table",
+        "name"     : "shortened",
+        "process"  : {
             "fetched"    : [],
-            "operations" : []
+            "named"      : false,
+            "operations" : [],
+            "summary"    :
+                "Stores how far fits over records as short as the low-cost gauges' depart from NOAA's constants, as a table with one row per station, record length, gauge, and constituent."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "ShortenedSchema",
             "sentences" : [
                 "No two rows share the same `station`, `gauge`, and `constituent`",
@@ -2387,25 +2078,21 @@
                 "It carries exactly its 8 columns, each of its declared type"
             ]
         },
-
-        "reads": ["checks"]
+        "reads"    : ["checks"],
+        "says"     :
+            "Measures how far fits over records as short as the low-cost gauges' depart from the constants NOAA publishes"
     },
     {
-        "kind" : "table",
-        "name" : "sizes",
-
-        "says":
-            "Measures the daily and the seasonal size of each low-cost gauge's error across every reading and at the instants SWOT passes over it",
-
-        "process": {
-            "named"      : false,
-            "summary"    :
-                "Stores the daily and the seasonal size of each low-cost gauge's fitted error across every reading and at the passes, as a table with one row per gauge, reference, and set of instants.",
+        "kind"     : "table",
+        "name"     : "sizes",
+        "process"  : {
             "fetched"    : [],
-            "operations" : []
+            "named"      : false,
+            "operations" : [],
+            "summary"    :
+                "Stores the daily and the seasonal size of each low-cost gauge's fitted error across every reading and at the passes, as a table with one row per gauge, reference, and set of instants."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "SizeSchema",
             "sentences" : [
                 "No two rows share the same `station`, `reference`, and `sampled`",
@@ -2419,25 +2106,17 @@
                 "It carries exactly its 9 columns, each of its declared type"
             ]
         },
-
-        "reads": ["warming"]
+        "reads"    : ["warming"],
+        "says"     :
+            "Measures the daily and the seasonal size of each low-cost gauge's error across every reading and at the instants SWOT passes over it"
     },
     {
-        "kind" : "table",
-        "name" : "spread_scores",
-
-        "says":
-            "Scores each setting at each gauge `spread_gauges` names by the spread of its residuals, as `HeldOut.spreads` sets out",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Stores the spread of the residuals at each gauge scored apart under each setting, beside its datum.",
-
-            "fetched": [],
-
-            "operations": [{
+        "kind"     : "table",
+        "name"     : "spread_scores",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     :
                     "Resample each gauge's tracks whole for the standard error of each spread",
                 "items"    : [],
@@ -2446,10 +2125,11 @@
                     {"default": 1000, "name": "resamples"},
                     {"default": 0, "name": "seed"}
                 ]
-            }]
+            }],
+            "summary"    :
+                "Stores the spread of the residuals at each gauge scored apart under each setting, beside its datum."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "SpreadScoreSchema",
             "sentences" : [
                 "No two rows share the same `setting` and `station`",
@@ -2461,25 +2141,17 @@
                 "It carries exactly its 6 columns, each of its declared type"
             ]
         },
-
-        "reads": ["sweep"]
+        "reads"    : ["sweep"],
+        "says"     :
+            "Scores each setting at each gauge `spread_gauges` names by the spread of its residuals, as `HeldOut.spreads` sets out"
     },
     {
-        "kind" : "table",
-        "name" : "spreads",
-
-        "says":
-            "Measures how far the samples of every gauge the lab keeps depart from their gauge's median under each condition, for each product and correction",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Pools the good-band pixels of every gauge once whole and then binned by each of these conditions in turn:",
-
-            "fetched": [],
-
-            "operations": [{
+        "kind"     : "table",
+        "name"     : "spreads",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [
                     "Distance from the satellite's path", "Distance to the coast",
@@ -2491,10 +2163,11 @@
                     {"default": 5, "name": "min_samples"},
                     {"default": 4, "name": "min_passes"}
                 ]
-            }]
+            }],
+            "summary"    :
+                "Pools the good-band pixels of every gauge once whole and then binned by each of these conditions in turn:"
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "SpreadSchema",
             "sentences" : [
                 "No two rows share the same `level`, `file`, `corrected`, `condition`, and `bin`",
@@ -2510,23 +2183,21 @@
                 "It carries exactly its 10 columns, each of its declared type"
             ]
         },
-
-        "reads": ["measurements"]
+        "reads"    : ["measurements"],
+        "says"     :
+            "Measures how far the samples of every gauge the lab keeps depart from their gauge's median under each condition, for each product and correction"
     },
     {
-        "kind" : "table",
-        "name" : "stations",
-        "says" : "Gathers every gauge the catalog covers",
-
-        "process": {
-            "named"      : false,
-            "summary"    :
-                "Holds the full gauge table, one row per gauge, where an anchor column marks each row as an anchor or a target.",
+        "kind"     : "table",
+        "name"     : "stations",
+        "process"  : {
             "fetched"    : [],
-            "operations" : []
+            "named"      : false,
+            "operations" : [],
+            "summary"    :
+                "Holds the full gauge table, one row per gauge, where an anchor column marks each row as an anchor or a target."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "StationSchema",
             "sentences" : [
                 "No two rows share a `station`",
@@ -2543,26 +2214,16 @@
                 "It carries no column beyond its 29, each of its declared type or one that casts to it"
             ]
         },
-
-        "reads": ["catalog"]
+        "reads"    : ["catalog"],
+        "says"     : "Gathers every gauge the catalog covers"
     },
     {
         "kind"     : "object",
         "name"     : "sweep",
-        "promises" : null,
-
-        "says":
-            "Reduces each pass the default run pairs at each gauge `scored_anchors` and `spread_gauges` name under every setting the shipped grid yields, one gauge at a time, as `Sweep.scored` sets out, beside the settings that score them",
-
-        "process": {
-            "named": true,
-
-            "summary":
-                "Works out one SWOT water height per pass at each scored gauge under every setting the sweep's grid writes down, and its residual against the gauge's level. A run computes it only where it names it, since it takes hours.",
-
-            "fetched": [],
-
-            "operations": [
+        "process"  : {
+            "fetched"    : [],
+            "named"      : true,
+            "operations" : [
                 {
                     "does"     :
                         "Gather the pixels within the widest radius of each anchor and each gauge scored by its spread, once, and move each onto NAVD 88",
@@ -2570,18 +2231,18 @@
                     "runs"     : ["Sweep.read", "Grid.shipped", "Grid.settings"],
                     "settings" : [
                         {
-                            "name"    : "scored_anchors",
                             "default" : [
                                 "NWLON_8410140", "NWLON_8411060", "NWLON_8413320",
                                 "NWLON_8418150", "NWLON_8419870"
-                            ]
+                            ],
+                            "name"    : "scored_anchors"
                         },
                         {
-                            "name"    : "spread_gauges",
                             "default" : [
                                 "Hohonu_tide_Bath_ME", "Hohonu_tide_Machias_radar",
                                 "Hohonu_tide_Machias_ultrasonic"
-                            ]
+                            ],
+                            "name"    : "spread_gauges"
                         }
                     ]
                 },
@@ -2596,11 +2257,13 @@
                     "settings" : [{"default": 700, "name": "max_cell_distance_m"}]
                 },
                 {
-                    "does"  :
+                    "does"     :
                         "For each setting but its clip and its reduction, keep the pixels the heights step would keep, and stack every pass the default run pairs",
-                    "items" : [],
-                    "runs": ["Samples.gathered", "Samples.chosen", "Gathered.stacked"],
-                    "settings": []
+                    "items"    : [],
+                    "runs"     : [
+                        "Samples.gathered", "Samples.chosen", "Gathered.stacked"
+                    ],
+                    "settings" : []
                 },
                 {
                     "does"     :
@@ -2612,37 +2275,33 @@
                     ],
                     "settings" : []
                 }
-            ]
+            ],
+            "summary"    :
+                "Works out one SWOT water height per pass at each scored gauge under every setting the sweep's grid writes down, and its residual against the gauge's level. A run computes it only where it names it, since it takes hours."
         },
-
-        "reads": [
+        "promises" : null,
+        "reads"    : [
             "geoid", "gomofs", "heights", "pairs", "samples", "series", "stations"
-        ]
+        ],
+        "says"     :
+            "Reduces each pass the default run pairs at each gauge `scored_anchors` and `spread_gauges` name under every setting the shipped grid yields, one gauge at a time, as `Sweep.scored` sets out, beside the settings that score them"
     },
     {
-        "kind" : "table",
-        "name" : "targets",
-
-        "says":
-            "Narrows the catalog to the low-cost gauges, whose vertical reference no agency has established. `Catalog.low_cost` defines them",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Holds the low-cost gauges, whose vertical reference no agency has established. Tidemark evaluates whether SWOT can supply that reference in place of a field survey.",
-
-            "fetched": [],
-
-            "operations": [{
+        "kind"     : "table",
+        "name"     : "targets",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [],
                 "runs"     : ["Catalog.low_cost"],
                 "settings" : []
-            }]
+            }],
+            "summary"    :
+                "Holds the low-cost gauges, whose vertical reference no agency has established. Tidemark evaluates whether SWOT can supply that reference in place of a field survey."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "StationSchema",
             "sentences" : [
                 "No two rows share a `station`",
@@ -2659,25 +2318,17 @@
                 "It carries no column beyond its 29, each of its declared type or one that casts to it"
             ]
         },
-
-        "reads": ["catalog"]
+        "reads"    : ["catalog"],
+        "says"     :
+            "Narrows the catalog to the low-cost gauges, whose vertical reference no agency has established. `Catalog.low_cost` defines them"
     },
     {
-        "kind" : "table",
-        "name" : "traces",
-
-        "says":
-            "Sets each pair beside every column the heights table gives the pass at that gauge, whether the screen sets the pass aside there, and the direction the satellite flew, north wherever the median cosine of the pass's `velocity_heading`, in degrees clockwise from true north, is positive",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Lists each row of pairs beside every value used to compute its SWOT height, so one comparison can be followed step by step. It is a table with one row per pass at each gauge.",
-
-            "fetched": [],
-
-            "operations": [
+        "kind"     : "table",
+        "name"     : "traces",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [
                 {
                     "does"     :
                         "Mark whether the residuals step removes the pass as an outlier",
@@ -2703,10 +2354,11 @@
                     "runs"     : ["traces"],
                     "settings" : []
                 }
-            ]
+            ],
+            "summary"    :
+                "Lists each row of pairs beside every value used to compute its SWOT height, so one comparison can be followed step by step. It is a table with one row per pass at each gauge."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "TraceSchema",
             "sentences" : [
                 "No two rows share the same `station`, `cycle_number`, `pass_number`, and `product`",
@@ -2729,33 +2381,26 @@
                 "It carries exactly its 39 columns, each of its declared type"
             ]
         },
-
-        "reads": ["ground_tracks", "heights", "pairs"]
+        "reads"    : ["ground_tracks", "heights", "pairs"],
+        "says"     :
+            "Sets each pair beside every column the heights table gives the pass at that gauge, whether the screen sets the pass aside there, and the direction the satellite flew, north wherever the median cosine of the pass's `velocity_heading`, in degrees clockwise from true north, is positive"
     },
     {
-        "kind" : "table",
-        "name" : "tracks",
-
-        "says":
-            "Reads the nadir track of every pass `tidemark fetch swot` kept, from each part the snapshot of the fetch lists, one row per line of each pass, reading the parts on every processor core at once",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Reads the nadir track, the path of the point straight below the satellite, for every downloaded pass from its Level 2 Expert file. It is a table of points, one row per cross-track line of pixels, holding the point's latitude and longitude, the time, and the satellite's heading.",
-
-            "fetched": [],
-
-            "operations": [{
+        "kind"     : "table",
+        "name"     : "tracks",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     : "",
                 "items"    : [],
                 "runs"     : ["Subset.tracks"],
                 "settings" : []
-            }]
+            }],
+            "summary"    :
+                "Reads the nadir track, the path of the point straight below the satellite, for every downloaded pass from its Level 2 Expert file. It is a table of points, one row per cross-track line of pixels, holding the point's latitude and longitude, the time, and the satellite's heading."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "TrackSchema",
             "sentences" : [
                 "No two rows share the same `cycle_number`, `pass_number`, and `time`",
@@ -2764,34 +2409,27 @@
                 "It carries exactly its 7 columns, each of its declared type"
             ]
         },
-
-        "reads": ["parts"]
+        "reads"    : ["parts"],
+        "says"     :
+            "Reads the nadir track of every pass `tidemark fetch swot` kept, from each part the snapshot of the fetch lists, one row per line of each pass, reading the parts on every processor core at once"
     },
     {
-        "kind" : "table",
-        "name" : "transfers",
-
-        "says":
-            "Finds the best setting under each transfer at each radius, as `Pick.transfers` sets out",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Stores the setting of least network score under each transfer at each radius the sweep's grid reads beside it.",
-
-            "fetched": [],
-
-            "operations": [{
+        "kind"     : "table",
+        "name"     : "transfers",
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [{
                 "does"     :
                     "Read each setting's radius and transfer off the grid, and keep the least network score under each transfer at each radius",
                 "items"    : [],
                 "runs"     : ["Pick.laid", "Grid.transfer", "Pick.transfers"],
                 "settings" : []
-            }]
+            }],
+            "summary"    :
+                "Stores the setting of least network score under each transfer at each radius the sweep's grid reads beside it."
         },
-
-        "promises": {
+        "promises" : {
             "model"     : "TransferSchema",
             "sentences" : [
                 "No two rows share the same `transfer` and `radius_m`",
@@ -2806,26 +2444,17 @@
                 "It carries exactly its 9 columns, each of its declared type"
             ]
         },
-
-        "reads": ["sweep"]
+        "reads"    : ["sweep"],
+        "says"     :
+            "Finds the best setting under each transfer at each radius, as `Pick.transfers` sets out"
     },
     {
         "kind"     : "object",
         "name"     : "warming",
-        "promises" : null,
-
-        "says":
-            "Differences the Machias ultrasonic series against the radar series beside it, which reads the distance to the water without sound, beside the air temperature at Cutler Farris Wharf, and differences each low-cost gauge the lab keeps, the Machias radar among them, against the nearest NOAA station holding an air temperature, beside that station's air temperature, once each series' fitted tide is out. A pair whose series the fetch did not keep, whose tide `Warming.between` cannot fit, or whose paired readings span less than `Warming.shortest` gives no rows",
-
-        "process": {
-            "named": false,
-
-            "summary":
-                "Differences the Machias ultrasonic gauge against the radar gauge beside it, and each low-cost gauge against its nearest NOAA station once both tides are out, and fits each difference against the station's air temperature, the hour of day, and the season.",
-
-            "fetched": [],
-
-            "operations": [
+        "process"  : {
+            "fetched"    : [],
+            "named"      : false,
+            "operations" : [
                 {
                     "does"     :
                         "Pair the Machias ultrasonic gauge with the radar beside the air temperature at Cutler Farris Wharf, and each low-cost gauge the lab keeps, the radar among them, with the nearest NOAA station holding an air temperature",
@@ -2839,8 +2468,8 @@
                     "items"    : [],
                     "runs"     : ["Warming.between", "Tide.predicted"],
                     "settings" : [{
-                        "name"    : "dry_beds",
-                        "default" : ["Hohonu_tide_Fore_River_Portland_ME"]
+                        "default" : ["Hohonu_tide_Fore_River_Portland_ME"],
+                        "name"    : "dry_beds"
                     }]
                 },
                 {
@@ -2886,9 +2515,13 @@
                         {"default": 0, "name": "seed"}
                     ]
                 }
-            ]
+            ],
+            "summary"    :
+                "Differences the Machias ultrasonic gauge against the radar gauge beside it, and each low-cost gauge against its nearest NOAA station once both tides are out, and fits each difference against the station's air temperature, the hour of day, and the season."
         },
-
-        "reads": ["heights", "ratings", "series", "stations"]
+        "promises" : null,
+        "reads"    : ["heights", "ratings", "series", "stations"],
+        "says"     :
+            "Differences the Machias ultrasonic series against the radar series beside it, which reads the distance to the water without sound, beside the air temperature at Cutler Farris Wharf, and differences each low-cost gauge the lab keeps, the Machias radar among them, against the nearest NOAA station holding an air temperature, beside that station's air temperature, once each series' fitted tide is out. A pair whose series the fetch did not keep, whose tide `Warming.between` cannot fit, or whose paired readings span less than `Warming.shortest` gives no rows"
     }
 ]

@@ -48,118 +48,6 @@ class Answer(Protocol):
         """
 
 
-class Issue(BaseModel, extra="ignore", frozen=True):
-    """
-    The issue an update serves, as `gh issue view` names it, whose title,
-    labels, and milestone the pull request carrying the update takes.
-    """
-
-    labels    : tuple[str, ...]
-    milestone : Milestone | None
-    number    : int
-    state     : Literal["CLOSED", "MERGED", "OPEN"]
-    title     : str
-
-    @property
-    def headline(self) -> str:
-        """
-        Writes the title of the pull request closing the issue, its number
-        in brackets before its own title.
-        """
-        return f"[{self.number}] {self.title}"
-
-    @field_validator("labels", mode="before")
-    @classmethod
-    def named(cls, labels: Iterable[Mapping[str, object]]) -> list[object]:
-        """
-        Reads the name of each label `gh` lists beside its color and
-        description.
-        """
-        return [label["name"] for label in labels]
-
-
-class Outcome(IntEnum):
-    """
-    The status `tidemark update` exits with, one for each report it ends on,
-    where a changed checkout takes 3 since cyclopts exits 2 on a token it
-    does not declare.
-    """
-
-    CHANGED   = 3
-    STOPPED   = 1
-    UNCHANGED = 0
-
-
-class Pull(BaseModel, extra="ignore", frozen=True, validate_by_name=True):
-    """
-    One open pull request an update carries its tables to, as `gh pr list`
-    and `gh pr create` name it, beside the number of each issue it closes.
-    """
-
-    number : int
-    url    : str
-    branch : str             = Field(alias="headRefName")
-    closes : tuple[int, ...] = Field(alias="closingIssuesReferences", default=())
-
-    @field_validator("closes", mode="before")
-    @classmethod
-    def numbered(cls, issues: Iterable[Mapping[str, object]]) -> list[object]:
-        """
-        Reads the number of each issue `gh` lists the pull request as
-        closing.
-        """
-        return [issue["number"] for issue in issues]
-
-
-class Ran(BaseModel, extra="forbid", frozen=True):
-    """
-    What one command an update runs exited with, beside what it printed
-    where the update read its output.
-    """
-
-    status : int
-    output : str = ""
-
-    @property
-    def failing(self) -> list[str]:
-        """
-        Picks out each line of the output naming a test that failed, as
-        pytest and Vitest both open such a line on `FAIL`.
-        """
-        return [line for line in self.output.splitlines() if "FAIL" in line]
-
-    @property
-    def passed(self) -> bool:
-        """
-        Reads whether the command exited 0.
-        """
-        return not self.status
-
-
-class Stop(BaseModel, extra="forbid", frozen=True):
-    """
-    The step an update stopped at, what stopped it, and the command that
-    runs that step again.
-    """
-
-    command : str
-    step    : str
-    problem : str = "exited nonzero"
-
-    @property
-    def failure(self) -> Failure:
-        """
-        Writes the failure line the report closes on, linking the section of
-        the commands page on `tidemark update`.
-        """
-        return Failure(
-            item    = self.step,
-            link    = documented("reproduce/commands#tidemark-update"),
-            problem = self.problem,
-            remedy  = f"Run {self.command} again."
-        )
-
-
 class Hub(BaseModel, extra="forbid", frozen=True):
     """
     Carries an update's commit to GitHub, reading the issue it serves,
@@ -266,68 +154,92 @@ class Hub(BaseModel, extra="forbid", frozen=True):
         check_output(["git", "push", "--quiet", "--set-upstream", "origin", branch])
 
 
-class Report(BaseModel, extra="forbid", frozen=True):
+class Issue(BaseModel, extra="ignore", frozen=True):
     """
-    The one report an update ends on, naming each file it changed and the
-    branch and the pull request carrying them, each fetch that failed and
-    each record it left as shipped for it, and the step it stopped at, or
-    none of them where nothing changed.
+    The issue an update serves, as `gh issue view` names it, whose title,
+    labels, and milestone the pull request carrying the update takes.
     """
 
-    branch   : str | None          = None
-    changed  : tuple[str, ...]     = ()
-    failures : tuple[Stop, ...]    = ()
-    pull     : Pull | None         = None
-    skipped  : tuple[Rebuild, ...] = ()
-    stop     : Stop | None         = None
+    labels    : tuple[str, ...]
+    milestone : Milestone | None
+    number    : int
+    state     : Literal["CLOSED", "MERGED", "OPEN"]
+    title     : str
 
     @property
-    def outcome(self) -> Outcome:
+    def headline(self) -> str:
         """
-        Reads the status the report exits with, `STOPPED` for a stop or
-        a failed fetch, `CHANGED` for a file changed, and `UNCHANGED`
-        otherwise.
+        Writes the title of the pull request closing the issue, its number
+        in brackets before its own title.
         """
-        if self.stop or self.failures:
-            return Outcome.STOPPED
+        return f"[{self.number}] {self.title}"
 
-        return Outcome.CHANGED if self.changed else Outcome.UNCHANGED
-
-    def shown(self, screen: Screen) -> int:
+    @field_validator("labels", mode="before")
+    @classmethod
+    def named(cls, labels: Iterable[Mapping[str, object]]) -> list[object]:
         """
-        Prints the report on `screen`, the files changed and where they
-        were committed, and the records left as shipped, as lines on the
-        console, then each failed fetch and the stop as failure lines on the
-        error console, or one line on the console where nothing changed and
-        nothing failed.
-
-        Returns:
-            The status the report exits with.
+        Reads the name of each label `gh` lists beside its color and
+        description.
         """
-        if self.changed:
-            screen.console.print(
-                "Changed:",
-                *(f"  {path}" for path in self.changed),
-                f"Committed to {self.branch}." if self.branch else "Committed nothing.",
-                *[f"Carried by {self.pull.url}."] if self.pull else [],
-                sep = "\n"
-            )
-        elif not (self.stop or self.failures):
-            screen.console.print(
-                "Nothing changed, so every shipped table rebuilds from the store as "
-                "the package ships it."
-            )
+        return [label["name"] for label in labels]
 
-        if self.skipped:
-            screen.console.print(
-                f"Left {', '.join(self.skipped)} as shipped, since each reads a tar a "
-                "failed fetch fills."
-            )
 
-        for stop in (*self.failures, *filter(None, [self.stop])):
-            screen.errors.print(stop.failure)
+class Outcome(IntEnum):
+    """
+    The status `tidemark update` exits with, one for each report it ends on,
+    where a changed checkout takes 3 since cyclopts exits 2 on a token it
+    does not declare.
+    """
 
-        return self.outcome
+    CHANGED   = 3
+    STOPPED   = 1
+    UNCHANGED = 0
+
+
+class Pull(BaseModel, extra="ignore", frozen=True, validate_by_name=True):
+    """
+    One open pull request an update carries its tables to, as `gh pr list`
+    and `gh pr create` name it, beside the number of each issue it closes.
+    """
+
+    number : int
+    url    : str
+    branch : str             = Field(alias="headRefName")
+    closes : tuple[int, ...] = Field(alias="closingIssuesReferences", default=())
+
+    @field_validator("closes", mode="before")
+    @classmethod
+    def numbered(cls, issues: Iterable[Mapping[str, object]]) -> list[object]:
+        """
+        Reads the number of each issue `gh` lists the pull request as
+        closing.
+        """
+        return [issue["number"] for issue in issues]
+
+
+class Ran(BaseModel, extra="forbid", frozen=True):
+    """
+    What one command an update runs exited with, beside what it printed
+    where the update read its output.
+    """
+
+    status : int
+    output : str = ""
+
+    @property
+    def failing(self) -> list[str]:
+        """
+        Picks out each line of the output naming a test that failed, as
+        pytest and Vitest both open such a line on `FAIL`.
+        """
+        return [line for line in self.output.splitlines() if "FAIL" in line]
+
+    @property
+    def passed(self) -> bool:
+        """
+        Reads whether the command exited 0.
+        """
+        return not self.status
 
 
 class Shell(BaseModel, extra="forbid", frozen=True):
@@ -359,6 +271,30 @@ class Shell(BaseModel, extra="forbid", frozen=True):
         )
 
         return Ran(output=done.stdout or "", status=done.returncode)
+
+
+class Stop(BaseModel, extra="forbid", frozen=True):
+    """
+    The step an update stopped at, what stopped it, and the command that
+    runs that step again.
+    """
+
+    command : str
+    step    : str
+    problem : str = "exited nonzero"
+
+    @property
+    def failure(self) -> Failure:
+        """
+        Writes the failure line the report closes on, linking the section of
+        the commands page on `tidemark update`.
+        """
+        return Failure(
+            item    = self.step,
+            link    = documented("reproduce/commands#tidemark-update"),
+            problem = self.problem,
+            remedy  = f"Run {self.command} again."
+        )
 
 
 class Progress(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -450,6 +386,70 @@ class Progress(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
                 self.model_dump_json(indent=2) + "\n",
                 encoding = "utf-8"
             )
+
+
+class Report(BaseModel, extra="forbid", frozen=True):
+    """
+    The one report an update ends on, naming each file it changed and the
+    branch and the pull request carrying them, each fetch that failed and
+    each record it left as shipped for it, and the step it stopped at, or
+    none of them where nothing changed.
+    """
+
+    branch   : str | None          = None
+    changed  : tuple[str, ...]     = ()
+    failures : tuple[Stop, ...]    = ()
+    pull     : Pull | None         = None
+    skipped  : tuple[Rebuild, ...] = ()
+    stop     : Stop | None         = None
+
+    @property
+    def outcome(self) -> Outcome:
+        """
+        Reads the status the report exits with, `STOPPED` for a stop or
+        a failed fetch, `CHANGED` for a file changed, and `UNCHANGED`
+        otherwise.
+        """
+        if self.stop or self.failures:
+            return Outcome.STOPPED
+
+        return Outcome.CHANGED if self.changed else Outcome.UNCHANGED
+
+    def shown(self, screen: Screen) -> int:
+        """
+        Prints the report on `screen`, the files changed and where they
+        were committed, and the records left as shipped, as lines on the
+        console, then each failed fetch and the stop as failure lines on the
+        error console, or one line on the console where nothing changed and
+        nothing failed.
+
+        Returns:
+            The status the report exits with.
+        """
+        if self.changed:
+            screen.console.print(
+                "Changed:",
+                *(f"  {path}" for path in self.changed),
+                f"Committed to {self.branch}." if self.branch else "Committed nothing.",
+                *[f"Carried by {self.pull.url}."] if self.pull else [],
+                sep = "\n"
+            )
+        elif not (self.stop or self.failures):
+            screen.console.print(
+                "Nothing changed, so every shipped table rebuilds from the store as "
+                "the package ships it."
+            )
+
+        if self.skipped:
+            screen.console.print(
+                f"Left {', '.join(self.skipped)} as shipped, since each reads a tar a "
+                "failed fetch fills."
+            )
+
+        for stop in (*self.failures, *filter(None, [self.stop])):
+            screen.errors.print(stop.failure)
+
+        return self.outcome
 
 
 class Update(BaseModel, extra="forbid", frozen=True):

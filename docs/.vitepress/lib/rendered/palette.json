@@ -1,5 +1,5 @@
 {
-    "along": {
+    "along"       : {
         "apricot"        : 50.0,
         "apricot-deep"   : 34.0,
         "apricot-ink"    : 42.5,
@@ -36,8 +36,7 @@
         "ube-ink"        : 37.0,
         "ube-lift"       : 59.0
     },
-
-    "colors": {
+    "colors"      : {
         "apricot"        : "#e8876f",
         "apricot-deep"   : "#8a4e3f",
         "apricot-ink"    : "#bb6c58",
@@ -74,186 +73,152 @@
         "ube-ink"        : "#5a5387",
         "ube-lift"       : "#9e97d5"
     },
-
-    "contrasts": {"mark": 3.0, "text": 4.5},
-
-    "emblems": {
-        "docs/assets/identity/logo.svg": {
-            "carries":
+    "contrasts"   : {"mark": 3.0, "text": 4.5},
+    "emblems"     : {
+        "docs/assets/identity/logo.svg"    : {
+            "carries"  :
                 "The t+m symbol alone, its ink centered in the file, washed diagonally from Toronto Deep into Toronto, and from Toronto Mid into Toronto Pale under a dark color scheme",
-
-            "gradient": "m",
-
-            "surface":
-                "The navigation bar of every page, where it stands for the site's name",
-
-            "dark"  : {"s": "toronto-pale", "t": "toronto-mid"},
-            "fills" : {"s": "toronto", "t": "toronto-deep"},
-
-            "size": {
+            "dark"     : {"s": "toronto-pale", "t": "toronto-mid"},
+            "fills"    : {"s": "toronto", "t": "toronto-deep"},
+            "gradient" : "m",
+            "size"     : {
                 "least" : 14,
                 "most"  : 56,
                 "shown" : 22,
                 "side"  : "height"
-            }
+            },
+            "surface"  :
+                "The navigation bar of every page, where it stands for the site's name"
         },
-
-        "docs/assets/identity/title.svg": {
-            "carries":
+        "docs/assets/identity/title.svg"   : {
+            "carries"  :
                 "The name with the monogram as its m, the monogram on a fine horizon along the foot of its letters above the short dashes its light breaks into on the water, with pale glints among them",
-
-            "gradient" : null,
-            "surface"  : "The base preview card",
             "dark"     : {},
-
-            "fills": {
+            "fills"    : {
                 "g" : "toronto-pale",
                 "h" : "toronto",
                 "m" : "toronto",
                 "r" : "toronto",
                 "w" : "toronto-haze"
             },
-
-            "size": {
+            "gradient" : null,
+            "size"     : {
                 "least" : 120,
                 "most"  : 460,
                 "shown" : 320,
                 "side"  : "width"
-            }
+            },
+            "surface"  : "The base preview card"
         },
-
-        "docs/assets/identity/touch.svg": {
-            "carries":
+        "docs/assets/identity/touch.svg"   : {
+            "carries"  :
                 "The t+m symbol alone in Cararra, centered on a square of Toronto that a phone rounds",
-
-            "gradient": null,
-
-            "surface":
-                "The home screen of a phone the site is added to and a browser's favorites, as the apple-touch-icon.png the build draws from it at 180 pixels",
-
-            "dark"  : {},
-            "fills" : {"k": "toronto", "m": "ground"},
-
-            "size": {
+            "dark"     : {},
+            "fills"    : {"k": "toronto", "m": "ground"},
+            "gradient" : null,
+            "size"     : {
                 "least" : 20,
                 "most"  : 180,
                 "shown" : 32,
                 "side"  : "height"
-            }
+            },
+            "surface"  :
+                "The home screen of a phone the site is added to and a browser's favorites, as the apple-touch-icon.png the build draws from it at 180 pixels"
         },
-
-        "docs/assets/start/check.svg": {
-            "carries":
+        "docs/assets/start/check.svg"      : {
+            "carries"  :
                 "The word Check centered across a filled pane on the waterline every pane of Where to Start shares, above the short dashes its light breaks into",
-
-            "gradient" : null,
-            "surface"  : "The README's Where to Start, linking its page",
-
-            "dark": {
+            "dark"     : {
                 "g" : "toronto-pale",
                 "h" : "toronto-pale",
                 "k" : "toronto-night",
                 "r" : "toronto-mid",
                 "w" : "ground"
             },
-
-            "fills": {
+            "fills"    : {
                 "g" : "toronto-pale",
                 "h" : "toronto",
                 "k" : "ground",
                 "r" : "toronto",
                 "w" : "toronto-deep"
             },
-
-            "size": {
+            "gradient" : null,
+            "size"     : {
                 "least" : 120,
                 "most"  : 260,
                 "shown" : 260,
                 "side"  : "width"
-            }
+            },
+            "surface"  : "The README's Where to Start, linking its page"
         },
-
-        "docs/assets/start/run.svg": {
-            "carries":
+        "docs/assets/start/run.svg"        : {
+            "carries"  :
                 "The word Run centered across a filled pane on the waterline every pane of Where to Start shares, above the short dashes its light breaks into",
-
-            "gradient" : null,
-            "surface"  : "The README's Where to Start, linking its page",
-
-            "dark": {
+            "dark"     : {
                 "g" : "toronto-pale",
                 "h" : "toronto-pale",
                 "k" : "toronto-night",
                 "r" : "toronto-mid",
                 "w" : "ground"
             },
-
-            "fills": {
+            "fills"    : {
                 "g" : "toronto-pale",
                 "h" : "toronto",
                 "k" : "ground",
                 "r" : "toronto",
                 "w" : "toronto-deep"
             },
-
-            "size": {
+            "gradient" : null,
+            "size"     : {
                 "least" : 120,
                 "most"  : 260,
                 "shown" : 260,
                 "side"  : "width"
-            }
+            },
+            "surface"  : "The README's Where to Start, linking its page"
         },
-
-        "docs/assets/start/understand.svg": {
-            "carries":
+        "docs/assets/start/understand.svg" : {
+            "carries"  :
                 "The word Understand centered across a filled pane on the waterline every pane of Where to Start shares, above the short dashes its light breaks into",
-
-            "gradient" : null,
-            "surface"  : "The README's Where to Start, linking its page",
-
-            "dark": {
+            "dark"     : {
                 "g" : "toronto-pale",
                 "h" : "toronto-pale",
                 "k" : "toronto-night",
                 "r" : "toronto-mid",
                 "w" : "ground"
             },
-
-            "fills": {
+            "fills"    : {
                 "g" : "toronto-pale",
                 "h" : "toronto",
                 "k" : "ground",
                 "r" : "toronto",
                 "w" : "toronto-deep"
             },
-
-            "size": {
+            "gradient" : null,
+            "size"     : {
                 "least" : 120,
                 "most"  : 260,
                 "shown" : 260,
                 "side"  : "width"
-            }
+            },
+            "surface"  : "The README's Where to Start, linking its page"
         },
-
-        "docs/public/favicon.svg": {
-            "carries":
+        "docs/public/favicon.svg"          : {
+            "carries"  :
                 "The t+m symbol alone, centered in a square, in Toronto Pale under a dark color scheme",
-
-            "gradient" : null,
-            "surface"  : "The browser tab",
             "dark"     : {"m": "toronto-pale"},
             "fills"    : {"m": "toronto"},
-
-            "size": {
+            "gradient" : null,
+            "size"     : {
                 "least" : 12,
                 "most"  : 64,
                 "shown" : 16,
                 "side"  : "height"
-            }
+            },
+            "surface"  : "The browser tab"
         }
     },
-
-    "expressions": {
+    "expressions" : {
         "apricot-deep"   : "color-mix(in oklch, #e8876f, black 32%)",
         "apricot-ink"    : "color-mix(in oklch, #e8876f, black 15%)",
         "cashmere-deep"  : "color-mix(in oklch, #e3c3a3, black 48%)",
@@ -277,21 +242,19 @@
         "ube-ink"        : "color-mix(in oklch, #8a80cb, black 26%)",
         "ube-lift"       : "color-mix(in oklch, #8a80cb, white 18%)"
     },
-
-    "groups": [
+    "groups"      : [
         {
-            "label"  : "Series hues",
             "colors" : [
                 "toronto", "cashmere", "celadon", "ube",
                 "chambray", "seacaller", "heath"
-            ]
+            ],
+            "label"  : "Series hues"
         },
-        {"label": "State hues", "colors": ["apricot", "eureka"]},
-        {"label": "Seasonal hues", "colors": ["october"]},
-        {"label": "Neutrals", "colors": ["ground", "muted", "grid", "dark"]}
+        {"colors": ["apricot", "eureka"], "label": "State hues"},
+        {"colors": ["october"], "label": "Seasonal hues"},
+        {"colors": ["ground", "muted", "grid", "dark"], "label": "Neutrals"}
     ],
-
-    "hues": {
+    "hues"        : {
         "apricot"   : {
             "hex"     : "#e8876f",
             "name"    : null,
@@ -351,8 +314,7 @@
                 "The violet below the lead, a chart series, the sensor's height in every drawing, and a citation on every page"
         }
     },
-
-    "inks": {
+    "inks"        : {
         "apricot"        : "dark",
         "apricot-deep"   : "ground",
         "apricot-ink"    : "dark",
@@ -389,8 +351,7 @@
         "ube-ink"        : "ground",
         "ube-lift"       : "dark"
     },
-
-    "labels": {
+    "labels"      : {
         "darkest-forest" : {
             "hex"     : "#233112",
             "name"    : null,
@@ -402,8 +363,7 @@
             "purpose" : "The white of a sail"
         }
     },
-
-    "ladders": {
+    "ladders"     : {
         "apricot"   : ["apricot-deep", "apricot-ink", "apricot"],
         "cashmere"  : ["cashmere-deep", "cashmere-ink", "cashmere"],
         "celadon"   : ["celadon-deep", "celadon-ink", "celadon-mid", "celadon"],
@@ -422,8 +382,7 @@
         ],
         "ube"       : ["ube-ink", "ube", "ube-lift"]
     },
-
-    "meanings": [
+    "meanings"    : [
         {
             "color" : null,
             "role"  : "cite",
@@ -527,8 +486,7 @@
         {"color": "celadon", "role": "celadon-text", "says": "Words set in Celadon."},
         {"color": "ube", "role": "ube-text", "says": "Words set in Ube."}
     ],
-
-    "names": {
+    "names"       : {
         "apricot"        : "Apricot",
         "apricot-deep"   : "Apricot Deep",
         "apricot-ink"    : "Apricot Ink",
@@ -565,8 +523,7 @@
         "ube-ink"        : "Ube Ink",
         "ube-lift"       : "Ube Lift"
     },
-
-    "neutrals": {
+    "neutrals"    : {
         "dark"   : {
             "hex"     : "#1a1a1a",
             "name"    : "Near Black",
@@ -592,9 +549,8 @@
                 "The rule dividing a page, a mark on the dark ground, and the base of quiet text there"
         }
     },
-
-    "ramp_steps": {
-        "apricot-deep": {
+    "ramp_steps"  : {
+        "apricot-deep"   : {
             "color" : "apricot",
             "name"  : "deep",
             "step"  : {
@@ -604,8 +560,7 @@
                 "toward" : "black"
             }
         },
-
-        "apricot-ink": {
+        "apricot-ink"    : {
             "color" : "apricot",
             "name"  : "ink",
             "step"  : {
@@ -615,8 +570,7 @@
                 "toward" : "black"
             }
         },
-
-        "cashmere-deep": {
+        "cashmere-deep"  : {
             "color" : "cashmere",
             "name"  : "deep",
             "step"  : {
@@ -626,8 +580,7 @@
                 "toward" : "black"
             }
         },
-
-        "cashmere-ink": {
+        "cashmere-ink"   : {
             "color" : "cashmere",
             "name"  : "ink",
             "step"  : {
@@ -637,8 +590,7 @@
                 "toward" : "black"
             }
         },
-
-        "celadon-deep": {
+        "celadon-deep"   : {
             "color" : "celadon",
             "name"  : "deep",
             "step"  : {
@@ -648,8 +600,7 @@
                 "toward" : "black"
             }
         },
-
-        "celadon-ink": {
+        "celadon-ink"    : {
             "color" : "celadon",
             "name"  : "ink",
             "step"  : {
@@ -659,8 +610,7 @@
                 "toward" : "black"
             }
         },
-
-        "celadon-mid": {
+        "celadon-mid"    : {
             "color" : "celadon",
             "name"  : "mid",
             "step"  : {
@@ -670,8 +620,7 @@
                 "toward" : "black"
             }
         },
-
-        "dark-lift": {
+        "dark-lift"      : {
             "color" : "dark",
             "name"  : "lift",
             "step"  : {
@@ -681,8 +630,7 @@
                 "toward" : "white"
             }
         },
-
-        "dark-sink": {
+        "dark-sink"      : {
             "color" : "dark",
             "name"  : "sink",
             "step"  : {
@@ -692,8 +640,7 @@
                 "toward" : "black"
             }
         },
-
-        "ground-lift": {
+        "ground-lift"    : {
             "color" : "ground",
             "name"  : "lift",
             "step"  : {
@@ -703,8 +650,7 @@
                 "toward" : "white"
             }
         },
-
-        "muted-ink": {
+        "muted-ink"      : {
             "color" : "muted",
             "name"  : "ink",
             "step"  : {
@@ -714,8 +660,7 @@
                 "toward" : "black"
             }
         },
-
-        "muted-lift": {
+        "muted-lift"     : {
             "color" : "muted",
             "name"  : "lift",
             "step"  : {
@@ -725,8 +670,7 @@
                 "toward" : "white"
             }
         },
-
-        "october-lift": {
+        "october-lift"   : {
             "color" : "october",
             "name"  : "lift",
             "step"  : {
@@ -736,8 +680,7 @@
                 "toward" : "white"
             }
         },
-
-        "seacaller-lift": {
+        "seacaller-lift" : {
             "color" : "seacaller",
             "name"  : "lift",
             "step"  : {
@@ -747,8 +690,7 @@
                 "toward" : "white"
             }
         },
-
-        "toronto-deep": {
+        "toronto-deep"   : {
             "color" : "toronto",
             "name"  : "deep",
             "step"  : {
@@ -758,8 +700,7 @@
                 "toward" : "black"
             }
         },
-
-        "toronto-haze": {
+        "toronto-haze"   : {
             "color" : "toronto",
             "name"  : "haze",
             "step"  : {
@@ -769,8 +710,7 @@
                 "toward" : "white"
             }
         },
-
-        "toronto-mid": {
+        "toronto-mid"    : {
             "color" : "toronto",
             "name"  : "mid",
             "step"  : {
@@ -780,8 +720,7 @@
                 "toward" : "white"
             }
         },
-
-        "toronto-night": {
+        "toronto-night"  : {
             "color" : "toronto",
             "name"  : "night",
             "step"  : {
@@ -791,8 +730,7 @@
                 "toward" : "black"
             }
         },
-
-        "toronto-pale": {
+        "toronto-pale"   : {
             "color" : "toronto",
             "name"  : "pale",
             "step"  : {
@@ -802,8 +740,7 @@
                 "toward" : "white"
             }
         },
-
-        "ube-ink": {
+        "ube-ink"        : {
             "color" : "ube",
             "name"  : "ink",
             "step"  : {
@@ -813,8 +750,7 @@
                 "toward" : "black"
             }
         },
-
-        "ube-lift": {
+        "ube-lift"       : {
             "color" : "ube",
             "name"  : "lift",
             "step"  : {
@@ -825,64 +761,56 @@
             }
         }
     },
-
-    "ramps": {
-        "apricot": {
-            "deep": {
+    "ramps"       : {
+        "apricot"   : {
+            "deep" : {
                 "chroma" : 1,
                 "hex"    : "#8a4e3f",
                 "share"  : 32,
                 "toward" : "black"
             },
-
-            "ink": {
+            "ink"  : {
                 "chroma" : 1,
                 "hex"    : "#bb6c58",
                 "share"  : 15,
                 "toward" : "black"
             }
         },
-
-        "cashmere": {
-            "deep": {
+        "cashmere"  : {
+            "deep" : {
                 "chroma" : 1,
                 "hex"    : "#5c4e40",
                 "share"  : 48,
                 "toward" : "black"
             },
-
-            "ink": {
+            "ink"  : {
                 "chroma" : 1,
                 "hex"    : "#7f6c59",
                 "share"  : 35,
                 "toward" : "black"
             }
         },
-
-        "celadon": {
-            "deep": {
+        "celadon"   : {
+            "deep" : {
                 "chroma" : 1,
                 "hex"    : "#364f40",
                 "share"  : 48,
                 "toward" : "black"
             },
-
-            "ink": {
+            "ink"  : {
                 "chroma" : 1,
                 "hex"    : "#4c6d59",
                 "share"  : 35,
                 "toward" : "black"
             },
-
-            "mid": {
+            "mid"  : {
                 "chroma" : 1,
                 "hex"    : "#638d74",
                 "share"  : 22,
                 "toward" : "black"
             }
         },
-
-        "dark": {
+        "dark"      : {
             "lift" : {
                 "chroma" : 1,
                 "hex"    : "#232323",
@@ -896,8 +824,7 @@
                 "toward" : "black"
             }
         },
-
-        "ground": {
+        "ground"    : {
             "lift": {
                 "chroma" : 1,
                 "hex"    : "#f8f8f6",
@@ -905,8 +832,7 @@
                 "toward" : "white"
             }
         },
-
-        "muted": {
+        "muted"     : {
             "ink"  : {
                 "chroma" : 1,
                 "hex"    : "#848484",
@@ -920,8 +846,7 @@
                 "toward" : "white"
             }
         },
-
-        "october": {
+        "october"   : {
             "lift": {
                 "chroma" : 1,
                 "hex"    : "#d08a56",
@@ -929,8 +854,7 @@
                 "toward" : "white"
             }
         },
-
-        "seacaller": {
+        "seacaller" : {
             "lift": {
                 "chroma" : 1,
                 "hex"    : "#78a2a5",
@@ -938,8 +862,7 @@
                 "toward" : "white"
             }
         },
-
-        "toronto": {
+        "toronto"   : {
             "deep"  : {
                 "chroma" : 1,
                 "hex"    : "#37497b",
@@ -971,8 +894,7 @@
                 "toward" : "white"
             }
         },
-
-        "ube": {
+        "ube"       : {
             "ink"  : {
                 "chroma" : 1,
                 "hex"    : "#5a5387",
@@ -987,8 +909,7 @@
             }
         }
     },
-
-    "recipes": {
+    "recipes"     : {
         "apricot"        : "As declared",
         "apricot-deep"   : "32% toward black",
         "apricot-ink"    : "15% toward black",
@@ -1025,87 +946,109 @@
         "ube-ink"        : "26% toward black",
         "ube-lift"       : "18% toward white"
     },
-
-    "roles": {
-        "cite"     : {"dark": "ube-lift", "kind": "text", "light": "ube-ink"},
-        "deep"     : {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
-        "elevated" : {"dark": "dark-lift", "kind": "ground", "light": "ground"},
-        "ink"      : {"dark": "ground", "kind": "text", "light": "dark"},
-        "link"     : {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
-        "page"     : {"dark": "dark", "kind": "ground", "light": "ground"},
-
-        "pairs": {
-            "apricot-shown": {
+    "roles"       : {
+        "cite"        : {"dark": "ube-lift", "kind": "text", "light": "ube-ink"},
+        "deep"        : {
+            "dark"  : "toronto-pale",
+            "kind"  : "text",
+            "light" : "toronto-deep"
+        },
+        "elevated"    : {"dark": "dark-lift", "kind": "ground", "light": "ground"},
+        "ink"         : {"dark": "ground", "kind": "text", "light": "dark"},
+        "link"        : {
+            "dark"  : "toronto-pale",
+            "kind"  : "text",
+            "light" : "toronto-deep"
+        },
+        "page"        : {"dark": "dark", "kind": "ground", "light": "ground"},
+        "pairs"       : {
+            "apricot-shown"   : {
                 "dark"  : "apricot",
                 "kind"  : "mark",
                 "light" : "apricot-ink"
             },
-
-            "apricot-text": {
+            "apricot-text"    : {
                 "dark"  : "apricot",
                 "kind"  : "text",
                 "light" : "apricot-deep"
             },
-
-            "cashmere-shown": {
+            "cashmere-shown"  : {
                 "dark"  : "cashmere",
                 "kind"  : "mark",
                 "light" : "cashmere-ink"
             },
-
-            "cashmere-text": {
+            "cashmere-text"   : {
                 "dark"  : "cashmere",
                 "kind"  : "text",
                 "light" : "cashmere-deep"
             },
-
-            "celadon-shown": {
+            "celadon-shown"   : {
                 "dark"  : "celadon",
                 "kind"  : "mark",
                 "light" : "celadon-ink"
             },
-
-            "celadon-text": {
+            "celadon-text"    : {
                 "dark"  : "celadon",
                 "kind"  : "text",
                 "light" : "celadon-deep"
             },
-
-            "cite" : {"dark": "ube-lift", "kind": "text", "light": "ube-ink"},
-            "deep" : {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
-            "elevated" : {"dark": "dark-lift", "kind": "ground", "light": "ground"},
-            "ink"      : {"dark": "ground", "kind": "text", "light": "dark"},
-            "link": {"dark": "toronto-pale", "kind": "text", "light": "toronto-deep"},
-            "muted-shown"   : {"dark": "muted", "kind": "mark", "light": "muted-ink"},
-            "october-shown" : {"dark": "october", "kind": "mark", "light": "october"},
-            "page"          : {"dark": "dark", "kind": "ground", "light": "ground"},
-            "quiet"         : {"dark": "muted-lift", "kind": "text", "light": "grid"},
-            "raised": {"dark": "dark-lift", "kind": "ground", "light": "ground-lift"},
-
-            "seacaller-shown": {
+            "cite"            : {
+                "dark"  : "ube-lift",
+                "kind"  : "text",
+                "light" : "ube-ink"
+            },
+            "deep"            : {
+                "dark"  : "toronto-pale",
+                "kind"  : "text",
+                "light" : "toronto-deep"
+            },
+            "elevated"        : {
+                "dark"  : "dark-lift",
+                "kind"  : "ground",
+                "light" : "ground"
+            },
+            "ink"             : {"dark": "ground", "kind": "text", "light": "dark"},
+            "link"            : {
+                "dark"  : "toronto-pale",
+                "kind"  : "text",
+                "light" : "toronto-deep"
+            },
+            "muted-shown"     : {"dark": "muted", "kind": "mark", "light": "muted-ink"},
+            "october-shown"   : {"dark": "october", "kind": "mark", "light": "october"},
+            "page"            : {"dark": "dark", "kind": "ground", "light": "ground"},
+            "quiet"           : {"dark": "muted-lift", "kind": "text", "light": "grid"},
+            "raised"          : {
+                "dark"  : "dark-lift",
+                "kind"  : "ground",
+                "light" : "ground-lift"
+            },
+            "seacaller-shown" : {
                 "dark"  : "seacaller-lift",
                 "kind"  : "mark",
                 "light" : "seacaller"
             },
-
-            "sunken": {"dark": "dark-sink", "kind": "ground", "light": "ground-lift"},
-
-            "toronto-shown": {
+            "sunken"          : {
+                "dark"  : "dark-sink",
+                "kind"  : "ground",
+                "light" : "ground-lift"
+            },
+            "toronto-shown"   : {
                 "dark"  : "toronto-mid",
                 "kind"  : "mark",
                 "light" : "toronto-deep"
             },
-
-            "ube-shown" : {"dark": "ube-lift", "kind": "mark", "light": "ube-ink"},
-            "ube-text"  : {"dark": "ube-lift", "kind": "text", "light": "ube-ink"}
+            "ube-shown"       : {
+                "dark"  : "ube-lift",
+                "kind"  : "mark",
+                "light" : "ube-ink"
+            },
+            "ube-text"        : {"dark": "ube-lift", "kind": "text", "light": "ube-ink"}
         },
-
-        "quiet"  : {"dark": "muted-lift", "kind": "text", "light": "grid"},
-        "raised" : {"dark": "dark-lift", "kind": "ground", "light": "ground-lift"},
-        "rule"   : {"color": "muted", "dark": 30, "light": 40},
-        "sheer"  : {"color": "raised", "dark": 75, "light": 75},
-
-        "shown": {
+        "quiet"       : {"dark": "muted-lift", "kind": "text", "light": "grid"},
+        "raised"      : {"dark": "dark-lift", "kind": "ground", "light": "ground-lift"},
+        "rule"        : {"color": "muted", "dark": 30, "light": 40},
+        "sheer"       : {"color": "raised", "dark": 75, "light": 75},
+        "shown"       : {
             "apricot"   : {"dark": "apricot", "kind": "mark", "light": "apricot-ink"},
             "cashmere"  : {"dark": "cashmere", "kind": "mark", "light": "cashmere-ink"},
             "celadon"   : {"dark": "celadon", "kind": "mark", "light": "celadon-ink"},
@@ -1116,39 +1059,36 @@
                 "kind"  : "mark",
                 "light" : "seacaller"
             },
-            "toronto": {"dark": "toronto-mid", "kind": "mark", "light": "toronto-deep"},
-            "ube": {"dark": "ube-lift", "kind": "mark", "light": "ube-ink"}
+            "toronto"   : {
+                "dark"  : "toronto-mid",
+                "kind"  : "mark",
+                "light" : "toronto-deep"
+            },
+            "ube"       : {"dark": "ube-lift", "kind": "mark", "light": "ube-ink"}
         },
-
-        "sunken": {"dark": "dark-sink", "kind": "ground", "light": "ground-lift"},
-
-        "text": {
+        "sunken"      : {"dark": "dark-sink", "kind": "ground", "light": "ground-lift"},
+        "text"        : {
             "apricot"  : {"dark": "apricot", "kind": "text", "light": "apricot-deep"},
             "cashmere" : {"dark": "cashmere", "kind": "text", "light": "cashmere-deep"},
             "celadon"  : {"dark": "celadon", "kind": "text", "light": "celadon-deep"},
             "ube"      : {"dark": "ube-lift", "kind": "text", "light": "ube-ink"}
         },
-
-        "tint": {"color": "link", "dark": 16, "light": 14},
-
-        "translucent": {
+        "tint"        : {"color": "link", "dark": 16, "light": 14},
+        "translucent" : {
             "rule"  : {"color": "muted", "dark": 30, "light": 40},
             "sheer" : {"color": "raised", "dark": 75, "light": 75},
             "tint"  : {"color": "link", "dark": 16, "light": 14}
         },
-
-        "worded": {
+        "worded"      : {
             "apricot"  : "apricot-text",
             "cashmere" : "cashmere-text",
             "celadon"  : "celadon-text",
             "ube"      : "ube-text"
         }
     },
-
-    "schemes": ["light", "dark"],
-
-    "scoped": {
-        "dark": {
+    "schemes"     : ["light", "dark"],
+    "scoped"      : {
+        "dark"  : {
             "apricot-shown"   : "var(--tm-apricot)",
             "apricot-text"    : "var(--tm-apricot)",
             "cashmere-shown"  : "var(--tm-cashmere)",
@@ -1174,8 +1114,7 @@
             "ube-shown"       : "var(--tm-ube-lift)",
             "ube-text"        : "var(--tm-ube-lift)"
         },
-
-        "light": {
+        "light" : {
             "apricot-shown"   : "var(--tm-apricot-ink)",
             "apricot-text"    : "var(--tm-apricot-deep)",
             "cashmere-shown"  : "var(--tm-cashmere-ink)",
@@ -1202,15 +1141,12 @@
             "ube-text"        : "var(--tm-ube-ink)"
         }
     },
-
-    "seasonal": ["october"],
-
-    "series": [
+    "seasonal"    : ["october"],
+    "series"      : [
         "toronto", "cashmere", "celadon", "ube", "chambray", "seacaller", "heath"
     ],
-
-    "shades": {
-        "dark": {
+    "shades"      : {
+        "dark"  : {
             "apricot-shown"   : "#e8876f",
             "apricot-text"    : "#e8876f",
             "cashmere-shown"  : "#e3c3a3",
@@ -1233,8 +1169,7 @@
             "ube-shown"       : "#9e97d5",
             "ube-text"        : "#9e97d5"
         },
-
-        "light": {
+        "light" : {
             "apricot-shown"   : "#bb6c58",
             "apricot-text"    : "#8a4e3f",
             "cashmere-shown"  : "#7f6c59",
@@ -1258,30 +1193,29 @@
             "ube-text"        : "#5a5387"
         }
     },
-
-    "uses": {
-        "apricot"       : ["apricot-shown · dark", "apricot-text · dark"],
-        "apricot-deep"  : ["apricot-text · light"],
-        "apricot-ink"   : ["apricot-shown · light"],
-        "cashmere"      : ["cashmere-shown · dark", "cashmere-text · dark", "series 2"],
-        "cashmere-deep" : ["cashmere-text · light"],
-        "cashmere-ink"  : ["cashmere-shown · light"],
-        "celadon"       : ["celadon-shown · dark", "celadon-text · dark", "series 3"],
-        "celadon-deep"  : ["celadon-text · light"],
-        "celadon-ink"   : ["celadon-shown · light"],
-        "celadon-mid"   : [],
-        "chambray"      : ["series 5"],
-        "dark"          : ["ink · light", "page · dark"],
-        "dark-lift"     : ["elevated · dark", "raised · dark", "sheer · dark"],
-        "dark-sink"     : ["sunken · dark"],
-        "eureka"        : [],
-        "grid"          : ["quiet · light"],
-
-        "ground": [
+    "uses"        : {
+        "apricot"        : ["apricot-shown · dark", "apricot-text · dark"],
+        "apricot-deep"   : ["apricot-text · light"],
+        "apricot-ink"    : ["apricot-shown · light"],
+        "cashmere"       : [
+            "cashmere-shown · dark", "cashmere-text · dark", "series 2"
+        ],
+        "cashmere-deep"  : ["cashmere-text · light"],
+        "cashmere-ink"   : ["cashmere-shown · light"],
+        "celadon"        : ["celadon-shown · dark", "celadon-text · dark", "series 3"],
+        "celadon-deep"   : ["celadon-text · light"],
+        "celadon-ink"    : ["celadon-shown · light"],
+        "celadon-mid"    : [],
+        "chambray"       : ["series 5"],
+        "dark"           : ["ink · light", "page · dark"],
+        "dark-lift"      : ["elevated · dark", "raised · dark", "sheer · dark"],
+        "dark-sink"      : ["sunken · dark"],
+        "eureka"         : [],
+        "grid"           : ["quiet · light"],
+        "ground"         : [
             "elevated · light", "ink · dark", "page · light", "understand.svg",
             "check.svg", "run.svg", "touch.svg"
         ],
-
         "ground-lift"    : ["raised · light", "sunken · light", "sheer · light"],
         "heath"          : ["series 7"],
         "muted"          : ["muted-shown · dark", "rule · both"],
@@ -1291,32 +1225,25 @@
         "october-lift"   : [],
         "seacaller"      : ["seacaller-shown · light", "series 6"],
         "seacaller-lift" : ["seacaller-shown · dark"],
-
-        "toronto": [
+        "toronto"        : [
             "logo.svg", "understand.svg", "check.svg", "run.svg",
             "title.svg", "touch.svg", "favicon.svg", "series 1"
         ],
-
-        "toronto-deep": [
+        "toronto-deep"   : [
             "deep · light", "link · light", "toronto-shown · light", "tint · light",
             "logo.svg", "understand.svg", "check.svg", "run.svg"
         ],
-
-        "toronto-haze": ["title.svg"],
-
-        "toronto-mid": [
+        "toronto-haze"   : ["title.svg"],
+        "toronto-mid"    : [
             "toronto-shown · dark", "logo.svg", "understand.svg", "check.svg", "run.svg"
         ],
-
-        "toronto-night": ["understand.svg", "check.svg", "run.svg"],
-
-        "toronto-pale": [
+        "toronto-night"  : ["understand.svg", "check.svg", "run.svg"],
+        "toronto-pale"   : [
             "deep · dark", "link · dark", "tint · dark", "logo.svg", "understand.svg",
             "check.svg", "run.svg", "title.svg", "favicon.svg"
         ],
-
-        "ube"      : ["series 4"],
-        "ube-ink"  : ["cite · light", "ube-shown · light", "ube-text · light"],
-        "ube-lift" : ["cite · dark", "ube-shown · dark", "ube-text · dark"]
+        "ube"            : ["series 4"],
+        "ube-ink"        : ["cite · light", "ube-shown · light", "ube-text · light"],
+        "ube-lift"       : ["cite · dark", "ube-shown · dark", "ube-text · dark"]
     }
 }
