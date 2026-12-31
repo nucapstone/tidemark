@@ -30,7 +30,7 @@ class LockCheck(Check):
     """
     Every tool `.mise/config.toml` pins has an entry in `.mise/mise.lock`
     at that version, holding an address and a checksum for each platform the
-    lockfile covers. Only hk excludes Intel Macs from its installation.
+    lockfile covers unless the tool's own `os` list excludes it.
 
     `lock:check` runs `mise lock --check`, which passes a platform entry
     with no address wherever mise can look the address up and verify the
@@ -45,6 +45,7 @@ class LockCheck(Check):
         that is missing and every platform the entry leaves without a `url`
         or a `checksum`.
         """
+        tools     = self.tree.parsed(".mise/config.toml")["tools"]
         locks     = self.tree.parsed(".mise/mise.lock")["tools"]
         platforms = sorted(
             {
@@ -65,13 +66,16 @@ class LockCheck(Check):
                 yield Finding(message=f".mise/mise.lock locks no {tool} at {pin}")
                 continue
 
+            declared = tools[tool]
+            systems  = declared.get("os") if isinstance(declared, dict) else None
             for platform in platforms:
-                block = entry.get(f"platforms.{platform}", {})
+                block            = entry.get(f"platforms.{platform}", {})
+                system, arch, *_ = platform.split("-")
                 if (
-                    tool         == "aqua:jdx/hk"
-                    and platform in {"macos-x64", "macos-x64-baseline"}
-                    and not block
-                    and platform in entry.get("unsupported_platforms", ())
+                    not block
+                    and systems
+                    and system             not in systems
+                    and f"{system}/{arch}" not in systems
                 ):
                     continue
                 if absent := sorted({"checksum", "url"} - block.keys()):

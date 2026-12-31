@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
-import { written }                  from '@tidemark/kit/controls'
-import { type VueWrapper, mount }   from '@vue/test-utils'
-import { wcagContrast }             from 'culori'
+import { written } from '@tidemark/kit/controls'
+import { type VueWrapper, mount } from '@vue/test-utils'
+import { wcagContrast } from 'culori'
 import { describe, expect, it, vi } from 'vitest'
-import { h }                        from 'vue'
+import { h } from 'vue'
 
-import * as palette     from '../../../../../../docs/.vitepress/lib/shared/identity/palette.ts'
-import { WIDGETS }      from '../../../../../../docs/.vitepress/lib/shared/identity/schemas.ts'
+import * as palette from '../../../../../../docs/.vitepress/lib/shared/identity/palette.ts'
+import { WIDGETS } from '../../../../../../docs/.vitepress/lib/shared/identity/schemas.ts'
 import { PAGED, Roles } from '../../../../../../docs/.vitepress/theme/components/identity/roles/roles.tsx'
-import { stepOn }       from '../../../../common/harness/controls.ts'
-import { test }         from '../../../../common/harness/mounting.ts'
+import { stepOn } from '../../../../common/harness/controls.ts'
+import { test } from '../../../../common/harness/mounting.ts'
 
 /**
  * Takes the widget to a role by its dot.
@@ -20,19 +20,34 @@ const choose = (widget: VueWrapper, role: string): Promise<void> =>
 /**
  * The roles' widget over a table standing for the region's own.
  */
-const rolled = (): VueWrapper => mount({
-  render: () => h(Roles, null, { default: () => [h('table', { class: 'tabled' })] })
-}, { attachTo: document.body })
+const rolled = (): VueWrapper =>
+  mount(
+    {
+      render: () => h(Roles, null, { default: () => [h('table', { class: 'tabled' })] })
+    },
+    { attachTo: document.body }
+  )
 
 /**
  * The words of the card shown, the rest being inert.
  */
 const shown = (widget: VueWrapper): string => widget.get('[data-placing="now"]').text()
 
-describe('the roles’ deck', () => {
+describe('the order and initial state of the roles', () => {
   it('pages through each named role in the order the identity page lists them', () => {
     expect(PAGED.map(meaning => meaning.role)).toStrictEqual([
-      'cite', 'deep', 'elevated', 'ink', 'link', 'page', 'quiet', 'raised', 'rule', 'sheer', 'sunken', 'tint'
+      'cite',
+      'deep',
+      'elevated',
+      'ink',
+      'link',
+      'page',
+      'quiet',
+      'raised',
+      'rule',
+      'sheer',
+      'sunken',
+      'tint'
     ])
   })
 
@@ -42,10 +57,12 @@ describe('the roles’ deck', () => {
     expect(shown(widget)).toContain(PAGED[0]!.says)
     expect(widget.findAll('[data-placing][inert]')).toHaveLength(PAGED.length - 1)
   })
+})
 
+describe('the roles’ deck', () => {
   test.each([
-    { from: 1, going: -1, to: 0, turn: 'prev' },
-    { from: 0, going: 1,  to: 1, turn: 'next' }
+    { from: 1, going: -1, to: 0, turn: 'previous' },
+    { from: 0, going: 1, to: 1, turn: 'next' }
   ])('steps from the role at $from to the one at $to on its $turn turn', async ({ from, going, to, turn }) => {
     const widget = rolled()
     await choose(widget, PAGED[from]!.role)
@@ -57,8 +74,9 @@ describe('the roles’ deck', () => {
 
   test('takes a reader to a role by its dot, each named for its role, moving the deck toward it', async () => {
     const widget = rolled()
-    expect(widget.findAll('[data-pagination-item]').map(dot => dot.attributes('aria-label')))
-      .toStrictEqual(PAGED.map(meaning => meaning.role))
+    expect(widget.findAll('[data-pagination-item]').map(dot => dot.attributes('aria-label'))).toStrictEqual(
+      PAGED.map(meaning => meaning.role)
+    )
     await choose(widget, PAGED[4]!.role)
     expect(shown(widget)).toContain(PAGED[4]!.says)
     await choose(widget, PAGED[3]!.role)
@@ -68,24 +86,23 @@ describe('the roles’ deck', () => {
 
   test('folds the region’s table shut beneath the widget', () => {
     const details = rolled().get('[data-roles] > details')
-    expect([details.attributes('open'), details.get('summary').text(), details.find('table.tabled').exists()])
-      .toStrictEqual([undefined, 'Every value as a table', true])
+    expect([
+      details.attributes('open'),
+      details.get('summary').text(),
+      details.find('table.tabled').exists()
+    ]).toStrictEqual([undefined, 'Every value as a table', true])
   })
 })
 
 describe('the roles’ cards', () => {
   test.each([
-    { role: 'link', takes: ['toronto-deep', 'toronto-pale'], words: true  },
+    { role: 'link', takes: ['toronto-deep', 'toronto-pale'], words: true },
     { role: 'rule', takes: ['muted 40%', 'muted 30%'], words: false },
-    { role: 'page', takes: ['ground', 'dark'],         words: false }
-  ])('gives $role a line for each scheme, naming the color it takes there', async ({
-    role,
-    takes,
-    words
-  }) => {
+    { role: 'page', takes: ['ground', 'dark'], words: false }
+  ])('gives $role a line for each scheme, naming the color it takes there', async ({ role, takes, words }) => {
     const widget = rolled()
     await choose(widget, role)
-    const lines  = widget.get('[data-placing="now"]').findAll('[data-line]')
+    const lines = widget.get('[data-placing="now"]').findAll('[data-line]')
     expect(lines.map(line => line.get('code').text())).toStrictEqual(takes)
     expect(lines.map(line => line.find('[data-ratio]').exists())).toStrictEqual([words, words])
   })
@@ -93,9 +110,16 @@ describe('the roles’ cards', () => {
   test('gives a role setting words the contrast it keeps on each scheme’s page', async () => {
     const widget = rolled()
     await choose(widget, 'quiet')
-    expect(widget.get('[data-placing="now"]').findAll('[data-ratio]').map(ratio => ratio.text()))
-      .toStrictEqual(palette.SCHEMES.map(scheme =>
-        written(wcagContrast(palette.shadeOf('quiet', scheme), palette.shadeOf('page', scheme)))))
+    expect(
+      widget
+        .get('[data-placing="now"]')
+        .findAll('[data-ratio]')
+        .map(ratio => ratio.text())
+    ).toStrictEqual(
+      palette.SCHEMES.map(scheme =>
+        written(wcagContrast(palette.shadeOf('quiet', scheme), palette.shadeOf('page', scheme)))
+      )
+    )
   })
 })
 
@@ -103,7 +127,8 @@ describe('the roles’ pages', () => {
   test.each(PAGED.map(meaning => meaning.role))('marks what %s colors on both pages', async role => {
     const widget = rolled()
     await choose(widget, role)
-    const lit    = widget.findAll('[data-mock]')
+    const lit = widget
+      .findAll('[data-mock]')
       .map(page => page.findAll('[data-lit]').map(part => part.attributes('data-role')))
     expect(lit[0]!.length).toBeGreaterThan(0)
     expect(lit).toStrictEqual([lit[0], lit[0]])
@@ -111,35 +136,42 @@ describe('the roles’ pages', () => {
   })
 
   test('sets every role it pages through somewhere on each page, in that role', () => {
-    const set = rolled().findAll('[data-mock]').map(page => new Set(page.findAll('[data-role]')
-      .map(part => part.attributes('data-role'))))
+    const set = rolled()
+      .findAll('[data-mock]')
+      .map(page => new Set(page.findAll('[data-role]').map(part => part.attributes('data-role'))))
     expect(set).toStrictEqual(palette.SCHEMES.map(() => new Set(PAGED.map(meaning => meaning.role))))
   })
 
   test('draws the pages as a picture a screen reader skips, each declaring its scheme’s roles', () => {
     const pages = rolled().findAll('[data-mock]')
     expect(pages.map(page => page.attributes('aria-hidden'))).toStrictEqual(['true', 'true'])
-    expect(pages.map(page => page.attributes('style'))).toStrictEqual(palette.SCHEMES.map(scheme =>
-      expect.stringContaining(`--tm-page: ${palette.swatch(palette.ROLES.page[scheme])};`)))
+    expect(pages.map(page => page.attributes('style'))).toStrictEqual(
+      palette.SCHEMES.map(scheme =>
+        expect.stringContaining(`--tm-page: ${palette.swatch(palette.ROLES.page[scheme])};`)
+      )
+    )
   })
 })
 
 describe('the seam between the roles’ pages', () => {
   test('moves the seam where the page is pressed, sweeping there, and follows a drag directly', async () => {
     const widget = rolled()
-    const seam   = widget.get('[data-seam]')
+    const seam = widget.get('[data-seam]')
     vi.spyOn(seam.element, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ width: 400, x: 100 }))
     await seam.trigger('pointerdown', { button: 0, clientX: 200, pointerId: 1 })
-    const knob   = () => widget.get('[data-knob]').attributes('style')
+    const knob = () => widget.get('[data-knob]').attributes('style')
     expect([knob(), seam.attributes('data-sweeping')]).toStrictEqual([expect.stringContaining('left: 25%;'), ''])
     await seam.trigger('pointermove', { clientX: 400, pointerId: 1 })
-    expect([knob(), seam.attributes('data-sweeping'), seam.attributes('data-dragging')])
-      .toStrictEqual([expect.stringContaining('left: 75%;'), undefined, ''])
+    expect([knob(), seam.attributes('data-sweeping'), seam.attributes('data-dragging')]).toStrictEqual([
+      expect.stringContaining('left: 75%;'),
+      undefined,
+      ''
+    ])
   })
 
   test('steps the seam with the keys, naming how much of each page shows', async () => {
     const knob = rolled().get('[role=slider]')
-    const at   = WIDGETS.roles.seam.at - WIDGETS.roles.seam.step
+    const at = WIDGETS.roles.seam.at - WIDGETS.roles.seam.step
     await stepOn(knob, 'ArrowLeft')
     expect(knob.attributes('aria-valuetext')).toBe(`${at}% light, ${100 - at}% dark`)
   })

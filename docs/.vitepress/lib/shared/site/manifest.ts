@@ -1,34 +1,34 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
 import { parse } from 'smol-toml'
 
-import { repoRoot }      from './paths.ts'
+import { repoRoot } from './paths.ts'
 import { requireString } from './require-string.ts'
 
 interface Manifest {
   project?: {
-    description? : unknown
-    urls?        : Record<string, unknown>
-    version?     : unknown
+    description?: unknown
+    urls?: Record<string, unknown>
+    version?: unknown
   }
   tool?: {
     coverage?: {
-      html?   : { extra_css?: unknown }
-      report? : { fail_under?: unknown }
+      html?: { extra_css?: unknown }
+      report?: { fail_under?: unknown }
     }
   }
 }
 
 export interface ProjectFacts {
-  base        : string
-  description : string
-  gate        : number
-  homepage    : string
-  host        : string
-  repository  : string
-  sheet       : string
-  version     : string
+  base: string
+  description: string
+  gate: number
+  homepage: string
+  host: string
+  repository: string
+  sheet: string
+  version: string
 }
 
 /**
@@ -36,7 +36,7 @@ export interface ProjectFacts {
  * package's suite and the site's suite takes as well.
  */
 function requireGate(value: unknown, file: string): number {
-  if (typeof value !== 'number') throw new Error(`no tool.coverage.report.fail_under in ${file}`)
+  if (typeof value !== 'number') throw new TypeError(`no tool.coverage.report.fail_under in ${file}`)
   return value
 }
 
@@ -68,22 +68,22 @@ export function readReleasesManifest(metaUrl: string): string {
  * gate, and the stylesheet both suites' reports take.
  */
 export function projectFacts(metaUrl: string): ProjectFacts {
-  const root               = repoRoot(metaUrl)
-  const file               = path.join(root, 'pyproject.toml')
-  const manifest           = parse(fs.readFileSync(file, 'utf8')) as Manifest
-  const coverage           = manifest.tool?.coverage
-  const homepage           = requireHomepage(manifest.project?.urls?.Homepage, file)
+  const root = repoRoot(metaUrl)
+  const file = path.join(root, 'pyproject.toml')
+  const manifest = parse(fs.readFileSync(file, 'utf8')) as Manifest
+  const coverage = manifest.tool?.coverage
+  const homepage = requireHomepage(manifest.project?.urls?.Homepage, file)
   const { host, pathname } = new URL(homepage)
-  const sheet              = requireString(coverage?.html?.extra_css, `no tool.coverage.html.extra_css in ${file}`)
+  const sheet = requireString(coverage?.html?.extra_css, `no tool.coverage.html.extra_css in ${file}`)
 
   return {
-    base        : pathname,
-    description : requireString(manifest.project?.description, `no project.description in ${file}`),
-    gate        : requireGate(coverage?.report?.fail_under, file),
-    homepage    : homepage,
-    host        : host,
-    repository  : requireString(manifest.project?.urls?.Repository, `no project.urls.Repository in ${file}`),
-    sheet       : path.join(root, sheet),
-    version     : requireString(manifest.project?.version, `no project.version in ${file}`)
+    base: pathname,
+    description: requireString(manifest.project?.description, `no project.description in ${file}`),
+    gate: requireGate(coverage?.report?.fail_under, file),
+    homepage: homepage,
+    host: host,
+    repository: requireString(manifest.project?.urls?.Repository, `no project.urls.Repository in ${file}`),
+    sheet: path.join(root, sheet),
+    version: requireString(manifest.project?.version, `no project.version in ${file}`)
   }
 }

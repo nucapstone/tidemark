@@ -1,1176 +1,865 @@
 {
     "groups"   : {
-        "bath": {
-            "name"        : "The River Gauges at Bath",
+        "bath"    : {
             "corrections" : [
                 {
-                    "found":
-                        "Allowing for it nearly halved Bath's error and missed the pass mark by a hair, so new cycles can settle it.",
-
-                    "key"  : "sasanoa-tables",
-                    "link" : null,
-                    "name" : "Sasanoa Tide Tables at Bath",
-
-                    "question":
-                        "Is the error at Bath mostly the tide running differently up the river?",
-
-                    "tried":
-                        "Subtracted the difference between NOAA's tide prediction at Mill Point, 0.6 km from the track, and at Bath, from tables alone with nothing fitted.",
-
-                    "verdict": "open",
-
-                    "why":
-                        "A gauge on a tidal river can sit a long way from a model's datum, as a measured offset at Bath 32 cm below VDatum's shows.",
-
-                    "figures":
+                    "figures"  :
                         ["Maine Maritime Museum, Bath has a median offset of 13.4 cm over its 30 passes, cycles 1 to 59"],
-
-                    "studies": ["baranes2026"]
+                    "found"    :
+                        "Allowing for it nearly halved Bath's error and missed the pass mark by a hair, so new cycles can settle it.",
+                    "key"      : "sasanoa-tables",
+                    "link"     : null,
+                    "name"     : "Sasanoa Tide Tables at Bath",
+                    "question" :
+                        "Is the error at Bath mostly the tide running differently up the river?",
+                    "studies"  : ["baranes2026"],
+                    "tried"    :
+                        "Subtracted the difference between NOAA's tide prediction at Mill Point, 0.6 km from the track, and at Bath, from tables alone with nothing fitted.",
+                    "verdict"  : "open",
+                    "why"      :
+                        "A gauge on a tidal river can sit a long way from a model's datum, as a measured offset at Bath 32 cm below VDatum's shows."
                 },
                 {
-                    "found":
-                        "It helped Bath a lot and hurt Cutler, so it stays promising at Bath alone.",
-
-                    "key"  : "measured-head",
-                    "link" : null,
-                    "name" : "Measured Head From the Nearest Gauge",
-
-                    "question":
-                        "Can the Seavey Island fix be repeated with the real water level at the nearest gauge in place of a prediction?",
-
-                    "tried":
-                        "Subtracted a scaled difference between the recorded level at the gauge nearest by water and the gauge's own, wherever the tide lags by 10 minutes or more.",
-
-                    "verdict": "open",
-
-                    "why":
-                        "Friction and the shape of the channel shape the tide upriver, and a measured level carries both, where a prediction cannot.",
-
-                    "figures":
+                    "figures"  :
                         ["Maine Maritime Museum, Bath has an RMSD of 23.4 cm over its 30 passes, cycles 1 to 59"],
-
-                    "studies": ["baranes2026"]
+                    "found"    :
+                        "It helped Bath a lot and hurt Cutler, so it stays promising at Bath alone.",
+                    "key"      : "measured-head",
+                    "link"     : null,
+                    "name"     : "Measured Head From the Nearest Gauge",
+                    "question" :
+                        "Can the Seavey Island fix be repeated with the real water level at the nearest gauge in place of a prediction?",
+                    "studies"  : ["baranes2026"],
+                    "tried"    :
+                        "Subtracted a scaled difference between the recorded level at the gauge nearest by water and the gauge's own, wherever the tide lags by 10 minutes or more.",
+                    "verdict"  : "open",
+                    "why"      :
+                        "Friction and the shape of the channel shape the tide upriver, and a measured level carries both, where a prediction cannot."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "Too few flyovers held enough good river readings to tell.",
-
-                    "key"  : "river-product",
-                    "link" : null,
-                    "name" : "SWOT's River Product at Bath",
-
-                    "question":
+                    "key"      : "river-product",
+                    "link"     : null,
+                    "name"     : "SWOT's River Product at Bath",
+                    "question" :
                         "Would the satellite's river product match the gauge at Bath more closely than its ocean product?",
-
-                    "tried":
+                    "studies"  : ["baranes2026"],
+                    "tried"    :
                         "Took the heights the river product gives at points along the Kennebec within 2 km of Bath.",
-
-                    "verdict": "none",
-
-                    "why":
-                        "A product made for rivers might resolve the river where the ocean product does not.",
-
-                    "figures" : [],
-                    "studies" : ["baranes2026"]
+                    "verdict"  : "none",
+                    "why"      :
+                        "A product made for rivers might resolve the river where the ocean product does not."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "Only Eastport hinted at it, and not by enough, so this version was closed.",
-
-                    "key"  : "own-tide",
-                    "link" : null,
-                    "name" : "The Gauge's Own Tide as a Predictor",
-
-                    "question":
+                    "key"      : "own-tide",
+                    "link"     : null,
+                    "name"     : "The Gauge's Own Tide as a Predictor",
+                    "question" :
                         "Is the satellite off by more at high tide than at low tide, or the other way around?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Fit each gauge's residual on its own water level at seven moments within 36 minutes of the pass, by ridge regression, with each quarter's fit made on the other quarters.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "If the error depends on the stage of the tide, the gauge's own record should predict it.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "If the error depends on the stage of the tide, the gauge's own record should predict it."
                 }
-            ]
+            ],
+            "name"        : "The River Gauges at Bath"
         },
-
-        "data": {
-            "name"        : "New Data",
+        "data"    : {
             "corrections" : [
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "No gauge in the catalog sat inside the swath, so the orbit gave no matchup to count.",
-
-                    "key"  : "calibration-orbit",
-                    "link" : null,
-                    "name" : "Daily Passes From the Calibration Orbit",
-
-                    "question":
+                    "key"      : "calibration-orbit",
+                    "link"     : null,
+                    "name"     : "Daily Passes From the Calibration Orbit",
+                    "question" :
                         "Could the one-day repeat SWOT flew while it was new give many more chances to check it against the gauges?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Checked whether the swath of that orbit, flown from March to July 2023, covered any gauge in the station catalog.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "Daily passes would give far more matchups than the 21-day science orbit.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "Daily passes would give far more matchups than the 21-day science orbit."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "It matched worse at most anchors, with Bath off by meters from pixels the product itself flags as suspect for phase unwrapping, though it ran steadier at Seavey Island.",
-
-                    "key"  : "pixel-cloud",
-                    "link" : null,
-                    "name" : "Pixel Cloud in Place of the Level 3 Map",
-
-                    "question":
+                    "key"      : "pixel-cloud",
+                    "link"     : null,
+                    "name"     : "Pixel Cloud in Place of the Level 3 Map",
+                    "question" :
                         "Would the satellite's unprocessed high-rate readings match the gauges better than its cleaned 2 km map?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Read the pixel cloud within 1.5 km of each gauge, less the tides that move the ground, and scored it against Level 3 on the passes both cover.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "Finer pixels might do better at the tidal-river gauges, where a 2 km grid cell averages land and water together.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "Finer pixels might do better at the tidal-river gauges, where a 2 km grid cell averages land and water together."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "The apparent gain came from averaging each pass toward many overflights, and the gauge's datum got worse.",
-
-                    "key"  : "icesat2",
-                    "link" : null,
-                    "name" : "ICESat-2 Heights as an Outside Check",
-
-                    "question":
+                    "key"      : "icesat2",
+                    "link"     : null,
+                    "name"     : "ICESat-2 Heights as an Outside Check",
+                    "question" :
                         "Could a laser altimeter give an outside check on the water height near each gauge?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Tied each gauge's datum to the inland-water heights ICESat-2 measures nearby, at radii of 2, 5, and 10 km.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "An outside measure of the water surface could tighten each gauge's offset without using SWOT's own heights.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "An outside measure of the water surface could tighten each gauge's offset without using SWOT's own heights."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "It held, and the change is filed for the fetch to carry. The stored data shrank, reading took about the same CPU time, and the answers matched.",
-
-                    "key"  : "drop-derived-fields",
-                    "link" : "https://github.com/nucapstone/tidemark/issues/526",
-                    "name" : "Dropping Derived Level 3 Fields",
-
-                    "question":
+                    "key"      : "drop-derived-fields",
+                    "link"     : "https://github.com/nucapstone/tidemark/issues/526",
+                    "name"     : "Dropping Derived Level 3 Fields",
+                    "question" :
                         "Can the stored Level 3 parts leave out the numbers the tables can work out again?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Dropped `correction`, `height`, and `gauge_distance` from the stored parts and recomputed them each time the parts are read.",
-
-                    "verdict" : "held",
-                    "why"     : "A smaller cache with the same answers.",
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "held",
+                    "why"      : "A smaller cache with the same answers."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "The millimeter integers held and cut the Level 3 store by 19.1 percent, not the 77 percent first measured against a different baseline, and dropping the five variables held and saved 9.9 percent of the Level 2 Expert subset. Neither is filed yet, and the summed height reaches 31.76 m, 1.0 m inside the integer's limit.",
-
-                    "key"  : "stored-size",
-                    "link" : null,
-                    "name" : "Rounding and Trimming the Stored Parts",
-
-                    "question":
+                    "key"      : "stored-size",
+                    "link"     : null,
+                    "name"     : "Rounding and Trimming the Stored Parts",
+                    "question" :
                         "How much of the stored Level 3 and Level 2 data can go without changing an answer?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Stored each Level 3 correction term as a whole number of millimeters in a 16-bit integer, and left the Level 2 Expert files without the five variables nothing reads.",
-
-                    "verdict": "none",
-
-                    "why":
-                        "A smaller store fetches and reads faster, and each cut was scored by the same no-harm rule as a correction.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "none",
+                    "why"      :
+                        "A smaller store fetches and reads faster, and each cut was scored by the same no-harm rule as a correction."
                 }
-            ]
+            ],
+            "name"        : "New Data"
         },
-
-        "every": {
-            "name"        : "Corrections Across Every Gauge",
+        "every"   : {
             "corrections" : [
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "It held and is merged, so the comparison now allows for the tide difference between the pixels and the gauge.",
-
-                    "key"  : "seavey-tide",
-                    "link" : "https://github.com/nucapstone/tidemark/issues/496",
-                    "name" : "The Tide at Fort Point for Seavey Island",
-
-                    "question":
+                    "key"      : "seavey-tide",
+                    "link"     : "https://github.com/nucapstone/tidemark/issues/496",
+                    "name"     : "The Tide at Fort Point for Seavey Island",
+                    "question" :
                         "Was the gauge at Seavey Island being compared with the wrong water?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Subtracted, at each pass, the difference between NOAA's predicted tides at Fort Point and at Seavey Island, with nothing fitted to SWOT.",
-
-                    "verdict": "held",
-
-                    "why":
-                        "Seavey Island's Level 3 pixels sit 4.4 to 5.0 km from the gauge, in open water past the mouth of the Piscataqua, where the tide differs from the tide at the gauge up the river.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "held",
+                    "why"      :
+                        "Seavey Island's Level 3 pixels sit 4.4 to 5.0 km from the gauge, in open water past the mouth of the Piscataqua, where the tide differs from the tide at the gauge up the river."
                 },
                 {
-                    "found":
+                    "figures"  :
+                        ["Portland has an RMSD of 8.6 cm over its 84 passes, cycles 1 to 60"],
+                    "found"    :
                         "Only Fort Point qualifies, and the secondary stations made Portland worse, since their interpolated high and low waters add noise about as large as the tide difference itself.",
-
                     "key"      : "same-fix",
                     "link"     : null,
                     "name"     : "The Seavey Island Fix at Every Gauge",
                     "question" : "Does the Seavey Island fix work at the other gauges?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Wrote one geometric rule that picks a NOAA station near each gauge's pixels and subtracts the predicted tide difference wherever it picks one, then allowed NOAA's secondary stations, whose tides are carried over from a primary station's.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "If Seavey Island's problem was geometry, other gauges with offshore pixels might share it.",
-
-                    "figures":
-                        ["Portland has an RMSD of 8.6 cm over its 84 passes, cycles 1 to 60"],
-
-                    "studies": []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "If Seavey Island's problem was geometry, other gauges with offshore pixels might share it."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "It came close at Seavey Island, but the same models got the river at Bath badly wrong, so it stays open at Seavey Island alone.",
-
-                    "key"  : "tide-models",
-                    "link" : "https://github.com/nucapstone/tidemark/issues/496",
-                    "name" : "Tide Models in Place of NOAA Predictions",
-
-                    "question":
+                    "key"      : "tide-models",
+                    "link"     : "https://github.com/nucapstone/tidemark/issues/496",
+                    "name"     : "Tide Models in Place of NOAA Predictions",
+                    "question" :
                         "Where no tide-prediction station stands nearby, can a model of the tides take its place?",
-
-                    "tried":
+                    "studies"  : ["szpilka2016"],
+                    "tried"    :
                         "Set a published tide model, EC2015 or FES2022, at the pixels, against either the model or a fit to the gauge's own record at the gauge, in seven variants.",
-
-                    "verdict": "open",
-
-                    "why":
-                        "NOAA's stations are too sparse for the Fort Point correction to reach other gauges, and a model covers every place.",
-
-                    "figures" : [],
-                    "studies" : ["szpilka2016"]
+                    "verdict"  : "open",
+                    "why"      :
+                        "NOAA's stations are too sparse for the Fort Point correction to reach other gauges, and a model covers every place."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "It held and is merged, so both levels now back out the permanent tide and the ground's part of the pole tide before they are compared.",
-
-                    "key"  : "permanent-tide",
-                    "link" : "https://github.com/nucapstone/tidemark/issues/170",
-                    "name" : "Permanent Tide and Pole Tide",
-
-                    "question":
+                    "key"      : "permanent-tide",
+                    "link"     : "https://github.com/nucapstone/tidemark/issues/170",
+                    "name"     : "Permanent Tide and Pole Tide",
+                    "question" :
                         "Do the satellite and the gauges measure height from the same zero?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Applied the IERS convention for the permanent tide and the ocean pole tide, so both sides mean the same thing before they are compared.",
-
-                    "verdict": "held",
-
-                    "why":
-                        "It compares like with like, since each side sets its zero its own way.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "held",
+                    "why"      :
+                        "It compares like with like, since each side sets its zero its own way."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "It looked like a gain at first, then failed the test at each gauge and a shuffle control and made Machias worse, so it was set aside.",
-
-                    "key"  : "track-constant",
-                    "link" : null,
-                    "name" : "A Constant for Each Track",
-
-                    "question":
+                    "key"      : "track-constant",
+                    "link"     : null,
+                    "name"     : "A Constant for Each Track",
+                    "question" :
                         "Is each of the satellite's repeated paths off by a fixed amount that could be subtracted?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Fit a constant for each track and took it off every pass on that track, then reran it on residuals cleaned of the gauges' known problems.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "If each track carries its own bias, one constant per track should remove it at every gauge at once.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "If each track carries its own bias, one constant per track should remove it at every gauge at once."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "One version may still hold, and it gets a single test once each anchor has 25 passes of new data.",
-
-                    "key"  : "neighbor-kriging",
-                    "link" : null,
-                    "name" : "A Gauge's Error Predicted From Its Neighbors",
-
-                    "question":
+                    "key"      : "neighbor-kriging",
+                    "link"     : null,
+                    "name"     : "A Gauge's Error Predicted From Its Neighbors",
+                    "question" :
                         "If the satellite is off by some amount at nearby gauges, does that say how far off it is at the next one?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Predicted each held-out gauge's error from the other gauges' errors by kriging, a distance-weighted interpolation, first over a rolling window of 8 cycles and then with the gauges split at their level steps.",
-
-                    "verdict": "open",
-
-                    "why":
-                        "Errors shared along the coast should be predictable from the neighbors.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "open",
+                    "why"      :
+                        "Errors shared along the coast should be predictable from the neighbors."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "It looked good at the start, and every follow-up test failed.",
-
-                    "key"  : "gauge-flyover",
-                    "link" : null,
-                    "name" : "Splitting Gauge and Flyover Effects",
-
-                    "question":
+                    "key"      : "gauge-flyover",
+                    "link"     : null,
+                    "name"     : "Splitting Gauge and Flyover Effects",
+                    "question" :
                         "Can each mismatch be split into the part the gauge causes and the part a flyover causes?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Fit a two-way model of gauge and flyover effects, then a pooled version, versions on gauges split at their level steps and with the seasons removed, a fit by restricted maximum likelihood, and a rerun on cleaned residuals.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "Some error belongs to the gauge and some to the flyover, so separating them should help with both.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "Some error belongs to the gauge and some to the flyover, so separating them should help with both."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "Nearly all of the gain showed only in the older cycles the change was found on, and none in the newer ones.",
-
-                    "key"  : "calibration-swap",
-                    "link" : null,
-                    "name" : "Swapping the Cross-Calibration",
-
-                    "question":
+                    "key"      : "calibration-swap",
+                    "link"     : null,
+                    "name"     : "Swapping the Cross-Calibration",
+                    "question" :
                         "Does part of the product's own calibration step add noise near the coast?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Swapped the product's low-frequency cross-calibration in for the full one, first at every pass and then at four anchors.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "The high-frequency part of the calibration might add noise close to shore.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "The high-frequency part of the calibration might add noise close to shore."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "It helped one gauge and hurt another by more than the tests allow.",
-
-                    "key"  : "plane-kriging",
-                    "link" : null,
-                    "name" : "A Plane or Kriged Point Through the Samples",
-
-                    "question":
+                    "key"      : "plane-kriging",
+                    "link"     : null,
+                    "name"     : "A Plane or Kriged Point Through the Samples",
+                    "question" :
                         "Would a smooth surface through a pass's scattered samples land closer to the gauge than their median?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Fit a robust plane through each pass's Level 3 samples near the gauge, then kriged the samples to the gauge's own point, applying it only at gauges outside the area the samples enclose.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "Where a gauge sits off the edge of its samples, a smooth surface should reach it better than a median.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "Where a gauge sits off the edge of its samples, a smooth surface should reach it better than a median."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "Throwing them out changed almost nothing, but the passes it picked out led to the step at Jonesport.",
-
-                    "key"  : "data-snooping",
-                    "link" : null,
-                    "name" : "Throwing Out Bad Passes by Data Snooping",
-
-                    "question":
+                    "key"      : "data-snooping",
+                    "link"     : null,
+                    "name"     : "Throwing Out Bad Passes by Data Snooping",
+                    "question" :
                         "Are a few bad flyovers throwing off every gauge's numbers?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Fit one datum per gauge with a term shared by each flyover by generalized least squares, and threw out the worst passes one at a time with a standardized residual test from geodesy.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "A handful of bad passes could inflate the datum error everywhere.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "A handful of bad passes could inflate the datum error everywhere."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "Almost no samples fell on uncovered flats, and leaving them out dropped no pass, so the mask changes nothing.",
-
-                    "key"  : "dry-pixels",
-                    "link" : null,
-                    "name" : "Masking Pixels Over Dry Flats",
-
-                    "question":
+                    "key"      : "dry-pixels",
+                    "link"     : null,
+                    "name"     : "Masking Pixels Over Dry Flats",
+                    "question" :
                         "Near the shore, does the satellite sometimes measure land that the tide has uncovered?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Counted the samples near each gauge that lie over flats the tide has uncovered at the pass, by comparing the ground's elevation in NOAA's Coastal Relief Model with the gauge's level, and what dropping them would change.",
-
-                    "verdict": "none",
-
-                    "why":
-                        "Flats left dry at low water are the first suspect for bad heights near a gauge.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "none",
+                    "why"      :
+                        "Flats left dry at low water are the first suspect for bad heights near a gauge."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "The search narrowed the cause without naming it, so no correction follows yet. The step between eras is real at the new gauges too, from 1.2 to 5.3 cm at seven of them, but removing it as a constant made Eastport and two new gauges worse. No reference term and no crossover calibration moves by more than 0.3 cm between eras, so the step sits in the satellite's own height or in the editing of its Level 3 map.",
-
-                    "key"  : "sea-state",
-                    "link" : null,
-                    "name" : "Sea State and the Two Processing Eras",
-
-                    "question":
+                    "key"      : "sea-state",
+                    "link"     : null,
+                    "name"     : "Sea State and the Two Processing Eras",
+                    "question" :
                         "Why do passes processed as they arrive give different residuals from the reprocessed ones, most of all in big waves?",
-
-                    "tried":
+                    "studies"  : ["dibarboure2022"],
+                    "tried"    :
                         "Split the residuals in 24 descriptive studies by swell and wind sea, by era, by the calibration's cut-off, by wave height, by the periods the orbit folds the tide into, by track cell and crossover, and by lag, and scanned for a break at an unknown date. Later it removed one constant for each era at 13 gauges it had not been fitted on, and split the step between eras into each correction term that differs between the two versions of the product.",
-
-                    "verdict": "none",
-                    "why": "The cause has to be known before anything is corrected.",
-                    "figures" : [],
-                    "studies" : ["dibarboure2022"]
+                    "verdict"  : "none",
+                    "why": "The cause has to be known before anything is corrected."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "None cleared its bar. Each gain fell short of its bar of 0.38 cm, and the sea state read from a buoy made Bar Harbor's datum worse. Retrying them on more data was closed for want of passes, since the pressure load alone would need about 711,000.",
-
-                    "key"  : "weather-loads",
-                    "link" : null,
-                    "name" : "Weather, Loading, and Water Pushed Toward the Gauge",
-
-                    "question":
+                    "key"      : "weather-loads",
+                    "link"     : null,
+                    "name"     : "Weather, Loading, and Water Pushed Toward the Gauge",
+                    "question" :
                         "Do air pressure, wind, river flow, and the load of the tide on the crust explain what is left between the satellite and the gauge?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Added each term on its own, scored on cycles held back from any fit: the load of air pressure on the crust, the inverse barometer, wind setup, the velocity head of the current, friction along the river, a drag shared across gauges, the freshwater plume, the sea state read from a buoy, and the load of the ocean tide under each gauge's sensor.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "Weather and river flow move the water between the satellite's pixels and the gauge in ways the tide tables leave out.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "Weather and river flow move the water between the satellite's pixels and the gauge in ways the tide tables leave out."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "Each failed its own bar or harmed a gauge. The ionosphere term reached 2.11 cm at most and stopped there as too small to test, and the Level 2 and Level 3 blend gained 0.25 cm against the 0.38 it needed while worsening Bar Harbor's datum.",
-
-                    "key"  : "satellite-terms",
-                    "link" : null,
-                    "name" : "Terms Inside the Satellite's Own Processing",
-
-                    "question":
+                    "key"      : "satellite-terms",
+                    "link"     : null,
+                    "name"     : "Terms Inside the Satellite's Own Processing",
+                    "question" :
                         "Does an error left inside the satellite's own processing show up in the comparison with the gauges?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Swapped the plain median of the samples for a kernel-weighted one, admitted samples the product flags as bad near the coast, read the swath's band error, the Ka-band ionosphere, eclipse entry and exit, shallow-water pixels, and the burns that keep the orbit, blended the Level 2 and Level 3 products, and checked the solid earth tide.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "Any error the product still carries would show up at every gauge at once.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "Any error the product still carries would show up at every gauge at once."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "No term cleared its bar, and reading the flags again changed the anchors' RMS by only 0.028 cm.",
-
-                    "key"  : "gauge-sensors",
-                    "link" : null,
-                    "name" : "Errors in the Gauge's Own Sensor",
-
-                    "question":
+                    "key"      : "gauge-sensors",
+                    "link"     : null,
+                    "name"     : "Errors in the Gauge's Own Sensor",
+                    "question" :
                         "Is part of the mismatch an error in the gauge's sensor, not in the satellite?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Tested sun heating of the ultrasonic housing, a periodic ranging error in the radar's air gap, drawdown inside the acoustic well, condensation on the transducer, pooling of the gauge's own readings, and a second reading of the flags NOAA sets on its anchors.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "A sensor error would shift the gauge, and it would look like an error of the satellite's.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "A sensor error would shift the gauge, and it would look like an error of the satellite's."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "None cleared its bar. The transfer from the pixels made the anchors 3.6 cm worse, and the other four changed them by 0.2 cm or less in either direction.",
-
-                    "key"  : "tide-heads",
-                    "link" : null,
-                    "name" : "Tide Heads From Other Models and Fields",
-
-                    "question":
+                    "key"      : "tide-heads",
+                    "link"     : null,
+                    "name"     : "Tide Heads From Other Models and Fields",
+                    "question" :
                         "Would another model or field of the tide give a better head between the satellite's pixels and the gauge than the NOAA tables?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Transferred the tide from the pixels within 10 km, kriged with the tide model as drift, read VDatum's tidal datum fields and a regional hydrodynamic model's phase, and screened pixels over shoals.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "The Seavey Island fix showed that the head between the pixels and the gauge can be most of the error.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "The Seavey Island fix showed that the head between the pixels and the gauge can be most of the error."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "None passed. The stack of three estimates gained 0.49 cm against the 0.50 it needed and made one gauge's datum worse, and weighting the references by inverse variance lost 0.07 cm, since it moved the offset away from the median the score reads. The blend of six centers did no better than random weights in either direction, the reported error did not follow how far a pass lands from the gauge, and the leveled network gained 0.07 cm against the 0.09 it needed while still making two anchors' datums and Kennebunkport worse.",
-
-                    "key"  : "datum-estimates",
-                    "link" : null,
-                    "name" : "Better Datums From Other Gauges",
-
-                    "question":
+                    "key"      : "datum-estimates",
+                    "link"     : null,
+                    "name"     : "Better Datums From Other Gauges",
+                    "question" :
                         "Can a gauge's datum offset be estimated better than by the plain median of its passes?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Shared offsets between gauges, took the mode, trimmed, winsorized, and weighted robustly, kriged the offsets over space, stacked three estimates, blended six estimates of each gauge's center with weights learned at the anchors, weighted the reference anchors by their inverse variance, weighted passes by the error the product reports for each, and by season, level, rate, slack water, and the balance of tracks, directions, and seasons, and leveled the gauges against one another from their differences on shared flyovers, leaving out gauges with large offsets and pairs with sudden jumps, each fitted forward on earlier cycles.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "A gauge's whole offset enters every one of its passes, so a better datum helps all of them.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "A gauge's whole offset enters every one of its passes, so a better datum helps all of them."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "None passed. The best weights favored Level 3 about two to one over Level 2 and gained 0.25 cm at the anchors against the 0.37 it needed, while making two gauges' datums worse, close to what a fixed half-and-half blend gave. The Hodges-Lehmann estimate cut Portland's error by 0.07 cm and harmed no gauge, but it lost 0.01 cm across the anchors and was not one of the decided tests.",
-
-                    "key"  : "covariance-fusion",
-                    "link" : null,
-                    "name" : "Combining the Readings at Each Gauge by Their Errors",
-
-                    "question":
+                    "key"      : "covariance-fusion",
+                    "link"     : null,
+                    "name"     : "Combining the Readings at Each Gauge by Their Errors",
+                    "question" :
                         "Can the satellite's readings near a gauge be combined better than by the plain median of one product's samples?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Combined the Level 3 and Level 2 heights within 5 km, and the near and far halves of each one's disk, with weights from their estimated error covariance, shrunk toward a scaled identity. Also took, for each pass, whichever source had the smaller spread, and weighted the sources by error variances read from how they disagree with one another. Beside these ran two robust centers of the samples, the Hodges-Lehmann estimate and the geometric median of paired Level 3 and Level 2 samples.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "A median of one product leaves out the other readings at the same place and treats every sample's error as alike, while weights fitted to the errors use all of them.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "A median of one product leaves out the other readings at the same place and treats every sample's error as alike, while weights fitted to the errors use all of them."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "Over the whole record it gained about 0.2 cm at the anchors with no gauge made worse, but on the later cycles alone the gain was 0.01 cm once every reading at a corrected gauge was scored against the same reference, and two gauges' levels got worse. Adding a small, already-published correction to the Cutler gauge's level first left the later gain at 0.04 cm. The earlier gain came from pulling later passes back to the whole record's level rather than from a drift.",
-
-                    "key"  : "residual-trend",
-                    "link" : null,
-                    "name" : "A Slow Drift in Each Gauge's Error",
-
-                    "question":
+                    "key"      : "residual-trend",
+                    "link"     : null,
+                    "name"     : "A Slow Drift in Each Gauge's Error",
+                    "question" :
                         "Does a gauge's error against the satellite creep in one direction over time, as a sensor ages or its mount settles?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Fitted a robust slope to each gauge's error over time on earlier cycles only, removed it only where the slope was clearly not zero, and pulled each slope toward the other gauges' typical slope.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "A drifting gauge would carry a growing error that a fixed offset misses.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "A drifting gauge would carry a growing error that a fixed offset misses."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "Every screen failed or moved no pass. The closest, a gap-age rule, cut the lab gauges' datum RMS from 4.80 to 2.16 cm and then made Chebeague Island's datum worse.",
-
-                    "key"  : "quick-screens",
-                    "link" : null,
-                    "name" : "Quick Screens on the Pass Itself",
-
-                    "question":
+                    "key"      : "quick-screens",
+                    "link"     : null,
+                    "name"     : "Quick Screens on the Pass Itself",
+                    "question" :
                         "Does some cheap property of a pass say when it is wrong?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Ran dozens of screens, each on a pass's own tide interpolation, gaps, drift, slope across the track, quality flags, setup, tide curvature, lag, or footprint, with a copy that shuffles the passes beside each.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "A screen costs nothing to apply, and a flag a pass earns would let the bad ones be left out.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "A screen costs nothing to apply, and a flag a pass earns would let the bad ones be left out."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "None helped. The trims and robust centers moved passes by half a centimeter or less and left every gauge within its own noise, the distance-weighted mean and the coast-normal line made several gauges worse, and the direction-balanced median made one gauge's datum worse. Each did no better than its own scores shuffled across cycles, so the plain median stays.",
-
-                    "key"  : "pass-location",
-                    "link" : null,
-                    "name" : "Other Ways to Form a Pass's Height",
-
-                    "question":
+                    "key"      : "pass-location",
+                    "link"     : null,
+                    "name"     : "Other Ways to Form a Pass's Height",
+                    "question" :
                         "Would another way of combining a pass's samples near the gauge land closer to the gauge than their median?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Formed each pass's height from the same Level 3 samples within 5 km by eight other rules, each the same at every gauge and with nothing fitted: a mean weighted toward the samples nearest the gauge, means trimmed by 10 and 25 percent, Huber's and Tukey's robust centers, Tukey's trimean, the samples on the line running straight out from the coast at the gauge, and a median balanced across eight directions around the gauge.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "The median is one choice among many. Where the samples carry a skewed tail from mixed shore returns, a spread from waves, or a slope across the disk, another center might sit closer to the water at the gauge.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "The median is one choice among many. Where the samples carry a skewed tail from mixed shore returns, a spread from waves, or a slope across the disk, another center might sit closer to the water at the gauge."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "No curve helped without harm. The tide-rate curve cut Bath's spread by 0.3 cm but moved its datum further off and made a small change at another gauge's datum. The curves on the 30-day level and on the time since an outage moved Bath's datum about as much as the same curves on shuffled inputs did, and made other gauges worse.",
-
-                    "key"  : "curved-covariates",
-                    "link" : null,
-                    "name" : "Curves in Place of Straight Lines",
-
-                    "question":
+                    "key"      : "curved-covariates",
+                    "link"     : null,
+                    "name"     : "Curves in Place of Straight Lines",
+                    "question" :
                         "Do the per-pass measures that showed some pull as straight lines carry more if their effect may bend?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Took the seven measures whose straight-line fits had pulled hardest on the residual: the tide's rate of rise at the gauge, the footprint's mean distance and its sample count, the gauge's 30-day mean level, the roughness of its readings, the wind-driven part of the atmospheric correction, and the time since the gauge's last outage. Each was refitted as a smooth or a steadily rising curve, shared by every gauge, on the earlier cycles alone, with every gauge's own offset kept apart, and removed from the next cycle.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "An error that only appears past a threshold, or levels off, would be missed or averaged away by a straight line.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "An error that only appears past a threshold, or levels off, would be missed or averaged away by a straight line."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "None helped. Fitting a gauge's own hour, weekday, or moon term pulled Bath's offset closer but scattered its single passes more, the hour terms made the reference gauges worse, and the weekend term at the low-cost gauges came closest without reaching the bar.",
-
-                    "key"  : "pass-calendar",
-                    "link" : null,
-                    "name" : "The Clock and Calendar of Each Pass",
-
-                    "question":
+                    "key"      : "pass-calendar",
+                    "link"     : null,
+                    "name"     : "The Clock and Calendar of Each Pass",
+                    "question" :
                         "Does part of a gauge's mismatch follow the time of day, the day of the week, or the moon rather than the sea?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Fitted each gauge's earlier passes against the local hour, the sun's height over the gauge, weekends and summer weekend daytime at the low-cost dock gauges, the pass's place in the 21-day repeat, and the moon's distance and declination, then removed the fitted part from later passes.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "A sea breeze or the sun heating a gauge's housing follows the hour, boat wakes at dock-mounted gauges peak on summer weekends, and the tide model's error could grow when the moon is near or far from the equator.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "A sea breeze or the sun heating a gauge's housing follows the hour, boat wakes at dock-mounted gauges peak on summer weekends, and the tide model's error could grow when the moon is near or far from the equator."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "With all 18 facts every learner cut the error at the five anchor gauges by 0.2 to 0.4 cm on a 5.26 cm RMS, and the linear learners moved Eastport's datum to get there. Without the four whole-record facts the random forest's gain fell from 0.41 to 0.24 cm and it moved the Bar Harbor datum, so it failed. Extra-trees kept a gain of 0.29 cm with every gauge held no worse, and its shuffled copy gained nothing, so it stays open for a full test.",
-
-                    "key"  : "pass-conditions-learners",
-                    "link" : null,
-                    "name" : "Learning the Error From Each Pass's Conditions",
-
-                    "question":
+                    "key"      : "pass-conditions-learners",
+                    "link"     : null,
+                    "name"     : "Learning the Error From Each Pass's Conditions",
+                    "question" :
                         "Do the conditions on each pass, read before the gauge is, predict how far that pass will miss?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Fitted seven learners on the earlier cycles of every gauge together: lasso, ridge, elastic net, a random forest, extra-trees, nearest neighbors, and partial least squares, with a copy shuffling each gauge's conditions in time beside each one. The first version read 18 facts at the pass, but the predicted tide, its two phase terms, and the land's motion each came from a fit over the gauge's or the GNSS station's whole record, later cycles included. Those were taken out, and the random forest and extra-trees were scored again on the 14 facts left: the sample count and spread, the distance across the swath and from the gauge, the carried uncertainty, the gap between gauge readings, whether the pass runs northbound, the frame change, wave height, air pressure, the atmosphere's effect on the water, and the season.",
-
-                    "verdict": "open",
-
-                    "why":
-                        "Every accepted correction so far removes one fixed offset per gauge, and part of the miss that changes from pass to pass may follow the conditions on that pass.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "open",
+                    "why"      :
+                        "Every accepted correction so far removes one fixed offset per gauge, and part of the miss that changes from pass to pass may follow the conditions on that pass."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "No curve helped. None moved the anchors or a test gauge by twice its uncertainty, and the curves on shuffled levels moved the Machias and Bath gauges about as much as the real ones did. The curve in the level relative to the tidal range made every test gauge worse and moved the anchors' datums off.",
-
-                    "key"  : "tide-level-curves",
-                    "link" : null,
-                    "name" : "Curves in the Tide Level",
-
-                    "question":
+                    "key"      : "tide-level-curves",
+                    "link"     : null,
+                    "name"     : "Curves in the Tide Level",
+                    "question" :
                         "Does the error at a pass depend on how high the tide stands, in a way a straight line cannot follow?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Fitted the residual against the tide level at the pass as a smooth curve, as a steadily rising or falling curve, as a curve for each gauge pulled toward the shared one, as a curve in the level relative to each gauge's tidal range, and as separate curves for the high-water and low-water halves. Each was fitted on the earlier cycles alone, with every gauge's own offset kept apart, and removed from the next cycle.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "A gauge whose scale drifts near the top of its range, a sensor or harbor bottom that cuts off low water, or flats that the rising tide covers under the satellite's footprint would each make an error that bends with the level, which the earlier straight-line fits would average away.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "A gauge whose scale drifts near the top of its range, a sensor or harbor bottom that cuts off low water, or flats that the rising tide covers under the satellite's footprint would each make an error that bends with the level, which the earlier straight-line fits would average away."
                 }
-            ]
+            ],
+            "name"        : "Corrections Across Every Gauge"
         },
-
-        "judging": {
-            "name"        : "Judging a Result",
+        "judging" : {
             "corrections" : [
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "These tests are what every verdict on this page was judged by, and they correct nothing themselves.",
-
-                    "key"  : "held-back-data",
-                    "link" : null,
-                    "name" : "The Tests and the Held-Back Data",
-
-                    "question":
+                    "key"      : "held-back-data",
+                    "link"     : null,
+                    "name"     : "The Tests and the Held-Back Data",
+                    "question" :
                         "With this many ideas tried on this little data, how does a result avoid fooling the people who found it?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Set a test at each gauge for corrections with nothing fitted, added a control that swaps in a source with no link to the gauge, allowed a pass on the datum alone that must then be confirmed on new cycles, and held cycle 60 onward back for one confirmation of each, its plan written before the data exists.",
-
-                    "verdict": "none",
-
-                    "why":
-                        "Hundreds of variants against one small dataset is how noise passes for a result.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "none",
+                    "why"      :
+                        "Hundreds of variants against one small dataset is how noise passes for a result."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "The standard error shrank, though not enough to show a gain of a centimeter or less.",
-
-                    "key"  : "datum-free",
-                    "link" : null,
-                    "name" : "Datum-Free Spread",
-
-                    "question":
+                    "key"      : "datum-free",
+                    "link"     : null,
+                    "name"     : "Datum-Free Spread",
+                    "question" :
                         "Can a score be set so that small real gains are easier to see?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Recomputed the score with each gauge's mean residual subtracted, over the five anchors and five more gauges, with no residual changed.",
-
-                    "verdict": "none",
-
-                    "why":
-                        "More gauges should shrink the standard error enough for real gains under a centimeter to show.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "none",
+                    "why"      :
+                        "More gauges should shrink the standard error enough for real gains under a centimeter to show."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "The network fit counts Camp Ellis among its six anchors, and held out with the sensors at its place, its elevation falls 0.6 cm below the zero point, inside its interval.",
-
                     "key"      : "sixth-anchor",
                     "link"     : "https://github.com/nucapstone/tidemark/issues/179",
                     "name"     : "Camp Ellis as a Sixth Anchor",
                     "question" : "Can Camp Ellis count as a sixth anchor?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Held Camp Ellis out of the network fit with the sensors at its place and read its elevation from its own passes against its zero point.",
-
-                    "verdict": "held",
-
-                    "why":
-                        "Its datum comes from an elevation model rather than a survey, so only its own passes can show it holds as an anchor.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "held",
+                    "why"      :
+                        "Its datum comes from an elevation model rather than a survey, so only its own passes can show it holds as an anchor."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "None passed. Most cleared the gain bar and then made a gauge's datum worse: Cape Neddick for the partner pairs and the common stack, Sewells Point for the southern set, whose gain it otherwise held at every drop-one test, and Eastport and two new gauges for the era constant. The partner pairs outside Maine gained nothing.",
-
-                    "key"  : "new-gauges",
-                    "link" : null,
-                    "name" : "New Gauges as an Outside Test",
-
-                    "question":
+                    "key"      : "new-gauges",
+                    "link"     : null,
+                    "name"     : "New Gauges as an Outside Test",
+                    "question" :
                         "Does a correction that helps the anchors also help gauges it was never fitted on?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Applied the frozen same-overpass corrections, the era constant, and the common stack at the low-cost gauges in Maine, at 13 NOAA gauges outside it, and at 19 south of Long Island, against a stricter bar than the anchors' own.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "A gain across five anchors with four degrees of freedom could be luck, and new gauges are the only data nothing was fitted on.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "A gain across five anchors with four degrees of freedom could be luck, and new gauges are the only data nothing was fitted on."
                 }
-            ]
+            ],
+            "name"        : "Judging a Result"
         },
-
-        "moved": {
-            "name"        : "Gauges That Moved",
+        "moved"   : {
             "corrections" : [
                 {
-                    "found":
+                    "figures" : [],
+                    "found"   :
                         "The gauge itself shifted while the gauges around it did not move, and the change is recorded as a change to the instrument.",
-
-                    "key"  : "jonesport-step",
-                    "link" : "https://github.com/nucapstone/tidemark/issues/513",
-                    "name" : "Jonesport's Level Step",
+                    "key"     : "jonesport-step",
+                    "link"    : "https://github.com/nucapstone/tidemark/issues/513",
+                    "name"    : "Jonesport's Level Step",
                     "question": "Did the sea at Jonesport really drop in October 2025?",
-
-                    "tried":
+                    "studies" : [],
+                    "tried"   :
                         "Measured the drop on 2025-10-20 against Cutler and Bar Harbor and recorded it as a sensor change of unknown cause.",
-
-                    "verdict": "held",
-
-                    "why":
-                        "Without the record, a sensor move counted as satellite error.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict" : "held",
+                    "why"     :
+                        "Without the record, a sensor move counted as satellite error."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "It improved the agreement by a wide margin and made no other gauge worse, and the change is filed for the comparison to carry.",
-
-                    "key"  : "level-jonesport",
-                    "link" : "https://github.com/nucapstone/tidemark/issues/529",
-                    "name" : "Leveling Jonesport Across Its Step",
-
-                    "question":
+                    "key"      : "level-jonesport",
+                    "link"     : "https://github.com/nucapstone/tidemark/issues/529",
+                    "name"     : "Leveling Jonesport Across Its Step",
+                    "question" :
                         "Does moving Jonesport's older readings onto the level the gauge holds now bring it closer to the satellite?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Moved the readings from before the step by an offset measured against Cutler from the gauges alone, with nothing fitted to SWOT.",
-
-                    "verdict": "held",
-
-                    "why":
-                        "It turns the finding about the passes data snooping rejected into a fix to the comparison's accuracy.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "held",
+                    "why"      :
+                        "It turns the finding about the passes data snooping rejected into a fix to the comparison's accuracy."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "A few gauges do have steps, and leveling them automatically made the comparison worse, so the real steps still wait for any later check.",
-
-                    "key"  : "step-scan",
-                    "link" : null,
-                    "name" : "Scanning Every Gauge for Steps",
-
-                    "question":
+                    "key"      : "step-scan",
+                    "link"     : null,
+                    "name"     : "Scanning Every Gauge for Steps",
+                    "question" :
                         "Do other gauges have unrecorded steps like Jonesport's?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Scanned each gauge's record against its nearest anchor for steps by exact optimal partitioning, and leveled each step the scan accepted.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "If leveling worked at Jonesport, other gauges might hide steps of their own.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "If leveling worked at Jonesport, other gauges might hide steps of their own."
                 },
                 {
-                    "found":
-                        "The dip could not be confirmed, and the satellite flew over only a few times in that stretch.",
-
-                    "key"  : "cutler-dip",
-                    "link" : null,
-                    "name" : "Cutler's Summer Dip",
-
-                    "question":
-                        "Did the gauge at Cutler, one of the five anchors, shift in the summer of 2026?",
-
-                    "tried":
-                        "Reran the step scan's own code on pairs of anchors to look for a dip at Cutler from July 3 to August 1, 2026.",
-
-                    "verdict": "none",
-
-                    "why":
-                        "An anchor that moves shifts the datum of every gauge measured against it, with nothing in the record to show it.",
-
-                    "figures":
+                    "figures"  :
                         ["Cutler Farris Wharf has a median offset of 3.4 cm over its 71 passes, cycles 1 to 60"],
-
-                    "studies": []
+                    "found"    :
+                        "The dip could not be confirmed, and the satellite flew over only a few times in that stretch.",
+                    "key"      : "cutler-dip",
+                    "link"     : null,
+                    "name"     : "Cutler's Summer Dip",
+                    "question" :
+                        "Did the gauge at Cutler, one of the five anchors, shift in the summer of 2026?",
+                    "studies"  : [],
+                    "tried"    :
+                        "Reran the step scan's own code on pairs of anchors to look for a dip at Cutler from July 3 to August 1, 2026.",
+                    "verdict"  : "none",
+                    "why"      :
+                        "An anchor that moves shifts the datum of every gauge measured against it, with nothing in the record to show it."
                 },
                 {
-                    "found":
-                        "No cycle brought enough data to prove any of the three, so all three are proposed for retirement.",
-
-                    "key"  : "small-fixes",
-                    "link" : null,
-                    "name" : "Small Fixes at Eastport and Machias",
-
-                    "question":
-                        "Were three small fixes for single gauges worth keeping?",
-
-                    "tried":
-                        "Kept a fix for the skew of Eastport's residuals and two fixes to Machias's datum, each of which passed on earlier cycles by a thin margin.",
-
-                    "verdict" : "none",
-                    "why"     : "Each was a plausible fix for one gauge.",
-
-                    "figures":
+                    "figures"  :
                         ["Eastport has a median offset of 4.3 cm over its 57 passes, cycles 1 to 59"],
-
-                    "studies": []
+                    "found"    :
+                        "No cycle brought enough data to prove any of the three, so all three are proposed for retirement.",
+                    "key"      : "small-fixes",
+                    "link"     : null,
+                    "name"     : "Small Fixes at Eastport and Machias",
+                    "question" :
+                        "Were three small fixes for single gauges worth keeping?",
+                    "studies"  : [],
+                    "tried"    :
+                        "Kept a fix for the skew of Eastport's residuals and two fixes to Machias's datum, each of which passed on earlier cycles by a thin margin.",
+                    "verdict"  : "none",
+                    "why"      : "Each was a plausible fix for one gauge."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "It found drift, but a robust fit and a least-squares fit disagreed at Cape Neddick and at Bath's second segment, two gauges span under a year with no seasonal terms, and Bath is a river gauge, so the rates name a later correction and change no score.",
-
-                    "key"  : "gauge-drift",
-                    "link" : null,
-                    "name" : "Drift Against the Nearest Anchor",
-
-                    "question":
+                    "key"      : "gauge-drift",
+                    "link"     : null,
+                    "name"     : "Drift Against the Nearest Anchor",
+                    "question" :
                         "Do some gauges drift against the nearest anchor, apart from the steps already found?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Fitted a slope to each gauge's daily de-tided level less the nearest anchor's, with one constant for each segment of its record.",
-
-                    "verdict" : "none",
-                    "why"     : "A drift would bias every pass the gauge is scored on.",
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "none",
+                    "why"      : "A drift would bias every pass the gauge is scored on."
                 }
-            ]
+            ],
+            "name"        : "Gauges That Moved"
         },
-
-        "outside": {
-            "name"        : "Outside Signals",
+        "outside" : {
             "corrections" : [
                 {
-                    "found" : "Checking against it made every gauge look worse.",
-                    "key"   : "sea-level-map",
-                    "link"  : null,
-                    "name"  : "A Sea-Level Map From Other Satellites",
-
-                    "question":
+                    "figures"  : [],
+                    "found"    : "Checking against it made every gauge look worse.",
+                    "key"      : "sea-level-map",
+                    "link"     : null,
+                    "name"     : "A Sea-Level Map From Other Satellites",
+                    "question" :
                         "Could a gridded sea-level map built from other satellites show where this satellite goes wrong?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Took the median of Level 3 height less the Copernicus climate service's gridded map in a band 10 to 50 km offshore on each flyover and removed it at every gauge.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "An independent altimetry product should show the error SWOT makes across a whole flyover.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "An independent altimetry product should show the error SWOT makes across a whole flyover."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "A first look found no connection worth following, so it stopped there.",
-
-                    "key"  : "nadir-altimeter",
-                    "link" : null,
-                    "name" : "The Second Altimeter as a Check",
-
-                    "question":
+                    "key"      : "nadir-altimeter",
+                    "link"     : null,
+                    "name"     : "The Second Altimeter as a Check",
+                    "question" :
                         "Does the satellite's second, nadir altimeter show the same step between the two processing eras?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "On each track, compared the step the main instrument shows between the eras with the sea level the nadir altimeter measured at the same instant.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "If the second altimeter shows the step, it is in the ocean, and if it does not, it is in the processing.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "If the second altimeter shows the step, it is in the ocean, and if it does not, it is in the processing."
                 },
                 {
-                    "found" : "None of the six changed the numbers.",
-                    "key"   : "physical-analogs",
-                    "link"  : null,
-                    "name"  : "Six Physical Models of the Residual",
-
-                    "question":
+                    "figures"  : [],
+                    "found"    : "None of the six changed the numbers.",
+                    "key"      : "physical-analogs",
+                    "link"     : null,
+                    "name"     : "Six Physical Models of the Residual",
+                    "question" :
                         "Can the physics of the gauges and of the radar explain what remains of the mismatch?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Built six variants, none fitted to SWOT, covering temperature in an acoustic gauge's sounding tube, the tide's distortion in shallow water and its quarter-wave resonance, land folded into the radar's view, the bias wave height adds to the radar's range, and a statistical model of the residual's shape.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "If the residual has a physical cause, a model of that cause should predict it.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "If the residual has a physical cause, a model of that cause should predict it."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "The correction ran opposite to the residuals and made them slightly worse.",
-
-                    "key"  : "gnss-motion",
-                    "link" : null,
-                    "name" : "Daily Land Motion From GNSS",
-
-                    "question":
+                    "key"      : "gnss-motion",
+                    "link"     : null,
+                    "name"     : "Daily Land Motion From GNSS",
+                    "question" :
                         "Is the ground rising and sinking enough to explain the gap between gauge and satellite?",
-
-                    "tried":
+                    "studies"  : ["blewitt2018", "blewitt2016"],
+                    "tried"    :
                         "At the six gauges with a GNSS station, subtracted a 31-day running median of the station's daily vertical position, less its long-term trend.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "The ground moves with the seasons by millimeters to centimeters, which could explain part of the gap.",
-
-                    "figures" : [],
-                    "studies" : ["blewitt2018", "blewitt2016"]
+                    "verdict"  : "failed",
+                    "why"      :
+                        "The ground moves with the seasons by millimeters to centimeters, which could explain part of the gap."
                 },
                 {
-                    "found":
-                        "The full run helped Bar Harbor a lot, and it waits for new cycles from 60 on for its one confirming test. Run forward in time, it passed at both gauges, with a gain of 0.64 cm at Bar Harbor and 0.69 cm at Portland.",
-
-                    "key"  : "partner-gauges",
-                    "link" : null,
-                    "name" : "Partner Gauges on the Same Overpass",
-
-                    "question":
-                        "If nearby gauges disagree with the satellite in the same way on one flyover, can that be subtracted at Portland and Bar Harbor?",
-
-                    "tried":
-                        "Took half the mean recent departure of five surveyed partner gauges on the same flyover and subtracted it at Portland and Bar Harbor.",
-
-                    "verdict": "open",
-
-                    "why":
-                        "If neighbors show the same error on a flyover, it is not the gauge's, and it can be taken out.",
-
-                    "figures": [
+                    "figures"  : [
                         "Bar Harbor has an RMSD of 6.3 cm over its 87 passes, cycles 1 to 60",
                         "Portland has an RMSD of 8.6 cm over its 84 passes, cycles 1 to 60"
                     ],
-
-                    "studies": []
+                    "found"    :
+                        "The full run helped Bar Harbor a lot, and it waits for new cycles from 60 on for its one confirming test. Run forward in time, it passed at both gauges, with a gain of 0.64 cm at Bar Harbor and 0.69 cm at Portland.",
+                    "key"      : "partner-gauges",
+                    "link"     : null,
+                    "name"     : "Partner Gauges on the Same Overpass",
+                    "question" :
+                        "If nearby gauges disagree with the satellite in the same way on one flyover, can that be subtracted at Portland and Bar Harbor?",
+                    "studies"  : [],
+                    "tried"    :
+                        "Took half the mean recent departure of five surveyed partner gauges on the same flyover and subtracted it at Portland and Bar Harbor.",
+                    "verdict"  : "open",
+                    "why"      :
+                        "If neighbors show the same error on a flyover, it is not the gauge's, and it can be taken out."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "The canceller gained 0.86 cm and the synthetic control 0.44, and no shuffle of the flyovers reached the canceller's gain in 9,999 tries. At gauges they were not fitted on, the beam gained 0.42 cm and cleared the transfer bar but not the strict one, while the synthetic control fell short (0.92 cm against 1.09). The cycles that would confirm them are not yet published. Stacking five of these corrections with weights learned on earlier cycles cut the anchors' error from 5.32 to 4.78 cm and harmed no gauge, but a plain average of the same five cut it to 4.56 cm, so the learned weights add nothing, and since the five were chosen on these same cycles the gain stays a lead.",
-
-                    "key"  : "same-overpass-forward",
-                    "link" : null,
-                    "name" : "Beams and Synthetic Controls From Neighboring Gauges",
-
-                    "question":
+                    "key"      : "same-overpass-forward",
+                    "link"     : null,
+                    "name"     : "Beams and Synthetic Controls From Neighboring Gauges",
+                    "question" :
                         "Can a weighted blend of neighbors' errors on the same flyover predict the error at a gauge better than a plain average?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Fitted an adaptive canceller, a minimum-variance beam, and a synthetic control from donor gauges on earlier cycles only, scored each on the next cycle, and shuffled the flyovers the donors were read at as a control.",
-
-                    "verdict": "open",
-
-                    "why":
-                        "The same flyover carries a shared error, and a blend can weight each neighbor by how much of it that neighbor shows.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "open",
+                    "why"      :
+                        "The same flyover carries a shared error, and a blend can weight each neighbor by how much of it that neighbor shows."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "It is designed and not run, and it would pass only if most of the shared error comes from SWOT near the coast.",
-
-                    "key"  : "coastal-strip",
-                    "link" : null,
-                    "name" : "A Coastal Strip as Its Own Check",
-
-                    "question":
+                    "key"      : "coastal-strip",
+                    "link"     : null,
+                    "name"     : "A Coastal Strip as Its Own Check",
+                    "question" :
                         "Can the satellite's error near the coast be read from its own samples, with no gauge at all?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Designed a correction from the median Level 3 height 0.3 to 5 km off the coast, less the open water 15 to 40 km out on the same lines, used only where it correlates with the residuals at 0.30 or more.",
-
-                    "verdict": "none",
-
-                    "why":
-                        "Level 3 is formed differently near the coast, so an error in the strip itself would need no gauge to correct it.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "none",
+                    "why"      :
+                        "Level 3 is formed differently near the coast, so an error in the strip itself would need no gauge to correct it."
                 },
                 {
-                    "found":
+                    "figures"  : [],
+                    "found"    :
                         "It made the anchors worse in both the cycles it was designed on and the newer ones, and it failed at the anchors and at the other gauges alike, since backscatter near the coast differs from open water by where it is measured, not by a bad pass.",
-
-                    "key"  : "backscatter",
-                    "link" : null,
-                    "name" : "Screening by Radar Backscatter",
-
-                    "question":
+                    "key"      : "backscatter",
+                    "link"     : null,
+                    "name"     : "Screening by Radar Backscatter",
+                    "question" :
                         "Can samples whose radar echo does not look like open water be thrown out?",
-
-                    "tried":
+                    "studies"  : [],
+                    "tried"    :
                         "Dropped the samples near each gauge whose backscatter fell outside that pass's own open-water range, reading the backscatter from a fetch kept for this study alone.",
-
-                    "verdict": "failed",
-
-                    "why":
-                        "Bright or odd backscatter near the coast often means land, ice, or calm water reflecting like a mirror.",
-
-                    "figures" : [],
-                    "studies" : []
+                    "verdict"  : "failed",
+                    "why"      :
+                        "Bright or odd backscatter near the coast often means land, ice, or calm water reflecting like a mirror."
                 }
-            ]
+            ],
+            "name"        : "Outside Signals"
         }
     },
     "meanings" : {

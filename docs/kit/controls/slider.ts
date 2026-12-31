@@ -1,7 +1,7 @@
-import * as slider                                                            from '@zag-js/slider'
+import * as slider from '@zag-js/slider'
 import { type ComputedRef, type MaybeRefOrGetter, type Ref, computed, ref, toValue } from 'vue'
 
-import { clamp }                    from '../drawing/svg.ts'
+import { clamp } from '../drawing/svg.ts'
 import { unlabelled, useConnected } from './machine.ts'
 
 /**
@@ -9,16 +9,16 @@ import { unlabelled, useConnected } from './machine.ts'
  * optional pointer mapping where the track sits inside a padded or SVG frame.
  */
 export interface SliderOptions {
-  fromPointer? : (event: PointerEvent) => number
-  label        : string
-  largeStep?   : MaybeRefOrGetter<number>
-  max          : MaybeRefOrGetter<number>
-  min          : MaybeRefOrGetter<number>
-  onEnd?       : (value: number) => void
-  orientation? : 'horizontal' | 'vertical'
-  pans?        : boolean
-  step?        : MaybeRefOrGetter<number>
-  valueText?   : (value: number) => string
+  fromPointer?: (event: PointerEvent) => number
+  label: string
+  largeStep?: MaybeRefOrGetter<number>
+  max: MaybeRefOrGetter<number>
+  min: MaybeRefOrGetter<number>
+  onEnd?: (value: number) => void
+  orientation?: 'horizontal' | 'vertical'
+  pans?: boolean
+  step?: MaybeRefOrGetter<number>
+  valueText?: (value: number) => string
 }
 
 /**
@@ -34,30 +34,30 @@ export interface SliderOptions {
  *     pointer-to-value mapper.
  */
 export class Slider {
-  readonly dragging : ComputedRef<boolean>
+  readonly dragging: ComputedRef<boolean>
   readonly sweeping = ref(false)
 
-  readonly #api       : ComputedRef<slider.Api>
-  readonly #drag      = ref(false)
-  readonly #options   : SliderOptions
-  readonly #thumbEl   = ref<HTMLElement>()
-  readonly #value     : Ref<number>
+  readonly #api: ComputedRef<slider.Api>
+  readonly #drag = ref(false)
+  readonly #options: SliderOptions
+  readonly #thumbEl = ref<HTMLElement>()
+  readonly #value: Ref<number>
 
   constructor(value: Ref<number>, options: SliderOptions) {
     this.#options = options
-    this.#value   = value
-    this.#api     = useConnected(slider.machine, slider.connect, () => {
+    this.#value = value
+    this.#api = useConnected(slider.machine, slider.connect, () => {
       const step = toValue(this.#options.step) ?? 1
       return {
-        'aria-label'     : [this.#options.label],
-        getAriaValueText : this.#options.valueText ? ({ value: now }) => this.#options.valueText!(now) : undefined,
-        largeStep        : toValue(this.#options.largeStep) ?? step * 10,
-        max              : toValue(this.#options.max),
-        min              : toValue(this.#options.min),
-        orientation      : this.#options.orientation ?? 'horizontal',
+        getAriaLabel: () => this.#options.label,
+        getAriaValueText: this.#options.valueText ? ({ value: now }) => this.#options.valueText!(now) : undefined,
+        largeStep: toValue(this.#options.largeStep) ?? step * 10,
+        max: toValue(this.#options.max),
+        min: toValue(this.#options.min),
+        orientation: this.#options.orientation ?? 'horizontal',
         step,
-        thumbAlignment   : 'center' as const,
-        value            : [this.#value.value]
+        thumbAlignment: 'center' as const,
+        value: [this.#value.value]
       }
     })
     this.dragging = computed(() => this.#drag.value)
@@ -84,15 +84,15 @@ export class Slider {
     const { dir: _, onKeydown, onPointerdown: __, style: ___, ...rest } = props
     return {
       ...rest,
-      'aria-valuemax'  : Math.round(toValue(this.#options.max)),
-      'aria-valuemin'  : Math.round(toValue(this.#options.min)),
-      'aria-valuenow'  : Math.round(this.#value.value),
-      'aria-valuetext' : this.#options.valueText?.(this.#value.value),
-      'data-dragging'  : this.dragging.value ? '' : undefined,
-      onKeydown        : (event: KeyboardEvent) => {
+      'aria-valuemax': Math.round(toValue(this.#options.max)),
+      'aria-valuemin': Math.round(toValue(this.#options.min)),
+      'aria-valuenow': Math.round(this.#value.value),
+      'aria-valuetext': this.#options.valueText?.(this.#value.value),
+      'data-dragging': this.dragging.value ? '' : undefined,
+      onKeydown: (event: KeyboardEvent) => {
         const next = this.#keyStep(event)
         if (next === undefined) {
-          (onKeydown as ((event: KeyboardEvent) => void) | undefined)?.(event)
+          ;(onKeydown as ((event: KeyboardEvent) => void) | undefined)?.(event)
           return
         }
         event.preventDefault()
@@ -101,9 +101,8 @@ export class Slider {
         this.#options.onEnd?.(this.#value.value)
       },
       ref: (element: unknown) => {
-        this.#thumbEl.value = element instanceof HTMLElement || element instanceof SVGElement
-          ? element as HTMLElement
-          : undefined
+        this.#thumbEl.value =
+          element instanceof HTMLElement || element instanceof SVGElement ? (element as HTMLElement) : undefined
       }
     }
   }
@@ -118,12 +117,12 @@ export class Slider {
     const { dir: _, onPointerdown: __, style: ___, ...rest } = props
     return {
       ...rest,
-      onLostpointercapture : this.#stop,
-      onPointercancel      : this.#stop,
-      onPointerdown        : this.#pressed,
-      onPointermove        : this.#dragged,
-      onPointerup          : this.#stop,
-      style                : { touchAction: this.#options.pans ? 'pan-y' : 'none' }
+      onLostpointercapture: this.#stop,
+      onPointercancel: this.#stop,
+      onPointerdown: this.#pressed,
+      onPointermove: this.#dragged,
+      onPointerup: this.#stop,
+      style: { touchAction: this.#options.pans ? 'pan-y' : 'none' }
     }
   }
 
@@ -141,19 +140,19 @@ export class Slider {
 
   #keyStep(event: KeyboardEvent): number | undefined {
     const step = toValue(this.#options.step) ?? 1
-    const big  = toValue(this.#options.largeStep) ?? step * 10
-    const by   = event.shiftKey ? big : step
+    const big = toValue(this.#options.largeStep) ?? step * 10
+    const by = event.shiftKey ? big : step
     const sign = this.#rtl(event.currentTarget as Element | null) ? -1 : 1
-    const now  = this.#value.value
+    const now = this.#value.value
     const moves: Readonly<Record<string, number>> = {
-      ArrowDown  : now - by,
-      ArrowLeft  : now - by * sign,
-      ArrowRight : now + by * sign,
-      ArrowUp    : now + by,
-      End        : toValue(this.#options.max),
-      Home       : toValue(this.#options.min),
-      PageDown   : now - big,
-      PageUp     : now + big
+      ArrowDown: now - by,
+      ArrowLeft: now - by * sign,
+      ArrowRight: now + by * sign,
+      ArrowUp: now + by,
+      End: toValue(this.#options.max),
+      Home: toValue(this.#options.min),
+      PageDown: now - big,
+      PageUp: now + big
     }
     return moves[event.key]
   }
@@ -171,9 +170,9 @@ export class Slider {
   #read(event: PointerEvent): number {
     if (this.#options.fromPointer) return this.#options.fromPointer(event)
     const target = event.currentTarget as Element
-    const box    = target.getBoundingClientRect()
-    const min    = toValue(this.#options.min)
-    const max    = toValue(this.#options.max)
+    const box = target.getBoundingClientRect()
+    const min = toValue(this.#options.min)
+    const max = toValue(this.#options.max)
     if ((this.#options.orientation ?? 'horizontal') === 'vertical') {
       return box.height > 0 ? min + clamp(1 - (event.clientY - box.top) / box.height) * (max - min) : this.#value.value
     }
@@ -183,15 +182,17 @@ export class Slider {
   }
 
   #rtl(element: Element | null): boolean {
-    return (this.#options.orientation ?? 'horizontal') === 'horizontal'
-      && element?.closest('[dir]')?.getAttribute('dir')?.toLowerCase() === 'rtl'
+    return (
+      (this.#options.orientation ?? 'horizontal') === 'horizontal' &&
+      element?.closest('[dir]')?.getAttribute('dir')?.toLowerCase() === 'rtl'
+    )
   }
 
   #set(to: number, sweep: boolean): void {
-    const min           = toValue(this.#options.min)
-    const max           = toValue(this.#options.max)
+    const min = toValue(this.#options.min)
+    const max = toValue(this.#options.max)
     this.sweeping.value = sweep
-    this.#value.value   = clamp(to, min, max)
+    this.#value.value = clamp(to, min, max)
   }
 
   readonly #stop = (): void => {

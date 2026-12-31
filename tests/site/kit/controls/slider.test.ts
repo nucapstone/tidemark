@@ -1,39 +1,47 @@
 // @vitest-environment happy-dom
-import { Slider }               from '@tidemark/kit/controls'
-import { mount }                from '@vue/test-utils'
+import { Slider } from '@tidemark/kit/controls'
+import { mount } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
-import { h, ref }               from 'vue'
+import { h, ref } from 'vue'
 
 import { test } from '../../common/harness/mounting.ts'
 
-function placed(initial: number, options: {
-  fromPointer? : (event: PointerEvent) => number
-  largeStep?   : number
-  max          : number
-  onEnd?       : (now: number) => void
-  orientation? : 'horizontal' | 'vertical'
-  step?        : number
-  valueText?   : (now: number) => string
-}) {
-  const value  = ref(initial)
-  let control! : Slider
-  const shown  = mount({
-    setup() {
-      control = new Slider(value, { label: 'Radius', min: 0, pans: true, ...options })
-      return () => h('div', control.root, [
-        h('div', { ...control.track, 'data-track': '' }, [h('span', control.thumb)])
-      ])
-    }
-  }, { attachTo: document.body })
+function placed(
+  initial: number,
+  options: {
+    fromPointer?: (event: PointerEvent) => number
+    largeStep?: number
+    max: number
+    onEnd?: (now: number) => void
+    orientation?: 'horizontal' | 'vertical'
+    step?: number
+    valueText?: (now: number) => string
+  }
+) {
+  const value = ref(initial)
+  let control!: Slider
+  const shown = mount(
+    {
+      setup() {
+        control = new Slider(value, { label: 'Radius', min: 0, pans: true, ...options })
+        return () =>
+          h('div', control.root, [h('div', { ...control.track, 'data-track': '' }, [h('span', control.thumb)])])
+      }
+    },
+    { attachTo: document.body }
+  )
   return { control, shown, value }
 }
 
 describe('the slider control', () => {
   test('steps on arrow keys, PageUp, PageDown, Home, and End with aria-orientation and valuetext', async () => {
     const { shown, value } = placed(20, { largeStep: 10, max: 60, step: 2, valueText: now => `${now} km` })
-    const thumb            = shown.get('[role="slider"]')
-    expect([thumb.attributes('aria-orientation'), thumb.attributes('aria-valuetext')])
-      .toStrictEqual(['horizontal', '20 km'])
+    const thumb = shown.get('[role="slider"]')
+    expect([
+      thumb.attributes('aria-label'),
+      thumb.attributes('aria-orientation'),
+      thumb.attributes('aria-valuetext')
+    ]).toStrictEqual(['Radius', 'horizontal', '20 km'])
     await thumb.trigger('keydown', { key: 'ArrowRight' })
     expect(value.value).toBe(22)
     await thumb.trigger('keydown', { key: 'PageUp' })
@@ -47,10 +55,10 @@ describe('the slider control', () => {
   })
 
   test('places and drags the value along the track on pointer press and move', async () => {
-    const ended            = vi.fn<(now: number) => void>()
+    const ended = vi.fn<(now: number) => void>()
     const { shown, value } = placed(0, { max: 100, onEnd: ended, step: 1 })
-    const track            = shown.get('[data-track]')
-    const thumb            = shown.get('[role="slider"]')
+    const track = shown.get('[data-track]')
+    const thumb = shown.get('[role="slider"]')
     vi.spyOn(track.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 10))
     track.element.setPointerCapture = () => null
     await track.trigger('pointermove', { clientX: 80, pointerId: 1 })
@@ -72,8 +80,8 @@ describe('the slider control', () => {
 describe('vertical and custom slider tracks', () => {
   test('maps vertical tracks, zero-sized tracks, custom mappers, and setValue', async () => {
     const { control, shown, value } = placed(50, { max: 100, orientation: 'vertical' })
-    const track                     = shown.get('[data-track]')
-    const rect                      = vi.spyOn(track.element, 'getBoundingClientRect')
+    const track = shown.get('[data-track]')
+    const rect = vi.spyOn(track.element, 'getBoundingClientRect')
     track.element.setPointerCapture = () => null
     rect.mockReturnValue(new DOMRect(0, 0, 10, 0))
     await track.trigger('pointerdown', { button: 0, clientY: 50, pointerId: 1 })
@@ -97,7 +105,7 @@ describe('vertical and custom slider tracks', () => {
     await cTrack.trigger('pointerup', { pointerId: 1 })
     expect(custom.value.value).toBe(42)
 
-    const flat   = placed(30, { max: 100 })
+    const flat = placed(30, { max: 100 })
     const fTrack = flat.shown.get('[data-track]')
     vi.spyOn(fTrack.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 0, 10))
     fTrack.element.setPointerCapture = () => null
@@ -110,16 +118,18 @@ describe('vertical and custom slider tracks', () => {
 describe('the slider control in RTL', () => {
   test('reverses horizontal pointer drag and arrow keys inside a dir="rtl" container', async () => {
     const value = ref(20)
-    const shown = mount({
-      setup() {
-        const slider = new Slider(value, { label: 'Radius', max: 100, min: 0, step: 5 })
-        return () => h('div', { dir: 'rtl' }, [
-          h('div', slider.root, [
-            h('div', { ...slider.track, 'data-track': '' }, [h('span', slider.thumb)])
-          ])
-        ])
-      }
-    }, { attachTo: document.body })
+    const shown = mount(
+      {
+        setup() {
+          const slider = new Slider(value, { label: 'Radius', max: 100, min: 0, step: 5 })
+          return () =>
+            h('div', { dir: 'rtl' }, [
+              h('div', slider.root, [h('div', { ...slider.track, 'data-track': '' }, [h('span', slider.thumb)])])
+            ])
+        }
+      },
+      { attachTo: document.body }
+    )
 
     const track = shown.get('[data-track]')
     const thumb = shown.get('[role="slider"]')

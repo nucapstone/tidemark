@@ -14,6 +14,7 @@
             [
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -21,12 +22,12 @@
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -34,13 +35,13 @@
                     "left"       : "Off",
                     "name"       : "--verbose",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 }
             ],
             [{
                 "accepts"    : "No value",
+                "choices"    : [],
                 "default"    : null,
                 "flag"       : true,
                 "help"       :
@@ -48,13 +49,13 @@
                 "left"       : "Off",
                 "name"       : "--check",
                 "positional" : false,
-                "required"   : false,
-                "choices"    : [],
-                "readings"   : {}
+                "readings"   : {},
+                "required"   : false
             }],
             [
                 {
                     "accepts"    : "Text, any number of times",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -62,12 +63,12 @@
                     "left"       : "Optional",
                     "name"       : "KEYS",
                     "positional" : true,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -75,26 +76,26 @@
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 }
             ],
             [{
                 "accepts"    : "No value",
+                "choices"    : [],
                 "default"    : null,
                 "flag"       : true,
                 "help"       : "Confirm cleanup without a terminal prompt.",
                 "left"       : "Off",
                 "name"       : "--yes",
                 "positional" : false,
-                "required"   : false,
-                "choices"    : [],
-                "readings"   : {}
+                "readings"   : {},
+                "required"   : false
             }],
             [
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -102,12 +103,12 @@
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "One of `parts`, `tables`",
+                    "choices"    : ["parts", "tables"],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -115,12 +116,12 @@
                     "left"       : "Optional",
                     "name"       : "--only",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["parts", "tables"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -128,14 +129,14 @@
                     "left"       : "Off",
                     "name"       : "--verbose",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 }
             ],
             [],
             [{
                 "accepts"    : "No value",
+                "choices"    : [],
                 "default"    : null,
                 "flag"       : true,
                 "help"       :
@@ -143,13 +144,13 @@
                 "left"       : "Off",
                 "name"       : "--refresh",
                 "positional" : false,
-                "required"   : false,
-                "choices"    : [],
-                "readings"   : {}
+                "readings"   : {},
+                "required"   : false
             }],
             [
                 {
                     "accepts"    : "Text, any number of times",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -157,12 +158,12 @@
                     "left"       : "Optional",
                     "name"       : "GAUGES",
                     "positional" : true,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -170,12 +171,12 @@
                     "left"       : "Off",
                     "name"       : "--refresh",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -183,38 +184,38 @@
                     "left"       : "Optional",
                     "name"       : "--release",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 }
             ],
             [{
                 "accepts"    : "No value",
+                "choices"    : [],
                 "default"    : null,
                 "flag"       : true,
                 "help"       : "Download the grid again, replacing the one held.",
                 "left"       : "Off",
                 "name"       : "--refresh",
                 "positional" : false,
-                "required"   : false,
-                "choices"    : [],
-                "readings"   : {}
+                "readings"   : {},
+                "required"   : false
             }],
             [{
                 "accepts" : "No value",
+                "choices" : [],
                 "default" : null,
                 "flag"    : true,
                 "help"    : "Download the newest table again, replacing the one held.",
                 "left"    : "Off",
                 "name"    : "--refresh",
                 "positional" : false,
-                "required"   : false,
-                "choices"    : [],
-                "readings"   : {}
+                "readings"   : {},
+                "required"   : false
             }],
             [
                 {
                     "accepts"    : "One of `l2`, `l3`, any number of times",
+                    "choices"    : ["l2", "l3"],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -222,12 +223,12 @@
                     "left"       : "Optional",
                     "name"       : "LEVELS",
                     "positional" : true,
-                    "required"   : false,
-                    "choices"    : ["l2", "l3"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -235,12 +236,12 @@
                     "left"       : "Optional",
                     "name"       : "--clip-deviations",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text",
+                    "choices"    : [],
                     "default"    : "SWOT_L2_LR_SSH_D",
                     "flag"       : false,
                     "help"       :
@@ -248,12 +249,12 @@
                     "left"       : "Default `SWOT_L2_LR_SSH_D`",
                     "name"       : "--collection-short-name",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "One of `basic`, `expert`, `unsmoothed`, `windwave`",
+                    "choices"    : ["basic", "expert", "unsmoothed", "windwave"],
                     "default"    : "expert",
                     "flag"       : false,
                     "help"       :
@@ -261,12 +262,12 @@
                     "left"       : "Default `expert`",
                     "name"       : "--collection-variant",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["basic", "expert", "unsmoothed", "windwave"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text",
+                    "choices"    : [],
                     "default"    : "D",
                     "flag"       : false,
                     "help"       :
@@ -274,12 +275,12 @@
                     "left"       : "Default `D`",
                     "name"       : "--collection-version",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text, any number of times",
+                    "choices"    : [],
                     "default"    : "['Hohonu_tide_Fore_River_Portland_ME']",
                     "flag"       : false,
                     "help"       :
@@ -287,12 +288,12 @@
                     "left"       : "Default `['Hohonu_tide_Fore_River_Portland_ME']`",
                     "name"       : "--dry-beds",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts" : "A number, any number of times",
+                    "choices" : [],
                     "default" : "[0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]",
                     "flag"    : false,
                     "help"    :
@@ -300,12 +301,12 @@
                     "left"    : "Default `[0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]`",
                     "name"    : "--gap-hours",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "500",
                     "flag"       : false,
                     "help"       :
@@ -313,12 +314,12 @@
                     "left"       : "Default `500`",
                     "name"       : "--gap-trials",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "25000",
                     "flag"       : false,
                     "help"       :
@@ -326,12 +327,12 @@
                     "left"       : "Default `25000`",
                     "name"       : "--gnss-radius-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : "3.0",
                     "flag"       : false,
                     "help"       :
@@ -339,32 +340,27 @@
                     "left"       : "Default `3.0`",
                     "name"       : "--gnss-span-years",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts": "Settings, each under its key",
-
-                    "default":
+                    "accepts"    : "Settings, each under its key",
+                    "choices"    : [],
+                    "default"    :
                         "{NWLON_8419870 = {source = \"noaa\", station = \"8423898\"}}",
-
-                    "flag": false,
-
-                    "help":
+                    "flag"       : false,
+                    "help"       :
                         "The head of each gauge whose pixels see other water than the gauge does, by its key in the station catalog, added to the gauge's level at each pass in the matchup, and so in the median residuals the network fit's baseline and curves take, every other gauge's level standing as it reads, whereas the network fit's elevations read each level without its head. The default sets Seavey Island, which sits up the Piscataqua from the river mouth its pixels see, on NOAA's predicted tide at Fort Point, 8423898, a harmonic station NOAA removed in April 2020 whose constants, a vector average over 2008 to 2016, it still publishes, at the mouth.",
-
-                    "left":
+                    "left"       :
                         "Default `{NWLON_8419870 = {source = \"noaa\", station = \"8423898\"}}`",
-
                     "name"       : "--heads",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts" : "One of `ssh-karin`, `ssh-karin-2`, `tide-free-height`",
+                    "choices" : ["ssh-karin", "ssh-karin-2", "tide-free-height"],
                     "default" : "tide-free-height",
                     "flag"    : false,
                     "help"    :
@@ -372,12 +368,12 @@
                     "left"    : "Default `tide-free-height`",
                     "name"    : "--height",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["ssh-karin", "ssh-karin-2", "tide-free-height"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "4",
                     "flag"       : false,
                     "help"       :
@@ -385,12 +381,12 @@
                     "left"       : "Default `4`",
                     "name"       : "--jump-cycles",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "One of `l2`, `l3`, any number of times",
+                    "choices"    : ["l2", "l3"],
                     "default"    : "[l3, l2]",
                     "flag"       : false,
                     "help"       :
@@ -398,12 +394,12 @@
                     "left"       : "Default `[l3, l2]`",
                     "name"       : "--levels",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["l2", "l3"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "700",
                     "flag"       : false,
                     "help"       :
@@ -411,12 +407,12 @@
                     "left"       : "Default `700`",
                     "name"       : "--max-cell-distance-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -424,12 +420,12 @@
                     "left"       : "Optional",
                     "name"       : "--max-cross-track-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : "3.0",
                     "flag"       : false,
                     "help"       :
@@ -437,12 +433,12 @@
                     "left"       : "Default `3.0`",
                     "name"       : "--max-deviations",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "1",
                     "flag"       : false,
                     "help"       :
@@ -450,12 +446,12 @@
                     "left"       : "Default `1`",
                     "name"       : "--min-coast-distance-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "0",
                     "flag"       : false,
                     "help"       :
@@ -463,12 +459,12 @@
                     "left"       : "Default `0`",
                     "name"       : "--min-cross-track-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : "0.5",
                     "flag"       : false,
                     "help"       :
@@ -476,12 +472,12 @@
                     "left"       : "Default `0.5`",
                     "name"       : "--min-pass-share",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "4",
                     "flag"       : false,
                     "help"       :
@@ -489,12 +485,12 @@
                     "left"       : "Default `4`",
                     "name"       : "--min-passes",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "5",
                     "flag"       : false,
                     "help"       :
@@ -502,42 +498,34 @@
                     "left"       : "Default `5`",
                     "name"       : "--min-samples",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts" : "Text, any number of times",
+                    "choices" : [],
                     "default" : "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']",
                     "flag"    : false,
-
-                    "help":
+                    "help"    :
                         "The anchors on the open coast, by default Eastport, Cutler, and Bar Harbor, on which a sweep chooses a setting apart from the one chosen on every anchor, as it does at the tidal-river gauges `spread_gauges` names.",
-
-                    "left":
+                    "left"    :
                         "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']`",
-
-                    "name"       : "--open-anchors",
+                    "name"    : "--open-anchors",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts" : "One of `bad`, `degraded`, `good`, `suspect`",
-                    "default" : "good",
-                    "flag"    : false,
-
-                    "help":
+                    "accepts"    : "One of `bad`, `degraded`, `good`, `suspect`",
+                    "choices"    : ["bad", "degraded", "good", "suspect"],
+                    "default"    : "good",
+                    "flag"       : false,
+                    "help"       :
                         "A quality band of a SWOT sample's height, `good` by default, which the mission's user handbook, JPL D-109532, names as the band a reader would normally use.",
-
                     "left"       : "Default `good`",
                     "name"       : "--quality-flag",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["bad", "degraded", "good", "suspect"],
-
-                    "readings": {
+                    "readings"   : {
                         "bad": "A flag of 2³¹ or more, which JPL D-56407 reads as bad.",
                         "degraded" :
                             "A flag from 2³⁰ up to 2³¹ − 1, which JPL D-56407 reads as degraded.",
@@ -545,10 +533,12 @@
                             "A flag of 0, the band the mission's user handbook, JPL D-109532, names as the one a reader would normally use.",
                         "suspect"  :
                             "A flag from 1 up to 2³⁰ − 1, which JPL D-56407 reads as suspect."
-                    }
+                    },
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "5000",
                     "flag"       : false,
                     "help"       :
@@ -556,12 +546,12 @@
                     "left"       : "Default `5000`",
                     "name"       : "--radius-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "50000",
                     "flag"       : false,
                     "help"       :
@@ -569,55 +559,47 @@
                     "left"       : "Default `50000`",
                     "name"       : "--reach-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts":
+                    "accepts"    :
                         "One of `gaussian`, `inverse-distance`, `linear`, `mean`, `median`, `nearest`, `plane`, `weighted`",
-
-                    "default" : "median",
-                    "flag"    : false,
-
-                    "help":
-                        "How the samples of one pass at one gauge reduce to one height, by default their median, which the closest comparisons with gauges take.",
-
-                    "left"       : "Default `median`",
-                    "name"       : "--reduction",
-                    "positional" : false,
-                    "required"   : false,
-
-                    "choices": [
+                    "choices"    : [
                         "gaussian", "inverse-distance", "linear", "mean",
                         "median", "nearest", "plane", "weighted"
                     ],
-
-                    "readings": {}
+                    "default"    : "median",
+                    "flag"       : false,
+                    "help"       :
+                        "How the samples of one pass at one gauge reduce to one height, by default their median, which the closest comparisons with gauges take.",
+                    "left"       : "Default `median`",
+                    "name"       : "--reduction",
+                    "positional" : false,
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts" : "One of `ellipsoid`, `navd88`",
-                    "default" : "navd88",
-                    "flag"    : false,
-
-                    "help":
+                    "accepts"    : "One of `ellipsoid`, `navd88`",
+                    "choices"    : ["ellipsoid", "navd88"],
+                    "default"    : "navd88",
+                    "flag"       : false,
+                    "help"       :
                         "A height reference, NAVD 88 by default, the datum every gauge series reads on, Bar Harbor's through the offset the station catalog measures from mean lower low water.",
-
                     "left"       : "Default `navd88`",
                     "name"       : "--reference",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["ellipsoid", "navd88"],
-
-                    "readings": {
+                    "readings"   : {
                         "ellipsoid" :
                             "The WGS 84 ellipsoid, which the SWOT product reports its own heights above.",
                         "navd88"    :
                             "NAVD 88, the datum every gauge series reads on, Bar Harbor's through the offset the station catalog measures."
-                    }
+                    },
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "1000",
                     "flag"       : false,
                     "help"       :
@@ -625,32 +607,27 @@
                     "left"       : "Default `1000`",
                     "name"       : "--resamples",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts": "Text, any number of times",
-
-                    "default":
+                    "accepts"    : "Text, any number of times",
+                    "choices"    : [],
+                    "default"    :
                         "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']",
-
-                    "flag": false,
-
-                    "help":
+                    "flag"       : false,
+                    "help"       :
                         "The anchors a setting of the height is scored on, each held out in turn and the setting chosen on the rest, by default the five NOAA stations, Eastport, Cutler, Bar Harbor, Portland, and Seavey Island, whose datums NOAA surveys.",
-
-                    "left":
+                    "left"       :
                         "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']`",
-
                     "name"       : "--scored-anchors",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : "10.0",
                     "flag"       : false,
                     "help"       :
@@ -658,12 +635,12 @@
                     "left"       : "Default `10.0`",
                     "name"       : "--screen-deviations",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "0",
                     "flag"       : false,
                     "help"       :
@@ -671,56 +648,46 @@
                     "left"       : "Default `0`",
                     "name"       : "--seed",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts": "Text, any number of times",
-
-                    "default":
+                    "accepts"    : "Text, any number of times",
+                    "choices"    : [],
+                    "default"    :
                         "['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']",
-
-                    "flag": false,
-
-                    "help":
+                    "flag"       : false,
+                    "help"       :
                         "The gauges on tidal rivers a setting of the height is scored on apart from the anchors, by the spread of their residuals beside their datum, since an error in a gauge's survey moves only their mean, by default Bath and the two sensors at Machias.",
-
-                    "left":
+                    "left"       :
                         "Default `['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']`",
-
                     "name"       : "--spread-gauges",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts":
+                    "accepts"    :
                         "One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin`, any number of times",
-
-                    "default" : "[continental-water, open-ocean]",
-                    "flag"    : false,
-
-                    "help":
-                        "The surface types a selection keeps a Level 2 sample over, by default open ocean and continental water.",
-
-                    "left"       : "Default `[continental-water, open-ocean]`",
-                    "name"       : "--surfaces",
-                    "positional" : false,
-                    "required"   : false,
-
-                    "choices": [
+                    "choices"    : [
                         "aquatic-vegetation", "continental-ice-snow",
                         "continental-water", "floating-ice",
                         "land", "open-ocean",
                         "salted-basin"
                     ],
-
-                    "readings": {}
+                    "default"    : "[continental-water, open-ocean]",
+                    "flag"       : false,
+                    "help"       :
+                        "The surface types a selection keeps a Level 2 sample over, by default open ocean and continental water.",
+                    "left"       : "Default `[continental-water, open-ocean]`",
+                    "name"       : "--surfaces",
+                    "positional" : false,
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "One of `analytic`, `bootstrap`, `swot`",
+                    "choices"    : ["analytic", "bootstrap", "swot"],
                     "default"    : "bootstrap",
                     "flag"       : false,
                     "help"       :
@@ -728,12 +695,12 @@
                     "left"       : "Default `bootstrap`",
                     "name"       : "--uncertainty",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["analytic", "bootstrap", "swot"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "10000",
                     "flag"       : false,
                     "help"       :
@@ -741,12 +708,12 @@
                     "left"       : "Default `10000`",
                     "name"       : "--unsmoothed-reach-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "30",
                     "flag"       : false,
                     "help"       :
@@ -754,12 +721,12 @@
                     "left"       : "Default `30`",
                     "name"       : "--window-minutes",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -767,12 +734,12 @@
                     "left"       : "Off",
                     "name"       : "--refresh",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -780,12 +747,12 @@
                     "left"       : "Optional",
                     "name"       : "--release",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -793,12 +760,12 @@
                     "left"       : "Optional",
                     "name"       : "--threads",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "One of `basic`, `expert`, `unsmoothed`, `windwave`",
+                    "choices"    : ["basic", "expert", "unsmoothed", "windwave"],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -806,12 +773,12 @@
                     "left"       : "Optional",
                     "name"       : "--variant",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["basic", "expert", "unsmoothed", "windwave"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -819,14 +786,14 @@
                     "left"       : "Off",
                     "name"       : "--yes",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 }
             ],
             [
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -834,12 +801,12 @@
                     "left"       : "Optional",
                     "name"       : "--clip-deviations",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text",
+                    "choices"    : [],
                     "default"    : "SWOT_L2_LR_SSH_D",
                     "flag"       : false,
                     "help"       :
@@ -847,12 +814,12 @@
                     "left"       : "Default `SWOT_L2_LR_SSH_D`",
                     "name"       : "--collection-short-name",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "One of `basic`, `expert`, `unsmoothed`, `windwave`",
+                    "choices"    : ["basic", "expert", "unsmoothed", "windwave"],
                     "default"    : "expert",
                     "flag"       : false,
                     "help"       :
@@ -860,12 +827,12 @@
                     "left"       : "Default `expert`",
                     "name"       : "--collection-variant",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["basic", "expert", "unsmoothed", "windwave"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text",
+                    "choices"    : [],
                     "default"    : "D",
                     "flag"       : false,
                     "help"       :
@@ -873,12 +840,12 @@
                     "left"       : "Default `D`",
                     "name"       : "--collection-version",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text, any number of times",
+                    "choices"    : [],
                     "default"    : "['Hohonu_tide_Fore_River_Portland_ME']",
                     "flag"       : false,
                     "help"       :
@@ -886,12 +853,12 @@
                     "left"       : "Default `['Hohonu_tide_Fore_River_Portland_ME']`",
                     "name"       : "--dry-beds",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts" : "A number, any number of times",
+                    "choices" : [],
                     "default" : "[0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]",
                     "flag"    : false,
                     "help"    :
@@ -899,12 +866,12 @@
                     "left"    : "Default `[0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]`",
                     "name"    : "--gap-hours",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "500",
                     "flag"       : false,
                     "help"       :
@@ -912,12 +879,12 @@
                     "left"       : "Default `500`",
                     "name"       : "--gap-trials",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "25000",
                     "flag"       : false,
                     "help"       :
@@ -925,12 +892,12 @@
                     "left"       : "Default `25000`",
                     "name"       : "--gnss-radius-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : "3.0",
                     "flag"       : false,
                     "help"       :
@@ -938,32 +905,27 @@
                     "left"       : "Default `3.0`",
                     "name"       : "--gnss-span-years",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts": "Settings, each under its key",
-
-                    "default":
+                    "accepts"    : "Settings, each under its key",
+                    "choices"    : [],
+                    "default"    :
                         "{NWLON_8419870 = {source = \"noaa\", station = \"8423898\"}}",
-
-                    "flag": false,
-
-                    "help":
+                    "flag"       : false,
+                    "help"       :
                         "The head of each gauge whose pixels see other water than the gauge does, by its key in the station catalog, added to the gauge's level at each pass in the matchup, and so in the median residuals the network fit's baseline and curves take, every other gauge's level standing as it reads, whereas the network fit's elevations read each level without its head. The default sets Seavey Island, which sits up the Piscataqua from the river mouth its pixels see, on NOAA's predicted tide at Fort Point, 8423898, a harmonic station NOAA removed in April 2020 whose constants, a vector average over 2008 to 2016, it still publishes, at the mouth.",
-
-                    "left":
+                    "left"       :
                         "Default `{NWLON_8419870 = {source = \"noaa\", station = \"8423898\"}}`",
-
                     "name"       : "--heads",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts" : "One of `ssh-karin`, `ssh-karin-2`, `tide-free-height`",
+                    "choices" : ["ssh-karin", "ssh-karin-2", "tide-free-height"],
                     "default" : "tide-free-height",
                     "flag"    : false,
                     "help"    :
@@ -971,12 +933,12 @@
                     "left"    : "Default `tide-free-height`",
                     "name"    : "--height",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["ssh-karin", "ssh-karin-2", "tide-free-height"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "4",
                     "flag"       : false,
                     "help"       :
@@ -984,12 +946,12 @@
                     "left"       : "Default `4`",
                     "name"       : "--jump-cycles",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "One of `l2`, `l3`, any number of times",
+                    "choices"    : ["l2", "l3"],
                     "default"    : "[l3, l2]",
                     "flag"       : false,
                     "help"       :
@@ -997,12 +959,12 @@
                     "left"       : "Default `[l3, l2]`",
                     "name"       : "--levels",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["l2", "l3"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "700",
                     "flag"       : false,
                     "help"       :
@@ -1010,12 +972,12 @@
                     "left"       : "Default `700`",
                     "name"       : "--max-cell-distance-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -1023,12 +985,12 @@
                     "left"       : "Optional",
                     "name"       : "--max-cross-track-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : "3.0",
                     "flag"       : false,
                     "help"       :
@@ -1036,12 +998,12 @@
                     "left"       : "Default `3.0`",
                     "name"       : "--max-deviations",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "1",
                     "flag"       : false,
                     "help"       :
@@ -1049,12 +1011,12 @@
                     "left"       : "Default `1`",
                     "name"       : "--min-coast-distance-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "0",
                     "flag"       : false,
                     "help"       :
@@ -1062,12 +1024,12 @@
                     "left"       : "Default `0`",
                     "name"       : "--min-cross-track-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : "0.5",
                     "flag"       : false,
                     "help"       :
@@ -1075,12 +1037,12 @@
                     "left"       : "Default `0.5`",
                     "name"       : "--min-pass-share",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "4",
                     "flag"       : false,
                     "help"       :
@@ -1088,12 +1050,12 @@
                     "left"       : "Default `4`",
                     "name"       : "--min-passes",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "5",
                     "flag"       : false,
                     "help"       :
@@ -1101,42 +1063,34 @@
                     "left"       : "Default `5`",
                     "name"       : "--min-samples",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts" : "Text, any number of times",
+                    "choices" : [],
                     "default" : "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']",
                     "flag"    : false,
-
-                    "help":
+                    "help"    :
                         "The anchors on the open coast, by default Eastport, Cutler, and Bar Harbor, on which a sweep chooses a setting apart from the one chosen on every anchor, as it does at the tidal-river gauges `spread_gauges` names.",
-
-                    "left":
+                    "left"    :
                         "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']`",
-
-                    "name"       : "--open-anchors",
+                    "name"    : "--open-anchors",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts" : "One of `bad`, `degraded`, `good`, `suspect`",
-                    "default" : "good",
-                    "flag"    : false,
-
-                    "help":
+                    "accepts"    : "One of `bad`, `degraded`, `good`, `suspect`",
+                    "choices"    : ["bad", "degraded", "good", "suspect"],
+                    "default"    : "good",
+                    "flag"       : false,
+                    "help"       :
                         "A quality band of a SWOT sample's height, `good` by default, which the mission's user handbook, JPL D-109532, names as the band a reader would normally use.",
-
                     "left"       : "Default `good`",
                     "name"       : "--quality-flag",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["bad", "degraded", "good", "suspect"],
-
-                    "readings": {
+                    "readings"   : {
                         "bad": "A flag of 2³¹ or more, which JPL D-56407 reads as bad.",
                         "degraded" :
                             "A flag from 2³⁰ up to 2³¹ − 1, which JPL D-56407 reads as degraded.",
@@ -1144,10 +1098,12 @@
                             "A flag of 0, the band the mission's user handbook, JPL D-109532, names as the one a reader would normally use.",
                         "suspect"  :
                             "A flag from 1 up to 2³⁰ − 1, which JPL D-56407 reads as suspect."
-                    }
+                    },
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "5000",
                     "flag"       : false,
                     "help"       :
@@ -1155,12 +1111,12 @@
                     "left"       : "Default `5000`",
                     "name"       : "--radius-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "50000",
                     "flag"       : false,
                     "help"       :
@@ -1168,55 +1124,47 @@
                     "left"       : "Default `50000`",
                     "name"       : "--reach-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts":
+                    "accepts"    :
                         "One of `gaussian`, `inverse-distance`, `linear`, `mean`, `median`, `nearest`, `plane`, `weighted`",
-
-                    "default" : "median",
-                    "flag"    : false,
-
-                    "help":
-                        "How the samples of one pass at one gauge reduce to one height, by default their median, which the closest comparisons with gauges take.",
-
-                    "left"       : "Default `median`",
-                    "name"       : "--reduction",
-                    "positional" : false,
-                    "required"   : false,
-
-                    "choices": [
+                    "choices"    : [
                         "gaussian", "inverse-distance", "linear", "mean",
                         "median", "nearest", "plane", "weighted"
                     ],
-
-                    "readings": {}
+                    "default"    : "median",
+                    "flag"       : false,
+                    "help"       :
+                        "How the samples of one pass at one gauge reduce to one height, by default their median, which the closest comparisons with gauges take.",
+                    "left"       : "Default `median`",
+                    "name"       : "--reduction",
+                    "positional" : false,
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts" : "One of `ellipsoid`, `navd88`",
-                    "default" : "navd88",
-                    "flag"    : false,
-
-                    "help":
+                    "accepts"    : "One of `ellipsoid`, `navd88`",
+                    "choices"    : ["ellipsoid", "navd88"],
+                    "default"    : "navd88",
+                    "flag"       : false,
+                    "help"       :
                         "A height reference, NAVD 88 by default, the datum every gauge series reads on, Bar Harbor's through the offset the station catalog measures from mean lower low water.",
-
                     "left"       : "Default `navd88`",
                     "name"       : "--reference",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["ellipsoid", "navd88"],
-
-                    "readings": {
+                    "readings"   : {
                         "ellipsoid" :
                             "The WGS 84 ellipsoid, which the SWOT product reports its own heights above.",
                         "navd88"    :
                             "NAVD 88, the datum every gauge series reads on, Bar Harbor's through the offset the station catalog measures."
-                    }
+                    },
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "1000",
                     "flag"       : false,
                     "help"       :
@@ -1224,32 +1172,27 @@
                     "left"       : "Default `1000`",
                     "name"       : "--resamples",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts": "Text, any number of times",
-
-                    "default":
+                    "accepts"    : "Text, any number of times",
+                    "choices"    : [],
+                    "default"    :
                         "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']",
-
-                    "flag": false,
-
-                    "help":
+                    "flag"       : false,
+                    "help"       :
                         "The anchors a setting of the height is scored on, each held out in turn and the setting chosen on the rest, by default the five NOAA stations, Eastport, Cutler, Bar Harbor, Portland, and Seavey Island, whose datums NOAA surveys.",
-
-                    "left":
+                    "left"       :
                         "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']`",
-
                     "name"       : "--scored-anchors",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : "10.0",
                     "flag"       : false,
                     "help"       :
@@ -1257,12 +1200,12 @@
                     "left"       : "Default `10.0`",
                     "name"       : "--screen-deviations",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "0",
                     "flag"       : false,
                     "help"       :
@@ -1270,56 +1213,46 @@
                     "left"       : "Default `0`",
                     "name"       : "--seed",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts": "Text, any number of times",
-
-                    "default":
+                    "accepts"    : "Text, any number of times",
+                    "choices"    : [],
+                    "default"    :
                         "['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']",
-
-                    "flag": false,
-
-                    "help":
+                    "flag"       : false,
+                    "help"       :
                         "The gauges on tidal rivers a setting of the height is scored on apart from the anchors, by the spread of their residuals beside their datum, since an error in a gauge's survey moves only their mean, by default Bath and the two sensors at Machias.",
-
-                    "left":
+                    "left"       :
                         "Default `['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']`",
-
                     "name"       : "--spread-gauges",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts":
+                    "accepts"    :
                         "One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin`, any number of times",
-
-                    "default" : "[continental-water, open-ocean]",
-                    "flag"    : false,
-
-                    "help":
-                        "The surface types a selection keeps a Level 2 sample over, by default open ocean and continental water.",
-
-                    "left"       : "Default `[continental-water, open-ocean]`",
-                    "name"       : "--surfaces",
-                    "positional" : false,
-                    "required"   : false,
-
-                    "choices": [
+                    "choices"    : [
                         "aquatic-vegetation", "continental-ice-snow",
                         "continental-water", "floating-ice",
                         "land", "open-ocean",
                         "salted-basin"
                     ],
-
-                    "readings": {}
+                    "default"    : "[continental-water, open-ocean]",
+                    "flag"       : false,
+                    "help"       :
+                        "The surface types a selection keeps a Level 2 sample over, by default open ocean and continental water.",
+                    "left"       : "Default `[continental-water, open-ocean]`",
+                    "name"       : "--surfaces",
+                    "positional" : false,
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "One of `analytic`, `bootstrap`, `swot`",
+                    "choices"    : ["analytic", "bootstrap", "swot"],
                     "default"    : "bootstrap",
                     "flag"       : false,
                     "help"       :
@@ -1327,12 +1260,12 @@
                     "left"       : "Default `bootstrap`",
                     "name"       : "--uncertainty",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["analytic", "bootstrap", "swot"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "10000",
                     "flag"       : false,
                     "help"       :
@@ -1340,12 +1273,12 @@
                     "left"       : "Default `10000`",
                     "name"       : "--unsmoothed-reach-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "30",
                     "flag"       : false,
                     "help"       :
@@ -1353,25 +1286,25 @@
                     "left"       : "Default `30`",
                     "name"       : "--window-minutes",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts" : "No value",
+                    "choices" : [],
                     "default" : null,
                     "flag"    : true,
                     "help"    : "Download the database again, replacing the cut held.",
                     "left"    : "Off",
                     "name"    : "--refresh",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 }
             ],
             [{
                 "accepts"    : "No value",
+                "choices"    : [],
                 "default"    : null,
                 "flag"       : true,
                 "help"       :
@@ -1379,12 +1312,12 @@
                 "left"       : "Off",
                 "name"       : "--check",
                 "positional" : false,
-                "required"   : false,
-                "choices"    : [],
-                "readings"   : {}
+                "readings"   : {},
+                "required"   : false
             }],
             [{
                 "accepts"    : "No value",
+                "choices"    : [],
                 "default"    : null,
                 "flag"       : true,
                 "help"       :
@@ -1392,12 +1325,12 @@
                 "left"       : "Off",
                 "name"       : "--check",
                 "positional" : false,
-                "required"   : false,
-                "choices"    : [],
-                "readings"   : {}
+                "readings"   : {},
+                "required"   : false
             }],
             [{
                 "accepts"    : "No value",
+                "choices"    : [],
                 "default"    : null,
                 "flag"       : true,
                 "help"       :
@@ -1405,13 +1338,13 @@
                 "left"       : "Off",
                 "name"       : "--check",
                 "positional" : false,
-                "required"   : false,
-                "choices"    : [],
-                "readings"   : {}
+                "readings"   : {},
+                "required"   : false
             }],
             [
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -1419,12 +1352,12 @@
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "One of `parts`, `tables`",
+                    "choices"    : ["parts", "tables"],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -1432,12 +1365,12 @@
                     "left"       : "Optional",
                     "name"       : "--only",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["parts", "tables"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -1445,14 +1378,14 @@
                     "left"       : "Off",
                     "name"       : "--verbose",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 }
             ],
             [
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -1460,35 +1393,30 @@
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts":
+                    "accepts"    :
                         "One of `catalog`, `coast`, `coops`, `coops-predictions`, `erddap`, `geoid`, `gnss`, `swot-expert`, `swot-l3-unsmoothed`, `swot-unsmoothed`, `usgs`",
-
-                    "default" : "()",
-                    "flag"    : false,
-
-                    "help":
-                        "Pack to carry forward unchanged from the prior manifest, repeatable when a partial update holds packs whose fetches failed.",
-
-                    "left"       : "Default `()`",
-                    "name"       : "--hold",
-                    "positional" : false,
-                    "required"   : false,
-
-                    "choices": [
+                    "choices"    : [
                         "catalog", "coast", "coops", "coops-predictions",
                         "erddap", "geoid", "gnss", "swot-expert",
                         "swot-l3-unsmoothed", "swot-unsmoothed", "usgs"
                     ],
-
-                    "readings": {}
+                    "default"    : "()",
+                    "flag"       : false,
+                    "help"       :
+                        "Pack to carry forward unchanged from the prior manifest, repeatable when a partial update holds packs whose fetches failed.",
+                    "left"       : "Default `()`",
+                    "name"       : "--hold",
+                    "positional" : false,
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -1496,14 +1424,14 @@
                     "left"       : "Optional",
                     "name"       : "--release",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 }
             ],
             [
                 {
                     "accepts"    : "Text",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -1511,24 +1439,24 @@
                     "left"       : "Required",
                     "name"       : "NAME",
                     "positional" : true,
-                    "required"   : true,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : true
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       : "Build the talk even where its build is current.",
                     "left"       : "Off",
                     "name"       : "--rebuild",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -1536,14 +1464,14 @@
                     "left"       : "Optional",
                     "name"       : "--slide",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 }
             ],
             [
                 {
                     "accepts"    : "Text, any number of times",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -1551,12 +1479,12 @@
                     "left"       : "Optional",
                     "name"       : "--adopt-asset",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -1564,12 +1492,12 @@
                     "left"       : "Off",
                     "name"       : "--allow-private",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -1577,12 +1505,12 @@
                     "left"       : "Off",
                     "name"       : "--approve-notes",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A path",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -1590,12 +1518,12 @@
                     "left"       : "Optional",
                     "name"       : "--closing",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -1603,12 +1531,12 @@
                     "left"       : "Off",
                     "name"       : "--defer-open",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text, any number of times",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -1616,12 +1544,12 @@
                     "left"       : "Optional",
                     "name"       : "--drop-asset",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -1629,12 +1557,12 @@
                     "left"       : "Off",
                     "name"       : "--dry-run",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -1642,12 +1570,12 @@
                     "left"       : "Off",
                     "name"       : "--no-wait",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A path",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -1655,12 +1583,12 @@
                     "left"       : "Optional",
                     "name"       : "--opening",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -1668,12 +1596,12 @@
                     "left"       : "Off",
                     "name"       : "--publish",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text, any number of times",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -1681,12 +1609,12 @@
                     "left"       : "Optional",
                     "name"       : "--reason",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -1694,12 +1622,12 @@
                     "left"       : "Optional",
                     "name"       : "--next",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text, any number of times",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -1707,12 +1635,12 @@
                     "left"       : "Optional",
                     "name"       : "--waive",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -1720,26 +1648,26 @@
                     "left"       : "Off",
                     "name"       : "--yes",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 }
             ],
             [
                 {
                     "accepts"    : "Text",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       : "The release to replay, by its tag.",
                     "left"       : "Optional",
                     "name"       : "TAG",
                     "positional" : true,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -1747,12 +1675,12 @@
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -1760,12 +1688,12 @@
                     "left"       : "Off",
                     "name"       : "--from-oci",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "One of `catalog`, `data`, `schedule`, `site`",
+                    "choices"    : ["catalog", "data", "schedule", "site"],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -1773,12 +1701,12 @@
                     "left"       : "Optional",
                     "name"       : "--only",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["catalog", "data", "schedule", "site"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A path",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -1786,14 +1714,14 @@
                     "left"       : "Optional",
                     "name"       : "--from",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 }
             ],
             [
                 {
                     "accepts"    : "Text, any number of times",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -1801,12 +1729,12 @@
                     "left"       : "Optional",
                     "name"       : "STEPS",
                     "positional" : true,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -1814,12 +1742,12 @@
                     "left"       : "Optional",
                     "name"       : "--clip-deviations",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text",
+                    "choices"    : [],
                     "default"    : "SWOT_L2_LR_SSH_D",
                     "flag"       : false,
                     "help"       :
@@ -1827,12 +1755,12 @@
                     "left"       : "Default `SWOT_L2_LR_SSH_D`",
                     "name"       : "--collection-short-name",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "One of `basic`, `expert`, `unsmoothed`, `windwave`",
+                    "choices"    : ["basic", "expert", "unsmoothed", "windwave"],
                     "default"    : "expert",
                     "flag"       : false,
                     "help"       :
@@ -1840,12 +1768,12 @@
                     "left"       : "Default `expert`",
                     "name"       : "--collection-variant",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["basic", "expert", "unsmoothed", "windwave"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text",
+                    "choices"    : [],
                     "default"    : "D",
                     "flag"       : false,
                     "help"       :
@@ -1853,12 +1781,12 @@
                     "left"       : "Default `D`",
                     "name"       : "--collection-version",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text, any number of times",
+                    "choices"    : [],
                     "default"    : "['Hohonu_tide_Fore_River_Portland_ME']",
                     "flag"       : false,
                     "help"       :
@@ -1866,12 +1794,12 @@
                     "left"       : "Default `['Hohonu_tide_Fore_River_Portland_ME']`",
                     "name"       : "--dry-beds",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts" : "A number, any number of times",
+                    "choices" : [],
                     "default" : "[0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]",
                     "flag"    : false,
                     "help"    :
@@ -1879,12 +1807,12 @@
                     "left"    : "Default `[0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]`",
                     "name"    : "--gap-hours",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "500",
                     "flag"       : false,
                     "help"       :
@@ -1892,12 +1820,12 @@
                     "left"       : "Default `500`",
                     "name"       : "--gap-trials",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "25000",
                     "flag"       : false,
                     "help"       :
@@ -1905,12 +1833,12 @@
                     "left"       : "Default `25000`",
                     "name"       : "--gnss-radius-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : "3.0",
                     "flag"       : false,
                     "help"       :
@@ -1918,32 +1846,27 @@
                     "left"       : "Default `3.0`",
                     "name"       : "--gnss-span-years",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts": "Settings, each under its key",
-
-                    "default":
+                    "accepts"    : "Settings, each under its key",
+                    "choices"    : [],
+                    "default"    :
                         "{NWLON_8419870 = {source = \"noaa\", station = \"8423898\"}}",
-
-                    "flag": false,
-
-                    "help":
+                    "flag"       : false,
+                    "help"       :
                         "The head of each gauge whose pixels see other water than the gauge does, by its key in the station catalog, added to the gauge's level at each pass in the matchup, and so in the median residuals the network fit's baseline and curves take, every other gauge's level standing as it reads, whereas the network fit's elevations read each level without its head. The default sets Seavey Island, which sits up the Piscataqua from the river mouth its pixels see, on NOAA's predicted tide at Fort Point, 8423898, a harmonic station NOAA removed in April 2020 whose constants, a vector average over 2008 to 2016, it still publishes, at the mouth.",
-
-                    "left":
+                    "left"       :
                         "Default `{NWLON_8419870 = {source = \"noaa\", station = \"8423898\"}}`",
-
                     "name"       : "--heads",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts" : "One of `ssh-karin`, `ssh-karin-2`, `tide-free-height`",
+                    "choices" : ["ssh-karin", "ssh-karin-2", "tide-free-height"],
                     "default" : "tide-free-height",
                     "flag"    : false,
                     "help"    :
@@ -1951,12 +1874,12 @@
                     "left"    : "Default `tide-free-height`",
                     "name"    : "--height",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["ssh-karin", "ssh-karin-2", "tide-free-height"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "4",
                     "flag"       : false,
                     "help"       :
@@ -1964,12 +1887,12 @@
                     "left"       : "Default `4`",
                     "name"       : "--jump-cycles",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "One of `l2`, `l3`, any number of times",
+                    "choices"    : ["l2", "l3"],
                     "default"    : "[l3, l2]",
                     "flag"       : false,
                     "help"       :
@@ -1977,12 +1900,12 @@
                     "left"       : "Default `[l3, l2]`",
                     "name"       : "--levels",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["l2", "l3"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "700",
                     "flag"       : false,
                     "help"       :
@@ -1990,12 +1913,12 @@
                     "left"       : "Default `700`",
                     "name"       : "--max-cell-distance-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -2003,12 +1926,12 @@
                     "left"       : "Optional",
                     "name"       : "--max-cross-track-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : "3.0",
                     "flag"       : false,
                     "help"       :
@@ -2016,12 +1939,12 @@
                     "left"       : "Default `3.0`",
                     "name"       : "--max-deviations",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "1",
                     "flag"       : false,
                     "help"       :
@@ -2029,12 +1952,12 @@
                     "left"       : "Default `1`",
                     "name"       : "--min-coast-distance-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "0",
                     "flag"       : false,
                     "help"       :
@@ -2042,12 +1965,12 @@
                     "left"       : "Default `0`",
                     "name"       : "--min-cross-track-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : "0.5",
                     "flag"       : false,
                     "help"       :
@@ -2055,12 +1978,12 @@
                     "left"       : "Default `0.5`",
                     "name"       : "--min-pass-share",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "4",
                     "flag"       : false,
                     "help"       :
@@ -2068,12 +1991,12 @@
                     "left"       : "Default `4`",
                     "name"       : "--min-passes",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "5",
                     "flag"       : false,
                     "help"       :
@@ -2081,42 +2004,34 @@
                     "left"       : "Default `5`",
                     "name"       : "--min-samples",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts" : "Text, any number of times",
+                    "choices" : [],
                     "default" : "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']",
                     "flag"    : false,
-
-                    "help":
+                    "help"    :
                         "The anchors on the open coast, by default Eastport, Cutler, and Bar Harbor, on which a sweep chooses a setting apart from the one chosen on every anchor, as it does at the tidal-river gauges `spread_gauges` names.",
-
-                    "left":
+                    "left"    :
                         "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']`",
-
-                    "name"       : "--open-anchors",
+                    "name"    : "--open-anchors",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts" : "One of `bad`, `degraded`, `good`, `suspect`",
-                    "default" : "good",
-                    "flag"    : false,
-
-                    "help":
+                    "accepts"    : "One of `bad`, `degraded`, `good`, `suspect`",
+                    "choices"    : ["bad", "degraded", "good", "suspect"],
+                    "default"    : "good",
+                    "flag"       : false,
+                    "help"       :
                         "A quality band of a SWOT sample's height, `good` by default, which the mission's user handbook, JPL D-109532, names as the band a reader would normally use.",
-
                     "left"       : "Default `good`",
                     "name"       : "--quality-flag",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["bad", "degraded", "good", "suspect"],
-
-                    "readings": {
+                    "readings"   : {
                         "bad": "A flag of 2³¹ or more, which JPL D-56407 reads as bad.",
                         "degraded" :
                             "A flag from 2³⁰ up to 2³¹ − 1, which JPL D-56407 reads as degraded.",
@@ -2124,10 +2039,12 @@
                             "A flag of 0, the band the mission's user handbook, JPL D-109532, names as the one a reader would normally use.",
                         "suspect"  :
                             "A flag from 1 up to 2³⁰ − 1, which JPL D-56407 reads as suspect."
-                    }
+                    },
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "5000",
                     "flag"       : false,
                     "help"       :
@@ -2135,12 +2052,12 @@
                     "left"       : "Default `5000`",
                     "name"       : "--radius-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "50000",
                     "flag"       : false,
                     "help"       :
@@ -2148,55 +2065,47 @@
                     "left"       : "Default `50000`",
                     "name"       : "--reach-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts":
+                    "accepts"    :
                         "One of `gaussian`, `inverse-distance`, `linear`, `mean`, `median`, `nearest`, `plane`, `weighted`",
-
-                    "default" : "median",
-                    "flag"    : false,
-
-                    "help":
-                        "How the samples of one pass at one gauge reduce to one height, by default their median, which the closest comparisons with gauges take.",
-
-                    "left"       : "Default `median`",
-                    "name"       : "--reduction",
-                    "positional" : false,
-                    "required"   : false,
-
-                    "choices": [
+                    "choices"    : [
                         "gaussian", "inverse-distance", "linear", "mean",
                         "median", "nearest", "plane", "weighted"
                     ],
-
-                    "readings": {}
+                    "default"    : "median",
+                    "flag"       : false,
+                    "help"       :
+                        "How the samples of one pass at one gauge reduce to one height, by default their median, which the closest comparisons with gauges take.",
+                    "left"       : "Default `median`",
+                    "name"       : "--reduction",
+                    "positional" : false,
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts" : "One of `ellipsoid`, `navd88`",
-                    "default" : "navd88",
-                    "flag"    : false,
-
-                    "help":
+                    "accepts"    : "One of `ellipsoid`, `navd88`",
+                    "choices"    : ["ellipsoid", "navd88"],
+                    "default"    : "navd88",
+                    "flag"       : false,
+                    "help"       :
                         "A height reference, NAVD 88 by default, the datum every gauge series reads on, Bar Harbor's through the offset the station catalog measures from mean lower low water.",
-
                     "left"       : "Default `navd88`",
                     "name"       : "--reference",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["ellipsoid", "navd88"],
-
-                    "readings": {
+                    "readings"   : {
                         "ellipsoid" :
                             "The WGS 84 ellipsoid, which the SWOT product reports its own heights above.",
                         "navd88"    :
                             "NAVD 88, the datum every gauge series reads on, Bar Harbor's through the offset the station catalog measures."
-                    }
+                    },
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "1000",
                     "flag"       : false,
                     "help"       :
@@ -2204,32 +2113,27 @@
                     "left"       : "Default `1000`",
                     "name"       : "--resamples",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts": "Text, any number of times",
-
-                    "default":
+                    "accepts"    : "Text, any number of times",
+                    "choices"    : [],
+                    "default"    :
                         "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']",
-
-                    "flag": false,
-
-                    "help":
+                    "flag"       : false,
+                    "help"       :
                         "The anchors a setting of the height is scored on, each held out in turn and the setting chosen on the rest, by default the five NOAA stations, Eastport, Cutler, Bar Harbor, Portland, and Seavey Island, whose datums NOAA surveys.",
-
-                    "left":
+                    "left"       :
                         "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']`",
-
                     "name"       : "--scored-anchors",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : "10.0",
                     "flag"       : false,
                     "help"       :
@@ -2237,12 +2141,12 @@
                     "left"       : "Default `10.0`",
                     "name"       : "--screen-deviations",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "0",
                     "flag"       : false,
                     "help"       :
@@ -2250,56 +2154,46 @@
                     "left"       : "Default `0`",
                     "name"       : "--seed",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts": "Text, any number of times",
-
-                    "default":
+                    "accepts"    : "Text, any number of times",
+                    "choices"    : [],
+                    "default"    :
                         "['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']",
-
-                    "flag": false,
-
-                    "help":
+                    "flag"       : false,
+                    "help"       :
                         "The gauges on tidal rivers a setting of the height is scored on apart from the anchors, by the spread of their residuals beside their datum, since an error in a gauge's survey moves only their mean, by default Bath and the two sensors at Machias.",
-
-                    "left":
+                    "left"       :
                         "Default `['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']`",
-
                     "name"       : "--spread-gauges",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts":
+                    "accepts"    :
                         "One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin`, any number of times",
-
-                    "default" : "[continental-water, open-ocean]",
-                    "flag"    : false,
-
-                    "help":
-                        "The surface types a selection keeps a Level 2 sample over, by default open ocean and continental water.",
-
-                    "left"       : "Default `[continental-water, open-ocean]`",
-                    "name"       : "--surfaces",
-                    "positional" : false,
-                    "required"   : false,
-
-                    "choices": [
+                    "choices"    : [
                         "aquatic-vegetation", "continental-ice-snow",
                         "continental-water", "floating-ice",
                         "land", "open-ocean",
                         "salted-basin"
                     ],
-
-                    "readings": {}
+                    "default"    : "[continental-water, open-ocean]",
+                    "flag"       : false,
+                    "help"       :
+                        "The surface types a selection keeps a Level 2 sample over, by default open ocean and continental water.",
+                    "left"       : "Default `[continental-water, open-ocean]`",
+                    "name"       : "--surfaces",
+                    "positional" : false,
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "One of `analytic`, `bootstrap`, `swot`",
+                    "choices"    : ["analytic", "bootstrap", "swot"],
                     "default"    : "bootstrap",
                     "flag"       : false,
                     "help"       :
@@ -2307,12 +2201,12 @@
                     "left"       : "Default `bootstrap`",
                     "name"       : "--uncertainty",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["analytic", "bootstrap", "swot"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "10000",
                     "flag"       : false,
                     "help"       :
@@ -2320,12 +2214,12 @@
                     "left"       : "Default `10000`",
                     "name"       : "--unsmoothed-reach-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "30",
                     "flag"       : false,
                     "help"       :
@@ -2333,12 +2227,12 @@
                     "left"       : "Default `30`",
                     "name"       : "--window-minutes",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -2346,14 +2240,14 @@
                     "left"       : "Off",
                     "name"       : "--verbose",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 }
             ],
             [
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -2361,12 +2255,12 @@
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -2374,14 +2268,14 @@
                     "left"       : "Off",
                     "name"       : "--verbose",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 }
             ],
             [
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -2389,12 +2283,12 @@
                     "left"       : "Optional",
                     "name"       : "--clip-deviations",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text",
+                    "choices"    : [],
                     "default"    : "SWOT_L2_LR_SSH_D",
                     "flag"       : false,
                     "help"       :
@@ -2402,12 +2296,12 @@
                     "left"       : "Default `SWOT_L2_LR_SSH_D`",
                     "name"       : "--collection-short-name",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "One of `basic`, `expert`, `unsmoothed`, `windwave`",
+                    "choices"    : ["basic", "expert", "unsmoothed", "windwave"],
                     "default"    : "expert",
                     "flag"       : false,
                     "help"       :
@@ -2415,12 +2309,12 @@
                     "left"       : "Default `expert`",
                     "name"       : "--collection-variant",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["basic", "expert", "unsmoothed", "windwave"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text",
+                    "choices"    : [],
                     "default"    : "D",
                     "flag"       : false,
                     "help"       :
@@ -2428,12 +2322,12 @@
                     "left"       : "Default `D`",
                     "name"       : "--collection-version",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "Text, any number of times",
+                    "choices"    : [],
                     "default"    : "['Hohonu_tide_Fore_River_Portland_ME']",
                     "flag"       : false,
                     "help"       :
@@ -2441,12 +2335,12 @@
                     "left"       : "Default `['Hohonu_tide_Fore_River_Portland_ME']`",
                     "name"       : "--dry-beds",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts" : "A number, any number of times",
+                    "choices" : [],
                     "default" : "[0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]",
                     "flag"    : false,
                     "help"    :
@@ -2454,12 +2348,12 @@
                     "left"    : "Default `[0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]`",
                     "name"    : "--gap-hours",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "500",
                     "flag"       : false,
                     "help"       :
@@ -2467,12 +2361,12 @@
                     "left"       : "Default `500`",
                     "name"       : "--gap-trials",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "25000",
                     "flag"       : false,
                     "help"       :
@@ -2480,12 +2374,12 @@
                     "left"       : "Default `25000`",
                     "name"       : "--gnss-radius-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : "3.0",
                     "flag"       : false,
                     "help"       :
@@ -2493,32 +2387,27 @@
                     "left"       : "Default `3.0`",
                     "name"       : "--gnss-span-years",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts": "Settings, each under its key",
-
-                    "default":
+                    "accepts"    : "Settings, each under its key",
+                    "choices"    : [],
+                    "default"    :
                         "{NWLON_8419870 = {source = \"noaa\", station = \"8423898\"}}",
-
-                    "flag": false,
-
-                    "help":
+                    "flag"       : false,
+                    "help"       :
                         "The head of each gauge whose pixels see other water than the gauge does, by its key in the station catalog, added to the gauge's level at each pass in the matchup, and so in the median residuals the network fit's baseline and curves take, every other gauge's level standing as it reads, whereas the network fit's elevations read each level without its head. The default sets Seavey Island, which sits up the Piscataqua from the river mouth its pixels see, on NOAA's predicted tide at Fort Point, 8423898, a harmonic station NOAA removed in April 2020 whose constants, a vector average over 2008 to 2016, it still publishes, at the mouth.",
-
-                    "left":
+                    "left"       :
                         "Default `{NWLON_8419870 = {source = \"noaa\", station = \"8423898\"}}`",
-
                     "name"       : "--heads",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts" : "One of `ssh-karin`, `ssh-karin-2`, `tide-free-height`",
+                    "choices" : ["ssh-karin", "ssh-karin-2", "tide-free-height"],
                     "default" : "tide-free-height",
                     "flag"    : false,
                     "help"    :
@@ -2526,12 +2415,12 @@
                     "left"    : "Default `tide-free-height`",
                     "name"    : "--height",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["ssh-karin", "ssh-karin-2", "tide-free-height"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "4",
                     "flag"       : false,
                     "help"       :
@@ -2539,12 +2428,12 @@
                     "left"       : "Default `4`",
                     "name"       : "--jump-cycles",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "One of `l2`, `l3`, any number of times",
+                    "choices"    : ["l2", "l3"],
                     "default"    : "[l3, l2]",
                     "flag"       : false,
                     "help"       :
@@ -2552,12 +2441,12 @@
                     "left"       : "Default `[l3, l2]`",
                     "name"       : "--levels",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["l2", "l3"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "700",
                     "flag"       : false,
                     "help"       :
@@ -2565,12 +2454,12 @@
                     "left"       : "Default `700`",
                     "name"       : "--max-cell-distance-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -2578,12 +2467,12 @@
                     "left"       : "Optional",
                     "name"       : "--max-cross-track-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : "3.0",
                     "flag"       : false,
                     "help"       :
@@ -2591,12 +2480,12 @@
                     "left"       : "Default `3.0`",
                     "name"       : "--max-deviations",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "1",
                     "flag"       : false,
                     "help"       :
@@ -2604,12 +2493,12 @@
                     "left"       : "Default `1`",
                     "name"       : "--min-coast-distance-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "0",
                     "flag"       : false,
                     "help"       :
@@ -2617,12 +2506,12 @@
                     "left"       : "Default `0`",
                     "name"       : "--min-cross-track-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : "0.5",
                     "flag"       : false,
                     "help"       :
@@ -2630,12 +2519,12 @@
                     "left"       : "Default `0.5`",
                     "name"       : "--min-pass-share",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "4",
                     "flag"       : false,
                     "help"       :
@@ -2643,12 +2532,12 @@
                     "left"       : "Default `4`",
                     "name"       : "--min-passes",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "5",
                     "flag"       : false,
                     "help"       :
@@ -2656,42 +2545,34 @@
                     "left"       : "Default `5`",
                     "name"       : "--min-samples",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts" : "Text, any number of times",
+                    "choices" : [],
                     "default" : "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']",
                     "flag"    : false,
-
-                    "help":
+                    "help"    :
                         "The anchors on the open coast, by default Eastport, Cutler, and Bar Harbor, on which a sweep chooses a setting apart from the one chosen on every anchor, as it does at the tidal-river gauges `spread_gauges` names.",
-
-                    "left":
+                    "left"    :
                         "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']`",
-
-                    "name"       : "--open-anchors",
+                    "name"    : "--open-anchors",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts" : "One of `bad`, `degraded`, `good`, `suspect`",
-                    "default" : "good",
-                    "flag"    : false,
-
-                    "help":
+                    "accepts"    : "One of `bad`, `degraded`, `good`, `suspect`",
+                    "choices"    : ["bad", "degraded", "good", "suspect"],
+                    "default"    : "good",
+                    "flag"       : false,
+                    "help"       :
                         "A quality band of a SWOT sample's height, `good` by default, which the mission's user handbook, JPL D-109532, names as the band a reader would normally use.",
-
                     "left"       : "Default `good`",
                     "name"       : "--quality-flag",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["bad", "degraded", "good", "suspect"],
-
-                    "readings": {
+                    "readings"   : {
                         "bad": "A flag of 2³¹ or more, which JPL D-56407 reads as bad.",
                         "degraded" :
                             "A flag from 2³⁰ up to 2³¹ − 1, which JPL D-56407 reads as degraded.",
@@ -2699,10 +2580,12 @@
                             "A flag of 0, the band the mission's user handbook, JPL D-109532, names as the one a reader would normally use.",
                         "suspect"  :
                             "A flag from 1 up to 2³⁰ − 1, which JPL D-56407 reads as suspect."
-                    }
+                    },
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "5000",
                     "flag"       : false,
                     "help"       :
@@ -2710,12 +2593,12 @@
                     "left"       : "Default `5000`",
                     "name"       : "--radius-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "50000",
                     "flag"       : false,
                     "help"       :
@@ -2723,55 +2606,47 @@
                     "left"       : "Default `50000`",
                     "name"       : "--reach-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts":
+                    "accepts"    :
                         "One of `gaussian`, `inverse-distance`, `linear`, `mean`, `median`, `nearest`, `plane`, `weighted`",
-
-                    "default" : "median",
-                    "flag"    : false,
-
-                    "help":
-                        "How the samples of one pass at one gauge reduce to one height, by default their median, which the closest comparisons with gauges take.",
-
-                    "left"       : "Default `median`",
-                    "name"       : "--reduction",
-                    "positional" : false,
-                    "required"   : false,
-
-                    "choices": [
+                    "choices"    : [
                         "gaussian", "inverse-distance", "linear", "mean",
                         "median", "nearest", "plane", "weighted"
                     ],
-
-                    "readings": {}
+                    "default"    : "median",
+                    "flag"       : false,
+                    "help"       :
+                        "How the samples of one pass at one gauge reduce to one height, by default their median, which the closest comparisons with gauges take.",
+                    "left"       : "Default `median`",
+                    "name"       : "--reduction",
+                    "positional" : false,
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts" : "One of `ellipsoid`, `navd88`",
-                    "default" : "navd88",
-                    "flag"    : false,
-
-                    "help":
+                    "accepts"    : "One of `ellipsoid`, `navd88`",
+                    "choices"    : ["ellipsoid", "navd88"],
+                    "default"    : "navd88",
+                    "flag"       : false,
+                    "help"       :
                         "A height reference, NAVD 88 by default, the datum every gauge series reads on, Bar Harbor's through the offset the station catalog measures from mean lower low water.",
-
                     "left"       : "Default `navd88`",
                     "name"       : "--reference",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["ellipsoid", "navd88"],
-
-                    "readings": {
+                    "readings"   : {
                         "ellipsoid" :
                             "The WGS 84 ellipsoid, which the SWOT product reports its own heights above.",
                         "navd88"    :
                             "NAVD 88, the datum every gauge series reads on, Bar Harbor's through the offset the station catalog measures."
-                    }
+                    },
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "1000",
                     "flag"       : false,
                     "help"       :
@@ -2779,32 +2654,27 @@
                     "left"       : "Default `1000`",
                     "name"       : "--resamples",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts": "Text, any number of times",
-
-                    "default":
+                    "accepts"    : "Text, any number of times",
+                    "choices"    : [],
+                    "default"    :
                         "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']",
-
-                    "flag": false,
-
-                    "help":
+                    "flag"       : false,
+                    "help"       :
                         "The anchors a setting of the height is scored on, each held out in turn and the setting chosen on the rest, by default the five NOAA stations, Eastport, Cutler, Bar Harbor, Portland, and Seavey Island, whose datums NOAA surveys.",
-
-                    "left":
+                    "left"       :
                         "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']`",
-
                     "name"       : "--scored-anchors",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A number",
+                    "choices"    : [],
                     "default"    : "10.0",
                     "flag"       : false,
                     "help"       :
@@ -2812,12 +2682,12 @@
                     "left"       : "Default `10.0`",
                     "name"       : "--screen-deviations",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "0",
                     "flag"       : false,
                     "help"       :
@@ -2825,56 +2695,46 @@
                     "left"       : "Default `0`",
                     "name"       : "--seed",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts": "Text, any number of times",
-
-                    "default":
+                    "accepts"    : "Text, any number of times",
+                    "choices"    : [],
+                    "default"    :
                         "['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']",
-
-                    "flag": false,
-
-                    "help":
+                    "flag"       : false,
+                    "help"       :
                         "The gauges on tidal rivers a setting of the height is scored on apart from the anchors, by the spread of their residuals beside their datum, since an error in a gauge's survey moves only their mean, by default Bath and the two sensors at Machias.",
-
-                    "left":
+                    "left"       :
                         "Default `['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']`",
-
                     "name"       : "--spread-gauges",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
-                    "accepts":
+                    "accepts"    :
                         "One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin`, any number of times",
-
-                    "default" : "[continental-water, open-ocean]",
-                    "flag"    : false,
-
-                    "help":
-                        "The surface types a selection keeps a Level 2 sample over, by default open ocean and continental water.",
-
-                    "left"       : "Default `[continental-water, open-ocean]`",
-                    "name"       : "--surfaces",
-                    "positional" : false,
-                    "required"   : false,
-
-                    "choices": [
+                    "choices"    : [
                         "aquatic-vegetation", "continental-ice-snow",
                         "continental-water", "floating-ice",
                         "land", "open-ocean",
                         "salted-basin"
                     ],
-
-                    "readings": {}
+                    "default"    : "[continental-water, open-ocean]",
+                    "flag"       : false,
+                    "help"       :
+                        "The surface types a selection keeps a Level 2 sample over, by default open ocean and continental water.",
+                    "left"       : "Default `[continental-water, open-ocean]`",
+                    "name"       : "--surfaces",
+                    "positional" : false,
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "One of `analytic`, `bootstrap`, `swot`",
+                    "choices"    : ["analytic", "bootstrap", "swot"],
                     "default"    : "bootstrap",
                     "flag"       : false,
                     "help"       :
@@ -2882,12 +2742,12 @@
                     "left"       : "Default `bootstrap`",
                     "name"       : "--uncertainty",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : ["analytic", "bootstrap", "swot"],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "10000",
                     "flag"       : false,
                     "help"       :
@@ -2895,12 +2755,12 @@
                     "left"       : "Default `10000`",
                     "name"       : "--unsmoothed-reach-m",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : "30",
                     "flag"       : false,
                     "help"       :
@@ -2908,12 +2768,12 @@
                     "left"       : "Default `30`",
                     "name"       : "--window-minutes",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -2921,14 +2781,14 @@
                     "left"       : "Off",
                     "name"       : "--verbose",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 }
             ],
             [
                 {
                     "accepts"    : "A whole number",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -2936,12 +2796,12 @@
                     "left"       : "Required",
                     "name"       : "--issue",
                     "positional" : false,
-                    "required"   : true,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : true
                 },
                 {
                     "accepts"    : "A path",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -2949,12 +2809,12 @@
                     "left"       : "Optional",
                     "name"       : "--closing",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "A path",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
@@ -2962,12 +2822,12 @@
                     "left"       : "Optional",
                     "name"       : "--opening",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -2975,12 +2835,12 @@
                     "left"       : "Off",
                     "name"       : "--refresh",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 },
                 {
                     "accepts"    : "No value",
+                    "choices"    : [],
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
@@ -2988,9 +2848,8 @@
                     "left"       : "Off",
                     "name"       : "--yes",
                     "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
+                    "readings"   : {},
+                    "required"   : false
                 }
             ]
         ],

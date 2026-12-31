@@ -1,5 +1,5 @@
 {
-    "durations": {
+    "durations"  : {
         "arrive"  : 380,
         "compute" : 720,
         "enter"   : 300,
@@ -24,17 +24,14 @@
         "unveil"  : 1000,
         "zoom"    : 680
     },
-
-    "glide": [0.32, 0.72, 0, 1],
-
-    "opacities": [
+    "glide"      : [0.32, 0.72, 0, 1],
+    "opacities"  : [
         0, 7, 7.5, 8, 10, 12, 13, 15,
         16, 17, 18, 20, 22, 25, 26, 28,
         30, 32, 35, 38, 40, 45, 50, 55,
         60, 62, 70, 75, 80, 85, 90, 100
     ],
-
-    "pauses": {
+    "pauses"     : {
         "aim"      : 450,
         "beat"     : 150,
         "calm"     : 200,
@@ -55,11 +52,9 @@
         "swell"    : 1300,
         "tile"     : 90
     },
-
-    "properties": {
+    "properties" : {
         "glide" : "cubic-bezier(0.32, 0.72, 0, 1)",
         "sine"  : "cubic-bezier(0.37, 0, 0.63, 1)"
     },
-
-    "shapes": {"half": 0.2, "mark": 18}
+    "shapes"     : {"half": 0.2, "mark": 18}
 }

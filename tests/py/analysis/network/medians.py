@@ -95,12 +95,10 @@ def test_the_curves_narrow_as_passes_are_taken():
     """
     curves = passes(12).curves(orderings=20, resamples=50, seed=1)
     widths = (
-        (
-            curves.filter(col("order") == "random")
-                  .sort("n")
-                  .select(width=col("high") - col("low"))
-        )["width"]
-    )
+        curves.filter(col("order") == "random")
+              .sort("n")
+              .select(width=col("high") - col("low"))
+    )["width"]
 
     assert curves["n"].max() == 12
     assert (

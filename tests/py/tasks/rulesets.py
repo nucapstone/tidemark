@@ -248,8 +248,10 @@ def test_the_shipped_rulesets_send_the_bodies_their_json_files_held(
             "name"          : "main branch protection",
             "target"        : "branch",
             "bypass_actors" : [],
-            "conditions": {"ref_name": {"exclude": [], "include": ["refs/heads/main"]}},
-            "rules": [
+            "conditions"    : {
+                "ref_name": {"exclude": [], "include": ["refs/heads/main"]}
+            },
+            "rules"         : [
                 {
                     "type"       : "pull_request",
                     "parameters" : {

@@ -1,12 +1,23 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
-import { type Connect, type Plugin, type ViteDevServer, send } from 'vite'
+import { type Plugin, send } from 'vite'
 
-import { REPLAY }            from '../shared/sandbox/replay.ts'
+import { REPLAY } from '../shared/sandbox/replay.ts'
 import { cacheDir, siteDir } from '../shared/site/paths.ts'
-import type { Previews }     from './head.ts'
-import { styled }            from './plugins.ts'
+import type { Middleware, MiddlewareServer } from './deferred.ts'
+import type { Previews } from './head.ts'
+import { styled } from './plugins.ts'
+
+/** The client module graph and transforms used to build a card's stylesheet. */
+interface PreviewServer extends MiddlewareServer {
+  environments: {
+    client: {
+      moduleGraph: { getModuleByUrl(url: string): Promise<{ importedModules: Iterable<{ url: string }> } | undefined> }
+      transformRequest(url: string): Promise<{ code: string } | null>
+    }
+  }
+}
 
 /**
  * Where a replay's rebuild holds `replay.json`, beneath the folder
@@ -22,22 +33,27 @@ const FOUND = `*/repo/docs/.vitepress/dist/${REPLAY}`
  * Returns:
  *   The file's path, or `undefined` where no replay wrote one.
  */
-export const lastReplay = (replays: string): string | undefined => fs.globSync(FOUND, { cwd: replays })
-  .map(found => path.join(replays, found))
-  .toSorted((one, other) => fs.statSync(other).mtimeMs - fs.statSync(one).mtimeMs)[0]
+export const lastReplay = (replays: string): string | undefined =>
+  fs
+    .globSync(FOUND, { cwd: replays })
+    .map(found => path.join(replays, found))
+    .toSorted((one, other) => fs.statSync(other).mtimeMs - fs.statSync(one).mtimeMs)[0]
 
 /**
  * Reads the stylesheet the dev server serves, each sheet the theme at `theme`
  * imports as Vite builds it, in the order the theme imports them, which a card
  * is painted by in place of the sheet a build writes.
  */
-async function servedSheet(server: ViteDevServer, theme: string): Promise<string> {
+async function servedSheet(server: PreviewServer, theme: string): Promise<string> {
   const client = server.environments.client
-  const url    = `/@fs${theme}`
+  const url = `/@fs${theme}`
   await client.transformRequest(url)
   const sheets = [...(await client.moduleGraph.getModuleByUrl(url))!.importedModules].filter(sheet => styled(sheet.url))
-  const served = await Promise.all(sheets.map(async sheet =>
-    (await client.transformRequest(`${sheet.url}${sheet.url.includes('?') ? '&' : '?'}direct`))!.code))
+  const served = await Promise.all(
+    sheets.map(
+      async sheet => (await client.transformRequest(`${sheet.url}${sheet.url.includes('?') ? '&' : '?'}direct`))!.code
+    )
+  )
   return served.join('\n')
 }
 
@@ -53,16 +69,16 @@ async function servedSheet(server: ViteDevServer, theme: string): Promise<string
  *   previews : The previews the configuration names each page's card through.
  *   metaUrl  : Where the configuration sits.
  */
-export function serving(previews: Previews, metaUrl: string): Plugin {
+export function serving(previews: Pick<Previews, 'drawnAt'>, metaUrl: string) {
   const replays = cacheDir(metaUrl, 'replay')
-  const theme   = path.join(siteDir(metaUrl), 'theme', 'index.ts')
+  const theme = path.join(siteDir(metaUrl), 'theme', 'index.ts')
   return {
     apply: 'serve',
-    configureServer(server) {
+    configureServer(server: PreviewServer) {
       const { base } = server.config
-      const answer   = async (...[request, response, next]: Parameters<Connect.NextHandleFunction>): Promise<void> => {
+      const answer = async (...[request, response, next]: Parameters<Middleware>): Promise<void> => {
         const asked = decodeURIComponent(new URL(request.url ?? '/', 'http://served').pathname)
-        const file  = asked.startsWith(base) ? asked.slice(base.length) : undefined
+        const file = asked.startsWith(base) ? asked.slice(base.length) : undefined
         if (file === REPLAY) {
           const found = lastReplay(replays)
           if (found === undefined) response.writeHead(404).end()
@@ -77,8 +93,10 @@ export function serving(previews: Previews, metaUrl: string): Plugin {
           next(error)
         }
       }
-      server.middlewares.use((request, response, next) => { void answer(request, response, next) })
+      server.middlewares.use((request, response, next) => {
+        void answer(request, response, next)
+      })
     },
     name: 'tidemark-serving'
-  }
+  } satisfies Plugin
 }

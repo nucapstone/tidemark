@@ -1,13 +1,13 @@
-import * as svg                                    from '@tidemark/kit/drawing'
-import { Reach, touching }                         from '@tidemark/kit/chrome'
-import { Stack, Tabs }                             from '@tidemark/kit/controls'
-import { tv }                                      from 'tailwind-variants/lite'
+import * as svg from '@tidemark/kit/drawing'
+import { Reach, touching } from '@tidemark/kit/chrome'
+import { Stack, Tabs } from '@tidemark/kit/controls'
+import { tv } from 'tailwind-variants/lite'
 import { type PropType, type Ref, type VNode, computed, defineComponent, mergeProps, shallowRef, useId } from 'vue'
 
-import { HUES, type Kind }                         from '../../../lib/shared/data/credits.ts'
-import type { Credit }                             from '../../../lib/shared/site/content-schemas.ts'
-import { Playing }                                 from './playing.ts'
-import { BOX, POSTERS }                            from './posters.ts'
+import { HUES, type Kind } from '../../../lib/shared/data/credits.ts'
+import type { Credit } from '../../../lib/shared/site/content-schemas.ts'
+import { Playing } from './playing.ts'
+import { BOX, POSTERS } from './posters.ts'
 
 /**
  * How many kind badges stand in each of the wall's two rows.
@@ -24,18 +24,18 @@ const ABREAST = 3
  */
 const PARTS = tv({
   slots: {
-    chips  : 'm-0 flex list-none flex-wrap gap-8 p-0',
-    cite   : 'grid grid-cols-mark items-baseline gap-x-10 border-t border-rule pt-10',
-    cited  : 'm-0 text-14/1.5 text-pretty wrap-anywhere text-ink',
-    count  : 'flex items-center gap-6 caps whitespace-nowrap text-quiet',
-    label  : 'm-0 caps text-hue-ink',
-    layer  : 'grid content-start gap-10',
-    name   : 'min-w-0 font-title text-15/1.2 font-400 text-ink',
-    named  : 'flex items-end border-b-2 border-hue pb-4',
-    strip  : 'order-1 col-span-3 mb-14 rounded-8 bg-sunken px-18 py-14 @max-480:px-14',
-    wall   : 'grid grid-cols-3 gap-x-12 gap-y-0 px-22 pt-20 pb-10 @max-480:px-16 @max-480:pt-16',
-    work   : 'text-quiet',
-    year   : 'caps text-quiet tabular-nums',
+    chips: 'm-0 flex list-none flex-wrap gap-8 p-0',
+    cite: 'grid grid-cols-mark items-baseline gap-x-10 border-t border-rule pt-10',
+    cited: 'm-0 text-14/1.5 text-pretty wrap-anywhere text-ink',
+    count: 'flex items-center gap-6 caps whitespace-nowrap text-quiet',
+    label: 'm-0 caps text-hue-ink',
+    layer: 'grid content-start gap-10',
+    name: 'min-w-0 font-title text-15/1.2 font-400 text-ink',
+    named: 'flex items-end border-b-2 border-hue pb-4',
+    strip: 'order-1 col-span-3 mb-14 rounded-8 bg-sunken px-18 py-14 @max-480:px-14',
+    wall: 'grid grid-cols-3 gap-x-12 gap-y-0 px-22 pt-20 pb-10 @max-480:px-16 @max-480:pt-16',
+    work: 'text-quiet',
+    year: 'caps text-quiet tabular-nums',
 
     badge: [
       'group/badge row-span-3 grid w-full min-w-0 cursor-pointer grid-rows-subgrid gap-y-6 border-0',
@@ -87,21 +87,15 @@ const ROWS: Readonly<Record<string, number>> = { ArrowDown: ABREAST, ArrowUp: -A
  * pointer leaves.
  */
 const badge = (
-  drawn   : string,
-  kind    : Kind,
-  many    : number,
-  marks   : Record<string, unknown>,
-  playing : Playing,
-  second  : boolean,
-  shown   : boolean
+  drawn: string,
+  kind: Kind,
+  many: number,
+  marks: Record<string, unknown>,
+  playing: Playing,
+  second: boolean,
+  shown: boolean
 ): VNode => (
-  <button
-    {...marks}
-    class={PARTS({ second }).badge()}
-    data-shown={svg.flag(shown)}
-    key={kind}
-    style={tinted(kind)}
-  >
+  <button {...marks} class={PARTS({ second }).badge()} data-shown={svg.flag(shown)} key={kind} style={tinted(kind)}>
     <span
       {...playing.handlers(kind)}
       aria-hidden='true'
@@ -111,8 +105,13 @@ const badge = (
     >
       <svg innerHTML={drawn} stroke-linecap='round' stroke-linejoin='round' viewBox={BOX.join(' ')} />
     </span>
-    <span class={PARTS().named()}><span class={PARTS().name()}>{kind}</span></span>
-    <span class={PARTS().count()}><span aria-hidden='true' class={PARTS().swatch()} />{counted(many)}</span>
+    <span class={PARTS().named()}>
+      <span class={PARTS().name()}>{kind}</span>
+    </span>
+    <span class={PARTS().count()}>
+      <span aria-hidden='true' class={PARTS().swatch()} />
+      {counted(many)}
+    </span>
   </button>
 )
 
@@ -129,12 +128,7 @@ const counted = (many: number): string => `${many} ${many === 1 ? 'source' : 'so
  * of following the link, which a second tap follows, and holding the layer
  * plays the kind's poster as holding the poster does.
  */
-const layer = (
-  kind    : Kind,
-  playing : Playing,
-  reached : Ref<string | null>,
-  sources : readonly Credit[]
-): VNode => {
+const layer = (kind: Kind, playing: Playing, reached: Ref<string | null>, sources: readonly Credit[]): VNode => {
   const current = sources.find(({ key }) => key === reached.value) ?? sources[0]!
   return (
     <div {...playing.handlers(kind)} class={PARTS().layer()} key={kind} style={tinted(kind)}>
@@ -165,7 +159,9 @@ const layer = (
         ))}
       </ul>
       <div class={PARTS().cite()}>
-        <span aria-hidden='true' class={PARTS().label()}>cite</span>
+        <span aria-hidden='true' class={PARTS().label()}>
+          cite
+        </span>
         <Stack cut shown={current.key}>
           {{ default: () => sources.map(line) }}
         </Stack>
@@ -180,8 +176,9 @@ const layer = (
  * it appears in set quiet in roman.
  */
 const line = ({ citation, key }: Credit): VNode => {
-  const words = citation.replace(TITLE, '<cite>$1</cite>')
-    .replace(WORK, `<span class="${PARTS().work()}">$1$2</span>`)
+  const words = citation
+    .replace(TITLE, '<cite>$1</cite>')
+    .replaceAll(WORK, `<span class="${PARTS().work()}">$1$2</span>`)
   return <p class={PARTS().cited()} innerHTML={words} key={key} />
 }
 
@@ -192,9 +189,9 @@ const line = ({ citation, key }: Credit): VNode => {
 function rowJump(event: KeyboardEvent): void {
   const row = ROWS[event.key]
   if (row === undefined) return
-  const from   = event.currentTarget as HTMLElement
+  const from = event.currentTarget as HTMLElement
   const badges = [...from.parentElement!.querySelectorAll<HTMLElement>('[role="tab"]')]
-  const to     = badges[badges.indexOf(from) + row]
+  const to = badges[badges.indexOf(from) + row]
   if (!to) return
   event.preventDefault()
   to.focus()
@@ -204,6 +201,37 @@ function rowJump(event: KeyboardEvent): void {
  * The hue `kind` sets on its badge and its layer of the strip.
  */
 const tinted = (kind: Kind): Record<string, string> => ({ '--tm-hue': `var(--tm-${HUES[kind]}-shown)` })
+
+/**
+ * Builds the trigger attributes and pointer/focus handlers for one kind's badge.
+ */
+const marked = (tabs: Tabs, reach: Reach<Kind>, panel: string, kind: Kind): Record<string, unknown> =>
+  mergeProps(tabs.trigger(kind), {
+    'aria-controls': panel,
+    onBlur: reach.release,
+    onFocus: () => {
+      reach.picked.value = kind
+    },
+    onKeydown: rowJump,
+    onPointerenter: () => {
+      reach.hold(kind)
+    },
+    onPointerleave: reach.release
+  })
+
+/**
+ * Connects the tab machine to the wall's active kind and panel id.
+ */
+const tabControl = (reach: Reach<Kind>, panel: string): Tabs =>
+  new Tabs(
+    computed({
+      get: () => reach.picked.value,
+      set: value => {
+        if (value) reach.picked.value = value as Kind
+      }
+    }),
+    { ids: { content: () => panel }, label: 'Data kinds', loopFocus: false }
+  )
 
 /**
  * The kinds of data as a wall of badges, each poster drawn in one family, a
@@ -217,39 +245,38 @@ export const Wall = defineComponent({
   name: 'Wall',
 
   props: {
-    kinds   : { required: true, type: Array as PropType<readonly Kind[]> },
-    sources : { required: true, type: Array as PropType<readonly Credit[]> }
+    kinds: { required: true, type: Array as PropType<readonly Kind[]> },
+    sources: { required: true, type: Array as PropType<readonly Credit[]> }
   },
 
   setup(props) {
-    const drawn   = Object.fromEntries(props.kinds.map(kind => [kind, POSTERS[kind]()]))
+    const drawn = Object.fromEntries(props.kinds.map(kind => [kind, POSTERS[kind]()]))
     const grouped = Map.groupBy(props.sources, ({ kind }) => kind)
-    const listed  = (kind: Kind): readonly Credit[] => grouped.get(kind) ?? []
-    const reach   = new Reach(shallowRef(props.kinds[0]!))
+    const listed = (kind: Kind): readonly Credit[] => grouped.get(kind) ?? []
+    const reach = new Reach(shallowRef(props.kinds[0]!))
     const playing = new Playing()
-    const panel   = useId()
+    const panel = useId()
     const reached = shallowRef<string | null>(null)
-    const tabs    = new Tabs(computed({
-      get : () => reach.picked.value,
-      set : value => { if (value) reach.picked.value = value as Kind }
-    }), { ids: { content: () => panel }, label: 'Data kinds', loopFocus: false })
-    const kept   = (): void => { reach.hold(reach.shown.value) }
-    const marked = (kind: Kind): Record<string, unknown> => mergeProps(tabs.trigger(kind), {
-      'aria-controls'  : panel,
-      'onBlur'         : reach.release,
-      'onFocus'        : () => { reach.picked.value = kind },
-      'onKeydown'      : rowJump,
-      'onPointerenter' : () => { reach.hold(kind) },
-      'onPointerleave' : reach.release
-    })
+    const tabs = tabControl(reach, panel)
+    const kept = (): void => {
+      reach.hold(reach.shown.value)
+    }
     return () => {
       const shown = reach.shown.value
       return (
         <div {...tabs.root} class={PARTS().wall()}>
           <div {...tabs.list} class='contents'>
-            {props.kinds.map((kind, at) => badge(
-              drawn[kind]!, kind, listed(kind).length, marked(kind), playing, at >= ABREAST, kind === shown
-            ))}
+            {props.kinds.map((kind, at) =>
+              badge(
+                drawn[kind]!,
+                kind,
+                listed(kind).length,
+                marked(tabs, reach, panel, kind),
+                playing,
+                at >= ABREAST,
+                kind === shown
+              )
+            )}
           </div>
           <div
             class={PARTS().strip()}

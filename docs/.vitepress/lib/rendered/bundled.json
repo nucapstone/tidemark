@@ -1,243 +1,212 @@
 {
     "@floating-ui/core"  : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021-present Floating UI contributors"]
+        "copyrights" : ["Copyright (c) 2021-present Floating UI contributors"],
+        "license"    : "MIT"
     },
     "@floating-ui/dom"   : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021-present Floating UI contributors"]
+        "copyrights" : ["Copyright (c) 2021-present Floating UI contributors"],
+        "license"    : "MIT"
     },
     "@floating-ui/utils" : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021-present Floating UI contributors"]
+        "copyrights" : ["Copyright (c) 2021-present Floating UI contributors"],
+        "license"    : "MIT"
     },
     "@fontsource-variable/jetbrains-mono" : {
-        "license"    : "OFL-1.1",
         "copyrights" : [
             "Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)"
-        ]
+        ],
+        "license"    : "OFL-1.1"
     },
     "@fontsource-variable/literata"       : {
-        "license"    : "OFL-1.1",
         "copyrights" : [
             "Copyright 2017 The Literata Project Authors (https://github.com/googlefonts/literata)"
-        ]
+        ],
+        "license"    : "OFL-1.1"
     },
     "@fontsource/kalam"          : {
-        "license"    : "OFL-1.1",
-        "copyrights" :
-            ["Copyright (c) 2014 Indian Type Foundry (info@indiantypefoundry.com)"]
+        "copyrights" : [
+            "Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com)."
+        ],
+        "license"    : "OFL-1.1"
     },
     "@fontsource/young-serif"    : {
-        "license"    : "OFL-1.1",
         "copyrights" : [
             "Copyright 2023 The Young Serif Project Authors (https://github.com/noirblancrouge/YoungSerif)"
-        ]
+        ],
+        "license"    : "OFL-1.1"
     },
     "@iconify-json/simple-icons" : {
-        "license"    : "CC0-1.0",
-        "copyrights" : []
+        "copyrights" : [],
+        "license"    : "CC0-1.0"
     },
     "@vue/reactivity"            : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2018-present, Yuxi (Evan) You"]
+        "copyrights" : ["Copyright (c) 2018-present, Yuxi (Evan) You"],
+        "license"    : "MIT"
     },
     "@vue/runtime-core"          : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2018-present, Yuxi (Evan) You"]
+        "copyrights" : ["Copyright (c) 2018-present, Yuxi (Evan) You"],
+        "license"    : "MIT"
     },
     "@vue/runtime-dom"           : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2018-present, Yuxi (Evan) You"]
+        "copyrights" : ["Copyright (c) 2018-present, Yuxi (Evan) You"],
+        "license"    : "MIT"
     },
     "@vue/shared"                : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2018-present, Yuxi (Evan) You"]
+        "copyrights" : ["Copyright (c) 2018-present, Yuxi (Evan) You"],
+        "license"    : "MIT"
     },
     "@vueuse/core"               : {
-        "license"    : "MIT",
         "copyrights" : [
             "Copyright (c) 2019-PRESENT Anthony Fu<https://github.com/antfu>"
-        ]
+        ],
+        "license"    : "MIT"
     },
     "@vueuse/integrations"       : {
-        "license"    : "MIT",
         "copyrights" : [
             "Copyright (c) 2019-PRESENT Anthony Fu<https://github.com/antfu>"
-        ]
+        ],
+        "license"    : "MIT"
     },
     "@vueuse/shared"             : {
-        "license"    : "MIT",
         "copyrights" : [
             "Copyright (c) 2019-PRESENT Anthony Fu<https://github.com/antfu>"
-        ]
+        ],
+        "license"    : "MIT"
     },
     "@zag-js/accordion"          : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/anatomy"            : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
-    },
-    "@zag-js/aria-hidden"        : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/collapsible"        : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/collection"         : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/combobox"           : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/core"               : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/dialog"             : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
-    },
-    "@zag-js/dismissable"        : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/dom-query"          : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
-    },
-    "@zag-js/focus-trap"         : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
-    },
-    "@zag-js/focus-visible"      : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
-    },
-    "@zag-js/interact-outside"   : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
-    },
-    "@zag-js/live-region"        : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/meter"              : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/pagination"         : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/popper"             : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/radio-group"        : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
-    },
-    "@zag-js/remove-scroll"      : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/select"             : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/slider"             : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/switch"             : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/tabs"               : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/toggle-group"       : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/types"              : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/utils"              : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "@zag-js/vue"                : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"],
+        "license"    : "MIT"
     },
     "culori"            : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2018 Dan Burzo"]
+        "copyrights" : ["Copyright (c) 2018 Dan Burzo"],
+        "license"    : "MIT"
     },
     "d3-array"          : {
-        "license"    : "ISC",
-        "copyrights" : ["Copyright 2010-2023 Mike Bostock"]
+        "copyrights" : ["Copyright 2010-2026 Mike Bostock"],
+        "license"    : "ISC"
     },
     "d3-ease"           : {
-        "license"    : "BSD-3-Clause",
         "copyrights" : [
-            "Copyright 2010-2021 Mike Bostock", "Copyright 2001 Robert Penner"
-        ]
+            "Copyright 2010-2026 Mike Bostock", "Copyright 2001 Robert Penner"
+        ],
+        "license"    : "BSD-3-Clause"
     },
     "d3-geo"            : {
-        "license"    : "ISC",
         "copyrights" : [
-            "Copyright 2010-2024 Mike Bostock", "Copyright 2008-2012 Charles Karney"
-        ]
+            "Copyright 2010-2026 Mike Bostock", "Copyright 2008-2012 Charles Karney"
+        ],
+        "license"    : "ISC"
     },
     "d3-random"         : {
-        "license"    : "ISC",
-        "copyrights" : ["Copyright 2010-2021 Mike Bostock"]
+        "copyrights" : ["Copyright 2010-2026 Mike Bostock"],
+        "license"    : "ISC"
     },
     "focus-trap"        : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2015-2016 David Clark"]
-    },
-    "internmap"         : {
-        "license"    : "ISC",
-        "copyrights" : ["Copyright 2021 Mike Bostock"]
+        "copyrights" : ["Copyright (c) 2015-2016 David Clark"],
+        "license"    : "MIT"
     },
     "katex"             : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2013-2020 Khan Academy and other contributors"]
+        "copyrights" : ["Copyright (c) 2013-2020 Khan Academy and other contributors"],
+        "license"    : "MIT"
     },
     "mark.js"           : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2014–2018 Julian Kühnel"]
+        "copyrights" : ["Copyright (c) 2014–2018 Julian Kühnel"],
+        "license"    : "MIT"
     },
     "minisearch"        : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright 2022 Luca Ongaro"]
+        "copyrights" : ["Copyright 2022 Luca Ongaro"],
+        "license"    : "MIT"
     },
     "tabbable"          : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2015 David Clark"]
+        "copyrights" : ["Copyright (c) 2015 David Clark"],
+        "license"    : "MIT"
     },
     "tailwind-variants" : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2020 Tailwid Variants"]
+        "copyrights" : ["Copyright (c) 2020 Tailwind Variants"],
+        "license"    : "MIT"
     },
     "tailwindcss"       : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) Tailwind Labs, Inc."]
+        "copyrights" : ["Copyright (c) Tailwind Labs, Inc."],
+        "license"    : "MIT"
     },
     "vitepress"         : {
-        "license"    : "MIT",
-        "copyrights" : ["Copyright (c) 2019-present, Yuxi (Evan) You"]
+        "copyrights" : ["Copyright (c) 2019-present, Yuxi (Evan) You"],
+        "license"    : "MIT"
     }
 }

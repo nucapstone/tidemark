@@ -91,11 +91,14 @@ describe('interactive Zag kit examples', () => {
     expect([
       picker.get('[data-value="Portland"]').attributes('aria-selected'),
       picker.get('[data-value="Bar Harbor"]').attributes('aria-selected')
-    ]).toStrictEqual([undefined, 'true'])
+    ]).toStrictEqual(['false', 'true'])
 
     const modal = placed(SCENED.controls.examples.dialog!['A Modal Sheet']!)
     await modal.get('button').trigger('click')
-    expect([modal.get('button').text(), modal.find('[role="dialog"]').exists()]).toStrictEqual(['Close dialog', true])
+    expect([modal.get('button').text(), modal.get('[role="dialog"]').attributes('aria-modal')]).toStrictEqual([
+      'Close dialog',
+      'true'
+    ])
     await modal.get('[role="dialog"] button').trigger('click')
     expect(modal.find('[role="dialog"]').exists()).toBe(false)
   })

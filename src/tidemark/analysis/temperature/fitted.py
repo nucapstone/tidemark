@@ -52,7 +52,10 @@ class Temperature(ComparedTables):
                     "term, gauge, and reference",
                     Unit.GAUGE.amount(self.sensitivity[KEY].n_unique())
                 ),
-                "sizes": ("gauge, reference, and instants", f"{paired:,} readings")
+                "sizes"       : (
+                    "gauge, reference, and instants",
+                    f"{paired:,} readings"
+                )
             }
         )
 

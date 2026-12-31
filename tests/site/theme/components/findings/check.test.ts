@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
 import { DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect, vi }               from 'vitest'
-import { h }                                  from 'vue'
+import { describe, expect, vi } from 'vitest'
+import { h } from 'vue'
 
-import { hourWide }   from '../../../../../docs/.vitepress/lib/shared/findings/paper.ts'
+import { hourWide } from '../../../../../docs/.vitepress/lib/shared/findings/paper.ts'
 import * as predicted from '../../../../../docs/.vitepress/lib/shared/findings/predicted.ts'
-import * as tides     from '../../../../../docs/.vitepress/lib/shared/findings/tides.ts'
-import { NoaaCheck }  from '../../../../../docs/.vitepress/theme/components/findings/check.tsx'
-import { wordsOf }    from '../../../common/findings/tides.ts'
-import * as controls  from '../../../common/harness/controls.ts'
-import * as harness   from '../../../common/harness/mounting.ts'
+import * as tides from '../../../../../docs/.vitepress/lib/shared/findings/tides.ts'
+import { NoaaCheck } from '../../../../../docs/.vitepress/theme/components/findings/check.tsx'
+import { wordsOf } from '../../../common/findings/tides.ts'
+import * as controls from '../../../common/harness/controls.ts'
+import * as harness from '../../../common/harness/mounting.ts'
 
 const { test } = harness
 
@@ -18,7 +18,7 @@ const { test } = harness
  */
 async function drag(widget: VueWrapper, hours: number): Promise<void> {
   const paper = widget.get('[role=slider]')
-  const wide  = hourWide(Number(paper.attributes('width')))
+  const wide = hourWide(Number(paper.attributes('width')))
   await paper.trigger('pointerdown', { button: 0, clientX: 0, pointerId: 1 })
   await paper.trigger('pointermove', { clientX: -hours * wide, pointerId: 1 })
 }
@@ -27,8 +27,7 @@ async function drag(widget: VueWrapper, hours: number): Promise<void> {
  * The constituents whose marks of `part` stand out while a reader reaches one.
  */
 const keptIn = (widget: VueWrapper, part: string): string[] =>
-  widget.findAll(`[data-part=${part}]`)
-    .flatMap((mark, at) => mark.classes('opacity-20') ? [] : [tides.WAVES[at]!])
+  widget.findAll(`[data-part=${part}]`).flatMap((mark, at) => (mark.classes('opacity-20') ? [] : [tides.WAVES[at]!]))
 
 const motionIn = (widget: VueWrapper): DOMWrapper<Element> => widget.find('[aria-label=Motion]')
 
@@ -48,9 +47,11 @@ describe('the check against NOAA', () => {
 
   test('offers a stop for each station, down the coast, holding its largest miss', () => {
     const stops = controls.optionsIn(stationsIn(mount(NoaaCheck)))
-    expect(stops.map(stop => stop.get('input').attributes('aria-label')))
-      .toStrictEqual(['Eastport', 'Cutler Farris Wharf', 'Bar Harbor', 'Portland', 'Wells', 'Seavey Island']
-        .map(name => `${name}, largest miss ${predicted.MONTHS[name]!.most.toFixed(0)} mm`))
+    expect(stops.map(stop => stop.get('input').attributes('aria-label'))).toStrictEqual(
+      ['Eastport', 'Cutler Farris Wharf', 'Bar Harbor', 'Portland', 'Wells', 'Seavey Island'].map(
+        name => `${name}, largest miss ${predicted.MONTHS[name]!.most.toFixed(0)} mm`
+      )
+    )
   })
 
   test('reads out and redraws the station a reader picks', async () => {
@@ -94,16 +95,17 @@ describe('the marks of the check against NOAA', () => {
 })
 
 describe('the clock of the check against NOAA', () => {
+  // The station and motion controls request frames alongside the clock.
+  test.override({ frame: 'clocked' })
+
   test('turns two and a half hours a second until a reader holds it', async () => {
     const widget = mount(NoaaCheck)
     await widget.vm.$nextTick()
-    harness.frames(1)
-    await widget.vm.$nextTick()
+    await harness.after(1000)
     const turned = readoutIn(widget)
     expect(turned).toContain('Day 3, 02:2')
     await controls.pick(controls.optionsIn(motionIn(widget))[1]!)
-    harness.frames(1)
-    await widget.vm.$nextTick()
+    await harness.after(1000)
     expect(readoutIn(widget)).toBe(turned)
   })
 
@@ -126,11 +128,10 @@ describe('the clock of the check against NOAA', () => {
   })
 
   test('stops while the figure is off the screen', async () => {
-    const see    = harness.seeing()
+    const see = harness.seeing()
     const widget = mount(NoaaCheck)
     await see(false)
-    harness.frames(1)
-    await widget.vm.$nextTick()
+    await harness.after(1000)
     expect(readoutIn(widget)).toContain('Day 3, 00:00')
   })
 })

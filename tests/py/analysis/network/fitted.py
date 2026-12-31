@@ -25,10 +25,18 @@ def accuracy() -> Accuracy:
                 "baseline_difference" : [0.02, -0.04, 0.1],
                 "covered"             : [None, True, False],
                 "difference"          : [0.01, -0.03, 0.08],
-                "high"    : [REFERENCE + 0.02, REFERENCE + 0.05, REFERENCE + 0.06],
-                "low"     : [REFERENCE - 0.01, REFERENCE - 0.05, REFERENCE + 0.01],
-                "passes"  : [1200, 30, 4],
-                "station" : ["B", "A", "C"]
+                "high"                : [
+                    REFERENCE + 0.02,
+                    REFERENCE + 0.05,
+                    REFERENCE + 0.06
+                ],
+                "low"                 : [
+                    REFERENCE - 0.01,
+                    REFERENCE - 0.05,
+                    REFERENCE + 0.01
+                ],
+                "passes"              : [1200, 30, 4],
+                "station"             : ["B", "A", "C"]
             }
         )
     )

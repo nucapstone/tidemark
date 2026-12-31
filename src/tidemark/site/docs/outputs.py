@@ -468,9 +468,11 @@ class Document(Region):
             kept     = kept,
             name     = name,
             page     = page,
-            rendered = lambda: cls.laid(f"{dumps(value(), ensure_ascii=False)}\n"),
-            steps    = steps,
-            tables   = tables
+            rendered = lambda: cls.laid(
+                f"{dumps(value(), ensure_ascii=False, sort_keys=True)}\n"
+            ),
+            steps  = steps,
+            tables = tables
         )
 
     @staticmethod

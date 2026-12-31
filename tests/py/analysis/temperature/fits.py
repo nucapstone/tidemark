@@ -970,12 +970,10 @@ def test_the_sizes_split_a_daily_cycle_from_an_annual_one():
         start      = utc(2024, 1, 1)
     )
     monthly = (
-        (
-            built.paired.with_columns(annual=Series(annual))
-                 .group_by(col("time").dt.truncate("1mo"))
-                 .agg(col("annual").mean())
-        )["annual"]
-    )
+        built.paired.with_columns(annual=Series(annual))
+             .group_by(col("time").dt.truncate("1mo"))
+             .agg(col("annual").mean())
+    )["annual"]
     sizes = built.sizes([]).row(0, named=True)
 
     assert (sizes["daily"], sizes["seasonal"]) == approx(

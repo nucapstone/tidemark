@@ -321,6 +321,123 @@ def _origin_failures(
     return [line for line in buffer.getvalue().splitlines() if line.strip()]
 
 
+def prove(
+    *,
+    checkout          : Path,
+    layout            : OciLayout,
+    licensing         : Licensing,
+    manifest          : ReleaseManifest,
+    proof_path        : Path,
+    shell             : ReleaseShell,
+    snapshot          : SnapshotManifest,
+    staged_path       : Path,
+    staging           : Path,
+    in_process_result : tuple[list[Check], list[str], list[str]] | None = None,
+    now               : datetime | None = None,
+    prover: Callable[..., tuple[list[Check], list[str], list[str]]] | None = None,
+    replay_runner: Callable[[Path, ReleaseShell, Path], Check] | None      = None
+) -> ProveResult:
+    """
+    Runs or reuses the unified release proof keyed by `head^{tree}`.
+
+    1. Verifies `manifest.json`, `licenses.toml`, staged anchor assets, and
+       OCI pack blobs (`verify_staging_manifest`), where an error ends the
+       proof beside whatever checks are already computed or saved.
+    2. Checks `proof_path` for a cached `ProofRecord` matching `CoveredTree`
+       and the manifest's `site.tar` digest.
+    3. Uses `in_process_result` (when overlapped concurrently with GHCR push
+       and `🌊 Pages` `build`) or executes `prove_apart` (single
+       empty-Hamilton `ComparedTables.overridden` + batched in-memory 24-part
+       `Samples.restaged`, in a process of its own).
+    4. Executes `tidemark replay --from <staging> --check` for external replay
+       parity.
+    5. Persists passing `ProofRecord` and updated `StagedParts` atomically.
+    """
+    covered = CoveredTree.read(
+        checkout        = checkout,
+        snapshot_digest = snapshot.digest,
+        tree            = manifest.tree
+    )
+    manifest_errors = verify_staging_manifest(
+        layout    = layout,
+        licensing = licensing,
+        manifest  = manifest,
+        snapshot  = snapshot,
+        staging   = staging
+    )
+    site_sha256 = next(
+        (asset.sha256 for asset in manifest.assets if asset.role == "site"),
+        ""
+    )
+    proof  = ProofRecord.read(proof_path)
+    cached = (
+        proof
+        if proof
+        and not covered.differing(proof.covered)
+        and proof.site_sha256 == site_sha256
+        else None
+    )
+    if manifest_errors:
+        return ProveResult(
+            checks = (
+                cached.checks
+                if cached
+                else tuple(in_process_result[0] if in_process_result else ())
+            ),
+            errors = tuple(manifest_errors),
+            passed = False
+        )
+
+    if cached:
+        return ProveResult(
+            checks = cached.checks,
+            passed = True,
+            reused = True
+        )
+
+    staged = StagedParts.read(staged_path)
+    if in_process_result is not None:
+        checks, restaged_failed, drawn_keys = in_process_result
+    else:
+        checks, restaged_failed, drawn_keys = (prover or prove_apart)(
+            checkout,
+            checked_keys = staged.parts,
+            shell        = shell
+        )
+
+    replay_check = (replay_runner or run_staged_replay)(checkout, shell, staging)
+    all_checks   = (*checks, replay_check)
+
+    errors: list[str] = [
+        *(f"{check.command} failed" for check in all_checks if not check.passed),
+        *(
+            [f"restaged samples differed: {', '.join(restaged_failed)}"]
+            if restaged_failed
+            else []
+        )
+    ]
+
+    passed = not errors
+    if passed:
+        StagedParts(parts=staged.parts.union(drawn_keys)).write(staged_path)
+        ProofRecord(
+            checks          = all_checks,
+            covered         = covered,
+            ended           = now or datetime.now(UTC),
+            replay_passed   = replay_check.passed,
+            restaged_failed = (),
+            site_sha256     = site_sha256
+        ).write(proof_path)
+
+    return ProveResult(
+        checks          = all_checks,
+        drawn_keys      = tuple(drawn_keys),
+        errors          = tuple(errors),
+        passed          = passed,
+        restaged_failed = tuple(restaged_failed)
+    )
+
+
 def prove_apart(
     checkout     : Path,
     *,
@@ -628,120 +745,3 @@ def verify_staging_manifest(
         errors.append(f"OCI layout lacks verified layer or manifest {missing}")
 
     return sorted(errors)
-
-
-def prove(
-    *,
-    checkout          : Path,
-    layout            : OciLayout,
-    licensing         : Licensing,
-    manifest          : ReleaseManifest,
-    proof_path        : Path,
-    shell             : ReleaseShell,
-    snapshot          : SnapshotManifest,
-    staged_path       : Path,
-    staging           : Path,
-    in_process_result : tuple[list[Check], list[str], list[str]] | None = None,
-    now               : datetime | None = None,
-    prover: Callable[..., tuple[list[Check], list[str], list[str]]] | None = None,
-    replay_runner: Callable[[Path, ReleaseShell, Path], Check] | None      = None
-) -> ProveResult:
-    """
-    Runs or reuses the unified release proof keyed by `head^{tree}`.
-
-    1. Verifies `manifest.json`, `licenses.toml`, staged anchor assets, and
-       OCI pack blobs (`verify_staging_manifest`), where an error ends the
-       proof beside whatever checks are already computed or saved.
-    2. Checks `proof_path` for a cached `ProofRecord` matching `CoveredTree`
-       and the manifest's `site.tar` digest.
-    3. Uses `in_process_result` (when overlapped concurrently with GHCR push
-       and `🌊 Pages` `build`) or executes `prove_apart` (single
-       empty-Hamilton `ComparedTables.overridden` + batched in-memory 24-part
-       `Samples.restaged`, in a process of its own).
-    4. Executes `tidemark replay --from <staging> --check` for external replay
-       parity.
-    5. Persists passing `ProofRecord` and updated `StagedParts` atomically.
-    """
-    covered = CoveredTree.read(
-        checkout        = checkout,
-        snapshot_digest = snapshot.digest,
-        tree            = manifest.tree
-    )
-    manifest_errors = verify_staging_manifest(
-        layout    = layout,
-        licensing = licensing,
-        manifest  = manifest,
-        snapshot  = snapshot,
-        staging   = staging
-    )
-    site_sha256 = next(
-        (asset.sha256 for asset in manifest.assets if asset.role == "site"),
-        ""
-    )
-    proof  = ProofRecord.read(proof_path)
-    cached = (
-        proof
-        if proof
-        and not covered.differing(proof.covered)
-        and proof.site_sha256 == site_sha256
-        else None
-    )
-    if manifest_errors:
-        return ProveResult(
-            checks = (
-                cached.checks
-                if cached
-                else tuple(in_process_result[0] if in_process_result else ())
-            ),
-            errors = tuple(manifest_errors),
-            passed = False
-        )
-
-    if cached:
-        return ProveResult(
-            checks = cached.checks,
-            passed = True,
-            reused = True
-        )
-
-    staged = StagedParts.read(staged_path)
-    if in_process_result is not None:
-        checks, restaged_failed, drawn_keys = in_process_result
-    else:
-        checks, restaged_failed, drawn_keys = (prover or prove_apart)(
-            checkout,
-            checked_keys = staged.parts,
-            shell        = shell
-        )
-
-    replay_check = (replay_runner or run_staged_replay)(checkout, shell, staging)
-    all_checks   = (*checks, replay_check)
-
-    errors: list[str] = [
-        *(f"{check.command} failed" for check in all_checks if not check.passed),
-        *(
-            [f"restaged samples differed: {', '.join(restaged_failed)}"]
-            if restaged_failed
-            else []
-        )
-    ]
-
-    passed = not errors
-    if passed:
-        StagedParts(parts=staged.parts.union(drawn_keys)).write(staged_path)
-        ProofRecord(
-            checks          = all_checks,
-            covered         = covered,
-            ended           = now or datetime.now(UTC),
-            replay_passed   = replay_check.passed,
-            restaged_failed = (),
-            site_sha256     = site_sha256
-        ).write(proof_path)
-
-    return ProveResult(
-        checks          = all_checks,
-        drawn_keys      = tuple(drawn_keys),
-        errors          = tuple(errors),
-        passed          = passed,
-        restaged_failed = tuple(restaged_failed)
-    )

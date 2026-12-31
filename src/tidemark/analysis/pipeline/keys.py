@@ -68,6 +68,26 @@ class Metadata(SQLiteMetadataStore):
         return self._thread_local.connection
 
 
+class OwnedConnection:
+    """
+    Close a thread-local connection on thread exit, even when the driver
+    survives.
+    """
+
+    def __del__(self):
+        self.close()
+
+    def __init__(self, connection: Connection, store: Metadata):
+        self.store      = ref(store)
+        self.connection = connection
+
+    def close(self):
+
+        if self.connection is not None:
+            self.connection.close()
+            self.connection = None
+
+
 class StepCache(HamiltonCacheAdapter):
     """
     Hamilton's cache adapter, which files each step's result under a key
@@ -171,26 +191,6 @@ class VerifiedResults(FileResultStore):
         if fingerprinting.hash_value(result) != data_version:
             raise ResultRetrievalError(f"Cached result differs from {data_version}")
         return result
-
-
-class OwnedConnection:
-    """
-    Close a thread-local connection on thread exit, even when the driver
-    survives.
-    """
-
-    def __del__(self):
-        self.close()
-
-    def __init__(self, connection: Connection, store: Metadata):
-        self.store      = ref(store)
-        self.connection = connection
-
-    def close(self):
-
-        if self.connection is not None:
-            self.connection.close()
-            self.connection = None
 
 
 @fingerprinting.hash_value.register(DataFrame)

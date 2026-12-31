@@ -135,11 +135,13 @@ def test_the_screen_and_fit_take_the_same_product(levels: list[Level], reverse: 
     heights = pairs.select(KEY, "cycle_number", "pass_number", "product").hstack(
         DataFrame(
             {
-                "cross_track_distance": [
+                "cross_track_distance" : [
                     -20000.0, 30000.0, 40000.0, 50000.0, 60000.0, -40000.0
                 ],
-                "half_swath"  : ["left", "right", "right", "right", "right", "left"],
-                "uncertainty" : [0.02, 0.03, 0.04, 0.05, 0.06, 0.07]
+                "half_swath"           : [
+                    "left", "right", "right", "right", "right", "left"
+                ],
+                "uncertainty"          : [0.02, 0.03, 0.04, 0.05, 0.06, 0.07]
             }
         )
     )

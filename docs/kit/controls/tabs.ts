@@ -1,4 +1,4 @@
-import * as tabs                    from '@zag-js/tabs'
+import * as tabs from '@zag-js/tabs'
 import { type ComputedRef, type Ref } from 'vue'
 
 import { useConnected } from './machine.ts'
@@ -7,14 +7,14 @@ import { useConnected } from './machine.ts'
  * How a tab strip activates, orients, and labels its tabs.
  */
 export interface TabsOptions {
-  activationMode? : 'automatic' | 'manual'
-  deselectable?   : boolean
-  ids?            : tabs.ElementIds
-  label?          : string
-  loopFocus?      : boolean
-  orientation?    : 'horizontal' | 'vertical'
-  panels?         : boolean
-  reversed?       : boolean
+  activationMode?: 'automatic' | 'manual'
+  deselectable?: boolean
+  ids?: tabs.ElementIds
+  label?: string
+  loopFocus?: boolean
+  orientation?: 'horizontal' | 'vertical'
+  panels?: boolean
+  reversed?: boolean
 }
 
 /**
@@ -28,31 +28,34 @@ export interface TabsOptions {
  *     wrapping, and whether vertical arrow keys advance upward (`reversed`).
  */
 export class Tabs {
-  readonly #activation  : 'automatic' | 'manual'
-  readonly #api         : ComputedRef<tabs.Api>
-  readonly #loopFocus   : boolean
-  readonly #orientation : 'horizontal' | 'vertical'
-  readonly #panels      : boolean
-  readonly #reversed    : boolean
-  readonly #value       : Ref<string | null>
+  readonly #activation: 'automatic' | 'manual'
+  readonly #api: ComputedRef<tabs.Api>
+  readonly #loopFocus: boolean
+  readonly #orientation: 'horizontal' | 'vertical'
+  readonly #panels: boolean
+  readonly #reversed: boolean
+  readonly #value: Ref<string | null>
 
   constructor(value: Ref<string | null>, options: TabsOptions = {}) {
-    this.#activation  = options.activationMode ?? 'automatic'
-    this.#loopFocus   = options.loopFocus ?? true
+    this.#activation = options.activationMode ?? 'automatic'
+    this.#loopFocus = options.loopFocus ?? true
     this.#orientation = options.orientation ?? 'horizontal'
-    this.#panels      = options.panels ?? true
-    this.#reversed    = options.reversed ?? false
-    this.#value       = value
-    this.#api         = useConnected(tabs.machine, tabs.connect, () => ({
-      activationMode : this.#activation,
-      deselectable   : options.deselectable ?? false,
-      ids            : options.ids,
-      loopFocus      : this.#loopFocus,
-      navigate       : () => {},
-      onValueChange  : ({ value: next }: tabs.ValueChangeDetails) => { this.#value.value = next },
-      orientation    : this.#orientation,
-      translations   : options.label ? { listLabel: options.label } : undefined,
-      value          : this.#value.value
+    this.#panels = options.panels ?? true
+    this.#reversed = options.reversed ?? false
+    this.#value = value
+    this.#api = useConnected(tabs.machine, tabs.connect, () => ({
+      activationMode: this.#activation,
+      deselectable: options.deselectable ?? false,
+      ids: options.ids,
+      loopFocus: this.#loopFocus,
+      // Let links follow a click, while arrow keys only change the selected tab.
+      navigate: null,
+      onValueChange: ({ value: next }: tabs.ValueChangeDetails) => {
+        this.#value.value = next
+      },
+      orientation: this.#orientation,
+      translations: options.label ? { listLabel: options.label } : undefined,
+      value: this.#value.value
     }))
   }
 
@@ -61,7 +64,7 @@ export class Tabs {
    * `aria-orientation`, and arrow/Home/End keyboard navigation).
    */
   get list() {
-    const props     = this.#api.value.getListProps() as Record<string, unknown>
+    const props = this.#api.value.getListProps() as Record<string, unknown>
     const onKeydown = props.onKeydown as ((event: KeyboardEvent) => void) | undefined
     return {
       ...props,
@@ -69,10 +72,10 @@ export class Tabs {
         const step = this.#stepFor(event.key)
         if (step !== undefined) {
           const list = event.currentTarget as HTMLElement
-          const all  = [...list.querySelectorAll<HTMLElement>('[role="tab"]:not([disabled])')]
+          const all = [...list.querySelectorAll<HTMLElement>('[role="tab"]:not([disabled])')]
           const from = all.indexOf(event.target as HTMLElement)
           if (from >= 0 && all.length > 0) {
-            const raw    = step === 'first' ? 0 : step === 'last' ? all.length - 1 : from + step
+            const raw = step === 'first' ? 0 : step === 'last' ? all.length - 1 : from + step
             const target = this.#loopFocus
               ? all[(raw + all.length) % all.length]
               : all[Math.max(0, Math.min(all.length - 1, raw))]
@@ -136,7 +139,7 @@ export class Tabs {
    * `fallback: true` on one tab when the strip allows no active tab so
    * keyboard `Tab` can still reach it.
    */
-  trigger(key: string, options: { disabled?: boolean, fallback?: boolean, link?: boolean } = {}) {
+  trigger(key: string, options: { disabled?: boolean; fallback?: boolean; link?: boolean } = {}) {
     const props = {
       ...(this.#api.value.getTriggerProps({ disabled: options.disabled, value: key }) as Record<string, unknown>)
     }

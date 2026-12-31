@@ -2,7 +2,7 @@
     "radius": 6371008.8,
 
     "counts": {
-        "pass_numbers": [
+        "pass_numbers"       : [
             [35, 270, 313],
             [7],
             [],
@@ -36,15 +36,13 @@
             [7, 242, 313, 548],
             [7, 242, 313, 548]
         ],
-
-        "passes": [
+        "passes"             : [
             173, 57, 0, 0, 0, 229, 0, 58,
             115, 114, 114, 172, 172, 169, 116, 112,
             55, 55, 229, 172, 57, 116, 57, 172,
             172, 115, 0, 0, 0, 116, 229, 229
         ],
-
-        "passes_per_cycle": [
+        "passes_per_cycle"   : [
             2.8833333333333333, 0.95, 0.0, 0.0,
             0.0, 3.8166666666666664, 0.0, 0.9666666666666667,
             1.9166666666666667, 1.9, 1.9,
@@ -56,15 +54,13 @@
             0.0, 0.0, 0.0,
             1.9333333333333333, 3.8166666666666664, 3.8166666666666664
         ],
-
-        "single_pass_number": [
+        "single_pass_number" : [
             false, true, false, false, false, false, false, true,
             false, false, false, false, false, false, false, false,
             true, true, false, false, true, false, true, false,
             false, false, false, false, false, false, false, false
         ],
-
-        "station": [
+        "station"            : [
             "8419317", "Greenstream_tide_ME_BKS",
             "Greenstream_tide_ME_BRB", "Greenstream_tide_ME_BWD",
             "Greenstream_tide_ME_FPP", "Greenstream_tide_ME_RKL",
@@ -110,7 +106,7 @@
     },
 
     "distances": {
-        "cross_track_distance": [
+        "cross_track_distance" : [
             55046.415, -16122.496, -41713.636, -33242.836, 3145.46, 5732.244,
             3851.577, -8156.006, 9132.91, 7375.796, 7545.06, -45329.676,
             40792.006, 49923.809, -54607.907, 1206.426, 6016.435, 16218.085,
@@ -126,8 +122,7 @@
             -6911.936, -34162.398, -31239.721, -45424.434, 41005.041, 49833.173,
             -54397.813, -45073.039, 40929.258, 50191.85, -54482.649
         ],
-
-        "half_swath": [
+        "half_swath"           : [
             "right", "left", "left", "left", null, null, null, null,
             null, null, null, "left", "right", "right", "left", null,
             null, "right", null, "right", null, "left", "left", "right",
@@ -140,8 +135,7 @@
             null, null, null, null, "left", "left", "left",
             "right", "right", "left", "left", "right", "right", "left"
         ],
-
-        "pass_number": [
+        "pass_number"          : [
             35, 270, 313, 7, 242, 313, 548, 313,
             548, 313, 548, 7, 242, 313, 548, 313,
             548, 313, 548, 35, 270, 313, 313, 548,
@@ -154,8 +148,7 @@
             313, 548, 313, 548, 270, 313, 7,
             242, 313, 548, 7, 242, 313, 548
         ],
-
-        "station": [
+        "station"              : [
             "8419317", "8419317",
             "8419317", "Greenstream_tide_ME_BKS",
             "Greenstream_tide_ME_BKS", "Greenstream_tide_ME_BRB",
@@ -233,7 +226,7 @@
     },
 
     "looks": {
-        "pass_number": [
+        "pass_number" : [
             214, 242, 242, 242, 242, 242, 270, 270,
             270, 270, 270, 270, 270, 285, 285, 285,
             285, 313, 313, 313, 313, 313, 313, 313,
@@ -675,8 +668,7 @@
             313, 313, 313, 313, 313, 313, 313,
             313, 313, 313, 313, 313, 313, 313
         ],
-
-        "seen": [
+        "seen"        : [
             true, true, true, true, true, true, true, true,
             true, true, true, true, true, true, true, true,
             true, true, true, true, true, true, true, true,
@@ -1118,8 +1110,7 @@
             true, true, true, true, true, true, true,
             true, true, true, true, true, true, true
         ],
-
-        "station": [
+        "station"     : [
             "NWLON_8410140", "NWLON_8413320", "Greenstream_tide_ME_RKL",
             "brown_tide_ME_RLB", "brown_tide_ME_RPL", "Hohonu_tide_Port_Clyde_ME",
             "Hohonu_tide_Fore_River_Portland_ME", "NWLON_8418150",
@@ -2877,8 +2868,7 @@
             "Hohonu_tide_Port_Clyde_ME", "Greenstream_tide_ME_RKL",
             "brown_tide_ME_RLB", "brown_tide_ME_RPL"
         ],
-
-        "time": [
+        "time"        : [
             1690575870170, 86443694, 1874, 0, 0, 2501, 86439953, 313,
             312, 1251, 1559, 1562, 0, 47848273, 1252, 3442,
             0, 86401200, 2189, 2501, 625, 2190, 1563, 1875,

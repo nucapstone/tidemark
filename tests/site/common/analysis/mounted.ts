@@ -1,7 +1,10 @@
-import { mount }        from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 
-import type { Laid }      from '../../../../docs/.vitepress/lib/shared/analysis/graph.ts'
+import { type Laid, STEPS } from '../../../../docs/.vitepress/lib/shared/analysis/graph.ts'
 import { AnalysisGraph } from '../../../../docs/.vitepress/theme/components/analysis/graph.tsx'
+
+export const LEAF = STEPS.find(step => step.reads.length > 0)!.name
+export const ROOT = STEPS.find(step => step.reads.length === 0)!.name
 
 /**
  * The top a step's box stands at on the drawing a mounted graph holds.
@@ -24,7 +27,11 @@ export const expanded = (drawn: ReturnType<typeof mount>): boolean => drawn.clas
  * The summary lines a step's box draws, read off a mounted graph.
  */
 export const told = (drawn: ReturnType<typeof mount>, name: string): string =>
-  drawn.find(`[data-step="${name}"]`).findAll('.tr-dag-says').map(line => line.text()).join(' ')
+  drawn
+    .find(`[data-step="${name}"]`)
+    .findAll('.tr-dag-says')
+    .map(line => line.text())
+    .join(' ')
 
 /**
  * A graph mounted and expanded over the window, where each step carries the
@@ -43,7 +50,7 @@ export async function opening(): Promise<ReturnType<typeof mount>> {
 export function between(plan: Laid): string {
   return plan.steps.find(({ name }) => {
     const { x, y } = plan.at.get(name)!
-    const column   = [...plan.at.values()].filter(seat => seat.x === x)
+    const column = [...plan.at.values()].filter(seat => seat.x === x)
     return column.some(seat => seat.y < y) && column.some(seat => seat.y > y)
   })!.name
 }

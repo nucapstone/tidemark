@@ -130,14 +130,12 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         )
 
         return (
-            (
-                counts.join(floors, on=KEY)
-                      .group_by("setting")
-                      .agg((col("len") >= col("floor")).sum() == floors.height)
-                      .filter("len")
-                      .sort("setting")
-            )["setting"]
-        )
+            counts.join(floors, on=KEY)
+                  .group_by("setting")
+                  .agg((col("len") >= col("floor")).sum() == floors.height)
+                  .filter("len")
+                  .sort("setting")
+        )["setting"]
 
     @cached_property
     def departures(self) -> DataFrame:
@@ -455,12 +453,10 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             drew, padded with NaN past the passes of each.
         """
         tracks = (
-            (
-                departures.group_by(KEY, "pass_number")
-                          .agg("departure")
-                          .sort(KEY, "pass_number")
-            )["departure"]
-        )
+            departures.group_by(KEY, "pass_number")
+                      .agg("departure")
+                      .sort(KEY, "pass_number")
+        )["departure"]
         lengths = tracks.list.len().to_numpy()
 
         # (tracks, most passes), each track's departures padded with NaN

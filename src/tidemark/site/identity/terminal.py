@@ -102,6 +102,41 @@ class Choices(BaseModel, extra="forbid", frozen=True):
         return indented("  ".join(self.names), status=Status.FAILURE, word=self.word)
 
 
+class Count(ProgressColumn):
+    """
+    Writes how much of a step is done beside its total and its unit, as
+    `369 of 879 passes`, the count right-aligned in the width of the total
+    so the slot holds still as it grows. A step added with a `unit` of its
+    own counts in it, and every other step in the unit the bar counts. The
+    slot holds 20 cells open, a step with no count leaving it empty, and
+    `Bar` narrows it toward the count where a narrow terminal leaves the row
+    too few.
+    """
+
+    CELLS: ClassVar[int] = 20
+
+    def __init__(self, unit: Unit | None):
+        """
+        Holds the unit the step counts, or none for a step with no count.
+        """
+        super().__init__(table_column=Column(min_width=self.CELLS, no_wrap=True))
+        self.unit = unit
+
+    def render(self, task: Task) -> Text:
+        """
+        Writes the count, or nothing where the step has no total.
+        """
+        unit = task.fields.get("unit", self.unit)
+
+        if task.total is None or unit is None:
+            return Text("")
+
+        total = f"{task.total:,.0f}"
+        named = unit.counted(task.total)
+
+        return Text(f"{task.completed:>{len(total)},.0f} of {total} {named}")
+
+
 class Elapsed(TimeElapsedColumn):
     """
     Rich's own time a step has run, as `0:01:37`, right-aligned in a slot
@@ -230,30 +265,45 @@ class Status(StrEnum):
     UNDERWAY  = auto()
 
 
-class Wave(ProgressColumn):
+class Unit(Enum):
     """
-    Draws a step as `Water` in a channel 30 cells wide, which gives up cells
-    where a narrow terminal leaves the bar's row too few, the water's colors
-    read from `palette`.
+    Each thing a count names, as its singular beside its plural, the
+    singular naming a count of one.
     """
 
-    def __init__(self, palette: Palette):
-        """
-        Holds the palette the water's colors are read from.
-        """
-        super().__init__()
-        self.palette = palette
+    COASTLINE = ("coastline", "coastlines")
+    ENTRY     = ("entry", "entries")
+    GAUGE     = ("gauge", "gauges")
+    GRID      = ("grid", "grids")
+    MONTH     = ("month", "months")
+    NODE      = ("node", "nodes")
+    PASS      = ("pass", "passes")
+    RANGE     = ("range", "ranges")
+    RESPONSE  = ("response", "responses")
+    STATION   = ("station", "stations")
+    STEP      = ("step", "steps")
+    TABLE     = ("table", "tables")
+    YEAR      = ("year", "years")
 
-    def render(self, task: Task) -> Water:
+    def __init__(self, *forms: str):
         """
-        Pours the water of `task`, the share of it done after the seconds it
-        has run, or no share where it has no count.
+        Holds the unit's two `forms`, its singular and then its plural.
         """
-        return Water(
-            palette = self.palette,
-            share   = None if task.total is None else task.percentage / 100,
-            time    = task.elapsed or 0
-        )
+        self.one, self.many = forms
+
+    def amount(self, count: int) -> str:
+        """
+        Writes `count` beside the unit's word for it, the thousands set
+        apart by commas, as `1,234 passes`.
+        """
+        return f"{count:,} {self.counted(count)}"
+
+    def counted(self, count: float) -> str:
+        """
+        Names the unit beside `count`, in the singular for one and in the
+        plural for every other count.
+        """
+        return self.one if count == 1 else self.many
 
 
 class Water(BaseModel, extra="forbid", frozen=True):
@@ -425,80 +475,30 @@ class Water(BaseModel, extra="forbid", frozen=True):
         )
 
 
-class Unit(Enum):
+class Wave(ProgressColumn):
     """
-    Each thing a count names, as its singular beside its plural, the
-    singular naming a count of one.
-    """
-
-    COASTLINE = ("coastline", "coastlines")
-    ENTRY     = ("entry", "entries")
-    GAUGE     = ("gauge", "gauges")
-    GRID      = ("grid", "grids")
-    MONTH     = ("month", "months")
-    NODE      = ("node", "nodes")
-    PASS      = ("pass", "passes")
-    RANGE     = ("range", "ranges")
-    RESPONSE  = ("response", "responses")
-    STATION   = ("station", "stations")
-    STEP      = ("step", "steps")
-    TABLE     = ("table", "tables")
-    YEAR      = ("year", "years")
-
-    def __init__(self, *forms: str):
-        """
-        Holds the unit's two `forms`, its singular and then its plural.
-        """
-        self.one, self.many = forms
-
-    def amount(self, count: int) -> str:
-        """
-        Writes `count` beside the unit's word for it, the thousands set
-        apart by commas, as `1,234 passes`.
-        """
-        return f"{count:,} {self.counted(count)}"
-
-    def counted(self, count: float) -> str:
-        """
-        Names the unit beside `count`, in the singular for one and in the
-        plural for every other count.
-        """
-        return self.one if count == 1 else self.many
-
-
-class Count(ProgressColumn):
-    """
-    Writes how much of a step is done beside its total and its unit, as
-    `369 of 879 passes`, the count right-aligned in the width of the total
-    so the slot holds still as it grows. A step added with a `unit` of its
-    own counts in it, and every other step in the unit the bar counts. The
-    slot holds 20 cells open, a step with no count leaving it empty, and
-    `Bar` narrows it toward the count where a narrow terminal leaves the row
-    too few.
+    Draws a step as `Water` in a channel 30 cells wide, which gives up cells
+    where a narrow terminal leaves the bar's row too few, the water's colors
+    read from `palette`.
     """
 
-    CELLS: ClassVar[int] = 20
-
-    def __init__(self, unit: Unit | None):
+    def __init__(self, palette: Palette):
         """
-        Holds the unit the step counts, or none for a step with no count.
+        Holds the palette the water's colors are read from.
         """
-        super().__init__(table_column=Column(min_width=self.CELLS, no_wrap=True))
-        self.unit = unit
+        super().__init__()
+        self.palette = palette
 
-    def render(self, task: Task) -> Text:
+    def render(self, task: Task) -> Water:
         """
-        Writes the count, or nothing where the step has no total.
+        Pours the water of `task`, the share of it done after the seconds it
+        has run, or no share where it has no count.
         """
-        unit = task.fields.get("unit", self.unit)
-
-        if task.total is None or unit is None:
-            return Text("")
-
-        total = f"{task.total:,.0f}"
-        named = unit.counted(task.total)
-
-        return Text(f"{task.completed:>{len(total)},.0f} of {total} {named}")
+        return Water(
+            palette = self.palette,
+            share   = None if task.total is None else task.percentage / 100,
+            time    = task.elapsed or 0
+        )
 
 
 class Sheet(BaseModel, extra="forbid", frozen=True):
@@ -1003,26 +1003,6 @@ def gutter(*columns: Column) -> Table:
     )
 
 
-def linked(target: Path | str | None, text: str) -> Text:
-    """
-    Writes `text` as a link a terminal opens to `target`, a path opening its
-    file. The link spans the words alone, so the spaces a column pads them
-    with open nothing.
-    """
-    return Text.assemble(
-        (text, Style(link=target.as_uri() if isinstance(target, Path) else target))
-    )
-
-
-def relative(path: Path) -> str:
-    """
-    Writes `path` as a reader pastes it, relative to the working directory
-    where it sits under it, a folder closing on a slash.
-    """
-    shown = path.relative_to(Path.cwd()) if path.is_relative_to(Path.cwd()) else path
-    return f"{shown}/" if path.is_dir() else str(shown)
-
-
 def indented(
     shown   : RenderableType,
     *,
@@ -1040,6 +1020,17 @@ def indented(
     return whole
 
 
+def linked(target: Path | str | None, text: str) -> Text:
+    """
+    Writes `text` as a link a terminal opens to `target`, a path opening its
+    file. The link spans the words alone, so the spaces a column pads them
+    with open nothing.
+    """
+    return Text.assemble(
+        (text, Style(link=target.as_uri() if isinstance(target, Path) else target))
+    )
+
+
 def opening(
     word    : str,
     status  : Status | None = None,
@@ -1053,3 +1044,12 @@ def opening(
     """
     style = status or ""
     return Text(word, style=style), Text("▌" if striped else " ", style=style)
+
+
+def relative(path: Path) -> str:
+    """
+    Writes `path` as a reader pastes it, relative to the working directory
+    where it sits under it, a folder closing on a slash.
+    """
+    shown = path.relative_to(Path.cwd()) if path.is_relative_to(Path.cwd()) else path
+    return f"{shown}/" if path.is_dir() else str(shown)

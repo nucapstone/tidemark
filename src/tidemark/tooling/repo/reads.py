@@ -1070,6 +1070,16 @@ def entries(tree: Collection[str]) -> set[str]:
     } - {"."}
 
 
+def joined(first: Mapping[str, Reads], second: Mapping[str, Reads]) -> dict[str, Reads]:
+    """
+    Joins the reads `first` and `second` each hold under a key.
+    """
+    return {key: first.get(key, Reads()) | second.get(
+        key,
+        Reads()
+    ) for key in first.keys() | second.keys()}
+
+
 def main(arguments: list[str]) -> int:
     """
     Prints what a run of `py:affected` takes where it would collect nothing,
@@ -1198,17 +1208,6 @@ def standard(frame: FrameType) -> bool:
     )
 
 
-def written(*, flags: int, mode: str | None) -> bool:
-    """
-    Whether an `open` audit event in `mode`, or with `flags` where it names
-    no mode, writes rather than reads.
-    """
-    if mode is None:
-        return bool(flags & (O_TRUNC | O_WRONLY))
-
-    return "w" in mode or "x" in mode or "a" in mode and "+" not in mode
-
-
 @hookimpl(tryfirst=True)
 def pytest_load_initial_conftests(early_config: Config):
     """
@@ -1222,14 +1221,15 @@ def pytest_load_initial_conftests(early_config: Config):
         early_config.pluginmanager.register(listener, "reads-listener")
 
 
-def joined(first: Mapping[str, Reads], second: Mapping[str, Reads]) -> dict[str, Reads]:
+def written(*, flags: int, mode: str | None) -> bool:
     """
-    Joins the reads `first` and `second` each hold under a key.
+    Whether an `open` audit event in `mode`, or with `flags` where it names
+    no mode, writes rather than reads.
     """
-    return {key: first.get(key, Reads()) | second.get(
-        key,
-        Reads()
-    ) for key in first.keys() | second.keys()}
+    if mode is None:
+        return bool(flags & (O_TRUNC | O_WRONLY))
+
+    return "w" in mode or "x" in mode or "a" in mode and "+" not in mode
 
 
 @hookimpl(tryfirst=True)

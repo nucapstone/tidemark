@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect }       from 'vitest'
+import { describe, expect } from 'vitest'
 
-import title            from '../../../../../../docs/.vitepress/lib/rendered/title.json' with { type: 'json' }
-import { Title }        from '../../../../../../docs/.vitepress/theme/components/identity/title/title.tsx'
+import title from '../../../../../../docs/.vitepress/lib/rendered/title.json' with { type: 'json' }
+import { Title } from '../../../../../../docs/.vitepress/theme/components/identity/title/title.tsx'
 import { asking, test } from '../../../../common/harness/mounting.ts'
 
 /**
@@ -13,10 +13,10 @@ import { asking, test } from '../../../../common/harness/mounting.ts'
 function built() {
   const widget = mount(Title, { attachTo: document.body })
   return {
-    caption : () => widget.find('[data-pagination-root] .caps').text(),
-    says    : () => widget.find('.tm-stack-layer:not([inert])').text(),
-    value   : () => widget.element.children[2]!.textContent,
-    widget  : widget
+    caption: () => widget.find('[data-pagination-root] .caps').text(),
+    says: () => widget.find('.tm-stack-layer:not([inert])').text(),
+    value: () => widget.element.children[2]!.textContent,
+    widget: widget
   }
 }
 
@@ -30,24 +30,25 @@ const picked = async (widget: VueWrapper, at: number): Promise<void> => {
 describe('the widget on how the title is built', () => {
   test('opens on the first length, its value, and what it measures', () => {
     const { caption, says, value } = built()
-    const [first]                  = title.readings
+    const [first] = title.readings
     expect([caption(), value(), says()]).toStrictEqual([`1 of 9 · ${first!.label}`, first!.value, first!.says])
   })
 
   test.each([
-    { from: 3, to: 2, turn: 'prev' },
+    { from: 3, to: 2, turn: 'previous' },
     { from: 2, to: 3, turn: 'next' },
-    { from: 0, to: 0, turn: 'prev' },
+    { from: 0, to: 0, turn: 'previous' },
     { from: 8, to: 8, turn: 'next' }
   ])('turns from length $from to length $to on $turn, stopping at either end', async ({ from, to, turn }) => {
     await asking('reduce')
     const { caption, value, widget } = built()
     await picked(widget, from)
     await widget.get(`[data-pagination-${turn}-trigger]`).trigger('click')
-    expect([caption(), value()])
-      .toStrictEqual([`${to + 1} of 9 · ${title.readings[to]!.label}`, title.readings[to]!.value])
+    expect([caption(), value()]).toStrictEqual([
+      `${to + 1} of 9 · ${title.readings[to]!.label}`,
+      title.readings[to]!.value
+    ])
   })
-
 })
 
 describe('the value the widget reads out', () => {
