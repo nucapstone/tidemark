@@ -99,7 +99,7 @@
         "@vue/compiler-sfc"         : "3.6.0-rc.21",
         "@vue/shared"               : "3.6.0-rc.21",
         "fflate"    : "0.8.4",
-        "glob"      : "14.0.9",
+        "glob"      : "15.0.15",
         "katex"     : "0.19.2",
         "minimatch" : "11.0.27",
         "shiki"     : "4.8.2",

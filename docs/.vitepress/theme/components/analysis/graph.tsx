@@ -10,8 +10,6 @@ import { Command } from './command.tsx'
 import { heldCard, useReach } from './reach.ts'
 import { Run } from './run.tsx'
 
-export { light } from './reach.ts'
-
 /**
  * The graph's parts, a frame on the sunken ground holding the drawing, its
  * key standing in the lower right corner clear of the frame's edge, each dot
