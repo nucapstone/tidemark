@@ -5,12 +5,12 @@ NGS publishes for turning a height on the NAD83(2011) ellipsoid into one on NAVD
 88.                                                                             
 
 Where data/geoid/ does not hold the grid yet and --refresh is not set, it first 
-seeds the grid from the newest release the repository has published that carries
-it, read through gh as tidemark fetch gauges reads one, checked against the     
-SHA-256 digest GitHub lists for its tar, and printing a line naming the release 
-or a notice naming why it seeded nothing. It downloads the grid where the       
-directory still lacks it, or under --refresh in any case, and keeps it only once
-its SHA-256 digest matches the one PROJ's catalog records.                      
+seeds the grid from the OCI snapshot data.toml pins, pulling the grid's pack    
+from the local cache or GHCR as tidemark fetch gauges pulls one, checking each  
+layer against its digest, and printing a line naming the snapshot or a notice   
+naming why it seeded nothing. It downloads the grid where the directory still   
+lacks it, or under --refresh in any case, and keeps it only once its SHA-256    
+digest matches the one PROJ's catalog records.                                  
 
 Closes on Fetched or Kept beside the folder holding the grid, over a ledger     
 naming the grid's file and its size, and exits 1 when PROJ's CDN refuses the    

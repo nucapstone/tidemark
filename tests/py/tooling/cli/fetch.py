@@ -98,8 +98,8 @@ def archive(archive: Archive, authenticate: MagicMock, landing: Store) -> Archiv
 @fixture
 def carrying(monkeypatch: MonkeyPatch, released: Releasing, tmp_path: Path) -> Carrying:
     """
-    Stands a download in for the record `tidemark fetch` builds and answers
-    the newest release as carrying its tar.
+    Stands a download in for the record `tidemark fetch` builds and pins its
+    tar in the snapshot a fetch seeds from.
 
     Returns:
         A function taking the download and the `manifest.json` the tar
@@ -109,7 +109,7 @@ def carrying(monkeypatch: MonkeyPatch, released: Releasing, tmp_path: Path) -> C
     def carry(download: GeoidGrid | MidasTable, manifest: str):
         """
         Packs `manifest` and the file under the download's directory below
-        `data/` into its tar, which the release then carries.
+        `data/` into its tar, which the snapshot then pins.
         """
         packed = tmp_path / "packed" / "data" / download.source
         packed.mkdir(parents=True)
@@ -579,7 +579,7 @@ def test_fetch_counts_gauges_and_noaa_months_in_its_progress_bar(
     Asserts that the bar a gauge fetch draws counts every gauge it fetches
     under `Fetching`, beside a second row counting the months it asks NOAA
     for wherever it asks for any, after waiting under `Seeding` while the
-    newest release is read wherever it fetches a NOAA station or a USGS
+    pinned snapshot is read wherever it fetches a NOAA station or a USGS
     gauge.
     """
     invoke("fetch", "gauges", *gauges)
@@ -616,9 +616,9 @@ def test_fetch_seeds_the_ranges_each_usgs_gauge_lacks_from_the_newest_release(
 ):
     """
     Asserts that a fetch of a USGS gauge holding nothing seeds each range
-    the newest release holds for it under the request its monitoring
-    location gives, prints the release, how long ago it was published, and
-    how many ranges it seeded, and then fetches the gauge.
+    the pinned snapshot holds for it under the request its monitoring
+    location gives, prints the snapshot and how many ranges it seeded, and
+    then fetches the gauge.
     """
     (saco,) = catalog.series("USGS_tide_Saco_ME")
     covered = Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1))
@@ -1231,9 +1231,9 @@ def test_fetching_the_geoid_closes_on_the_grid_it_fetched_then_kept(
     """
     Asserts that `tidemark fetch geoid` closes on `Fetched` beside the
     folder holding the grid on a first fetch, once the seed names why it
-    took nothing from a repository that has published no release, and on
-    `Kept` on the next, which seeds and requests nothing, each over a ledger
-    naming the grid's file and its bytes.
+    took nothing from a checkout pinning no snapshot, and on `Kept` on the
+    next, which seeds and requests nothing, each over a ledger naming the
+    grid's file and its bytes.
     """
     grid = GeoidGrid(digest=sha256(b"grid").hexdigest())
     monkeypatch.setattr(fetch, "GeoidGrid", lambda: grid)
@@ -1293,10 +1293,10 @@ def test_a_download_seeds_its_file_from_the_newest_release_carrying_it(
     """
     Asserts that a fetch of the grid or of NGL's table into a directory
     holding neither moves the file and its `manifest.json` out of the tar
-    the newest release carrying it holds, prints a line naming the release,
-    and then keeps the file without a request to its server, which no case
-    answers, the directory's manifest recording the request the release's
-    does, so NGL's table keeps the day NGL wrote it.
+    the pinned snapshot holds, prints a line naming the snapshot, and then
+    keeps the file without a request to its server, which no case answers,
+    the directory's manifest recording the request the snapshot's does, so
+    NGL's table keeps the day NGL wrote it.
     """
     carrying(download, carried.manifest)
     seeded = invoke("fetch", download.source)
@@ -1620,7 +1620,7 @@ def test_a_release_recording_another_grid_seeds_nothing_and_the_grid_is_download
     carrying  : Carrying
 ):
     """
-    Asserts that a release whose `manifest.json` for the grid records
+    Asserts that a snapshot whose `manifest.json` for the grid records
     another digest than the fetch requests moves nothing, printing a line
     naming no grid seeded from it, and that the fetch then downloads the
     grid from PROJ's CDN.
@@ -1642,9 +1642,9 @@ def test_fetching_the_coast_seeds_its_cut_from_the_newest_release_carrying_it(
 ):
     """
     Asserts that a fetch of the coastline into a directory holding none
-    moves the cut and its `manifest.json` out of the tar the newest release
-    carrying it holds, prints a line naming the release, and keeps the cut
-    without a request to osmdata, which no case answers.
+    moves the cut and its `manifest.json` out of the tar the pinned snapshot
+    holds, prints a line naming the snapshot, and keeps the cut without a
+    request to osmdata, which no case answers.
     """
     held   = coasted()
     packed = tmp_path / "packed" / "data"
@@ -2022,9 +2022,9 @@ def test_fetch_seeds_the_months_each_noaa_station_lacks_from_the_newest_release(
 ):
     """
     Asserts that a fetch of two NOAA stations holding nothing seeds each
-    month the newest release holds for either, prints the release, how long
-    ago it was published, and how many months it seeded across both, and
-    then prints the estimate for the stations still more than a week behind.
+    month the pinned snapshot holds for either, prints the snapshot and how
+    many months it seeded across both, and then prints the estimate for the
+    stations still more than a week behind.
     """
     stations = catalog.series("NWLON_8413320", "NWLON_8418150")
     for series in stations:
@@ -2065,9 +2065,9 @@ def test_fetching_seeds_each_absent_pass_the_newest_release_holds(
 ):
     """
     Asserts that a fetch lacking a pass of either Level 2 file that began
-    before the newest release was published moves in the part that file's
-    tar holds of it, prints the release, how long ago it was published, and
-    how many passes of each file it seeded, and downloads nothing.
+    before the pinned snapshot's cutoff moves in the part that file's tar
+    holds of it, prints the snapshot and how many passes of each file it
+    seeded, and downloads nothing.
     """
     for subset in packing(data, released, tmp_path):
         (subset.directory / kin(granules[1], subset.variant).name).unlink()
@@ -2091,10 +2091,9 @@ def test_fetch_downloads_nothing_for_a_station_newer_than_the_release(
     tmp_path     : Path
 ):
     """
-    Asserts that a fetch of a NOAA station whose newest reading follows
-    the instant the newest release carrying the stations' tar was published
-    downloads no tar and prints no seed line, the station also sitting
-    within a week of now.
+    Asserts that a fetch of a NOAA station whose newest reading follows the
+    cutoff of the stations' pack in the pinned snapshot downloads no tar and
+    prints no seed line, the station also sitting within a week of now.
     """
     portland = catalog.series("NWLON_8418150")[0]
     saved_levels(
@@ -2121,10 +2120,10 @@ def test_fetching_passes_newer_than_the_release_downloads_them_from_the_archive(
     tmp_path : Path
 ):
     """
-    Asserts that a fetch whose absent passes all began after the newest
-    release carrying each file's tar was published takes nothing from the
-    release and prints no seed line, downloading every pass of both Level 2
-    files from PO.DAAC's archive.
+    Asserts that a fetch whose absent passes all began after the cutoff of
+    each file's pack in the pinned snapshot takes nothing from the snapshot
+    and prints no seed line, downloading every pass of both Level 2 files
+    from PO.DAAC's archive.
     """
     tars = {pack: tmp_path / pack.asset for pack in Subset.packs.values()}
     for tar in tars.values():
@@ -2177,9 +2176,9 @@ def test_fetching_the_tides_seeds_each_station_s_years_from_the_newest_release(
 ):
     """
     Asserts that `tidemark fetch tides` on a store holding no prediction
-    seeds each year of Seavey Island and Fort Point the newest release
-    holds and asks the Data API only for the current year, which the release
-    predates.
+    seeds each year of Seavey Island and Fort Point the pinned snapshot
+    holds and asks the Data API only for the current year, which the
+    snapshot lacks.
     """
     time_machine.move_to(utc(2026, 6, 1), tick=False)
     stations = [CoopsPredictions(station=each) for each in ("8419870", "8423898")]
@@ -2222,8 +2221,7 @@ def test_fetching_the_tides_seeds_each_station_s_years_from_the_newest_release(
 def unseeded(*variants: Variant) -> str:
     """
     Writes the notice the seed of each Level 2 file `variants` names prints
-    where `release` answers as `gh` does for a repository that has published
-    no release, as `CliRun.unwrapped` reads them.
+    where the checkout pins no snapshot, as `CliRun.unwrapped` reads them.
     """
     return " ".join(unreleased(Subset.packs[variant]) for variant in variants)
 
@@ -2635,10 +2633,9 @@ def test_fetching_the_tides_closes_on_the_database_and_each_station_s_years(
     """
     Asserts that `tidemark fetch tides` fetches the tidal database and the
     predictions of Fort Point and Seavey Island, the stations the default
-    head reads, closing on `Fetched` where either wrote something and
-    on `Kept` where neither did, GoMOFS writing no hour, each after the
-    notice that the seed took nothing from a repository that has published
-    no release.
+    head reads, closing on `Fetched` where either wrote something and on
+    `Kept` where neither did, GoMOFS writing no hour, each after the notice
+    that the seed took nothing from a checkout pinning no snapshot.
     """
     asked, wrote = MagicMock(side_effect=[1, 0, 0, 0]), iter([True, False])
     monkeypatch.setattr(GomofsNowcasts, "fetch", lambda self, looks: 0)

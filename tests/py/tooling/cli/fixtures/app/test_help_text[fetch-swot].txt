@@ -87,14 +87,16 @@ them, and prints a failure line and exits 1 when:
 An answer of no at the prompt fetches nothing and exits 0.                      
 
 Under --release, it lists nothing and fetches nothing, seeding every part each  
-file's tar in that release holds of a pass the store lacks, printing each seed's
-line, and then prints a failure line and exits 1 for each part parts.json       
-records that the store still lacks or holds under another SHA-256. A tar        
-recording another manifest, as an earlier release's does, takes the whole       
-directory under that manifest, at the path this code reads, and no part is      
-checked. Where gh cannot read the release, or the name matches no release the   
-repository published, it prints one failure line naming it and exits 1 before   
-reading any part.
+file's pack in the OCI snapshot data.toml pins for that release holds of a pass 
+the store lacks, printing each seed's line, and then prints a failure line and  
+exits 1 for each part parts.json records that the store still lacks or holds    
+under another SHA-256. A tar recording another manifest, as an earlier release's
+does, takes the whole directory under that manifest, at the path this code      
+reads, and no part is checked. Where data.toml pins no snapshot for the         
+release's tag, the snapshot's manifest cannot be read, or, for a release named  
+by a day, gh cannot list the releases or none was published by the end of that  
+day, it prints one failure line naming the release and exits 1 before reading   
+any part.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────╮
 │ LEVELS  The levels to fetch, l2 for PO.DAAC's Level 2 product and l3 for     │
@@ -395,9 +397,8 @@ reading any part.
 │                              since an interpolation across a longer gap      │
 │                              spans an outage rather than the time between    │
 │                              two readings. [default: 30]                     │
-│ --refresh                    Seed from no release and request every pass     │
-│                              again, replacing every part held. [default:     │
-│                              False]                                          │
+│ --refresh                    Seed nothing and request every pass again,      │
+│                              replacing every part held. [default: False]     │
 │ --threads INT                The most requests of each file to PO.DAAC's     │
 │                              OPeNDAP service or AVISO's DAP2 service in      │
 │                              flight at once, which is one for each pass the  │

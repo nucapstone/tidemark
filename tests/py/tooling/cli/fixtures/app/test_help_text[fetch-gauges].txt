@@ -28,18 +28,17 @@ it omits, even if the answer is empty. A range fetched under --refresh or with a
 different request keeps those readings too, with only the requested columns and 
 any new columns empty.                                                          
 
-Except under --refresh, it first reads through gh, with whichever login gh      
-holds, the newest release the repository has published that carries the tar of  
-the NOAA stations, and where a NOAA station holds no month, records another     
-request, or is one NOAA still operates whose newest reading falls before the    
-release was published, downloads that tar, checks it against the SHA-256 digest 
-GitHub lists for it, and moves each month a station lacks into place. It prints 
-a line naming how many months it seeded and the release they came from, beside  
-how long ago it was published, or a notice naming why it seeded none, as where  
-gh holds no login reading the private repository or the release carries no such 
-tar, and goes on to fetch. It seeds each USGS gauge holding no range or         
-recording another request the same way, from the tar of the USGS gauges, once it
-has read the gauge's monitoring location.                                       
+Except under --refresh, it first seeds the NOAA stations from the OCI snapshot  
+data.toml pins. Where a NOAA station holds no month, records another request, or
+is one NOAA still operates whose newest reading falls before the cutoff of the  
+stations' pack, the newest reading the snapshot records for that pack, it pulls 
+every layer of the pack from the local cache or GHCR, checks each against its   
+digest before anything moves into data/, and moves each month a station lacks   
+into place. It prints a line naming how many months it seeded from which        
+snapshot, or a notice naming why it seeded none, as where GHCR denies the pull  
+or the snapshot pins no layer of the pack, and goes on to fetch. It seeds each  
+USGS gauge holding no range or recording another request the same way, from the 
+pack of the USGS gauges, once it has read the gauge's monitoring location.      
 
 Where a NOAA station still holds no month, records another request, or is still 
 operated with its newest reading more than a week old, or under --refresh, it   
@@ -80,13 +79,15 @@ since, the last two leaving out the day of the newest reading, is recorded in
 the revisions.json beside the gauge's manifest.json once the fetch replaces it, 
 beside the instant of the fetch and what showed the revision.                   
 
-Under --release, it seeds each month every NOAA station lacks from the tar of   
-the NOAA stations that release carries and fetches nothing, printing the seed's 
-line, and exits 1 where the release carries no such tar, or after one failure   
-line naming the release where gh cannot read it, as under a login that cannot,  
-or the name matches no release the repository published. The gauges the NERACOOS
-ERDDAP serves and the USGS gauges stay out of that seed, since the request each 
-is fetched with is read from its service.                                       
+Under --release, it seeds each month every NOAA station lacks from the pack of  
+the NOAA stations in the OCI snapshot data.toml pins for that release and       
+fetches nothing, printing the seed's line, and exits 1 where that snapshot pins 
+no layer of the pack, or after one failure line naming the release where        
+data.toml pins no snapshot for its tag, the snapshot's manifest cannot be read, 
+or, for a release named by a day, gh cannot list the releases or none was       
+published by the end of that day. The gauges the NERACOOS ERDDAP serves and the 
+USGS gauges stay out of that seed, since the request each is fetched with is    
+read from its service.                                                          
 
 Prints a ledger row for each gauge as its series lands, every gauge fetched from
 the ERDDAP ahead of every USGS gauge and every USGS gauge ahead of every NOAA   

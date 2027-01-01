@@ -252,7 +252,7 @@ class Download(Request):
     def seeded(self) -> Seeded | None:
         """
         Seeds the file from the tar of `pack`, which each subclass names,
-        the newest release carrying it holds, as `Pack.seed` sets out, where
+        in the OCI snapshot `data.toml` pins, as `Pack.seed` sets out, where
         the directory does not keep it.
 
         Returns:

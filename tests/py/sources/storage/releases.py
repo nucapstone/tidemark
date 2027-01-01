@@ -1556,6 +1556,28 @@ def test_the_swot_page_names_each_archive_a_seed_reads(cycle: str, settled: int)
     assert "newest release" not in seeding
 
 
+@mark.parametrize(
+    ("heading", "page"),
+    [
+        param("### The First Fetch", "data/series.md", id="noaa-stations"),
+        param("### A USGS Gauge's Windows", "data/series.md", id="usgs-gauges"),
+        param("## Rebuilding the Table", "data/stations.md", id="catalog-answers"),
+        param("## Save the AVISO+ Login", "reproduce/clone.md", id="level-3-passes")
+    ]
+)
+def test_each_section_on_a_seed_names_the_pinned_snapshot(heading: str, page: str):
+    """
+    Asserts that each section of a page setting out what a fetch seeds names
+    the OCI snapshot `data.toml` pins as the seed's source, and none names
+    the newest release.
+    """
+    text    = (ROOT / "docs/pages" / page).read_text(encoding="utf-8")
+    section = text.partition(f"{heading}\n")[2].partition("\n#")[0]
+
+    assert "the OCI snapshot `data.toml` pins" in section
+    assert "newest release" not in section
+
+
 def test_unpacking_a_pack_the_release_spans_no_tar_of_is_refused(
     released : Releasing,
     tmp_path : Path

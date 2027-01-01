@@ -730,7 +730,7 @@
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
-                        "Seed from no release and request every pass again, replacing every part held.",
+                        "Seed nothing and request every pass again, replacing every part held.",
                     "left"       : "Off",
                     "name"       : "--refresh",
                     "positional" : false,
