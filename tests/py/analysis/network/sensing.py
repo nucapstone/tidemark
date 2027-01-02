@@ -4,9 +4,10 @@ the sensor elevation each era applies, the span of levels a gauge's
 published readings reach, and the periods the lab records it damaged.
 """
 
-from datetime import UTC, date, datetime
-from polars   import DataFrame, col
-from pytest   import approx, mark, param
+from common.repo import ROOT
+from datetime    import UTC, date, datetime
+from polars      import DataFrame, col
+from pytest      import approx, mark, param
 
 from tidemark.analysis.matchup.changes import Change, Kind
 from tidemark.analysis.network.sensing import Sensing
@@ -211,3 +212,27 @@ def test_each_era_takes_the_sensor_level_its_readings_report():
     assert rows["sensor_navd88"].to_list() == approx([9.0])
     assert rows["distance_to_water"].to_list() == approx([7.0])
     assert rows["damaged"].to_list() == [False]
+
+
+def test_the_method_page_sets_the_elevation_by_era_and_the_distance_by_pass():
+    """
+    Asserts two passes in the one era the readings hold share its 9 m sensor
+    elevation but take distances of 7 and 6 m, and that the page on fitting
+    the network opens on a sensor elevation for each era and a distance to
+    water for each pass.
+    """
+    rows = sensing().rows(
+        DataFrame(
+            {
+                "gauge_navd88" : [2.0, 3.0],
+                "time"         : [datetime(2026, 1, 3, 12), datetime(2026, 1, 3, 13)]
+            }
+        )
+    )
+
+    assert rows["sensor_navd88"].to_list() == approx([9.0, 9.0])
+    assert rows["distance_to_water"].to_list() == approx([7.0, 6.0])
+    assert (
+        "into a sensor elevation for each sensor era and a distance to water for "
+        "each pass"
+    ) in (ROOT / "docs/pages/methods/network.md").read_text(encoding="utf-8")

@@ -207,11 +207,11 @@ def downloaded(
     refresh : bool = False
 ) -> int:
     """
-    Seeds the one file `request` names from the newest release carrying its
-    tar, where `refresh` is not set, as `Download.seeded` sets out, printing
-    the line the seed prints, then runs `fetch`, which downloads the file
-    where the directory still lacks it, and closes on `Fetched` or `Kept`
-    beside the folder holding it, over the ledger `request` lists.
+    Seeds the one file `request` names from the OCI snapshot `data.toml`
+    pins, where `refresh` is not set, as `Download.seeded` sets out,
+    printing the line the seed prints, then runs `fetch`, which downloads
+    the file where the directory still lacks it, and closes on `Fetched` or
+    `Kept` beside the folder holding it, over the ledger `request` lists.
 
     Returns:
         0 on a fetch, or 1 where the server refused the request or answered
@@ -296,10 +296,11 @@ def gauges(
     `series.parquet`, the readings of every range of its series in one
     file in time order, whose footer records each range. Even a fetch
     that adds no readings moves any ranges held in files of their own into
-    `series.parquet` and joins short ranges due to be joined, as set out
-    below. For a NOAA station or a USGS gauge, the fetch first removes the
-    stored water levels if `manifest.json` is missing, does not read as
-    JSON, or records a different request, as when USGS changes a gage datum.
+    `series.parquet`, and outside `--refresh` joins short ranges due to be
+    joined under a matching recorded request, as set out below. For a NOAA
+    station or a USGS gauge, the fetch first removes the stored water levels
+    if `manifest.json` is missing, does not read as JSON, or records a
+    different request, as when USGS changes a gage datum.
 
     For an ERDDAP gauge with readings and a recorded request, the fetch
     compares the ERDDAP's tally of each month, and then of each day from
@@ -316,19 +317,19 @@ def gauges(
     fetched under `--refresh` or with a different request keeps those
     readings too, with only the requested columns and any new columns empty.
 
-    Except under `--refresh`, it first reads through `gh`, with whichever
-    login `gh` holds, the newest release the repository has published that
-    carries the tar of the NOAA stations, and where a NOAA station holds
-    no month, records another request, or is one NOAA still operates whose
-    newest reading falls before the release was published, downloads that
-    tar, checks it against the SHA-256 digest GitHub lists for it, and moves
-    each month a station lacks into place. It prints a line naming how many
-    months it seeded and the release they came from, beside how long ago
-    it was published, or a notice naming why it seeded none, as where `gh`
-    holds no login reading the private repository or the release carries
-    no such tar, and goes on to fetch. It seeds each USGS gauge holding no
-    range or recording another request the same way, from the tar of the
-    USGS gauges, once it has read the gauge's monitoring location.
+    Except under `--refresh`, it first seeds the NOAA stations from the OCI
+    snapshot `data.toml` pins. Where a NOAA station holds no month, records
+    another request, or is one NOAA still operates whose newest reading
+    falls before the cutoff of the stations' pack, the newest reading the
+    snapshot records for that pack, it pulls every layer of the pack from
+    the local cache or GHCR, checks each against its digest before anything
+    moves into `data/`, and moves each month a station lacks into place.
+    It prints a line naming how many months it seeded from which snapshot,
+    or a notice naming why it seeded none, as where GHCR denies the pull or
+    the snapshot pins no layer of the pack, and goes on to fetch. It seeds
+    each USGS gauge holding no range or recording another request the same
+    way, from the pack of the USGS gauges, once it has read the gauge's
+    monitoring location.
 
     Where a NOAA station still holds no month, records another request, or
     is still operated with its newest reading more than a week old, or under
@@ -374,13 +375,15 @@ def gauges(
     fetch and what showed the revision.
 
     Under `--release`, it seeds each month every NOAA station lacks from
-    the tar of the NOAA stations that release carries and fetches nothing,
-    printing the seed's line, and exits 1 where the release carries no such
-    tar, or after one failure line naming the release where `gh` cannot read
-    it, as under a login that cannot, or the name matches no release the
-    repository published. The gauges the NERACOOS ERDDAP serves and the USGS
-    gauges stay out of that seed, since the request each is fetched with is
-    read from its service.
+    the pack of the NOAA stations in the OCI snapshot `data.toml` pins for
+    that release and fetches nothing, printing the seed's line, and exits
+    1 where that snapshot pins no layer of the pack, or after one failure
+    line naming the release where `data.toml` pins no snapshot for its tag,
+    the snapshot's manifest cannot be read, or, for a release named by a
+    day, `gh` cannot list the releases or none was published by the end of
+    that day. The gauges the NERACOOS ERDDAP serves and the USGS gauges stay
+    out of that seed, since the request each is fetched with is read from
+    its service.
 
     Prints a ledger row for each gauge as its series lands, every gauge
     fetched from the ERDDAP ahead of every USGS gauge and every USGS gauge
@@ -569,10 +572,10 @@ def geoid(*, refresh: bool = False) -> int:
     into one on NAVD 88.
 
     Where `data/geoid/` does not hold the grid yet and `--refresh` is not
-    set, it first seeds the grid from the newest release the repository has
-    published that carries it, read through `gh` as `tidemark fetch gauges`
-    reads one, checked against the SHA-256 digest GitHub lists for its tar,
-    and printing a line naming the release or a notice naming why it seeded
+    set, it first seeds the grid from the OCI snapshot `data.toml` pins,
+    pulling the grid's pack from the local cache or GHCR as `tidemark
+    fetch gauges` pulls one, checking each layer against its digest, and
+    printing a line naming the snapshot or a notice naming why it seeded
     nothing. It downloads the grid where the directory still lacks it, or
     under `--refresh` in any case, and keeps it only once its SHA-256 digest
     matches the one PROJ's catalog records.
@@ -615,9 +618,9 @@ def gnss(*, refresh: bool = False) -> int:
     NGL rewrites the table every week, so a fetch keeps the table
     `data/gnss/` holds and records the day NGL wrote it, downloading the
     newest only under `--refresh`. Where the directory holds no table and
-    `--refresh` is not set, it first seeds the table from the newest release
-    the repository has published that carries it, the way `tidemark fetch
-    coast` seeds the cut, and only where the seed takes none downloads it.
+    `--refresh` is not set, it first seeds the table from the OCI snapshot
+    `data.toml` pins, the way `tidemark fetch coast` seeds the cut, and only
+    where the seed takes none downloads it.
 
     Closes on `Fetched` or `Kept` beside the folder holding the table, over
     a ledger naming the table's file, its stations, and the day NGL wrote
@@ -657,12 +660,12 @@ def level2(
     variant : Variant | None        = None
 ) -> Iterator[Planned | Failure]:
     """
-    Lists every pass of PO.DAAC's SWOT Level 2 product within reach of a
-    gauge in each file `Subset.kept` names for `variant`, which `swot` runs
-    for `l2`, each under a bar on `shown`, seeding each file from the newest
-    release carrying its tar first, as `Parts.seeded` sets out, and printing
-    the line the seed prints, except under `refresh`, which requests every
-    pass again.
+    Lists every pass of PO.DAAC's SWOT Level 2 product within reach of
+    a gauge in each file `Subset.kept` names for `variant`, which `swot`
+    runs for `l2`, each under a bar on `shown`, seeding each file from
+    the OCI snapshot `data.toml` pins first, as `Parts.seeded` sets out,
+    and printing the line the seed prints, except under `refresh`, which
+    requests every pass again.
 
     Yields:
         The plan of each file, or the failure naming a file Earthdata lists
@@ -717,8 +720,8 @@ def level3(
     """
     Lists every pass of AVISO's SWOT Level 3 Unsmoothed product on a track
     whose swath covers a gauge, which `swot` runs for `l3`, under a bar on
-    `shown`, seeding the passes the directory lacks from the newest release
-    carrying their tar first, as `Parts.seeded` sets out, and printing the
+    `shown`, seeding the passes the directory lacks from the OCI snapshot
+    `data.toml` pins first, as `Parts.seeded` sets out, and printing the
     line the seed prints, except under `refresh`, which requests every pass
     again, to be fetched `threads` requests at once, or one for each pass
     where `threads` is `None`.
@@ -780,13 +783,17 @@ def level3(
 
 def published(named: str, shown: Screen) -> tuple[str, SnapshotManifest] | None:
     """
-    Reads the release `named` names, by its tag or by a day, as
-    `Release.chosen` reads it, printing one failure line on `shown` that
-    names it and says why, where `gh` cannot read the release or the name
-    matches none.
+    Resolves the release `named` names, by its tag or by a day, as
+    `Release.chosen_tag` resolves it, to the OCI snapshot `data.toml` pins
+    for that tag, as `SnapshotManifest.resolved` reads it, printing one
+    failure line on `shown` that names it and says why, where `data.toml`
+    pins no snapshot for the tag, the snapshot's manifest cannot be read,
+    or, for a day, `gh` cannot list the releases or none was published by
+    the end of it.
 
     Returns:
-        The release, or `None` once the failure line is printed.
+        The tag beside its snapshot, or `None` once the failure line is
+        printed.
     """
     try:
         tag = Release.chosen_tag(named)
@@ -812,20 +819,19 @@ def restored(
 ) -> int:
     """
     Seeds each file of the levels `levels` names, the Level 2 files
-    `Subset.kept` names for `variant` and AVISO's Level 3 file, from the
-    tar of it the release `named` names holds, as `Parts.restored` sets
-    out, printing each seed's line, then checks the store holds every part
-    `parts.json` records, unless it installed an earlier release's parts
-    under another manifest, since `parts.json` records this code's parts,
-    which `swot` runs under `--release`. A release `gh` cannot read, or
-    a name matching none the repository published, is refused once, as
-    `published` refuses it, before any part is read.
+    `Subset.kept` names for `variant` and AVISO's Level 3 file, from
+    the pack of it in the OCI snapshot `data.toml` pins for the release
+    `named` names, as `Parts.restored` sets out, printing each seed's
+    line, then checks the store holds every part `parts.json` records,
+    unless it installed an earlier release's parts under another manifest,
+    since `parts.json` records this code's parts, which `swot` runs under
+    `--release`. A name `published` resolves to no snapshot is refused once,
+    as `published` refuses it, before any part is read.
 
     Returns:
-        The exit status, 1 where `gh` cannot read the release `named` names,
-        `named` matches none, restoration fails, or a recorded part differs,
-        after a failure line naming the release or each such part, and 0
-        otherwise.
+        The exit status, 1 where `published` resolves `named` to no
+        snapshot, restoration fails, or a recorded part differs, after a
+        failure line naming the release or each such part, and 0 otherwise.
     """
     if (release := published(named, shown)) is None:
         return 1
@@ -865,9 +871,9 @@ def seeded(
 ) -> Callable[[], Seeded | None]:
     """
     Writes the seed of `series`, every one a series or the predicted tide
-    of the same source, from the tar their `pack` names, as `Pack.seed`
-    sets out. Taken from the newest release carrying that tar, it takes
-    what each of them that lags the release lacks, as `RequestedSeries.lags`
+    of the same source, from the tar their `pack` names, as `Pack.seed` sets
+    out. Taken from the OCI snapshot `data.toml` pins, it takes what each
+    of them that lags the snapshot's cutoff lacks, as `RequestedSeries.lags`
     and `RequestedSeries.seed` or `CoopsPredictions.lags` and
     `CoopsPredictions.seed` set out, and taken from `release`, it takes what
     each of them lacks.
@@ -886,7 +892,7 @@ def seeding(seed: Callable[[], Seeded | None], shown: Screen) -> Seeded | None:
     """
     Runs `seed` under a bar on `shown` with no count, printing the line
     naming what it seeded or why it seeded nothing wherever it read a
-    release.
+    snapshot.
 
     Returns:
         What `seed` returned.
@@ -915,8 +921,8 @@ def swot(
         bool,
         Parameter(
             help = (
-                "Seed from no release and request every pass again, replacing every "
-                "part held."
+                "Seed nothing and request every pass again, replacing every part "
+                "held."
             )
         )
     ] = False,
@@ -970,24 +976,32 @@ def swot(
     alone. Every request goes through the login `tidemark login earthdata`
     saved, or through that command's prompt where none is saved.
 
-    Where the directory of a Level 2 file lacks a pass that began before
-    the repository's newest release carrying the tar of that file's passes,
-    read through `gh`, it first downloads that tar, or each of its pieces,
-    checks each against the SHA-256 digest GitHub lists for it, and moves
-    each part it holds of a pass the directory lacks into place, printing a
-    line naming the passes it seeded, the release, and its age, or a notice
-    naming why it seeded none. It seeds only a directory holding nothing
-    yet or recording the same fetch, so the seed empties nothing before the
-    answer below, and under `--refresh` it seeds nothing and requests every
-    pass again.
+    Where the directory of the Expert or the Unsmoothed file does not exist
+    yet, or holds a `manifest.json` recording the same fetch, and lacks
+    a pass that began before the cutoff of that file's pack in the OCI
+    snapshot `data.toml` pins, one second past the newest pass start the
+    snapshot records for that pack, it first pulls every layer of the pack
+    from the local cache or GHCR, checks each against its digest before
+    anything moves into `data/`, and moves each part it holds of a pass the
+    directory lacks into place, printing a line naming how many passes it
+    seeded from which snapshot, or a notice naming why it seeded none. The
+    parts move only where the pack's own `manifest.json` records the same
+    fetch as well, so a fetch under another reach than the pack's, such as
+    `--unsmoothed-reach-m 50000` beside a pack at the default reach, seeds
+    no pass, requesting every pass for a fresh or mismatched local directory
+    and only the missing or revised passes where its `manifest.json` already
+    records that fetch. No pack carries the Basic or the WindWave file, so
+    neither seeds, and a directory holding no `manifest.json` seeds nothing
+    even when empty, so the seed empties nothing before the answer below.
+    Under `--refresh`, it seeds nothing and requests every pass again.
 
     For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on
     a track whose swath covers a gauge from AVISO's THREDDS catalog, taking
     the reprocessed file of a pass wherever one sits beside its forward
-    file, seeds the passes its directory lacks from the release's tar of
-    them the same way, which needs no AVISO+ login, and requests the lines
-    and the pixels of each pass still missing within reach through the
-    server's DAP2 service, with the login `tidemark login aviso` saved,
+    file, seeds the passes its directory lacks from the snapshot's pack
+    of them the same way, which needs no AVISO+ login, and requests the
+    lines and the pixels of each pass still missing within reach through
+    the server's DAP2 service, with the login `tidemark login aviso` saved,
     which only this level needs. Each part keeps the `temporality` its file
     carries, and a pass whose part reads `forward` is requested again once
     the catalog lists it under `reproc`. Once the passes land, it adds to
@@ -1038,14 +1052,17 @@ def swot(
     An answer of no at the prompt fetches nothing and exits 0.
 
     Under `--release`, it lists nothing and fetches nothing, seeding every
-    part each file's tar in that release holds of a pass the store lacks,
-    printing each seed's line, and then prints a failure line and exits 1
-    for each part `parts.json` records that the store still lacks or holds
-    under another SHA-256. A tar recording another manifest, as an earlier
-    release's does, takes the whole directory under that manifest, at the
-    path this code reads, and no part is checked. Where `gh` cannot read
-    the release, or the name matches no release the repository published, it
-    prints one failure line naming it and exits 1 before reading any part.
+    part each file's pack in the OCI snapshot `data.toml` pins for that
+    release holds of a pass the store lacks, printing each seed's line,
+    and then prints a failure line and exits 1 for each part `parts.json`
+    records that the store still lacks or holds under another SHA-256. A
+    tar recording another manifest, as an earlier release's does, takes the
+    whole directory under that manifest, at the path this code reads, and
+    no part is checked. Where `data.toml` pins no snapshot for the release's
+    tag, the snapshot's manifest cannot be read, or, for a release named by
+    a day, `gh` cannot list the releases or none was published by the end
+    of that day, it prints one failure line naming the release and exits 1
+    before reading any part.
 
     Examples:
         Fetch every Level 2 pass within reach of a gauge and keep their
@@ -1190,14 +1207,13 @@ def tides(
     The database downloads where the directory does not hold its cut yet,
     or under `--refresh` in any case, and is kept only once its SHA-256
     digest matches the one it first gave. Where `--refresh` is not set, each
-    station's predictions first seed from the newest release the repository
-    has published that carries them, printing a line naming the release
-    or a notice naming why it seeded none, and download for each year its
-    directory still does not hold. The database stays local, since a release
-    carries none of it. Each gauge's GoMOFS fields download for the hours on
-    either side of each look the pass schedule lists there that the fetched
-    passes hold, wherever its directory does not hold them and NCEI's
-    archive does.
+    station's predictions first seed from the OCI snapshot `data.toml` pins,
+    printing a line naming the snapshot or a notice naming why it seeded
+    none, and download for each year its directory still does not hold. The
+    database stays local, since a release carries none of it. Each gauge's
+    GoMOFS fields download for the hours on either side of each look the
+    pass schedule lists there that the fetched passes hold, wherever its
+    directory does not hold them and NCEI's archive does.
 
     Closes on `Fetched` or `Kept` beside `data/gauges/`, over a ledger
     naming the cut's nodes, each station's years, and each gauge's hours,

@@ -2,10 +2,11 @@
 Holds the ranges a gauge's directory under `data/gauges/` keeps, their
 readings in one file in time order, as `Range`, beside `Extent`, how
 many readings files hold, `Ranges`, the bookkeeping every source shares,
-`AirRanges`, the months of a NOAA station's air temperature, `ErddapRanges`,
-the joins, tallies, and patches an ERDDAP gauge's ranges take, `UsgsRanges`,
-the ranges of a USGS gauge, none replacing another, `Tally`, the stretch
-a tally counts readings over, and `written`, which writes every Parquet
+`AirRanges`, the months of a NOAA station's air temperature, `CoopsRanges`,
+the months of a NOAA station's water levels, `ErddapRanges`, the joins,
+tallies, and patches an ERDDAP gauge's ranges take, `UsgsRanges`, the
+ranges of a USGS gauge, none replacing another, `Tally`, the stretch a
+tally counts readings over, and `written`, which writes every Parquet
 file of a gauge's directory. `tidemark fetch gauges` writes them through
 `tidemark.sources.gauges.series`.
 """
@@ -464,6 +465,12 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
     holds inside it.
     """
 
+    required: ClassVar[frozenset[str]] = frozenset()
+    """
+    The columns every file of these ranges must hold, beside `time` and
+    an elevation column where a subclass names none.
+    """
+
     schema: ClassVar[type[TableSchema]] = SeriesSchema
     """
     The table each range holds the readings of, whose empty frame leads
@@ -677,6 +684,25 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         """
         if self.loose:
             self.write(self.table, self.records)
+
+    @classmethod
+    def covered(cls, path: Path, ranges: Iterable[Range]) -> bool:
+        """
+        Reads whether every reading of the file at `path` falls inside one
+        of `ranges`.
+        """
+        return (
+            scan_parquet(path)
+            .select(
+                (
+                    any_horizontal(False, *(span.within for span in ranges))
+                    .fill_null(False)
+                    .all()
+                )
+            )
+            .collect()
+            .item()
+        )
 
     @classmethod
     def dated(cls, path: Path) -> bool:
@@ -992,10 +1018,13 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
 
     def takes(self, other: Ranges) -> bool:
         """
-        Reads whether `take` takes the ranges `other` holds, which it does
-        where `other` holds one range or more, every file of which reads
-        as `measurable` reads it, holds its columns as `typed` reads them,
-        and holds its instants as `dated` does, and neither a series file
+        Reads whether `take` takes the ranges `other` holds, which it
+        does where `other` holds one range or more, every file of which
+        reads as `measurable` reads it, holds its columns as `typed` reads
+        them, and holds its instants as `dated` does, every reading of a
+        replacing series file falls inside one of its recorded ranges and
+        every reading of a loose replacing range file falls inside the range
+        its name records as `covered` checks, and neither a series file
         `readable` refuses nor a file `unread` locates. A seed asks before
         it readies a directory for them, so it never empties a directory for
         no range or for readings it cannot read.
@@ -1006,17 +1035,32 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
             and bool(other.held)
             and other.measurable
             and all(self.typed(path) and self.dated(path) for path in other.files)
+            and (
+                not self.replacing
+                or (
+                    (
+                        not other.series.is_file()
+                        or self.covered(other.series, other.recorded)
+                    )
+                    and all(
+                        self.covered(other.directory / span.name, [span])
+                        for span in other.loose
+                    )
+                )
+            )
         )
 
     @classmethod
     def typed(cls, path: Path) -> bool:
         """
-        Reads whether every column of the file at `path` that `leading`
-        declares holds a type `alike` reads as the one declared there, and
-        reads as that type once the two are combined, as a 32-bit integer
-        beside a 64-bit one and an instant in any unit do, and as a boolean
-        beside a float, a date beside an instant, and an instant in no time
-        zone do not.
+        Reads whether the file at `path` holds every expected measurement
+        column `required` names, or `time` beside an elevation column where
+        a subclass names none, and whether every column of the file that
+        `leading` declares holds a type `alike` reads as the one declared
+        there, and reads as that type once the two are combined, as a 32-bit
+        integer beside a 64-bit one and an instant in any unit do, and as a
+        boolean beside a float, a date beside an instant, and an instant in
+        no time zone do not.
         """
         declared = cls.leading()
         answer   = scan_parquet(path)
@@ -1036,9 +1080,18 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         except PolarsError:
             return False
 
+        names = set(held)
+
+        if not (
+            (cls.required or frozenset({"time"})) <= names
+            and (cls.required or names & set(SeriesSchema.elevations().values()))
+        ):
+            return False
+
         return all(
-            schema[name] == kind and alike(kind, held.get(name, kind))
+            schema[name] == kind and alike(kind, held[name])
             for name, kind in declared.schema.items()
+            if name in held
         )
 
     def unfinished(self, asked: Range) -> Path:
@@ -1080,7 +1133,18 @@ class AirRanges(Ranges):
     writes to `air/series.parquet` and reads as `AirSchema` declares.
     """
 
-    schema: ClassVar[type[TableSchema]] = AirSchema
+    required : ClassVar[frozenset[str]]    = frozenset({"air_celsius", "time"})
+    schema   : ClassVar[type[TableSchema]] = AirSchema
+
+
+class CoopsRanges(Ranges):
+    """
+    The monthly ranges of one NOAA station's water levels, which a
+    fetch writes to `series.parquet` on the station datum and reads as
+    `SeriesSchema` declares.
+    """
+
+    required: ClassVar[frozenset[str]] = frozenset({"stnd_meters", "time", "verified"})
 
 
 class ErddapRanges(Ranges):
@@ -1089,6 +1153,8 @@ class ErddapRanges(Ranges):
     which a fetch saves, joins on disk once they are due, compares with the
     ERDDAP's tallies, and patches day by day.
     """
+
+    required: ClassVar[frozenset[str]] = frozenset({"navd88_meters", "time"})
 
     @property
     def day(self) -> Expr:
@@ -1491,7 +1557,10 @@ class UsgsRanges(Ranges):
     reading came from, which no read of the series carries.
     """
 
-    replacing: ClassVar[bool] = False
+    replacing : ClassVar[bool]           = False
+    required  : ClassVar[frozenset[str]] = frozenset(
+        {"gage_feet", "last_modified", "navd88_meters", "time"}
+    )
 
     def answer(self, covered: Range) -> LazyFrame:
         """

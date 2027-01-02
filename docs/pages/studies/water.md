@@ -40,7 +40,7 @@ A physical basis for the moving water has entered these designs through models, 
 
 ### Matching the Instant
 
-- Each gauge is read at the instant of the pass, by interpolating a two-hour window of its readings in the Severn, and linearly between the two 6-minute readings on either side along the US East Coast, at the time the nearest pixel was acquired to the millisecond[^lichtman2025][^fan2026].
+- Each gauge is read at the instant of the pass. The Severn team interpolated a two-hour window of each gauge's readings, whereas the East Coast team interpolated linearly between the two 6-minute readings on either side of the time the nearest pixel was acquired, taken to the millisecond[^lichtman2025][^fan2026].
 - The Severn team dropped spikes beyond three median absolute deviations from that window and then interpolated with a modified Akima method, which follows both the oscillating and the flat stretches of a series, since a gauge in the intertidal zone or on a river records only part of the tide. The median slope of the same window marked each match as rising or falling tide[^lichtman2025].
 - The second Severn team read its gauges with the same Akima method, but took the 10-minute mean just before each pass from its seabed pressure sensors, whose rapid fluctuations ruled out interpolating them, and moved each LiDAR height to the instant of the pass with the change in tide the NEMO-UK500 model predicted[^rong2026].
 

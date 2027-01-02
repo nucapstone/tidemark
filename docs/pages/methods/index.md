@@ -19,7 +19,7 @@ A page in this section sets out what ***Tidemark*** computes from the data, the 
 
 [SWOT Against the Gauges](residuals.md) pairs each pass with the gauge's level at its instant, screens the readings and the gauges the comparison reads, and draws each gauge's residuals.
 
-[Comparing the Two Elevations](comparison.md) sets out the comparison in the stakeholder's words, the residual's parts, the sensor elevation a pass sets at a gauge no survey has reached, and the statistics of each gauge's residuals.
+[Comparing the Two Elevations](comparison.md) sets out the comparison in the words a low-cost gauge's own record uses, the residual's parts, the sensor elevation a pass sets at a gauge no survey has reached, and the statistics of each gauge's residuals.
 
 [Fitting the Network](network.md) sets out how each gauge's sensor eras and zero-distance readings split fitted elevations between sensor elevations and offsets, how Student's t reweighted least squares with SQUAREM solves for every gauge and pass together, and how whole-pass resampling and held-out folds measure uncertainty.
 

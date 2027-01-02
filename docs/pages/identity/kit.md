@@ -1,6 +1,6 @@
 # The Kit
 
-***Tidemark*** builds every widget on its site from the pieces the workspace package under `docs/kit/` exports as `@tidemark/kit`, through one entry for the controls a reader works a widget through, one for the chrome a widget sets around what it draws, one for the gate every moving drawing passes, and one for the helpers that write a drawing's markup and the curves its motion takes, so a new widget takes one of these pieces before writing its own. Each entry declares its pieces once, in the `pieces.json` beside its code, naming when a widget reaches for each, what it stands in place of, and the examples it is set out in. The source of every piece follows, written by [`mise run docs:render`](../reproduce/tasks.md#docs) from those declarations.
+***Tidemark*** builds every widget on its site from the pieces the workspace package under `docs/kit/` exports as `@tidemark/kit`, so a new widget takes one of these pieces before writing its own. The package has one entry for the controls a reader works a widget through, one for the chrome a widget sets around what it draws, one for the gate every moving drawing passes, and one for the helpers that write a drawing's markup and the curves its motion takes. Each entry declares its pieces once, in the `pieces.json` beside its code, naming when a widget reaches for each, what it stands in place of, and the examples it is set out in. The source of every piece follows, written by [`mise run docs:render`](../reproduce/tasks.md#docs) from those declarations.
 
 <!-- tidemark-kit-sources -->
 

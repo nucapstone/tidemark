@@ -552,9 +552,10 @@ class Comparison(ComparedTables):
         largest RMSD at an anchor with its sign turned, from the lowest
         bias up, beside whether a neighbor accounts for it, under `traced`,
         meaning the gauge is set beside a neighbor and on each side of its
-        record the gauge's level less the neighbor's, less the neighbor's
-        own median residual, lies within the largest standard deviation of
-        an anchor's residuals of the median residual with its sign turned.
+        record the gauge's level less the neighbor's, read after any step,
+        lies within the largest standard deviation of an anchor's residuals
+        of that side's median residual with its sign turned, as `sides`
+        measures it under `matched`.
 
         Args:
             catalog: The station catalog naming each gauge.
@@ -808,13 +809,14 @@ class Comparison(ComparedTables):
             "gauge's statistics as the `residuals` table holds them, the anchors "
             f"apart from the targets, and traces each target whose bias sits {FAR} "
             "to the gauge's own published level where a neighboring gauge "
-            "accounts for it, meaning on each side of the gauge's record its level "
-            "less the neighbor's lies, less the neighbor's own median residual, "
-            "within the largest anchor standard deviation of its median residual "
-            "with the sign turned. Rebuild the table with "
-            "[`mise run data:compare`]"
-            "(../reproduce/tasks.md#data), and that page's tables follow it "
-            "through `mise run docs:render`."
+            "accounts for it. A neighbor accounts for a bias where, on each side "
+            "of the gauge's record, the gauge's level less the neighbor's lies "
+            "within the largest anchor standard deviation of that side's median "
+            "residual with its sign turned, reading the level after any step "
+            "for both sides of a stepped record. "
+            "[`mise run data:compare`](../reproduce/tasks.md#data) "
+            "rebuilds the table, and that page's tables follow it through "
+            "`mise run docs:render`."
         )
 
     @staticmethod
@@ -871,19 +873,19 @@ class Comparison(ComparedTables):
         )
 
         return (
-            f"{gauge['place']} is {role}: the passes the screen keeps read the "
+            f"{gauge['place']} is {role}. The passes the screen keeps read the "
             f"water {self.said(abs(gauge['median']))} cm "
             f"{'above' if gauge['median'] >= 0 else 'below'} NOAA's gauge at "
             f"their median, half of them within {self.said(gauge['mad'])} cm of "
             f"it, and {above} of the {kept.height} sit above the gauge. The "
             f"figure below draws NOAA's level at each of the {traces.height} "
-            f"passes since {traces['time'].min():%B %Y} and the station's hourly "
-            "level between them as a band, a thread from each pass in its "
-            "window down to that pass's residual, each pill the height's "
-            "uncertainty, the band half the kept passes, and every kept pass as "
-            "a tick down the right edge. "
+            f"passes since {traces['time'].min():%B %Y}, with the station's "
+            "hourly level between them as a band. A thread runs from each pass "
+            "in its window down to that pass's residual, and each pill spans "
+            "the height's uncertainty. A second band covers half the kept "
+            "passes, and a tick down the right edge marks every kept pass. "
             "[`mise run data:compare`](../reproduce/tasks.md#data) regenerates "
-            "the table it draws."
+            "the table the figure draws."
         )
 
     def published(self, catalog: Catalog, neighbors: Neighbors) -> str:

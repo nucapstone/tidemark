@@ -17,20 +17,27 @@ them, or the one file --variant names alone. Every request goes through the
 login tidemark login earthdata saved, or through that command's prompt where    
 none is saved.                                                                  
 
-Where the directory of a Level 2 file lacks a pass that began before the        
-repository's newest release carrying the tar of that file's passes, read through
-gh, it first downloads that tar, or each of its pieces, checks each against the 
-SHA-256 digest GitHub lists for it, and moves each part it holds of a pass the  
-directory lacks into place, printing a line naming the passes it seeded, the    
-release, and its age, or a notice naming why it seeded none. It seeds only a    
-directory holding nothing yet or recording the same fetch, so the seed empties  
-nothing before the answer below, and under --refresh it seeds nothing and       
-requests every pass again.                                                      
+Where the directory of the Expert or the Unsmoothed file does not exist yet, or 
+holds a manifest.json recording the same fetch, and lacks a pass that began     
+before the cutoff of that file's pack in the OCI snapshot data.toml pins, one   
+second past the newest pass start the snapshot records for that pack, it first  
+pulls every layer of the pack from the local cache or GHCR, checks each against 
+its digest before anything moves into data/, and moves each part it holds of a  
+pass the directory lacks into place, printing a line naming how many passes it  
+seeded from which snapshot, or a notice naming why it seeded none. The parts    
+move only where the pack's own manifest.json records the same fetch as well, so 
+a fetch under another reach than the pack's, such as --unsmoothed-reach-m 50000 
+beside a pack at the default reach, seeds no pass, requesting every pass for a  
+fresh or mismatched local directory and only the missing or revised passes where
+its manifest.json already records that fetch. No pack carries the Basic or the  
+WindWave file, so neither seeds, and a directory holding no manifest.json seeds 
+nothing even when empty, so the seed empties nothing before the answer below.   
+Under --refresh, it seeds nothing and requests every pass again.                
 
 For l3, it lists every pass of AVISO's Level 3 Unsmoothed product on a track    
 whose swath covers a gauge from AVISO's THREDDS catalog, taking the reprocessed 
 file of a pass wherever one sits beside its forward file, seeds the passes its  
-directory lacks from the release's tar of them the same way, which needs no     
+directory lacks from the snapshot's pack of them the same way, which needs no   
 AVISO+ login, and requests the lines and the pixels of each pass still missing  
 within reach through the server's DAP2 service, with the login tidemark login   
 aviso saved, which only this level needs. Each part keeps the temporality its   
@@ -80,14 +87,16 @@ them, and prints a failure line and exits 1 when:
 An answer of no at the prompt fetches nothing and exits 0.                      
 
 Under --release, it lists nothing and fetches nothing, seeding every part each  
-file's tar in that release holds of a pass the store lacks, printing each seed's
-line, and then prints a failure line and exits 1 for each part parts.json       
-records that the store still lacks or holds under another SHA-256. A tar        
-recording another manifest, as an earlier release's does, takes the whole       
-directory under that manifest, at the path this code reads, and no part is      
-checked. Where gh cannot read the release, or the name matches no release the   
-repository published, it prints one failure line naming it and exits 1 before   
-reading any part.
+file's pack in the OCI snapshot data.toml pins for that release holds of a pass 
+the store lacks, printing each seed's line, and then prints a failure line and  
+exits 1 for each part parts.json records that the store still lacks or holds    
+under another SHA-256. A tar recording another manifest, as an earlier release's
+does, takes the whole directory under that manifest, at the path this code      
+reads, and no part is checked. Where data.toml pins no snapshot for the         
+release's tag, the snapshot's manifest cannot be read, or, for a release named  
+by a day, gh cannot list the releases or none was published by the end of that  
+day, it prints one failure line naming the release and exits 1 before reading   
+any part.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────╮
 │ LEVELS  The levels to fetch, l2 for PO.DAAC's Level 2 product and l3 for     │
@@ -388,9 +397,8 @@ reading any part.
 │                              since an interpolation across a longer gap      │
 │                              spans an outage rather than the time between    │
 │                              two readings. [default: 30]                     │
-│ --refresh                    Seed from no release and request every pass     │
-│                              again, replacing every part held. [default:     │
-│                              False]                                          │
+│ --refresh                    Seed nothing and request every pass again,      │
+│                              replacing every part held. [default: False]     │
 │ --threads INT                The most requests of each file to PO.DAAC's     │
 │                              OPeNDAP service or AVISO's DAP2 service in      │
 │                              flight at once, which is one for each pass the  │

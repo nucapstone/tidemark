@@ -1,6 +1,6 @@
 # Background
 
-The pages in this section explain why a gauge's reading is unusable until its sensor has been surveyed, and what a satellite could change, for a reader who has not spent time around tide gauges or vertical datums, drawing on what the people who run Maine's gauge network have published about it.
+The pages in this section explain why a low-cost gauge's reading cannot be compared with a road, a dike, or a forecast until its sensor has been surveyed, and what a satellite could change. They are written for a reader who has not spent time around tide gauges or vertical datums, and they draw on what the people who run Maine's gauge network have published about it.
 
 ## The Question
 

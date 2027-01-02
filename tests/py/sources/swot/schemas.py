@@ -112,6 +112,14 @@ def holding(granule: Granule, subset: Subset):
     (subset.directory / granule.name).write_bytes(b"part")
 
 
+def manifestless(granule: Granule, subset: Subset):
+    """
+    Readies the fetch's directory empty, holding no `manifest.json` and no
+    part of `granule`.
+    """
+    subset.directory.mkdir(parents=True)
+
+
 @fixture
 def track() -> list[Granule]:
     """
@@ -2460,10 +2468,17 @@ def test_the_lines_crossing_the_box_read_every_pixel_of_a_line(subset: Subset):
     [
         param(lambda granule, subset: None, True, True, True, id="a fresh directory"),
         param(holding, False, True, True, id="every pass held"),
-        param(recording, False, False, False, id="another fetch recorded")
+        param(recording, False, False, False, id="another fetch recorded"),
+        param(
+            manifestless,
+            False,
+            False,
+            False,
+            id = "an empty directory with no manifest"
+        )
     ]
 )
-def test_a_seed_fills_only_a_directory_holding_nothing_or_this_fetch(
+def test_a_seed_fills_only_an_absent_directory_or_one_recording_this_fetch(
     data        : Store,
     granules    : list[Granule],
     matched     : bool,
@@ -2476,9 +2491,10 @@ def test_a_seed_fills_only_a_directory_holding_nothing_or_this_fetch(
 ):
     """
     Asserts that a seed moves in a pass the release holds where the fetch's
-    directory does not exist yet, writing the manifest beside it, and that
-    it reads no release where the directory already holds every pass or
-    records another fetch, which it leaves as it stands.
+    directory does not exist yet, writing the manifest beside it, and
+    that it reads no release where the directory already holds every pass,
+    records another fetch, or exists empty with no `manifest.json`, which it
+    leaves as it stands.
     """
     subset    = around()
     published = tmp_path / "published"
@@ -2651,6 +2667,20 @@ def test_a_file_no_tar_carries_seeds_nothing_from_a_named_release(variant: Varia
     assert Subset.over(variant=variant).restored(
         Release(publishedAt="2026-10-29T00:00:00Z", tagName="1.1.0")
     ) is None
+
+
+@mark.parametrize("variant", [Variant.BASIC, Variant.WINDWAVE])
+@mark.usefixtures("data")
+def test_a_file_no_tar_carries_seeds_nothing_from_the_snapshot(
+    granules : list[Granule],
+    variant  : Variant
+):
+    """
+    Asserts that a fetch of a Level 2 file no pack carries seeds nothing
+    from the pinned snapshot, even where its directory does not exist yet
+    and lacks every pass.
+    """
+    assert Subset.over(variant=variant).seeded(granules[:1]) is None
 
 
 def test_the_manifest_of_a_fetch_names_only_the_collection_the_file_and_the_reach(
